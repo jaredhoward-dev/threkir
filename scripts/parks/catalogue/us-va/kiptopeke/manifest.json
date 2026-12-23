@@ -39,6 +39,7 @@
     {
       "slug": "kiptopeke-5k",
       "name": "Kiptopeke State Park, 5 km",
+      "short_name": "Kiptopeke 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -168,6 +169,7 @@
     {
       "slug": "kiptopeke-10k",
       "name": "Kiptopeke State Park, 10 km",
+      "short_name": "Kiptopeke 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

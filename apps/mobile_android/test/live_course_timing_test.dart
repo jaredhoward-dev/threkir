@@ -1175,62 +1175,79 @@ void main() {
       return out;
     }
 
-    LiveCourseAdoption? feed(LiveCourseDetector d, List<Waypoint> track) {
+    // Fed fix by fix, as the run screen feeds it. [LiveCourseDetector.offer]
+    // returns nothing: there is no event for a caller to show or say.
+    void feed(LiveCourseDetector d, List<Waypoint> track) {
       final line = <Waypoint>[];
       for (final w in track) {
         line.add(w);
-        final a = d.offer(line);
-        if (a != null) return a;
+        d.offer(line);
       }
-      return null;
     }
 
     test('no candidates, nothing to follow', () {
       final d = LiveCourseDetector(const []);
       expect(d.isEmpty, isTrue);
-      expect(feed(d, walk([(-20, 0), (100, 0)])), isNull);
+      feed(d, walk([(-20, 0), (100, 0)]));
+      expect(d.times, isEmpty);
     });
 
-    test('one course, adopted when its start box is left forward', () {
+    test('a whole course run without choosing it leaves its time and no '
+        'event', () {
+      final lake = course('Lake loop', 0, 0);
+      final d = LiveCourseDetector([lake]);
+      final line = walk([(-20, 0), (440, 0)]);
+      feed(d, line);
+      expect(d.times, hasLength(1));
+      expect(d.times.single.candidate.name, 'Lake loop');
+      final board = computeGlobalSegmentEffort(line, lake.segment)!;
+      expect(d.times.single.timeSeconds, closeTo(board.timeSeconds, 2),
+          reason: "the board's own time");
+    });
+
+    test('a course started and not finished leaves no time', () {
       final d = LiveCourseDetector([course('Lake loop', 0, 0)]);
-      final line = walk([(-20, 0), (40, 0)]);
-      final a = feed(d, line)!;
-      expect(a.candidate.name, 'Lake loop');
-      expect([for (final e in a.events) e.kind], [LiveCourseEventKind.started]);
-      expect(a.tracker.phase, LiveCoursePhase.timing);
+      feed(d, walk([(-20, 0), (200, 0)]));
+      expect(d.times, isEmpty);
     });
 
-    test('standing near a course without leaving its start box adopts '
-        'nothing', () {
+    test('standing near a course without leaving its start box leaves no '
+        'time', () {
       final d = LiveCourseDetector([course('Lake loop', 0, 0)]);
-      expect(feed(d, walk([(-30, 0), (-8, 0), (-30, 0)])), isNull);
+      feed(d, walk([(-30, 0), (-8, 0), (-30, 0)]));
+      expect(d.times, isEmpty);
     });
 
-    test('of two courses, the one whose start box is left is adopted', () {
+    test('of two courses, only the one run is timed', () {
       final d = LiveCourseDetector([
         course('North path', 0, 0),
         course('East path', 0, 150, bearing: 90),
       ]);
-      final a = feed(d, walk([(0, 120), (0, 200)]))!;
-      expect(a.candidate.name, 'East path');
+      feed(d, walk([(0, 120), (0, 600)]));
+      expect([for (final t in d.times) t.candidate.name], ['East path']);
     });
 
-    test('two courses sharing a start wait until the line picks one', () {
-      // Both leave the same start north; one bends east 100 m in.
-      final d = LiveCourseDetector([
-        course('Straight', 0, 0),
-        course('Bend', 0, 0, via: [at(100, 0), at(100, 300)]),
-      ]);
-      final first = walk([(-20, 0), (60, 0)]);
-      expect(feed(d, first), isNull,
-          reason: 'both started on the same fix and both are under the line');
-      final a = feed(d, walk([(-20, 0), (100, 0), (100, 80)]))!;
-      expect(a.candidate.name, 'Bend');
+    test('stopping short settles no time, and a finished course keeps '
+        'its time through the stop', () {
+      final lake = course('Lake loop', 0, 0);
+      final short = walk([(-20, 0), (200, 0)]);
+      final d = LiveCourseDetector([lake]);
+      feed(d, short);
+      d.settle(short);
+      expect(d.times, isEmpty);
+
+      final line = walk([(-20, 0), (440, 0)]);
+      final whole = LiveCourseDetector([lake]);
+      feed(whole, line);
+      final before = whole.times.single.timeSeconds;
+      whole.settle(line);
+      expect(whole.times.single.timeSeconds, before);
     });
 
     test('nearbyCourseCandidates keeps open courses whose start is in reach',
         () {
-      ParkCourseListing listing(String id, double startLat, String status) =>
+      ParkCourseListing listing(String id, double startLat, String status,
+              {String? shortName, String? routeId}) =>
           ParkCourseListing(
             course: ParkCourseRow.fromJson({
               'id': id,
@@ -1243,6 +1260,8 @@ void main() {
               'seasonal_closures': const <dynamic>[],
               'checkpoints': const [],
               'created_at': '2026-11-20T00:00:00Z',
+              'short_name': ?shortName,
+              'route_id': ?routeId,
             }),
             segment: GlobalSegmentRow.fromJson({
               'id': 's$id',
@@ -1271,6 +1290,14 @@ void main() {
         listing('shut', lat0, 'closed'),
       ], lat0, lng0);
       expect([for (final c in got) c.name], ['Course near']);
+
+      final named = nearbyCourseCandidates([
+        listing('near', lat0, 'open', shortName: 'Near 5K', routeId: 'r1'),
+      ], lat0, lng0).single;
+      expect(named.name, 'Near 5K',
+          reason: 'the summary line names the course as the chip does');
+      expect(named.segmentId, 'snear');
+      expect(named.routeId, 'r1');
     });
 
     test('the search box spans the radius around the runner', () {

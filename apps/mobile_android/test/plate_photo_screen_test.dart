@@ -33,6 +33,7 @@ class _FakeStore extends LocalFoodStore {
     double? saturatedFatG,
     double? cholesterolMg,
     String? productRef,
+    bool isEstimate = false,
     bool isPublic = false,
   }) async {
     saved.add({'item_name': itemName, 'meal_slot': mealSlot, 'calories': calories});
@@ -58,6 +59,7 @@ class _RecordingStore extends LocalFoodStore {
     double? saturatedFatG,
     double? cholesterolMg,
     String? productRef,
+    bool isEstimate = false,
     bool isPublic = false,
   }) async {
     saved.add({
@@ -243,6 +245,33 @@ void main() {
     expect(l10n.platePhotoErrorConsent, isNot(contains('Coach')));
     await tester.tap(find.byKey(const ValueKey('plate-photo-consent-link')));
     expect(pendingSettingsDestination.value, SettingsDestination.account);
+  });
+
+  testWidgets('a health-consent refusal says why and offers the consent screen',
+      (tester) async {
+    var opened = 0;
+    await _pump(
+      tester,
+      PlatePhotoForm(
+        store: _FakeStore(),
+        picker: _picker,
+        estimator: (_, _) async =>
+            throw const PlatePhotoError(PlatePhotoErrorKind.healthConsent),
+        onGiveHealthConsent: () => opened++,
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('plate-photo-camera')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('plate-photo-estimate')));
+    await tester.pump();
+    await tester.pump();
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.text(l10n.healthConsentFoodBody), findsOneWidget);
+    final link = find.byKey(const ValueKey('plate-photo-health-consent-link'));
+    await tester.ensureVisible(link);
+    await tester.pump();
+    await tester.tap(link);
+    expect(opened, 1);
   });
 
   // Issue #1374 NS-14: Android killing the app while the camera ran lost

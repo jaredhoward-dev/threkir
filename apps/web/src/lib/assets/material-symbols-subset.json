@@ -1,11 +1,11 @@
 {
 	"generator": "scripts/gen_web_icon_font.mjs",
 	"upstream": {
-		"package": "material-symbols@0.50.0",
+		"package": "material-symbols@0.51.0",
 		"file": "material-symbols-outlined.woff2",
-		"bytes": 4029180,
-		"sha256": "fe517b318c27a050dd35f45c980b951b27c4c11439fdad86f79e5f63f592a4a8",
-		"ligatures": 4321
+		"bytes": 4032676,
+		"sha256": "87a0007e317cf4387eefaeacbeb355cf65ac6dcac256e343809ec3095ce8b150",
+		"ligatures": 4326
 	},
 	"pinnedAxes": {
 		"GRAD": 0,
@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75624,
-		"sha256": "20441ff545990cf3c740781d0c3fc82a630110fef277e58af4521dcb0ed64cc5",
-		"glyphs": 344,
-		"ligatures": 463
+		"bytes": 75764,
+		"sha256": "bd2f03900b92bdc94d88ae933129487619ec567066970a31580da3855f867529",
+		"glyphs": 346,
+		"ligatures": 465
 	},
 	"icons": [
 		"10k",
@@ -216,6 +216,8 @@
 		"monitor_heart",
 		"monitoring",
 		"more",
+		"more_horiz",
+		"more_vert",
 		"move",
 		"movie",
 		"moving",

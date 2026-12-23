@@ -1,0 +1,46 @@
+{
+  "waits": [
+    {
+      "id": "mammoth-cave-maple-springs-10k",
+      "course": "mammoth-cave-maple-springs-10k",
+      "race_distance": null,
+      "checks": [
+        "lead_in"
+      ],
+      "reason": "The start line sits on the lap's own trail (2977744399-2977744405), so every lap crosses it; start on a way the lap does not walk.",
+      "recorded_at": "2026-12-03",
+      "source": {
+        "issue": 1542
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "mammoth-cave-maple-springs-half",
+      "course": "mammoth-cave-maple-springs-half",
+      "race_distance": null,
+      "checks": [
+        "lead_in"
+      ],
+      "reason": "The start line sits on the lap's own trail (2977744405-2977744411), so every lap crosses it; start on a way the lap does not walk.",
+      "recorded_at": "2026-12-03",
+      "source": {
+        "issue": 1542
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "mammoth-cave-maple-springs-marathon",
+      "course": "mammoth-cave-maple-springs-marathon",
+      "race_distance": null,
+      "checks": [
+        "lead_in"
+      ],
+      "reason": "The start line sits on the lap's own trail (2977744399-2977744405), so every lap crosses it; start on a way the lap does not walk.",
+      "recorded_at": "2026-12-03",
+      "source": {
+        "issue": 1542
+      },
+      "cleared_at": null
+    }
+  ]
+}

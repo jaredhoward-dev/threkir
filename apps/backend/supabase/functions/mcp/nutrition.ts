@@ -147,7 +147,7 @@ export type FoodLogEntry = {
   carbs_g: number | null;
   fat_g: number | null;
   is_estimate: boolean;
-  logged_by_claude: boolean;
+  logged_by_connected_app: boolean;
 } & { [K in ExtendedNutrient]?: number };
 
 function localTime(ms: number, timeZone: string): string {
@@ -168,7 +168,7 @@ export function foodLogEntry(r: FoodLogRow, timeZone: string): FoodLogEntry {
     carbs_g: r.carbs_g,
     fat_g: r.fat_g,
     is_estimate: r.is_estimate,
-    logged_by_claude: r.logged_by_connector,
+    logged_by_connected_app: r.logged_by_connector,
   };
   for (const k of EXTENDED_NUTRIENTS) {
     const v = r[k];

@@ -8,6 +8,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { expectWaterSaved } from '../fixtures/water';
 import { hydrationTargetMl } from '../../src/lib/nutrition/hydration';
 
 /**
@@ -620,6 +621,7 @@ test.describe('/nutrition — budget chips on an isolated user', () => {
 		// One 250 ml add reduces the remaining by exactly one unit.
 		await page.getByTestId('add-water').click();
 		await expect(chip).toHaveText(`${(WATER_TARGET_ML - 250) / 1000} L left`);
+		await expectWaterSaved(user.id, 250);
 
 		// Drive the chip across the goal: set the day's count on the account to
 		// one unit below the target, reload, and the final add must flip the

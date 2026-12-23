@@ -21,7 +21,7 @@ import { reportSafeFailure, withSentry } from '../_shared/sentry.ts';
 import { parseAgeState } from './age_gate.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import type { RunMotion } from './run_tools.ts';
-import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
+import { EXCLUDED_RUN_SOURCES, parseAllowedOrigins, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
@@ -60,10 +60,7 @@ function userClient(token: string) {
 const handler = makeMcpHandler({
   enabled: Deno.env.get('MCP_CONNECTOR_ENABLED') === 'true',
   resource: resourceUrl(Deno.env.get('API_EXTERNAL_URL') ?? supabaseUrl),
-  allowedOrigins: (Deno.env.get('MCP_ALLOWED_ORIGINS') ?? DEFAULT_ALLOWED_ORIGINS.join(','))
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean),
+  allowedOrigins: parseAllowedOrigins(Deno.env.get('MCP_ALLOWED_ORIGINS'), DEFAULT_ALLOWED_ORIGINS),
   // A raw call, not supabase-js `auth.getUser`: that one reports Auth's 403
   // `session_not_found` (a revoked grant) as a 400 AuthSessionMissingError,
   // indistinguishable from a malformed request.

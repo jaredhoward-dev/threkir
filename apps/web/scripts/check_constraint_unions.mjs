@@ -476,7 +476,13 @@ export const PAIRS = [
 			{ file: 'apps/mobile_android/lib/meal_template.dart', decl: '_slots', shape: 'strings' },
 			{ file: 'apps/mobile_android/lib/recipe.dart', decl: '_slots', shape: 'strings' },
 			{
-				file: 'apps/mobile_android/lib/screens/nutrition_screen.dart',
+				file: 'apps/mobile_android/lib/widgets/nutrition_meal_card.dart',
+				decl: '_slotLabel',
+				shape: 'switch',
+				allowMissing: ['snack'],
+			},
+			{
+				file: 'apps/mobile_android/lib/widgets/nutrition_edit_sheet.dart',
 				decl: '_slotLabel',
 				shape: 'switch',
 				allowMissing: ['snack'],
@@ -1009,7 +1015,8 @@ export const PAIRS = [
 		clients: [{ file: TS_TYPES, decl: 'SegmentGateSource', shape: 'union' }],
 	},
 	{
-		// The admin exclude / restore panel on /admin/reports (decisions § 2630).
+		// The admin exclude / restore panel on /admin/reports (decisions § 2630),
+		// and the runner's own Add to board on run detail (§ 3095).
 		tableColumn: 'global_segment_efforts.state',
 		clients: [{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' }],
 	},

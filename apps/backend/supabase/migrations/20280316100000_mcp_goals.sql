@@ -89,25 +89,6 @@ $$;
 
 -- ─────────────────────────── Read ───────────────────────────
 
--- A run goal as the connector shows it: a title that mentions heart rate is
--- withheld whole, as every other free text the connector reads is.
-create or replace function private.mcp_screen_run_goal(p_goal jsonb)
-returns jsonb
-language sql
-stable
-set search_path = ''
-as $$
-  select case
-    when jsonb_typeof(p_goal) = 'object'
-         and jsonb_typeof(p_goal -> 'title') = 'string'
-         and private.mcp_mentions_heart_rate(p_goal ->> 'title')
-    then p_goal || '{"title": null, "title_withheld": true}'::jsonb
-    else p_goal
-  end;
-$$;
-
-revoke execute on function private.mcp_screen_run_goal(jsonb) from public, anon, authenticated;
-
 create or replace function public.mcp_get_goals()
 returns jsonb
 language plpgsql
@@ -137,17 +118,10 @@ begin
            'start_date', p.start_date,
            'end_date', p.end_date,
            'paused', p.status = 'paused' or p.paused_at is not null,
-           'written_by', case
-             when p.assigned_by_coach_id <> p.user_id then 'coach'
-             when p.source_author_id <> p.user_id then 'library'
-             when t.user_id <> p.user_id and t.club_id is not null then 'club_template'
-             when t.user_id <> p.user_id then 'library'
-             else 'runner'
-           end
+           'written_by', private.plan_written_by(p.id)
          ) order by p.end_date, p.id), '[]'::jsonb)
     into v_plans
     from public.training_plans p
-    left join public.training_plans t on t.id = p.parent_template_id
    where p.user_id = v_uid
      and p.status in ('active', 'paused')
      and not p.is_template;
@@ -159,9 +133,7 @@ begin
            then round((v_prefs ->> 'weekly_mileage_goal_m')::numeric) end,
     'run_goals',
       case when jsonb_typeof(v_prefs -> 'run_goals') = 'object'
-           then (select coalesce(jsonb_object_agg(g.key, private.mcp_screen_run_goal(g.value)), '{}'::jsonb)
-                   from jsonb_each(v_prefs -> 'run_goals') g)
-           else '{}'::jsonb end,
+           then v_prefs -> 'run_goals' else '{}'::jsonb end,
     'week_start_day', v_prefs ->> 'week_start_day',
     'time_zone', v_prefs ->> 'time_zone',
     'plans', v_plans
@@ -221,9 +193,6 @@ begin
                            or length(btrim(p_goal ->> 'title')) = 0
                            or length(p_goal ->> 'title') > 80) then
     return format('Goal "%s": a title is 1 to 80 characters.', p_id);
-  end if;
-  if p_goal ? 'title' and private.mcp_mentions_heart_rate(p_goal ->> 'title') then
-    return format('Goal "%s": a title may not mention heart rate; write the goal without it.', p_id);
   end if;
   if p_id = 'weekly' and p_goal ? 'distance_m' then
     return 'The weekly goal''s distance is weekly_goal_m, not run_goals.weekly.distance_m.';
@@ -436,12 +405,6 @@ begin
   end if;
 
   if v_run_goals is not null then
-    for v_key in select jsonb_object_keys(v_run_goals) loop
-      if private.mcp_screen_run_goal(v_goals -> v_key) is distinct from (v_goals -> v_key) then
-        raise exception 'Goal "%" has a title Claude cannot see, so it can only be changed or removed in the Threkir app.', v_key
-          using errcode = 'MCPV1';
-      end if;
-    end loop;
     for v_key in select jsonb_object_keys(v_run_goals) loop
       if (v_run_goals -> v_key) is distinct from coalesce(v_goals -> v_key, 'null'::jsonb) then
         v_undo_goals := v_undo_goals || jsonb_build_object(v_key, coalesce(v_goals -> v_key, 'null'::jsonb));

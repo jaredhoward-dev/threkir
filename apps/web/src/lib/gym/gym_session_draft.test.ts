@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { JsonObject } from '../types';
+import type { RoutineStep } from './gym_routine';
 import type { StepOutcome } from './gym_session_types';
 import {
+	draftFitsSteps,
+	draftSteps,
+	routineChangedSince,
 	GYM_SESSION_DRAFT_KEY,
 	draftLoggedCount,
 	draftMetadata,
@@ -20,6 +24,24 @@ const logged = (reps: number, weightKg: number | null = null): StepOutcome => ({
 	entered: { reps, weightKg, rpe: null, durationS: null, distanceM: null },
 });
 const skipped: StepOutcome = { kind: 'skipped' };
+const step = (name: string, setIndex = 0): RoutineStep => ({
+	exerciseName: name,
+	exerciseKey: name.toLowerCase(),
+	position: 0,
+	supersetGroup: null,
+	supersetOrder: null,
+	setIndex,
+	setType: 'working',
+	targetRepsMin: null,
+	targetRepsMax: null,
+	targetWeightKg: null,
+	targetPercent1rm: null,
+	targetRpe: null,
+	restS: null,
+	targetDurationS: null,
+	targetDistanceM: null,
+});
+const plan = [step('Squat')];
 
 test('results stop before the current step — the step in hand has no outcome yet', () => {
 	const out = draftResults([logged(5), skipped, undefined], 2);
@@ -70,7 +92,7 @@ test('a current index past the outcome list is clamped', () => {
 });
 
 test('the metadata bag carries the routine link beside the snapshot', () => {
-	const meta = draftMetadata('r1', [logged(5)], 1, '2026-08-04T10:00:00.000Z');
+	const meta = draftMetadata('r1', plan, [logged(5)], 1, '2026-08-04T10:00:00.000Z');
 	assert.equal(meta.routine_id, 'r1');
 	const snap = meta[GYM_SESSION_DRAFT_KEY] as { saved_at: string; results: unknown[] };
 	assert.equal(snap.saved_at, '2026-08-04T10:00:00.000Z');
@@ -119,7 +141,7 @@ test('a draft with no usable routine link reports none', () => {
 
 test('a round trip through the wire shape restores the same outcomes', () => {
 	const outcomes: (StepOutcome | undefined)[] = [logged(5, 60), skipped, logged(8, 40), undefined];
-	const meta = draftMetadata('r1', outcomes, 3, '2026-08-04T10:00:00.000Z');
+	const meta = draftMetadata('r1', plan, outcomes, 3, '2026-08-04T10:00:00.000Z');
 	const back = restoreSessionDraft(meta, 4);
 	assert.ok(back);
 	assert.equal(back.currentIndex, 3);
@@ -160,7 +182,7 @@ test('a mobile-written snapshot restores identically (same key, same field names
 });
 
 test('a routine that shrank between save and resume replays only what still fits', () => {
-	const meta = draftMetadata('r1', [logged(5), logged(6), logged(7)], 3, 'now');
+	const meta = draftMetadata('r1', plan, [logged(5), logged(6), logged(7)], 3, 'now');
 	const back = restoreSessionDraft(meta, 2);
 	assert.ok(back);
 	assert.equal(back.currentIndex, 2);
@@ -191,7 +213,7 @@ test('a non-numeric value in a snapshot reads as absent, never NaN', () => {
 });
 
 test('logged count ignores skipped steps', () => {
-	const meta = draftMetadata('r1', [logged(5), skipped, logged(6)], 3, 'now');
+	const meta = draftMetadata('r1', plan, [logged(5), skipped, logged(6)], 3, 'now');
 	assert.equal(draftLoggedCount(meta), 2);
 	assert.equal(draftLoggedCount({ routine_id: 'r1' }), 0);
 });
@@ -205,7 +227,7 @@ test('elapsed re-anchors to now minus the saved duration', () => {
 });
 
 test('save-as-is drops only the draft marker', () => {
-	const meta = { ...draftMetadata('r1', [logged(5)], 1, 'now'), notes_kept: true };
+	const meta = { ...draftMetadata('r1', plan, [logged(5)], 1, 'now'), notes_kept: true };
 	const stripped = stripSessionDraft(meta);
 	assert.equal(stripped.routine_id, 'r1');
 	assert.equal(stripped.notes_kept, true);
@@ -221,8 +243,78 @@ test('both metadata builders are assignable to the jsonb column they are written
 	// or turning either draft shape back into an `interface`, fails the
 	// typecheck here instead of pushing an `as JsonObject` back out to the two
 	// call sites that carried one.
-	const built: JsonObject = draftMetadata('r1', [logged(5)], 1, 'now');
+	const built: JsonObject = draftMetadata('r1', plan, [logged(5)], 1, 'now');
 	const stripped: JsonObject = stripSessionDraft(built);
 	assert.equal(GYM_SESSION_DRAFT_KEY in built, true);
 	assert.equal(GYM_SESSION_DRAFT_KEY in stripped, false);
+});
+
+test('a draft carries its own steps, targets and all, and hands them back', () => {
+	const full: RoutineStep = {
+		...step('Squat', 1),
+		supersetGroup: 2,
+		setType: 'warmup',
+		targetRepsMin: 5,
+		targetRepsMax: 8,
+		targetWeightKg: 62.5,
+		targetPercent1rm: null,
+		targetRpe: 7.5,
+		restS: 90,
+		targetDurationS: 30,
+		targetDistanceM: 400,
+	};
+	const meta = draftMetadata('r1', [full, step('Row')], [logged(5)], 1, 'now');
+	assert.deepEqual(draftSteps(JSON.parse(JSON.stringify(meta))), [
+		{ ...full, position: 0 },
+		{ ...step('Row'), position: 1 },
+	]);
+});
+
+test('steps are taken whole or not at all', () => {
+	const draftWith = (steps: unknown, results: unknown[] = []) => ({
+		gym_session_draft: { results, steps },
+	});
+	const ok = { exercise_name: 'Squat', exercise_key: 'squat', set_index: 0 };
+	assert.equal(draftSteps(draftWith([ok]))?.length, 1);
+	assert.equal(draftSteps(draftWith(undefined)), null, 'saved by an older app');
+	assert.equal(draftSteps(draftWith([])), null);
+	assert.equal(draftSteps(draftWith([ok, { exercise_name: 'Row' }])), null, 'one unusable step');
+	assert.equal(draftSteps(draftWith([ok], [{}, {}])), null, 'more results than steps');
+	assert.equal(draftSteps({ routine_id: 'r1' }), null);
+});
+
+// The cases of gym_session_draft_test.dart's `gymDraftFitsSteps` group, in order.
+test('an older draft resumes only while its logged sets still line up with the steps', () => {
+	const steps = (...names: string[]) => names.map((exerciseKey) => ({ exerciseKey }));
+	const meta = draftMetadata('r1', [], [logged(5), skipped, logged(8)], 3, 'now');
+	const sets = [{ exercise_name: 'Squat' }, { exercise_name: ' Row ' }];
+	const fits = (s: { exercise_name: string }[], names: string[], changed = true, m: unknown = meta) =>
+		draftFitsSteps(m, s, steps(...names), changed);
+
+	assert.equal(fits(sets, ['squat', 'squat', 'row', 'curl']), true);
+	assert.equal(fits(sets, ['squat', 'squat', 'squat', 'row']), false, 'a set was added');
+	assert.equal(fits(sets, ['row', 'squat', 'squat']), false, 'reordered');
+	assert.equal(fits(sets, ['squat', 'squat']), false, 'the logged step was removed');
+	assert.equal(
+		fits([...sets, { exercise_name: 'Curl' }], ['squat', 'squat', 'row', 'curl']),
+		true,
+		'a set left by a rewind is past the snapshot',
+	);
+	assert.equal(fits([sets[0]], ['squat', 'squat', 'row']), false, 'a result with no set');
+	assert.equal(fits([], ['squat', 'squat', 'row'], false), false, 'nor when unchanged');
+	const carry: StepOutcome = {
+		kind: 'logged',
+		entered: { reps: null, weightKg: null, rpe: null, durationS: null, distanceM: 400 },
+	};
+	const distance = draftMetadata('r1', [], [carry], 1, 'now');
+	assert.equal(fits([], ['carry'], true, distance), false, 'a distance set has no row');
+	assert.equal(fits([], ['carry'], false, distance), true);
+	assert.equal(fits(sets, ['curl'], true, { routine_id: 'r1' }), true, 'not a draft');
+});
+
+test('a routine counts as changed unless it was last saved before the session began', () => {
+	assert.equal(routineChangedSince('2026-12-01T10:00:00Z', '2026-12-01T10:00:00.5+00:00'), false);
+	assert.equal(routineChangedSince('2026-12-01T10:00:01Z', '2026-12-01T10:00:00Z'), true);
+	assert.equal(routineChangedSince(null, '2026-12-01T10:00:00Z'), true);
+	assert.equal(routineChangedSince('2026-12-01T10:00:00Z', undefined), true);
 });

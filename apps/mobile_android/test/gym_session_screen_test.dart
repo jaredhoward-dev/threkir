@@ -482,6 +482,44 @@ void main() {
     final snap = meta['gym_session_draft'] as Map;
     final results = snap['results'] as List;
     expect((results.single as Map)['status'], 'completed');
+    // The steps travel with it, so the resume needs no routine at all.
+    final steps = snap['steps'] as List;
+    expect([for (final s in steps) (s as Map)['exercise_key']],
+        ['bench', 'bench']);
+    expect((steps.first as Map)['target_weight_kg'], 80);
+  });
+
+  testWidgets('a resumed session keeps its own steps through a routine edit',
+      (tester) async {
+    final g = await _gymStore(tester);
+    addTearDown(() => g.dir.deleteSync(recursive: true));
+
+    await tester.pumpWidget(_launcher(g.store, _routine()));
+    await tester.tap(find.text('open session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+    await tester.pump();
+    await _close(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Leave — keep draft'));
+    await _pumpUntil(tester, () => tester.any(find.text('open session')),
+        describe: 'the draft to be saved');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_launcher(g.store, _tripleRoutine(),
+        resumeDraft: g.store.workouts.single));
+    await tester.tap(find.text('open session'));
+    await tester.pumpAndSettle();
+    expect(find.text('Set 2 of 2 · 2 of 2 in session'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+    await tester.pump();
+    await _close(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Leave — keep draft'));
+    await _pumpUntil(tester, () => tester.any(find.text('open session')),
+        describe: 'the second save');
+    expect([for (final s in g.store.workouts.single.sets) s['exercise_name']],
+        ['Bench', 'Bench']);
   });
 
   testWidgets('back → Leave keeps the runner put when the draft save fails',

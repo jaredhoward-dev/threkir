@@ -124,6 +124,25 @@ func TestStravaFetchActivity_TruncatedBodyIsTransient(t *testing.T) {
 	}
 }
 
+// Only a 429 is the rate limit, which the handler waits a whole window for; a
+// 5xx is an outage retried at the ordinary delay, and a 4xx is not retried.
+func TestStravaFetchActivity_StatusDecidesHowTheReadIsRetried(t *testing.T) {
+	for status, want := range map[int]StravaFetchOutcome{
+		429: StravaFetchRateLimited,
+		500: StravaFetchTransient, 502: StravaFetchTransient, 503: StravaFetchTransient, 504: StravaFetchTransient,
+		401: StravaFetchNotFound, 403: StravaFetchNotFound, 404: StravaFetchNotFound, 410: StravaFetchNotFound,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		res, err := (&StravaClient{BaseURL: srv.URL}).FetchActivity(context.Background(), "at", 123)
+		srv.Close()
+		if err != nil || res.Status != want {
+			t.Errorf("status %d: outcome = %v, err = %v, want %v", status, res.Status, err, want)
+		}
+	}
+}
+
 func TestStravaFetchStreams_TruncatedBodyIsTransient(t *testing.T) {
 	srv := truncatedBodyServer(t)
 	defer srv.Close()

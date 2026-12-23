@@ -8,6 +8,7 @@
 	import { supabase } from '#lib/core/supabase.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
+	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { groupConnectedApps, listConnectedApps, revokeConnectedAppGroup, type ConnectedApp } from '#lib/oauth/consent.ts';
@@ -85,7 +86,6 @@
 						{#if app.clientIds.length > 1}
 							<span class="meta" data-testid="connected-app-connections">{m('connectedApps.connections', { count: app.clientIds.length })}</span>
 						{/if}
-						<span class="meta">{m('connectedApps.access')}</span>
 					</div>
 					<button
 						type="button"
@@ -100,6 +100,10 @@
 				</li>
 			{/each}
 		</ul>
+		<details class="access" data-testid="connected-apps-access">
+			<summary>{m('connectedApps.accessHeading')}</summary>
+			<ConnectedAppAccess />
+		</details>
 	{/if}
 
 	{#if actionError}
@@ -151,6 +155,15 @@
 	.meta {
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
+	}
+	.access {
+		margin-top: var(--space-sm);
+		font-size: 0.9rem;
+	}
+	.access summary {
+		cursor: pointer;
+		font-weight: 600;
+		padding: var(--space-xs) 0;
 	}
 	.danger {
 		color: var(--color-danger-text);

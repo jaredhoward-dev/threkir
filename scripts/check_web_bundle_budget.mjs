@@ -567,7 +567,34 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // Stacked on #1641's 2911 after origin/main 95e9990b0e was merged in: a local
 // build of the merged tree reads 2923 KB across 700 files, largest chunk
 // 299 KB. 2923 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2929;
+// Raised for the Claude connector fixes (PR #1674, issue #1672): the cards for
+// plan changes and whole plans a connected app drafted (PlanAppChanges,
+// PlanDraftsFromApps and their helpers), the water queue, the workout step
+// form, goals on the account, the connect guide and the access list shared by
+// the consent page and the Connected apps card. Route-level code only, no
+// dependency change; the largest chunk reads 299 KB on both sides. Locally,
+// with a placeholder env, origin/main a565140df3 -> this branch: 2926 KB
+// across 700 files -> 2946 across 706; summed per file, chunks +30.0 (some of
+// it catalogue parts, which this budget leaves out), route nodes +6.2,
+// stylesheets +0.6, entry +0.1. 2946 + the same 6 KB of cover.
+// Raised for the connected-app foundations (PR #1685, issue #1684): editing a
+// saved gym routine, sessions that carry their own steps, and the policy text
+// for what a connected app may do. Route-level code only, no dependency change;
+// the largest chunk reads 301 KB. CI measured 2952 KB across 706 files on main
+// (run 51137150919), with no cover left, and 2965 across 709 on the branch (run
+// 51149765853). Per page, against the web@1.44.0 build: the routine editor
+// +2.2, its edit page +1.6 (new), the Privacy Policy +2.2, the health-data
+// notice +0.7, the data chunk +0.5, the session page +0.4, the routine page
+// +0.2; the rest is spread over shared chunks. 2965 + the same 6 KB of cover.
+// Raised for food-first Nutrition and the session player (PR #1698, issues
+// #1694 and #1689). Route-level code only, no dependency change, nothing
+// duplicated; the largest chunk reads 301 KB on both sides. CI measured 2965 KB
+// across 709 files on main and 2982 across 710 on the branch (run 51194592092);
+// a local build of each reads the same. By the client manifest, 18.0 KB exact:
+// the session page and its player +5.7, /nutrition +3.7, the session plan form
+// +2.2, the Log food panel +2.1, the step labels +0.3; the rest is spread over
+// shared chunks. 2982 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2988;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

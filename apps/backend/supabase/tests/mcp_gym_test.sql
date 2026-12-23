@@ -14,13 +14,13 @@
 --      request_id, a load in a name or note, an unknown field, a bad unit,
 --      a load on a bodyweight move, load and percent together, no reps.
 --   6. The flag off refuses under MCPF1.
---   7. Delete removes only a routine Claude made, not one public or followed
---      by a class, and keeps the logged workout.
+--   7. Delete removes only a routine Claude made, not one public, followed
+--      by a class or edited since, and keeps the logged workout.
 --   8. create_session_plan's lifting refusal names create_gym_routine.
 --   9. The flag is in mcp_tool_flags(); anon and authenticated cannot call
 --      the functions.
 begin;
-select plan(43);
+select plan(45);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -83,7 +83,7 @@ select is((select count(*)::integer from mcp_gym_workouts(now() - interval '1 da
   'the window is honoured');
 select ok(not ('metadata' = any ((select p.proargnames from pg_proc p
                                      where p.proname = 'mcp_gym_workouts'
-                                       and p.pronamespace = 'public'::regnamespace)))),
+                                       and p.pronamespace = 'public'::regnamespace)::text[])),
   'metadata is not among the answered columns');
 
 -- ── 2. Routines ──
@@ -100,6 +100,7 @@ select lives_ok($$ insert into ids select 'lb', id from mcp_create_gym_routine('
     {"name": "Plank", "modality": "time", "sets": [{"duration_s": 60}]},
     {"name": "Push-up", "modality": "bodyweight_reps", "sets": [{"set_type": "amrap"}]}
   ]}') $$, 'a routine with loads in pounds is created');
+reset role;
 select is((select s.target_weight_kg from gym_routine_sets s
              join gym_routine_exercises e on e.id = s.routine_exercise_id
             where e.routine_id = (select v from ids where k = 'lb') and s.set_index = 0 and e.position = 0),
@@ -113,21 +114,26 @@ select is((select s.target_reps_max from gym_routine_sets s
   8, 'a rep range keeps its top');
 select is((select exercise_count from gym_routines where id = (select v from ids where k = 'lb')), 3,
   'the exercise count is stamped');
+set local role mcp_connector;
 select lives_ok($$ insert into ids select 'kg', id from mcp_create_gym_routine('{
   "request_id": "pgtap-gym-0002", "title": "Strength B", "unit": "kg",
   "exercises": [{"name": "Deadlift", "sets": [{"reps": 3, "load": 100.5}, {"reps": 3, "percent_1rm": 85}]}]}') $$,
   'a routine in kg with a percent-of-max set is created');
+reset role;
 select is((select max(s.target_weight_kg) from gym_routine_sets s
              join gym_routine_exercises e on e.id = s.routine_exercise_id
             where e.routine_id = (select v from ids where k = 'kg')), 100.50::numeric(7,2), 'kg is stored as given');
+set local role mcp_connector;
 select ok((select made_by_claude from mcp_gym_routines() where id = (select v from ids where k = 'lb')),
   'a routine Claude made is marked');
 select is((select id from mcp_create_gym_routine('{
   "request_id": "pgtap-gym-0002", "title": "Strength B", "unit": "kg",
   "exercises": [{"name": "Deadlift", "sets": [{"reps": 3, "load": 100.5}, {"reps": 3, "percent_1rm": 85}]}]}')),
   (select v from ids where k = 'kg'), 'a repeated request_id returns the first routine');
+reset role;
 select is((select count(*)::integer from gym_routines where author_id = '3f100000-0000-4000-8000-0000000000a1'), 3,
   'and creates nothing new');
+set local role mcp_connector;
 select throws_ok($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0002", "title": "Other", "unit": "kg",
   "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
   'MCPV1', 'this request_id already created a different routine; send a new request_id for a new routine',
@@ -160,8 +166,10 @@ select throws_like($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0
 select throws_like($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0017", "title": "T", "unit": "kg",
   "exercises": [{"name": "Squat", "sets": [{"load": 60}]}]}') $$,
   'exercise 1, set 1: reps is required%', 'a loaded set with no reps is refused');
+reset role;
 select is((select count(*)::integer from gym_routines where author_id = '3f100000-0000-4000-8000-0000000000a1'), 3,
   'no refused create left a routine behind');
+set local role mcp_connector;
 
 -- ── 7. Delete ──
 select throws_ok($$ select mcp_delete_gym_routine('3f100000-0000-4000-8000-000000000201') $$,
@@ -173,8 +181,20 @@ update gym_routines set is_public_template = true where id = (select v from ids 
 set local role mcp_connector;
 select throws_ok($$ select mcp_delete_gym_routine((select v from ids where k = 'kg')) $$,
   'MCPP1', null, 'a routine shared in the public library is not deleted');
+reset role;
+update gym_routines set is_public_template = false where id = (select v from ids where k = 'kg');
+update gym_routine_sets s set target_weight_kg = 110 from gym_routine_exercises e
+ where e.id = s.routine_exercise_id and e.routine_id = (select v from ids where k = 'kg') and s.set_index = 0;
+set local role mcp_connector;
+select throws_ok($$ select mcp_delete_gym_routine((select v from ids where k = 'kg')) $$,
+  'MCPP1', 'This routine was edited since a connected app made it, so deleting it would lose the runner''s changes; the runner can delete it in Threkir.',
+  'a routine the runner edited since is not deleted');
+select ok(exists (select 1 from mcp_gym_routines() where id = (select v from ids where k = 'kg')), 'and is still there');
+reset role;
+update gym_routines set last_modified_at = now() + interval '1 minute' where id = (select v from ids where k = 'lb');
+set local role mcp_connector;
 select is((select title from mcp_delete_gym_routine((select v from ids where k = 'lb'))), 'Strength A',
-  'a routine Claude made is deleted');
+  'a routine Claude made is deleted, though it was saved again unchanged');
 select ok(not exists (select 1 from mcp_gym_routines() where id = (select v from ids where k = 'lb')), 'and is gone');
 
 -- ── 8. Session plans send lifting here ──
@@ -186,7 +206,7 @@ reset role;
 update private.feature_flags set enabled = false where name = 'mcp_gym_write';
 set local role mcp_connector;
 select throws_ok($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0040", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
-  'MCPF1', 'Creating gym routines from Claude is not switched on.', 'the flag off refuses');
+  'MCPF1', 'Creating gym routines from a connected app is not switched on.', 'the flag off refuses');
 select is((mcp_tool_flags() ->> 'gym_write')::boolean, false, 'mcp_tool_flags answers gym_write');
 set local "request.jwt.claims" = '{"sub":"3f100000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f100000-0000-4000-8000-0000000000ff","client_id":"c1"}';
 select is((select count(*)::integer from mcp_gym_workouts(now() - interval '30 days', now() + interval '1 day'))

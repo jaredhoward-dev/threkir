@@ -28,8 +28,8 @@
 /// index gives it (a fix the timer skips still counts towards it), and the
 /// finish entered by [attemptFinishEntry], measured from the interpolated
 /// start crossing to the interpolated finish crossing.
-/// [LiveCourseDetector] finds a course the runner starts without having
-/// picked it.
+/// [LiveCourseDetector] follows the courses near a run that chose none, and
+/// tells the run screen nothing (#1661).
 library;
 
 import 'dart:math' as math;
@@ -176,9 +176,13 @@ class FollowedCourse {
     this.hasTurn = false,
     this.laps,
     this.courseId,
+    this.name,
   });
 
   final GlobalSegmentGeometry geometry;
+
+  /// The course's name, for the to-go chip and "Timing started".
+  final String? name;
 
   /// The park course's id, for its line spread ([CourseLineSpread]).
   final String? courseId;
@@ -790,7 +794,7 @@ class LiveCourseTracker {
 }
 
 /// How near the runner a course's start line must be, when the recording
-/// starts (or at the second look), for the course to be a candidate.
+/// starts (or at the second look), for the course to be followed silently.
 const double kLiveCourseDetectRadiusM = 400;
 
 /// How far into a recording without a found course the run screen looks once
@@ -816,16 +820,26 @@ const double kLiveCourseSecondLookM = 200;
   );
 }
 
-/// A park course near the runner that they did not pick (#1446): its name
-/// and the geometry it is timed by.
+/// A park course near the runner that they did not choose: its name and the
+/// geometry it is timed by.
 class LiveCourseCandidate {
   const LiveCourseCandidate(
-      {required this.name, required this.segment, this.courseId});
+      {required this.name,
+      required this.segment,
+      this.courseId,
+      this.segmentId,
+      this.routeId});
 
+  /// The course's short name when it has one (#1661 § 5), else its full one.
   final String name;
-
-  /// The park course's id, for its line spread ([CourseLineSpread]).
   final String? courseId;
+
+  /// `global_segments.id`, what `run_park_course_times` names the course by.
+  final String? segmentId;
+
+  /// The course's own route: a run that followed it chose the course
+  /// (`private.run_chose_global_segment`).
+  final String? routeId;
   final GlobalSegmentGeometry segment;
 }
 
@@ -847,34 +861,20 @@ List<LiveCourseCandidate> nearbyCourseCandidates(
       continue;
     }
     out.add(LiveCourseCandidate(
-        name: listing.segment.name,
+        name: listing.course.shortName ?? listing.segment.name,
         segment: geometry,
-        courseId: listing.course.id));
+        courseId: listing.course.id,
+        segmentId: listing.segment.id,
+        routeId: listing.course.routeId));
   }
   return out;
 }
 
-/// A course the runner started without picking it, with what to say now.
-class LiveCourseAdoption {
-  const LiveCourseAdoption({
-    required this.candidate,
-    required this.tracker,
-    required this.events,
-  });
-
-  final LiveCourseCandidate candidate;
-
-  /// Already fed the line so far; the run screen keeps feeding it.
-  final LiveCourseTracker tracker;
-
-  /// "Timing started", and "Finished!" if the board already times the line.
-  final List<LiveCourseEvent> events;
-}
-
-/// Follows every candidate course at once, silently, until the runner leaves
-/// one's start box going forward ([offer] then adopts it). When several
-/// start on the same fix (courses sharing a start), it waits until the line
-/// leaves all but one of them, or one finishes.
+/// Follows every candidate course of a run that chose none, and says
+/// nothing: being near a start line is not choosing a course (#1661), so
+/// [offer] and [settle] return no events and the trackers' own are dropped
+/// here. All it keeps is [times], the courses the board would time the
+/// recording on, for the finished summary to read offline.
 class LiveCourseDetector {
   LiveCourseDetector(List<LiveCourseCandidate> candidates,
       {String? activityType})
@@ -891,41 +891,24 @@ class LiveCourseDetector {
 
   bool get isEmpty => _entries.isEmpty;
 
-  LiveCourseAdoption? offer(List<Waypoint> line) {
+  void offer(List<Waypoint> line) {
     for (final e in _entries) {
       e.tracker.offer(line);
     }
-    final going = [
-      for (final e in _entries)
-        if (e.tracker.phase != LiveCoursePhase.waiting) e,
-    ];
-    if (going.isEmpty) return null;
-    final finished = [
-      for (final e in going)
-        if (e.tracker.phase == LiveCoursePhase.finished) e,
-    ];
-    final onLine = [
-      for (final e in going)
-        if ((e.tracker.offsetFromLineM ?? double.infinity) <=
-            kLiveCourseOffCourseM)
-          e,
-    ];
-    final pick = going.length == 1
-        ? going.single
-        : finished.isNotEmpty
-            ? finished.first
-            : onLine.length == 1
-                ? onLine.single
-                : null;
-    if (pick == null) return null;
-    final t = pick.tracker;
-    return LiveCourseAdoption(
-      candidate: pick.candidate,
-      tracker: t,
-      events: [
-        const LiveCourseEvent.started(),
-        if (t.finishedSeconds case final s?) LiveCourseEvent.finished(s),
-      ],
-    );
   }
+
+  /// The recording stopped on [line]: a course the board times only as the
+  /// recording ends is finished here ([LiveCourseTracker.settle]).
+  void settle(List<Waypoint> line) {
+    for (final e in _entries) {
+      e.tracker.settle(line);
+    }
+  }
+
+  /// The courses the recording has covered so far, with the board's time.
+  List<({LiveCourseCandidate candidate, double timeSeconds})> get times => [
+        for (final e in _entries)
+          if (e.tracker.finishedSeconds case final s?)
+            (candidate: e.candidate, timeSeconds: s),
+      ];
 }

@@ -258,6 +258,126 @@ test('a run another tab added first counts as already here', async () => {
 	assert.deepEqual([out.imported, out.skipped, out.failed], [0, 1, 0]);
 });
 
+/// A FIT recorded on a treadmill: three heart-rate records with no position,
+/// and a session of 1800 s over 5000 m whose sub_sport is treadmill (1) unless
+/// another is given.
+function treadmillFit(subSport = 1): Uint8Array {
+	const chunks: Buffer[] = [];
+	const define = (local: number, global: number, fields: [number, number, number][]) => {
+		const def = Buffer.alloc(6 + fields.length * 3);
+		def[0] = 0x40 | local;
+		def.writeUInt16LE(global, 3);
+		def[5] = fields.length;
+		fields.forEach((f, i) => def.set(f, 6 + i * 3));
+		chunks.push(def);
+	};
+	const t0 = 1000000000;
+	define(0, 20, [[253, 4, 0x86], [3, 1, 0x02]]);
+	for (const [dt, bpm] of [[0, 140], [1, 150], [2, 160]] as const) {
+		const d = Buffer.alloc(6);
+		d.writeUInt32LE(t0 + dt, 1);
+		d[5] = bpm;
+		chunks.push(d);
+	}
+	define(1, 18, [[2, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00], [7, 4, 0x86], [9, 4, 0x86]]);
+	const session = Buffer.alloc(15);
+	session[0] = 1;
+	session.writeUInt32LE(t0, 1);
+	session[5] = 1;
+	session[6] = subSport;
+	session.writeUInt32LE(1800 * 1000, 7);
+	session.writeUInt32LE(5000 * 100, 11);
+	chunks.push(session);
+	const body = Buffer.concat(chunks);
+	const header = Buffer.alloc(12);
+	header[0] = 12;
+	header[1] = 0x10;
+	header.writeUInt16LE(2140, 2);
+	header.writeUInt32LE(body.length, 4);
+	header.write('.FIT', 8, 'ascii');
+	return new Uint8Array(Buffer.concat([header, body, Buffer.alloc(2)]));
+}
+
+test('a treadmill file comes in without a map, with its heart rate and Strava\'s distance and time', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 4800 }]),
+			'activities/1.fit': treadmillFit(),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed, out.missingMaps.items.length], [1, 0, 0]);
+	const { input } = account.runs[0];
+	assert.equal(input.track, undefined);
+	assert.deepEqual(input.hrSeries?.map((s) => s.bpm), [140, 150, 160]);
+	assert.deepEqual([input.distance_m, input.duration_s], [4800, 1800]);
+});
+
+test('a treadmill file gives the distance when the csv row has none', async () => {
+	const account = new Account();
+	await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 0 }]),
+			'activities/1.fit': treadmillFit(),
+		}),
+		account,
+	);
+	assert.equal(account.runs[0].input.distance_m, 5000);
+});
+
+test('a FIT whose session says treadmill, indoor or virtual is an indoor run', async () => {
+	for (const subSport of [1, 45, 58]) {
+		const account = new Account();
+		await importStravaZip(
+			await zipOf({
+				'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 4800 }]),
+				'activities/1.fit': treadmillFit(subSport),
+			}),
+			account,
+		);
+		assert.equal(account.runs[0].input.metadata.indoor, true, `sub_sport ${subSport}`);
+	}
+});
+
+test('a file with no positions and no indoor sub_sport is not marked indoor', async () => {
+	const account = new Account();
+	await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.fit', metres: 4800 },
+				{ id: '2', date: 'Mar 12, 2019, 1:15:00 AM' },
+				{ id: '3', date: 'Mar 13, 2019, 1:15:00 AM', file: 'activities/3.geojson' },
+			]),
+			'activities/1.fit': treadmillFit(0),
+			'activities/3.geojson': TRACK,
+		}),
+		account,
+	);
+	assert.equal(account.runs.length, 3);
+	for (const run of account.runs) assert.equal('indoor' in run.input.metadata, false);
+});
+
+test('a row Strava names a virtual run is an indoor run, with or without a file', async () => {
+	const account = new Account();
+	await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', type: 'Virtual Run' },
+				{ id: '2', type: 'Virtueller Lauf', date: 'Mar 12, 2019, 1:15:00 AM', file: 'activities/2.geojson' },
+				{ id: '3', type: 'Trail Run', date: 'Mar 13, 2019, 1:15:00 AM' },
+			]),
+			'activities/2.geojson': TRACK,
+		}),
+		account,
+	);
+	assert.equal(account.runs.length, 3);
+	const indoorById = Object.fromEntries(
+		account.runs.map((r) => [r.input.metadata.strava_id, r.input.metadata.indoor === true]),
+	);
+	assert.deepEqual(indoorById, { '1': true, '2': true, '3': false });
+});
+
 test('an archive zipped again from its folder imports with its tracks', async () => {
 	const account = new Account();
 	const out = await importStravaZip(

@@ -39,6 +39,7 @@
     {
       "slug": "middlesex-fells-5k",
       "name": "Middlesex Fells Reservation, 5 km",
+      "short_name": "Middlesex Fells Reservation 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -349,6 +350,7 @@
     {
       "slug": "middlesex-fells-10k",
       "name": "Middlesex Fells Reservation, 10 km",
+      "short_name": "Middlesex Fells Reservation 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -780,6 +782,7 @@
     {
       "slug": "middlesex-fells-half",
       "name": "Middlesex Fells Reservation, half marathon",
+      "short_name": "Middlesex Fells Reservation Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

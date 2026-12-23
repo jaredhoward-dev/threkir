@@ -3,18 +3,28 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:core_models/core_models.dart' show DistanceUnit;
+import 'package:core_models/core_models.dart'
+    show
+        DistanceUnit,
+        GlobalSegmentRow,
+        ParkCourseListing,
+        ParkCourseRow,
+        Waypoint;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
+import 'package:ui_kit/ui_kit.dart' show MapOverlayChip;
 
+import '../lib/backend_timeout.dart';
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/nearby_courses.dart';
 import '../lib/pre_run_status.dart';
 import '../lib/screens/run_glance_map_screen.dart';
 import '../lib/tile_cache.dart';
@@ -77,6 +87,16 @@ class _FakeProbe implements PreRunProbe {
   Future<bool> preciseLocation() async => precise;
 
   @override
+  bool promptsForPrecise = true;
+  bool preciseAfterRequest = true;
+
+  @override
+  Future<void> requestPreciseLocation() async {
+    calls.add('requestPreciseLocation');
+    precise = preciseAfterRequest;
+  }
+
+  @override
   Future<Position?> lastKnownPosition() async => lastKnown;
 
   @override
@@ -102,6 +122,19 @@ class _FakeProbe implements PreRunProbe {
 
   @override
   Future<void> openAppSettings() async => calls.add('openAppSettings');
+
+  @override
+  Future<void> openBatterySettings() async => calls.add('openBatterySettings');
+}
+
+class _CountingGeolocator extends GeolocatorPlatform {
+  int requests = 0;
+
+  @override
+  Future<LocationPermission> requestPermission() async {
+    requests++;
+    return LocationPermission.whileInUse;
+  }
 }
 
 /// A tile provider whose every tile fails to decode, as a dead tile server's
@@ -110,6 +143,12 @@ class _BrokenTileProvider extends TileProvider {
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
       MemoryImage(Uint8List.fromList(utf8.encode('not a png')));
+}
+
+class _ThrowingProbe extends _FakeProbe {
+  @override
+  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) =>
+      throw StateError('no plugin');
 }
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
@@ -127,6 +166,16 @@ Future<void> _pump(
   _Clock? clock,
   ({Gate start, Gate finish})? courseBoxes,
   List<({double lat, double lng})>? courseWalkIn,
+  List<Waypoint>? plannedRoute,
+  NearbyCourseRead? nearbyCourses,
+  GroupRunCourseRead? groupRunCourse,
+  Future<void> Function(ParkCourseListing course)? onRunCourse,
+  Set<PreRunExtra> dismissedLimits = const {},
+  Future<void> Function(PreRunExtra extra, bool dismissed)? onLimitDismissed,
+  bool indoorArmed = false,
+  bool indoorFromBelt = false,
+  bool indoorCountsSteps = true,
+  ValueChanged<bool>? onIndoorChanged,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -137,7 +186,17 @@ Future<void> _pump(
             fixesAllowed: fixesAllowed,
             clock: clock,
             courseBoxes: courseBoxes,
-            courseWalkIn: courseWalkIn)),
+            courseWalkIn: courseWalkIn,
+            plannedRoute: plannedRoute,
+            nearbyCourses: nearbyCourses,
+            groupRunCourse: groupRunCourse,
+            onRunCourse: onRunCourse,
+            dismissedLimits: dismissedLimits,
+            onLimitDismissed: onLimitDismissed,
+            indoorArmed: indoorArmed,
+            indoorFromBelt: indoorFromBelt,
+            indoorCountsSteps: indoorCountsSteps,
+            onIndoorChanged: onIndoorChanged)),
   ));
   await _settleChecks(tester);
 }
@@ -147,7 +206,18 @@ Widget _host(_FakeProbe probe,
         ValueListenable<bool>? fixesAllowed,
         _Clock? clock,
         ({Gate start, Gate finish})? courseBoxes,
-        List<({double lat, double lng})>? courseWalkIn}) =>
+        List<({double lat, double lng})>? courseWalkIn,
+        List<Waypoint>? plannedRoute,
+        NearbyCourseRead? nearbyCourses,
+        GroupRunCourseRead? groupRunCourse,
+        Future<void> Function(ParkCourseListing course)? onRunCourse,
+        Set<PreRunExtra> dismissedLimits = const {},
+        Future<void> Function(PreRunExtra extra, bool dismissed)?
+            onLimitDismissed,
+        bool indoorArmed = false,
+        bool indoorFromBelt = false,
+        bool indoorCountsSteps = true,
+        ValueChanged<bool>? onIndoorChanged}) =>
     CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -160,10 +230,68 @@ Widget _host(_FakeProbe probe,
             unit: DistanceUnit.km,
             courseBoxes: courseBoxes,
             courseWalkIn: courseWalkIn,
+            plannedRoute: plannedRoute,
+            nearbyCourses: nearbyCourses,
+            groupRunCourse: groupRunCourse,
+            onRunCourse: onRunCourse,
+            dismissedLimits: dismissedLimits,
+            onLimitDismissed: onLimitDismissed,
+            indoorArmed: indoorArmed,
+            indoorFromBelt: indoorFromBelt,
+            indoorCountsSteps: indoorCountsSteps,
+            onIndoorChanged: onIndoorChanged,
             clock: (clock ?? _Clock()).call,
           ),
         ),
       ],
+    );
+
+/// A loop course whose start line is [startLat] on the fixes' meridian.
+ParkCourseListing _course(
+  String id,
+  String name, {
+  double startLat = 37.4205,
+  String? shortName,
+  int laps = 1,
+  String status = 'open',
+  String? routeId = 'route',
+}) =>
+    ParkCourseListing(
+      course: ParkCourseRow.fromJson({
+        'id': id,
+        'park_id': 'p1',
+        'global_segment_id': 's-$id',
+        'route_id': routeId == null ? null : '$routeId-$id',
+        'slug': id,
+        'short_name': shortName,
+        'laps': laps,
+        'course_shape': 'loop',
+        'status': status,
+        'geometry_source': 'osm',
+        'seasonal_closures': const <dynamic>[],
+        'checkpoints': const <dynamic>[],
+        'created_at': '2026-11-20T00:00:00Z',
+      }),
+      segment: GlobalSegmentRow.fromJson({
+        'id': 's-$id',
+        'name': name,
+        'waypoints': [
+          {'lat': startLat, 'lng': -122.08},
+          {'lat': startLat + 0.004, 'lng': -122.08},
+        ],
+        'distance_m': 10000,
+        'surface': 'trail',
+        'is_active': true,
+        'created_at': '2026-11-20T00:00:00Z',
+        'start_gate_lat': startLat,
+        'start_gate_lng': -122.08,
+        'start_gate_bearing_deg': 0,
+        'start_gate_half_width_m': 15,
+        'end_gate_lat': startLat,
+        'end_gate_lng': -122.08,
+        'end_gate_bearing_deg': 0,
+        'end_gate_half_width_m': 15,
+      }),
     );
 
 /// The checks are microtask chains over the fake probe; a few pumps drain them
@@ -230,21 +358,40 @@ void main() {
 
   group('preRunRemedy', () {
     test('asks while Android will still prompt, then sends to settings', () {
-      expect(preRunRemedy(ph.PermissionStatus.denied), PreRunRemedy.request);
-      expect(preRunRemedy(ph.PermissionStatus.permanentlyDenied),
-          PreRunRemedy.openSettings);
-      expect(preRunRemedy(ph.PermissionStatus.restricted),
-          PreRunRemedy.openSettings);
+      for (final extra in [
+        PreRunExtra.activityRecognition,
+        PreRunExtra.notifications,
+      ]) {
+        expect(preRunRemedy(extra, ph.PermissionStatus.denied),
+            PreRunRemedy.request);
+        expect(preRunRemedy(extra, ph.PermissionStatus.permanentlyDenied),
+            PreRunRemedy.openSettings);
+        expect(preRunRemedy(extra, ph.PermissionStatus.restricted),
+            PreRunRemedy.openSettings);
+      }
+    });
+
+    test('"Allow all the time" and the battery exemption are settings only',
+        () {
+      for (final extra in [
+        PreRunExtra.backgroundLocation,
+        PreRunExtra.batteryOptimisation,
+      ]) {
+        expect(preRunRemedy(extra, ph.PermissionStatus.denied),
+            PreRunRemedy.openSettings);
+      }
     });
 
     test('says nothing for a grant or an unread status', () {
-      for (final s in [
-        ph.PermissionStatus.granted,
-        ph.PermissionStatus.limited,
-        ph.PermissionStatus.provisional,
-        null,
-      ]) {
-        expect(preRunRemedy(s), isNull, reason: '$s');
+      for (final extra in PreRunExtra.values) {
+        for (final s in [
+          ph.PermissionStatus.granted,
+          ph.PermissionStatus.limited,
+          ph.PermissionStatus.provisional,
+          null,
+        ]) {
+          expect(preRunRemedy(extra, s), isNull, reason: '$extra $s');
+        }
       }
     });
   });
@@ -406,7 +553,7 @@ void main() {
           reason: 'a cached place is not a current fix');
       expect(map.interactive, isFalse,
           reason: 'a drag over the preview scrolls the page');
-      expect(find.text(_l10n.runPreRunSearching), findsOneWidget);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsOneWidget);
     });
 
     testWidgets('a good fix reads GPS ready with its accuracy', (tester) async {
@@ -445,7 +592,7 @@ void main() {
       clock.now = clock.now.add(const Duration(seconds: 11));
       await tester.pump(kPreRunRecheckInterval);
       await _settleChecks(tester);
-      expect(find.text(_l10n.runPreRunSearching), findsOneWidget);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsOneWidget);
     });
 
     testWidgets('Location switched off while the page shows is caught',
@@ -579,27 +726,870 @@ void main() {
     });
   });
 
-  group('losses the run can start with', () {
-    testWidgets('approximate location only offers settings', (tester) async {
-      final probe = _FakeProbe()..precise = false;
-      await _pump(tester, probe);
-      expect(find.byKey(const ValueKey('pre-run-approximate')), findsOneWidget);
-      expect(find.text(_l10n.runPreciseLocationOff), findsOneWidget);
+  // At Deep Run Park the idle map showed no start line and no course, and
+  // the run then adopted one 100 m in (#1661). Near a start the page now
+  // offers the course; only a tap chooses it.
+  group('a course starting where the runner stands', () {
+    const chip = ValueKey('pre-run-nearby-chip');
+
+    LiveRunMap map(WidgetTester tester) =>
+        tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+
+    testWidgets('one course: its short name, how far, Run it, and its boxes',
+        (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [
+                _course('c1', 'Deep Run Park, 10 km (2 laps)',
+                    shortName: 'Deep Run 10K'),
+              ],
+          onRunCourse: (c) async => ran.add(c.course.id));
+      expect(find.byKey(chip), findsNothing);
+
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(chip), matching: find.text('Deep Run 10K · 56 m')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Run Deep Run 10K. Its start is 56 m away.'),
+          findsOneWidget);
+      expect(tester.getSize(find.byKey(chip)).height, greaterThanOrEqualTo(48));
+      expect(map(tester).courseBoxes, isNull,
+          reason: 'a finish box is drawn for a chosen course only');
+      expect(map(tester).offeredCourseBoxes.single.start.lat, 37.4205);
+      expect(find.byKey(const ValueKey('course-start-boxes')), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-boxes')), findsNothing);
+      expect(map(tester).keepInView, isNull);
+      expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
+      expect(ran, isEmpty);
+
+      await tester.tap(find.byKey(chip));
+      await _settleChecks(tester);
+      expect(ran, ['c1']);
     });
 
-    testWidgets('Physical activity off says what is lost and asks',
+    testWidgets('two courses: a count that opens a picker', (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [
+                _course('c5', 'Deep Run Park, 5 km', startLat: 37.4207),
+                _course('c10', 'Deep Run Park, 10 km (2 laps)', laps: 2),
+              ],
+          onRunCourse: (c) async => ran.add(c.course.id));
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(chip), matching: find.text('2 courses')),
+          findsOneWidget);
+      expect(find.text('Run it'), findsNothing);
+      expect(
+          find.bySemanticsLabel('2 courses start here. Choose one to run.'),
+          findsOneWidget);
+      expect(map(tester).courseBoxes, isNull);
+      expect([for (final b in map(tester).offeredCourseBoxes) b.start.lat],
+          [37.4205, 37.4207],
+          reason: 'every offered course has its start box on the map');
+      final drawn = tester.widget<PolygonLayer>(
+          find.byKey(const ValueKey('course-start-boxes')));
+      expect(drawn.polygons, hasLength(2));
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Courses starting here'), findsOneWidget);
+      expect(find.text('10.00 km · 2 laps · 56 m away'), findsOneWidget);
+      expect(find.text('10.00 km · 78 m away'), findsOneWidget);
+      expect(ran, isEmpty);
+
+      await tester
+          .tap(find.byKey(const ValueKey('pre-run-nearby-course-c5')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(ran, ['c5']);
+      expect(find.text('Courses starting here'), findsNothing);
+    });
+
+    testWidgets('a course or route already chosen: no chip and no read',
+        (tester) async {
+      final gate =
+          Gate(lat: 37.4205, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
+      for (final chosen in ['course', 'route']) {
+        final probe = _FakeProbe();
+        var reads = 0;
+        await _pump(tester, probe,
+            courseBoxes:
+                chosen == 'course' ? (start: gate, finish: gate) : null,
+            plannedRoute: const [
+              Waypoint(lat: 37.4205, lng: -122.08),
+              Waypoint(lat: 37.4245, lng: -122.08),
+            ],
+            nearbyCourses: (lat, lng) async {
+              reads++;
+              return [_course('c1', 'Loop')];
+            },
+            onRunCourse: (_) async {});
+        probe.emit(_position());
+        await _settleChecks(tester);
+
+        expect(find.byKey(chip), findsNothing, reason: chosen);
+        expect(reads, 0, reason: chosen);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a start further off, a closed course and one with no route '
+        'are not offered', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [
+                _course('far', 'Far loop', startLat: 37.423),
+                _course('closed', 'Closed loop', status: 'closed'),
+                _course('lineless', 'No route', routeId: null),
+              ],
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(find.byKey(chip), findsNothing);
+      expect(map(tester).courseBoxes, isNull);
+    });
+
+    testWidgets('a failed read leaves the page as it was, and is not retried '
+        'on every fix', (tester) async {
+      final probe = _FakeProbe();
+      final clock = _Clock();
+      var reads = 0;
+      var fail = true;
+      await _pump(tester, probe,
+          clock: clock,
+          nearbyCourses: (lat, lng) async {
+            reads++;
+            if (fail) throw StateError('offline');
+            return [_course('c1', 'Loop')];
+          },
+          onRunCourse: (_) async {});
+      for (var i = 0; i < 5; i++) {
+        probe.emit(_position());
+        await _settleChecks(tester);
+      }
+
+      expect(reads, 1);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(chip), findsNothing);
+      expect(find.text('GPS ready · ±5 m'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-look-around')), findsOneWidget);
+      expect(map(tester).courseBoxes, isNull);
+
+      fail = false;
+      clock.now = clock.now.add(kPreRunCourseRetry);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(reads, 2);
+      expect(find.byKey(chip), findsOneWidget);
+    });
+
+    testWidgets('a read that never answers is given up on, so a later fix '
+        'reads again', (tester) async {
+      final probe = _FakeProbe();
+      final clock = _Clock();
+      var reads = 0;
+      await _pump(tester, probe,
+          clock: clock,
+          nearbyCourses: (lat, lng) {
+            reads++;
+            return reads == 1
+                ? Completer<List<ParkCourseListing>>().future
+                : Future.value([_course('c1', 'Loop')]);
+          },
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+      clock.now = clock.now.add(kPreRunCourseRetry);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(reads, 1, reason: 'the first read is still out');
+
+      await tester.pump(kBackendLoadTimeout);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(reads, 2);
+      expect(find.byKey(chip), findsOneWidget);
+    });
+
+    testWidgets('Run it shows it is loading and takes no second tap',
+        (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      final gate = Completer<void>();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [_course('c1', 'Loop')],
+          onRunCourse: (c) {
+            ran.add(c.course.id);
+            return gate.future;
+          });
+      probe.emit(_position());
+      await _settleChecks(tester);
+      const loading = ValueKey('pre-run-nearby-loading');
+      expect(find.byKey(loading), findsNothing);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(find.byKey(loading), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(ran, ['c1']);
+
+      gate.complete();
+      await _settleChecks(tester);
+      expect(find.byKey(loading), findsNothing);
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(ran, ['c1', 'c1']);
+    });
+
+    testWidgets('once chosen, the approach chip sits where the offer did',
+        (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [_course('c1', 'Loop')],
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+      final offerEnd = tester
+          .getTopRight(find.descendant(
+              of: find.byKey(chip), matching: find.byType(MapOverlayChip)))
+          .dx;
+      final mapEnd = tester.getTopRight(find.byType(LiveRunMap)).dx;
+      expect(offerEnd, moreOrLessEquals(mapEnd - 12));
+
+      final gate =
+          Gate(lat: 37.4205, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
+      await _pump(tester, probe, courseBoxes: (start: gate, finish: gate));
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(find.byKey(chip), findsNothing);
+      expect(
+          tester
+              .getTopRight(find.byKey(const ValueKey('pre-run-course-chip')))
+              .dx,
+          moreOrLessEquals(offerEnd));
+    });
+
+    testWidgets('reads once where the runner stands, again after moving',
+        (tester) async {
+      final probe = _FakeProbe();
+      var reads = 0;
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async {
+            reads++;
+            return [_course('c1', 'Loop')];
+          },
+          onRunCourse: (_) async {});
+      for (var i = 0; i < 4; i++) {
+        probe.emit(_position(lat: 37.42 + i * 0.0001));
+        await _settleChecks(tester);
+      }
+      expect(reads, 1);
+
+      probe.emit(_position(lat: 37.4219));
+      await _settleChecks(tester);
+      expect(reads, 2);
+    });
+  });
+
+  group('the course of a group run the runner is going to (#1627)', () {
+    const chip = ValueKey('pre-run-nearby-chip');
+    final startsAt = DateTime.utc(2026, 11, 13, 7, 30);
+
+    GroupRunCourse groupRun(ParkCourseListing listing) => GroupRunCourse(
+        listing: listing, eventTitle: 'Tuesday tempo', startsAt: startsAt);
+
+    // Its start is 11 km from the fixes.
+    ParkCourseListing away() =>
+        _course('g1', 'Far Park, 10 km', shortName: 'Far Park 10K', startLat: 37.52);
+
+    testWidgets('offered away from its start, naming the run, read once',
+        (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      var reads = 0;
+      await _pump(tester, probe,
+          groupRunCourse: () async {
+            reads++;
+            return groupRun(away());
+          },
+          onRunCourse: (c) async => ran.add(c.course.id));
+      probe.emit(_position());
+      await _settleChecks(tester);
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(reads, 1);
+      expect(
+          find.descendant(
+              of: find.byKey(chip),
+              matching: find.text('Far Park 10K · Tuesday tempo')),
+          findsOneWidget);
+      expect(
+          find.bySemanticsLabel('Run Far Park 10K, the course of Tuesday '
+              'tempo, the group run you are going to.'),
+          findsOneWidget);
+      expect(tester.getSize(find.byKey(chip)).height, greaterThanOrEqualTo(48));
+      expect(ran, isEmpty);
+
+      await tester.tap(find.byKey(chip));
+      await _settleChecks(tester);
+      expect(ran, ['g1']);
+    });
+
+    testWidgets('shares the picker with the courses starting here, and a '
+        'course is listed once', (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      await _pump(tester, probe,
+          groupRunCourse: () async =>
+              groupRun(_course('c10', 'Deep Run Park, 10 km (2 laps)', laps: 2)),
+          nearbyCourses: (lat, lng) async => [
+                _course('c5', 'Deep Run Park, 5 km', startLat: 37.4207),
+                _course('c10', 'Deep Run Park, 10 km (2 laps)', laps: 2),
+              ],
+          onRunCourse: (c) async => ran.add(c.course.id));
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(chip), matching: find.text('2 courses')),
+          findsOneWidget);
+      expect(
+          find.bySemanticsLabel(
+              '2 courses to choose from. Choose one to run.'),
+          findsOneWidget);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Choose a course'), findsOneWidget);
+      expect(find.text('10.00 km · 2 laps · Tuesday tempo'), findsOneWidget);
+      expect(find.text('10.00 km · 78 m away'), findsOneWidget);
+
+      await tester
+          .tap(find.byKey(const ValueKey('pre-run-nearby-course-c10')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(ran, ['c10']);
+    });
+
+    testWidgets('not offered once its window has closed, when the read '
+        'fails, for a closed course, or with a route chosen', (tester) async {
+      Future<void> expectNoChip(
+        GroupRunCourseRead read, {
+        _Clock? clock,
+        List<Waypoint>? plannedRoute,
+      }) async {
+        final probe = _FakeProbe();
+        await _pump(tester, probe,
+            clock: clock,
+            plannedRoute: plannedRoute,
+            groupRunCourse: read,
+            onRunCourse: (_) async {});
+        probe.emit(_position());
+        await _settleChecks(tester);
+        expect(find.byKey(chip), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+
+      await expectNoChip(() async => groupRun(away()),
+          clock: _Clock()..now = startsAt.add(const Duration(hours: 2)));
+      await expectNoChip(() async => groupRun(away()),
+          clock: _Clock()
+            ..now = startsAt.subtract(const Duration(hours: 2, minutes: 1)));
+      await expectNoChip(() => throw StateError('offline'));
+      await expectNoChip(() async => null);
+      await expectNoChip(
+          () async => groupRun(_course('g1', 'Far Park', status: 'closed')));
+      await expectNoChip(() async => groupRun(away()), plannedRoute: const [
+        Waypoint(lat: 37.42, lng: -122.08),
+        Waypoint(lat: 37.43, lng: -122.08),
+      ]);
+    });
+
+    testWidgets('read again each time the page comes back on screen',
+        (tester) async {
+      final probe = _FakeProbe();
+      final shown = ValueNotifier(true);
+      var reads = 0;
+      await _pump(tester, probe,
+          shown: shown,
+          groupRunCourse: () async {
+            reads++;
+            return null;
+          },
+          onRunCourse: (_) async {});
+      expect(reads, 1);
+      shown.value = false;
+      await _settleChecks(tester);
+      shown.value = true;
+      await _settleChecks(tester);
+      expect(reads, 2);
+    });
+  });
+
+  worstCaseTestWidgets('The idle group run course chip', (tester, locale) async {
+    final probe = _FakeProbe();
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: _host(probe,
+            groupRunCourse: () async => GroupRunCourse(
+                  listing: _course('c1',
+                      'Shenandoah River Raymond R. Guest Jr. State Park, 10 km (2 laps)',
+                      startLat: 37.52),
+                  eventTitle:
+                      'Shenandoah Valley Runners Saturday morning long run',
+                  startsAt: DateTime.utc(2026, 11, 13, 7, 30),
+                ),
+            onRunCourse: (_) async {}),
+      ),
+    ));
+    await _settleChecks(tester);
+    probe.emit(_position());
+    await _settleChecks(tester);
+    expect(find.byKey(const ValueKey('pre-run-nearby-chip')), findsOneWidget);
+  });
+
+  worstCaseTestWidgets('The idle nearby course chip', (tester, locale) async {
+    final probe = _FakeProbe();
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: _host(probe,
+            nearbyCourses: (lat, lng) async => [
+                  _course('c1',
+                      'Shenandoah River Raymond R. Guest Jr. State Park, 10 km (2 laps)'),
+                ],
+            onRunCourse: (_) async {}),
+      ),
+    ));
+    await _settleChecks(tester);
+    probe.emit(_position());
+    await _settleChecks(tester);
+    expect(find.byKey(const ValueKey('pre-run-nearby-chip')), findsOneWidget);
+  });
+
+  worstCaseTestWidgets('The idle nearby course picker', (tester, locale) async {
+    final probe = _FakeProbe();
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: _host(probe,
+            nearbyCourses: (lat, lng) async => [
+                  _course('c1',
+                      'Shenandoah River Raymond R. Guest Jr. State Park, 10 km (2 laps)',
+                      laps: 2),
+                  _course('c2', 'Deep Run Park, 5 km', startLat: 37.4207),
+                ],
+            onRunCourse: (_) async {}),
+      ),
+    ));
+    await _settleChecks(tester);
+    probe.emit(_position());
+    await _settleChecks(tester);
+    await tester.tap(find.byKey(const ValueKey('pre-run-nearby-chip')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('pre-run-nearby-course-c2')),
+        findsOneWidget);
+  });
+
+  worstCaseTestWidgets('The idle warning line and its sheet',
+      (tester, locale) async {
+    final probe = _FakeProbe()
+      ..precise = false
+      ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+      ..extras[PreRunExtra.notifications] = ph.PermissionStatus.permanentlyDenied
+      ..extras[PreRunExtra.backgroundLocation] = ph.PermissionStatus.denied
+      ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(body: _host(probe)),
+    ));
+    await _settleChecks(tester);
+    final line = find.byKey(const ValueKey('pre-run-limits'));
+    expect(line, findsOneWidget);
+    expect(find.byKey(const ValueKey('pre-run-approximate')), findsOneWidget);
+    await tester.ensureVisible(line);
+    await tester.pump();
+    await tester.tap(line);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('pre-run-limit-batteryOptimisation')),
+        findsOneWidget);
+  });
+
+  // #1662: an indoor run is chosen before Start, on the page, while GPS is
+  // still searching; the choice and its Undo then stay whatever GPS does.
+  group('Running indoors?', () {
+    final link = find.byKey(const ValueKey('pre-run-indoors'));
+    final armedLine = find.byKey(const ValueKey('pre-run-indoors-armed'));
+
+    Future<ValueNotifier<bool>> pumpArmable(
+        WidgetTester tester, _FakeProbe probe,
+        {bool belt = false, bool steps = true, _Clock? clock}) async {
+      final armed = ValueNotifier(false);
+      addTearDown(armed.dispose);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ValueListenableBuilder<bool>(
+            valueListenable: armed,
+            builder: (_, on, __) => _host(probe,
+                clock: clock,
+                indoorArmed: on,
+                indoorFromBelt: belt,
+                indoorCountsSteps: steps,
+                onIndoorChanged: (v) => armed.value = v),
+          ),
+        ),
+      ));
+      await _settleChecks(tester);
+      return armed;
+    }
+
+    testWidgets('the link shows only while GPS is searching', (tester) async {
+      final probe = _FakeProbe();
+      await pumpArmable(tester, probe);
+      expect(link, findsOneWidget);
+      expect(find.text(_l10n.runPreRunIndoorsLink), findsOneWidget);
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsOneWidget);
+      expect(link, findsNothing);
+    });
+
+    for (final state in ['services off', 'permission blocked']) {
+      testWidgets('no link with $state: that page has its own fix',
+          (tester) async {
+        final probe = _FakeProbe();
+        if (state == 'services off') {
+          probe.servicesOn = false;
+        } else {
+          probe.permission = LocationPermission.deniedForever;
+        }
+        await pumpArmable(tester, probe);
+        expect(link, findsNothing);
+      });
+    }
+
+    testWidgets('no link where the page was given nothing to arm',
+        (tester) async {
+      await _pump(tester, _FakeProbe());
+      expect(link, findsNothing);
+    });
+
+    testWidgets('a tap arms the indoor run, and Undo takes it back',
+        (tester) async {
+      final probe = _FakeProbe();
+      final armed = await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(armed.value, isTrue);
+      expect(link, findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsArmed), findsOneWidget);
+      expect(probe.calls, isEmpty,
+          reason: 'Physical activity is already granted');
+      expect(
+          find.ancestor(
+              of: armedLine,
+              matching: find.byWidgetPredicate(
+                  (w) => w is Semantics && w.properties.liveRegion == true)),
+          findsOneWidget,
+          reason: 'a screen reader hears the change the tap made');
+
+      await tester.tap(find.text(_l10n.runPreRunIndoorsUndo));
+      await _settleChecks(tester);
+      expect(armed.value, isFalse);
+      expect(armedLine, findsNothing);
+      expect(link, findsOneWidget);
+    });
+
+    testWidgets('a fix arriving leaves the indoor choice and its Undo',
+        (tester) async {
+      final probe = _FakeProbe();
+      final armed = await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsChip), findsOneWidget,
+          reason: 'the map chip says what this run is, not what GPS is');
+      expect(armed.value, isTrue);
+      expect(armedLine, findsOneWidget);
+      expect(find.text(_l10n.runPreRunIndoorsUndo), findsOneWidget);
+    });
+
+    testWidgets('armed while searching: neither the mapless message nor '
+        'the chip says "you can start now"', (tester) async {
+      final probe = _FakeProbe();
+      await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(find.byKey(const ValueKey('pre-run-indoor')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-searching')), findsNothing);
+
+      final withPlace = _FakeProbe()..lastKnown = _position();
+      await tester.pumpWidget(const SizedBox());
+      final armed = await pumpArmable(tester, withPlace);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsOneWidget);
+      armed.value = true;
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsChip), findsOneWidget);
+    });
+
+    testWidgets('a paired treadmill is named as the distance, and steps are '
+        'not asked for', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied;
+      await pumpArmable(tester, probe, belt: true);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunIndoorsArmedBelt), findsOneWidget);
+      expect(probe.calls, isEmpty);
+    });
+
+    testWidgets('arming asks for Physical activity when it is not granted',
         (tester) async {
       final probe = _FakeProbe()
         ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied;
-      await _pump(tester, probe);
-      final row = find.byKey(const ValueKey('pre-run-activityRecognition'));
-      expect(row, findsOneWidget);
-      expect(find.text(_l10n.runPreRunActivityOff), findsOneWidget);
-      await tester.tap(
-          find.descendant(of: row, matching: find.text(_l10n.runPreRunAllow)));
+      final armed = await pumpArmable(tester, probe);
+      expect(find.byKey(const ValueKey('pre-run-limits')), findsOneWidget,
+          reason: 'the link never takes a warning\'s place');
+      await tester.tap(link);
       await _settleChecks(tester);
       expect(probe.calls, ['request:activityRecognition']);
-      expect(row, findsNothing);
+      expect(armed.value, isTrue);
+      expect(find.text(_l10n.runPreRunIndoorsArmed), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-limits')), findsNothing);
+    });
+
+    testWidgets('a refused Physical activity still arms, and says the run '
+        'is time only with the way to allow it', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+        ..extraAfterRequest = ph.PermissionStatus.permanentlyDenied;
+      final armed = await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(armed.value, isTrue);
+      expect(find.text(_l10n.runPreRunIndoorsArmedNoSteps), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: armedLine, matching: find.text(_l10n.runOpenSettings)));
+      await _settleChecks(tester);
+      expect(probe.calls, contains('openAppSettings'));
+    });
+
+    testWidgets('an activity that counts no steps is promised time only, '
+        'and Physical activity is not asked for', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied;
+      await pumpArmable(tester, probe, steps: false);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunIndoorsArmedTimeOnly), findsOneWidget);
+      expect(find.text(_l10n.runPreRunIndoorsArmed), findsNothing);
+      expect(probe.calls, isEmpty);
+      expect(
+          find.descendant(
+              of: armedLine, matching: find.text(_l10n.runPreRunAllow)),
+          findsNothing);
+    });
+
+    test('a request that throws is caught, and reads as unknown', () async {
+      expect(await requestActivityForStepDistance(_ThrowingProbe()), isNull);
+    });
+
+    test('nothing is asked once Android will not prompt, or where the '
+        'status is not read', () async {
+      for (final status in [
+        ph.PermissionStatus.granted,
+        ph.PermissionStatus.permanentlyDenied,
+        null,
+      ]) {
+        final probe = _FakeProbe()
+          ..extras[PreRunExtra.activityRecognition] = status;
+        expect(await requestActivityForStepDistance(probe), status);
+        expect(probe.calls, isEmpty);
+      }
+    });
+  });
+
+  for (final state in ['link', 'armed', 'armed, no steps']) {
+    worstCaseTestWidgets('The idle indoor line ($state)',
+        (tester, locale) async {
+      final probe = _FakeProbe()
+        ..precise = false
+        ..extras[PreRunExtra.notifications] =
+            ph.PermissionStatus.permanentlyDenied;
+      if (state == 'armed, no steps') {
+        probe.extras[PreRunExtra.activityRecognition] =
+            ph.PermissionStatus.denied;
+      }
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: Scaffold(
+            body: _host(probe,
+                indoorArmed: state != 'link', onIndoorChanged: (_) {})),
+      ));
+      await _settleChecks(tester);
+      expect(
+          find.byKey(ValueKey(
+              state == 'link' ? 'pre-run-indoors' : 'pre-run-indoors-armed')),
+          findsOneWidget);
+      await walkScrollable(tester, primaryScrollable(), 'idle indoor line');
+    });
+  }
+
+  group('losses the run can start with', () {
+    final approximate = find.byKey(const ValueKey('pre-run-approximate'));
+
+    testWidgets('approximate location asks the system for precise first',
+        (tester) async {
+      final probe = _FakeProbe()..precise = false;
+      await _pump(tester, probe);
+      expect(find.text(_l10n.runPreciseLocationOff), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runPreRunAllow)));
+      await _settleChecks(tester);
+      expect(probe.calls, ['requestPreciseLocation']);
+      expect(approximate, findsNothing);
+    });
+
+    testWidgets('a refused upgrade leaves Settings as the row\'s action',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..precise = false
+        ..preciseAfterRequest = false;
+      await _pump(tester, probe);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runPreRunAllow)));
+      await _settleChecks(tester);
+      expect(find.descendant(
+              of: approximate, matching: find.text(_l10n.runPreRunAllow)),
+          findsNothing);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runOpenSettings)));
+      await _settleChecks(tester);
+      expect(probe.calls, ['requestPreciseLocation', 'openAppSettings']);
+    });
+
+    testWidgets('where the system has no upgrade prompt the row opens Settings',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..precise = false
+        ..promptsForPrecise = false;
+      await _pump(tester, probe);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runOpenSettings)));
+      await _settleChecks(tester);
+      expect(probe.calls, ['openAppSettings']);
+    });
+
+    final line = find.byKey(const ValueKey('pre-run-limits'));
+
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.tap(line);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> tapInRow(
+        WidgetTester tester, PreRunExtra extra, String label) async {
+      final button = find.descendant(
+          of: find.byKey(ValueKey('pre-run-limit-${extra.name}')),
+          matching: find.text(label));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await _settleChecks(tester);
+    }
+
+    testWidgets('approximate location stays its own line with no dismiss',
+        (tester) async {
+      final probe = _FakeProbe()..precise = false;
+      await _pump(tester, probe);
+      expect(line, findsNothing);
+      expect(find.text(_l10n.runPreRunDontRemind), findsNothing);
+    });
+
+    testWidgets('one line counts what limits the run and is a 48 dp button',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      expect(line, findsOneWidget);
+      expect(find.text(_l10n.runPreRunLimits(3)), findsOneWidget);
+      expect(find.text(_l10n.runPreRunActivityOff), findsNothing,
+          reason: 'the cards are gone: one line, then the sheet');
+      expect(tester.getSize(line).height, greaterThanOrEqualTo(48));
+      expect(
+          tester.getSemantics(find.text(_l10n.runPreRunLimits(3))),
+          matchesSemantics(
+            label: '3 things limit this run',
+            isButton: true,
+            hasTapAction: true,
+            hasFocusAction: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            isFocusable: true,
+          ));
+      handle.dispose();
+    });
+
+    testWidgets('one thing reads in the singular', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      expect(find.text('1 thing limits this run'), findsOneWidget);
+    });
+
+    testWidgets('the sheet lists each limit with its fix', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      await openSheet(tester);
+      expect(find.text(_l10n.runPreRunActivityOff), findsOneWidget);
+      expect(find.text(_l10n.runBatteryOptHintBody), findsOneWidget);
+      expect(find.text(_l10n.runPreRunDontRemind), findsNWidgets(2));
+      await tapInRow(
+          tester, PreRunExtra.activityRecognition, _l10n.runPreRunAllow);
+      expect(probe.calls, ['request:activityRecognition']);
+      expect(find.text(_l10n.runPreRunLimits(1)), findsOneWidget);
+
+      await openSheet(tester);
+      await tapInRow(
+          tester, PreRunExtra.batteryOptimisation, _l10n.runOpenSettings);
+      expect(probe.calls, ['request:activityRecognition', 'openBatterySettings']);
     });
 
     testWidgets('a final refusal turns Allow into Open settings',
@@ -608,17 +1598,81 @@ void main() {
         ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied
         ..extraAfterRequest = ph.PermissionStatus.permanentlyDenied;
       await _pump(tester, probe);
-      final row = find.byKey(const ValueKey('pre-run-notifications'));
+      await openSheet(tester);
       expect(find.text(_l10n.runNotificationsOffHint), findsOneWidget);
-      await tester.tap(
-          find.descendant(of: row, matching: find.text(_l10n.runPreRunAllow)));
-      await _settleChecks(tester);
-      final settings =
-          find.descendant(of: row, matching: find.text(_l10n.runOpenSettings));
-      expect(settings, findsOneWidget);
-      await tester.tap(settings);
-      await _settleChecks(tester);
+      await tapInRow(tester, PreRunExtra.notifications, _l10n.runPreRunAllow);
+      await openSheet(tester);
+      await tapInRow(tester, PreRunExtra.notifications, _l10n.runOpenSettings);
       expect(probe.calls, ['request:notifications', 'openAppSettings']);
+    });
+
+    testWidgets('"Allow all the time" is listed only once location is granted',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..permission = LocationPermission.denied
+        ..extras[PreRunExtra.backgroundLocation] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      expect(line, findsNothing);
+      probe.permission = LocationPermission.whileInUse;
+      await tester.pump(kPreRunRecheckInterval);
+      await _settleChecks(tester);
+      expect(line, findsOneWidget);
+      await openSheet(tester);
+      expect(find.text(_l10n.runBackgroundLocationNudgeBody), findsOneWidget);
+      await tapInRow(
+          tester, PreRunExtra.backgroundLocation, _l10n.runOpenSettings);
+      expect(probe.calls, ['openAppSettings']);
+    });
+
+    testWidgets("Don't remind me stores the choice and drops the item",
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+      final stored = <(PreRunExtra, bool)>[];
+      await _pump(tester, probe,
+          onLimitDismissed: (extra, dismissed) async =>
+              stored.add((extra, dismissed)));
+      await openSheet(tester);
+      await tapInRow(
+          tester, PreRunExtra.notifications, _l10n.runPreRunDontRemind);
+      expect(stored, [(PreRunExtra.notifications, true)]);
+      expect(probe.calls, isEmpty);
+
+      await _pump(tester, probe,
+          dismissedLimits: const {PreRunExtra.notifications});
+      expect(find.text(_l10n.runPreRunLimits(1)), findsOneWidget);
+      await _pump(tester, probe, dismissedLimits: const {
+        PreRunExtra.notifications,
+        PreRunExtra.batteryOptimisation,
+      });
+      expect(line, findsNothing);
+    });
+
+    testWidgets('a preference that cannot be written leaves the page standing',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied;
+      await _pump(tester, probe,
+          onLimitDismissed: (_, __) async => throw StateError('disk full'));
+      await openSheet(tester);
+      await tapInRow(
+          tester, PreRunExtra.notifications, _l10n.runPreRunDontRemind);
+      expect(tester.takeException(), isNull);
+      expect(line, findsOneWidget);
+    });
+
+    testWidgets(
+        'a dismissed "Allow all the time" is re-armed once it is seen granted',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.backgroundLocation] = ph.PermissionStatus.granted;
+      final stored = <(PreRunExtra, bool)>[];
+      await _pump(tester, probe,
+          dismissedLimits: const {PreRunExtra.backgroundLocation},
+          onLimitDismissed: (extra, dismissed) async =>
+              stored.add((extra, dismissed)));
+      expect(stored, [(PreRunExtra.backgroundLocation, false)]);
     });
 
     testWidgets('an unread permission is not reported', (tester) async {
@@ -703,6 +1757,32 @@ void main() {
       await walkScrollable(tester, primaryScrollable(), 'idle GPS status');
     });
   }
+
+  test('the precise upgrade asks permission_handler for location, never '
+      'geolocator, whose request adds background location', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('flutter.baseflow.com/permissions/methods');
+    final requested = <Object?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'requestPermissions') return null;
+      requested.add(call.arguments);
+      return {for (final p in call.arguments as List) p: 1};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final geolocator = _CountingGeolocator();
+    final before = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = geolocator;
+    addTearDown(() => GeolocatorPlatform.instance = before);
+
+    await const PlatformPreRunProbe().requestPreciseLocation();
+
+    expect(requested, [
+      [ph.Permission.location.value]
+    ]);
+    expect(geolocator.requests, 0);
+  });
 
   test('every fix the page reads goes through LocationManager', () {
     final src = File('lib/pre_run_status.dart').readAsStringSync();

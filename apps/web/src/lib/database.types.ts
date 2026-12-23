@@ -3152,6 +3152,7 @@ export type Database = {
           locked_at: string | null
           locked_by: string | null
           max_attempts: number
+          owner: string | null
           payload: Json
           scheduled_at: string
           status: string
@@ -3168,6 +3169,7 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
+          owner?: string | null
           payload?: Json
           scheduled_at?: string
           status?: string
@@ -3184,6 +3186,7 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
+          owner?: string | null
           payload?: Json
           scheduled_at?: string
           status?: string
@@ -4056,6 +4059,7 @@ export type Database = {
           season_reopens_on: string | null
           seasonal_closures: Json
           shared_use: string | null
+          short_name: string | null
           slug: string
           source_checked_at: string | null
           source_ref: string | null
@@ -4082,6 +4086,7 @@ export type Database = {
           season_reopens_on?: string | null
           seasonal_closures?: Json
           shared_use?: string | null
+          short_name?: string | null
           slug: string
           source_checked_at?: string | null
           source_ref?: string | null
@@ -4108,6 +4113,7 @@ export type Database = {
           season_reopens_on?: string | null
           seasonal_closures?: Json
           shared_use?: string | null
+          short_name?: string | null
           slug?: string
           source_checked_at?: string | null
           source_ref?: string | null
@@ -5931,6 +5937,24 @@ export type Database = {
           },
         ]
       }
+      run_deletions: {
+        Row: {
+          deleted_at: string
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          deleted_at?: string
+          run_id: string
+          user_id: string
+        }
+        Update: {
+          deleted_at?: string
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       run_gear: {
         Row: {
           created_at: string
@@ -7055,6 +7079,7 @@ export type Database = {
           decided_at: string | null
           expires_at: string
           fingerprint: string
+          hidden_activities: number
           id: string
           overlap: string
           plan: Json
@@ -7074,6 +7099,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint: string
+          hidden_activities?: number
           id?: string
           overlap: string
           plan: Json
@@ -7093,6 +7119,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint?: string
+          hidden_activities?: number
           id?: string
           overlap?: string
           plan?: Json
@@ -8203,7 +8230,7 @@ export type Database = {
         }[]
       }
       adjust_water_intake: {
-        Args: { p_day: string; p_delta_ml: number }
+        Args: { p_day: string; p_delta_ml: number; p_request_id: string }
         Returns: number
       }
       admin_decide_segment_effort_appeal: {
@@ -8672,6 +8699,10 @@ export type Database = {
           payload: Json
         }[]
       }
+      claim_park_course_effort: {
+        Args: { p_effort_id: string }
+        Returns: string
+      }
       claim_race_listing: {
         Args: { p_club_id: string; p_listing_id: string }
         Returns: undefined
@@ -8850,7 +8881,12 @@ export type Database = {
       }
       create_live_overlay_token: { Args: never; Returns: string }
       create_training_plan: {
-        Args: { p_overlap?: string; p_plan: Json; p_weeks: Json }
+        Args: {
+          p_confirmed?: boolean
+          p_overlap?: string
+          p_plan: Json
+          p_weeks: Json
+        }
         Returns: string
       }
       cron_schedule_status: { Args: { p_jobname: string }; Returns: Json }
@@ -9054,11 +9090,11 @@ export type Database = {
         Args: { p_after?: string }
         Returns: boolean
       }
+      enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_motion_backfill: {
         Args: { p_after?: string }
         Returns: boolean
       }
-      enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_rematch: { Args: { p_run_id: string }; Returns: Json }
       enqueue_safety_overdue_emails: { Args: never; Returns: undefined }
       enqueue_segment_backfill: {
@@ -9136,6 +9172,17 @@ export type Database = {
           layer: string
           lng: number
           name: string
+        }[]
+      }
+      export_connected_apps: {
+        Args: { p_user_id: string }
+        Returns: {
+          client_id: string
+          client_name: string
+          granted_at: string
+          id: string
+          revoked_at: string
+          scopes: string
         }[]
       }
       export_held_strava_activities: {
@@ -9522,10 +9569,6 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      grade_training_plan: {
-        Args: { p_overlap?: string; p_plan: Json; p_weeks: Json }
-        Returns: Json
-      }
       grant_health_data_consent: { Args: never; Returns: string }
       group_blocked_placeholders: {
         Args: { p_conversation_id: string; p_since?: string }
@@ -9842,10 +9885,6 @@ export type Database = {
           track_version: string
         }[]
       }
-      mark_run_track_same_samples: {
-        Args: { p_from_version: string; p_run_id: string }
-        Returns: undefined
-      }
       mark_attendance: {
         Args: {
           p_attendance: string
@@ -9862,6 +9901,10 @@ export type Database = {
       mark_direct_messages_read: {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
+      }
+      mark_run_track_same_samples: {
+        Args: { p_from_version: string; p_run_id: string }
+        Returns: undefined
       }
       mcp_create_gym_routine: {
         Args: { payload: Json }
@@ -9983,6 +10026,7 @@ export type Database = {
           target_distance_m: number
         }[]
       }
+      mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
       mcp_personal_records: {
         Args: never
         Returns: {
@@ -10029,7 +10073,6 @@ export type Database = {
           week_index: number
         }[]
       }
-      mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
@@ -11067,6 +11110,7 @@ export type Database = {
           appeal_status: string
           counts_on_boards: boolean
           course_name: string
+          course_short_name: string
           course_slug: string
           effort_id: string
           global_segment_id: string
@@ -11124,6 +11168,17 @@ export type Database = {
           owner_name: string
           route_id: string
           started_at: string
+        }[]
+      }
+      save_gym_routine: {
+        Args: {
+          p_expected_last_modified_at: string
+          p_id: string
+          payload: Json
+        }
+        Returns: {
+          last_modified_at: string
+          status: string
         }[]
       }
       save_session_plan: {
@@ -11587,6 +11642,7 @@ export type Database = {
         Returns: boolean
       }
       unblock_user: { Args: { p_target: string }; Returns: undefined }
+      undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       unlink_club_strava: { Args: { p_club_id: string }; Returns: boolean }
       unsend_direct_message: {
         Args: { p_message_id: string }
@@ -11638,7 +11694,6 @@ export type Database = {
           race_date: string
         }[]
       }
-      undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       update_live_overlay_settings: {
         Args: {
           p_delay_s: number

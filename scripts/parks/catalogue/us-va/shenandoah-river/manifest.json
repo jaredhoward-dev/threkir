@@ -39,6 +39,7 @@
     {
       "slug": "shenandoah-river-5k",
       "name": "Shenandoah River State Park, 5 km",
+      "short_name": "Shenandoah River 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -168,6 +169,7 @@
     {
       "slug": "shenandoah-river-10k",
       "name": "Shenandoah River State Park, 10 km",
+      "short_name": "Shenandoah River 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -344,6 +346,7 @@
     {
       "slug": "shenandoah-river-half",
       "name": "Shenandoah River State Park, half marathon",
+      "short_name": "Shenandoah River Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

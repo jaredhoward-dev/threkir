@@ -3,8 +3,11 @@ package graph
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/paulmach/osm"
 	"github.com/paulmach/osm/osmpbf"
@@ -89,19 +92,103 @@ func footAllowed(tags osm.Tags) bool {
 	return footWhitelist[highway]
 }
 
-// footWay is one kept way: its node-id sequence and the road-class bucket every
-// segment along it inherits.
+// strictFastKmh is the posted limit above which a street-class road is treated
+// as busy by strict mode. 50 km/h is the default urban limit across most of
+// Europe and 30 mph (48 km/h) the UK's, so a tagged default never demotes a
+// street; the first common limit above it is 35 mph (56 km/h), the usual US
+// collector, which is the road the tag exists to catch.
+const strictFastKmh = 50
+
+// maxspeedKmh reads an OSM maxspeed= value. ok is false for a missing value and
+// for the non-numeric ones (walk, signals, a country:zone code): no data, which
+// must never read as slow or as fast.
+func maxspeedKmh(v string) (kmh float64, ok bool) {
+	v = strings.TrimSpace(v)
+	if v == "none" {
+		return math.Inf(1), true
+	}
+	digits := 0
+	for digits < len(v) && (v[digits] >= '0' && v[digits] <= '9' || v[digits] == '.') {
+		digits++
+	}
+	n, err := strconv.ParseFloat(v[:digits], 64)
+	if err != nil {
+		return 0, false
+	}
+	switch strings.TrimSpace(v[digits:]) {
+	case "", "km/h", "kmh", "kph":
+		return n, true
+	case "mph":
+		return n * 1.609344, true
+	case "knots":
+		return n * 1.852, true
+	}
+	return 0, false
+}
+
+// strictAttrFor is the strict-mode half of a kept way's attribution: the tags
+// the three-bucket road class is too coarse to carry.
+//
+//   - A residential-bucket road posted above strictFastKmh is busy (attrFast).
+//   - highway=service is barred unless it is service=alley: the rest are car
+//     parks, driveways and yard roads, which are neither a street to run along
+//     nor a busy road to count a crossing of.
+//   - highway=road is barred: the class is unknown, so it cannot be called
+//     quiet.
+//   - Restricted access is barred. A plain access=private never reaches here
+//     (footAllowed drops it for every mode); what does is a private or
+//     customers-only way that foot=permissive or foot=destination let in.
+//
+// An explicit foot=yes or foot=designated lifts the service and access bars, the
+// same precedence footAllowed gives the tag. An arterial carries no strict bits:
+// its class already says everything strict mode needs.
+func strictAttrFor(tags osm.Tags, class uint8) uint8 {
+	if class == classArterial {
+		return 0
+	}
+	var attr uint8
+	if class == classResidential {
+		if kmh, ok := maxspeedKmh(tags.Find("maxspeed")); ok && kmh > strictFastKmh {
+			attr |= attrFast
+		}
+	}
+	highway := tags.Find("highway")
+	if highway == "road" {
+		return attr | attrBarred
+	}
+	switch tags.Find("foot") {
+	case "yes", "designated":
+		return attr
+	}
+	if highway == "service" && tags.Find("service") != "alley" {
+		return attr | attrBarred
+	}
+	switch tags.Find("access") {
+	case "private", "no", "customers", "delivery":
+		return attr | attrBarred
+	}
+	return attr
+}
+
+// footWay is one kept way: its node-id sequence, the road-class bucket every
+// segment along it inherits, and its strict-mode bits. A busy way also carries
+// what a crossing of it reports: its class (an index into busyClasses) and its
+// name (an index into roadNames).
 type footWay struct {
-	nodes []int64
-	class uint8
+	nodes  []int64
+	class  uint8
+	strict uint8
+	road   uint8
+	name   uint32
 }
 
 // wayRole is what one way of the extract contributes: green geometry for the
 // occupancy raster, a foot-routable way carrying its road class, or neither.
 type wayRole struct {
-	green bool
-	kept  bool
-	class uint8
+	green  bool
+	kept   bool
+	class  uint8
+	strict uint8
 }
 
 // roleForWay is the whole tag→attribution decision for one way, kept out of the
@@ -116,7 +203,8 @@ func roleForWay(tags osm.Tags) wayRole {
 	if !footAllowed(tags) {
 		return wayRole{}
 	}
-	return wayRole{kept: true, class: roadClassFor(tags.Find("highway"))}
+	class := roadClassFor(tags.Find("highway"))
+	return wayRole{kept: true, class: class, strict: strictAttrFor(tags, class)}
 }
 
 // wayScan is what one pass over the PBF's ways yields: the foot-routable ways
@@ -128,22 +216,30 @@ type wayScan struct {
 	greenRefs map[int64]struct{}
 	kept      []footWay
 	green     [][]int64
+	hidden    []int64  // nodes of roads the foot graph leaves out
+	names     []string // busy-road names, indexed by footWay.name
 }
 
 // Build parses an OSM PBF at `path` into a foot-routable Graph. Two passes over
 // the file: the first reads ways (foot-filtered, plus the green-space areas) to
 // learn which node ids are needed; the second reads only those nodes'
-// coordinates. This keeps the coordinate map to the foot network rather than
+// coordinates and crossing-control tags. This keeps the coordinate map to the foot network rather than
 // every node in the extract.
 func Build(path string) (*Graph, Stats, error) {
 	ws, err := scanWays(path)
 	if err != nil {
 		return nil, Stats{}, err
 	}
-	coords, greenCoords, err := scanNodes(path, ws.refs, ws.greenRefs)
+	coords, greenCoords, controls, err := scanNodes(path, ws.refs, ws.greenRefs)
 	if err != nil {
 		return nil, Stats{}, err
 	}
+	for _, id := range ws.hidden {
+		if _, onFoot := ws.refs[id]; onFoot {
+			controls[id] |= ctlHiddenRoad
+		}
+	}
+	ws.hidden = nil
 	// The two id sets have done their whole job — the coordinates are keyed by
 	// id now — but ws stays live to the end for ws.kept, and liveness is per
 	// variable, not per field, so nothing else releases them before the builder
@@ -166,7 +262,7 @@ func Build(path string) (*Graph, Stats, error) {
 	// help — liveness analysis stops treating an unread local as a GC root.
 	ws.green = nil
 
-	g := assemble(ws.kept, coords, gg)
+	g := assemble(ws.kept, coords, gg, crossingNotes{controls: controls, names: ws.names})
 	return g, Stats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Ways: len(ws.kept)}, nil
 }
 
@@ -175,7 +271,7 @@ func Build(path string) (*Graph, Stats, error) {
 // is a property of where a way runs, not of the way, so a street clipping a park
 // corner is green only along the segments that clip it. A node the second pass
 // never saw breaks the chain rather than joining across the hole.
-func assemble(kept []footWay, coords map[int64]Coord, gg *greenGrid) *Graph {
+func assemble(kept []footWay, coords map[int64]Coord, gg *greenGrid, notes crossingNotes) *Graph {
 	b := newBuilder()
 	for _, w := range kept {
 		var prev int64 = -1
@@ -187,7 +283,7 @@ func assemble(kept []footWay, coords map[int64]Coord, gg *greenGrid) *Graph {
 			}
 			if prevOK && ok {
 				p := coords[prev]
-				attr := w.class
+				attr := w.class | w.strict
 				if gg.contains((p.Lat+c.Lat)/2, (p.Lng+c.Lng)/2) {
 					attr |= attrGreen
 				}
@@ -196,7 +292,9 @@ func assemble(kept []footWay, coords map[int64]Coord, gg *greenGrid) *Graph {
 			prev, prevOK = id, ok
 		}
 	}
-	return b.finalize()
+	g := b.finalize()
+	g.buildCrossings(kept, b.idx, notes)
+	return g
 }
 
 // scanWays reads only ways, collecting the foot-routable ones with their road
@@ -216,6 +314,7 @@ func scanWays(path string) (wayScan, error) {
 	defer scanner.Close()
 
 	out := wayScan{refs: make(map[int64]struct{}), greenRefs: make(map[int64]struct{})}
+	names := newRoadNames()
 	for scanner.Scan() {
 		w, ok := scanner.Object().(*osm.Way)
 		if !ok {
@@ -223,6 +322,11 @@ func scanWays(path string) (wayScan, error) {
 		}
 		role := roleForWay(w.Tags)
 		if !role.green && !role.kept {
+			if hiddenRoad(w.Tags) {
+				for _, wn := range w.Nodes {
+					out.hidden = append(out.hidden, int64(wn.ID))
+				}
+			}
 			continue
 		}
 		refs := out.refs
@@ -241,20 +345,28 @@ func scanWays(path string) (wayScan, error) {
 		if role.green {
 			out.green = append(out.green, ids)
 		} else {
-			out.kept = append(out.kept, footWay{nodes: ids, class: role.class})
+			fw := footWay{nodes: ids, class: role.class, strict: role.strict}
+			if busyAttr(role.class | role.strict) {
+				fw.road = busyClassRank(w.Tags.Find("highway"))
+				fw.name = names.add(w.Tags)
+			}
+			out.kept = append(out.kept, fw)
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		return wayScan{}, fmt.Errorf("scan ways: %w", err)
 	}
+	out.names = names.list
 	return out, nil
 }
 
-// scanNodes reads only nodes, keeping coordinates for the two referenced sets.
-func scanNodes(path string, refs, greenRefs map[int64]struct{}) (coords, greenCoords map[int64]Coord, err error) {
+// scanNodes reads only nodes, keeping coordinates for the two referenced sets
+// and, for the few foot-network nodes that have them, crossing-control bits. The
+// tags are in the blocks this pass already decodes, so they cost no third pass.
+func scanNodes(path string, refs, greenRefs map[int64]struct{}) (coords, greenCoords map[int64]Coord, controls map[int64]ctlBits, err error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open pbf: %w", err)
+		return nil, nil, nil, fmt.Errorf("open pbf: %w", err)
 	}
 	defer f.Close()
 
@@ -265,6 +377,7 @@ func scanNodes(path string, refs, greenRefs map[int64]struct{}) (coords, greenCo
 
 	coords = make(map[int64]Coord, len(refs))
 	greenCoords = make(map[int64]Coord, len(greenRefs))
+	controls = make(map[int64]ctlBits)
 	for scanner.Scan() {
 		n, ok := scanner.Object().(*osm.Node)
 		if !ok {
@@ -274,15 +387,18 @@ func scanNodes(path string, refs, greenRefs map[int64]struct{}) (coords, greenCo
 		c := Coord{Lng: n.Lon, Lat: n.Lat}
 		if _, want := refs[id]; want {
 			coords[id] = c
+			if ctl := controlTags(n.Tags); ctl != 0 {
+				controls[id] = ctl
+			}
 		}
 		if _, want := greenRefs[id]; want {
 			greenCoords[id] = c
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, nil, fmt.Errorf("scan nodes: %w", err)
+		return nil, nil, nil, fmt.Errorf("scan nodes: %w", err)
 	}
-	return coords, greenCoords, nil
+	return coords, greenCoords, controls, nil
 }
 
 // builder accumulates nodes and undirected segments, deduping each, then emits

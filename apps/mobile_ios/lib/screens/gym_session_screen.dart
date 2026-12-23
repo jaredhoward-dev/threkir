@@ -10,7 +10,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../entry_field_fit.dart';
 import '../gym_adherence.dart';
 import '../gym_progression.dart';
-import '../gym_routine.dart';
+import '../gym_routine.dart' show rpeInputString;
+import '../gym_session_draft.dart';
 import '../gym_set_position.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
@@ -48,7 +49,8 @@ class GymSessionScreen extends StatefulWidget {
   final LocalGymStore gymStore;
 
   /// A previously persisted draft to restore the runner from — the row the
-  /// gym screen's resume card found. Null starts a fresh session.
+  /// gym screen's resume card found. Null starts a fresh session. A draft
+  /// carrying its own steps runs those, whatever [routine] holds.
   final StoredGymWorkout? resumeDraft;
 
   const GymSessionScreen({
@@ -159,35 +161,12 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   }
 
   List<GymRunnerStep> _buildSteps() {
+    // A resumed session runs the steps it was started with: the routine may
+    // have been edited or deleted since, and the replay is by position.
+    final own = gymDraftSteps(widget.resumeDraft?.row['metadata']);
+    if (own != null) return own;
     final r = widget.routine;
-    final planned = PlannedRoutine(
-      title: r.title,
-      exercises: [
-        for (var p = 0; p < r.exercises.length; p++)
-          PlannedExercise(
-            exerciseName: r.exercises[p].exerciseName,
-            position: p,
-            supersetGroup: r.exercises[p].supersetGroup,
-            supersetOrder: r.exercises[p].supersetOrder,
-            sets: [
-              for (var i = 0; i < r.exercises[p].sets.length; i++)
-                PlannedSet(
-                  setIndex: i,
-                  targetRepsMin: r.exercises[p].sets[i].targetRepsMin,
-                  targetRepsMax: r.exercises[p].sets[i].targetRepsMax,
-                  targetWeightKg: r.exercises[p].sets[i].targetWeightKg,
-                  targetPercent1rm: r.exercises[p].sets[i].targetPercent1rm,
-                  targetRpe: r.exercises[p].sets[i].targetRpe,
-                  setType: r.exercises[p].sets[i].setType,
-                  restS: r.exercises[p].sets[i].restS,
-                  targetDurationS: r.exercises[p].sets[i].targetDurationS,
-                  targetDistanceM: r.exercises[p].sets[i].targetDistanceM,
-                ),
-            ],
-          ),
-      ],
-    );
-    final expanded = expandRoutineSteps(planned).steps;
+    final expanded = storedRoutineSteps(r);
     final suggestions = _prefillSuggestions(r);
     return [
       for (final s in expanded)
@@ -581,9 +560,10 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   }
 
   // Rebuild the runner from a persisted draft by replaying its ordered
-  // per-step outcomes through the public runner API — the current step is
-  // derived, never stored, so an edited routine degrades to "replay what
-  // still fits" instead of landing on a phantom step. Runs before the event
+  // per-step outcomes through the public runner API; the current step is
+  // derived, never stored. The positions are the session's own steps (see
+  // _buildSteps), or for a draft saved by an older app the routine's, which
+  // the gym screen offers only after checking no set would move. Runs before the event
   // subscription exists, so replayed transitions and rest starts are dropped
   // rather than ticking timers. Best-effort: an unreadable snapshot falls
   // back to a fresh start (still onto the same draft row, so the next
@@ -657,6 +637,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
         MetadataKeys.routineId: widget.routine.id,
         MetadataKeys.gymSessionDraft: {
           'saved_at': DateTime.now().toUtc().toIso8601String(),
+          'steps': gymDraftStepsJson(_steps),
           'results': _draftResults(),
         },
       };

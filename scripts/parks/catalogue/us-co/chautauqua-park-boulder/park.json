@@ -456,6 +456,7 @@
     {
       "slug": "chautauqua-park-mesa-trail-10k",
       "name": "Mesa Trail, Chautauqua to South Mesa, 10 km",
+      "short_name": "Mesa Trail 10K",
       "race_distance": "10k",
       "course_shape": "point_to_point",
       "surface": "trail",

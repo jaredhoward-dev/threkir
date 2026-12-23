@@ -64,6 +64,30 @@ void main() {
     ]);
   });
 
+  test('a day of activities is read by its bounds, not by a row count',
+      () async {
+    final from = DateTime(2026, 6, 1);
+    final to = DateTime(2026, 6, 2);
+    fake.pages.add([
+      {
+        'id': 'r1',
+        'kind': 'run',
+        'started_at': DateTime(2026, 6, 1, 7).toUtc().toIso8601String(),
+        'summary': {'distance_m': 10000},
+      },
+    ]);
+    final rows = await api.fetchActivitiesBetween(from: from, to: to);
+    expect(rows.single.id, 'r1');
+    final url = fake.requests.single.url;
+    expect(url.path, endsWith('/activities'));
+    expect(url.queryParameters['user_id'], 'eq.user-1');
+    expect(url.queryParametersAll['started_at'], [
+      'gte.${from.toUtc().toIso8601String()}',
+      'lt.${to.toUtc().toIso8601String()}',
+    ]);
+    expect(url.queryParameters.containsKey('limit'), isFalse);
+  });
+
   test('the recent read takes the newest entries of any date', () async {
     await api.fetchRecentFoodLog(limit: 200);
     final q = fake.requests.single.url.queryParameters;
@@ -95,5 +119,49 @@ void main() {
     expect(body['product_ref'], 'off:111');
     expect(body.containsKey('external_id'), isFalse);
     expect(body['started_at'], at.toUtc().toIso8601String());
+  });
+
+  Future<Map<String, dynamic>> sent(Future<void> Function() write) async {
+    try {
+      await write();
+    } catch (_) {
+      // The fake answers a list where .single() wants an object.
+    }
+    return jsonDecode((fake.requests.last as http.Request).body)
+        as Map<String, dynamic>;
+  }
+
+  test('a logged food says whether its amounts are an estimate', () async {
+    final at = DateTime(2026, 6, 1, 20);
+    final marked = await sent(
+        () => api.logFood(startedAt: at, itemName: 'Oats', isEstimate: true));
+    expect(marked['is_estimate'], isTrue);
+    final plain =
+        await sent(() => api.logFood(startedAt: at, itemName: 'Oats'));
+    expect(plain['is_estimate'], isFalse);
+  });
+
+  test('an update sends null only for a cleared amount', () async {
+    final body = await sent(() => api.updateFoodLog('f1',
+        itemName: 'Oats',
+        calories: 100,
+        clearCalories: true,
+        clearFatG: true,
+        proteinG: 0));
+    expect(body..remove('last_modified_at'), {
+      'item_name': 'Oats',
+      'calories': null,
+      'fat_g': null,
+      'protein_g': 0,
+    });
+    final all = await sent(() => api.updateFoodLog('f1',
+        clearCalories: true,
+        clearProteinG: true,
+        clearCarbsG: true,
+        clearFatG: true));
+    expect(all..remove('last_modified_at'),
+        {'calories': null, 'protein_g': null, 'carbs_g': null, 'fat_g': null});
+    final none = await sent(() => api.updateFoodLog('f1', itemName: 'Oats'));
+    expect(none..remove('last_modified_at'), {'item_name': 'Oats'});
   });
 }

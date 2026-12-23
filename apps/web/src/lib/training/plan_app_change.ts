@@ -1,5 +1,5 @@
 // A plan change a connected app made or drafted, read for display (issue
-// #1672 J4, decisions § 3113). Parity pair with mobile `plan_app_change.dart`
+// #1672 J4, decisions § 3116). Parity pair with mobile `plan_app_change.dart`
 // (docs/architecture/parity_pairs.md).
 //
 // `plan_changes.changes` and `plan_change_drafts.changes` are lists of
@@ -102,12 +102,6 @@ export function undoRefusal(message: string): UndoRefusal | null {
 	if (message.includes('already undone')) return { reason: 'alreadyUndone' };
 	if (message.includes('No saved plan change of yours')) return { reason: 'notFound' };
 	return null;
-}
-
-/// Whether discard_plan_change_draft refused because the draft is no longer
-/// open: saved, discarded or replaced meanwhile.
-export function discardDraftGone(message: string): boolean {
-	return message.includes('No open draft of yours');
 }
 
 /// The name the runner gave a connected app's change: the stored client name,

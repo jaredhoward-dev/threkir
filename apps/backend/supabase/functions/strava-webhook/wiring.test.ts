@@ -140,21 +140,45 @@ Deno.test('the event owner is resolved for zero, one or many live links, never w
 	assert(failed.includes('status: 500'), 'a failed lookup asks Strava to retry');
 });
 
-Deno.test('a privacy change on Strava narrows the run, and a failure asks Strava to retry', () => {
-	// An ordinary edit still does nothing; only `updates.private` is acted on,
-	// and the acted-on branch must not fall through into an import.
-	assert(/event\.aspect_type === 'update' &&\s*event\.updates\?\.private !== undefined;/.test(SRC));
-	const start = SRC.indexOf('if (privacyChanged) {');
+Deno.test('any activity update re-reads the activity, and a failure asks Strava to retry', () => {
+	// Strava sends `updates.private` only for a move to or from Only You, so
+	// the branch must not depend on which keys `updates` carries (decisions
+	// § 3130), and it must not fall through into an import.
+	assert(/const updated = event\.object_type === 'activity' && event\.aspect_type === 'update';/.test(SRC));
+	assert(!SRC.includes('updates?.private'), 'the update branch must not be gated on updates.private');
+	const start = SRC.indexOf('if (updated) {');
 	const ingest = SRC.indexOf('await ingestActivity(');
-	assert(start !== -1 && start < ingest, 'the privacy branch must come before the import');
-	const region = SRC.slice(start, ingest);
-	assert(region.includes('narrowRunToStrava(supabase, userId, activity)'));
-	assert(region.includes("from('webhook_events').delete()") && region.includes('status: 500'),
-		'a failed narrowing leaves a private activity open, so the event must come again');
-	assert(region.includes("return new Response('OK');"));
+	assert(start !== -1 && start < ingest, 'the update branch must come before the import');
+	const region = SRC.slice(start, SRC.indexOf('isAlreadyImported(', start));
+	assert(region.includes('narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity)'));
+	assert(region.includes("if (outcome !== 'retry') return new Response('OK');"));
+	assert(region.trimEnd().includes("return await askStravaAgain('privacy_update_failed');"),
+		'an unread activity or a failed narrowing leaves the run too open, so the event must come again');
+	const again = SRC.slice(SRC.indexOf('const askStravaAgain ='), start);
+	assert(again.includes(".from('webhook_events')") && again.includes('.delete()') && again.includes('status: 500'),
+		'the retry must roll back the dedupe row, or the redelivery is skipped as a duplicate');
 });
 
 Deno.test('a webhook import takes the runner\'s default audience, capped by Strava', () => {
 	assert(/const audience = await resolveImportAudience\(supabase, userId\);/.test(SRC));
 	assert(/activity,\s*audience\.isPublic,\s*audience\.followersOnly,\s*\);/.test(SRC));
+});
+
+Deno.test('a failed token read asks Strava to retry on both paths, and is never read as no grant', () => {
+	const fetcher = SRC.slice(SRC.indexOf('const fetchActivity = async'), SRC.indexOf('if (updated) {'));
+	assert(fetcher.includes('stravaGrantFromRead(tokenRows, tokenErr)'),
+		'the token read must go through stravaGrantFromRead, which throws on a read error');
+	assert(!/tokenErr\s*\|\|/.test(fetcher), 'a read error must not share a branch with a missing token');
+	assert(fetcher.includes('fetchStravaActivityWithGrant(supabase, userId, tokenRow, activityId)') &&
+		!SRC.includes('refreshStravaToken(') && !SRC.includes('fetchStravaActivity('),
+		'the refresh and the read go through fetchStravaActivityWithGrant, which retries a read refused after a refresh that failed for now');
+	assert(/fetchResult\.status === 'rate_limited'\) \{[^}]*askStravaAgain\('upstream_rate_limited'\)/.test(SRC),
+		'a new activity that could not be read for now must be asked for again');
+	const update = SRC.slice(SRC.indexOf('if (updated) {'), SRC.indexOf('isAlreadyImported('));
+	assert(/try \{\s*const outcome = await narrowRunOnStravaUpdate\(/.test(update),
+		'the update path must catch the throw so it reaches askStravaAgain');
+	const create = SRC.slice(SRC.indexOf('isAlreadyImported('), SRC.indexOf('fetchResult === null'));
+	assert(/try \{\s*fetchResult = await fetchActivity\(\);\s*\} catch/.test(create) &&
+		create.includes("return await askStravaAgain('token_read_failed');"),
+		'the create path must roll back the dedupe row and answer 500, or the redelivery is skipped as a duplicate');
 });

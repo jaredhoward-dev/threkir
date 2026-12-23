@@ -38,6 +38,7 @@ Future<ImportDrain> _drain(
     if (api.userId == null || (stop?.call() ?? false)) {
       return ImportDrain.stopped;
     }
+    await store.syncDeletes();
     // A run queued for deletion goes with the delete, not up.
     final deleting = store.pendingRemoteDeletesForUser(api.userId);
     final batch = await store

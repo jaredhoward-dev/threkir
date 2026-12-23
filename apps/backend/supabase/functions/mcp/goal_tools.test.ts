@@ -162,8 +162,8 @@ Deno.test('a refusal the function raised is a tool error naming it; an outage is
   assertEquals(res.isError, true);
   assertStringIncludes(res.content[0].text, 'The goals were not changed: The weekly goal changed');
 
-  const off = setup({ setFails: new TrainingWriteError('MCPF1', 'Changing your goals from Claude is not switched on.') });
-  assertEquals((await call(off.handler, 'set_goals', { ...CHANGE })).result.content[0].text, 'Changing your goals from Claude is not switched on.');
+  const off = setup({ setFails: new TrainingWriteError('MCPF1', 'Changing your goals from a connected app is not switched on.') });
+  assertEquals((await call(off.handler, 'set_goals', { ...CHANGE })).result.content[0].text, 'Changing your goals from a connected app is not switched on.');
 
   const down = setup({ setFails: new Error('57P01') });
   const failed = await call(down.handler, 'set_goals', { ...CHANGE });
@@ -180,17 +180,5 @@ Deno.test('set_goals is a write that destroys nothing and is not idempotent; get
   const { handler } = setup();
   const tools: Array<{ name: string; annotations: Record<string, boolean> }> = (await rpc(handler, { method: 'tools/list' })).result.tools;
   const ann = (n: string) => tools.find((t) => t.name === n)!.annotations;
-  assertEquals([ann('get_goals').readOnlyHint, ann('set_goals').readOnlyHint, ann('set_goals').idempotentHint], [true, false, false]);
-});
-
-Deno.test('a withheld goal title stays null and flagged in the view', () => {
-  const v = goalsView({ ...ROW, run_goals: { hr: { period: 'week', title: null, title_withheld: true, run_count: 3 } } }, NOW);
-  assertEquals(v.run_goals, [{ id: 'hr', period: 'week', title: null, title_withheld: true, run_count: 3 }]);
-});
-
-Deno.test('the set_goals description tells Claude a heart-rate title is refused', async () => {
-  const { handler } = setup();
-  const tools: Array<{ name: string; description: string }> = (await rpc(handler, { method: 'tools/list' })).result.tools;
-  assertStringIncludes(tools.find((t) => t.name === 'set_goals')!.description, 'A title may not mention heart rate');
-  assertStringIncludes(tools.find((t) => t.name === 'get_goals')!.description, 'title_withheld');
+  assertEquals([ann('get_goals').readOnlyHint, ann('set_goals').readOnlyHint, ann('set_goals').destructiveHint, ann('set_goals').idempotentHint], [true, false, true, true]);
 });

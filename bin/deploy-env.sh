@@ -30,6 +30,12 @@
 #   --auto-approve  apply without prompting (CI-style)
 #   --skip-preflight  skip aws-preflight.sh (don't unless you know why)
 #
+# Stack 1 keeps its state in a gitignored local file, so a fresh checkout or
+# worktree has none and would plan the live state bucket as new. The run
+# stops before any stack when infra/bootstrap/terraform.tfstate is missing
+# and the bucket already exists, or when the bucket cannot be read (expired
+# session, 403, network). Only a 404 lets a first-ever bootstrap through.
+#
 # The env stack's variables: a plaintext infra/envs/<env>/terraform.tfvars
 # (regular file) is an explicit override; otherwise the estate's
 # ../infra-secrets/threkir/<env>.tfvars.sops is decrypted to a private temp
@@ -66,6 +72,8 @@ for arg in "$@"; do
 done
 
 ENV_STACK="infra/envs/$ENV_NAME"
+STATE_BUCKET="threkir-tfstate"
+BOOTSTRAP_STATE="infra/bootstrap/terraform.tfstate"
 
 preflight_log=""
 alias_snapshot=""
@@ -102,6 +110,42 @@ if [[ $SKIP_PREFLIGHT -eq 0 ]]; then
 		fatal "Preflight failed; fix issues above before applying."
 	fi
 fi
+
+require_bootstrap_state() {
+	[[ -f "$REPO_ROOT/$BOOTSTRAP_STATE" ]] && return 0
+
+	local head_err head_rc=0
+	head_err="$(aws s3api head-bucket --bucket "$STATE_BUCKET" 2>&1 >/dev/null)" || head_rc=$?
+	if [[ $head_rc -ne 0 && "$head_err" == *"(404)"* ]]; then
+		log "No $BOOTSTRAP_STATE and no s3://$STATE_BUCKET yet — first bootstrap, stack 1 will create it"
+		return 0
+	fi
+
+	# The first worktree git lists is the main checkout, the likeliest holder.
+	local source_root="<checkout that ran the first bootstrap apply>" main_root
+	main_root="$(git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')" || main_root=""
+	local source_path="$source_root/$BOOTSTRAP_STATE"
+	if [[ -n "$main_root" && "$main_root" != "$REPO_ROOT" && -f "$main_root/$BOOTSTRAP_STATE" ]]; then
+		source_path="$(printf '%q' "$main_root/$BOOTSTRAP_STATE")"
+	fi
+
+	if [[ $head_rc -eq 0 ]]; then
+		err "$BOOTSTRAP_STATE is missing here, and s3://$STATE_BUCKET already exists."
+		err "Stack 1 would plan the live state bucket as new (\"5 to add\"). Nothing was planned or applied."
+	else
+		err "$BOOTSTRAP_STATE is missing here, and s3://$STATE_BUCKET could not be checked (AWS_PROFILE=$AWS_PROFILE):"
+		err "  ${head_err:-aws s3api head-bucket exited $head_rc with no message}"
+		err "Cannot tell a first bootstrap from a checkout without the state file. Nothing was planned or applied."
+		dim "  If the session expired: aws sso login --profile $AWS_PROFILE"
+	fi
+	log "That state file is gitignored and lives in the checkout that first applied infra/bootstrap. Copy it in, then re-run:"
+	dim "  cp $source_path $(printf '%q' "$REPO_ROOT/$BOOTSTRAP_STATE")"
+	exit 1
+}
+
+step "Bootstrap state ($BOOTSTRAP_STATE)"
+require_bootstrap_state
+ok "Stack 1 can be planned"
 
 # Resolved before any stack runs, so a stale symlink or a failed decrypt stops
 # the chain before the shared stacks apply.
@@ -202,7 +246,7 @@ apply_stack() {
 # Bootstrap takes a -var; the env stack takes the resolved -var-file (if any);
 # the rest read from their committed terraform.tfvars or remote state. Args
 # after `--` are passed verbatim to `terraform plan`.
-apply_stack "Stack 1/4: bootstrap (state bucket)" "infra/bootstrap" -- -var "state_bucket_name=threkir-tfstate"
+apply_stack "Stack 1/4: bootstrap (state bucket)" "infra/bootstrap" -- -var "state_bucket_name=$STATE_BUCKET"
 apply_stack "Stack 2/4: dns (Route 53 + ACM)" "infra/dns"
 apply_stack "Stack 3/4: github-oidc (deploy roles)" "infra/github-oidc"
 apply_stack "Stack 4/4: envs/$ENV_NAME (S3 + CloudFront + Lambda + KMS)" "$ENV_STACK" -- ${ESTATE_TFVARS_ARGS[@]+"${ESTATE_TFVARS_ARGS[@]}"}

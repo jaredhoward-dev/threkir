@@ -56,10 +56,8 @@ final class ScreenName {
   static const exercisePicker = ScreenName._('gym/exercise_picker');
   static const routinePublicPreview = ScreenName._('gym/public_routine');
   static const routinePublicLibrary = ScreenName._('gym/public_routines');
-  static const gymRecords = ScreenName._('gym/records');
   static const routineDetail = ScreenName._('gym/routine');
   static const routineForm = ScreenName._('gym/routine_form');
-  static const routineLibrary = ScreenName._('gym/routines');
   static const gymSession = ScreenName._('gym/session');
   static const gymWorkout = ScreenName._('gym/workout');
   static const gymWorkoutForm = ScreenName._('gym/workout_form');
@@ -68,13 +66,13 @@ final class ScreenName {
   static const helpGuide = ScreenName._('help/guide');
   static const importRuns = ScreenName._('import');
   static const liveSpectator = ScreenName._('live/spectator');
-  static const logMenu = ScreenName._('log_menu');
   static const messages = ScreenName._('messages');
   static const groupThread = ScreenName._('messages/group');
   static const groupCreate = ScreenName._('messages/group_new');
   static const messageThread = ScreenName._('messages/thread');
   static const nutrition = ScreenName._('nutrition');
   static const barcodeScan = ScreenName._('nutrition/barcode_scan');
+  static const nutritionEdit = ScreenName._('nutrition/edit');
   static const nutritionLog = ScreenName._('nutrition/log');
   static const nutritionMeal = ScreenName._('nutrition/meal');
   static const platePhoto = ScreenName._('nutrition/plate_photo');
@@ -117,7 +115,6 @@ final class ScreenName {
   static const segments = ScreenName._('segments');
   static const sessionDetail = ScreenName._('session/detail');
   static const sessionRunner = ScreenName._('session/runner');
-  static const sessions = ScreenName._('sessions');
   static const settingsAbout = ScreenName._('settings/about');
   static const settingsAccount = ScreenName._('settings/account');
   static const bodyMetrics = ScreenName._('settings/body_metrics');

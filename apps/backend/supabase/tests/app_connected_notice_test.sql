@@ -7,11 +7,12 @@
 --     unknown) and the UTC time;
 --   * anonymous users and a missing user or client enqueue nothing;
 --   * no client role can call the enqueue helper or the trigger function;
---   * the trigger sits on auth.oauth_consents wherever Auth has that table.
+--   * the trigger sits on auth.oauth_consents wherever Auth has that table;
+--   * a database that will not grant it gets a warning, not a failed release.
 
 begin;
 
-select plan(9);
+select plan(13);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, instance_id, aud, role, is_anonymous)
 values
@@ -19,6 +20,17 @@ values
    '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', false),
   ('a99c0000-0000-4000-8000-00000000000c', null, '', null,
    '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', true);
+
+select is(
+  private.clean_client_name(E'  Claude\n\tCode\u202E\u200B  '), 'Claude Code',
+  'an app''s name loses line breaks, direction and zero-width characters');
+select is(
+  private.clean_client_name('Claude' || chr(917569) || chr(917608) || chr(57344) || chr(65279) || 'Code'), 'Claude Code',
+  'and invisible tag and private-use characters, as the apps'' own rule');
+select is(
+  row(length(private.clean_client_name(repeat('a', 90))), private.clean_client_name(E' \u200B '))::text,
+  row(60, null::text)::text,
+  'and is cut to 60 characters; a name with nothing left is no name');
 
 create temporary view connect_jobs as
   select payload from public.jobs
@@ -91,6 +103,16 @@ select case
   else has_trigger('auth', 'oauth_consents', 'oauth_consents_app_connected',
                    'the notice trigger sits on auth.oauth_consents')
 end;
+
+-- service_role holds no TRIGGER privilege on Auth's tables.
+grant usage on schema private to service_role;
+grant execute on function private.install_app_connected_trigger() to service_role;
+set local role service_role;
+set local client_min_messages = error;
+create temporary table installed as select private.install_app_connected_trigger() as ok;
+reset client_min_messages;
+reset role;
+select ok(not (select ok from installed), 'without the privilege the install answers false and raises nothing');
 
 select * from finish();
 rollback;

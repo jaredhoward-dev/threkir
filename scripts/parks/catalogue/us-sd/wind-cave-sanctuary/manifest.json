@@ -40,6 +40,7 @@
     {
       "slug": "wind-cave-sanctuary-marathon",
       "name": "Wind Cave National Park, Sanctuary and Highland Creek marathon (2 laps)",
+      "short_name": "Wind Cave Sanctuary Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

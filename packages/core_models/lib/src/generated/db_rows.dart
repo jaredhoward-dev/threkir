@@ -5303,6 +5303,7 @@ class ParkCourseRow {
   static const String colSeasonReopensOn = 'season_reopens_on';
   static const String colSeasonOpenEnded = 'season_open_ended';
   static const String colWalkIn = 'walk_in';
+  static const String colShortName = 'short_name';
 
   final String id;
   final String parkId;
@@ -5328,6 +5329,7 @@ class ParkCourseRow {
   final DateTime? seasonReopensOn;
   final bool seasonOpenEnded;
   final dynamic walkIn;
+  final String? shortName;
 
   const ParkCourseRow({
     required this.id,
@@ -5354,6 +5356,7 @@ class ParkCourseRow {
     this.seasonReopensOn,
     required this.seasonOpenEnded,
     this.walkIn,
+    this.shortName,
   });
 
   factory ParkCourseRow.fromJson(Map<String, dynamic> json) => ParkCourseRow(
@@ -5381,6 +5384,7 @@ class ParkCourseRow {
     seasonReopensOn: parseIsoStrictValue(json['season_reopens_on']),
     seasonOpenEnded: (json['season_open_ended'] as bool?) ?? false,
     walkIn: json['walk_in'],
+    shortName: json['short_name'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5408,6 +5412,7 @@ class ParkCourseRow {
     colSeasonReopensOn: seasonReopensOn?.toIso8601String(),
     colSeasonOpenEnded: seasonOpenEnded,
     colWalkIn: walkIn,
+    colShortName: shortName,
   };
 
   ParkCourseRow copyWith({
@@ -5435,6 +5440,7 @@ class ParkCourseRow {
     DateTime? seasonReopensOn,
     bool? seasonOpenEnded,
     dynamic walkIn,
+    String? shortName,
   }) => ParkCourseRow(
     id: id ?? this.id,
     parkId: parkId ?? this.parkId,
@@ -5460,6 +5466,7 @@ class ParkCourseRow {
     seasonReopensOn: seasonReopensOn ?? this.seasonReopensOn,
     seasonOpenEnded: seasonOpenEnded ?? this.seasonOpenEnded,
     walkIn: walkIn ?? this.walkIn,
+    shortName: shortName ?? this.shortName,
   );
 }
 
@@ -7373,6 +7380,47 @@ class RunCommentRow {
     body: body ?? this.body,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+  );
+}
+
+/// Row shape for the `run_deletions` table. Mirrors the Supabase schema
+/// exactly — field names are snake_case to match the JSON wire format.
+class RunDeletionRow {
+  static const String table = 'run_deletions';
+  static const String colUserId = 'user_id';
+  static const String colRunId = 'run_id';
+  static const String colDeletedAt = 'deleted_at';
+
+  final String userId;
+  final String runId;
+  final DateTime deletedAt;
+
+  const RunDeletionRow({
+    required this.userId,
+    required this.runId,
+    required this.deletedAt,
+  });
+
+  factory RunDeletionRow.fromJson(Map<String, dynamic> json) => RunDeletionRow(
+    userId: json['user_id'] as String,
+    runId: json['run_id'] as String,
+    deletedAt: parseIsoStrictRequired(json['deleted_at'], 'deleted_at'),
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    colUserId: userId,
+    colRunId: runId,
+    colDeletedAt: deletedAt.toIso8601String(),
+  };
+
+  RunDeletionRow copyWith({
+    String? userId,
+    String? runId,
+    DateTime? deletedAt,
+  }) => RunDeletionRow(
+    userId: userId ?? this.userId,
+    runId: runId ?? this.runId,
+    deletedAt: deletedAt ?? this.deletedAt,
   );
 }
 

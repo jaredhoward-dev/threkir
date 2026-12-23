@@ -1,0 +1,18 @@
+{
+  "waits": [
+    {
+      "id": "grand-canyon-south-rim-half",
+      "course": "grand-canyon-south-rim-half",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses East Rim Drive (primary) at grade with no traffic signal 3 times; crosses South Entrance Road (primary) at grade with no traffic signal 3 times.",
+      "recorded_at": "2026-12-04",
+      "source": {
+        "issue": 1542
+      },
+      "cleared_at": null
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import 'sync_service.dart'
         pushPendingRouteEdits,
         pushPendingRouteMarkers,
         pushPendingRunEdits;
+import 'water_days.dart' show sendWaitingWater;
 
 const backgroundSyncTaskName = 'com.threkir.backgroundSync';
 
@@ -128,6 +129,7 @@ Future<void> runBackgroundSyncCycle(
   } catch (e) {
     debugPrint('Background sync route marker push failed: $e');
   }
+  await store.syncDeletes();
   final allUnsynced = store.pushableRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);
   final skippedForeignOwner = allUnsynced.length - unsyncedForOwner.length;
@@ -175,6 +177,11 @@ Future<void> runBackgroundSyncCycle(
     await drainPendingDeletes(api, store);
   } catch (e) {
     debugPrint('Background sync delete drain failed: $e');
+  }
+  try {
+    await sendWaitingWater(api);
+  } catch (e) {
+    debugPrint('Background sync water send failed: $e');
   }
   // After the runner's own runs. Android ends the task at ten minutes; the
   // next wake carries on with what is left.

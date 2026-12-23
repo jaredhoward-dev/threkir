@@ -19,6 +19,7 @@ import type {
 	GlobalSegmentMatchedBy,
 	JsonObject,
 	OfficialFlag,
+	SegmentEffortDecision,
 	SegmentEffortState,
 	SegmentGateSource,
 	TrackPoint,
@@ -77,6 +78,7 @@ import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
 import { EVENT_PARK_COURSE_EMBED, parseEventParkCourse, type EventParkCourse } from '../social/event_park_course';
 import { lastSessionCheckin, type SessionCheckin } from '../social/session_checkin';
+import { fetchSessionPlanRows } from '../social/session_plan_rows';
 import type { RepacePatch } from '../training/plan_repace';
 import type { ResumeShift } from '../training/plan_resume';
 import type { RaceDateChange } from '../training/plan_race_date';
@@ -251,6 +253,7 @@ import {
 	type RecapParkRow,
 	type RunParkCourseTime,
 } from '../parks/park_courses';
+import { parseCourseClaimOutcome, type CourseClaimOutcome } from '../parks/course_claim';
 import type { GpxAttribution } from '../routes/route_gpx';
 import type { ParkCourseAttempt, RecapPeriodKind } from '../types';
 import { GYM_SESSION_DRAFT_KEY, hasSessionDraft } from '../gym/gym_session_draft';
@@ -266,8 +269,6 @@ import type {
 	FinishMethod,
 	RaceSessionStatus,
 	SessionPlan,
-	SessionPlanBlock,
-	SessionPlanItem,
 	SessionPlanWithItems,
 	SessionItemKind,
 	ReportTargetKind,
@@ -848,6 +849,7 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 	return (data ?? []).map((r) => ({
 		effort_id: r.effort_id,
 		course_name: r.course_name,
+		course_short_name: r.course_short_name ?? null,
 		course_slug: r.course_slug,
 		park_name: r.park_name,
 		park_slug: r.park_slug,
@@ -862,6 +864,17 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 		counts_on_boards: r.counts_on_boards ?? true,
 		appeal_status: parseParkCourseAppealStatus(r.appeal_status),
 	}));
+}
+
+/// Add to board (issue #1661, decisions § 3095): puts the caller's own
+/// `unclaimed` park course time on its boards and answers the state the time
+/// is left in, which the checks a new time gets may have made `under_review`
+/// or `excluded`. Throws the server's refusal with its code: `P0002` when the
+/// time is not the caller's or not waiting, `55000` while the course is closed.
+export async function claimParkCourseEffort(effortId: string): Promise<CourseClaimOutcome> {
+	const { data, error } = await supabase.rpc('claim_park_course_effort', { p_effort_id: effortId });
+	if (error) throw dbError(error);
+	return parseCourseClaimOutcome(data);
 }
 
 /// Why one of the caller's own runs got no time on each park course it set out
@@ -7571,7 +7584,10 @@ export async function createTrainingPlan(input: {
 				race_taper_applied_at: wo.race_taper_applied_at ?? null
 			}))
 		})),
-		p_overlap: input.overlap ?? 'refuse'
+		p_overlap: input.overlap ?? 'refuse',
+		// replace and trim are sent only after the overlap dialog, which names
+		// the plans they end: that is the runner's yes the RPC asks for.
+		p_confirmed: (input.overlap ?? 'refuse') !== 'refuse'
 	});
 	if (error) throw dbError(error);
 
@@ -14594,6 +14610,9 @@ export async function fetchGymWorkoutWithSets(
 /// so this agrees with the resume card and the routine-history exclusion
 /// instead of adopting — and overwriting the sets of — a row they both count
 /// as a session performed.
+///
+/// A failed read throws: taken as "no draft" it starts a second one beside the
+/// first, and hides the unfinished-session warning before an edit.
 export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkout | null> {
 	const userId = auth.user?.id;
 	if (!userId || !routineId) return null;
@@ -14605,11 +14624,8 @@ export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkou
 		.not(`metadata->${GYM_SESSION_DRAFT_KEY}`, 'is', null)
 		.order('started_at', { ascending: false })
 		.limit(1);
-	if (error) {
-		console.error('fetchGymSessionDraft failed', error);
-		return null;
-	}
-	const row = (data?.[0] as GymWorkout | undefined) ?? null;
+	if (error) throw dbError(error);
+	const row = (data[0] as GymWorkout | undefined) ?? null;
 	return row && hasSessionDraft(row.metadata) ? row : null;
 }
 
@@ -15114,6 +15130,7 @@ export interface GymRoutineExercise {
 }
 
 export interface GymRoutineSet {
+	id: string;
 	set_index: number;
 	set_type: GymSetType;
 	target_reps_min: number | null;
@@ -15139,6 +15156,8 @@ export interface GymRoutineInput {
 	title: string;
 	notes?: string | null;
 	exercises: Array<{
+		/// The stored row an edit keeps; absent on a create.
+		id?: string | null;
 		exercise_name: string;
 		exercise_key: string;
 		position: number;
@@ -15148,6 +15167,7 @@ export interface GymRoutineInput {
 		progression?: GymProgressionScheme;
 		progression_params?: JsonObject;
 		sets: Array<{
+			id?: string | null;
 			set_index: number;
 			set_type?: GymSetType;
 			target_reps_min?: number | null;
@@ -15198,14 +15218,22 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 		.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at, is_official')
 		.eq('id', id)
 		.maybeSingle();
-	if (!rErr && base) {
+	if (rErr) {
+		// "Not found" is a claim only an answered read can make; the editor
+		// offers to save a copy on the strength of it. 22P02 is an id that is
+		// not a uuid, which nothing can be stored under.
+		if (rErr.code === '22P02') return null;
+		throw dbError(rErr);
+	}
+	if (base) {
 		routine = base;
 	} else {
-		const { data: pub } = await supabase
+		const { data: pub, error: pErr } = await supabase
 			.from('public_gym_routines')
 			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, created_at')
 			.eq('id', id)
 			.maybeSingle();
+		if (pErr) throw dbError(pErr);
 		if (pub) {
 			const p = pub as Omit<GymRoutineSummary, 'last_modified_at'>;
 			routine = { ...p, last_modified_at: p.created_at };
@@ -15245,7 +15273,7 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 			supabase
 				.from(TABLES.gym_routine_sets)
 				.select(
-					'routine_exercise_id, set_index, set_type, target_reps_min, target_reps_max, target_weight_kg, target_percent_1rm, target_rpe, rest_s, target_duration_s, target_distance_m',
+					'id, routine_exercise_id, set_index, set_type, target_reps_min, target_reps_max, target_weight_kg, target_percent_1rm, target_rpe, rest_s, target_duration_s, target_distance_m',
 				)
 				.in('routine_exercise_id', part)
 				.order('set_index', { ascending: true }),
@@ -15257,6 +15285,7 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 	for (const row of (setRows ?? []) as Array<{ routine_exercise_id: string } & GymRoutineSet>) {
 		const list = setsByExercise.get(row.routine_exercise_id) ?? [];
 		list.push({
+			id: row.id,
 			set_index: row.set_index,
 			set_type: row.set_type,
 			target_reps_min: row.target_reps_min,
@@ -15419,12 +15448,52 @@ export async function createGymRoutine(input: GymRoutineInput): Promise<GymRouti
 	return routine;
 }
 
+/// As `SessionPlanSaveResult`: `changed` means someone else saved the routine
+/// since the version named was read, `gone` that it was deleted or is not this
+/// user's to edit. Neither writes anything.
+export type GymRoutineSaveResult =
+	| { status: 'saved' | 'changed'; lastModifiedAt: string }
+	| { status: 'gone' };
+
+/// Saves an edit whole or not at all, over the version the editor opened
+/// (`save_gym_routine`, decisions § 3161). `last_modified_at` is passed back as
+/// the string it was read as: a Date would drop its microseconds.
+export async function updateGymRoutine(
+	id: string,
+	expectedLastModifiedAt: string,
+	input: GymRoutineInput,
+): Promise<GymRoutineSaveResult> {
+	const { data, error } = await supabase
+		.rpc('save_gym_routine', {
+			p_id: id,
+			p_expected_last_modified_at: expectedLastModifiedAt,
+			payload: { title: input.title, notes: input.notes ?? null, exercises: input.exercises },
+		})
+		.single();
+	if (error) throw dbError(error);
+	switch (data.status) {
+		case 'saved':
+		case 'changed':
+			return { status: data.status, lastModifiedAt: data.last_modified_at };
+		case 'gone':
+			return { status: 'gone' };
+		default:
+			throw new Error(`save_gym_routine_${data.status}`);
+	}
+}
+
 /// Deletes a routine; exercises + sets cascade via FK (migration 20270101_001).
 /// Logged gym_workouts are untouched (the plan→log link is a metadata string,
 /// not an FK).
 export async function deleteGymRoutine(id: string): Promise<void> {
-	const { error } = await supabase.from(TABLES.gym_routines).delete().eq('id', id);
+	// Row security answers a delete it refuses with success and no rows.
+	const { data, error } = await supabase
+		.from(TABLES.gym_routines)
+		.delete()
+		.eq('id', id)
+		.select('id');
 	if (error) throw dbError(error);
+	if (data.length === 0) throw new Error('delete_gym_routine_refused');
 }
 
 // --- Nutrition: food_log + body_metrics (Phase 4 multi-modal) ---
@@ -15480,6 +15549,7 @@ export interface FoodEntryInput {
 	cholesterol_mg?: number | null;
 	started_at?: string;
 	product_ref?: string | null;
+	is_estimate?: boolean;
 }
 
 /// Food entries whose `started_at` falls in the half-open window
@@ -15512,6 +15582,22 @@ export async function fetchFoodLog(fromIso: string, toIso: string): Promise<Food
 	return (await fetchFoodLogWithError(fromIso, toIso)).entries;
 }
 
+/// Everything logged since `fromIso`, newest first, for the "usual" and
+/// "eaten recently" shortcuts. Newest first so a cap drops the oldest rows.
+export async function fetchFoodHistory(fromIso: string, beforeIso?: string): Promise<FoodEntry[]> {
+	const userId = auth.user?.id;
+	if (!userId) return [];
+	let query = supabase
+		.from(TABLES.food_log)
+		.select('*')
+		.eq('user_id', userId)
+		.gte('started_at', fromIso);
+	if (beforeIso) query = query.lt('started_at', beforeIso);
+	const { data, error } = await query.order('started_at', { ascending: false }).limit(1000);
+	if (error) throw dbError(error);
+	return (data ?? []) as FoodEntry[];
+}
+
 /// Millilitres of water logged on `day` (YYYY-MM-DD), or null when none was.
 export async function fetchWaterIntake(day: string): Promise<number | null> {
 	const userId = auth.user?.id;
@@ -15528,9 +15614,21 @@ export async function fetchWaterIntake(day: string): Promise<number | null> {
 
 /// Adds `deltaMl` (negative to remove) to `day`'s water and returns the new
 /// total. A change, never a total, so a stale device cannot overwrite a newer
-/// count (decisions § 3121).
-export async function adjustWaterIntake(day: string, deltaMl: number): Promise<number> {
-	const { data, error } = await supabase.rpc('adjust_water_intake', { p_day: day, p_delta_ml: deltaMl });
+/// count (decisions § 3121). The server counts a `requestId` once, so a change
+/// whose reply was lost can be sent again. A kept change belongs to `userId`,
+/// so it is not sent under another account's session.
+export async function adjustWaterIntake(
+	userId: string,
+	day: string,
+	deltaMl: number,
+	requestId: string,
+): Promise<number> {
+	if ((await currentViewerId()) !== userId) throw new Error('not signed in');
+	const { data, error } = await supabase.rpc('adjust_water_intake', {
+		p_day: day,
+		p_delta_ml: deltaMl,
+		p_request_id: requestId,
+	});
 	if (error) throw dbError(error);
 	return data;
 }
@@ -15562,6 +15660,7 @@ export async function createFoodEntry(input: FoodEntryInput): Promise<FoodEntry>
 		cholesterol_mg: input.cholesterol_mg ?? null,
 		started_at: input.started_at ?? now,
 		product_ref: input.product_ref ?? null,
+		is_estimate: input.is_estimate ?? false,
 		last_modified_at: now,
 	};
 	markListsStale('history');
@@ -15574,16 +15673,20 @@ export async function createFoodEntry(input: FoodEntryInput): Promise<FoodEntry>
 	return data as FoodEntry;
 }
 
+/// Throws when no row matched: PostgREST answers an update of an entry deleted
+/// elsewhere with success and nothing changed.
 export async function updateFoodEntry(
 	id: string,
 	patch: Partial<FoodEntryInput>,
 ): Promise<void> {
 	markListsStale('history');
-	const { error } = await supabase
+	const { data, error } = await supabase
 		.from(TABLES.food_log)
 		.update({ ...patch, last_modified_at: new Date().toISOString() })
-		.eq('id', id);
+		.eq('id', id)
+		.select('id');
 	if (error) throw dbError(error);
+	if (data.length === 0) throw new Error('food entry not found');
 }
 
 export async function deleteFoodEntry(id: string): Promise<void> {
@@ -16365,15 +16468,7 @@ export async function fetchSessionPlan(id: string): Promise<SessionPlanWithItems
 	if (error) throw dbError(error);
 	if (!plan) return null;
 
-	const [{ data: blocks }, { data: items }] = await Promise.all([
-		supabase.from('session_plan_blocks').select('*').eq('plan_id', id).order('position'),
-		supabase.from('session_plan_items').select('*').eq('plan_id', id).order('position')
-	]);
-	return {
-		...(plan as SessionPlan),
-		blocks: (blocks ?? []) as SessionPlanBlock[],
-		items: ((items ?? []) as SessionPlanItem[])
-	};
+	return { ...(plan as SessionPlan), ...(await fetchSessionPlanRows(supabase, id)) };
 }
 
 /// `changed`: someone else saved the plan since `expectedUpdatedAt` was read,
@@ -17028,7 +17123,7 @@ export interface SegmentEffortStateLogEntry {
 }
 
 export function parseSegmentEffortState(raw: unknown): SegmentEffortState {
-	return raw === 'excluded' || raw === 'under_review' ? raw : 'ok';
+	return raw === 'excluded' || raw === 'under_review' || raw === 'unclaimed' ? raw : 'ok';
 }
 
 export async function fetchAdminSegmentEffort(effortId: string): Promise<AdminSegmentEffort | null> {
@@ -17069,7 +17164,7 @@ export async function fetchSegmentEffortHistory(effortId: string): Promise<Segme
  *  runner. Returns the new state, or `unchanged`. */
 export async function adminSetSegmentEffortState(
 	effortId: string,
-	state: SegmentEffortState,
+	state: SegmentEffortDecision,
 	reason: string,
 ): Promise<SegmentEffortState | 'unchanged'> {
 	const { data, error } = await supabase.rpc('admin_set_segment_effort_state', {

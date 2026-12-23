@@ -53,9 +53,7 @@ export type GenerateInput = {
 };
 
 export type ReplacedPlan = {
-  /// Null, with name_withheld, when the name mentions heart rate.
-  name: string | null;
-  name_withheld?: boolean;
+  name: string;
   start_date: string;
   end_date: string;
   action: 'replace' | 'trim';
@@ -67,7 +65,7 @@ export type WholePlanDraftReply = {
   draft_id: string | null;
   expires_at: string | null;
   verdict: WholePlanVerdict;
-  reasons: (PlanChangeReason & { name?: string | null; name_withheld?: boolean; ends_on?: string | null; coach?: boolean })[];
+  reasons: (PlanChangeReason & { name?: string; ends_on?: string | null; coach?: boolean })[];
   replaces: ReplacedPlan[];
   hidden_activities: number;
   weeks: { week: number; starts: string; phase: string; planned_m: number }[];
@@ -174,12 +172,7 @@ export function generateForRace(input: GenerateInput, nowMs: number): { plan: Pl
 }
 
 export function wholePlanReasonText(r: WholePlanDraftReply['reasons'][number]): string {
-  if (r.name_withheld) r = { ...r, name: 'a plan whose name Claude cannot see, because it mentions heart rate' };
   switch (r.code) {
-    case 'week_over_cap':
-      return `Week ${r.week} (from ${r.week_start}) would be more than 250 km without its race, which no plan here may ask for.`;
-    case 'untargeted_workout':
-      return `${r.date}: this session has no distance, duration or steps, so its load cannot be checked. Give it one.`;
     case 'replaces_plan':
       return `Starting it ends the runner's plan "${r.name}" (${r.from} to ${r.to}).${r.coach ? ' Their coach set that plan, so it goes to the coach first.' : ''}`;
     case 'trims_plan':
@@ -198,7 +191,7 @@ export function planDraftResult(r: WholePlanDraftReply, generated: { plan: PlanP
   const weeks = r.weeks.map((w) => `- Week ${w.week} from ${w.starts} (${w.phase}): ${Math.round(w.planned_m / 100) / 10} km`);
   const warned = warnings.length > 0 ? `\nWarnings:\n${warnings.map((w) => `- ${w}`).join('\n')}` : '';
   const hidden = r.hidden_activities > 0
-    ? ` The check counted ${r.hidden_activities} recent ${r.hidden_activities === 1 ? 'activity' : 'activities'} that Claude cannot see.`
+    ? ` The check counted ${r.hidden_activities} recent ${r.hidden_activities === 1 ? 'activity' : 'activities'} that connected apps cannot see.`
     : '';
   let next: string;
   if (r.verdict === 'refused' || r.draft_id === null) {
@@ -334,7 +327,7 @@ export function registerPlanTools(
     {
       title: 'Draft a whole training plan',
       description:
-        'Builds a whole training plan for a race and checks it, without starting it. Send `generate` to use Threkir\'s own plan generator: the goal, the race date, days a week, and the runner\'s current fitness as a recent 5K time (leave it out for someone who has not run one; for someone who has never run, use beginner_walk_run). The reply includes the generated plan; to adjust it, or to write your own, send `plan` and `weeks` in that shape instead. Every plan is checked the same way: a week much bigger than the weeks before it, or an impossible workout, is refused. Show the runner the weeks and every warning, then tell them to open the Threkir app and tap "Start plan": you cannot start it, and the app asks them about each warning. If the dates overlap a plan they have, the draft is refused unless overlap is "replace" or "trim" (end the old plan early), and only after the runner said which. A plan from their coach that this would replace goes to the coach when they start it.',
+        'Builds a whole training plan for a race and checks it, without starting it. Send `generate` to use Threkir\'s own plan generator: the goal, the race date, days a week, and the runner\'s current fitness as a recent 5K time (leave it out for someone who has not run one; for someone who has never run, use beginner_walk_run). The reply includes the generated plan; to adjust it, or to write your own, send `plan` and `weeks` in that shape instead. Every plan is checked the same way: a week much bigger than the weeks before it, or an impossible workout, is refused. Show the runner the weeks and every warning, then tell them to open the Threkir app and tap "Start plan": you cannot start it, and the app asks them about each warning. A new draft replaces the one waiting there. If the dates overlap a plan they have, the draft is refused unless overlap is "replace" or "trim" (end the old plan early), and only after the runner said which. A plan from their coach that this would replace goes to the coach when they start it.',
       inputSchema: fromJsonSchema<DraftArgs>({
         type: 'object',
         properties: {
@@ -351,7 +344,7 @@ export function registerPlanTools(
         required: ['request_id'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {
@@ -396,7 +389,7 @@ export function registerPlanTools(
         required: ['draft_id'],
         additionalProperties: false,
       }),
-      annotations: { ...WRITE, idempotentHint: true },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {

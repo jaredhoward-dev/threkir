@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { type FoodWriteDeps, makeMcpHandler, type McpDeps, type NutritionDeps } from './handler.ts';
+import { type FoodWriteDeps, makeMcpHandler, type NutritionDeps } from './handler.ts';
 import {
   type FoodWritePayload,
   FoodWriteError,
@@ -12,9 +12,9 @@ import {
   writeEntryOf,
 } from './food_writes.ts';
 import type { FoodLogRow } from './nutrition.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 
 function jwt(payload: Record<string, unknown>): string {
@@ -102,35 +102,16 @@ function setup(o: Opts = {}) {
       return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false });
     },
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
+  const deps = testDeps({
     readToolFlags: () =>
       o.write === 'throws'
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, food_log: o.read ?? true, food_write: o.write ?? true }),
     spendToolCall: () => Promise.resolve(o.overCeiling ? { allowed: false, retryAfterSeconds: 30 } : { allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    listRecentRuns: () => Promise.resolve([]),
-    hiddenRunCounts: () => Promise.resolve([]),
-    markedDoneWorkouts: () => Promise.resolve([]),
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: () => Promise.resolve([]),
     readTrainingPrefs: () =>
       o.prefsFail
         ? Promise.reject(new Error('57014'))
         : Promise.resolve({ week_start_day: 'monday', time_zone: o.timeZone ?? 'America/New_York' }),
-    listPlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
     reportFailure: (where) => {
       o.reports?.push(where);
       return Promise.resolve();
@@ -138,13 +119,13 @@ function setup(o: Opts = {}) {
     nutrition,
     ...(o.writes === 'absent' ? {} : { foodWrites }),
     now: () => NOW,
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -193,11 +174,11 @@ Deno.test('with the write flag off, list_food_log stays and a log_food call writ
   assertEquals(calls.filter((c) => c.dep === 'log').length, 0);
 });
 
-Deno.test('annotations: log_food writes, never destroys, and is not idempotent', async () => {
+Deno.test('annotations: log_food only adds, and a repeat adds nothing more', async () => {
   const t = (await tools()).find((x) => x.name === 'log_food');
   assertEquals(t?.annotations?.readOnlyHint, false);
   assertEquals(t?.annotations?.destructiveHint, false);
-  assertEquals(t?.annotations?.idempotentHint, false);
+  assertEquals(t?.annotations?.idempotentHint, true);
   assertEquals(t?.annotations?.openWorldHint, false);
 });
 
@@ -303,9 +284,9 @@ Deno.test('an unreadable time zone stops a food write before it happens, rather 
 Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
   const cases: Array<[string, string, string]> = [
     ['MCPV1', 'entry 2: calories must be from 0 to 10000', 'Nothing was logged: entry 2: calories must be from 0 to 10000'],
-    ['MCPF1', 'Logging food from Claude is not switched on.', 'not switched on'],
-    ['MCPF1', 'Turn on health data consent in Threkir to log food from Claude.', 'health data consent'],
-    ['MCPL1', 'Claude can log at most 100 food entries a day; nothing was logged. Try again in 3 hour(s), or log it in Threkir.', 'at most 100 food entries a day'],
+    ['MCPF1', 'Logging food from a connected app is not switched on.', 'not switched on'],
+    ['MCPF1', 'Turn on health data consent in Threkir to log food from a connected app.', 'health data consent'],
+    ['MCPL1', 'Connected apps can log at most 100 food entries a day; nothing was logged. Try again in 3 hour(s), or log it in Threkir.', 'at most 100 food entries a day'],
   ];
   for (const [code, message, expected] of cases) {
     const { handler, calls } = setup({ fail: new FoodWriteError(code, message) });
@@ -414,7 +395,7 @@ Deno.test('the descriptions ask for confirmation, mark estimates and forbid corr
   assertStringIncludes(get('log_food').description, 'say that you are estimating');
   for (const n of WRITES) assertStringIncludes(get(n).description, '"correction"');
   assertEquals(get('delete_food_entry').annotations.destructiveHint, true);
-  assertEquals(get('update_food_entry').annotations.destructiveHint, false);
+  assertEquals(get('update_food_entry').annotations.destructiveHint, true);
 });
 
 Deno.test('loggedDay bounds the runner\'s calendar day, and gives up on an unreadable time', () => {

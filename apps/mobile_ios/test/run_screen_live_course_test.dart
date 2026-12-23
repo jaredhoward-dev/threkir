@@ -18,8 +18,13 @@ import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
 import '../lib/gate_crossing.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/backend_timeout.dart' show kBackendLoadTimeout;
+import '../lib/event_course_run_offer.dart'
+    show eventCourseRunAfter, eventCourseRunIdleLead;
+import '../lib/event_park_course.dart' show EventParkCourse;
 import '../lib/live_course_timing.dart';
 import '../lib/long_course_rate.dart';
+import '../lib/nearby_courses.dart' show GroupRunCourse;
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
@@ -29,6 +34,7 @@ import '../lib/screens/run_screen.dart';
 import '../lib/segments.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/course_timing_cue.dart';
 import '../lib/widgets/pre_run_status.dart' show PreRunStatusSliver;
 import 'pre_run_dialogs.dart';
 import 'pump_until.dart';
@@ -65,6 +71,115 @@ class _SpreadApi extends ApiClient {
     return spread;
   }
 }
+
+/// Answers the one course a group run names.
+class _GroupRunApi extends _SpreadApi {
+  final courseReads = <String>[];
+  bool gone = false;
+
+  @override
+  Future<({cm.ParkListing park, cm.ParkCourseListing course})?> fetchParkCourseById(
+      String courseId) async {
+    courseReads.add(courseId);
+    if (gone) return null;
+    return (
+      park: cm.ParkListing(
+        park: cm.ParkRow(
+          id: 'p1',
+          slug: 'deep-run',
+          name: 'Deep Run Park',
+          kind: 'park',
+          agency: 'county',
+          regionCode: 'US-VA',
+          countryCode: 'US',
+          timezone: 'America/New_York',
+          isActive: true,
+          createdAt: DateTime.utc(2026),
+        ),
+        season: 2026,
+        month: 12,
+        kind: 'park',
+      ),
+      course: cm.ParkCourseListing(
+        course: cm.ParkCourseRow.fromJson({
+          'id': courseId,
+          'park_id': 'p1',
+          'global_segment_id': 's1',
+          'route_id': 'r1',
+          'slug': 'deep-run-10k',
+          'laps': 2,
+          'course_shape': 'loop',
+          'status': 'open',
+          'geometry_source': 'osm',
+          'seasonal_closures': const <dynamic>[],
+          'checkpoints': const <dynamic>[],
+          'created_at': '2026-11-20T00:00:00Z',
+        }),
+        segment: cm.GlobalSegmentRow.fromJson({
+          'id': 's1',
+          'name': 'Deep Run Park, 10 km (2 laps)',
+          'waypoints': const <dynamic>[],
+          'distance_m': 10000,
+          'surface': 'trail',
+          'is_active': true,
+          'created_at': '2026-11-20T00:00:00Z',
+        }),
+      ),
+    );
+  }
+}
+
+/// The occurrences the runner is going to, as [going] gives them.
+class _GoingSocial extends SocialService {
+  _GoingSocial(this.going);
+
+  final List<EventView> Function() going;
+  final asked = <({Duration window, Duration startedWithin})>[];
+
+  @override
+  Future<List<EventView>> fetchGoingOccurrences({
+    required Duration window,
+    Duration startedWithin = Duration.zero,
+  }) async {
+    asked.add((window: window, startedWithin: startedWithin));
+    return going();
+  }
+}
+
+EventView _goingTo(String title, DateTime start,
+        {String? courseId, String status = 'open'}) =>
+    EventView(
+      row: cm.EventRow(
+        raceStartMode: 'host_go',
+        id: 'e-$title',
+        clubId: 'club-1',
+        title: title,
+        meetLabel: 'Car park',
+        startsAt: start,
+        durationMin: 60,
+        authorId: 'host',
+        category: 'run',
+        timezone: 'UTC',
+        isPublic: true,
+      ),
+      byday: null,
+      attendeeCount: 0,
+      viewerRsvp: 'going',
+      nextInstanceStart: start,
+      parkCourse: courseId == null
+          ? null
+          : EventParkCourse(
+              id: courseId,
+              slug: courseId,
+              name: 'Deep Run 10K',
+              status: status,
+              seasonReopensOn: null,
+              distanceM: 10000,
+              parkName: 'Deep Run Park',
+              parkSlug: 'deep-run',
+              regionCode: 'US-VA',
+            ),
+    );
 
 class _FakeGeolocatorPlatform extends GeolocatorPlatform {
   StreamController<Position>? _positions;
@@ -430,7 +545,9 @@ void main() {
     RunRecorder Function()? recorderFactory,
     cm.Run? resumable,
     ApiClient? api,
+    SocialService? going,
     String? courseId,
+    String? courseName,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
@@ -444,7 +561,7 @@ void main() {
 
     final runStore = _CapturingRunStore();
     await runStore.init(overrideDirectory: runsDir);
-    final social = SocialService();
+    final social = going ?? SocialService();
     final cues = _SpyAudioCues(throwOnCue: throwOnCue);
     final looked = <String>[];
     final routeStore = LocalRouteStore();
@@ -470,7 +587,10 @@ void main() {
               looked.add(id);
               return id == _routeId && course != null
                   ? FollowedCourse(
-                      geometry: course, walkIn: walkIn, courseId: courseId)
+                      geometry: course,
+                      walkIn: walkIn,
+                      courseId: courseId,
+                      name: courseName)
                   : null;
             },
         liveCourseNearbyLookup: nearby ?? (lat, lng) async => const [],
@@ -651,8 +771,8 @@ void main() {
   });
 
   testWidgets(
-      'a course found nearby and started before a crash is taken up '
-      'silently on resume and finished live', (tester) async {
+      'a run resumed after a crash near a course it did not choose stays '
+      'silent through the finish', (tester) async {
     final partial = killedMidCourse();
     final s = await pumpRunScreen(
       tester,
@@ -665,12 +785,88 @@ void main() {
 
     clock = partial.track.length;
     await runEast(tester, 104, 240);
-    expect(s.cues.spoken.where((t) => t.startsWith('Timing started')),
-        isEmpty);
-    expect(s.cues.spoken.where((t) => t.startsWith('Finished! ')),
-        hasLength(1));
+    expect(s.cues.spoken, isEmpty);
+    expect(find.byKey(const ValueKey('course-timing-cue')), findsNothing);
+    expect(find.byKey(const ValueKey('run-top-chip')), findsNothing);
 
     await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a plain run that covered a nearby course says so on the summary, '
+      'with its time', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async =>
+          [LiveCourseCandidate(name: 'Lake loop', segment: _course)],
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(s.cues.spoken, isEmpty);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
+    expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
+    expect(find.textContaining('Finished! '), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a plain run that stopped short of a nearby course says nothing about '
+      'it on the summary', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async =>
+          [LiveCourseCandidate(name: 'Lake loop', segment: _course)],
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 100);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsNothing);
+    expect(find.textContaining('You also ran'), findsNothing);
+    expect(find.byKey(const ValueKey('course-stopped-short')), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a run that followed a course\'s route, its course unread, is not '
+      'offered a time the server already counts', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      nearby: (lat, lng) async => [
+        LiveCourseCandidate(
+            name: 'Lake loop', segment: _course, routeId: _routeId),
+        LiveCourseCandidate(
+            name: 'Pond loop', segment: _course, routeId: 'another-route'),
+      ],
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.textContaining('You also ran Lake loop'), findsNothing);
+    expect(find.textContaining('You also ran Pond loop in '), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a chosen course keeps its own summary and gets no "You also ran" line',
+      (tester) async {
+    final s = await pumpRunScreen(tester, course: _course);
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsNothing);
+    expect(find.textContaining('You also ran'), findsNothing);
     await unmount(tester);
   });
 
@@ -707,6 +903,42 @@ void main() {
     expect(find.byKey(const ValueKey('course-stopped-short')), findsNothing);
     expect(s.runStore.captured.single.metadata?.containsKey('course_timing'),
         isNot(true));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'the idle page is handed the soonest group run on an open course the '
+      'runner is going to, inside its window (#1627)', (tester) async {
+    final now = DateTime.now();
+    var going = <EventView>[
+      _goingTo('No course', now.add(const Duration(minutes: 5))),
+      _goingTo('Closed', now.add(const Duration(minutes: 10)),
+          courseId: 'c-closed', status: 'closed'),
+      _goingTo('Tuesday tempo', now.add(const Duration(minutes: 30)),
+          courseId: 'c10'),
+      _goingTo('Later', now.add(const Duration(minutes: 90)), courseId: 'c5'),
+    ];
+    final api = _GroupRunApi();
+    final social = _GoingSocial(() => going);
+    await pumpRunScreen(tester, followRoute: false, api: api, going: social);
+    await tester.pump();
+    Future<GroupRunCourse?> read() async =>
+        await tester.runAsync<GroupRunCourse?>(tester
+            .widget<PreRunStatusSliver>(find.byType(PreRunStatusSliver))
+            .groupRunCourse!);
+
+    final offered = await read();
+    expect(offered?.eventTitle, 'Tuesday tempo');
+    expect(offered?.listing.course.id, 'c10');
+    expect(offered?.startsAt, going[2].nextInstanceStart);
+    expect(api.courseReads.toSet(), {'c10'});
+    expect(social.asked.last,
+        (window: eventCourseRunIdleLead, startedWithin: eventCourseRunAfter));
+
+    api.gone = true;
+    expect(await read(), isNull, reason: 'a course that cannot be read');
+    going = [];
+    expect(await read(), isNull);
     await unmount(tester);
   });
 
@@ -1077,7 +1309,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('a park course found nearby draws its boxes once it is timed',
+  testWidgets('a park course the runner did not choose never draws its boxes',
       (tester) async {
     await pumpRunScreen(
       tester,
@@ -1088,8 +1320,7 @@ void main() {
     await startRecording(tester);
     expect(find.byKey(boxes), findsNothing);
     await runEast(tester, -20, 60);
-    expect(find.text('Timing started: Lake loop'), findsOneWidget);
-    expect(find.byKey(boxes), findsOneWidget);
+    expect(find.byKey(boxes), findsNothing);
 
     await holdFinish(tester);
     await unmount(tester);
@@ -1244,31 +1475,162 @@ void main() {
     await unmount(tester);
   });
 
+  // #1661: being near a start line is not choosing a course.
+  const courseHaptics = ['step_work', 'workout_complete', 'pace_speed_up'];
+
   testWidgets(
-      'without a followed course, a park course started nearby is timed and '
-      'named', (tester) async {
+      'a run that chose no course and runs a whole course line shows no '
+      'chip, says nothing, buzzes nothing and is never told "Finished!"',
+      (tester) async {
     final looks = <(double, double)>[];
     final s = await pumpRunScreen(
       tester,
       followRoute: false,
       nearby: (lat, lng) async {
         looks.add((lat, lng));
-        return [LiveCourseCandidate(name: 'Lake loop', segment: _course)];
+        return [
+          LiveCourseCandidate(name: 'Lake loop', segment: _courseWithCheckpoints)
+        ];
       },
     );
     await startRecording(tester);
+    haptics.clear();
+
+    void expectSilent(String when) {
+      expect(find.byKey(const ValueKey('run-top-chip')), findsNothing,
+          reason: when);
+      expect(find.byKey(const ValueKey('course-timing-cue')), findsNothing,
+          reason: when);
+      expect(find.textContaining('Timing started'), findsNothing,
+          reason: when);
+      expect(find.textContaining('Finished!'), findsNothing, reason: when);
+      expect(find.textContaining('off the course'), findsNothing,
+          reason: when);
+      expect(find.byKey(boxes), findsNothing, reason: when);
+      expect(s.cues.spoken, isEmpty, reason: when);
+      expect(haptics.where(courseHaptics.contains), isEmpty, reason: when);
+    }
+
+    await runEast(tester, -20, 60);
+    expect(looks, hasLength(1), reason: 'the course is followed, in silence');
+    expectSilent('out of the start box');
+    await runEast(tester, 64, 240);
+    expectSilent('over the finish line');
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const ValueKey('course-stopped-short')), findsNothing);
+    expect(s.runStore.captured.single.metadata?.containsKey('course_timing'),
+        isFalse,
+        reason: 'the recorder timed no course the runner chose');
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a run that chose no course and leaves a nearby course line gets no '
+      'off-course or missed-checkpoint warning', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async => [
+        LiveCourseCandidate(name: 'Lake loop', segment: _courseWithCheckpoints)
+      ],
+    );
+    await startRecording(tester);
+    haptics.clear();
+    await runThrough(tester, [(-20, 0), (40, 0), (40, 120), (240, 120)]);
+    expect(find.textContaining('off the course'), findsNothing);
+    expect(find.textContaining('checkpoint'), findsNothing);
+    expect(find.byKey(const ValueKey('course-timing-cue')), findsNothing);
+    expect(s.cues.spoken, isEmpty);
+    expect(haptics.where(courseHaptics.contains), isEmpty);
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'the same line on the course the runner chose gets the full guidance, '
+      'and the chip and "Timing started" name the course', (tester) async {
+    final s = await pumpRunScreen(tester,
+        course: _course, courseName: 'Lake loop');
+    await startRecording(tester);
+
     await runEast(tester, -20, 60);
     expect(find.text('Timing started: Lake loop'), findsOneWidget);
     expect(s.cues.spoken, contains('Timing started: Lake loop'));
+    expect(haptics, contains('step_work'));
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('run-top-chip-name')))
+            .data,
+        'Lake loop \u00b7');
+    expect(chipText(tester), matches(RegExp(r'^\d+ m to go$')));
 
     await runEast(tester, 64, 240);
     expect(s.cues.spoken.where((t) => t.startsWith('Finished! ')),
         hasLength(1));
-    expect(looks, hasLength(1), reason: 'found at the first look');
+    expect(haptics, contains('workout_complete'));
 
     await holdFinish(tester);
-    expect(s.runStore.captured, hasLength(1));
+    expect(s.runStore.captured.single.metadata?['course_timing'], 'finished');
     await unmount(tester);
+  });
+
+  testWidgets(
+      'a long course name gives way on the chip and wraps on the card at '
+      'twice the text size', (tester) async {
+    const name = 'Deep Run Park, 10 km (2 laps)';
+    const screen = Size(360, 720);
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery(
+        data: const MediaQueryData(
+            size: screen, textScaler: TextScaler.linear(2)),
+        child: Scaffold(
+          // Each as the recording page seats it.
+          body: Stack(
+            children: [
+              Align(
+                alignment: Alignment.topRight,
+                child:
+                    RunTopChip(label: '6.17 mi to go', name: name, onTap: () {}),
+              ),
+              const Positioned.fill(
+                child: Align(
+                  alignment: Alignment(0, -0.45),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: CourseTimingCue(message: 'Timing started: $name'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    final chip = tester.getRect(find.byKey(const ValueKey('run-top-chip')));
+    expect(chip.left, greaterThanOrEqualTo(0));
+    expect(chip.right, lessThanOrEqualTo(screen.width));
+    final card = tester.getRect(find.byKey(const ValueKey('course-timing-cue')));
+    expect(card.top, greaterThanOrEqualTo(0));
+    expect(card.bottom, lessThanOrEqualTo(screen.height),
+        reason: 'the whole card, name included, is on the screen');
+    final nameLine =
+        tester.getSize(find.byKey(const ValueKey('run-top-chip-name')));
+    final figure =
+        tester.getRect(find.byKey(const ValueKey('run-top-chip-label')));
+    expect(nameLine.height, lessThan(figure.height * 1.5),
+        reason: 'the name keeps to one line');
+    expect(find.text('6.17 mi to go'), findsOneWidget);
+    expect(figure.right, lessThanOrEqualTo(chip.right),
+        reason: 'the figure is whole inside the chip');
   });
 
   testWidgets(
@@ -1292,6 +1654,34 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(s.runStore.captured.single.distanceMetres, greaterThan(300));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read that never answers is given up on, silently, and '
+      'the second look is still made', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks == 1
+            ? Completer<List<LiveCourseCandidate>>().future
+            : Future.value(const <LiveCourseCandidate>[]);
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 100);
+    expect(looks, 1);
+    await tester.pump(kBackendLoadTimeout);
+    await runEast(tester, 104, 320);
+    expect(looks, 2);
+    expect(find.byKey(const ValueKey('course-timing-cue')), findsNothing);
+    expect(s.cues.spoken, isEmpty);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
     await unmount(tester);
   });
 

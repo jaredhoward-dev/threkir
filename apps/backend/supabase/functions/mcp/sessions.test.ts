@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
-import { NO_TOOL_FLAGS } from './tool_flags.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { dayContext, TIME_ZONE_UNKNOWN_NOTE } from './training.ts';
 import {
   isUuid,
@@ -17,7 +17,6 @@ import {
   summarizeWorkoutSession,
 } from './sessions.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 
 const PLAN_A = '11111111-1111-4111-8111-111111111111';
@@ -83,21 +82,8 @@ const ITEM: SessionPlanItemRow = {
 function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = null) {
   const calls: Array<{ dep: string; token: string; userId: string; args: unknown }> = [];
   const log = (dep: string, token: string, userId: string, args: unknown) => calls.push({ dep, token, userId, args });
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
-    listRecentRuns: () => Promise.resolve([]),
-    hiddenRunCounts: () => Promise.resolve([]),
-    markedDoneWorkouts: () => Promise.resolve([]),
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: () => Promise.resolve([]),
+  const deps = testDeps({
     readTrainingPrefs: () => Promise.resolve(prefs),
-    listPlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
     listWorkoutSessions: (token, userId, opts) => {
       log('listWorkoutSessions', token, userId, opts);
       return Promise.resolve(userId === 'user-a' ? [WORKOUT] : []);
@@ -120,17 +106,14 @@ function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = n
         userId === 'user-a' && id === PLAN_A ? { ...PLAN, blocks: [{ id: 'b1', position: 0, name: 'Warm-up', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }], items: [ITEM] } : null,
       );
     },
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
 async function call(handler: (r: Request) => Promise<Response>, name: string, args: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -150,7 +133,7 @@ async function call(handler: (r: Request) => Promise<Response>, name: string, ar
 async function listTools() {
   const { handler } = setup();
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -283,34 +266,13 @@ Deno.test('list_workout_sessions: exactly 90 days is allowed', async () => {
 
 Deno.test('empty states say so plainly, and no plan titles are asked for no sessions', async () => {
   let titleReads = 0;
-  const handler = makeMcpHandler({
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
-    listRecentRuns: () => Promise.resolve([]),
-    hiddenRunCounts: () => Promise.resolve([]),
-    markedDoneWorkouts: () => Promise.resolve([]),
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: () => Promise.resolve([]),
-    readTrainingPrefs: () => Promise.resolve(null),
-    listPlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
+  const handler = makeMcpHandler(testDeps({
     ownSessionPlanTitles: () => {
       titleReads++;
       return Promise.resolve(new Map());
     },
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
-  });
+  }));
   const none = await call(handler, 'list_workout_sessions', { from: '2026-12-01', to: '2026-12-02' });
   assertEquals(none.content[0].text, 'No follow-along sessions from 2026-12-01 to 2026-12-02.');
   assertEquals(none.structuredContent.sessions, []);
@@ -613,29 +575,15 @@ Deno.test('the session and plan lists read one past the limit and say when they 
   const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...WORKOUT, id: `w${i}` }));
   const deps = (rows: number) => {
     let asked = 0;
-    const handler = makeMcpHandler({
-      enabled: true,
-      resource: RESOURCE,
-      allowedOrigins: [],
-      checkSession: () => Promise.resolve('live'),
-      listRecentRuns: () => Promise.resolve([]),
-      readTrainingPrefs: () => Promise.resolve(null),
-      listPlanWorkouts: () => Promise.resolve([]),
-      listPersonalRecords: () => Promise.resolve([]),
+    const handler = makeMcpHandler(testDeps({
       listWorkoutSessions: (_t: string, _u: string, opts: { limit: number }) => {
         asked = opts.limit;
         return Promise.resolve(many(Math.min(rows, opts.limit)));
       },
-      getWorkoutSession: () => Promise.resolve(null),
-      ownSessionPlanTitles: () => Promise.resolve(new Map()),
       listSessionPlans: (_t: string, _u: string, opts: { limit: number }) =>
         Promise.resolve(Array.from({ length: Math.min(rows, opts.limit) }, (_, i) => ({ ...PLAN, id: `p${i}` }))),
-      getSessionPlan: () => Promise.resolve(null),
-      spendToolCall: () => Promise.resolve({ allowed: true }),
-      recordToolCall: () => Promise.resolve(),
-      readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
       now: () => NOW,
-    } as unknown as McpDeps);
+    } as unknown as Partial<McpDeps>));
     return { handler, asked: () => asked };
   };
   for (const [rows, truncated] of [[3, false], [4, true]] as const) {

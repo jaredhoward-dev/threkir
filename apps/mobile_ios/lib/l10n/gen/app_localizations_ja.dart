@@ -9,6 +9,29 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'アクティビティ';
+
+  @override
+  String get runIdleOptions => 'オプション';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'オプション。設定中：$items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => '今日のワークアウト';
+
+  @override
+  String get runIdleGuidedRunHint => '音声コーチがランをガイドします';
+
+  @override
+  String get runIdleRaceStrategyHint => 'レース距離に合わせた目標ペース';
+
+  @override
+  String get runIdleLiveLinkHint => 'このランをリアルタイムで見てもらえます';
+
+  @override
   String get clubInviteEnterCodeError => 'リンクの招待コードを入力してください。';
 
   @override
@@ -1216,12 +1239,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navSettings => '設定';
 
   @override
-  String get navLog => '記録';
-
-  @override
-  String get logA11yLabel => 'アクティビティを記録';
-
-  @override
   String get navStartRun => 'ラン開始';
 
   @override
@@ -1253,9 +1270,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get logModalityShownGym => 'ジムを表示しました';
-
-  @override
-  String get logModalityShownNutrition => '栄養を表示しました';
 
   @override
   String get navRecording => '記録中';
@@ -1411,36 +1425,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editProfileSaveFailed => 'プロフィールを保存できませんでした。もう一度お試しください。';
 
   @override
-  String get logSheetTitle => '記録';
-
-  @override
-  String get logRun => 'ランを記録';
-
-  @override
-  String get logLift => '筋トレを記録';
-
-  @override
-  String get logFood => '食事を記録';
-
-  @override
-  String get prefsKeepRunPrimary => 'ランを主要操作にする';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      '中央のボタンをタップしてランを開始します。ジムと栄養が非表示の間はもともと有効です。長押しすると常に記録メニューが開きます';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'ジムと栄養が非表示の間はオンです。どちらかを表示すると選べます';
-
-  @override
   String get prefsSectionModalities => 'ジムと栄養';
 
   @override
   String get prefsShowGym => 'ジムを表示';
 
   @override
-  String get prefsShowGymSubtitle => 'ジムタブ、「筋トレを記録」、ホームの筋トレ記録を表示します';
+  String get prefsShowGymSubtitle => 'ジムタブ、「ワークアウトを記録」、ホームの筋トレ記録を表示します';
 
   @override
   String get prefsShowNutrition => '栄養を表示';
@@ -2249,9 +2240,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runStartA11yLabel => 'ランを開始';
 
   @override
-  String get runChooseRoute => 'ルートを選択';
-
-  @override
   String get runChangeRoute => 'ルートを変更';
 
   @override
@@ -2359,16 +2347,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runLiveShareKeepPrivate => '非公開にする';
 
   @override
-  String get runTrainingPlans => 'トレーニングプラン';
-
-  @override
   String get runTapToCancel => 'タップしてキャンセル';
 
   @override
   String get runLastRun => '前回のラン';
-
-  @override
-  String get runFollowing => 'フォロー中';
 
   @override
   String get runCourseLoaded => 'コースを読み込みました。いつでも走れます。';
@@ -2695,17 +2677,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runAbandon => '中止';
 
   @override
-  String get runNoRoutesSaved => '保存済みのルートがありません。ルートタブからインポートしてください。';
-
-  @override
   String get runNotificationsOffHint =>
       '通知がオフです — ライブランの通知は表示されません。記録は引き続き動作します。';
 
   @override
   String get runSettings => '設定';
-
-  @override
-  String get runStartAnyway => 'このまま開始';
 
   @override
   String get runOpenSettings => '設定を開く';
@@ -2834,7 +2810,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runPreRunSearching => 'GPSを検索しています…';
 
   @override
-  String get runPreRunSearchingHint => '空が開けた場所のほうが早く測位できます。';
+  String get runPreRunSearchingHint =>
+      '空が開けた場所のほうが早く測位できます。今すぐスタートできます。ルートと距離は最初の測位から記録されます。';
+
+  @override
+  String get runPreRunSearchingCanStart => 'GPSを検索中 · 今すぐスタートできます';
+
+  @override
+  String get runPreRunIndoorsLink => '屋内で走りますか？';
+
+  @override
+  String get runPreRunIndoorsArmed => '屋内ラン：地図なし、距離は歩数から計算します';
+
+  @override
+  String get runPreRunIndoorsArmedBelt => '屋内ラン：距離はトレッドミルから取得します';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      '屋内ラン：「身体活動」へのアクセスを許可するまで時間のみ記録します';
+
+  @override
+  String get runPreRunIndoorsArmedTimeOnly => '屋内：地図なし、時間のみ記録します';
+
+  @override
+  String get runPreRunIndoorsChip => '屋内ラン';
+
+  @override
+  String get runPreRunIndoorsUndo => '元に戻す';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -2868,6 +2870,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runPreRunAllow => '許可';
+
+  @override
+  String runPreRunLimits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'このランを制限する項目が$count件あります',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runPreRunDontRemind => '今後表示しない';
+
+  @override
+  String get runPreRunActivityTitle => '「身体活動」がオフです';
+
+  @override
+  String get runPreRunNotificationsTitle => '通知がオフです';
 
   @override
   String get runNoDistanceTitle => '距離が記録されていません';
@@ -3049,9 +3070,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get historyLogTooltip => 'ラン・筋トレ・食事を記録';
-
-  @override
   String historyLoadMore(int count) {
     return 'さらに$count件読み込む';
   }
@@ -3101,9 +3119,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get historyEmptyTitle => 'まだランがありません';
-
-  @override
-  String get historyEmptyBody => '「記録」をタップしてランを記録するか、すでに走ったランを追加しましょう';
 
   @override
   String get historyFilterAll => 'すべて';
@@ -4053,6 +4068,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routesBuild => '作成';
+
+  @override
+  String get routesBuildDescription => '地図上でルートを描きます';
 
   @override
   String get routesImport => 'インポート';
@@ -6755,6 +6773,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get plansNewPlan => '新しいプラン';
+
+  @override
+  String get plansNewPlanDescription => 'レースや目標に向けたトレーニング';
 
   @override
   String plansDeleteTitle(String name) {
@@ -10351,7 +10372,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get prefsSectionFueling => 'レース補給';
+  String get prefsSectionFueling => 'レース中の補給';
 
   @override
   String get prefsCarbsPerHour => '1時間あたりの炭水化物';
@@ -12277,6 +12298,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapApproximateLocation => '正確な位置情報がオフです — 地図に現在地を表示できません';
 
   @override
+  String get liveRunMapIndoor => '屋内ラン：地図とGPSによる距離は記録されません';
+
+  @override
   String get liveRunMapRecentre => '現在地に再センタリング';
 
   @override
@@ -12811,6 +12835,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymLog => 'ワークアウトを記録';
 
   @override
+  String get gymLogDescription => '種目、セット、重量を記録します';
+
+  @override
   String get gymUntitled => '無題のワークアウト';
 
   @override
@@ -13161,6 +13188,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymRoutineNew => '新しいルーティン';
 
   @override
+  String get gymRoutineNewDescription => '繰り返し使えるワークアウト';
+
+  @override
   String get gymRoutineBack => 'ルーティンに戻る';
 
   @override
@@ -13250,6 +13280,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymLibraryLink => 'ライブラリ';
+
+  @override
+  String get gymLibraryLinkDescription => 'ほかの人が共有したルーティン';
 
   @override
   String get gymLibraryTitle => '公開ルーティンライブラリ';
@@ -13478,25 +13511,48 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionTitle => '栄養';
 
   @override
-  String get nutritionDayNavLabel => '記録する日';
-
-  @override
-  String get nutritionDayPrevious => '前の日';
-
-  @override
-  String get nutritionDayNext => '次の日';
-
-  @override
   String get nutritionDayToday => '今日';
-
-  @override
-  String get nutritionDayYesterday => '昨日';
 
   @override
   String get nutritionDayBackfillHint => 'ここで記録した内容はこの日に追加されます。';
 
   @override
-  String get nutritionDayEmptyPast => 'この日は何も記録されていません。';
+  String get nutritionDayLoadFailed => 'この日の食事を読み込めませんでした。';
+
+  @override
+  String get nutritionMealNotLoaded => '読み込めていません';
+
+  @override
+  String get nutritionAmountHint => '1は記録した量、2はその2倍です。';
+
+  @override
+  String get nutritionAmountLess => '減らす';
+
+  @override
+  String get nutritionAmountMore => '増やす';
+
+  @override
+  String get nutritionItemNameRequired => '食品の名称を入力してください。';
+
+  @override
+  String get nutritionRecentMoreHeading => '最近食べたもの（続き）';
+
+  @override
+  String nutritionSearchFound(int n) {
+    return '$n件の食品が見つかりました';
+  }
+
+  @override
+  String nutritionDayTodayDate(String date) {
+    return '今日（$date）';
+  }
+
+  @override
+  String get nutritionTotalsPartial => '合計には、このスマートフォンに保存された食事だけが含まれています。';
+
+  @override
+  String get nutritionWorkoutsLoadFailed =>
+      'この日のワークアウトを読み込めませんでした。カロリーと水分の目標には含まれていません。';
 
   @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
@@ -13515,6 +13571,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nutritionLogFood => '食事を記録';
+
+  @override
+  String get nutritionLogFoodDescription => '食べたものや飲んだものを追加します';
 
   @override
   String get nutritionLogFromPhoto => '写真から記録';
@@ -13560,7 +13619,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get platePhotoReviewHint => 'これは推定値です。違っているものは編集し、写っていないものは削除してください。';
 
   @override
-  String get platePhotoMealSlot => '食事';
+  String get platePhotoMealSlot => '食事区分';
 
   @override
   String get platePhotoItemName => '食品';
@@ -13628,7 +13687,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionFiber => '食物繊維';
 
   @override
-  String get nutritionSugar => '糖質';
+  String get nutritionSugar => '糖類';
 
   @override
   String get nutritionSodium => 'ナトリウム';
@@ -13683,7 +13742,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionWaterSaveFailed => '水分を保存できませんでした。もう一度お試しください。';
 
   @override
-  String get nutritionWaterUnknown => '記録を読み込めませんでした。1杯追加すれば保存されます。';
+  String get nutritionWaterLoadFailed => 'この日の水分を読み込めませんでした。';
 
   @override
   String get nutritionNoTargets => 'カロリー・マクロの目標を表示するには、身長・体重・年齢・性別を入力してください。';
@@ -13791,6 +13850,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '摂取 $n kcal';
+  }
+
+  @override
   String get nutritionOnTarget => '目標達成';
 
   @override
@@ -13810,11 +13874,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionWaterGoalReached => '目標達成';
 
   @override
-  String nutritionWaterRemaining(String n) {
-    return '残り $n L';
-  }
-
-  @override
   String get nutritionWeekOnGoal => '目標どおり';
 
   @override
@@ -13829,7 +13888,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionWeekProtein(int met, int total) {
-    return 'タンパク質 $met/$total日';
+    return 'たんぱく質 $met/$total日';
   }
 
   @override
@@ -13868,10 +13927,89 @@ class AppLocalizationsJa extends AppLocalizations {
       'ゾーンを自分に合わせるため、きつい運動やテストで測った最大心拍数を入力してください。';
 
   @override
-  String get nutritionEmptyTitle => '今日はまだ何も記録していません';
+  String get nutritionCalendarOpen => '月表示に切り替え';
 
   @override
-  String get nutritionEmptyBody => '食事を記録してカロリーとマクロを管理しましょう。';
+  String get nutritionCalendarClose => '週表示に切り替え';
+
+  @override
+  String get nutritionCalendarKey => '日付の下のバーは、目標に対して食べた量を示します。';
+
+  @override
+  String nutritionCalendarDayLogged(String date, String n) {
+    return '$date、$n kcal';
+  }
+
+  @override
+  String nutritionCalendarDayEmpty(String date) {
+    return '$date、記録なし';
+  }
+
+  @override
+  String get nutritionMacrosToggle => 'マクロ';
+
+  @override
+  String nutritionAddToMeal(String meal) {
+    return '$mealに食品を追加';
+  }
+
+  @override
+  String nutritionAddUsual(String item, String meal) {
+    return '$mealに$itemを追加';
+  }
+
+  @override
+  String nutritionFoodAdded(String item) {
+    return '$itemを追加しました';
+  }
+
+  @override
+  String get nutritionRecentHeading => '最近食べたもの';
+
+  @override
+  String get nutritionSavedHeading => '保存した食事とレシピ';
+
+  @override
+  String get nutritionAddDone => '完了';
+
+  @override
+  String nutritionAddedCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n件の食品を追加しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionEditTitle => '食品を編集';
+
+  @override
+  String get nutritionEditSave => '保存';
+
+  @override
+  String get nutritionEditFailed => '変更を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get nutritionEditAmount => '量';
+
+  @override
+  String nutritionMealMenu(String meal) {
+    return '$mealのその他の操作';
+  }
+
+  @override
+  String get nutritionMealSeeDetail => '詳細を見る';
+
+  @override
+  String get nutritionMealSaveAsMeal => '食事として保存';
+
+  @override
+  String get nutritionMealSaveAsRecipe => 'レシピとして保存';
+
+  @override
+  String get nutritionMoreHeading => '栄養素と推移';
 
   @override
   String get nutritionSlotBreakfast => '朝食';
@@ -13886,7 +14024,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionSlotSnack => '間食';
 
   @override
-  String get nutritionMealProtein => 'タンパク質';
+  String get nutritionMealProtein => 'たんぱく質';
 
   @override
   String get nutritionMealCarbs => '炭水化物';
@@ -13901,7 +14039,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionMealNoItems => 'この食事の記録はありません。';
 
   @override
-  String get nutritionMealTrendHeading => '過去7日間';
+  String get nutritionMealTrendHeading => '直近7日間';
 
   @override
   String get nutritionDelete => '削除';
@@ -13993,15 +14131,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionCancel => 'キャンセル';
 
   @override
-  String get nutritionTemplates => '食事テンプレート';
-
-  @override
-  String get nutritionSaveAsMeal => '食事として保存';
-
-  @override
-  String get nutritionSaveAsMealDescription => 'この日の食事をワンタップで再び記録';
-
-  @override
   String get nutritionSaveAsMealTitle => '食事テンプレートとして保存';
 
   @override
@@ -14022,19 +14151,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get nutritionLogTemplate => '記録';
-
-  @override
-  String nutritionTemplateLogged(int n, String name) {
-    return '$name から$n件を記録しました。';
-  }
-
-  @override
-  String nutritionTemplateLogFailed(String error) {
-    return 'テンプレートを記録できませんでした：$error';
-  }
-
-  @override
   String nutritionTemplateDeleteFailed(String error) {
     return 'テンプレートを削除できませんでした：$error';
   }
@@ -14052,17 +14168,8 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
-    return '$name を削除します。これまでに記録済みの食事は日記に残ります。';
+    return '$name を削除します。すでに記録した食事は食事記録に残ります。';
   }
-
-  @override
-  String get nutritionRecipes => 'レシピ';
-
-  @override
-  String get nutritionSaveAsRecipe => 'レシピとして保存';
-
-  @override
-  String get nutritionSaveAsRecipeDescription => 'この日の食事を何人分かの料理にまとめます';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'レシピとして保存';
@@ -14092,19 +14199,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get nutritionLogRecipe => '記録';
-
-  @override
-  String nutritionRecipeLogged(int n, String name) {
-    return '$name を記録しました（$n人前）。';
-  }
-
-  @override
-  String nutritionRecipeLogFailed(String error) {
-    return 'レシピを記録できませんでした：$error';
-  }
-
-  @override
   String nutritionRecipeDeleteFailed(String error) {
     return 'レシピを削除できませんでした：$error';
   }
@@ -14126,7 +14220,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionDeleteRecipeMessage(String name) {
-    return '$name を削除します。これまでに記録済みの食事は日記に残ります。';
+    return '$name を削除します。すでに記録した食事は食事記録に残ります。';
   }
 
   @override
@@ -14149,9 +14243,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionVisibilityError => '公開設定を変更できませんでした。';
-
-  @override
-  String get sessionSteps => 'シーケンス';
 
   @override
   String sessionStepHold(Object name, Object seconds) {
@@ -14320,7 +14411,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get sessionRunDone => '完了';
+  String get sessionRunDone => '動作を完了';
+
+  @override
+  String get sessionRunEndRest => '休憩を終了';
 
   @override
   String get sessionRunSkip => 'スキップ';
@@ -14332,15 +14426,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunResume => '再開';
 
   @override
-  String get sessionRunAbandon => '中止';
+  String get sessionRunAbandon => 'セッションを終了';
 
   @override
-  String get sessionRunFinish => '終了';
-
-  @override
-  String sessionRunRemaining(Object seconds) {
-    return '$seconds秒';
-  }
+  String get sessionRunFinish => 'セッションを完了';
 
   @override
   String get sessionRunComplete => 'セッション完了';
@@ -14390,6 +14479,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunSaveFailed => 'セッションを保存できませんでした';
 
   @override
+  String get sessionRunEndTitle => 'セッションを終了しますか？';
+
+  @override
+  String sessionRunEndBody(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total個',
+    );
+    return '$_temp0中$done個の動作を、全部または一部終えました。タイマーは止まっています。';
+  }
+
+  @override
   String get sessionRunDiscardTitle => 'セッションを破棄しますか？';
 
   @override
@@ -14408,11 +14510,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunVerdictAbandoned => '中止';
 
   @override
-  String sessionRunStepCount(int index, int total) {
-    return 'ステップ $index / $total';
-  }
-
-  @override
   String get sessionRunSwitchSides => '反対側に切り替え';
 
   @override
@@ -14422,10 +14519,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunGetReady => '準備して';
 
   @override
-  String get sessionRunBack => '戻る';
+  String get sessionRunBack => '前の動作に戻る';
 
   @override
-  String get sessionRunRestart => 'ステップをやり直す';
+  String get sessionRunRestart => 'この動作をやり直す';
 
   @override
   String get sessionRunGo => 'はじめ';
@@ -17813,6 +17910,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get segmentCatalogueMap => '地図';
 
   @override
+  String get segmentCatalogueMapDescription => 'セグメントを地図で見ます';
+
+  @override
   String get segmentCatalogueBrowseAll => 'すべて見る';
 
   @override
@@ -19808,7 +19908,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'ウォッチには全$totalステップのうち最初の$shownステップが表示されます。スマートフォンではすべて実行されます。';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$totalステップ',
+    );
+    return 'ウォッチには全$_temp0のうち最初の$shownステップが表示されます。スマートフォンではすべて実行されます。';
   }
 
   @override
@@ -22086,6 +22191,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksBrowseLink => '公園コース';
 
   @override
+  String get parksBrowseLinkDescription => 'いつでも走れるコース';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n周');
     return '$_temp0';
@@ -23878,18 +23986,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreWhichPark => 'どの公園ですか？';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view、表示を切り替え';
-  }
-
-  @override
   String get exploreMapViewMine => 'マイルート';
 
   @override
   String get exploreMapViewRoutes => 'ルートを探す';
-
-  @override
-  String get exploreMapViewSegments => 'セグメントを探す';
 
   @override
   String get exploreMapBackToMap => '地図に戻る';
@@ -24556,6 +24656,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get groupRunPinHint => '集合する場所の地図をタップしてピンを置き、ドラッグで調整します。';
 
   @override
+  String get groupRunMeetPublicHint => 'この集合場所は、サインインしていない人も含め誰でも見られます。';
+
+  @override
   String get groupRunPublicPlaceAck => '自宅ではなく公共の場所です';
 
   @override
@@ -24985,11 +25088,39 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventEditCategoryChangeConfirm => '種類を変更';
 
   @override
+  String courseClaimLine(String course, String time) {
+    return '$courseも$timeで走りました';
+  }
+
+  @override
+  String get courseClaimAdd => 'ランキングに追加';
+
+  @override
+  String get courseClaimAdding => 'タイムをランキングに追加しています';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course：タイムがランキングに載りました。';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'ランキング対象外';
+
+  @override
+  String get courseClaimFailed => 'タイムをランキングに追加できませんでした。もう一度お試しください。';
+
+  @override
+  String get courseClaimRefused => 'このタイムはランキングに追加できなくなりました。';
+
+  @override
+  String get courseClaimClosed => 'このコースは閉鎖中のため、ランキングに新しいタイムを追加できません。';
+
+  @override
   String get connectedAppsHeading => '接続済みのアプリ';
 
   @override
   String get connectedAppsDescription =>
-      'Claudeなど、トレーニングへのアクセスを許可したアプリです。削除するとすぐにアクセスできなくなります。';
+      'AIアシスタントなど、トレーニングへのアクセスを許可したアプリです。削除するとすぐにアクセスできなくなります。';
 
   @override
   String get connectedAppsLoading => '接続済みのアプリを読み込んでいます';
@@ -25002,7 +25133,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsEmpty =>
-      '接続済みのアプリはありません。Claudeなどのアプリを接続すると、ここに表示されます。';
+      '接続済みのアプリはありません。AIアシスタントなどのアプリを接続すると、ここに表示されます。';
 
   @override
   String connectedAppsGrantedOn(String date) {
@@ -25122,7 +25253,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAppChangeUndoRefusedGone => 'この変更は見つかりません。';
 
   @override
-  String get planAppChangeADay => 'ある日';
+  String get planAppChangeADay => '該当日';
 
   @override
   String get planAppChangeLoadFailed => '連携アプリがこのプランに行った変更を読み込めませんでした。';
@@ -25183,7 +25314,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planDraftStartBody => 'このプランがあなたのプランになり、ワークアウトが「今日」と腕時計に表示されます。';
 
   @override
-  String get planDraftStartReasons => '開始すると、次の内容に同意したことになります:';
+  String get planDraftStartReasons => '開始すると、次の内容に同意したことになります：';
 
   @override
   String planDraftReasonWeekLoad(int week) {
@@ -25192,7 +25323,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDraftReasonHardDays(String first, String second) {
-    return 'きつい日が連続しています: $firstと$second。';
+    return 'きつい日が連続しています：$firstと$second。';
   }
 
   @override
@@ -25259,4 +25390,428 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'プランを破棄しました。';
+
+  @override
+  String get connectedAppsAccessHeading => '接続済みのアプリが閲覧・変更できるもの';
+
+  @override
+  String get connectedAppsCanHeading => '閲覧できるもの';
+
+  @override
+  String get connectedAppsCanRuns =>
+      'ランの概要（日付、種目、距離、タイム、ペース、移動時間と移動ペース、獲得標高、1 kmごと・1マイルごとのスプリット、ラップ、手入力かどうか、完走したかどうか）';
+
+  @override
+  String get connectedAppsCanWeekly => '週ごとの合計';
+
+  @override
+  String get connectedAppsCanPlan =>
+      'トレーニングプラン：過去と今後のワークアウトとそのステップやメモ、それぞれをどう完了したか、プランを作成したのがあなた、コーチ、テンプレートのどれか。心拍数に触れているメモは送信されません';
+
+  @override
+  String get connectedAppsCanRaces => 'レース';
+
+  @override
+  String get connectedAppsCanRecords => '自己ベスト';
+
+  @override
+  String get connectedAppsCanGoals =>
+      '目標：週間距離の目標、その他のランの目標、現在のトレーニングプランの目標レースと目標タイム';
+
+  @override
+  String get connectedAppsCanSessions => 'フォローアロングのセッション';
+
+  @override
+  String get connectedAppsCanGym => 'ジムのワークアウト（種目、セット、レップ数、重量）とジムのルーティン';
+
+  @override
+  String get connectedAppsCanSessionCheckin =>
+      '健康データの利用に同意している場合のみ：フォローアロングのセッション前に記録したチェックインのスコア（0〜10）とその質問';
+
+  @override
+  String get connectedAppsCanFoodLog =>
+      '健康データの利用に同意している場合のみ：食事記録（各食事の食品・カロリー・栄養素と、1日ごとの合計）、毎日記録した水分量、毎日の栄養目標およびその残り。体重・身長・年齢・性別は送信されませんが、たんぱく質の目標は体重に応じて決まります';
+
+  @override
+  String get connectedAppsChangeHeading => '変更できるもの';
+
+  @override
+  String get connectedAppsChangeSessionPlans =>
+      'Threkirが有効にした場合のみ：あなた自身のセッションプランの作成・編集・削除。クラブのプランは変更されません。';
+
+  @override
+  String get connectedAppsChangeGymRoutines =>
+      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、このアプリが作成したルーティンの削除。';
+
+  @override
+  String get connectedAppsChangeFoodLog =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。';
+
+  @override
+  String get connectedAppsChangeTraining =>
+      'Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトの変更（移動、編集、追加、スキップ）。新しいプラン全体の下書きも作成できますが、そのプランはあなたがアプリで開始するまで始まりません。変更は、そのワークアウトを実施するか再度変更するまで元に戻せます。コーチが作成したプランの場合は、あなたが別の方法を選ばない限り、まずコーチに送られます。このアプリが記録したランには新しいランのデフォルトの公開範囲が適用されます。公開の場合は誰でも見ることができ、フォロワーに通知されます。';
+
+  @override
+  String get connectedAppsChangeGoals =>
+      'Threkirが有効にした場合のみ、かつあなたが同意した後のみ：週間距離の目標とその他のランの目標の設定、変更、削除。変更はすべて元に戻せます。プランの目標レースと目標タイムは、プランを通してのみ変更されます。';
+
+  @override
+  String get connectedAppsCannotHeading => '閲覧・操作できないもの';
+
+  @override
+  String get connectedAppsCannotTracks => 'GPSトラックや走った場所';
+
+  @override
+  String get connectedAppsCannotHeartRate => '心拍数';
+
+  @override
+  String get connectedAppsCannotHealth =>
+      'StravaやGarminから取り込んだラン、ヘルスケアやヘルスコネクトのデータ（1週間・1日・プランの確認で除外した件数、表示中の自己ベストより速い記録があるかどうか、どの予定ワークアウトをそれで完了したか、記録しようとしたランと時間が重なるかどうかだけは伝わります）';
+
+  @override
+  String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => '走る';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return '$nameを走る。スタートまで$distance。';
+  }
+
+  @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return '$nameを走る。参加予定のグループラン「$event」のコースです。';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'コースが$count件あります',
+    );
+    return '$_temp0。走るコースを選んでください。';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'コースを選ぶ';
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'コース$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ここから始まるコースが$count件あります',
+    );
+    return '$_temp0。走るコースを選んでください。';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'ここから始まるコース';
+
+  @override
+  String get sessionWaitsForStart => 'スタートを待つ';
+
+  @override
+  String get sessionRunsOn => '自動で進む';
+
+  @override
+  String get sessionCheckinFirst => '最初にチェックイン';
+
+  @override
+  String sessionRoundCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nラウンド',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionMetaRest(int seconds) {
+    return '動作間に$seconds秒休憩';
+  }
+
+  @override
+  String sessionMetaRoundRest(int seconds) {
+    return 'ラウンド間に$seconds秒';
+  }
+
+  @override
+  String sessionBlockNumber(int n) {
+    return 'ブロック$n';
+  }
+
+  @override
+  String sessionAmountSeconds(int seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String sessionAmountReps(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n回');
+    return '$_temp0';
+  }
+
+  @override
+  String sessionAmountEachSide(String amount) {
+    return '左右各$amount';
+  }
+
+  @override
+  String sessionRepeatBlock(int rounds, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds回繰り返す',
+    );
+    return '$_temp0（間に$seconds秒休憩）';
+  }
+
+  @override
+  String sessionRepeatBlockNoRest(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds回繰り返す',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionBlockMinutes(int minutes) {
+    return '$minutes分';
+  }
+
+  @override
+  String get sessionPublic => '公開';
+
+  @override
+  String get sessionPrivate => '非公開';
+
+  @override
+  String sessionRunMovementCount(int index, int total) {
+    return '動作 $index / $total';
+  }
+
+  @override
+  String sessionRunProgressSemantics(
+    int index,
+    int total,
+    int done,
+    int skipped,
+  ) {
+    return '動作 $index / $total。完了$done、スキップ$skipped。';
+  }
+
+  @override
+  String sessionRunPartialSemantics(int n) {
+    return '一部完了$n。';
+  }
+
+  @override
+  String sessionRunSummarySemantics(int done, int skipped, int left) {
+    return '完了$done、スキップ$skipped、未実施$left。';
+  }
+
+  @override
+  String get sessionRunReady => '準備ができたらスタート';
+
+  @override
+  String get sessionRunPaused => '一時停止中';
+
+  @override
+  String get sessionRunHold => 'キープ';
+
+  @override
+  String get sessionRunLeftSide => '左側';
+
+  @override
+  String get sessionRunRightSide => '右側';
+
+  @override
+  String sessionRunThen(String step) {
+    return '次は$step';
+  }
+
+  @override
+  String get sessionRunNextLabel => '次';
+
+  @override
+  String get sessionRunSummary => 'セッションのまとめ';
+
+  @override
+  String sessionRunSecondsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '秒');
+    return '$_temp0';
+  }
+
+  @override
+  String sessionRunRepsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '回');
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionRunRestartHint => 'カウントダウンからやり直します。';
+
+  @override
+  String get sessionRunBackHint => '前のステップをもう一度行います。';
+
+  @override
+  String get sessionRunEndHint => 'ここまでの内容を保存するか破棄します。';
+
+  @override
+  String get sessionRunReviewAndSave => '確認して保存';
+
+  @override
+  String get sessionRunKeepGoing => '続ける';
+
+  @override
+  String get sessionRunNothingDone => 'まだ何も完了していないので、保存するものはありません。';
+
+  @override
+  String get sessionRunStatusDone => '完了';
+
+  @override
+  String get sessionRunStatusPartial => '一部完了';
+
+  @override
+  String get sessionRunStatusEarly => '途中で終了';
+
+  @override
+  String get sessionRunStatusSkipped => 'スキップ';
+
+  @override
+  String get sessionRunStatusLeft => '未実施';
+
+  @override
+  String get sessionRunActiveTime => '運動時間';
+
+  @override
+  String sessionRunOfPlanned(String actual, String planned) {
+    return '$actual（予定$planned）';
+  }
+
+  @override
+  String get sessionRunCheckinBefore => '開始前のチェックイン';
+
+  @override
+  String sessionRunSecondsOf(int actual, int planned) {
+    return '$actual / $planned秒';
+  }
+
+  @override
+  String get sessionRunSave => 'セッションを保存';
+
+  @override
+  String get gymRoutineDeleteFailed => 'このルーティンを削除できませんでした。';
+
+  @override
+  String get gymDraftRoutineChangedTitle => '開始した後にこのルーティンが変更されました';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      '再開すると、これらのセットが別の種目に入ってしまいます。このまま保存してから、ルーティンをもう一度開始してください。';
+
+  @override
+  String get connectedAppsCanRunNotes =>
+      'Threkirが有効にした場合のみ：ランのタイトルとメモ。心拍数に触れているタイトルやメモは送信されません';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Threkirが有効にした場合のみ：シューズとバイク、保存したルートの名前と距離（地図は送信されません）、バッジ、連続記録、チャレンジ、および単位、週の始まりの曜日、デフォルトのアクティビティ';
+
+  @override
+  String get connectedAppsCanMoreHealth =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：準備度とトレーニング負荷のスコア（心拍数は送信されません）、および保存した食事、レシピ、栄養プラン';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Threkirが有効にした場合のみ：あなたが伝えたジムのワークアウト（種目、セット、レップ数、重量、きつさ、時間）や、完了したフォローアロングのセッションの記録。このアプリが記録したものは、その後あなたが変更していなければ削除できます。記録した内容は、あなたが共有しない限り非公開です。';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが伝えた体重の保存。すでにアカウントにある体重は送信されません。';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが飲んだと伝えた水分の追加、保存した食事やレシピの記録、栄養プランの作成。';
+
+  @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Threkirが有効にした場合のみ：予定したワークアウトを完了または未完了にすること、プランの一時停止、再開、名前の変更、終了、レースとその目標タイムの追加や変更。プランの削除はできません。';
+
+  @override
+  String get connectedAppsChangeGear => 'Threkirが有効にした場合のみ：あなたが伝えたシューズやバイクの追加。';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、完了したフォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、接続するときや、後から設定で、アプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => '別のデバイスで削除されました';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'このランの記録を確認できませんでした。何も変更されていません。オンラインにして、もう一度「このランを残す」をタップしてください。';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'ランはもう一度保存されますが、地図は削除されているため元に戻せません。';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'ランはもう一度保存されますが、心拍数のグラフは削除されているため元に戻せません。';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'ランはこのスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'この操作は元に戻せません。別のデバイスですでに削除されたランは、このスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate => 'このランはすでに削除されているため、残せません。';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'このランを残す';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランは別のデバイスで削除されましたが、ここで行った変更があります。それぞれを開いて、残すか削除するかを選んでください。',
+    );
+    return '$_temp0';
+  }
 }

@@ -40,6 +40,7 @@
     {
       "slug": "rock-creek-park-5k",
       "name": "Rock Creek Park, 5 km",
+      "short_name": "Rock Creek 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -268,6 +269,7 @@
     {
       "slug": "rock-creek-park-10k",
       "name": "Rock Creek Park, 10 km",
+      "short_name": "Rock Creek 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -571,6 +573,7 @@
     {
       "slug": "rock-creek-park-half",
       "name": "Rock Creek Park, half marathon (2 laps)",
+      "short_name": "Rock Creek Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

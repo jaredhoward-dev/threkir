@@ -99,26 +99,28 @@ void main() {
     await tester.pump();
   }
 
-  // The tabs with a primary action, by the label of the FAB the hub shows.
-  // History defers to the shell's centre Log button; Runs and Races keep
-  // their occasional adds in the hub's ⋮; Plans is signed-out here. Routes'
-  // Explore views have no primary action; they are walked as their own
-  // entries below.
-  const fabs = {
+  // Each tab's actions, by one of them: always behind the hub's ⋮, one entry
+  // or several, and never a FAB (decisions § 2959, § 3162). History has none;
+  // Plans is signed out here, so it has none either.
+  const actions = {
+    'Runs': 'Add past run',
+    'Races & courses': 'Add a race',
     'Routes': 'Import',
     'Gym': 'Log workout',
     'Nutrition': 'Log food',
+    'Routes → Explore → Segments': 'Park courses',
   };
 
-  // The tabs with occasional actions, by one of them: always behind the
-  // hub's ⋮, one entry or several (decisions § 2959).
-  const occasional = {
-    'Runs': 'Add past run',
-    'Races & courses': 'Add a race',
-  };
+  Future<void> pickView(WidgetTester tester, String view) async {
+    final chip = find.byKey(ValueKey('tab-view-$view')).first;
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
 
-  testWidgets('every tab fits 320 dp at 2x, with no app bar of its own and '
-      'the FAB clear of the 3-button bar', (tester) async {
+  testWidgets('every tab fits 320 dp at 2x, with no app bar or FAB of its own '
+      'and its actions in the ⋮', (tester) async {
     await pumpHub(tester);
     for (final label in [
       'History',
@@ -132,36 +134,18 @@ void main() {
       'Routes → Explore → Segments',
     ]) {
       if (label.startsWith('Routes →')) {
-        // One menu switches Routes' views (decisions § 2611).
         final view = label.endsWith('→ Routes') ? 'routes' : 'segments';
-        final menu =
-            find.byKey(const ValueKey('routes-view-menu')).hitTestable().first;
-        await tester.ensureVisible(menu);
-        await tester.tap(menu);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.tap(find.byKey(ValueKey('routes-view-menu-$view')));
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
+        await pickView(tester, view);
       } else {
         await openTab(tester, label);
       }
       expect(tester.takeException(), isNull, reason: '$label overflowed');
       expect(find.byType(AppBar), findsOneWidget,
           reason: '$label drew an app bar under the strip');
-      final fab = find.byType(FloatingActionButton);
-      if (fabs[label] case final text?) {
-        expect(find.widgetWithText(FloatingActionButton, text), findsOneWidget,
-            reason: '$label\'s primary action is the hub\'s FAB');
-        expect(tester.getRect(fab).bottom,
-            lessThanOrEqualTo(_phone.height - kThreeButtonNavBar),
-            reason: '$label\'s FAB reaches into the nav bar');
-        expect(tester.getRect(fab).right, lessThanOrEqualTo(_phone.width));
-      } else {
-        expect(fab, findsNothing, reason: '$label has no primary action');
-      }
+      expect(find.byType(FloatingActionButton), findsNothing,
+          reason: '$label has a floating button');
       final menu = find.byKey(const Key('hub-menu'));
-      if (occasional[label] case final entry?) {
+      if (actions[label] case final entry?) {
         expect(find.widgetWithText(OutlinedButton, entry), findsNothing,
             reason: '$label keeps $entry in the menu, not on a row of its own');
         expect(tester.getRect(menu).bottom,
@@ -170,7 +154,12 @@ void main() {
         await tester.tap(menu);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text(entry), findsOneWidget, reason: '$label\'s menu');
+        expect(
+            find.descendant(
+                of: find.bySubtype<PopupMenuItem<dynamic>>(),
+                matching: find.text(entry)),
+            findsOneWidget,
+            reason: '$label\'s menu');
         expect(tester.takeException(), isNull,
             reason: '$label\'s menu overflowed');
         await tester.tapAt(const Offset(10, 10));
@@ -254,31 +243,21 @@ void main() {
     expect(find.byType(FilterBar), findsOneWidget);
   });
 
-  // Routes' views are one menu (decisions § 2611): over Mine it heads a
-  // FilterBar of its own, with Import and Sync at its end, above Mine's
-  // search once there are routes to search (none here, so the view row is
-  // the only bar: issue #1509), and Explore's map carries it with no
-  // control row at all.
-  testWidgets('Routes is the view menu over Mine\'s FilterBar, and on '
-      'Explore\'s map', (tester) async {
+  // The chips are one row at the top of every view (decisions § 3162): over
+  // Mine the only bar here, since there are no routes to search (issue
+  // #1509), and over Explore a solid row that never floats on the map.
+  testWidgets('Routes keeps its view chips over Mine and over Explore, off '
+      'the map', (tester) async {
     await pumpHub(tester);
     await openTab(tester, 'Routes');
-    expect(find.byKey(const ValueKey('routes-view-bar')), findsOneWidget);
+    final bar = find.byKey(const ValueKey('routes-view-bar'));
+    expect(bar, findsOneWidget);
     expect(find.byType(FilterBar), findsOneWidget);
-    final menu =
-        find.byKey(const ValueKey('routes-view-menu')).hitTestable().first;
-    await tester.ensureVisible(menu);
-    await tester.tap(menu);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('routes-view-menu-routes')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await pickView(tester, 'routes');
+    expect(bar.hitTestable(), findsOneWidget);
     expect(
-        find.descendant(
-            of: find.byType(MapFirstPage),
-            matching: find.byKey(const ValueKey('routes-view-menu'))),
-        findsOneWidget);
+        find.descendant(of: find.byType(MapFirstPage), matching: bar),
+        findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

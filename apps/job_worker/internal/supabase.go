@@ -1100,7 +1100,7 @@ func (c *SupabaseClient) FindStravaRun(ctx context.Context, userID string, strav
 	q.Set("user_id", "eq."+userID)
 	q.Set("source", "eq.strava")
 	q.Set("or", "(external_id.eq.strava:"+id+",metadata->>strava_id.eq."+id+")")
-	q.Set("select", "id,started_at,activity_type,track_url,is_public,followers_only,strava_track:metadata->>"+schema.MetaStravaTrack)
+	q.Set("select", "id,started_at,activity_type,track_url,is_public,followers_only,updated_at,metadata,strava_track:metadata->>"+schema.MetaStravaTrack)
 	q.Set("limit", "1")
 	u := c.BaseURL + "/rest/v1/" + schema.TableRuns + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -1227,6 +1227,9 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if provenance := StravaImportProvenance(act); provenance != "" {
 		metadata[schema.MetaImportProvenance] = provenance
 	}
+	if stravaActivityIndoor(stravaSport(act), nil, act.Trainer) {
+		metadata[schema.MetaIndoor] = true
+	}
 	if act.AverageHeartrate > 0 {
 		metadata[schema.MetaAvgBPM] = int(math.Round(act.AverageHeartrate))
 	}
@@ -1239,6 +1242,7 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if StravaTrackExpected(act) {
 		metadata[schema.MetaStravaTrack] = "owed"
 	}
+	metadata[schema.MetaStravaAudience] = StravaAudienceOf(act)
 
 	duration := act.MovingTime
 	if duration == 0 {
@@ -1322,21 +1326,59 @@ func (c *SupabaseClient) LinkStravaGear(ctx context.Context, runID string, gear 
 	}, nil)
 }
 
-// SetRunAudience writes a run's visibility columns.
-func (c *SupabaseClient) SetRunAudience(ctx context.Context, runID string, isPublic, followersOnly bool) error {
-	body, err := json.Marshal(map[string]any{"is_public": isPublic, "followers_only": followersOnly})
+// SetRunAudience writes a run's visibility columns and the Strava audience
+// last seen for it (seen "" drops the record) only while the row is still as
+// `read` found it, and reports whether it was. `updated_at` is stamped by a
+// trigger on every write (migration 20270918000005), so an audience the runner
+// changed after the read is never overwritten by one computed from before it,
+// and the whole-bag metadata write cannot drop a key written in between.
+func (c *SupabaseClient) SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool, seen string) (bool, error) {
+	body, err := json.Marshal(map[string]any{
+		"is_public":      isPublic,
+		"followers_only": followersOnly,
+		"metadata":       read.MetadataWithStravaAudience(seen),
+	})
 	if err != nil {
-		return err
+		return false, err
 	}
-	u := c.BaseURL + "/rest/v1/" + schema.TableRuns + "?id=eq." + runID
+	u := c.BaseURL + "/rest/v1/" + schema.TableRuns + "?" + runAsReadFilter(read).Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return false, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Prefer", "return=minimal")
-	_, err = c.do(ctx, req)
-	return err
+	req.Header.Set("Prefer", "return=representation")
+	raw, err := c.do(ctx, req)
+	if err != nil {
+		return false, err
+	}
+	var rows []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return false, err
+	}
+	return len(rows) > 0, nil
+}
+
+func runAsReadFilter(read *StravaRunRef) url.Values {
+	isOrNot := func(v bool) string {
+		if v {
+			return "is.true"
+		}
+		return "not.is.true"
+	}
+	q := url.Values{}
+	q.Set("id", "eq."+read.ID)
+	q.Set("is_public", isOrNot(read.IsPublic))
+	q.Set("followers_only", isOrNot(read.FollowersOnly))
+	if read.UpdatedAt == nil {
+		q.Set("updated_at", "is.null")
+	} else {
+		q.Set("updated_at", "eq."+*read.UpdatedAt)
+	}
+	q.Set("select", "id")
+	return q
 }
 
 // InsertWebhookEvent is the replay-protection dedupe insert. Returns
@@ -1512,6 +1554,16 @@ var orderByTable = map[string]string{
 	schema.TableUserFollows:              "follower_id,followee_id",
 	schema.TableUserSettings:             "user_id",
 	schema.TableWaterIntake:              "user_id,day",
+	schema.TableRunDeletions:             "user_id,run_id",
+}
+
+// exportJobsFilter is the PostgREST filter for the jobs that are a user's:
+// those whose payload names the user, and the queued bulk jobs whose payload
+// names a run and whose runner is in jobs.owner (migration 20280324100000,
+// set again on a re-queue by 20280326100000). The same pair delete-account's
+// drain matches. uid is already query-escaped.
+func exportJobsFilter(uid string) string {
+	return "or=(payload->>user_id.eq." + uid + ",owner.eq." + uid + ")"
 }
 
 func orderForExportTable(table string) string {
@@ -2717,6 +2769,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		{name: "food_log.json", table: schema.TableFoodLog, filter: uidEq, sel: "*"},
 		// water_intake — ml drunk per local day (migration 20280318100000).
 		{name: "water_intake.json", table: schema.TableWaterIntake, filter: uidEq, sel: "*"},
+		// run_deletions — ids of the runs deleted from the account in the last
+		// year and when (migration 20280329100000).
+		{name: "run_deletions.json", table: schema.TableRunDeletions, filter: uidEq, sel: "*"},
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no
@@ -2979,6 +3034,9 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 	// raw payload would leak internal retry state + worker timing
 	// details; the audit's preferred shape is a count-by-kind summary.
 	//
+	// A queued bulk job names a run, not a user, and carries the runner
+	// in jobs.owner, so exportJobsFilter matches either.
+	//
 	// Fetch the kind column only via PostgREST jsonb path filter, then
 	// group + count in Go. The counts are a reduction, so the walk keeps
 	// one integer per kind however many jobs the subject has run.
@@ -2989,7 +3047,7 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		jq.Set("select", "kind")
 		jq.Set("order", orderForExportTable(schema.TableJobs))
 		u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + jq.Encode() +
-			"&payload->>user_id=eq." + uid
+			"&" + exportJobsFilter(uid)
 		type jobKindRow struct {
 			Kind string `json:"kind"`
 		}

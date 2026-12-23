@@ -37,3 +37,29 @@ func TestClassifyStravaActivity_SharedFixture(t *testing.T) {
 		}
 	}
 }
+
+func TestStravaActivityIndoor_SharedFixture(t *testing.T) {
+	raw, err := os.ReadFile("../../../fixtures/strava_export_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		Indoor []struct {
+			Sport      string `json:"sport"`
+			FileIndoor *bool  `json:"file_indoor"`
+			Trainer    *bool  `json:"trainer"`
+			Indoor     bool   `json:"indoor"`
+		} `json:"indoor"`
+	}
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixture.Indoor) < 20 {
+		t.Fatalf("only %d indoor cases in the fixture", len(fixture.Indoor))
+	}
+	for _, c := range fixture.Indoor {
+		if got := stravaActivityIndoor(c.Sport, c.FileIndoor, c.Trainer); got != c.Indoor {
+			t.Errorf("%+v: got %v", c, got)
+		}
+	}
+}

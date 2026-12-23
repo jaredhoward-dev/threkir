@@ -151,6 +151,10 @@ test.describe('park course SEO', () => {
 					'href',
 					`/login?signup=1&return_to=${encodeURIComponent(`/share/course/${key}`)}`,
 				);
+				// One filled button (issue #1631 rule 6): See the boards leads.
+				await expect(page.getByTestId('share-course-boards')).toHaveClass(/btn-primary/);
+				await expect(page.getByTestId('share-course-signup')).toHaveClass(/btn-outline/);
+				await expect(page.getByTestId('share-course-signup')).not.toHaveClass(/btn-primary/);
 				// The crawler surface is the course: no board and no runner link.
 				await expect(page.locator('a[href^="/u/"]')).toHaveCount(0);
 			} finally {

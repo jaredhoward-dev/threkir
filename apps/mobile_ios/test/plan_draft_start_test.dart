@@ -7,7 +7,7 @@ import '../lib/plan_app_change_api.dart';
 import '../lib/plan_draft_start.dart';
 import '../lib/widgets/plan_app_changes.dart';
 
-WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marathon base'}) => WholePlanDraftRow(
+WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marathon base', List<PlanDraftReason>? reasons}) => WholePlanDraftRow(
       id: 'wp-1',
       appName: 'Claude',
       verdict: verdict,
@@ -15,7 +15,7 @@ WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marath
         {'week_index': 1, 'workouts': []},
         {'week_index': 2, 'workouts': []},
       ]),
-      reasons: planDraftReasons([
+      reasons: reasons ?? planDraftReasons([
         {'code': 'replaces_plan', 'level': 'confirm', 'plan_id': 'p0', 'name': 'Old plan'},
       ]),
     );
@@ -156,11 +156,32 @@ void main() {
   });
 
   testWidgets('a plan graded ok starts without claiming a yes it did not need', (tester) async {
-    final api = _FakeApi([_draft(verdict: 'ok')]);
+    final api = _FakeApi([_draft(verdict: 'ok', reasons: const [])]);
     await _pump(tester, api);
     await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
     await _confirm(tester, 'Start plan');
     expect(api.started, [('wp-1', false)]);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a draft that trims a plan names it, colours Start as an error and carries the yes', (tester) async {
+    final api = _FakeApi([
+      _draft(
+        reasons: planDraftReasons([
+          {'code': 'trims_plan', 'level': 'confirm', 'plan_id': 'p0', 'name': 'Autumn base', 'ends_on': '2027-11-21'},
+        ]),
+      ),
+    ]);
+    await _pump(tester, api);
+    await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your plan "Autumn base" ends on'), findsOneWidget);
+    final start = find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton));
+    expect(tester.widget<FilledButton>(start).style?.backgroundColor?.resolve({}),
+        Theme.of(tester.element(start)).colorScheme.error,
+        reason: 'ending a plan early deletes its later workouts');
+    await _confirm(tester, 'Start plan');
+    expect(api.started, [('wp-1', true)]);
     await _settleBanner(tester);
   });
 

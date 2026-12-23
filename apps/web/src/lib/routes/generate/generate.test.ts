@@ -8,7 +8,7 @@ import {
 	fetchRoundTrip,
 	GraphHopperError,
 	parseRoundTrip,
-	ROUTE_PREFERENCES,
+	GENERATE_PREFERENCES,
 	type Fetcher,
 } from './graphhopper';
 import { areaEfficiency, enclosedAreaM2, inBandScore, pickBestLoop } from './select';
@@ -599,7 +599,7 @@ test('every custom model spends only encoded values the deployed engine carries'
 	// only the foot-profile set; road_class rides GraphHopper's always-imported
 	// defaults. Naming anything else fails the whole request, not the one clause,
 	// and the never-deny retry would hide that as a silently-ignored preference.
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		const model = buildCustomModel(pref);
 		if (!model) continue;
 		for (const r of model.priority) {
@@ -669,7 +669,7 @@ test('fetchRoundTrip stays a GET with no body when no preference is set', async 
 });
 
 test('parseGenerateRequest keeps every known preference, drops an unknown one', () => {
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		assert.equal(
 			parseGenerateRequest({ start: { lat: 1, lng: 2 }, targetDistanceM: 5000, preference: pref })
 				?.preference,

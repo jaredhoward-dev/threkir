@@ -38,6 +38,7 @@
     {
       "slug": "lake-moomaw-5k",
       "name": "Lake Moomaw Bolar Mountain, 5 km",
+      "short_name": "Lake Moomaw Bolar Mountain 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

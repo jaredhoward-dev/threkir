@@ -1,6 +1,8 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show isPlausibleRunDuration;
+import 'package:flutter/foundation.dart';
 
+import 'diary_day.dart';
 import 'exercise_calories.dart';
 
 /// Split the `activities` view rows falling inside `[start, end)` local time
@@ -10,8 +12,8 @@ import 'exercise_calories.dart';
 /// day by pushing the window down to PostgREST as `fetchRuns` /
 /// `fetchGymWorkouts` bounds and feeding the two results straight into
 /// `exerciseCaloriesForDay`. This bucketing exists only because mobile reads
-/// one merged view and narrows it client-side, so there is no TS twin for it
-/// to drift from.
+/// the day from one merged view (`fetchActivitiesBetween`) and splits it by
+/// kind client-side, so there is no TS twin for it to drift from.
 ///
 /// Match on [ActivityRow.kindRun] / [ActivityRow.kindLift], never on a bare
 /// string: the view's gym branch emits `lift`, so a filter written against
@@ -50,4 +52,35 @@ import 'exercise_calories.dart';
     }
   }
   return (runs: runs, gym: gym, seconds: seconds);
+}
+
+/// What a day's runs and gym sessions add to its goals: whole active minutes
+/// for water, burned kcal for calories (decisions § 134).
+typedef DayExercise = ({int minutes, int kcal});
+
+/// The [DayExercise] of [window], or null when it could not be read. Null is
+/// not zero: a goal built without it leaves the workouts out, so the caller
+/// has to say so. The phone's own run and gym stores cannot stand in, since
+/// neither knows of a workout logged elsewhere and not pulled yet.
+Future<DayExercise?> readDayExercise(
+  ApiClient api,
+  DiaryWindow window,
+  double? weightKg,
+) async {
+  try {
+    final activities =
+        await api.fetchActivitiesBetween(from: window.start, to: window.end);
+    final day = exerciseInputsForDay(activities, window.start, window.end);
+    return (
+      minutes: (day.seconds / 60).round(),
+      kcal: exerciseCaloriesForDay(
+        runs: day.runs,
+        gymSessions: day.gym,
+        weightKg: weightKg,
+      ),
+    );
+  } catch (e) {
+    debugPrint('exercise_day: workouts read failed: $e');
+    return null;
+  }
 }

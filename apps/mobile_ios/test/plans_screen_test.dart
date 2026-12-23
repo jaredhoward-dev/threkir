@@ -11,6 +11,7 @@ import '../lib/plan_app_change_api.dart';
 import '../lib/plan_draft_start.dart';
 import '../lib/plan_labels.dart' show starterStartDate;
 import '../lib/screens/plan_library_screen.dart';
+import '../lib/screens/plan_new_screen.dart';
 import '../lib/screens/plans_screen.dart';
 import '../lib/training.dart';
 import '../lib/plan_calibration.dart';
@@ -173,6 +174,9 @@ Future<void> _pumpSignedIn(WidgetTester tester, _FakeTraining training,
 }
 
 class _DraftsApi implements PlanAppChangeApi {
+  int reads = 0;
+  final started = <String>[];
+
   @override
   Future<List<PlanAppChangeRow>> changes(String planId) async => const [];
   @override
@@ -183,7 +187,9 @@ class _DraftsApi implements PlanAppChangeApi {
   @override
   Future<void> discardDraft(String draftId) async {}
   @override
-  Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async => [
+  Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async {
+    reads++;
+    return [
         WholePlanDraftRow(
           id: 'wp-1',
           appName: 'Claude',
@@ -192,10 +198,14 @@ class _DraftsApi implements PlanAppChangeApi {
           reasons: const [],
         ),
       ];
+  }
+
   @override
   Future<PlanDraftStartResult?> startWholePlan(String draftId,
-          {required bool confirmed}) async =>
-      null;
+      {required bool confirmed}) async {
+    started.add(draftId);
+    return const PlanDraftStartResult('started', 'plan-new');
+  }
   @override
   Future<void> discardWholePlan(String draftId) async {}
 }
@@ -462,7 +472,6 @@ void main() {
     testWidgets('with no plans, Browse library is labelled under the starters',
         (tester) async {
       await _pumpSignedIn(tester, _FakeTraining([]));
-      expect(find.byKey(const Key('hub-menu')), findsNothing);
       final browse = find.byKey(const ValueKey('plans-empty-browse-library'));
       expect(find.descendant(of: browse, matching: find.text('Browse library')),
           findsOneWidget);
@@ -471,6 +480,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PlanLibraryScreen), findsOneWidget);
     });
+
+    testWidgets('with no plans, New plan is also a button on the page',
+        (tester) async {
+      await _pumpSignedIn(tester, _FakeTraining([]));
+      final button = find.byKey(const ValueKey('plans-empty-new-plan'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PlanNewScreen), findsOneWidget);
+    });
+
+    for (final (label, plans) in [
+      ('over a list', [_activePlan()]),
+      ('with no plans', <TrainingPlanRow>[]),
+    ]) {
+      testWidgets('$label, New plan is in the menu and opens the form',
+          (tester) async {
+        await _pumpSignedIn(tester, _FakeTraining(plans));
+        await tester.tap(find.byKey(const Key('hub-menu')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('plans-browse-library')),
+            plans.isEmpty ? findsNothing : findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('plans-new-plan')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(PlanNewScreen), findsOneWidget);
+      });
+    }
 
     for (final scale in [1.0, 2.0]) {
       testWidgets('at 320 dp and ${scale}x the control row is one line: the '
@@ -493,7 +531,7 @@ void main() {
 
     testWidgets('deleting a finished plan confirms, deletes and reloads',
         (tester) async {
-      // Tall, so the New plan FAB floats clear of the second card's Delete.
+      // Tall, so the second card's Delete is on screen.
       _tallView(tester);
       final training = _FakeTraining([
         _plan('p4', 'Old marathon', 'completed', _days(-200), _days(-90)),
@@ -843,5 +881,39 @@ void main() {
           planAppChangeApi: _DraftsApi());
       expect(find.byKey(const ValueKey('whole-plan-start-wp-1')), findsOneWidget);
     });
+
+    for (final (name, before, after) in [
+      ('with plans', ['p1'], ['p1']),
+      ('with none yet', <String>[], <String>[]),
+      ('as the first plan arrives', <String>[], ['p1']),
+    ]) {
+      testWidgets('a refresh while Start is asking does not lose the tap: $name',
+          (tester) async {
+        _tallView(tester);
+        List<TrainingPlanRow> rows(List<String> ids) => [
+              for (final id in ids)
+                _plan(id, 'Base', 'active', _days(-15), _days(68)),
+            ];
+        final training = _FakeTraining(rows(before));
+        final api = _DraftsApi();
+        await _pumpSignedIn(tester, training, planAppChangeApi: api);
+        await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
+        await tester.pumpAndSettle();
+
+        final reads = api.reads;
+        training.plans = rows(after);
+        training.serverMayHaveChanged();
+        await tester.pump();
+        await tester.pump();
+        expect(api.reads, reads + 1);
+
+        await tester.tap(find.descendant(
+            of: find.byType(AlertDialog), matching: find.text('Start plan')));
+        await tester.pumpAndSettle();
+        expect(api.started, ['wp-1']);
+        expect(find.text('Plan started.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
   });
 }

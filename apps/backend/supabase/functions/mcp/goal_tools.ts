@@ -21,9 +21,7 @@ export const MAX_WEEKLY_GOAL_M = 804_672;
 
 export type RunGoalEntry = {
   period: (typeof GOAL_PERIODS)[number];
-  /// Null, with title_withheld, when the title mentions heart rate.
-  title?: string | null;
-  title_withheld?: boolean;
+  title?: string;
   distance_m?: number;
   time_s?: number;
   pace_s_per_km?: number;
@@ -147,7 +145,7 @@ export function registerGoalTools(
     {
       title: 'Goals',
       description:
-        'The runner\'s goals: "weekly_goal_m" is the weekly distance goal in metres (null when none is set), the one the dashboard\'s progress bar shows; "run_goals" are the other goals, each with an id, a period (week or month), an optional title the runner wrote (null with title_withheld true when it mentions heart rate), and one or more targets: distance_m, time_s, pace_s_per_km (always per kilometre) and run_count. The goal with id "weekly" holds what the weekly distance goal carries besides its distance. "plans" lists each active training plan with its goal race (goal_event, goal_distance_m) and target time (goal_time_seconds, null for no target), its end date, whether it is paused, and who wrote it; a plan name that mentions heart rate is null. get_training_plan shows the plan\'s races. Weeks start on "week_start_day" in "time_zone".',
+        'The runner\'s goals: "weekly_goal_m" is the weekly distance goal in metres (null when none is set), the one the dashboard\'s progress bar shows; "run_goals" are the other goals, each with an id, a period (week or month), an optional title the runner wrote, and one or more targets: distance_m, time_s, pace_s_per_km (always per kilometre) and run_count. The goal with id "weekly" holds what the weekly distance goal carries besides its distance. "plans" lists each active training plan with its goal race (goal_event, goal_distance_m) and target time (goal_time_seconds, null for no target), its end date, whether it is paused, and who wrote it; a plan name that mentions heart rate is null. get_training_plan shows the plan\'s races. Weeks start on "week_start_day" in "time_zone".',
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: READ_ONLY,
     },
@@ -167,7 +165,7 @@ export function registerGoalTools(
     {
       title: 'Set goals',
       description:
-        'Sets, changes or removes the runner\'s weekly distance goal and their other run goals. Call get_goals first. Show the runner exactly what will change and ask; send runner_agreed true only after they say yes. To set or change the weekly distance goal send weekly_goal_m in metres (null removes it) and expected_weekly_goal_m, the weekly_goal_m get_goals last returned (null when none): if the runner changed it since, the call is refused, so read again and ask. run_goals changes only the goals it names: a goal object sets that goal whole, null removes it, the rest stay. Use a new id such as a UUID for a new goal. A title may not mention heart rate, and a goal whose title is withheld can only be changed in the Threkir app. A goal race or target time belongs to a training plan and is not changed here. The reply\'s "undo" is what to send, with a new request_id, to put the old values back. At most 30 saves a day.',
+        'Sets, changes or removes the runner\'s weekly distance goal and their other run goals. Call get_goals first. Show the runner exactly what will change and ask; send runner_agreed true only after they say yes. To set or change the weekly distance goal send weekly_goal_m in metres (null removes it) and expected_weekly_goal_m, the weekly_goal_m get_goals last returned (null when none): if the runner changed it since, the call is refused, so read again and ask. run_goals changes only the goals it names: a goal object sets that goal whole, null removes it, the rest stay. Use a new id such as a UUID for a new goal. A goal race or target time belongs to a training plan and is not changed here. The reply\'s "undo" is what to send, with a new request_id, to put the old values back. At most 30 saves a day.',
       inputSchema: strictInput<GoalChange>({
         type: 'object',
         properties: {
@@ -194,7 +192,7 @@ export function registerGoalTools(
         required: ['request_id', 'runner_agreed'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {

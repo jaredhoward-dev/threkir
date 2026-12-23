@@ -136,7 +136,7 @@ function sizeText(w: WorkoutView): string {
   return parts.join(' ');
 }
 
-const WITHHELD = 'a note Claude cannot see, because it mentions heart rate';
+const WITHHELD = 'a note connected apps cannot see, because it mentions heart rate';
 
 export function changeView(c: RowChange): ChangeView {
   const { before, after } = c;
@@ -187,7 +187,7 @@ export function reasonText(r: PlanChangeReason): string {
     case 'more_near_race':
       return `${r.date} is in the easier days around a race, and this adds running there.`;
     case 'withheld_note_replaced':
-      return `${r.date}: this replaces or clears a note Claude cannot see, because it mentions heart rate. Tell the runner the note is there before they agree.`;
+      return `${r.date}: this replaces or clears a note connected apps cannot see, because it mentions heart rate. Tell the runner the note is there before they agree.`;
     case 'history_too_short':
       return 'There is too little recent running in Threkir to say whether this is a safe amount. Do not call it safe.';
     default:
@@ -197,7 +197,7 @@ export function reasonText(r: PlanChangeReason): string {
 
 function hiddenText(n: number): string {
   if (n === 0) return '';
-  return ` The check counted ${n} recent ${n === 1 ? 'activity' : 'activities'} that Claude cannot see.`;
+  return ` The check counted ${n} recent ${n === 1 ? 'activity' : 'activities'} that connected apps cannot see.`;
 }
 
 export function draftResult(r: DraftReply) {
@@ -369,7 +369,7 @@ export function registerPlanChangeTools(
         required: ['operations'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true },
     },
     (args, ctx) =>
       call('draft_plan_change', () => deps.draft(tokenOf(ctx.http?.authInfo), args.operations, args.plan_id ?? null), draftResult),
@@ -394,7 +394,7 @@ export function registerPlanChangeTools(
         required: ['draft_id'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     (args, ctx) =>
       call(
@@ -420,7 +420,7 @@ export function registerPlanChangeTools(
         required: ['change_id'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     (args, ctx) => call('undo_plan_change', () => deps.undo(tokenOf(ctx.http?.authInfo), args.change_id), undoResult),
   );

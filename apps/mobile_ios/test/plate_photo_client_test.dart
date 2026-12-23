@@ -31,6 +31,7 @@ void main() {
   test('platePhotoErrorKind maps each refusal', () {
     expect(platePhotoErrorKind(401, null), PlatePhotoErrorKind.notAuthenticated);
     expect(platePhotoErrorKind(403, {'code': 'ai_disclosure_required'}), PlatePhotoErrorKind.consent);
+    expect(platePhotoErrorKind(403, {'code': 'health_consent_required'}), PlatePhotoErrorKind.healthConsent);
     expect(platePhotoErrorKind(403, {'upgrade': true}), PlatePhotoErrorKind.proRequired);
     expect(platePhotoErrorKind(403, null), PlatePhotoErrorKind.unavailable);
     expect(platePhotoErrorKind(429, null), PlatePhotoErrorKind.rateLimited);

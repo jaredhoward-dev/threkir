@@ -81,11 +81,12 @@ List<String> _tabBodies(String hub) {
 }
 
 /// Screens a tab body mounts in place as one of its views, which are hub
-/// tab bodies too: Routes' Explore views (issue #1374, owner decision 1).
+/// tab bodies too: Routes' Explore views and Gym's (decisions § 3162).
 /// Listed rather than scanned, because a body's build also names the screens
 /// it pushes; the test below fails if an entry stops being mounted.
 const _tabViews = {
   'RoutesScreen': ['ExploreScreen', 'GlobalSegmentsScreen'],
+  'GymScreen': ['RoutineLibraryScreen', 'SessionsScreen', 'GymRecordsScreen'],
 };
 
 /// [name]'s widget class with its state class.
@@ -102,10 +103,12 @@ void main() {
   final hubs = {
     'Fitness': (
       state: '_FitnessHubScreenState',
+      fab: false,
       expected: ['RunsScreen', 'PlansScreen', 'GymScreen'],
     ),
     'Social': (
       state: '_SocialScreenState',
+      fab: true,
       expected: [
         'FeedScreen',
         'ClubsScreen',
@@ -130,10 +133,17 @@ void main() {
         expect(tabs, containsAll(spec.expected));
       });
 
-      test('the hub hosts each tab in a HubTabScope and shows the one FAB', () {
+      test('the hub hosts each tab in a HubTabScope and shows its ⋮', () {
         expect(hub, contains('HubTabScope('));
-        expect(hub, contains('HubFab('));
-        expect(hub, contains('floatingActionButtonLocation: pageFabLocation('));
+        if (spec.fab) {
+          expect(hub, contains('HubFab('));
+          expect(
+              hub, contains('floatingActionButtonLocation: pageFabLocation('));
+        } else {
+          expect(hub, contains('HubMenu('));
+          expect(hub, isNot(contains('HubFab(')),
+              reason: 'every action is in the ⋮ (decisions § 3162)');
+        }
       });
 
       // Issue #1374 NS-2 / NS-3: the shell's pages share one route, so a tab
@@ -144,6 +154,15 @@ void main() {
         expect(hub, contains('ShellBackHandler'));
         expect(hub, contains('consumeBack('));
       });
+
+      if (!spec.fab) {
+        test('no tab hands the hub a primary action it would not draw', () {
+          for (final name in bodies) {
+            expect(_withState(classes, name), isNot(contains('PrimaryAction(')),
+                reason: name);
+          }
+        });
+      }
 
       for (final name in bodies) {
         test('$name is a HubTabBody with no app bar or Scaffold of its own', () {

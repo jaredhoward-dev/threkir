@@ -103,18 +103,110 @@ test.describe('/nutrition — daily grouping + water decrement', () => {
 		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 	});
 
-	test("this browser's own water count moves to the account once and keeps the larger", async ({ page }) => {
+	test('a water count that cannot be read says so instead of showing 0, and Try again reads it', async ({ page }) => {
+		const admin = getAdminClient();
+		await admin.from('water_intake').upsert({ user_id: USER_A.id, day: browserDate(), ml: 500 });
+		await page.route('**/rest/v1/water_intake*', (route) =>
+			route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"e2e: refused"}' }),
+		);
+		await page.goto('/nutrition');
+
+		const failed = page.getByTestId('water-load-failed');
+		await expect(failed).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('add-water')).toHaveCount(0);
+		await expect(page.locator('.water-amount')).toHaveCount(0);
+
+		await page.unroute('**/rest/v1/water_intake*');
+		await failed.getByRole('button').click();
+		await expect(page.locator('.water-units')).toContainText('2 × 250 ml', { timeout: 10_000 });
+
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
+	});
+
+	test('a water tap that cannot be sent is kept over a reload and saved later', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const today = browserDate();
+		const clear = () => admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', today);
+		const savedMl = async () =>
+			(await readRows('water_intake by day', admin.from('water_intake').select('ml').eq('user_id', USER_A.id).eq('day', today))).map(
+				(r) => r.ml,
+			);
+		const queued = () => page.evaluate((key) => localStorage.getItem(key), `water_queue_${USER_A.id}`);
+		const rpc = '**/rest/v1/rpc/adjust_water_intake*';
+		await clear();
+		await mockRoute(page, rpc, (route) => route.abort('failed'));
+		await page.goto('/nutrition');
+
+		const units = page.locator('.water-units');
+		await expect(page.getByTestId('add-water')).toBeEnabled({ timeout: 10_000 });
+		const failed = page.waitForEvent('requestfailed', (r) => r.url().includes('adjust_water_intake'));
+		await page.getByTestId('add-water').click();
+		await failed;
+		await expect(units).toContainText('1 × 250 ml');
+
+		await page.reload();
+		await expect(page.locator('.water-amount')).toBeVisible({ timeout: 10_000 });
+		await expect(units).toContainText('1 × 250 ml');
+		expect(await savedMl()).toEqual([]);
+		expect(await queued()).not.toBeNull();
+
+		await page.unroute(rpc);
+		await page.evaluate(() => window.dispatchEvent(new Event('online')));
+		await expect.poll(savedMl).toEqual([250]);
+		await expect.poll(queued).toBeNull();
+		await expect(units).toContainText('1 × 250 ml');
+
+		await clear();
+	});
+
+	test('a water tap whose reply is lost is sent again and counted once', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const today = browserDate();
+		const clear = () => admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', today);
+		const savedMl = async () =>
+			(await readRows('water_intake by day', admin.from('water_intake').select('ml').eq('user_id', USER_A.id).eq('day', today))).map(
+				(r) => r.ml,
+			);
+		await clear();
+		const ids: string[] = [];
+		await mockRoute(page, '**/rest/v1/rpc/adjust_water_intake*', async (route, request) => {
+			ids.push(request.postDataJSON().p_request_id);
+			if (ids.length > 1) return route.continue();
+			await route.fetch();
+			return route.abort('failed');
+		});
+		await page.goto('/nutrition');
+
+		const units = page.locator('.water-units');
+		await expect(page.getByTestId('add-water')).toBeEnabled({ timeout: 10_000 });
+		const lost = page.waitForEvent('requestfailed', (r) => r.url().includes('adjust_water_intake'));
+		await page.getByTestId('add-water').click();
+		await lost;
+		expect(await savedMl()).toEqual([250]);
+
+		await page.reload();
+		await expect
+			.poll(() => page.evaluate((key) => localStorage.getItem(key), `water_queue_${USER_A.id}`), { timeout: 10_000 })
+			.toBeNull();
+		await expect(units).toContainText('1 × 250 ml', { timeout: 10_000 });
+		expect(ids).toHaveLength(2);
+		expect(ids[1]).toBe(ids[0]);
+		expect(await savedMl()).toEqual([250]);
+
+		await clear();
+	});
+
+	test("this browser's own water count moves to the account and keeps the larger", async ({ page }) => {
 		const admin = getAdminClient();
 		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 		await admin.from('water_intake').upsert({ user_id: USER_A.id, day: browserDate(-1), ml: 1000 });
 		await page.goto('/nutrition');
 		await page.evaluate(
-			({ today, yesterday, moved }) => {
+			({ today, yesterday }) => {
 				localStorage.setItem(today, '750');
 				localStorage.setItem(yesterday, '500');
-				localStorage.removeItem(moved);
 			},
-			{ today: waterStorageKey(USER_A.id), yesterday: waterStorageKey(USER_A.id, -1), moved: `water_moved_${USER_A.id}` },
+			{ today: waterStorageKey(USER_A.id), yesterday: waterStorageKey(USER_A.id, -1) },
 		);
 		await page.reload();
 

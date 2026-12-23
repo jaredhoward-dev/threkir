@@ -41,6 +41,7 @@
     {
       "slug": "mammoth-cave-maple-springs-10k",
       "name": "Mammoth Cave National Park, Maple Springs 10 km",
+      "short_name": "Maple Springs 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -179,6 +180,7 @@
     {
       "slug": "mammoth-cave-maple-springs-half",
       "name": "Mammoth Cave National Park, Maple Springs half marathon",
+      "short_name": "Maple Springs Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -339,6 +341,7 @@
     {
       "slug": "mammoth-cave-maple-springs-marathon",
       "name": "Mammoth Cave National Park, Maple Springs marathon (2 laps)",
+      "short_name": "Maple Springs Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

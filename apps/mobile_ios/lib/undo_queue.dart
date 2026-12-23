@@ -61,6 +61,7 @@ class DeferredDestruction {
     required this.commit,
     required this.restore,
     this.onCommitError,
+    this.undoneMessage,
   });
 
   /// Already-localized sentence for the undo bar ("Porridge removed").
@@ -76,6 +77,10 @@ class DeferredDestruction {
 
   /// Surfaces a commit failure at the call site (a banner).
   final void Function(Object error)? onCommitError;
+
+  /// Already-localized sentence shown once undone, where "Restored" would be
+  /// wrong: undoing something that was added.
+  final String? undoneMessage;
 }
 
 class PendingUndo {
@@ -84,10 +89,12 @@ class PendingUndo {
     required this.message,
     required this.windowMs,
     required this.paused,
+    this.undoneMessage,
   });
 
   final int id;
   final String message;
+  final String? undoneMessage;
 
   /// How long the bar has to run, in ms. `0` means there is no time
   /// limit at all — the user's chosen "until I dismiss it" window.
@@ -172,6 +179,7 @@ class UndoQueue {
         : PendingUndo(
             id: c.id,
             message: c.destruction.message,
+            undoneMessage: c.destruction.undoneMessage,
             windowMs: c.windowMs,
             paused: c.paused,
           ));

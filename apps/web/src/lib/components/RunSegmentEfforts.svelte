@@ -118,6 +118,8 @@
 						</div>
 						{#if standing.kind === 'held'}
 							<span class="rank-pill held">{m(standing.labelKey)}</span>
+						{:else if standing.kind === 'unclaimed'}
+							<span class="rank-pill held" data-testid="effort-not-on-board">{m(standing.labelKey)}</span>
 						{:else}
 							<span
 								class="rank-pill {rankPillClass(e.rank)}"

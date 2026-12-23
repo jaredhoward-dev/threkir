@@ -107,6 +107,48 @@ abstract class AppLocalizations {
     Locale('pt', 'BR'),
   ];
 
+  /// Title of the sheet listing the activity types on the idle Run page.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get runIdleActivityTitle;
+
+  /// Tooltip, screen-reader label and sheet title of the Options icon on the idle Run page.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get runIdleOptions;
+
+  /// Screen-reader label of the Options icon while something in its sheet is set; items is a comma-separated list of what is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Options. Set: {items}'**
+  String runIdleOptionsSet(String items);
+
+  /// Options sheet row that loads today's plan workout onto the next run.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s workout'**
+  String get runIdleTodaysWorkout;
+
+  /// Description under Guided run in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice coach talks you through the run'**
+  String get runIdleGuidedRunHint;
+
+  /// Description under Race strategy in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pace targets for a race distance'**
+  String get runIdleRaceStrategyHint;
+
+  /// Description under Share live link in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone can follow this run as it happens'**
+  String get runIdleLiveLinkHint;
+
   /// Inline error when the invite-code field is empty on submit
   ///
   /// In en, this message translates to:
@@ -1865,18 +1907,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get navSettings;
 
-  /// Tooltip/label for the centre Log action button in the bottom nav
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get navLog;
-
-  /// Screen-reader label for the centre Log action button
-  ///
-  /// In en, this message translates to:
-  /// **'Log an activity'**
-  String get logA11yLabel;
-
   /// Caption of the Today hero's quick Start, whose tap starts a run (the countdown with tap-to-cancel). Only a control that starts the run says Start (issue #1374); the centre nav button names the activity instead
   ///
   /// In en, this message translates to:
@@ -1942,12 +1972,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gym is now shown'**
   String get logModalityShownGym;
-
-  /// Top banner after a Log action for a hidden Nutrition switched it on; carries an Undo that hides it again
-  ///
-  /// In en, this message translates to:
-  /// **'Nutrition is now shown'**
-  String get logModalityShownNutrition;
 
   /// Caption under the centre nav button while a run is recording and another page is showing; a tap returns to the recorder. Must fit the 72dp centre slot without an ellipsis
   ///
@@ -2213,48 +2237,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save your profile. Please try again.'**
   String get editProfileSaveFailed;
 
-  /// Title of the Log capture bottom sheet
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get logSheetTitle;
-
-  /// Log sheet item: log a run (opens the recorder)
-  ///
-  /// In en, this message translates to:
-  /// **'Log run'**
-  String get logRun;
-
-  /// Log sheet item: log a gym/lift workout
-  ///
-  /// In en, this message translates to:
-  /// **'Log lift'**
-  String get logLift;
-
-  /// Log sheet item: log food (meal slot chosen in the composer)
-  ///
-  /// In en, this message translates to:
-  /// **'Log food'**
-  String get logFood;
-
-  /// Settings toggle: make the centre Log button start a run on a single tap
-  ///
-  /// In en, this message translates to:
-  /// **'Run as primary action'**
-  String get prefsKeepRunPrimary;
-
-  /// Subtitle for the run-as-primary-action settings toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the centre button to start a run. Already on while Gym and Nutrition are hidden; long-press always opens the log menu'**
-  String get prefsKeepRunPrimarySubtitle;
-
-  /// Subtitle of the Run as primary action switch while Gym and Nutrition are both hidden, when it is shown on and disabled because a tap on the centre button already starts a run
-  ///
-  /// In en, this message translates to:
-  /// **'On while Gym and Nutrition are hidden. Show either one to choose'**
-  String get prefsKeepRunPrimaryForcedSubtitle;
-
   /// Settings section heading for the Gym and Nutrition visibility toggles
   ///
   /// In en, this message translates to:
@@ -2270,7 +2252,7 @@ abstract class AppLocalizations {
   /// Subtitle for the show-Gym settings toggle
   ///
   /// In en, this message translates to:
-  /// **'Adds the Gym tab, Log lift and your lifts on Home'**
+  /// **'Adds the Gym tab, Log workout and your lifts on Home'**
   String get prefsShowGymSubtitle;
 
   /// Settings toggle: show the Nutrition tab, Log food action and Home meal cards
@@ -3737,12 +3719,6 @@ abstract class AppLocalizations {
   /// **'Start run'**
   String get runStartA11yLabel;
 
-  /// Idle-screen button to pick a route to follow when no route is selected
-  ///
-  /// In en, this message translates to:
-  /// **'Choose route'**
-  String get runChooseRoute;
-
   /// Idle-screen button to change the selected route
   ///
   /// In en, this message translates to:
@@ -3917,12 +3893,6 @@ abstract class AppLocalizations {
   /// **'Keep private'**
   String get runLiveShareKeepPrivate;
 
-  /// Idle-screen button opening the training-plans list when no active plan exists
-  ///
-  /// In en, this message translates to:
-  /// **'Training plans'**
-  String get runTrainingPlans;
-
   /// Hint shown during the pre-run countdown — tapping anywhere aborts the start
   ///
   /// In en, this message translates to:
@@ -3934,12 +3904,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last run'**
   String get runLastRun;
-
-  /// Uppercase label on the route-preview card indicating the run will follow this route
-  ///
-  /// In en, this message translates to:
-  /// **'FOLLOWING'**
-  String get runFollowing;
 
   /// One plain sentence on the Run tab's route card when the followed route is a park course (after Run this course): the course is in the recorder and the runner can press Start once at its start. Above the course page's start-box sentence and its directions button (#1584).
   ///
@@ -4499,12 +4463,6 @@ abstract class AppLocalizations {
   /// **'Abandon'**
   String get runAbandon;
 
-  /// Banner shown when the user taps Choose route but has no saved routes
-  ///
-  /// In en, this message translates to:
-  /// **'No routes saved. Import one from the Routes tab.'**
-  String get runNoRoutesSaved;
-
   /// One-time hint shown when notification permission is denied at run start
   ///
   /// In en, this message translates to:
@@ -4516,12 +4474,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get runSettings;
-
-  /// Dismiss action on the background-location nudge dialog — start the run without granting all-time location
-  ///
-  /// In en, this message translates to:
-  /// **'Start anyway'**
-  String get runStartAnyway;
 
   /// Confirm action on dialogs that deep-link to app settings
   ///
@@ -4751,11 +4703,59 @@ abstract class AppLocalizations {
   /// **'Searching for GPS…'**
   String get runPreRunSearching;
 
-  /// Idle Run page: hint under Searching for GPS
+  /// Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured route and distance begin at the first fix
   ///
   /// In en, this message translates to:
-  /// **'A clear view of the sky gets a fix faster.'**
+  /// **'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.'**
   String get runPreRunSearchingHint;
+
+  /// Idle Run page map chip while location is on and no current GPS fix has arrived: Start is safe to press, the run begins and GPS joins when it finds the runner
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for GPS · you can start now'**
+  String get runPreRunSearchingCanStart;
+
+  /// Idle Run page: a one-line button shown while GPS is searching; tapping it makes the next run an indoor run before Start
+  ///
+  /// In en, this message translates to:
+  /// **'Running indoors?'**
+  String get runPreRunIndoorsLink;
+
+  /// Idle Run page: the runner chose an indoor run with no treadmill paired; location is not used for a map or for distance, and distance is estimated from steps
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: no map, distance from your steps'**
+  String get runPreRunIndoorsArmed;
+
+  /// Idle Run page: the runner chose an indoor run and a treadmill is paired; distance comes from its belt
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: distance from your treadmill'**
+  String get runPreRunIndoorsArmedBelt;
+
+  /// Idle Run page: the runner chose an indoor run with no treadmill paired, and Android's Physical activity permission is not granted, so no steps can be counted and the run would record time with no distance
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: time only until Physical activity access is allowed'**
+  String get runPreRunIndoorsArmedNoSteps;
+
+  /// Idle Run page: the runner chose indoors for an activity that counts no steps (cycling), with no treadmill paired; location is not used for a map or for distance, and only time is recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor: no map, time only'**
+  String get runPreRunIndoorsArmedTimeOnly;
+
+  /// Idle Run page: the map chip, and the title of the mapless message, once the runner has chosen an indoor run; it replaces the GPS status there
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run'**
+  String get runPreRunIndoorsChip;
+
+  /// Idle Run page: button that takes back the indoor run choice before Start
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get runPreRunIndoorsUndo;
 
   /// Idle Run page map chip: a GPS fix is arriving but is too coarse for the recorder to keep; accuracy is a formatted length such as 35 m
   ///
@@ -4804,6 +4804,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow'**
   String get runPreRunAllow;
+
+  /// Idle Run page: the one warning line, a button, counting the things that cost this run something without stopping it (a permission that is off, battery optimisation). It opens a sheet listing each with its fix. Also the sheet's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} thing limits this run} other{{count} things limit this run}}'**
+  String runPreRunLimits(int count);
+
+  /// Idle Run page, warnings sheet: button that stops the app listing this item on this device until it is fixed
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t remind me'**
+  String get runPreRunDontRemind;
+
+  /// Idle Run page, warnings sheet (Android): title of the row for the Physical activity permission being off. Quote the permission's name as Android shows it in this language
+  ///
+  /// In en, this message translates to:
+  /// **'Physical activity is off'**
+  String get runPreRunActivityTitle;
+
+  /// Idle Run page, warnings sheet (Android): title of the row for notifications being off
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off'**
+  String get runPreRunNotificationsTitle;
 
   /// Title of the dialog shown at Stop when the run has no GPS fix and no step distance
   ///
@@ -5093,12 +5117,6 @@ abstract class AppLocalizations {
   /// **'Tap {button} to record one, or add one you have already finished'**
   String historyEmptyBodyRunPrimary(String button);
 
-  /// Tooltip on the History add button when it logs a lift, a meal, or opens the run/lift/meal picker
-  ///
-  /// In en, this message translates to:
-  /// **'Log a run, lift or meal'**
-  String get historyLogTooltip;
-
   /// Button at the bottom of the runs list that reveals the next page of runs
   ///
   /// In en, this message translates to:
@@ -5188,12 +5206,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No runs yet'**
   String get historyEmptyTitle;
-
-  /// Empty-state body shown when the store has no runs at all
-  ///
-  /// In en, this message translates to:
-  /// **'Tap Log to record a run, or add one you have already finished'**
-  String get historyEmptyBody;
 
   /// Activity filter chip that clears the activity filter (shows all activities)
   ///
@@ -6782,6 +6794,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Build'**
   String get routesBuild;
+
+  /// Row under Build in the Routes tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw a route on the map'**
+  String get routesBuildDescription;
 
   /// Label on the import-route FAB and the empty-state legend reminder
   ///
@@ -11226,6 +11244,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New plan'**
   String get plansNewPlan;
+
+  /// Row under New plan in the Plans tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Training for a race or a goal'**
+  String get plansNewPlanDescription;
 
   /// Confirm-delete dialog title for a plan
   ///
@@ -20355,6 +20379,12 @@ abstract class AppLocalizations {
   /// **'Precise location is off — the map can\'t show where you are'**
   String get liveRunMapApproximateLocation;
 
+  /// Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: location is not used for the map or for distance, so no position will be drawn
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: no map or GPS distance'**
+  String get liveRunMapIndoor;
+
   /// Tooltip on the re-centre map button
   ///
   /// In en, this message translates to:
@@ -21207,6 +21237,12 @@ abstract class AppLocalizations {
   /// **'Log workout'**
   String get gymLog;
 
+  /// Row under Log workout in the Gym tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Your exercises, sets and weights'**
+  String get gymLogDescription;
+
   /// No description provided for @gymUntitled.
   ///
   /// In en, this message translates to:
@@ -21807,6 +21843,12 @@ abstract class AppLocalizations {
   /// **'New routine'**
   String get gymRoutineNew;
 
+  /// Row under New routine in the Gym routines view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'A workout you can reuse'**
+  String get gymRoutineNewDescription;
+
   /// No description provided for @gymRoutineBack.
   ///
   /// In en, this message translates to:
@@ -21950,6 +21992,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Library'**
   String get gymLibraryLink;
+
+  /// Row under Library in the Gym routines view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Routines other people have shared'**
+  String get gymLibraryLinkDescription;
 
   /// App bar title of the public routine library
   ///
@@ -22371,35 +22419,11 @@ abstract class AppLocalizations {
   /// **'Nutrition'**
   String get nutritionTitle;
 
-  /// No description provided for @nutritionDayNavLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Diary day'**
-  String get nutritionDayNavLabel;
-
-  /// No description provided for @nutritionDayPrevious.
-  ///
-  /// In en, this message translates to:
-  /// **'Previous day'**
-  String get nutritionDayPrevious;
-
-  /// No description provided for @nutritionDayNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next day'**
-  String get nutritionDayNext;
-
   /// No description provided for @nutritionDayToday.
   ///
   /// In en, this message translates to:
   /// **'Today'**
   String get nutritionDayToday;
-
-  /// No description provided for @nutritionDayYesterday.
-  ///
-  /// In en, this message translates to:
-  /// **'Yesterday'**
-  String get nutritionDayYesterday;
 
   /// No description provided for @nutritionDayBackfillHint.
   ///
@@ -22407,11 +22431,71 @@ abstract class AppLocalizations {
   /// **'Anything you log here is added to this day.'**
   String get nutritionDayBackfillHint;
 
-  /// No description provided for @nutritionDayEmptyPast.
+  /// Nutrition diary: shown with a Retry button in place of the meals when the viewed day's food could not be read
   ///
   /// In en, this message translates to:
-  /// **'Nothing logged on this day.'**
-  String get nutritionDayEmptyPast;
+  /// **'Couldn\'t load this day\'s food.'**
+  String get nutritionDayLoadFailed;
+
+  /// Nutrition diary: shown in a meal's card in place of its foods when the day's food could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Not loaded'**
+  String get nutritionMealNotLoaded;
+
+  /// Edit food form: help under the amount field, which multiplies what was logged
+  ///
+  /// In en, this message translates to:
+  /// **'1 is what you logged. 2 is twice as much.'**
+  String get nutritionAmountHint;
+
+  /// Edit food form: accessible name of the button that lowers the amount
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get nutritionAmountLess;
+
+  /// Edit food form: accessible name of the button that raises the amount
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get nutritionAmountMore;
+
+  /// Food forms: error under an empty food name
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name for the food.'**
+  String get nutritionItemNameRequired;
+
+  /// Add food form: heading of the recent foods listed after the saved meals
+  ///
+  /// In en, this message translates to:
+  /// **'More foods eaten recently'**
+  String get nutritionRecentMoreHeading;
+
+  /// Add food form: screen-reader announcement of how many foods a search found
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} food found} other{{n} foods found}}'**
+  String nutritionSearchFound(int n);
+
+  /// Nutrition day picker: the chosen day when it is today, with its short date
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {date}'**
+  String nutritionDayTodayDate(String date);
+
+  /// Nutrition diary: shown above the calorie and macro rings when the viewed day's food could not be read from the account yet, so the totals add up only the entries this phone holds
+  ///
+  /// In en, this message translates to:
+  /// **'Totals count only the food saved on this phone.'**
+  String get nutritionTotalsPartial;
+
+  /// Nutrition diary and Targets page: shown with a Retry button under the calorie goal when the viewed day's runs and gym sessions could not be read, so the goals leave out what they add
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this day\'s workouts. Your calorie and water goals don\'t count them.'**
+  String get nutritionWorkoutsLoadFailed;
 
   /// Calorie goal breakdown on a past diary day: base goal + exercise kcal burned that day
   ///
@@ -22436,6 +22520,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Log food'**
   String get nutritionLogFood;
+
+  /// Row under Log food in the Nutrition tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Something you ate or drank'**
+  String get nutritionLogFoodDescription;
 
   /// Tooltip on the nutrition screen action that opens the plate-photo logger
   ///
@@ -22743,11 +22833,11 @@ abstract class AppLocalizations {
   /// **'Couldn’t save your water. Try again.'**
   String get nutritionWaterSaveFailed;
 
-  /// No description provided for @nutritionWaterUnknown.
+  /// No description provided for @nutritionWaterLoadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t load the count. Adding a glass still saves it.'**
-  String get nutritionWaterUnknown;
+  /// **'Couldn\'t load your water for this day.'**
+  String get nutritionWaterLoadFailed;
 
   /// No description provided for @nutritionNoTargets.
   ///
@@ -22929,6 +23019,12 @@ abstract class AppLocalizations {
   /// **'{n} kcal over'**
   String nutritionCaloriesOver(int n);
 
+  /// Calories eaten so far, when no goal is set
+  ///
+  /// In en, this message translates to:
+  /// **'{n} kcal eaten'**
+  String nutritionCaloriesEaten(int n);
+
   /// No description provided for @nutritionOnTarget.
   ///
   /// In en, this message translates to:
@@ -22958,12 +23054,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Goal reached'**
   String get nutritionWaterGoalReached;
-
-  /// Water budget chip: litres still to drink
-  ///
-  /// In en, this message translates to:
-  /// **'{n} L left'**
-  String nutritionWaterRemaining(String n);
 
   /// No description provided for @nutritionWeekOnGoal.
   ///
@@ -23049,17 +23139,137 @@ abstract class AppLocalizations {
   /// **'Set a measured max heart rate, from a hard effort or a test, so your zones fit you.'**
   String get prefsHrMedicationSetMaxHr;
 
-  /// No description provided for @nutritionEmptyTitle.
+  /// Tooltip on the date above the week strip; opens the month calendar
   ///
   /// In en, this message translates to:
-  /// **'No food logged today'**
-  String get nutritionEmptyTitle;
+  /// **'Show the month'**
+  String get nutritionCalendarOpen;
 
-  /// No description provided for @nutritionEmptyBody.
+  /// Tooltip on the date while the month calendar is open
   ///
   /// In en, this message translates to:
-  /// **'Log a meal to track your calories and macros.'**
-  String get nutritionEmptyBody;
+  /// **'Show the week'**
+  String get nutritionCalendarClose;
+
+  /// Line under the month calendar
+  ///
+  /// In en, this message translates to:
+  /// **'The bar under a day shows how much of your goal you ate.'**
+  String get nutritionCalendarKey;
+
+  /// Screen-reader name of a day with food in the calendar
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, {n} kcal'**
+  String nutritionCalendarDayLogged(String date, String n);
+
+  /// Screen-reader name of a day with no food in the calendar
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, nothing logged'**
+  String nutritionCalendarDayEmpty(String date);
+
+  /// Button that shows or hides protein, carbs and fat
+  ///
+  /// In en, this message translates to:
+  /// **'Macros'**
+  String get nutritionMacrosToggle;
+
+  /// Label of the + button on a meal; meal is Breakfast, Lunch, Dinner or Snack
+  ///
+  /// In en, this message translates to:
+  /// **'Add food to {meal}'**
+  String nutritionAddToMeal(String meal);
+
+  /// Screen-reader label of a one-tap button for a food the runner often eats at this meal
+  ///
+  /// In en, this message translates to:
+  /// **'Add {item} to {meal}'**
+  String nutritionAddUsual(String item, String meal);
+
+  /// Message after a food is added in one tap; has an Undo button
+  ///
+  /// In en, this message translates to:
+  /// **'{item} added'**
+  String nutritionFoodAdded(String item);
+
+  /// Heading over the foods logged lately, in the add-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Eaten recently'**
+  String get nutritionRecentHeading;
+
+  /// Heading over saved meals and recipes, in the add-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Saved meals and recipes'**
+  String get nutritionSavedHeading;
+
+  /// Button that closes the add-food form after adding foods
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get nutritionAddDone;
+
+  /// Running count in the add-food form
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} food added} other{{n} foods added}}'**
+  String nutritionAddedCount(int n);
+
+  /// Title of the form that changes a logged food
+  ///
+  /// In en, this message translates to:
+  /// **'Edit food'**
+  String get nutritionEditTitle;
+
+  /// Button in the edit-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get nutritionEditSave;
+
+  /// Error in the edit-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the change. Try again.'**
+  String get nutritionEditFailed;
+
+  /// Label of the control that scales a logged food's calories and macros
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get nutritionEditAmount;
+
+  /// Tooltip of the menu button on a meal card
+  ///
+  /// In en, this message translates to:
+  /// **'More for {meal}'**
+  String nutritionMealMenu(String meal);
+
+  /// Menu row that opens the meal's own page
+  ///
+  /// In en, this message translates to:
+  /// **'See details'**
+  String get nutritionMealSeeDetail;
+
+  /// Menu row that saves this meal's foods to log again in one tap
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a meal'**
+  String get nutritionMealSaveAsMeal;
+
+  /// Menu row that turns this meal's foods into a dish with servings
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a recipe'**
+  String get nutritionMealSaveAsRecipe;
+
+  /// Heading of the part of the page under the meals
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrients and trends'**
+  String get nutritionMoreHeading;
 
   /// No description provided for @nutritionSlotBreakfast.
   ///
@@ -23289,24 +23499,6 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get nutritionCancel;
 
-  /// No description provided for @nutritionTemplates.
-  ///
-  /// In en, this message translates to:
-  /// **'Meal templates'**
-  String get nutritionTemplates;
-
-  /// AppBar action: save today’s logged meals as a reusable template
-  ///
-  /// In en, this message translates to:
-  /// **'Save as meal'**
-  String get nutritionSaveAsMeal;
-
-  /// Menu row description under Save as meal on the Nutrition tab
-  ///
-  /// In en, this message translates to:
-  /// **'Log this day\'s food again in one tap'**
-  String get nutritionSaveAsMealDescription;
-
   /// No description provided for @nutritionSaveAsMealTitle.
   ///
   /// In en, this message translates to:
@@ -23343,24 +23535,6 @@ abstract class AppLocalizations {
   /// **'Couldn’t save the template: {error}'**
   String nutritionTemplateSaveFailed(String error);
 
-  /// No description provided for @nutritionLogTemplate.
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get nutritionLogTemplate;
-
-  /// Banner after logging a meal template: n items from the named template
-  ///
-  /// In en, this message translates to:
-  /// **'Logged {n, plural, one{{n} item} other{{n} items}} from {name}.'**
-  String nutritionTemplateLogged(int n, String name);
-
-  /// Banner when logging a meal template fails
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t log the template: {error}'**
-  String nutritionTemplateLogFailed(String error);
-
   /// Banner when deleting a meal template fails
   ///
   /// In en, this message translates to:
@@ -23390,24 +23564,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} will be removed. Meals already logged from it stay in your diary.'**
   String nutritionDeleteTemplateMessage(String name);
-
-  /// No description provided for @nutritionRecipes.
-  ///
-  /// In en, this message translates to:
-  /// **'Recipes'**
-  String get nutritionRecipes;
-
-  /// AppBar action: save today’s logged meals as a reusable recipe (summed into one entry)
-  ///
-  /// In en, this message translates to:
-  /// **'Save as recipe'**
-  String get nutritionSaveAsRecipe;
-
-  /// Menu row description under Save as recipe on the Nutrition tab
-  ///
-  /// In en, this message translates to:
-  /// **'Turn this day\'s food into a dish with servings'**
-  String get nutritionSaveAsRecipeDescription;
 
   /// No description provided for @nutritionSaveAsRecipeTitle.
   ///
@@ -23456,24 +23612,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t save the recipe: {error}'**
   String nutritionRecipeSaveFailed(String error);
-
-  /// No description provided for @nutritionLogRecipe.
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get nutritionLogRecipe;
-
-  /// Banner after logging a recipe: n servings of the named recipe
-  ///
-  /// In en, this message translates to:
-  /// **'Logged {name} ({n} serving).'**
-  String nutritionRecipeLogged(int n, String name);
-
-  /// Banner when logging a recipe fails
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t log the recipe: {error}'**
-  String nutritionRecipeLogFailed(String error);
 
   /// Banner when deleting a recipe fails
   ///
@@ -23547,12 +23685,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t change visibility.'**
   String get sessionVisibilityError;
 
-  /// Heading above the expanded list of movement steps
-  ///
-  /// In en, this message translates to:
-  /// **'Sequence'**
-  String get sessionSteps;
-
   /// A timed hold step in the sequence
   ///
   /// In en, this message translates to:
@@ -23586,7 +23718,7 @@ abstract class AppLocalizations {
   /// Estimated total duration of a session plan in minutes
   ///
   /// In en, this message translates to:
-  /// **'Est. {minutes} min'**
+  /// **'About {minutes} min'**
   String sessionEstDuration(Object minutes);
 
   /// Button to begin the guided weightlifting session runner
@@ -23823,11 +23955,17 @@ abstract class AppLocalizations {
   /// **'{name}'**
   String sessionRunStep(Object name);
 
-  /// Button to mark the current movement complete in the session player
+  /// Button that finishes the current movement and moves on; the workout goes on
   ///
   /// In en, this message translates to:
-  /// **'Done'**
+  /// **'Finish move'**
   String get sessionRunDone;
+
+  /// Button that ends the rest being counted down and moves on
+  ///
+  /// In en, this message translates to:
+  /// **'End rest'**
+  String get sessionRunEndRest;
 
   /// Button to skip the current movement in the session player
   ///
@@ -23850,20 +23988,14 @@ abstract class AppLocalizations {
   /// Button to abandon the follow-along session
   ///
   /// In en, this message translates to:
-  /// **'Abandon'**
+  /// **'End session'**
   String get sessionRunAbandon;
 
-  /// Button to finish and save the follow-along session
+  /// The same button on the last step: it finishes the whole session
   ///
   /// In en, this message translates to:
-  /// **'Finish'**
+  /// **'Finish session'**
   String get sessionRunFinish;
-
-  /// Remaining seconds on the current timed movement
-  ///
-  /// In en, this message translates to:
-  /// **'{seconds}s'**
-  String sessionRunRemaining(Object seconds);
 
   /// Heading shown when the follow-along session is finished
   ///
@@ -23943,6 +24075,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save session'**
   String get sessionRunSaveFailed;
 
+  /// Title of the dialog shown on leaving a follow-along session with at least one movement done
+  ///
+  /// In en, this message translates to:
+  /// **'End session?'**
+  String get sessionRunEndTitle;
+
+  /// Body of that dialog; its buttons are Review and save, Keep going and Discard
+  ///
+  /// In en, this message translates to:
+  /// **'You have done all or part of {done} of {total, plural, one{{total} movement} other{{total} movements}}. The clock is stopped.'**
+  String sessionRunEndBody(int done, int total);
+
   /// Title of the dialog confirming abandonment of a follow-along session
   ///
   /// In en, this message translates to:
@@ -23979,12 +24123,6 @@ abstract class AppLocalizations {
   /// **'Abandoned'**
   String get sessionRunVerdictAbandoned;
 
-  /// Progress counter in the follow-along session player
-  ///
-  /// In en, this message translates to:
-  /// **'Step {index} of {total}'**
-  String sessionRunStepCount(int index, int total);
-
   /// Spoken cue when a per-side movement switches from left to right in the session player
   ///
   /// In en, this message translates to:
@@ -24006,13 +24144,13 @@ abstract class AppLocalizations {
   /// Button that goes back to the start of the current step, or to the previous step
   ///
   /// In en, this message translates to:
-  /// **'Back'**
+  /// **'Back to the one before'**
   String get sessionRunBack;
 
   /// Button that restarts the current step from its lead-in
   ///
   /// In en, this message translates to:
-  /// **'Restart step'**
+  /// **'Restart this movement'**
   String get sessionRunRestart;
 
   /// Spoken cue when the lead-in countdown reaches zero and the step starts
@@ -29801,6 +29939,12 @@ abstract class AppLocalizations {
   /// **'Map'**
   String get segmentCatalogueMap;
 
+  /// Row under Map in the Segments view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'See segments on the map'**
+  String get segmentCatalogueMapDescription;
+
   /// Link from a run’s catalogue efforts to the whole catalogue
   ///
   /// In en, this message translates to:
@@ -33091,7 +33235,7 @@ abstract class AppLocalizations {
   /// Under a workout's steps when there are more than a watch can hold
   ///
   /// In en, this message translates to:
-  /// **'Your watch shows the first {shown} of {total} steps. Your phone runs them all.'**
+  /// **'Your watch shows the first {shown} of {total, plural, one{{total} step} other{{total} steps}}. Your phone runs them all.'**
   String workoutWatchShortened(int shown, int total);
 
   /// Under the distance field of the workout edit form, when the new type or distance no longer fits the stored steps
@@ -36763,6 +36907,12 @@ abstract class AppLocalizations {
   /// **'Park courses'**
   String get parksBrowseLink;
 
+  /// Row under Park courses in the Segments view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Courses you can run any time'**
+  String get parksBrowseLinkDescription;
+
   /// Laps chip on a park course (#1352): a course run more than once round its loop for one time.
   ///
   /// In en, this message translates to:
@@ -39269,7 +39419,7 @@ abstract class AppLocalizations {
   /// **'You\'re off the course. Head back to the course line.'**
   String get runCourseOffCourseLine;
 
-  /// Big message on the recording screen, also spoken, when the runner leaves the start box of a park course the app found near them (they did not pick it) and the course time starts
+  /// Big message on the recording screen, also spoken, when the runner leaves the start box of the park course they chose and the course time starts. Names the course.
   ///
   /// In en, this message translates to:
   /// **'Timing started: {course}'**
@@ -39533,12 +39683,6 @@ abstract class AppLocalizations {
   /// **'Which park?'**
   String get exploreWhichPark;
 
-  /// Accessible name of the Routes view menu button; {view} is the view showing.
-  ///
-  /// In en, this message translates to:
-  /// **'{view}, change view'**
-  String exploreMapViewMenuLabel(String view);
-
   /// Routes view menu option: the runner's own and saved routes.
   ///
   /// In en, this message translates to:
@@ -39550,12 +39694,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Explore routes'**
   String get exploreMapViewRoutes;
-
-  /// Routes view menu option: the segment catalogue on a map.
-  ///
-  /// In en, this message translates to:
-  /// **'Explore segments'**
-  String get exploreMapViewSegments;
 
   /// Back button on the Routes on the map list page.
   ///
@@ -40781,6 +40919,12 @@ abstract class AppLocalizations {
   /// **'Tap the map where runners meet to drop the pin, then drag it to adjust.'**
   String get groupRunPinHint;
 
+  /// Group run posted without a club (#1623): web groupRun.meetPublicHint
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can see this meeting point, signed in or not.'**
+  String get groupRunMeetPublicHint;
+
   /// Group run posted without a club (#1623): web groupRun.publicPlaceAck
   ///
   /// In en, this message translates to:
@@ -41471,6 +41615,54 @@ abstract class AppLocalizations {
   /// **'Change type'**
   String get eventEditCategoryChangeConfirm;
 
+  /// Run detail: a park course this run covered without choosing it, with its time; beside the Add to board button (issue #1661)
+  ///
+  /// In en, this message translates to:
+  /// **'You also ran {course} in {time}'**
+  String courseClaimLine(String course, String time);
+
+  /// Run detail: button that puts the runner's own unclaimed park course time on the board
+  ///
+  /// In en, this message translates to:
+  /// **'Add to board'**
+  String get courseClaimAdd;
+
+  /// Run detail: screen reader label of the spinner on Add to board while the call is in flight
+  ///
+  /// In en, this message translates to:
+  /// **'Adding your time to the board'**
+  String get courseClaimAdding;
+
+  /// Run detail: banner after Add to board put the time on the course's board
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: your time is on the board.'**
+  String courseClaimAdded(String course);
+
+  /// Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the board'**
+  String get courseClaimNotOnBoard;
+
+  /// Run detail: Add to board did not go through; the line stays so the runner can try again
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add your time to the board. Try again.'**
+  String get courseClaimFailed;
+
+  /// Run detail: the server refused Add to board because the time is no longer the runner's to add
+  ///
+  /// In en, this message translates to:
+  /// **'This time can\'t be added to the board any more.'**
+  String get courseClaimRefused;
+
+  /// Run detail: the server refused Add to board because the course is closed and its board is frozen
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed, so its board takes no new times.'**
+  String get courseClaimClosed;
+
   /// Settings → Integrations: heading of the connected apps (OAuth clients) section
   ///
   /// In en, this message translates to:
@@ -41480,7 +41672,7 @@ abstract class AppLocalizations {
   /// Connected apps section: what it lists
   ///
   /// In en, this message translates to:
-  /// **'Apps you have allowed into your training, such as Claude. Removing one stops it straight away.'**
+  /// **'Apps you have allowed into your training, such as an AI assistant. Removing one stops it straight away.'**
   String get connectedAppsDescription;
 
   /// Connected apps: shown while the list loads
@@ -41504,7 +41696,7 @@ abstract class AppLocalizations {
   /// Connected apps: none connected
   ///
   /// In en, this message translates to:
-  /// **'No apps are connected. When you connect one, such as Claude, it shows here.'**
+  /// **'No apps are connected. When you connect one, such as an AI assistant, it shows here.'**
   String get connectedAppsEmpty;
 
   /// Connected apps row: when the app was connected; {date} is a formatted date
@@ -41890,6 +42082,611 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plan discarded.'**
   String get planDraftDiscarded;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web connectedApps.accessHeading
+  ///
+  /// In en, this message translates to:
+  /// **'What connected apps can see and change'**
+  String get connectedAppsAccessHeading;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.canHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It can see'**
+  String get connectedAppsCanHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRuns
+  ///
+  /// In en, this message translates to:
+  /// **'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished'**
+  String get connectedAppsCanRuns;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canWeekly
+  ///
+  /// In en, this message translates to:
+  /// **'Your weekly totals'**
+  String get connectedAppsCanWeekly;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canPlan
+  ///
+  /// In en, this message translates to:
+  /// **'Your training plan: past and upcoming workouts with their steps and notes, how each one was completed, and whether you, a coach or a template wrote the plan. A note that mentions heart rate is held back'**
+  String get connectedAppsCanPlan;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRaces
+  ///
+  /// In en, this message translates to:
+  /// **'Your races'**
+  String get connectedAppsCanRaces;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRecords
+  ///
+  /// In en, this message translates to:
+  /// **'Your personal records'**
+  String get connectedAppsCanRecords;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canGoals
+  ///
+  /// In en, this message translates to:
+  /// **'Your goals: your weekly distance goal, your other run goals, and the goal race and target time of your current training plan'**
+  String get connectedAppsCanGoals;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canSessions
+  ///
+  /// In en, this message translates to:
+  /// **'Your follow-along sessions'**
+  String get connectedAppsCanSessions;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canGym
+  ///
+  /// In en, this message translates to:
+  /// **'Your gym workouts (exercises, sets, reps and loads) and your gym routines'**
+  String get connectedAppsCanGym;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canSessionCheckin
+  ///
+  /// In en, this message translates to:
+  /// **'Only if you\'ve given health-data consent: the check-in score (0 to 10) you gave before a follow-along session, with its question'**
+  String get connectedAppsCanSessionCheckin;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canFoodLog
+  ///
+  /// In en, this message translates to:
+  /// **'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight'**
+  String get connectedAppsCanFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.changeHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It can change'**
+  String get connectedAppsChangeHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSessionPlans
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans stay as they are.'**
+  String get connectedAppsChangeSessionPlans;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created.'**
+  String get connectedAppsChangeGymRoutines;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.'**
+  String get connectedAppsChangeFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.'**
+  String get connectedAppsChangeTraining;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGoals
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.'**
+  String get connectedAppsChangeGoals;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.cannotHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot see or do'**
+  String get connectedAppsCannotHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotTracks
+  ///
+  /// In en, this message translates to:
+  /// **'Your GPS tracks or where you ran'**
+  String get connectedAppsCannotTracks;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotHeartRate
+  ///
+  /// In en, this message translates to:
+  /// **'Your heart rate'**
+  String get connectedAppsCannotHeartRate;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotHealth
+  ///
+  /// In en, this message translates to:
+  /// **'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log'**
+  String get connectedAppsCannotHealth;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange
+  ///
+  /// In en, this message translates to:
+  /// **'Change, add or delete anything other than what is listed under “It can change”'**
+  String get connectedAppsCannotChange;
+
+  /// Idle Run page, the chip on the map preview offering the one park course whose start the runner stands at: the course's short name and the distance to its start line, formatted with its unit.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {distance}'**
+  String runNearbyCourseLabel(String name, String distance);
+
+  /// Idle Run page, the action at the end of the nearby course chip: follows that course for the next run. Very short: it shares the chip with the course's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Run it'**
+  String get runNearbyCourseRun;
+
+  /// Screen reader label of the idle Run page's nearby course chip, a button: the course it attaches and how far its start line is.
+  ///
+  /// In en, this message translates to:
+  /// **'Run {name}. Its start is {distance} away.'**
+  String runNearbyCourseA11y(String name, String distance);
+
+  /// Idle Run page, the chip on the map preview offering the park course of a group run the runner is going to that starts soon or has just started: the course's short name and the group run's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {event}'**
+  String runGroupRunCourseLabel(String name, String event);
+
+  /// Screen reader label of the idle Run page's course chip, a button, when it offers the park course of a group run the runner is going to: the course it attaches and the group run's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Run {name}, the course of {event}, the group run you are going to.'**
+  String runGroupRunCourseA11y(String name, String event);
+
+  /// Screen reader label of the idle Run page's course chip, a button, when it offers two or more courses and one of them is the course of a group run the runner is going to rather than one that starts where they stand; it opens a list to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course} other{{count} courses}} to choose from. Choose one to run.'**
+  String runCourseOffersA11y(int count);
+
+  /// Title of the sheet listing the courses the idle Run page offers when one of them is the course of a group run the runner is going to; the other rows are park courses that start where the runner stands.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a course'**
+  String get runCourseOffersTitle;
+
+  /// Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course} other{{count} courses}}'**
+  String runNearbyCoursesCount(int count);
+
+  /// Screen reader label of the idle Run page's nearby courses chip, a button that opens a list of the courses starting where the runner stands.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course starts here} other{{count} courses start here}}. Choose one to run.'**
+  String runNearbyCoursesA11y(int count);
+
+  /// Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Courses starting here'**
+  String get runNearbyCoursesTitle;
+
+  /// Chip on a session plan: each timed movement waits for the Start button
+  ///
+  /// In en, this message translates to:
+  /// **'Waits for Start'**
+  String get sessionWaitsForStart;
+
+  /// Chip on a session plan: movements follow each other without a tap
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on by itself'**
+  String get sessionRunsOn;
+
+  /// Chip on a session plan that asks its 0-10 check-in question before starting
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in first'**
+  String get sessionCheckinFirst;
+
+  /// How many rounds a block of a session plan runs
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} round} other{{n} rounds}}'**
+  String sessionRoundCount(int n);
+
+  /// Part of a block's summary line: the rest between two movements
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s rest between movements'**
+  String sessionMetaRest(int seconds);
+
+  /// Part of a block's summary line: the rest between two rounds
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s between rounds'**
+  String sessionMetaRoundRest(int seconds);
+
+  /// Stands in for the name of an unnamed block of a session plan
+  ///
+  /// In en, this message translates to:
+  /// **'Block {n}'**
+  String sessionBlockNumber(int n);
+
+  /// How long a movement lasts, beside its name
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String sessionAmountSeconds(int seconds);
+
+  /// How many repetitions a movement has, beside its name
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} rep} other{{n} reps}}'**
+  String sessionAmountReps(int n);
+
+  /// A movement's time or repetitions when it runs once on the left and once on the right
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} each side'**
+  String sessionAmountEachSide(String amount);
+
+  /// Last line of a repeating block on the saved plan
+  ///
+  /// In en, this message translates to:
+  /// **'{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}, resting {seconds} s in between'**
+  String sessionRepeatBlock(int rounds, int seconds);
+
+  /// Last line of a repeating block with no rest between its rounds
+  ///
+  /// In en, this message translates to:
+  /// **'{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}'**
+  String sessionRepeatBlockNoRest(int rounds);
+
+  /// Estimated minutes one block of a session plan takes
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String sessionBlockMinutes(int minutes);
+
+  /// Chip on a session plan anyone can open
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get sessionPublic;
+
+  /// Chip on a session plan only its author sees
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get sessionPrivate;
+
+  /// Title of the session player: which movement of the plan is on now
+  ///
+  /// In en, this message translates to:
+  /// **'Movement {index} of {total}'**
+  String sessionRunMovementCount(int index, int total);
+
+  /// Screen reader label for the player's progress strip
+  ///
+  /// In en, this message translates to:
+  /// **'Movement {index} of {total}. {done} completed, {skipped} skipped.'**
+  String sessionRunProgressSemantics(
+    int index,
+    int total,
+    int done,
+    int skipped,
+  );
+
+  /// Added to the progress strip's label while some movements have been done in one round or on one side only
+  ///
+  /// In en, this message translates to:
+  /// **'{n} partly done.'**
+  String sessionRunPartialSemantics(int n);
+
+  /// Screen reader label for the progress strip on the end summary
+  ///
+  /// In en, this message translates to:
+  /// **'{done} completed, {skipped} skipped, {left} not reached.'**
+  String sessionRunSummarySemantics(int done, int skipped, int left);
+
+  /// Phase shown in the player while a timed movement waits for Start
+  ///
+  /// In en, this message translates to:
+  /// **'Ready when you are'**
+  String get sessionRunReady;
+
+  /// Phase shown in the player while it is paused
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get sessionRunPaused;
+
+  /// Phase shown in the player while a held position is being timed
+  ///
+  /// In en, this message translates to:
+  /// **'Hold'**
+  String get sessionRunHold;
+
+  /// Which side the current step of a movement works
+  ///
+  /// In en, this message translates to:
+  /// **'Left side'**
+  String get sessionRunLeftSide;
+
+  /// Which side the current step of a movement works
+  ///
+  /// In en, this message translates to:
+  /// **'Right side'**
+  String get sessionRunRightSide;
+
+  /// Under the word Rest in the player: the movement after it
+  ///
+  /// In en, this message translates to:
+  /// **'Then {step}'**
+  String sessionRunThen(String step);
+
+  /// Small heading over the step that comes next in the player
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get sessionRunNextLabel;
+
+  /// What comes after the last step in the player
+  ///
+  /// In en, this message translates to:
+  /// **'Session summary'**
+  String get sessionRunSummary;
+
+  /// Unit under the player's large countdown number
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{second} other{seconds}}'**
+  String sessionRunSecondsUnit(int n);
+
+  /// Unit under the player's large repetition count
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{rep} other{reps}}'**
+  String sessionRunRepsUnit(int n);
+
+  /// Description under Restart this movement in the player's menu
+  ///
+  /// In en, this message translates to:
+  /// **'Start it again from the countdown.'**
+  String get sessionRunRestartHint;
+
+  /// Description under Back to the one before in the player's menu
+  ///
+  /// In en, this message translates to:
+  /// **'Do the previous step again.'**
+  String get sessionRunBackHint;
+
+  /// Description under End session in the player's menu
+  ///
+  /// In en, this message translates to:
+  /// **'Save what you have done, or discard it.'**
+  String get sessionRunEndHint;
+
+  /// Main choice when a session is ended early: opens its summary
+  ///
+  /// In en, this message translates to:
+  /// **'Review and save'**
+  String get sessionRunReviewAndSave;
+
+  /// Choice when ending a session early: return to it
+  ///
+  /// In en, this message translates to:
+  /// **'Keep going'**
+  String get sessionRunKeepGoing;
+
+  /// Shown when a session is ended before any movement was done
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is done yet, so there is nothing to save.'**
+  String get sessionRunNothingDone;
+
+  /// A movement that was completed, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sessionRunStatusDone;
+
+  /// A movement done in only some of its rounds or on one side, and the summary's title when the session was not finished in full
+  ///
+  /// In en, this message translates to:
+  /// **'Partly done'**
+  String get sessionRunStatusPartial;
+
+  /// A movement marked done before its time was up, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped early'**
+  String get sessionRunStatusEarly;
+
+  /// A movement that was skipped, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get sessionRunStatusSkipped;
+
+  /// A movement the session ended before, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Not reached'**
+  String get sessionRunStatusLeft;
+
+  /// Row on the session summary: time spent, pauses left out
+  ///
+  /// In en, this message translates to:
+  /// **'Active time'**
+  String get sessionRunActiveTime;
+
+  /// Active time against the plan's estimate, both as minutes and seconds
+  ///
+  /// In en, this message translates to:
+  /// **'{actual} of {planned} planned'**
+  String sessionRunOfPlanned(String actual, String planned);
+
+  /// Row on the session summary: the 0-10 score given before starting
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in before starting'**
+  String get sessionRunCheckinBefore;
+
+  /// Seconds done against seconds planned for one movement
+  ///
+  /// In en, this message translates to:
+  /// **'{actual} / {planned} s'**
+  String sessionRunSecondsOf(int actual, int planned);
+
+  /// Saves the session from its summary
+  ///
+  /// In en, this message translates to:
+  /// **'Save session'**
+  String get sessionRunSave;
+
+  /// Banner when the server kept a gym routine it was asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t delete this routine.'**
+  String get gymRoutineDeleteFailed;
+
+  /// Title of the resume card when the routine was edited after an unfinished gym session began, so it cannot be resumed
+  ///
+  /// In en, this message translates to:
+  /// **'This routine changed since you started'**
+  String get gymDraftRoutineChangedTitle;
+
+  /// Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave
+  ///
+  /// In en, this message translates to:
+  /// **'Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.'**
+  String get gymDraftRoutineChangedBody;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back'**
+  String get connectedAppsCanRunNotes;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity'**
+  String get connectedAppsCanMore;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMoreHealth
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan'**
+  String get connectedAppsCanMoreHealth;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymWorkouts
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: log a gym workout you tell it you did, with its exercises, sets, reps, loads, effort and time, or a follow-along session you finished. It can remove one it logged if you haven\'t changed it since. What it logs is private unless you share it.'**
+  String get connectedAppsChangeGymWorkouts;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeBodyWeight
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.'**
+  String get connectedAppsChangeBodyWeight;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.'**
+  String get connectedAppsChangeNutrition;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.'**
+  String get connectedAppsChangePlanUpkeep;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: add a shoe or a bike you tell it about.'**
+  String get connectedAppsChangeGear;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn
+  ///
+  /// In en, this message translates to:
+  /// **'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.'**
+  String get connectedAppsCannotEditOwn;
+
+  /// Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on another device'**
+  String get runDetailDeletedElsewhereTitle;
+
+  /// Banner after Keep this run, when the phone does not hold the run's GPS trace or heart rate and could not reach the server to read them. The run stays as it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check this run\'s recording. Nothing has changed. Go online and tap Keep this run again.'**
+  String get runDetailDeletedElsewhereUnread;
+
+  /// Banner after Keep this run, when the GPS trace was deleted from the server with the run.
+  ///
+  /// In en, this message translates to:
+  /// **'The run will be saved again, but its map was deleted and can\'t be brought back.'**
+  String get runDetailDeletedElsewhereMapGone;
+
+  /// Banner after Keep this run on an indoor run, when its heart rate recording was deleted from the server with the run.
+  ///
+  /// In en, this message translates to:
+  /// **'The run will be saved again, but its heart rate chart was deleted and can\'t be brought back.'**
+  String get runDetailDeletedElsewhereHrGone;
+
+  /// Body of the delete dialog on a run that was already deleted on another device. Offline, a copy restored to the account is not reached and comes back.
+  ///
+  /// In en, this message translates to:
+  /// **'The run is removed from this phone. If it was restored to your account, it is deleted there too, but only while you\'re online.'**
+  String get runDetailDeletedElsewhereDeleteBody;
+
+  /// Body of History's bulk delete dialog when some of the chosen runs were already deleted on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you\'re online.'**
+  String get historyDeleteElsewhereBody;
+
+  /// Banner after Keep this run, when a delete the runner had asked for earlier finished first.
+  ///
+  /// In en, this message translates to:
+  /// **'This run has already been deleted, so it can\'t be kept.'**
+  String get runDetailDeletedElsewhereTooLate;
+
+  /// Body of that card. Says why the run is still on this phone and what the Keep button does.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.'**
+  String get runDetailDeletedElsewhereBody;
+
+  /// Button on that card: puts the run back in the account, with the edit. The other button is Delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this run'**
+  String get runDetailDeletedElsewhereKeep;
+
+  /// History's sync message and the sync banner, when runs deleted elsewhere are waiting for the runner to choose.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was deleted on another device, but has a change you made here. Open it to keep or delete it.} other{{count} runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.}}'**
+  String historyDeletedElsewhere(int count);
 }
 
 class _AppLocalizationsDelegate

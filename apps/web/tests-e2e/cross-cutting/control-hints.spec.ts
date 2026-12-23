@@ -249,7 +249,9 @@ test.describe('every swept gym and session control renders its explanation', () 
 		// so the count field renders in place of the duration one.
 		await form.getByRole('button', { name: 'Add block' }).click();
 		await assertEveryControlExplained(form, 'SessionPlanEditor');
-		await form.locator('.item-grid select').first().selectOption('reps');
+		await form.getByTestId('session-movement-row').first().click();
+		await assertEveryControlExplained(form, 'SessionPlanEditor (movement)');
+		await form.getByRole('radio', { name: 'Reps' }).check();
 		await assertEveryControlExplained(form, 'SessionPlanEditor (reps)');
 	});
 

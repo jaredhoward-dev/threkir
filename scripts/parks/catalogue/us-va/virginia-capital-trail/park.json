@@ -329,6 +329,7 @@
     {
       "slug": "capital-trail-four-mile-creek-to-herring-creek-half",
       "name": "Four Mile Creek to Herring Creek, half-marathon distance",
+      "short_name": "Four Mile to Herring Creek Half",
       "race_distance": "half",
       "course_shape": "point_to_point",
       "surface": "road",
@@ -380,6 +381,7 @@
     {
       "slug": "capital-trail-shiplock-marathon",
       "name": "Great Shiplock Park east, marathon distance",
+      "short_name": "Great Shiplock East Marathon",
       "race_distance": "marathon",
       "course_shape": "point_to_point",
       "surface": "road",
@@ -629,6 +631,7 @@
     {
       "slug": "capital-trail-jamestown-marathon",
       "name": "Herring Creek to Jamestown, marathon distance",
+      "short_name": "Herring Creek East Marathon",
       "race_distance": "marathon",
       "course_shape": "point_to_point",
       "surface": "road",
@@ -686,6 +689,7 @@
     {
       "slug": "capital-trail-shiplock-to-jamestown-50mi",
       "name": "Great Shiplock Park to Jamestown, 50 miles",
+      "short_name": "Shiplock to Jamestown 50 Mile",
       "race_distance": "50mi",
       "course_shape": "point_to_point",
       "surface": "road",

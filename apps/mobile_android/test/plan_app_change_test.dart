@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -33,11 +35,16 @@ class _FakeApi implements PlanAppChangeApi {
   List<PlanAppChangeRow> changeRows = [];
   List<PlanAppDraftRow> draftRows = [];
   Object? undoError;
+  Completer<void>? undoGate;
+  int reads = 0;
   final List<String> undone = [];
   final List<String> discarded = [];
 
   @override
-  Future<List<PlanAppChangeRow>> changes(String planId) async => changeRows;
+  Future<List<PlanAppChangeRow>> changes(String planId) async {
+    reads++;
+    return changeRows;
+  }
 
   @override
   Future<List<PlanAppDraftRow>> openDrafts(String planId, DateTime now) async => draftRows;
@@ -46,6 +53,7 @@ class _FakeApi implements PlanAppChangeApi {
   Future<void> undo(String changeId) async {
     final e = undoError;
     if (e != null) throw e;
+    await undoGate?.future;
     undone.add(changeId);
     changeRows = [_change(undoneAt: DateTime.utc(2027, 11, 15, 10))];
   }
@@ -66,7 +74,7 @@ class _FakeApi implements PlanAppChangeApi {
   Future<void> discardWholePlan(String draftId) async {}
 }
 
-Future<void> _pump(WidgetTester tester, _FakeApi api, {VoidCallback? onChanged}) async {
+Future<void> _pump(WidgetTester tester, _FakeApi api, {VoidCallback? onChanged, Listenable? reloadOn}) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -75,6 +83,7 @@ Future<void> _pump(WidgetTester tester, _FakeApi api, {VoidCallback? onChanged})
         child: PlanAppChangesSection(
           api: api,
           planId: 'plan-1',
+          reloadOn: reloadOn,
           onChanged: onChanged,
           now: () => DateTime.utc(2027, 11, 15, 10),
         ),
@@ -152,6 +161,7 @@ void main() {
 
   test('appNameFor falls back to another change from the same app', () {
     expect(appNameFor('c1', ' Claude ', const {}), 'Claude');
+    expect(appNameFor('c1', 'Cla\u200bude\u202e', const {}), 'Claude');
     expect(appNameFor('c1', null, const {'c1': 'Claude'}), 'Claude');
     expect(appNameFor('c2', '', const {'c1': 'Claude'}), isNull);
     expect(appNameFor(null, null, const {}), isNull);
@@ -186,6 +196,37 @@ void main() {
     expect(find.byKey(const ValueKey('plan-app-change-undone-chg-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('plan-app-change-undo-chg-1')), findsNothing);
     await _settleBanner(tester);
+  });
+
+  testWidgets('a refresh while Undo asks, or while it is out, does not lose it', (tester) async {
+    final server = ValueNotifier(0);
+    addTearDown(server.dispose);
+    final api = _FakeApi()
+      ..changeRows = [_change()]
+      ..undoGate = Completer<void>();
+    await _pump(tester, api, reloadOn: server);
+    expect(api.reads, 1);
+
+    await tester.tap(find.byKey(const ValueKey('plan-app-change-undo-chg-1')));
+    await tester.pumpAndSettle();
+    server.value++;
+    await tester.pump();
+    expect(api.reads, 2);
+    await _confirm(tester, 'Undo');
+    server.value++;
+    await tester.pump();
+    api.undoGate!.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(api.undone, ['chg-1']);
+    expect(find.text('Change undone. Your plan is back as it was.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('plan-app-change-undone-chg-1')), findsOneWidget);
+    await _settleBanner(tester);
+    await tester.pumpWidget(const SizedBox());
+    final reads = api.reads;
+    server.value++;
+    expect(api.reads, reads, reason: 'a closed section stops listening');
   });
 
   testWidgets('a change from an app with no name still says where it came from', (tester) async {

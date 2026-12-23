@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/background_sync.dart';
 import '../lib/local_route_store.dart';
@@ -30,6 +31,14 @@ class _FakeApiClient extends ApiClient {
   @override
   String? get userId => fakeUserId;
 
+  final List<List<Object>> waterTaps = [];
+
+  @override
+  Future<int> adjustWaterIntake(String day, int deltaMl, String id) async {
+    waterTaps.add([day, deltaMl, id]);
+    return 0;
+  }
+
   @override
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
@@ -45,7 +54,7 @@ class _FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<void> deleteRunById(String runId) async {
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     if (deleteFailFor.contains(runId)) throw Exception('rls denied $runId');
     deletedIds.add(runId);
   }
@@ -132,6 +141,30 @@ void main() {
   // WorkManager fire would push A's run under B's account. The
   // foreground SyncService applies this filter via
   // `filterRunsForCurrentUser`; the background path must too.
+  test('sends the signed-in account\'s waiting water and leaves the queue to '
+      'the app', () async {
+    String tap(String id) => '[{"id":"$id","day":"2026-12-21","delta_ml":250,'
+        '"at":"${DateTime.now().toUtc().toIso8601String()}"}]';
+    final mine = tap('a');
+    SharedPreferences.setMockInitialValues({
+      'water_queue_user-1': mine,
+      'water_queue_user-2': tap('b'),
+    });
+    final api = _FakeApiClient();
+    await runBackgroundSyncCycle(api, store, routeStore);
+    expect(api.waterTaps, [
+      ['2026-12-21', 250, 'a']
+    ]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('water_queue_user-1'), mine);
+
+    await prefs.setInt('water_ml_user-1_2026-12-1', 500);
+    api.waterTaps.clear();
+    await runBackgroundSyncCycle(api, store, routeStore);
+    expect(api.waterTaps, isEmpty,
+        reason: 'the counts still to be moved must reach the account first');
+  });
+
   group('runBackgroundSyncCycle — owner-tag filter', () {
     test('signed in as user-b, store has runs owned by user-a → batch '
         'push is NOT called', () async {

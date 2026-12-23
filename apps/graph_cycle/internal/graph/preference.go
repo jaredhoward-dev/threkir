@@ -2,10 +2,11 @@ package graph
 
 import "math"
 
-// Preference is an optional route-design bias supplied by the caller. It scales
-// the per-edge search cost and adds a term to the post-hoc ranking of candidate
-// loops. It never removes an edge, and a search that finds nothing under a
-// preference is retried without one — see SearchCycle and
+// Preference is an optional route-design bias supplied by the caller. The soft
+// ones scale the per-edge search cost and add a term to the post-hoc ranking of
+// candidate loops, and never remove an edge. PrefQuietStrict is the one hard
+// mode: it travels quiet edges only (strict.go). A search that finds nothing
+// under any preference is retried without one — see SearchCycle and
 // docs/features/graph_cycle_loop_generation.md § Extension.
 type Preference uint8
 
@@ -14,6 +15,7 @@ const (
 	PrefQuiet
 	PrefScenic
 	PrefCulDeSac
+	PrefQuietStrict
 )
 
 // ParsePreference maps the wire vocabulary onto a Preference. An empty or
@@ -28,6 +30,8 @@ func ParsePreference(s string) Preference {
 		return PrefScenic
 	case "cul_de_sac":
 		return PrefCulDeSac
+	case "quiet_strict":
+		return PrefQuietStrict
 	}
 	return PrefNone
 }
@@ -42,13 +46,15 @@ func (p Preference) String() string {
 		return "scenic"
 	case PrefCulDeSac:
 		return "cul_de_sac"
+	case PrefQuietStrict:
+		return "quiet_strict"
 	}
 	return ""
 }
 
 // Soft per-edge cost multipliers. Every value is finite and strictly positive:
-// a preference may bias the search but must never be able to disconnect the
-// graph, because a hard filter turns a buildable neighbourhood into "no loop"
+// a soft preference may bias the search but must never be able to disconnect
+// the graph, because a hard filter turns a buildable neighbourhood into "no loop"
 // and the fallback then serves a worse route than the unbiased search would.
 const (
 	quietArterialCost  = 1.8
@@ -111,6 +117,8 @@ func (g *Graph) preferredShare(l *Loop, pref Preference) float64 {
 			match = attr&classMask != classArterial
 		case PrefScenic:
 			match = attr&attrGreen != 0
+		case PrefQuietStrict:
+			match = strictQuietAttr(attr)
 		}
 		if match {
 			preferred += haversineM(g.lat[a], g.lng[a], g.lat[b], g.lng[b])

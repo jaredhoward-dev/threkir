@@ -1,10 +1,13 @@
 /// The connector's per-tool feature flags (decisions § 3046), read once per
-/// request through `public.mcp_tool_flags()` (migration 20280221130000), which
-/// answers every key below in one query. A tool group gated by a flag is
-/// registered only while its key is true, so tools/list matches what the
-/// database allows.
+/// request through `public.mcp_tool_flags()`, which answers every key below in
+/// one call for the token's own account: a flag can be on for testers only
+/// (migration 20280328100000, decisions § 3158), so two runners can get
+/// different answers and nothing here may be kept between requests. A tool
+/// group gated by a flag is registered only while its key is true, so
+/// tools/list matches what the database allows.
 ///
-/// A new gate is one key here and one row in the function's `values` list,
+/// A new gate is one key here, one row in the function's `values` list and a
+/// `private.mcp_<key>_enabled()` that asks `private.feature_flag_on_for()`,
 /// the key being the `private.feature_flags` name without its `mcp_` prefix.
 
 export const TOOL_FLAGS = ['food_log', 'food_write', 'goal_write', 'gym_write', 'plan_write', 'training_write'] as const;

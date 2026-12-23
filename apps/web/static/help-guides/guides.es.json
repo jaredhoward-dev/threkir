@@ -36,74 +36,102 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Las apps conectadas son para miembros de 18 años o más, y antes tienes que haber confirmado tu edad en Threkir. Claude Code todavía no puede iniciar sesión en Threkir."
+            "text": "Las apps conectadas son para miembros de 18 años o más, y antes tienes que haber confirmado tu edad en Threkir. Para usar Threkir en Claude Code, añádelo en Claude como se indica arriba e inicia sesión en Claude Code con la misma cuenta de Claude. Añadir esta dirección directamente en Claude Code todavía no funciona."
           }
         ]
       },
       {
-        "heading": "Lo que Claude puede ver",
+        "heading": "Lo que una app conectada puede ver",
         "blocks": [
           {
             "type": "list",
             "items": [
-              "Los resúmenes de tus carreras: fecha, tipo de actividad, distancia, tiempo, ritmo, desnivel y vueltas.",
-              "Tus totales semanales, tus competiciones y tus marcas personales.",
+              "Los resúmenes de tus carreras: fecha, tipo de actividad, distancia, tiempo, ritmo, tiempo en movimiento y ritmo en movimiento, desnivel, parciales y vueltas.",
+              "Tus totales semanales, tus objetivos, tus pruebas y tus marcas personales.",
               "Tu plan de entrenamiento, pasado y futuro, con los pasos y las notas de cada entrenamiento. Una nota que menciona la frecuencia cardíaca no se envía.",
-              "Tus sesiones guiadas.",
-              "Solo si has dado tu consentimiento para datos de salud: tu diario de comidas, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada."
+              "Tus sesiones guiadas, tus entrenamientos de gimnasio (ejercicios, series, repeticiones y cargas) y tus rutinas de gimnasio.",
+              "Solo si has dado tu consentimiento de datos de salud: tu registro de comidas, el agua que registraste cada día, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada.",
+              "Solo cuando Threkir lo active: los títulos y las notas de tus carreras. Un título o una nota que menciona la frecuencia cardíaca no se envía.",
+              "Solo cuando Threkir lo active: tus zapatillas y bicicletas, el nombre y la distancia de tus rutas guardadas, tus insignias, rachas y desafíos, y tus unidades, el primer día de tu semana y tu actividad predeterminada.",
+              "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: tus puntuaciones de preparación y de carga de entrenamiento, y tus comidas guardadas, recetas y plan de nutrición."
             ]
           }
         ]
       },
       {
-        "heading": "Lo que Claude puede cambiar",
+        "heading": "Lo que una app conectada puede cambiar",
         "blocks": [
           {
             "type": "p",
-            "text": "Claude solo puede hacer cambios donde Threkir los ha activado. La pantalla de consentimiento los enumera, así que lo aceptas todo una sola vez."
+            "text": "Una app conectada solo puede hacer cambios donde Threkir los ha activado. La pantalla de consentimiento los enumera antes de que la conectes."
           },
           {
             "type": "list",
             "items": [
               "Tus propios planes de sesión: crearlos, editarlos y eliminarlos.",
-              "Tu diario de comidas, si has dado tu consentimiento para datos de salud: añadir comidas, y cambiar o eliminar las comidas que añadió en los últimos 30 días.",
-              "Tu entrenamiento: registrar una carrera que le cuentes, y mover, editar, añadir u omitir entrenamientos planificados. Un cambio se puede deshacer hasta que el entrenamiento esté hecho o se vuelva a cambiar, y un cambio en un plan de tu entrenador le llega primero a tu entrenador, salvo que elijas otra cosa."
+              "Tu registro de comidas, si has dado tu consentimiento de datos de salud: añadir comidas, y cambiar o eliminar las comidas que añadió en los últimos 30 días.",
+              "Tu entrenamiento: registrar una carrera que le cuentes, y mover, editar, añadir u omitir entrenamientos planificados. Un cambio se puede deshacer hasta que el entrenamiento esté hecho o se vuelva a cambiar, y un cambio en un plan de tu entrenador le llega primero a tu entrenador, salvo que elijas otra cosa. También puede preparar un plan nuevo completo, que solo empieza cuando tú lo inicias en la app.",
+              "Tu objetivo de distancia semanal y tus otros objetivos de carrera, solo después de que digas que sí: fijarlos, cambiarlos o eliminarlos. Cada cambio se puede deshacer.",
+              "Tus rutinas de gimnasio: crear nuevas y eliminar las que haya creado.",
+              "Solo cuando Threkir lo active: registrar un entrenamiento de gimnasio o una sesión guiada que le cuentes, y quitar lo que haya registrado si no lo has cambiado desde entonces.",
+              "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: guardar un peso corporal que le digas.",
+              "Solo cuando Threkir lo active: marcar un entrenamiento planificado como hecho o no hecho; pausar, reanudar, renombrar o terminar un plan; añadir o cambiar una prueba y su tiempo objetivo; y añadir zapatillas y bicicletas.",
+              "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir agua, registrar una de tus comidas guardadas o recetas y crear un plan de nutrición."
             ]
           }
         ]
       },
       {
-        "heading": "Lo que Claude no puede ver",
+        "heading": "Editar y eliminar lo que registraste tú",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Una app conectada no puede editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas terminadas y comidas que registraste tú, salvo que lo permitas. Podrás hacerlo solo cuando Threkir lo active. A partir de entonces funciona así:"
+          },
+          {
+            "type": "list",
+            "items": [
+              "Solo cuando Threkir lo active, eliges un nivel para cada app: solo lectura; añadir; o añadir, editar y eliminar. Si después Threkir activa algo que no aparecía en la pantalla de consentimiento de una app conectada, queda desactivado para esa app hasta que la conectes de nuevo o lo permitas.",
+              "Threkir te pregunta antes de cada uno de estos cambios, en el chat o en Threkir. Si no respondes, no cambia nada.",
+              "Lo que la app elimina se queda 30 días en «Eliminado recientemente». Puedes restaurarlo, o eliminarlo para siempre en cualquier momento.",
+              "Las actividades de Salud de Apple, Salud conectada, Strava y Garmin quedan como están. También la distancia y el tiempo de una carrera que grabaste.",
+              "Con el último nivel también puede cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición, unidades, primer día de la semana y actividad predeterminada."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Lo que una app conectada no puede ver",
         "blocks": [
           {
             "type": "list",
             "items": [
               "Tus recorridos GPS ni por dónde corriste.",
               "Tu frecuencia cardíaca.",
-              "Nada de cuatro fuentes: Apple Health, Health Connect, Strava y Garmin. Claude solo sabe algunos datos sobre ellas, como cuántas actividades quedaron fuera de una semana, para poder avisarte cuando falten algunas.",
+              "Nada de cuatro fuentes: Salud de Apple, Salud conectada, Strava y Garmin. Una app conectada solo sabe algunos datos sobre ellas, como cuántas actividades quedaron fuera de una semana, para poder avisarte cuando falten algunas.",
               "Tu peso, tu altura, tu edad y tu sexo."
             ]
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Como esas cuatro fuentes quedan fuera, los totales semanales de Claude pueden ser menores que los de la app. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]] para saber cómo trata Threkir tus datos."
+            "text": "Como esas cuatro fuentes quedan fuera, los totales semanales de una app conectada pueden ser menores que los de Threkir. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]] para saber cómo trata Threkir tus datos."
           }
         ]
       },
       {
-        "heading": "Desconectar Claude",
+        "heading": "Desconectar una app",
         "blocks": [
           {
             "type": "steps",
             "items": [
-              "En la web, abre [[route:/settings/integrations|Integraciones]] en Configuración.",
-              "En **Apps conectadas**, busca Claude, selecciona **Quitar acceso** y confirma."
+              "En la web, abre [[route:/settings/integrations|Integraciones]] en Ajustes.",
+              "En **Apps conectadas**, busca la app, selecciona **Quitar acceso** y confirma."
             ]
           },
           {
             "type": "p",
-            "text": "Claude pierde el acceso al instante. Para volver a usarlo, conéctalo de nuevo desde Claude."
+            "text": "La app pierde el acceso al instante. Para volver a usarla, conéctala de nuevo desde esa app."
           }
         ]
       }
@@ -982,7 +1010,7 @@
           },
           {
             "type": "p",
-            "text": "En la app móvil, abre la pantalla de gimnasio y toca **Rutinas** y luego **Nueva rutina**."
+            "text": "En la app móvil, abre **Fitness**, elige la pestaña **Gym**, toca **Rutinas de gimnasio** y después elige **Nueva rutina** en el menú ⋮."
           }
         ]
       },
@@ -1088,10 +1116,11 @@
             "type": "steps",
             "items": [
               "Dale un **Título** que nombre la secuencia, como «Flujo de apertura de cadera, 45 min».",
-              "Añade una **Disciplina** (por ejemplo, yoga vinyasa) y el **Equipo** que la gente debe tener preparado, como una esterilla o un reformer.",
+              "Abre **Opciones** y añade una **Disciplina** (por ejemplo, yoga vinyasa) y el **Equipo** que la gente debe tener preparado, como una esterilla o un reformer.",
               "Si quieres, pulsa **Añadir bloque** para dividirlo en secciones como Calentamiento, De pie y Enfriamiento. Un plan sin bloques se reproduce de principio a fin.",
               "Pulsa **Añadir movimiento** para cada postura o ejercicio y escribe su nombre en **Movimiento**.",
-              "Elige su **Tipo**: **Mantener** para una postura cronometrada, **Flujo** para una secuencia de movimiento cronometrada o **Reps.** para un ejercicio por repeticiones. Luego introduce los **Segundos** o las **Repeticiones**, y el **Bloque** al que pertenece.",
+              "Elige su **Tipo**: **Mantener** para una postura cronometrada, **Flujo** para una secuencia de movimiento cronometrada o **Reps.** para un ejercicio por repeticiones. Luego introduce los **Segundos** o las **Repeticiones**.",
+              "Pulsa un movimiento de la lista para volver a abrirlo. **Subir** y **Bajar** cambian su lugar y, al pasar el borde de un bloque, lo llevan al siguiente.",
               "Marca **Por lado (izquierda y derecha)** en todo lo que se haga a cada lado. Se reproduce una vez por lado, así que dura el doble.",
               "Si quieres, añade un **Tempo** y una **Indicación**, la pauta de respiración o alineación que se muestra junto al movimiento mientras alguien lo sigue.",
               "Comprueba la duración estimada que el editor calcula por ti y pulsa **Guardar**."
@@ -1125,7 +1154,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Abre el plan y pulsa **Iniciar sesión**. Las posturas y los flujos cronometrados avanzan solos; en las repeticiones, pulsa **Hecho** al terminar. Puedes **Pausar**, **Reanudar**, **Saltar** un paso o **Abandonar**. Cuando terminas, se guarda en tu registro de gimnasio como entrenamiento."
+            "text": "Abre el plan y pulsa **Iniciar sesión**. Pulsa **Empezar** en cada movimiento cronometrado, salvo que hayas desactivado **Esperarme entre pasos**. En las repeticiones, pulsa **Completar movimiento** al terminar. Puedes **Pausar**, **Reanudar** o **Saltar** un paso. Para parar antes, pulsa **Terminar sesión** y elige **Revisar y guardar**. Eso, o terminar el último movimiento, abre un resumen de lo que has hecho y lo que has saltado. Pulsa ahí **Guardar sesión** para añadirla a tu registro de gimnasio como entrenamiento."
           },
           {
             "type": "p",
@@ -1139,7 +1168,7 @@
           {
             "type": "list",
             "items": [
-              "**Hacer pública** permite que cualquiera lo encuentre y lo siga. **Copiar enlace para compartir** hace público el plan y copia un enlace que funciona sin iniciar sesión.",
+              "Ambas opciones están en **Más acciones**. **Hacer pública** permite que cualquiera lo encuentre y lo siga. **Copiar enlace para compartir** hace público el plan y copia un enlace que funciona sin iniciar sesión.",
               "**Publicar en un club**: elige el club en **Elige un club…** y pulsa **Publicar**. Aparece en **Plantillas de sesión**, en la pestaña **Plantillas** del club, y los miembros pulsan **Adoptar** para obtener su propia copia."
             ]
           }
@@ -3540,7 +3569,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "En Android, los entrenamientos que tu app de Garmin, Samsung o Fitbit escribe en Health Connect también pueden entrar a través de **Importar desde otra app**. En un iPhone, esa misma tarjeta lee Apple Salud."
+            "text": "En Android, los entrenamientos que tu app de Garmin, Samsung o Fitbit escribe en Salud conectada también pueden entrar a través de **Importar desde otra app**. En un iPhone, esa misma tarjeta lee Salud de Apple."
           }
         ]
       },
@@ -3749,7 +3778,11 @@
           },
           {
             "type": "p",
-            "text": "Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no lo has permitido cuando tocas **INICIAR**, puede que tu teléfono vuelva a preguntar."
+            "text": "Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no has respondido cuando tocas **INICIAR**, tu teléfono vuelve a preguntar."
+          },
+          {
+            "type": "p",
+            "text": "Si la ubicación está desactivada o bloqueada cuando tocas **INICIAR**, la app muestra **¿Empezar sin GPS?** con tres opciones: **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo, **Abrir ajustes** te deja arreglarlo antes y **Cancelar** te lleva de vuelta. Mientras el GPS sigue buscando puedes empezar enseguida, o tocar **¿Corres en interiores?** en la pantalla de carrera para registrar una carrera en interiores sin mapa, en la que la ubicación no se usa para la distancia."
           }
         ]
       },
@@ -3764,23 +3797,23 @@
             "type": "steps",
             "items": [
               "En la solicitud, deja seleccionada **Precisa** y toca **Mientras la aplicación está en uso**.",
-              "Antes de tu primera carrera, la app muestra **Permitir la ubicación todo el tiempo**. Toca **Abrir ajustes**.",
+              "En la pantalla de carrera, toca la línea de aviso, que dice algo como **1 cosa limita esta carrera**. Debajo de **Permitir la ubicación todo el tiempo**, toca **Abrir ajustes**.",
               "En **Permisos**, toca **Ubicación**, elige **Permitir todo el tiempo** y vuelve a la app."
             ]
           },
           {
             "type": "p",
-            "text": "Si tocas **Iniciar de todos modos**, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **El seguimiento se pausó mientras no estabas**, con un botón **Ajustes**."
+            "text": "Si te saltas este paso, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **El seguimiento se pausó mientras no estabas**, con un botón **Ajustes**."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "El aviso antes de una carrera aparece una sola vez. Solo vuelve si habías permitido el acceso todo el tiempo y después se retiró, por ejemplo porque Android restablece los permisos de las apps que no abres desde hace tiempo."
+            "text": "Cada elemento de esa lista tiene **No recordármelo**, que lo oculta. El de la ubicación todo el tiempo solo vuelve si habías permitido el acceso todo el tiempo y después se retiró, por ejemplo porque Android restablece los permisos de las apps que no abres desde hace tiempo."
           },
           {
             "type": "list",
             "items": [
-              "Con **Aproximada**, la ubicación es demasiado imprecisa para medir una carrera: verás **Ubicación aproximada — distancia en pausa** durante toda la carrera.",
+              "Con **Aproximada**, la ubicación es demasiado imprecisa para medir una carrera: verás **Ubicación aproximada — distancia en pausa** durante toda la carrera. Antes de empezar, la pantalla de carrera te avisa de que la ubicación exacta está desactivada, con **Permitir** o **Abrir ajustes** para arreglarlo.",
               "**Solo esta vez** sirve para la carrera que vas a empezar, y la próxima vez se te vuelve a preguntar.",
               "Con **No permitir**, las carreras solo registran tiempo y pasos."
             ]
@@ -3813,7 +3846,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Algunos teléfonos Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir todo el tiempo**. Antes de tu primera carrera, la app muestra una vez **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **Ahora no**, abre la página de la app en los ajustes de tu teléfono, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante."
+            "text": "Algunos teléfonos Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir todo el tiempo**. La misma lista de la pantalla de carrera muestra **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **No recordármelo**, abre la página de la app en los ajustes de tu teléfono, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante."
           }
         ]
       },
@@ -3933,7 +3966,7 @@
           {
             "type": "steps",
             "items": [
-              "Abre **Fitness**, elige la pestaña **Nutrición** y toca el botón de cámara, **Registrar desde una foto**.",
+              "Abre **Fitness**, elige la pestaña **Nutrición**, abre el menú ⋮ y toca **Registrar desde una foto**.",
               "Toca **Hacer una foto** o **Elegir una foto**.",
               "Añade una **Nota (opcional)** si ayuda y toca **Estimar**."
             ]
@@ -4356,7 +4389,7 @@
           {
             "type": "steps",
             "items": [
-              "Toca el botón grande en el centro de la barra inferior. Dice **Correr**, o **Registrar** si has activado gimnasio o nutrición; en ese caso, elige **Registrar carrera**.",
+              "Toca el botón grande en el centro de la barra inferior. Lleva el nombre de tu actividad predeterminada, por ejemplo **Carrera**, y abre la página de carrera.",
               "Toca **INICIAR**. La primera vez, tu móvil pide acceso a la ubicación: permítelo, o la carrera solo grabará el tiempo, sin distancia ni mapa.",
               "Mientras el GPS se prepara, corre una cuenta atrás de tres segundos, y luego arranca el reloj."
             ]

@@ -88,8 +88,9 @@ class _PendingSyncBannerState extends State<PendingSyncBanner> {
         for (final s in widget.stores) {
           pending += s.pendingCount;
         }
-        final parked = widget.runStore?.blockedCount ?? 0;
-        if (pending == 0 && parked == 0) return const SizedBox.shrink();
+        final gone = widget.runStore?.deletedElsewhereCount ?? 0;
+        final parked = (widget.runStore?.blockedCount ?? 0) - gone;
+        if (pending == 0 && parked == 0 && gone == 0) return const SizedBox.shrink();
         final theme = Theme.of(context);
         final l10n = AppLocalizations.of(context);
         final online = widget.isOnline && widget.api?.userId != null;
@@ -146,6 +147,15 @@ class _PendingSyncBannerState extends State<PendingSyncBanner> {
                                   icon: Icons.error_outline,
                                   color: theme.colorScheme.error,
                                   text: l10n.historySyncBlocked(parked),
+                                ),
+                              if (gone > 0 && (pending > 0 || parked > 0))
+                                const SizedBox(height: 6),
+                              if (gone > 0)
+                                _line(
+                                  theme,
+                                  icon: Icons.error_outline,
+                                  color: theme.colorScheme.error,
+                                  text: l10n.historyDeletedElsewhere(gone),
                                 ),
                             ],
                           ),

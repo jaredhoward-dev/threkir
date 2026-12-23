@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { makeMcpHandler, type McpDeps, type PlanWriteDeps } from './handler.ts';
+import { makeMcpHandler, type PlanWriteDeps } from './handler.ts';
 import {
   type PlanCreatePayload,
   planCreatePayload,
@@ -9,9 +9,9 @@ import {
   planWriteFailure,
 } from './session_writes.ts';
 import { type SessionPlanDetailRow, sessionPlanDetail } from './sessions.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const PLAN_ID = '3d000000-0000-4000-8000-000000000a06';
 const UPDATED_AT = '2026-12-18T12:00:00.123456+00:00';
 
@@ -53,37 +53,17 @@ function setup(o: Opts = {}) {
     updatePlan: (token, id, at, payload) => result('update', token, [id, at, payload], { plan_id: id, updated_at: UPDATED_AT }),
     deletePlan: (token, id) => result('delete', token, [id], { plan_id: id, title: 'Morning A', sessions_kept: 2 }),
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    listRecentRuns: () => Promise.resolve([]),
-    hiddenRunCounts: () => Promise.resolve([]),
-    markedDoneWorkouts: () => Promise.resolve([]),
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: () => Promise.resolve([]),
-    readTrainingPrefs: () => Promise.resolve(null),
-    listPlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
+  const deps = testDeps({
     getSessionPlan: () => Promise.resolve(o.plan ?? null),
     readToolFlags,
     ...(o.writes === 'absent' ? {} : { planWrites }),
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -117,13 +97,13 @@ Deno.test('the write tools exist only while mcp_plan_write is on', async () => {
   assertEquals(await names({ writes: 'absent' }), []);
 });
 
-Deno.test('annotations: create and update write without destroying, update is idempotent, delete is destructive', async () => {
+Deno.test('annotations: create only adds, update and delete are destructive, and repeating any changes nothing more', async () => {
   const byName = new Map((await tools()).map((t) => [t.name, t.annotations ?? {}]));
   assertEquals(byName.get('create_session_plan')?.readOnlyHint, false);
   assertEquals(byName.get('create_session_plan')?.destructiveHint, false);
-  assertEquals(byName.get('create_session_plan')?.idempotentHint, false);
+  assertEquals(byName.get('create_session_plan')?.idempotentHint, true);
   assertEquals(byName.get('update_session_plan')?.readOnlyHint, false);
-  assertEquals(byName.get('update_session_plan')?.destructiveHint, false);
+  assertEquals(byName.get('update_session_plan')?.destructiveHint, true);
   assertEquals(byName.get('update_session_plan')?.idempotentHint, true);
   assertEquals(byName.get('delete_session_plan')?.readOnlyHint, false);
   assertEquals(byName.get('delete_session_plan')?.destructiveHint, true);
@@ -161,10 +141,10 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
     ['MCPV1', 'block 1, item 3: rest needs duration_s', 'The plan was not saved: block 1, item 3: rest needs duration_s'],
     ['MCPC1', 'The plan changed since you read it.', 'Call get_session_plan'],
     ['MCPN1', 'No session plan of yours has that id.', 'club plans cannot'],
-    ['MCPF1', 'Changing session plans from Claude is not switched on.', 'not switched on'],
-    ['MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.', 'shared publicly'],
+    ['MCPF1', 'Changing session plans from a connected app is not switched on.', 'not switched on'],
+    ['MCPP1', 'This plan is shared publicly; make it private in Threkir before a connected app can change it.', 'shared publicly'],
     ['MCPP1', 'A club class follows this plan, so changing or deleting it would change what the class follows; change it in Threkir, or detach it from the class first.', 'A club class follows this plan'],
-    ['MCPL1', 'Claude can create at most 50 session plans a day; try again in 3 hour(s).', 'at most 50 session plans a day'],
+    ['MCPL1', 'Connected apps can create at most 50 session plans a day; try again in 3 hour(s).', 'at most 50 session plans a day'],
   ];
   for (const [code, message, expected] of cases) {
     const { handler } = setup({ fail: new PlanWriteError(code, message) });
@@ -175,8 +155,8 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
 });
 
 Deno.test('a public or class plan refusal is not dressed as "not yours"', () => {
-  const text = planWriteErrorText(new PlanWriteError('MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.'));
-  assertEquals(text, 'This plan is shared publicly; make it private in Threkir before Claude can change it.');
+  const text = planWriteErrorText(new PlanWriteError('MCPP1', 'This plan is shared publicly; make it private in Threkir before a connected app can change it.'));
+  assertEquals(text, 'This plan is shared publicly; make it private in Threkir before a connected app can change it.');
   assert(planWriteFailure({ code: 'MCPL1', message: 'limit' }, 'x') instanceof PlanWriteError);
 });
 

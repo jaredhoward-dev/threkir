@@ -12,11 +12,17 @@ import 'package:core_models/core_models.dart'
         PlanWorkoutRow,
         RunElevationGainAccumulator;
 import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform, kDebugMode, visibleForTesting;
+    show
+        TargetPlatform,
+        ValueListenable,
+        defaultTargetPlatform,
+        kDebugMode,
+        visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppInsets,
+        AppMenuRow,
         AppSpace;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/scheduler.dart';
@@ -43,7 +49,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../health_consent_gate.dart';
 import '../mascot.dart';
 import '../widgets/grisnir_moments.dart';
-import '../fitness_surface_requests.dart';
 import '../auth_error.dart';
 import '../audio_cues.dart';
 import '../backend_timeout.dart';
@@ -61,11 +66,16 @@ import '../goal_time.dart';
 import '../guided_runs.dart';
 import '../health_connect_exporter.dart';
 import '../activity_type_labels.dart';
+import '../fitness_surface_requests.dart';
+import '../screen_names.dart';
+import '../training.dart' show workoutKindFromDb;
+import '../training_labels.dart' show workoutKindLabel;
 import '../hold_to_stop_hint.dart';
 import '../hr_prescription_gate.dart';
 import '../workout_target_label.dart';
 import '../in_progress_recovery.dart' show inProgressStats;
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../live_broadcaster.dart';
@@ -76,7 +86,12 @@ import '../cutoff_plan.dart';
 import '../live_cutoff_eta.dart';
 import '../off_route_flag.dart';
 import '../preferences.dart';
-import '../pre_run_status.dart' show PlatformPreRunProbe, PreRunProbe;
+import '../pre_run_status.dart'
+    show
+        PlatformPreRunProbe,
+        PreRunExtra,
+        PreRunProbe,
+        requestActivityForStepDistance;
 import '../privacy.dart';
 import '../off_route_alert.dart';
 import '../orphaned_recording.dart';
@@ -104,22 +119,34 @@ import '../route_voice.dart';
 import '../turn_guide.dart' show kAtTurnM;
 import '../route_progress_text.dart';
 import '../typed_decimal.dart';
+import '../watch_park_courses.dart' show WatchParkCourses;
+import 'park_courses_screen.dart' show loadParkCourseRoute;
+import 'public_route_screen.dart' show publicRouteStartTarget;
 import '../watch_settings.dart';
 import '../web_base_url.dart';
-import '../widgets/finish_plan_card.dart';
 import '../widgets/idle_setup_chip.dart';
 import '../widgets/pre_run_status.dart';
 import '../widgets/race_strategy_sheet.dart';
 import '../widgets/cutoff_card.dart';
 import '../widgets/course_loaded_note.dart';
 import '../widgets/course_timing_cue.dart';
+import '../widgets/finished_course_claims.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
+import '../event_course_run_offer.dart'
+    show
+        eventCourseOfferedOnIdleRun,
+        eventCourseRunAfter,
+        eventCourseRunIdleLead;
+import '../nearby_courses.dart'
+    show
+        GroupRunCourse,
+        GroupRunCourseRead,
+        NearbyCourseRead,
+        readNearbyCourses;
 import '../walk_in.dart' show DirectionsEnd;
 import '../long_course_rate.dart';
 import '../widgets/route_picker_sheet.dart';
-import '../background_location_nudge.dart';
-import '../battery_optimisation_hint.dart';
 import '../live_activity_bridge.dart';
 import '../lock_screen_route.dart';
 import '../lock_screen_step.dart';
@@ -147,12 +174,8 @@ import '../widgets/loaded_workout_card.dart';
 import '../widgets/race_stop_sheet.dart';
 import '../widgets/safety_nudge_banner.dart';
 import '../widgets/top_banner.dart';
-import '../widgets/track_preview.dart' show projectTrack;
 import '../widgets/workout_execution_band.dart';
-import 'help_screen.dart';
-import 'plan_detail_screen.dart';
-import 'plans_screen.dart';
-import '../screen_names.dart';
+import 'explore_screen.dart';
 import '../widgets/activity_chips.dart';
 
 /// Whether the recording view should darken the live map's tiles to save
@@ -193,8 +216,8 @@ final ValueNotifier<bool> runIdleShowing = ValueNotifier<bool>(true);
 final ValueNotifier<bool> runCountdownShowing = ValueNotifier<bool>(false);
 
 /// Whether a start is under way but its countdown has not begun: the
-/// permission, GPS, background-location and battery checks (and a planned
-/// workout still loading) sit between the tap and the 3-2-1. The Run page
+/// location question (and a planned workout still loading) sits between
+/// the tap and the 3-2-1. The Run page
 /// still shows its start screen then, so the shell's docked Start reads this
 /// to say the start is pending rather than offering a second one.
 final ValueNotifier<bool> runStartPending = ValueNotifier<bool>(false);
@@ -312,6 +335,7 @@ FollowedCourse? followedCourseOf(cm.ParkCourseListing listing) {
     hasTurn: hasTurn,
     laps: course.laps,
     courseId: course.id,
+    name: course.shortName ?? listing.segment.name,
   );
 }
 
@@ -406,9 +430,9 @@ class RunScreen extends StatefulWidget {
   final Future<bool> Function(Uri uri)? courseDirectionsLaunch;
 
   /// Reads the park courses whose start is near ([lat], [lng]) for a run
-  /// that follows no course (#1446). Defaults to
-  /// [ApiClient.fetchParkCoursesStartingIn] over a box around the point;
-  /// tests hand candidates in without a backend.
+  /// that chose no course, to follow in silence (#1661). Defaults to
+  /// [readNearbyCourses], the read the idle page's course chip makes; tests
+  /// hand candidates in without a backend.
   @visibleForTesting
   final Future<List<LiveCourseCandidate>> Function(double lat, double lng)?
       liveCourseNearbyLookup;
@@ -461,7 +485,7 @@ enum _ScreenState { idle, countdown, recording, paused, finished }
 /// partial: continue the same run, finalize it as-is, or drop it.
 enum _ResumeChoice { resume, finish, discard }
 
-enum _GpsStartBlock { servicesOff, permissionDenied }
+enum _GpsStartBlock { servicesOff, permissionNeeded, permissionDenied }
 
 enum _NoGpsStartChoice { openSettings, timeOnly }
 
@@ -533,6 +557,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // spans it and averages fall back to the clock.
   bool _treadmillUsed = false;
   bool _treadmillPaired = false;
+
+  // The runner said on the idle page that the next run is indoors. Held
+  // from that tap to the end of the run it starts.
+  bool _indoorArmed = false;
+
+  // When an idle-page fix button was last tapped. The app leaving the
+  // screen within [_idleFixTripWindow] of it is that button's settings trip.
+  DateTime? _idleFixActionAt;
+  static const Duration _idleFixTripWindow = Duration(seconds: 5);
   BleTreadmillStatus _treadmillStatus = BleTreadmillStatus.disconnected;
   double? _treadmillSpeedKmh;
 
@@ -826,6 +859,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   bool _everHadGpsFix = false;
 
   bool _timeOnlyChosen = false;
+
+  /// The system's location prompt has been raised by a Start on this page.
+  bool _locationAsked = false;
 
   // Running elevation gain, updated incrementally as new waypoints arrive
   // in _onSnapshot. The naive O(n) rescan of the full track on every
@@ -1230,6 +1266,18 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } else if (state != AppLifecycleState.inactive) {
       _recorder?.setAppForeground(false);
     }
+    // A settings page one of the idle page's own fix buttons opened is not
+    // the runner leaving: the indoor choice is still there on the way back.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      final fixAt = _idleFixActionAt;
+      if (fixAt == null ||
+          DateTime.now().difference(fixAt) > _idleFixTripWindow) {
+        _disarmIndoor();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      _idleFixActionAt = null;
+    }
     // L4 auxiliary: this only ever decides whether to show a disclosure.
     // Nothing in here may touch recording state, so it carries its own
     // catch rather than riding any recording path's.
@@ -1530,14 +1578,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// The park course the followed route belongs to, timed live (#1446); null
-  /// when no route is followed, the route is no park course's, or the course
-  /// could not be read (offline at the start: nothing is said live).
+  /// The course the runner chose, timed live: the park course their
+  /// followed route belongs to. Null when no route is followed, the route is
+  /// no park course's, or the course could not be read (offline at the
+  /// start: nothing is said live). Everything a course shows, says or buzzes
+  /// during a recording reads this, and nothing but a followed route sets
+  /// it: a course merely near the runner goes to [_courseDetector], which
+  /// has no way to the screen (#1661).
   LiveCourseTracker? _liveCourse;
   int _liveCourseLoad = 0;
 
-  /// The course's name when it was found near the runner rather than
-  /// followed; "Timing started" then names it.
+  /// The chosen course's name, for the to-go chip and "Timing started".
   String? _liveCourseName;
 
   /// The followed route's course lookup has settled, so a run without one
@@ -1564,8 +1615,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// before the first live fix.
   List<cm.Waypoint> _resumedLine = const [];
 
-  /// Nearby courses being followed silently until the runner starts one.
+  /// The courses near a run that chose none, followed in silence so the
+  /// finished summary can know a time offline ([LiveCourseDetector.times]).
+  /// Kept after Stop, until the summary is left.
   LiveCourseDetector? _courseDetector;
+
+  /// The courses [_courseDetector] timed, read once as the recording stops:
+  /// the finished summary's "You also ran" lines.
+  List<CoveredCourse> _coveredCourses = const [];
   int _courseLooks = 0;
   bool _courseLookInFlight = false;
 
@@ -1614,9 +1671,100 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       ? null
       : GlanceCourseSource.api(widget.apiClient!, widget.preferences);
 
-  /// The stored walk to the followed course's start line, for the map. A
-  /// course the run adopted without following its route has none: the runner
-  /// was already at its start.
+  /// The nearby read behind the idle map's course chip (#1661); none
+  /// without a backend, or with a race loaded.
+  NearbyCourseRead? get _preRunCourseRead {
+    final api = widget.apiClient;
+    if (api == null || _raceCourse != null) return null;
+    return (lat, lng) => readNearbyCourses(api, lat, lng);
+  }
+
+  /// The read behind the idle page's group run course (#1627): the soonest
+  /// group run on an open course the runner is going to and could be
+  /// starting now. None without a backend, or with a race loaded.
+  GroupRunCourseRead? get _preRunGroupRunRead {
+    final api = widget.apiClient;
+    if (api == null || _raceCourse != null) return null;
+    return () async {
+      final going = await widget.social
+          .fetchGoingOccurrences(
+            window: eventCourseRunIdleLead,
+            startedWithin: eventCourseRunAfter,
+          )
+          .timeout(kBackendLoadTimeout);
+      final now = DateTime.now();
+      for (final event in going) {
+        final course = event.parkCourse;
+        if (course == null ||
+            !eventCourseOfferedOnIdleRun(
+              start: event.nextInstanceStart,
+              courseStatus: course.status,
+              now: now,
+            )) {
+          continue;
+        }
+        // The event carries the course's name and status, not its route.
+        final found = await api
+            .fetchParkCourseById(course.id)
+            .timeout(kBackendLoadTimeout);
+        if (found == null) return null;
+        return GroupRunCourse(
+          listing: found.course,
+          eventTitle: event.row.title,
+          startsAt: event.nextInstanceStart,
+        );
+      }
+      return null;
+    };
+  }
+
+  bool _nearbyCourseLoading = false;
+
+  /// The chip's "Run it": reads the course's route as the course page's Run
+  /// this course does and follows it. Start never waits on the read: a run
+  /// started while it loads follows the course when it lands, in the
+  /// countdown or the recording ([_setFollowedRoute] takes all three), so a
+  /// course the runner chose is not dropped in silence. A failure says so,
+  /// with Retry.
+  Future<void> _runNearbyCourse(cm.ParkCourseListing course) async {
+    final api = widget.apiClient;
+    final routeId = course.course.routeId;
+    if (api == null || routeId == null || _nearbyCourseLoading) return;
+    _nearbyCourseLoading = true;
+    try {
+      final viewable = await loadParkCourseRoute(api, routeId);
+      final route = viewable?.route;
+      if (viewable == null || route == null || viewable.waypoints.length < 2) {
+        throw StateError('course route $routeId has no line to follow');
+      }
+      if (!mounted) return;
+      final running = _state == _ScreenState.idle ||
+          _state == _ScreenState.countdown ||
+          _state == _ScreenState.recording ||
+          _state == _ScreenState.paused;
+      // Another route or a race chosen meanwhile is the runner's later word.
+      if (!running || _selectedRoute != null || _raceCourse != null) return;
+      unawaited(WatchParkCourses().courseNavigated(course));
+      _setFollowedRoute(publicRouteStartTarget(route, viewable.waypoints));
+    } catch (e) {
+      debugPrint('nearby course load failed: $e');
+      if (!mounted) return;
+      if (_state == _ScreenState.idle) {
+        showTopBanner(
+          context,
+          _l10n.parksRunThisCourseFailed,
+          actionLabel: _l10n.errorStateRetry,
+          onAction: () => _runNearbyCourse(course),
+        );
+      } else {
+        _showRunNotice(_l10n.parksRunThisCourseFailed);
+      }
+    } finally {
+      _nearbyCourseLoading = false;
+    }
+  }
+
+  /// The stored walk to the followed course's start line, for the map.
   List<({double lat, double lng})>? get _courseWalkIn => _raceCourse != null
       ? null
       : _followedCourseFor(_selectedRoute?.id)?.walkIn;
@@ -1683,6 +1831,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         course.offer(_resumedLine);
       }
       _liveCourse = course;
+      _liveCourseName = course == null ? null : followed.name;
       if (course?.phase == LiveCoursePhase.waiting) _onCourseArmed();
       if (course != null) unawaited(_loadLineSpread(followed.courseId, course));
     } catch (e) {
@@ -1709,10 +1858,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Looks for park courses starting near the runner, once at the first fix
-  /// and, when that finds none or fails, once more [kLiveCourseSecondLookM]
-  /// in. Every failure is silent: the run records as before and the server
-  /// still times it after upload.
+  /// Looks for park courses starting near a run that chose none, once at
+  /// the first fix and, when that finds none or fails, once more
+  /// [kLiveCourseSecondLookM] in, and hands them to [_courseDetector]. Every
+  /// failure is silent: the run records as before and the server still
+  /// times it after upload.
   Future<void> _lookForNearbyCourse(double lat, double lng) async {
     final load = _liveCourseLoad;
     _courseLookInFlight = true;
@@ -1720,36 +1870,23 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     try {
       final List<LiveCourseCandidate> candidates;
       final lookup = widget.liveCourseNearbyLookup;
+      // Bounded as the idle page's read is, so a request that never answers
+      // still frees the second look.
       if (lookup != null) {
-        candidates = await lookup(lat, lng);
+        candidates = await lookup(lat, lng).timeout(kBackendLoadTimeout);
       } else {
         final api = widget.apiClient;
         if (api == null) return;
-        final box = courseSearchBox(lat, lng);
-        final listings = await api.fetchParkCoursesStartingIn(
-          minLat: box.minLat,
-          minLng: box.minLng,
-          maxLat: box.maxLat,
-          maxLng: box.maxLng,
-        );
+        final listings = await readNearbyCourses(api, lat, lng)
+            .timeout(kBackendLoadTimeout);
         candidates = nearbyCourseCandidates(listings, lat, lng);
       }
       if (!mounted || load != _liveCourseLoad || _liveCourse != null) return;
       final detector =
           LiveCourseDetector(candidates, activityType: _activityType.name);
       if (detector.isEmpty) return;
-      // A course started before a crash-recovered resume is taken up
-      // silently: its cues were said by the earlier process.
-      final adopted =
-          _resumedLine.isEmpty ? null : detector.offer(_resumedLine);
-      if (adopted != null) {
-        _liveCourse = adopted.tracker;
-        _liveCourseName = adopted.candidate.name;
-        unawaited(
-            _loadLineSpread(adopted.candidate.courseId, adopted.tracker));
-      } else {
-        _courseDetector = detector;
-      }
+      if (_resumedLine.isNotEmpty) detector.offer(_resumedLine);
+      _courseDetector = detector;
     } catch (e) {
       debugPrint('nearby course lookup failed: $e');
     } finally {
@@ -1757,24 +1894,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Feeds the line to the course being timed, or to the nearby courses
-  /// until the runner starts one. L4: called inside its own try/catch.
+  /// Feeds the line to the chosen course, whose events reach the screen, or
+  /// to the nearby courses of a run that chose none, which have none. L4:
+  /// called inside its own try/catch.
   void _offerLiveCourse(List<cm.Waypoint> track, double distanceMetres) {
-    var course = _liveCourse;
+    final course = _liveCourse;
     if (course == null) {
       final detector = _courseDetector;
       if (detector != null) {
-        final adoption = detector.offer(track);
-        if (adoption != null) {
-          _courseDetector = null;
-          _liveCourse = adoption.tracker;
-          _liveCourseName = adoption.candidate.name;
-          unawaited(
-              _loadLineSpread(adoption.candidate.courseId, adoption.tracker));
-          for (final event in adoption.events) {
-            _onLiveCourseEvent(event);
-          }
-        }
+        detector.offer(track);
         return;
       }
       final pos = track.isEmpty ? null : track.last;
@@ -1969,7 +2097,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// A followed course's timing started, or the board would now time it.
+  /// The chosen course's timing started, or the board would now time it.
   /// Each effect is its own L4 step: none can touch the recording, and none
   /// stops the others.
   void _onLiveCourseEvent(LiveCourseEvent event) {
@@ -2118,10 +2246,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         : null;
     return switch (course?.progress) {
       CourseToStart(:final metres) =>
-        (label: _l10n.runCourseToStart(short(metres)), hint: hint),
-      CourseInStartBox() => (label: _l10n.runCourseInStartBox, hint: hint),
-      CourseToFinish(:final metres) =>
-        (label: _l10n.runRouteRemaining(short(metres)), hint: hint),
+        (label: _l10n.runCourseToStart(short(metres)), hint: hint, name: null),
+      CourseInStartBox() =>
+        (label: _l10n.runCourseInStartBox, hint: hint, name: null),
+      CourseToFinish(:final metres) => (
+          label: _l10n.runRouteRemaining(short(metres)),
+          hint: hint,
+          name: _liveCourseName,
+        ),
       null => routeChipText(_l10n, progress, _unit),
     };
   }
@@ -2158,6 +2290,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _liveCourseName = null;
     _liveCourseSettled = false;
     _courseDetector = null;
+    _coveredCourses = const [];
     _courseLooks = 0;
     _courseLookInFlight = false;
     _restoreFullFixRate();
@@ -2423,6 +2556,33 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   void _onShownChange() {
     if (widget.shown?.value == true) _onTrainingChange();
+    if (widget.shown?.value == false) _disarmIndoor();
+  }
+
+  /// An armed indoor run with no belt uses no GPS, so its Start asks nothing
+  /// about location. With a belt paired the recorder keeps GPS as the belt's
+  /// fallback, and Start makes the checks any belt run gets.
+  bool get _indoorSkipsGps => _indoorArmed && !_treadmillPaired;
+
+  /// Nothing but a plain run carries the indoor choice.
+  bool get _plainRun =>
+      _selectedRoute == null &&
+      _workoutRunner == null &&
+      widget.raceController?.active == null;
+
+  /// The indoor choice applies only to a Start pressed while its line is on
+  /// screen: it is dropped when the page or the app leaves the screen and
+  /// when the next run is given a route, course or workout. Once a Start has
+  /// been pressed the choice is that run's.
+  void _disarmIndoor() {
+    if (!_indoorArmed || _state != _ScreenState.idle || _startRequested) {
+      return;
+    }
+    if (mounted) {
+      setState(() => _indoorArmed = false);
+    } else {
+      _indoorArmed = false;
+    }
   }
 
   @override
@@ -2449,61 +2609,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  /// Ask for location + notification permissions; [_confirmStartWithoutGps]
-  /// judges the location result. Denying notifications only disables the
-  /// live lock-screen stats via [RunNotificationBridge].
-  Future<void> _maybeRequestPermission() async {
-    await Permission.location.request();
-    // POST_NOTIFICATIONS on Android 13+ — without this,
-    // NotificationManager.notify silently no-ops and the lock-screen stats
-    // never appear. Idempotent; skipped by the OS on older versions.
-    final notif = await Permission.notification.request();
-    // ACTIVITY_RECOGNITION is a runtime grant on Android 10+, and the step
-    // counter delivers nothing without it: steps, cadence and the indoor
-    // pedometer distance (L1a) were silently absent because nothing asked.
-    // The idle page says what is lost while it is off.
-    if (Platform.isAndroid) {
-      try {
-        await Permission.activityRecognition.request();
-      } catch (e) {
-        debugPrint('activity recognition request failed: $e');
-      }
-    }
-    // A denied notification permission used to be swallowed: the run still
-    // recorded but the live lock-screen notification never showed, with no
-    // explanation. Surface a one-time hint so the runner knows why (and that
-    // recording is unaffected). Android-only — iOS routes notifications
-    // differently and the live-notification bridge is a no-op there.
-    if (Platform.isAndroid &&
-        !notif.isGranted &&
-        !widget.preferences.notifDeniedHintShown) {
-      try {
-        await widget.preferences.setNotifDeniedHintShown();
-      } catch (e) {
-        debugPrint('setNotifDeniedHintShown failed: $e');
-      }
-      if (mounted) {
-        _showTopBanner(
-          _l10n.runNotificationsOffHint,
-          duration: const Duration(seconds: 6),
-          actionLabel: _l10n.runSettings,
-          onAction: () => openAppSettings(),
-        );
-      }
-    }
-  }
-
   /// A failed check does not block: the recorder's own error path still
   /// reports it.
   Future<_GpsStartBlock?> _gpsStartBlock() async {
-    if (_treadmillMode) return null;
+    if (_treadmillMode || _indoorSkipsGps) return null;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         return _GpsStartBlock.servicesOff;
       }
       final p = await Geolocator.checkPermission();
-      if (p == LocationPermission.denied ||
-          p == LocationPermission.deniedForever) {
+      if (p == LocationPermission.denied) {
+        return _GpsStartBlock.permissionNeeded;
+      }
+      if (p == LocationPermission.deniedForever) {
         return _GpsStartBlock.permissionDenied;
       }
     } catch (e) {
@@ -2512,11 +2630,50 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return null;
   }
 
-  /// Only an explicit "Record time only" starts a run that can get no fix.
+  /// Whether Android would explain a location request, which it does only
+  /// between a first refusal and a second. Null when that cannot be read.
+  Future<bool?> _locationRationale() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await Permission.location.shouldShowRequestRationale;
+    } catch (e) {
+      debugPrint('Location rationale check failed: $e');
+      return null;
+    }
+  }
+
+  /// The one question a Start may ask. Location not yet answered gets the
+  /// system prompt, once per app session (the shell keeps this page alive);
+  /// any answer but a grant holds the start, and the next Start reaches the
+  /// dialog. Location off or blocked gets this dialog, and only its "Record
+  /// time only" starts a run that can get no fix. Everything else that costs
+  /// a run something is said on the idle page's warning line, never here.
   Future<bool> _confirmStartWithoutGps() async {
-    _timeOnlyChosen = false;
+    // An indoor run was chosen before Start: no fix is expected or asked for.
+    _timeOnlyChosen = _indoorSkipsGps;
     final block = await _gpsStartBlock();
     if (block == null) return true;
+    if (block == _GpsStartBlock.permissionNeeded && !_locationAsked) {
+      _locationAsked = true;
+      try {
+        final explainedBefore = await _locationRationale();
+        final answer = await Geolocator.requestPermission();
+        if (answer == LocationPermission.whileInUse ||
+            answer == LocationPermission.always) {
+          return true;
+        }
+        // The answer cannot say whether a prompt was shown: a second refusal
+        // and a request Android no longer prompts for both come back
+        // "denied forever". Android's rationale flag is false on both sides
+        // of the request only when no refusal moved it, and only that press,
+        // which asked nothing, goes on to the dialog.
+        final prompted =
+            explainedBefore != false || await _locationRationale() != false;
+        if (prompted) return false;
+      } catch (e) {
+        debugPrint('Location request at Start failed: $e');
+      }
+    }
     if (!mounted) return false;
     // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
     final choice = await showDialog<_NoGpsStartChoice>(
@@ -2549,6 +2706,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     switch (choice) {
       case _NoGpsStartChoice.timeOnly:
         _timeOnlyChosen = true;
+        await requestActivityForStepDistance(widget.preRunProbe);
         return true;
       case _NoGpsStartChoice.openSettings:
         try {
@@ -2597,140 +2755,40 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return discard != true;
   }
 
-  /// Android 11+ only grants "while in use" from the initial dialog;
-  /// background recording needs "Allow all the time", which the OS
-  /// routes through app settings. If foreground location is granted but
-  /// background isn't, surface a one-tap deep-link to settings before the
-  /// run starts (persona #57). Non-blocking — the run proceeds either
-  /// way; recording still works while the app is on screen. Shows once:
-  /// a dismissal persists (issue #266) and only re-arms if always-on is
-  /// later granted then revoked. Returns false when the runner left for the
-  /// location guide or for Settings, so the start is abandoned rather than
-  /// the countdown and recording running out behind them; they tap START
-  /// again on their return.
-  Future<bool> _maybeNudgeBackgroundLocation() async {
-    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    if (!isAndroid) return true;
-    final foreground = await Permission.location.isGranted;
-    final always = await Permission.locationAlways.isGranted;
-    if (shouldRearmBackgroundLocationNudge(
-      alwaysGranted: always,
-      alreadyDismissed: widget.preferences.backgroundLocationNudgeDismissed,
-    )) {
-      try {
-        await widget.preferences.setBackgroundLocationNudgeDismissed(false);
-      } catch (e) {
-        debugPrint('clearBackgroundLocationNudgeDismissed failed: $e');
-      }
-    }
-    if (!shouldNudgeBackgroundLocation(
-      isAndroid: isAndroid,
-      foregroundGranted: foreground,
-      alwaysGranted: always,
-      alreadyDismissed: widget.preferences.backgroundLocationNudgeDismissed,
-    )) {
-      return true;
-    }
-    // Mark dismissed up front so a crash / early-dismiss can't re-trigger
-    // it on the next run — either dialog action is an informed choice, and
-    // the re-arm above restores the nudge if the permission later regresses.
+  /// L4: an unreadable preference reminds the runner of everything.
+  Set<PreRunExtra> _dismissedPreRunLimits() {
     try {
-      await widget.preferences.setBackgroundLocationNudgeDismissed(true);
+      return {
+        for (final extra in PreRunExtra.values)
+          if (widget.preferences.preRunLimitDismissed(extra.name)) extra,
+      };
     } catch (e) {
-      debugPrint('setBackgroundLocationNudgeDismissed failed: $e');
-    }
-    if (!mounted) return false;
-    // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
-    final choice = await showDialog<_BackgroundLocationChoice>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.runBackgroundLocationNudgeTitle),
-        content: Text(_l10n.runBackgroundLocationNudgeBody),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(ctx, _BackgroundLocationChoice.readGuide),
-            child: Text(_l10n.infoTipReadGuide),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(ctx, _BackgroundLocationChoice.startAnyway),
-            child: Text(_l10n.runStartAnyway),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(ctx, _BackgroundLocationChoice.openSettings),
-            child: Text(_l10n.runOpenSettings),
-          ),
-        ],
-      ),
-    );
-    switch (choice) {
-      case _BackgroundLocationChoice.readGuide:
-        if (mounted) await openGuide(context, 'location-permission');
-        return false;
-      case _BackgroundLocationChoice.openSettings:
-        try {
-          await openAppSettings();
-        } catch (e) {
-          debugPrint('openAppSettings (background location) failed: $e');
-        }
-        return false;
-      case _BackgroundLocationChoice.startAnyway:
-      case null:
-        return true;
+      debugPrint('pre-run reminder preferences failed: $e');
+      return const {};
     }
   }
 
-  /// One-time OEM battery-optimisation disclosure. Aggressive OEM app-killers
-  /// (Samsung Stamina, Xiaomi, OnePlus) freeze the recording foreground
-  /// service mid-run unless the app is exempted from battery optimisation,
-  /// silently truncating the run. Shown once, on the first START, with no
-  /// run-length gate. Surface a single dismissible hint
-  /// deep-linking to the battery-optimisation settings (App Info as the
-  /// fallback). Android-only and never a gate on the run itself. Returns
-  /// false when the runner went to Settings, so the start is abandoned
-  /// rather than recording behind the settings screen.
-  Future<bool> _maybeShowBatteryOptHint() async {
-    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    if (!shouldShowBatteryOptHint(
-      isAndroid: isAndroid,
-      alreadyShown: widget.preferences.batteryOptHintShown,
-    )) {
-      return true;
-    }
-    // Mark shown up front so a crash / early-dismiss can't re-trigger it on
-    // the next run — the hint is informational, once is enough.
-    try {
-      await widget.preferences.setBatteryOptHintShown();
-    } catch (e) {
-      debugPrint('setBatteryOptHintShown failed: $e');
-    }
-    if (!mounted) return false;
-    // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
-    final openSettings = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.runBatteryOptHintTitle),
-        content: Text(_l10n.runBatteryOptHintBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(_l10n.runNotNow),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_l10n.runOpenSettings),
-          ),
-        ],
+  Future<void> _setPreRunLimitDismissed(
+      PreRunExtra extra, bool dismissed) async {
+    await widget.preferences.setPreRunLimitDismissed(extra.name, dismissed);
+    if (mounted) setState(() {});
+  }
+
+  /// Where a runner with no route finds one. An extra over Start: a failure to
+  /// open leaves the page as it was.
+  void _openExploreRoutes() {
+    if (!mounted) return;
+    unawaited(openFitnessSurface(
+      context,
+      FitnessTab.routes,
+      routesShow: RoutesShow.routes,
+      fallbackName: ScreenName.explore,
+      fallback: () => ExploreScreen(
+        apiClient: widget.apiClient,
+        preferences: widget.preferences,
+        runStore: widget.runStore,
       ),
-    );
-    if (openSettings != true) return true;
-    await openBatteryOptimisationExemption(
-      isAndroid: isAndroid,
-      openAppSettingsFallback: openAppSettings,
-    );
-    return false;
+    ).catchError((Object e) => debugPrint('open Explore routes failed: $e')));
   }
 
   Future<void> _selectRoute() async {
@@ -2738,7 +2796,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // Signed in, the picker can still offer bookmarks and routes added on the
     // web since the last sync.
     if (routes.isEmpty && widget.apiClient?.userId == null) {
-      showTopBanner(context, _l10n.runNoRoutesSaved);
+      showTopBanner(
+        context,
+        _l10n.routePickerEmptyNoRoutes,
+        actionLabel: _l10n.exploreMapViewRoutes,
+        onAction: _openExploreRoutes,
+        duration: kTopBannerMaxDuration,
+      );
       return;
     }
     final unit = widget.preferences.unit;
@@ -2747,7 +2811,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         unit: unit,
         selected: _selectedRoute,
         store: widget.routeStore,
-        api: widget.apiClient);
+        api: widget.apiClient,
+        turnCues: widget.preferences.audioCues
+            ? widget.preferences.turnByTurnCues
+            : null,
+        onTurnCues: (on) =>
+            unawaited(widget.preferences.setTurnByTurnCues(on)));
     if (picked == null || !mounted) return;
     _setFollowedRoute(switch (picked) {
       RoutePicked(:final route) => route,
@@ -2765,6 +2834,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // "No route" on a resumed run whose line was lost still drops its link.
     final dropsLostLink = _selectedRoute == null && _resumedRouteId != null;
     if (!changed && _state == _ScreenState.recording && !dropsLostLink) return;
+    if (route != null) _disarmIndoor();
     setState(() => _selectedRoute = route);
     _resumedRouteId = null;
     _rebuildRouteVoice();
@@ -2862,6 +2932,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       return RunTopChip(
         label: chip.label,
         hint: chip.hint,
+        name: chip.name,
         onTap: _selectedRoute == null ? null : _openRouteOptions,
       );
     }
@@ -2901,23 +2972,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         return;
       }
     }
-    await _maybeRequestPermission();
-    if (!mounted) {
-      _startRequested = false;
-      return;
-    }
+    // A Start from another page, or one with a route, workout or race on
+    // it, was not pressed over the indoor line.
+    if (widget.shown?.value == false || !_plainRun) _indoorArmed = false;
     final proceedWithoutGps = await _confirmStartWithoutGps();
     if (!mounted || !proceedWithoutGps) {
-      _startRequested = false;
-      return;
-    }
-    final proceed = await _maybeNudgeBackgroundLocation();
-    if (!mounted || !proceed) {
-      _startRequested = false;
-      return;
-    }
-    final proceedAfterBatteryHint = await _maybeShowBatteryOptHint();
-    if (!mounted || !proceedAfterBatteryHint) {
       _startRequested = false;
       return;
     }
@@ -3023,6 +3082,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       minMovementMetres: adv ? 1 : _activityType.minMovementMetres,
       maxSpeedMps: _activityType.maxSpeedMps,
       initialStrideM: _persistedStrideM(),
+      // A paired belt keeps today's treadmill mode, GPS fallback included.
+      indoor: _indoorArmed && !_treadmillPaired,
     )
         .catchError((Object e) {
       _prepareError = e;
@@ -3629,6 +3690,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _ghostAnchor.reset();
 
     _recorder!.begin();
+    // The belt is this indoor run's distance from its first second; the
+    // toggle guards itself (L4) and stays on screen to turn it off.
+    if (_indoorArmed && _treadmillPaired) unawaited(_toggleTreadmillMode(true));
 
     // Stable run id + wall-clock start time for incremental persistence.
     // If the user pre-minted the id (e.g. by tapping "Share live link"
@@ -4081,6 +4145,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       WakelockPlus.enable();
     }
 
+    final indoorChosen =
+        partial.metadata?[cm.MetadataKeys.indoorSource] == 'chosen';
+    _indoorArmed = indoorChosen;
+    _timeOnlyChosen = indoorChosen;
     final adv = widget.preferences.advancedGps;
     try {
       await _recorder!.resumeSession(
@@ -4096,6 +4164,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         initialStrideM: _persistedStrideM(),
         trackComplete:
             partial.metadata?[cm.MetadataKeys.trackComplete] == true,
+        // With a belt too: until its first sample lands, and if it never
+        // reconnects, a fix must not add to the distance it restored.
+        indoor: indoorChosen,
       );
     } catch (e) {
       _notifyGpsUnavailable(e);
@@ -4121,6 +4192,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     unawaited(_loadLiveCourse());
 
     setState(() => _setScreenState(_ScreenState.recording));
+    if (indoorChosen) unawaited(_resumeIndoorBelt());
     _announceA11yState(_l10n.runA11yStarted);
     if (routeLost) {
       _announceA11yState(_l10n.runResumedRouteLost);
@@ -4131,6 +4203,22 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           duration: const Duration(seconds: 3));
     }
     _startRequested = false;
+  }
+
+  /// A chosen indoor run that had a belt gets treadmill mode back. Reads the
+  /// pairing itself: at a cold start the page's own read may not have landed.
+  /// L4: the toggle guards itself, and the run is indoor without it.
+  Future<void> _resumeIndoorBelt() async {
+    try {
+      if (!_treadmillPaired && await widget.treadmill.pairedName() == null) {
+        return;
+      }
+    } catch (e) {
+      debugPrint('treadmill pairing read on resume failed: $e');
+      return;
+    }
+    if (!mounted || _state != _ScreenState.recording) return;
+    await _toggleTreadmillMode(true);
   }
 
   /// Finalize a resumed partial into a completed run without continuing to
@@ -5027,9 +5115,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final metadata = <String, dynamic>{
       cm.MetadataKeys.activityType: _activityType.name,
       cm.MetadataKeys.inProgressSavedAt: DateTime.now().toIso8601String(),
-      if (indoorEstimate) cm.MetadataKeys.indoor: true,
+      if (indoorEstimate || _indoorArmed) cm.MetadataKeys.indoor: true,
       if (indoorEstimate) cm.MetadataKeys.indoorEstimated: true,
       if (indoorEstimate) cm.MetadataKeys.distanceSource: 'pedometer',
+      // So a resume of this checkpoint is still the indoor run that was
+      // chosen, and a fix after it cannot replace the step distance.
+      if (_indoorArmed) cm.MetadataKeys.indoorSource: 'chosen',
       // No estimator tag: this distance is the live forward filter's, not
       // the smoother's RunRecorder.stop() saves, so a crash-finalized run
       // stays on offer for the server recompute, which smooths the track.
@@ -5202,8 +5293,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// approximate only), so the map and GPS distance will be missing or far
   /// off while the clock still records. The in-app remedy has already been
   /// offered by the time this shows — the recorder asked iOS for temporary
-  /// full accuracy, and [_maybeRequestPermission]'s FINE + COARSE request is
-  /// Android 12+'s upgrade-to-precise prompt — so Settings is what is left.
+  /// full accuracy, and the idle page's precise-location row raises Android
+  /// 12+'s upgrade-to-precise prompt — so Settings is what is left.
   void _notifyPreciseLocationOff() {
     if (!mounted) return;
     _showTopBanner(
@@ -5347,6 +5438,30 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('course stopped-short check failed: $e');
     }
+    try {
+      _coveredCourses = const [];
+      final detector = _courseDetector;
+      detector?.settle(raw.track);
+      // The server counts a run that followed a course's route as having
+      // chosen it, whether or not the phone could read the course.
+      final followedRouteId =
+          _selectedRoute?.id ?? _resumedRouteId ?? raw.routeId;
+      _coveredCourses = _liveCourse != null || detector == null
+          ? const []
+          : [
+              for (final t in detector.times)
+                if (followedRouteId == null ||
+                    t.candidate.routeId != followedRouteId)
+                  (
+                    name: t.candidate.name,
+                    timeSeconds: t.timeSeconds,
+                    segmentId: t.candidate.segmentId,
+                    routeId: t.candidate.routeId,
+                  ),
+            ];
+    } catch (e) {
+      debugPrint('silent course settle failed: $e');
+    }
     _snapshotSub?.cancel();
     _stepSub?.cancel();
     _baroSub?.cancel();
@@ -5440,9 +5555,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         raw.distanceMetres == 0 &&
         _displayDistanceMetres == 0;
     var timeOnly = _timeOnlyChosen && !_everHadGpsFix;
+    // An armed belt run whose belt never fed is not a belt run.
+    final beltRun = _treadmillMode &&
+        (!_indoorArmed ||
+            raw.metadata?[cm.MetadataKeys.indoorSource] == 'treadmill');
     if (noDistance &&
         !_timeOnlyChosen &&
-        !_treadmillMode &&
+        !beltRun &&
         widget.raceController?.isHosting != true) {
       if (!await _keepRunWithoutDistance()) {
         if (_liveBroadcaster?.isActive ?? false) await _stopLiveShare();
@@ -5454,6 +5573,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // No GPS ever measured this run, so it stays out of the VDOT ceiling the
     // same way the pedometer and belt sources do.
     if (timeOnly) metadata[cm.MetadataKeys.indoor] = true;
+    if (_indoorArmed) {
+      metadata[cm.MetadataKeys.indoor] = true;
+      metadata.putIfAbsent(cm.MetadataKeys.indoorSource, () => 'chosen');
+    }
 
     // The line finish the runner undid, so a re-time from this track does
     // not find it again (decisions § 2450).
@@ -5622,7 +5745,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           await widget.runStore.save(linked);
           run = linked;
           if (mounted && _finishedRun?.id == linked.id) {
-            setState(() => _finishedRun = linked);
+            setState(() {
+              _finishedRun = linked;
+              _coveredCourses = [
+                for (final c in _coveredCourses)
+                  if (c.routeId != match.id) c,
+              ];
+            });
           }
         }
       } catch (e) {
@@ -5647,14 +5776,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // summary forever. The run is already saved locally above
         // (line `runStore.save(run)`) and WorkManager will retry the
         // cloud sync on the next periodic schedule.
-        await api
-            .saveRun(
-              run,
-              isPublic: widget.preferences.newRunsArePublic ? true : null,
-              followersOnly: widget.preferences.newRunsAreFollowersOnly,
-            )
-            .timeout(kBackendLoadTimeout);
-        await widget.runStore.markSynced(run.id);
+        await _pushFinishedRun(api, run);
         if (mounted) setState(() => _synced = true);
       } catch (e) {
         debugPrint('Auto-sync failed: $e');
@@ -5886,6 +6008,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _permissionLost = false;
     _everHadGpsFix = false;
     _timeOnlyChosen = false;
+    _indoorArmed = false;
     _elevationGain.reset();
     _elevationProcessedCount = 0;
     _raceFixOfferedAt = null;
@@ -6424,6 +6547,229 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     );
   }
 
+  Widget _buildIdleSetupRow(AppLocalizations l10n) {
+    final route = _selectedRoute;
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+            child: IdleSetupChip(
+              key: const ValueKey('run-idle-activity'),
+              icon: _activityType.icon,
+              label: activityTypeLabel(l10n, _activityType),
+              trailing: Icons.arrow_drop_down,
+              isSet: false,
+              onPressed: _pickActivity,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: IdleSetupChip(
+              key: const ValueKey('run-idle-route'),
+              icon: Icons.route,
+              label: route?.name ?? l10n.routePickerNoRoute,
+              labelKey: route == null
+                  ? null
+                  : const ValueKey('run-followed-route-name'),
+              expand: true,
+              isSet: route != null,
+              onPressed: _selectRoute,
+              onClear: route == null ? null : () => _setFollowedRoute(null),
+              clearKey: const Key('runClearRoute'),
+              clearTooltip: l10n.runClearRouteTooltip,
+            ),
+          ),
+          const SizedBox(width: 4),
+          // Armed is the runner's intent, not only a live broadcaster: a
+          // failed pre-GO begin is retried on GO, so the link is still theirs
+          // to stop.
+          ValueListenableBuilder<bool>(
+            valueListenable: _liveShareActive,
+            builder: (context, active, _) {
+              final set = _idleOptionsSet(l10n, active || _liveShareRequested);
+              final button = IconButton(
+                key: const ValueKey('run-idle-options'),
+                icon: Badge(
+                  isLabelVisible: set.isNotEmpty,
+                  smallSize: 8,
+                  child: const Icon(Icons.tune),
+                ),
+                tooltip: l10n.runIdleOptions,
+                onPressed: _openIdleOptions,
+              );
+              if (set.isEmpty) return button;
+              return Semantics(
+                container: true,
+                button: true,
+                label: l10n.runIdleOptionsSet(formatList(l10n, set)),
+                onTap: _openIdleOptions,
+                excludeSemantics: true,
+                child: button,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// What the Options sheet holds that is set, by name, for the icon's dot and
+  /// its screen-reader label.
+  List<String> _idleOptionsSet(AppLocalizations l10n, bool liveArmed) => [
+        if (_workoutRunner != null && _activeWorkoutRow != null)
+          workoutKindLabel(l10n, workoutKindFromDb(_activeWorkoutRow!.kind)),
+        if (_guidedRun case final guided?) guided.title,
+        if (_strategyPreset case final preset?
+            when _activityType == ActivityType.run)
+          _strategyLabel(l10n, preset),
+        if (liveArmed) l10n.runLiveShareArmed,
+      ];
+
+  Future<void> _pickActivity() async {
+    final picked = await pickActivity(context, selected: _activityType);
+    if (picked == null || !mounted || _state != _ScreenState.idle) return;
+    setState(() => _activityType = picked);
+  }
+
+  /// Today's plan workout, while it is still to do and not the one loaded.
+  PlanWorkoutRow? get _idleTodaysWorkout {
+    final today = _planOverview?.todayWorkout;
+    if (today == null || today.kind == 'rest') return null;
+    if (today.completedRunId != null) return null;
+    if (_workoutRunner != null && _activeWorkoutRow?.id == today.id) {
+      return null;
+    }
+    return today;
+  }
+
+  Future<void> _openIdleOptions() async {
+    final l10n = _l10n;
+    final liveArmed = _liveShareActive.value || _liveShareRequested;
+    final today = _idleTodaysWorkout;
+    final guided = _guidedRun;
+    final preset = _strategyPreset;
+    final picked = await showModalBottomSheet<_IdleOption>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        Widget row(
+          _IdleOption option, {
+          required IconData icon,
+          required String label,
+          required String description,
+          Widget? trailing,
+        }) =>
+            InkWell(
+              key: ValueKey('run-idle-option-${option.name}'),
+              onTap: () => Navigator.of(ctx).pop(option),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: AppMenuRow(
+                          icon: Icon(icon),
+                          label: label,
+                          description: description,
+                        ),
+                      ),
+                      trailing ?? const SizedBox(width: 12),
+                    ],
+                  ),
+                ),
+              ),
+            );
+        Widget clear(_IdleOption option, String tooltip) => IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: tooltip,
+              onPressed: () => Navigator.of(ctx).pop(option),
+            );
+        return SheetScaffold(
+          padding: EdgeInsets.zero,
+          title: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(l10n.runIdleOptions),
+          ),
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (today != null)
+                row(
+                  _IdleOption.workout,
+                  icon: Icons.calendar_month,
+                  label: l10n.runIdleTodaysWorkout,
+                  description:
+                      workoutKindLabel(l10n, workoutKindFromDb(today.kind)),
+                  trailing: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: Text(
+                      l10n.planImportLoad,
+                      style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(ctx).colorScheme.primary),
+                    ),
+                  ),
+                ),
+              row(
+                _IdleOption.guided,
+                icon: Icons.headset_mic_outlined,
+                label: l10n.runGuidedRun,
+                description: guided?.title ?? l10n.runIdleGuidedRunHint,
+                trailing: guided == null
+                    ? null
+                    : clear(_IdleOption.clearGuided,
+                        l10n.runClearGuidedRunTooltip),
+              ),
+              if (_activityType == ActivityType.run)
+                row(
+                  _IdleOption.strategy,
+                  icon: Icons.flag_outlined,
+                  label: l10n.runRaceStrategy,
+                  description: preset == null
+                      ? l10n.runIdleRaceStrategyHint
+                      : _strategyLabel(l10n, preset),
+                  trailing: preset == null
+                      ? null
+                      : clear(_IdleOption.clearStrategy,
+                          l10n.runClearRaceStrategyTooltip),
+                ),
+              row(
+                _IdleOption.live,
+                icon: Icons.podcasts,
+                label: liveArmed
+                    ? l10n.runLiveShareArmed
+                    : l10n.runShareLiveLink,
+                description: l10n.runIdleLiveLinkHint,
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted || _state != _ScreenState.idle) return;
+    switch (picked) {
+      case _IdleOption.workout:
+        if (today != null) await _startStructuredWorkout(today);
+      case _IdleOption.guided:
+        await _pickGuidedRun();
+      case _IdleOption.clearGuided:
+        _armGuidedRun(null);
+      case _IdleOption.strategy:
+        await _editRaceStrategy();
+      case _IdleOption.clearStrategy:
+        // The same as None in the sheet: the typed distance and goal stay for
+        // the next preset.
+        setState(() => _strategyPreset = null);
+      case _IdleOption.live:
+        await (liveArmed ? _onLiveShareIndicatorTap() : _shareLiveLink());
+    }
+  }
+
   Widget _buildIdle(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
@@ -6459,119 +6805,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 4),
-                          Center(
-                            child: ActivityChips(
-                              selected: _activityType,
-                              onChanged: (t) {
-                                if (_state != _ScreenState.idle) return;
-                                setState(() => _activityType = t);
-                              },
-                            ),
-                          ),
+                          _buildIdleSetupRow(l10n),
                           const SizedBox(height: 12),
-                          Center(
-                            child: Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              alignment: WrapAlignment.center,
-                              children: [
-                                IdleSetupChip(
-                                  icon: Icons.route,
-                                  label: _selectedRoute == null
-                                      ? l10n.runChooseRoute
-                                      : l10n.runChangeRoute,
-                                  isSet: _selectedRoute != null,
-                                  onPressed: _selectRoute,
-                                ),
-                                // Armed is the runner's intent, not only a live
-                                // broadcaster: a failed pre-GO begin is retried on
-                                // GO, so the link is still theirs to stop.
-                                ValueListenableBuilder<bool>(
-                                  valueListenable: _liveShareActive,
-                                  builder: (context, active, _) {
-                                    final armed = active || _liveShareRequested;
-                                    return IdleSetupChip(
-                                      icon: Icons.podcasts,
-                                      label: armed
-                                          ? l10n.runLiveShareArmed
-                                          : l10n.runShareLiveLink,
-                                      isSet: armed,
-                                      onPressed: armed
-                                          ? _onLiveShareIndicatorTap
-                                          : _shareLiveLink,
-                                    );
-                                  },
-                                ),
-                                IdleSetupChip(
-                                  icon: Icons.headset_mic_outlined,
-                                  label: _guidedRun?.title ?? l10n.runGuidedRun,
-                                  isSet: _guidedRun != null,
-                                  onPressed: _pickGuidedRun,
-                                  onClear: _guidedRun == null
-                                      ? null
-                                      : () => _armGuidedRun(null),
-                                  clearTooltip: l10n.runClearGuidedRunTooltip,
-                                ),
-                                if (_activityType == ActivityType.run)
-                                  IdleSetupChip(
-                                    icon: Icons.flag_outlined,
-                                    label: _strategyPreset == null
-                                        ? l10n.runRaceStrategy
-                                        : _strategyLabel(l10n, _strategyPreset!),
-                                    isSet: _strategyPreset != null,
-                                    onPressed: _editRaceStrategy,
-                                    // The same as None in the sheet: the typed
-                                    // distance and goal stay for the next preset.
-                                    onClear: _strategyPreset == null
-                                        ? null
-                                        : () =>
-                                            setState(() => _strategyPreset = null),
-                                    clearTooltip: l10n.runClearRaceStrategyTooltip,
-                                  ),
-                                IdleSetupChip(
-                                  isSet: _planOverview != null,
-                                  onPressed: () async {
-                                    final overview = _planOverview;
-                                    if (overview != null) {
-                                      await Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          settings: ScreenName.planDetail.settings,
-                                          builder: (_) => PlanDetailScreen(
-                                            training: widget.training,
-                                            planId: overview.plan.id,
-                                          ),
-                                        ),
-                                      );
-                                    } else {
-                                      await openFitnessSurface(
-                                        context,
-                                        FitnessTab.plans,
-                                        fallbackName: ScreenName.plans,
-                                        fallback: () => PlansScreen(
-                                          training: widget.training,
-                                          apiClient: widget.apiClient,
-                                        ),
-                                      );
-                                    }
-                                    _refreshPlanOverview();
-                                  },
-                                  icon: Icons.calendar_month,
-                                  // A plan whose dates have run out is not the plan
-                                  // this run trains for; the chip asks to file it
-                                  // and still opens it, where Finish plan sits.
-                                  label: _planOverview == null
-                                      ? l10n.runTrainingPlans
-                                      : FinishPlanCard.shows(
-                                              status: _planOverview!.plan.status,
-                                              endDate: _planOverview!.plan.endDate,
-                                              now: DateTime.now())
-                                          ? l10n.planFinishAction
-                                          : _planOverview!.plan.name,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
                           // Only what this run will carry: the race it is armed
                           // for, the route it follows and the workout it loads.
                           // Today's workout, the next club event and the last run
@@ -6593,28 +6828,18 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                                 );
                               },
                             ),
-                          if (_selectedRoute != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: _RoutePreviewCard(
-                                route: _selectedRoute!,
-                                // A race draws its own lines and says its
-                                // own start: the course card is a park
-                                // course's.
-                                course: _raceCourse != null
-                                    ? null
-                                    : _followedCourseFor(_selectedRoute!.id),
-                                launchDirections:
-                                    widget.courseDirectionsLaunch,
-                                onTap: _selectRoute,
-                                onClear: () => _setFollowedRoute(null),
-                                turnCues: widget.preferences.audioCues
-                                    ? widget.preferences.turnByTurnCues
-                                    : null,
-                                onTurnCues: (on) => unawaited(
-                                    widget.preferences.setTurnByTurnCues(on)),
+                          // A race draws its own lines and says its own
+                          // start: the note is a park course's.
+                          if (_selectedRoute != null && _raceCourse == null)
+                            if (_followedCourseFor(_selectedRoute!.id)
+                                case final course?)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: CourseLoadedNote(
+                                  course: course,
+                                  launch: widget.courseDirectionsLaunch,
+                                ),
                               ),
-                            ),
                           if (_workoutRunner != null && _activeWorkoutRow != null)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
@@ -6643,6 +6868,18 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       courseBoxes: _courseBoxes,
                       courseWalkIn: _courseWalkIn,
                       glanceCourses: _glanceCourses,
+                      nearbyCourses: _preRunCourseRead,
+                      groupRunCourse: _preRunGroupRunRead,
+                      onRunCourse: _runNearbyCourse,
+                      dismissedLimits: _dismissedPreRunLimits(),
+                      onLimitDismissed: _setPreRunLimitDismissed,
+                      onFixAction: () => _idleFixActionAt = DateTime.now(),
+                      indoorArmed: _indoorArmed && _plainRun,
+                      indoorFromBelt: _treadmillPaired,
+                      indoorCountsSteps: _activityType.strideMetres > 0,
+                      onIndoorChanged: _plainRun
+                          ? (on) => setState(() => _indoorArmed = on)
+                          : null,
                       bottomPadding: 8 + startArea,
                     ),
                   ),
@@ -6838,6 +7075,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               activity: isCountdown ? null : _activityType,
               ghostPosition: _computeGhostPosition(),
               approximateLocation: !isCountdown && _preciseLocationOff,
+              indoor: _recorder?.indoor ?? false,
               courseStartGate: _raceCourse?.startGate,
               courseFinishGate: _raceCourse?.finishGate,
               courseBoxes: _courseBoxes,
@@ -7338,6 +7576,36 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _pushFinishedRun(ApiClient api, cm.Run run) async {
+    await api
+        .saveRun(
+          run,
+          isPublic: widget.preferences.newRunsArePublic ? true : null,
+          followersOnly: widget.preferences.newRunsAreFollowersOnly,
+        )
+        .timeout(kBackendLoadTimeout);
+    await widget.runStore.markSynced(run.id);
+  }
+
+  /// Add to board on a summary whose upload failed: one more upload of the
+  /// run the summary shows. Throws when it fails again.
+  Future<void> _retrySummarySync() async {
+    final api = widget.apiClient;
+    final run = _finishedRun;
+    if (api == null ||
+        api.userId == null ||
+        run == null ||
+        !widget.runStore.runs.any((r) => r.id == run.id)) {
+      throw StateError('no saved run to upload');
+    }
+    await _pushFinishedRun(api, run);
+    if (!mounted || _finishedRun?.id != run.id) return;
+    setState(() {
+      _synced = true;
+      _syncError = null;
+    });
+  }
+
   Widget _buildFinished(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // The line, exactly what the live map drew; off-track fixes are stored
@@ -7386,6 +7654,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                     ? l10n.runCourseFinished(
                         formatEffortTime(_courseSettledSeconds!))
                     : null,
+            courseClaims: finished == null || _coveredCourses.isEmpty
+                ? null
+                : FinishedCourseClaims(
+                    key: ValueKey('course-claims-${finished.id}'),
+                    api: widget.apiClient,
+                    runId: finished.id,
+                    covered: _coveredCourses,
+                    synced: _synced,
+                    syncFailed: _syncError != null,
+                    retrySync: _retrySummarySync,
+                  ),
             onGiveHealthConsent: _heartRateNotSaved
                 ? () => openHealthConsent(context,
                     api: widget.apiClient,
@@ -7420,7 +7699,12 @@ class FinishedSummary extends StatelessWidget {
     this.milestone,
     this.onGiveHealthConsent,
     this.courseNote,
+    this.courseClaims,
   });
+
+  /// The "You also ran <course>" lines of a plain run that covered a park
+  /// course (#1661). Null shows nothing.
+  final Widget? courseClaims;
 
   /// One line when the runner stopped a park course short (#1446): no
   /// course time, the run kept. Null shows nothing.
@@ -7472,6 +7756,7 @@ class FinishedSummary extends StatelessWidget {
                   const SizedBox(height: 12),
                   CourseStoppedShortNote(message: courseNote!),
                 ],
+                ?courseClaims,
                 // A sync that fails after the summary opened takes him away.
                 if (milestone != null && syncError == null) ...[
                   const SizedBox(height: 12),
@@ -8332,10 +8617,15 @@ class RunTopOverlay extends StatelessWidget {
 /// The chip at the top right while recording: how far to the route's end
 /// or the course's start or finish, and under it a quieter [hint].
 class RunTopChip extends StatelessWidget {
-  const RunTopChip({super.key, required this.label, this.hint, this.onTap});
+  const RunTopChip(
+      {super.key, required this.label, this.hint, this.name, this.onTap});
 
   final String label;
   final String? hint;
+
+  /// The course the figure belongs to, before it: one line that gives way
+  /// to an ellipsis, so the figure is never the part cut off.
+  final String? name;
 
   /// Opens the followed route's options; null draws the chip alone.
   final VoidCallback? onTap;
@@ -8344,6 +8634,12 @@ class RunTopChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hint = this.hint;
+    final name = this.name;
+    final figure = Text(
+      label,
+      key: const ValueKey('run-top-chip-label'),
+      style: const TextStyle(fontWeight: FontWeight.w600),
+    );
     final chip = Container(
       key: const ValueKey('run-top-chip'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -8372,11 +8668,22 @@ class RunTopChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  key: const ValueKey('run-top-chip-label'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                if (name == null)
+                  figure
+                else
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      Text(
+                        '$name \u00b7',
+                        key: const ValueKey('run-top-chip-name'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      figure,
+                    ],
+                  ),
                 if (hint != null)
                   Text(
                     hint,
@@ -9218,207 +9525,5 @@ PostLiveVisibilityAction postLiveVisibilityActionOnStop({
       : PostLiveVisibilityAction.revertToDefault;
 }
 
-class _RoutePreviewCard extends StatelessWidget {
-  final cm.Route route;
+enum _IdleOption { workout, guided, clearGuided, strategy, clearStrategy, live }
 
-  /// The route's park course, once read: the card then says it is loaded
-  /// and how to get to its start. Null shows the route alone, as before.
-  final FollowedCourse? course;
-  final Future<bool> Function(Uri uri)? launchDirections;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
-
-  /// Whether the route's turns will be spoken; null while spoken cues are off
-  /// altogether, when the switch would promise a voice that stays silent.
-  final bool? turnCues;
-  final ValueChanged<bool> onTurnCues;
-  const _RoutePreviewCard({
-    required this.route,
-    this.course,
-    this.launchDirections,
-    required this.onTap,
-    required this.onClear,
-    required this.turnCues,
-    required this.onTurnCues,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  onTapHint: l10n.runChangeRoute,
-                  child: InkWell(
-                    onTap: onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
-                      child: _content(theme, l10n),
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                key: const Key('runClearRoute'),
-                icon: const Icon(Icons.close),
-                tooltip: l10n.runClearRouteTooltip,
-                onPressed: onClear,
-              ),
-            ],
-          ),
-          if (course != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: CourseLoadedNote(
-                course: course!,
-                launch: launchDirections,
-              ),
-            ),
-          if (turnCues case final on?)
-            SwitchListTile(
-              key: const ValueKey('run-route-turn-cues'),
-              contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-              title: Text(l10n.prefTurnByTurnCues,
-                  style: theme.textTheme.bodyMedium),
-              value: on,
-              onChanged: onTurnCues,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _routeStat(ThemeData theme, IconData icon, String text) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: theme.colorScheme.outline),
-          const SizedBox(width: 4),
-          Flexible(child: Text(text, style: theme.textTheme.bodySmall)),
-        ],
-      );
-
-  Widget _content(ThemeData theme, AppLocalizations l10n) {
-    return Row(
-        children: [
-          SizedBox(
-            width: 72,
-            height: 56,
-            child: route.waypoints.length >= 2
-                ? CustomPaint(
-                    painter: _TrackSparkPainter(
-                      track: route.waypoints,
-                      color: theme.colorScheme.secondary,
-                    ),
-                  )
-                : Icon(Icons.route, color: theme.colorScheme.secondary),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n.runFollowing,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  route.name,
-                  key: const ValueKey('run-followed-route-name'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                // A Wrap, not a Row: the column is ~160 dp on a 360 dp phone,
-                // and at 2x text the distance alone overflowed a Row.
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    _routeStat(theme, Icons.straighten,
-                        formatDistanceForPref(route.distanceMetres)),
-                    if (route.elevationGainMetres > 0)
-                      _routeStat(theme, Icons.terrain,
-                          formatElevationForPref(route.elevationGainMetres)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-    );
-  }
-}
-
-/// Scales a waypoint list to fit a small rect and paints a rounded polyline.
-/// Cheap — used for the route-preview card on the Run tab idle view.
-///
-/// Projection is delegated to `projectTrack`, the same helper the routes-list
-/// thumbnails use, so the finish card and the routes list draw one shape for
-/// one run. Its own copy scaled latitude and longitude by the same factor,
-/// which stretched a square loop 1.61× too wide at 51.5 °N and exactly 2×
-/// at 60 °N — the distortion `decisions.md § 51` exists to prevent.
-class _TrackSparkPainter extends CustomPainter {
-  final List<cm.Waypoint> track;
-  final Color color;
-
-  _TrackSparkPainter({required this.track, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (track.length < 2 || size.width <= 0 || size.height <= 0) return;
-    final projected = projectTrack(track, size.width, size.height, pad: 4);
-    if (projected.length < 2) return;
-
-    final path = Path()..moveTo(projected.first.dx, projected.first.dy);
-    for (int i = 1; i < projected.length; i++) {
-      path.lineTo(projected[i].dx, projected[i].dy);
-    }
-
-    final bg = Paint()
-      ..color = color.withOpacity(0.08)
-      ..style = PaintingStyle.fill;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-        const Radius.circular(12),
-      ),
-      bg,
-    );
-
-    final line = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(path, line);
-  }
-
-  @override
-  bool shouldRepaint(covariant _TrackSparkPainter old) =>
-      old.track != track || old.color != color;
-}
-
-enum _BackgroundLocationChoice { readGuide, startAnyway, openSettings }

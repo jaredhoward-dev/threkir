@@ -1766,29 +1766,28 @@ void main() {
       );
     });
 
-    test('runs_screen passes the current user id when queuing pending '
-        'deletes', () {
+    test('the shared run delete passes the current user id when queuing '
+        'pending deletes', () {
       // Reason: pairs with the drain guard above. Tagging at queue
       // time is what makes the filter useful — without the tag,
       // every entry is "untagged" and the filter degrades to "drain
       // by any user", which is exactly the bug the tag was added to
       // prevent.
-      final source =
-          File('lib/screens/runs_screen.dart').readAsStringSync();
+      final source = File('lib/run_deletion.dart').readAsStringSync();
+      expect(source, contains('final owner = api?.userId;'));
       expect(
         source,
-        contains('markManyPendingRemoteDelete('),
-        reason: 'runs_screen must queue failed deletes through '
-            'markManyPendingRemoteDelete.',
+        contains('ownerUserId: owner'),
+        reason: 'deleteRunsEverywhere MUST pass the user the delete began '
+            'under as ownerUserId, so the queued delete carries their tag — '
+            'without it, the entry is untagged and a different user\'s drain '
+            'would attempt it (and fail under RLS).',
       );
-      expect(
-        source,
-        contains('ownerUserId: api?.userId'),
-        reason: 'runs_screen MUST pass api?.userId as ownerUserId so '
-            'the queued delete carries the current user\'s tag — '
-            'without it, the entry is untagged and a different '
-            'user\'s drain would attempt it (and fail under RLS).',
-      );
+      for (final screen in ['runs_screen', 'run_detail_screen']) {
+        expect(File('lib/screens/$screen.dart').readAsStringSync(),
+            contains('deleteRunsEverywhere('),
+            reason: '$screen deletes runs through the shared path');
+      }
     });
 
     test('SyncService accepts signin as a backoff-bypass reason', () {
@@ -5229,6 +5228,18 @@ void main() {
     });
   });
 
+  test('sign-out drops the water taps waiting to be sent', () {
+    // They sit in SharedPreferences, so the OfflineSyncStore scan above
+    // cannot see them (decisions § 3121).
+    final src = File('lib/main.dart').readAsStringSync();
+    final start = src.indexOf('event.event == AuthChangeEvent.signedOut');
+    expect(start, greaterThan(0));
+    expect(
+      src.substring(start, src.indexOf('} else', start + 1)),
+      contains('WaterDays.of(apiNonNull).clear()'),
+    );
+  });
+
   group('a screen-owned OfflineSyncStore is init()ed, never only loadAll()ed',
       () {
     // Reason (followups 2026-08-18): `nutrition_screen.dart` constructed its
@@ -5262,6 +5273,18 @@ void main() {
           if (RegExp('${RegExp.escape(field)}\\.init\\(').hasMatch(src)) {
             continue;
           }
+          // Or hands it to a function of the same file that does.
+          final helped = RegExp('(\\w+)\\(${RegExp.escape(field)}\\)')
+              .allMatches(src)
+              .any((call) {
+            final helper = RegExp('${RegExp.escape(call.group(1)!)}'
+                    r'\(OfflineSyncStore(?:<\w+>)? (\w+)\)[^{;]*\{(.*?)\n\}',
+                    dotAll: true)
+                .firstMatch(src);
+            return helper != null &&
+                helper.group(2)!.contains('${helper.group(1)}.init(');
+          });
+          if (helped) continue;
           offenders.add('$path: $field');
         }
       });
@@ -5791,8 +5814,8 @@ void main() {
       // Files a flag a person reviews (decisions § 2634); Cancel files nothing,
       // and a flag never changes a time by itself below the threshold.
       'widgets/board_flag_dialog.dart::l10n.boardFlagTitle': 1,
-      'screens/nutrition_screen.dart::l10n.nutritionSaveAsMealTitle': 1,
-      'screens/nutrition_screen.dart::l10n.nutritionSaveAsRecipeTitle': 1,
+      'nutrition_saved_foods.dart::l10n.nutritionSaveAsMealTitle': 1,
+      'nutrition_saved_foods.dart::l10n.nutritionSaveAsRecipeTitle': 1,
       // Copies rather than replaces; the source plan is untouched.
       'screens/plan_detail_screen.dart::dl10n.planDetailDuplicateConfirmTitle': 1,
       // Moves dates only; shifting back by the same amount restores them.
@@ -5813,8 +5836,6 @@ void main() {
       // Either action finishes onboarding; nothing is discarded by it.
       'screens/onboarding_screen.dart::l10n.onboardingLocationDeniedTitle': 1,
       // Recording nudges and prompts; none of them discards a run.
-      'screens/run_screen.dart::_l10n.runBackgroundLocationNudgeTitle': 1,
-      'screens/run_screen.dart::_l10n.runBatteryOptHintTitle': 1,
       'screens/run_screen.dart::_l10n.runLiveShareEndedTitle': 1,
       'screens/run_screen.dart::_l10n.runResumeDialogTitle': 1,
       // Asked before a no-GPS run starts; every choice leaves nothing to lose.
@@ -5987,7 +6008,7 @@ void main() {
           .where((f) => f.path.endsWith('.dart'))) {
         final src = f.readAsStringSync();
         if (!src.contains('HubTabBody(') || mapFirst.contains(f.path)) continue;
-        final hasPrimary = RegExp(r'\bprimary:').hasMatch(src);
+        final hasPrimary = RegExp(r'\bprimary:(?!\s*(?:true|false)\b)').hasMatch(src);
         final fab = src.contains('fabScrollClearance(');
         final end = src.contains('listEndClearance(');
         if (hasPrimary ? !fab : !(fab || end)) offenders.add(f.path);

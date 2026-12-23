@@ -218,6 +218,75 @@ test('Restart puts the current step back to its lead-in', () => {
 	assert.equal(s.outcomes[0], null);
 });
 
+test('the next movement waits for Start however it is reached', () => {
+	const steps = [step({ durationS: 5 }), step({ itemId: 'b' })];
+	const running = tickPacing(tapPacing(startPacing(steps, 0, WAIT), steps, 'start', 0, WAIT), steps, 4000, WAIT);
+	assert.equal(running.phase, 'running');
+	assert.equal(tickPacing(running, steps, 8000, WAIT).phase, 'waiting');
+	for (const tap of ['skip', 'done'] as const) {
+		const s = tapPacing(running, steps, tap, 5000, WAIT);
+		assert.equal(s.index, 1);
+		assert.equal(s.phase, 'waiting', tap);
+	}
+	const unstarted = tapPacing(startPacing(steps, 0, WAIT), steps, 'skip', 1000, WAIT);
+	assert.equal(unstarted.phase, 'waiting');
+	const back = tapPacing(unstarted, steps, 'back', 3000, WAIT);
+	assert.equal(back.index, 0);
+	assert.equal(back.phase, 'waiting');
+});
+
+test('a rest starts by itself and the movement after it waits, skipped or not', () => {
+	const steps = [step({ durationS: 5 }), step({ kind: 'rest', durationS: 10, itemId: 'r' }), step({ itemId: 'b' })];
+	const resting = tapPacing(startPacing(steps, 0, WAIT), steps, 'skip', 1000, WAIT);
+	assert.equal(resting.index, 1);
+	assert.equal(resting.phase, 'running');
+	assert.equal(tickPacing(resting, steps, 11_000, WAIT).phase, 'waiting');
+	for (const tap of ['skip', 'done'] as const) {
+		const s = tapPacing(resting, steps, tap, 3000, WAIT);
+		assert.equal(s.index, 2);
+		assert.equal(s.phase, 'waiting', tap);
+	}
+});
+
+test('skipping the left side goes to the switch pause', () => {
+	const steps = [step({ side: 'left' }), step({ side: 'right' })];
+	const s = tapPacing(startPacing(steps, 0, WAIT), steps, 'skip', 1000, WAIT);
+	assert.equal(s.index, 1);
+	assert.equal(s.phase, 'switching');
+});
+
+test('Restart leads in again without a wait', () => {
+	const steps = [step()];
+	const s = tickPacing(tapPacing(startPacing(steps, 0, WAIT), steps, 'start', 0, WAIT), steps, 9000, WAIT);
+	assert.equal(tapPacing(s, steps, 'restart', 9000, WAIT).phase, 'lead_in');
+});
+
+test('hold 10, rest 10, repeat runs through on one Start', () => {
+	const rest = step({ kind: 'rest', durationS: 10, itemId: 'r' });
+	const hold = (round: number) => step({ durationS: 10, round });
+	const steps = [hold(1), rest, hold(2), rest, hold(3), step({ itemId: 'b' })];
+	let s = tapPacing(startPacing(steps, 0, WAIT), steps, 'start', 0, WAIT);
+	s = tickPacing(s, steps, 13_000, WAIT);
+	assert.deepEqual([s.index, s.phase], [1, 'running']);
+	const early = tapPacing(s, steps, 'skip', 15_000, WAIT);
+	assert.deepEqual([early.index, early.phase], [2, 'lead_in']);
+	s = tickPacing(s, steps, 23_000, WAIT);
+	assert.deepEqual([s.index, s.phase], [2, 'running']);
+	s = tickPacing(s, steps, 53_000, WAIT);
+	assert.deepEqual([s.index, s.phase], [5, 'waiting']);
+});
+
+test('a per-side repeat switches sides in both directions with no wait', () => {
+	const side = (which: 'left' | 'right', round: number) => step({ durationS: 10, side: which, round });
+	const steps = [side('left', 1), side('right', 1), side('left', 2), side('right', 2)];
+	let s = tapPacing(startPacing(steps, 0, WAIT), steps, 'start', 0, WAIT);
+	s = tickPacing(s, steps, 13_000, WAIT);
+	assert.deepEqual([s.index, s.phase], [1, 'switching']);
+	s = tickPacing(s, steps, 26_000, WAIT);
+	assert.deepEqual([s.index, s.phase], [2, 'switching']);
+	assert.equal(tickPacing(s, steps, 52_000, WAIT).phase, 'done');
+});
+
 test('an empty plan is done at once and ignores taps', () => {
 	const s = startPacing([], 0, WAIT);
 	assert.equal(s.phase, 'done');

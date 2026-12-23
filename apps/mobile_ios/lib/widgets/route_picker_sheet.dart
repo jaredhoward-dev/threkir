@@ -57,6 +57,8 @@ Future<RoutePick?> pickRoute(
   bool offerNoRoute = true,
   LocalRouteStore? store,
   ApiClient? api,
+  bool? turnCues,
+  ValueChanged<bool>? onTurnCues,
 }) {
   return showModalBottomSheet<RoutePick>(
     context: context,
@@ -69,6 +71,8 @@ Future<RoutePick?> pickRoute(
       offerNoRoute: offerNoRoute,
       store: store,
       api: api,
+      turnCues: turnCues,
+      onTurnCues: onTurnCues,
     ),
   );
 }
@@ -84,6 +88,11 @@ class RoutePickerSheet extends StatefulWidget {
   /// The app's shared offline maps unless a test hands one in.
   final OfflineTilePackStore? packs;
 
+  /// Whether a followed route's turns are spoken, for the Run page's picker;
+  /// null draws no switch (another caller, or spoken cues off altogether).
+  final bool? turnCues;
+  final ValueChanged<bool>? onTurnCues;
+
   const RoutePickerSheet({
     super.key,
     required this.routes,
@@ -93,6 +102,8 @@ class RoutePickerSheet extends StatefulWidget {
     this.store,
     this.api,
     this.packs,
+    this.turnCues,
+    this.onTurnCues,
   });
 
   @override
@@ -104,6 +115,7 @@ const _noRoute = '';
 
 class _RoutePickerSheetState extends State<RoutePickerSheet> {
   final _searchCtl = TextEditingController();
+  late bool? _turnCues = widget.onTurnCues == null ? null : widget.turnCues;
 
   /// Other people's routes the runner has bookmarked. Each comes without its
   /// line, which is read when it is chosen.
@@ -305,6 +317,16 @@ class _RoutePickerSheetState extends State<RoutePickerSheet> {
                       )
                     : null,
               ),
+              if (_turnCues case final on?)
+                SwitchListTile(
+                  key: const ValueKey('run-route-turn-cues'),
+                  title: Text(l10n.prefTurnByTurnCues),
+                  value: on,
+                  onChanged: (v) {
+                    setState(() => _turnCues = v);
+                    widget.onTurnCues?.call(v);
+                  },
+                ),
               for (final problem in problems)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

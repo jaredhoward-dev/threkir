@@ -30,7 +30,26 @@ export async function pressDone(runner: Locator): Promise<void> {
  */
 export async function doneOnceRunning(runner: Locator): Promise<void> {
 	const startStep = runner.getByTestId('session-start-step');
-	if (await startStep.isVisible()) await startStep.click();
+	// A Start within 0.7 s of the tap that led here is ignored too.
+	await expect(async () => {
+		if (await startStep.isVisible()) await startStep.click({ timeout: 1_000 });
+		await expect(startStep).toBeHidden({ timeout: 300 });
+	}).toPass({ timeout: 10_000 });
 	await expect(runner.getByTestId('session-remaining')).toBeVisible({ timeout: 10_000 });
 	await pressDone(runner);
+}
+
+/** Saves a session from the summary its last step opens, and leaves the player. */
+export async function saveSession(runner: Locator): Promise<void> {
+	await runner.getByTestId('session-summary-save').click({ timeout: 15_000 });
+	await expect(runner).toBeHidden({ timeout: 10_000 });
+}
+
+/** Picks an action from the player's overflow menu. */
+export async function pickRunnerAction(
+	runner: Locator,
+	action: 'session-restart' | 'session-back' | 'session-end'
+): Promise<void> {
+	await runner.getByTestId('session-menu-trigger').click();
+	await runner.getByTestId(action).click();
 }

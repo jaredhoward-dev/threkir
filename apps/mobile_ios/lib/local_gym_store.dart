@@ -7,6 +7,13 @@ import 'offline_sync_store.dart';
 /// store tests + screens keep the `GymSyncState` name.
 typedef GymSyncState = SyncState;
 
+/// Whether [w] is a session plan that was not finished: ended early, or with
+/// steps skipped.
+bool isPartialSession(StoredGymWorkout w) {
+  final meta = w.row['metadata'];
+  return meta is Map && meta[MetadataKeys.sessionAdherence] == 'partial';
+}
+
 /// One stored workout in the [LocalGymStore]. Holds the `gym_workouts`
 /// row shape plus the workout's sets inline (the composer always edits
 /// the whole set list, so they travel together) and the sync-state tag.
@@ -76,7 +83,7 @@ class StoredGymWorkout implements SyncEntry {
 ///   edited offline stays pendingCreate; the eventual INSERT carries the
 ///   latest values + sets).
 /// - `deleteLocal` on a synced workout writes a tombstone; on a workout
-///   that was only ever local (pendingCreate) it just drops the file.
+///   that was never sent (pendingCreate) it just drops the file.
 /// - `syncWithServer(api)` drains every non-synced workout in the order
 ///   create → update → delete. Failures leave the workout in its pending
 ///   state for the next drain.
@@ -266,23 +273,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
   }
 
-  /// Delete a workout. A workout that was only ever local (pendingCreate)
+  /// Delete a workout. A workout that was never sent (pendingCreate)
   /// disappears immediately; a synced or pendingUpdate workout becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.
-  Future<void> deleteLocal(String id) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    if (existing.syncState == SyncState.pendingCreate) {
-      await dropRow(id);
-      return;
-    }
-    final tombstone = StoredGymWorkout(
-      row: existing.row,
-      sets: existing.sets,
-      syncState: SyncState.pendingDelete,
-    );
-    await persist(tombstone);
-  }
+  Future<void> deleteLocal(String id) => deleteRow(
+        id,
+        (existing) => StoredGymWorkout(
+          row: existing.row,
+          sets: existing.sets,
+          syncState: SyncState.pendingDelete,
+        ),
+      );
 
   /// Replace the in-memory state from a fresh server fetch (workout rows
   /// each paired with their sets). Pending-* workouts are preserved as-is

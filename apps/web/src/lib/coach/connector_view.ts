@@ -64,6 +64,14 @@ export function weeklyWindowStart(todayIso: string, weekStartDay: unknown, weeks
 	return addDays(weekStartOf(todayIso, weekStartDay), -7 * (weeks - 1));
 }
 
+/// Whether the read behind the weekly totals returned every run, in the words
+/// of the connector's `get_weekly_totals`. A read that filled its cap is cut
+/// at the oldest end.
+export function weeklyCoverage(read: number, cap: number): { complete: boolean; partial_because: string[] } {
+	const partial_because = read >= cap ? ['too_many_activities'] : [];
+	return { complete: partial_because.length === 0, partial_because };
+}
+
 /// Newest week first, every week in the window present even when empty, each
 /// run on the day it started in the runner's zone, as the connector's
 /// `weeklyTotals` places it.

@@ -64,6 +64,7 @@
   {
    "slug": "grand-teton-rockefeller-preserve-5k",
    "name": "Grand Teton National Park, Laurance S. Rockefeller Preserve 5 km",
+   "short_name": "Rockefeller Preserve 5K",
    "race_distance": "5k",
    "course_shape": "loop",
    "laps": 1,
@@ -133,6 +134,7 @@
   {
    "slug": "grand-teton-rockefeller-preserve-10k",
    "name": "Grand Teton National Park, Laurance S. Rockefeller Preserve 10 km",
+   "short_name": "Rockefeller Preserve 10K",
    "race_distance": "10k",
    "course_shape": "loop",
    "laps": 1,
@@ -222,6 +224,7 @@
   {
    "slug": "grand-teton-rockefeller-preserve-half",
    "name": "Grand Teton National Park, Laurance S. Rockefeller Preserve half marathon (2 laps)",
+   "short_name": "Rockefeller Preserve Half",
    "race_distance": "half",
    "course_shape": "loop",
    "laps": 2,

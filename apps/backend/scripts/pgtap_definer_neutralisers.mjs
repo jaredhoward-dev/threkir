@@ -3095,6 +3095,240 @@ $neutralised$;`,
       },
     },
   ],
+  [
+    'mcp_hidden_run_counts',
+    {
+      why: 'drops `r.user_id = auth.uid()` and `private.mcp_session_live()`, the token-owner and live-grant checks; keeps `private.mcp_source_hidden(r.source)` (left-out activities are what the function counts), the 200-day window the caller named and the grouping by week',
+      sql: `create or replace function public.mcp_hidden_run_counts(p_from date, p_to date)
+ returns table(week_start date, hidden_count integer)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  with prefs as (
+    select (select s.prefs ->> 'time_zone' from public.user_settings s where s.user_id = auth.uid()) as tz,
+           coalesce((select s.prefs ->> 'week_start_day' from public.user_settings s where s.user_id = auth.uid()), 'monday')
+             = 'sunday' as sunday
+  ),
+  hidden as (
+    select private.athlete_local_date(p.tz, r.started_at) as day, p.sunday
+      from public.runs r
+     cross join prefs p
+     where private.mcp_source_hidden(r.source)
+       and ${mine('r')}
+  )
+  select h.day - case when h.sunday then extract(dow from h.day)::integer
+                      else extract(isodow from h.day)::integer - 1 end,
+         count(*)::integer
+    from hidden h
+   where h.day between greatest(p_from, p_to - 200) and p_to
+   group by 1
+   order by 1;
+$neutralised$;`,
+      subject: 'runs r — the left-out activity whose owner check was dropped',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0f8', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-hidden@witness.local', '', now(), now());
+ insert into public.runs (id, user_id, started_at, distance_m, duration_s, source)
+   values ('00000000-0000-0000-0000-00000000c0f9', '00000000-0000-0000-0000-00000000c0f8',
+           '2026-03-04 12:00+00', 5000, 1500, 'garmin');`,
+        probe: `select count(*) from public.mcp_hidden_run_counts('2026-03-01', '2026-03-07');`,
+      },
+    },
+  ],
+  [
+    'mcp_run_laps',
+    {
+      why: 'drops `r.user_id = auth.uid()`, `private.mcp_session_live()` and the left-out-source screen (`not private.mcp_source_hidden(r.source)`); keeps the run id the caller named, the four projected keys, the malformed-entry filter, the order and the limit',
+      sql: `create or replace function public.mcp_run_laps(p_run_id uuid)
+ returns table(lap jsonb)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select jsonb_build_object(
+           'index', e.value -> 'index',
+           'start_offset_s', e.value -> 'start_offset_s',
+           'distance_m', e.value -> 'distance_m',
+           'duration_s', e.value -> 'duration_s')
+    from public.runs r
+   cross join lateral jsonb_array_elements(
+           case when jsonb_typeof(r.metadata -> 'laps') = 'array' then r.metadata -> 'laps' else '[]'::jsonb end
+         ) with ordinality as e(value, ord)
+   where r.id = p_run_id
+     and jsonb_typeof(e.value) = 'object'
+     and ${mine('r')}
+   order by e.ord
+   limit 200;
+$neutralised$;`,
+      subject: 'runs r — the run whose laps are read',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0fa', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-laps@witness.local', '', now(), now());
+ insert into public.runs (id, user_id, started_at, distance_m, duration_s, source, metadata)
+   values ('00000000-0000-0000-0000-00000000c0fb', '00000000-0000-0000-0000-00000000c0fa',
+           '2026-03-04 12:00+00', 5000, 1500, 'garmin',
+           '{"laps":[{"index":1,"start_offset_s":0,"distance_m":5000,"duration_s":1500}]}');`,
+        probe: `select count(*) from public.mcp_run_laps('00000000-0000-0000-0000-00000000c0fb');`,
+      },
+    },
+  ],
+  [
+    'mcp_hand_entered_runs',
+    {
+      why: 'drops `r.user_id = auth.uid()`, `private.mcp_session_live()` and the left-out-source screen (`not private.mcp_source_hidden(r.source)`); keeps the run ids the caller named and the typed-in rule',
+      sql: `create or replace function public.mcp_hand_entered_runs(p_run_ids uuid[])
+ returns table(run_id uuid)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select r.id
+    from public.runs r
+   where r.id = any(p_run_ids)
+     and private.mcp_run_entered_by_hand(r.metadata)
+     and ${mine('r')};
+$neutralised$;`,
+      subject: 'runs r — the typed-in run whose owner check was dropped',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0fc', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-by-hand@witness.local', '', now(), now());
+ insert into public.runs (id, user_id, started_at, distance_m, duration_s, source, metadata)
+   values ('00000000-0000-0000-0000-00000000c0fd', '00000000-0000-0000-0000-00000000c0fc',
+           '2026-03-04 12:00+00', 5000, 1500, 'garmin', '{"manual_entry":true}');`,
+        probe: `select count(*) from public.mcp_hand_entered_runs(array['00000000-0000-0000-0000-00000000c0fd']::uuid[]);`,
+      },
+    },
+  ],
+  [
+    'mcp_personal_records',
+    {
+      why: 'drops the `auth.uid()` the candidates are read for and `private.mcp_session_live()`, ranking every runner this transaction wrote runs for; keeps the brackets, the ranking, and the rule that a left-out run only sets `faster_hidden`',
+      sql: `create or replace function public.mcp_personal_records()
+ returns table(distance text, best_time_s integer, achieved_at timestamptz, entered_by_hand boolean, faster_hidden boolean)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  with candidates as (
+    select c.*, private.mcp_source_hidden(c.source) as hidden
+      from (select distinct r.user_id from public.runs r where ${mine('r')}) u
+     cross join lateral private.personal_record_candidates(u.user_id) c
+      join public.runs r on r.id = c.run_id and ${mine('r')}
+  ),
+  best as (
+    select distinct on (c.distance) c.distance, c.run_id, c.time_s, c.achieved_at
+      from candidates c where not c.hidden
+     order by c.distance, c.time_s, c.achieved_at, c.run_id
+  ),
+  hidden_best as (
+    select c.distance, min(c.time_s) as time_s from candidates c where c.hidden group by c.distance
+  )
+  select coalesce(b.distance, h.distance), b.time_s, b.achieved_at,
+         private.mcp_run_entered_by_hand(r.metadata),
+         h.time_s is not null and (b.time_s is null or h.time_s < b.time_s)
+    from best b
+    full join hidden_best h on h.distance = b.distance
+    left join public.runs r on r.id = b.run_id
+   order by 1;
+$neutralised$;`,
+      subject: 'runs r — the run a record was read from, whose owner check was dropped',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c101', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-records@witness.local', '', now(), now());
+ insert into public.runs (id, user_id, started_at, distance_m, duration_s, source)
+   values ('00000000-0000-0000-0000-00000000c102', '00000000-0000-0000-0000-00000000c101',
+           '2026-03-04 12:00+00', 5000, 1500, 'app');`,
+        probe: `select count(*) from public.mcp_personal_records();`,
+      },
+    },
+  ],
+  [
+    'mcp_marked_done_workouts',
+    {
+      why: 'drops `p.user_id = auth.uid()` and `private.mcp_session_live()`; keeps the window the caller named, the template rule and what counts as ticked by hand',
+      sql: `create or replace function public.mcp_marked_done_workouts(p_from date, p_to date)
+ returns table(scheduled_date date, kind text, target_distance_m double precision)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select wo.scheduled_date, wo.kind::text, wo.target_distance_m::double precision
+    from public.plan_workouts wo
+    join public.plan_weeks w on w.id = wo.week_id
+    join public.training_plans p on p.id = w.plan_id
+   where not p.is_template
+     and wo.manually_completed
+     and wo.completed_run_id is null
+     and wo.scheduled_date between greatest(p_from, p_to - 200) and p_to
+     and ${mine('wo')}
+   order by wo.scheduled_date;
+$neutralised$;`,
+      subject: 'plan_workouts wo — the ticked workout whose plan owner check was dropped',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c103', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-ticked@witness.local', '', now(), now());
+ insert into public.training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date)
+   values ('00000000-0000-0000-0000-00000000c104', '00000000-0000-0000-0000-00000000c103',
+           'guard witness', 'distance_10k', 10000, '2026-03-01', '2026-03-28');
+ insert into public.plan_weeks (id, plan_id, week_index)
+   values ('00000000-0000-0000-0000-00000000c105', '00000000-0000-0000-0000-00000000c104', 0);
+ insert into public.plan_workouts (week_id, scheduled_date, kind, target_distance_m, manually_completed)
+   values ('00000000-0000-0000-0000-00000000c105', '2026-03-04', 'easy', 5000, true);`,
+        probe: `select count(*) from public.mcp_marked_done_workouts('2026-03-01', '2026-03-07');`,
+      },
+    },
+  ],
+  [
+    'mcp_gym_workouts',
+    {
+      why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`; keeps the window, the two left-out kinds of workout, the limit and the row shape, with the text and set columns answered empty',
+      sql: `create or replace function public.mcp_gym_workouts(p_from timestamptz, p_to timestamptz, p_limit integer default 20)
+ returns table(id uuid, started_at timestamptz, title text, title_withheld boolean, notes text, notes_withheld boolean,
+               duration_s integer, set_count integer, volume_kg double precision, from_routine_id uuid, sets jsonb)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select g.id, g.started_at, null::text, false, null::text, false,
+         g.duration_s::integer, g.set_count::integer, g.volume_kg::double precision, null::uuid, '[]'::jsonb
+    from public.gym_workouts g
+   where g.started_at >= p_from
+     and g.started_at < p_to
+     and not (g.metadata ? 'session_plan_id')
+     and not (g.metadata ? 'gym_session_draft')
+     and ${mine('g')}
+   order by g.started_at desc, g.id
+   limit least(greatest(coalesce(p_limit, 20), 1), 50) + 1;
+$neutralised$;`,
+      subject: 'gym_workouts g — the workout whose owner check was dropped',
+      witness: {
+        setup: GYM_WITNESS_SETUP,
+        probe: `select count(*) from public.mcp_gym_workouts(now() - interval '1 day', now() + interval '1 day');`,
+      },
+    },
+  ],
+  [
+    'mcp_gym_routines',
+    {
+      why: 'drops `r.author_id = auth.uid()` and `private.mcp_session_live()`; keeps the personal-routine rule, the limit and the row shape, with the text and exercise columns answered empty',
+      sql: `create or replace function public.mcp_gym_routines()
+ returns table(id uuid, title text, title_withheld boolean, notes text, notes_withheld boolean, exercise_count integer,
+               made_by_claude boolean, is_public_template boolean, updated_at timestamptz, exercises jsonb)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select r.id, null::text, false, null::text, false, r.exercise_count::integer, false,
+         r.is_public_template, r.last_modified_at, '[]'::jsonb
+    from public.gym_routines r
+   where r.club_id is null
+     and ${mine('r')}
+   order by r.last_modified_at desc, r.id
+   limit 101;
+$neutralised$;`,
+      subject: 'gym_routines r — the routine whose author check was dropped',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c106', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-routine@witness.local', '', now(), now());
+ insert into public.gym_routines (id, author_id, title)
+   values ('00000000-0000-0000-0000-00000000c107', '00000000-0000-0000-0000-00000000c106', 'guard witness');`,
+        probe: `select count(*) from public.mcp_gym_routines();`,
+      },
+    },
+  ],
 ]);
 
 // Definer relations a zero-or-empty assertion reads and that deliberately have
@@ -3110,6 +3344,12 @@ $neutralised$;`,
 // relation is a decision someone makes on purpose rather than a chore the guard
 // hands them at merge time.
 export const UNREGISTERED_DEFINER_RELATIONS = [
+  {
+    relation: 'export_connected_apps',
+    assertion: "and nobody else's",
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated), called by the two export paths for the user they are exporting; `oc.user_id = p_user_id` is the subject the caller names, so the zero checks the export reads one person's consents, not a refusal a widened policy could reveal.",
+  },
   {
     relation: 'export_held_strava_activities',
     assertion: "and nobody else's",

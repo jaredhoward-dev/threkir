@@ -256,7 +256,7 @@
 			<p class="signup-sub">{m('shareRun.ctaSub')}</p>
 			<!-- Back here, not to the dashboard: the new account lands on the course it came for. -->
 			<a
-				class="btn btn-primary"
+				class="btn btn-outline"
 				href="/login?signup=1&return_to={encodeURIComponent(`/share/course/${data.key}`)}"
 				data-testid="share-course-signup"
 			>

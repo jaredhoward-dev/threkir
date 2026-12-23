@@ -6,7 +6,7 @@
 /// supabase/functions/_shared/strava_activity_kind.test.ts`.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { classifyStravaActivity } from './strava_activity_kind.ts';
+import { classifyStravaActivity, stravaActivityIndoor } from './strava_activity_kind.ts';
 
 const read = (path: string) => Deno.readTextFile(new URL(`../../../../../${path}`, import.meta.url));
 
@@ -23,6 +23,18 @@ Deno.test('every name in the shared fixture reads as it does everywhere else', a
   for (const c of cases) {
     const got = classifyStravaActivity(c.raw);
     assertEquals([got.activityType, got.leftOut], [c.activity_type, c.left_out], c.raw);
+  }
+});
+
+Deno.test('an activity is indoor by the shared rule, as on web and the phone', async () => {
+  const cases = JSON.parse(await read('fixtures/strava_export_cases.json')).indoor;
+  assert(cases.length > 20);
+  for (const c of cases) {
+    assertEquals(
+      stravaActivityIndoor({ sport: c.sport, fileIndoor: c.file_indoor, trainer: c.trainer }),
+      c.indoor,
+      JSON.stringify(c),
+    );
   }
 });
 

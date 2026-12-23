@@ -161,7 +161,7 @@ update rate_limits set count = 99
  where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_food_log_create_day';
 set local role mcp_connector;
 select throws_like($$ select mcp_log_food('{"request_id":"t013-request","entries":[{"item_name":"A"},{"item_name":"B"}]}'::jsonb) $$,
-  'Claude can log at most 100 food entries a day; nothing was logged.%',
+  'Connected apps can log at most 100 food entries a day; nothing was logged.%',
   'a batch that would pass 100 entries in the day is refused whole');
 reset role;
 select is((select sum(count)::int from rate_limits
@@ -172,13 +172,13 @@ select is((select sum(count)::int from rate_limits
 update private.feature_flags set enabled = false where name = 'mcp_food_write';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_food('{"request_id":"t014-request","entries":[{"item_name":"A"}]}'::jsonb) $$,
-  'MCPF1', 'Logging food from Claude is not switched on.', 'refused with mcp_food_write off');
+  'MCPF1', 'Logging food from a connected app is not switched on.', 'refused with mcp_food_write off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_food_write';
 update private.feature_flags set enabled = false where name = 'mcp_food_log';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_food('{"request_id":"t015-request","entries":[{"item_name":"A"}]}'::jsonb) $$,
-  'MCPF1', 'Logging food from Claude is not switched on.', 'refused with mcp_food_log off, even with mcp_food_write on');
+  'MCPF1', 'Logging food from a connected app is not switched on.', 'refused with mcp_food_log off, even with mcp_food_write on');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_food_log';
 -- Withdrawal goes through its RPC in the app, which also erases the food
@@ -189,7 +189,7 @@ update user_profiles set health_data_consent_at = null where id = '3e000000-0000
 alter table public.user_profiles enable trigger user;
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_food('{"request_id":"t016-request","entries":[{"item_name":"A"}]}'::jsonb) $$,
-  'MCPF1', 'Turn on health data consent in Threkir to log food from Claude.', 'refused without health-data consent');
+  'MCPF1', 'Turn on health data consent in Threkir to log food from a connected app.', 'refused without health-data consent');
 reset role;
 alter table public.user_profiles disable trigger user;
 update user_profiles set health_data_consent_at = now() where id = '3e000000-0000-4000-8000-0000000000a1';

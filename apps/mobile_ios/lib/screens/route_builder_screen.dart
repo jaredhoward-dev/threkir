@@ -74,7 +74,7 @@ import '../widgets/place_search_panel.dart';
 /// - "Locate me" FAB centers on the user's current GPS position
 /// - place-name search in the AppBar — debounced MapTiler geocoding,
 ///   tap a result to fly the camera there
-/// - elevation gain in the status pill, sampled at up to 100 points per
+/// - elevation gain in the status row, sampled at up to 100 points per
 ///   re-route via Open-Meteo
 /// - out-and-back overlap is rendered as a purple over-stroke on the
 ///   retraced sections
@@ -345,7 +345,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// audit/accessibility — WCAG 4.1.3 (Status Messages). Pin
   /// placement / undo / clear / loop-close mutate the route silently
   /// from a screen-reader's view: the distance + waypoint count live
-  /// in a `_StatusPill` that updates via `setState` without focus, so
+  /// in a `_StatusRow` that updates via `setState` without focus, so
   /// TalkBack never reads the change. `SemanticsService.announce`
   /// pushes a one-shot live-region message. Best-effort: a platform
   /// throw must not break the builder — wrap in try / catch (mirrors
@@ -584,7 +584,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     final next = _waypoints.sublist(0, _waypoints.length - 1);
     // If the user was dragging the to-be-removed last waypoint,
     // cancel the drag — otherwise `_dragIndex` points at a stale
-    // index and the status pill shows "Tap to move point N" for a
+    // index and the status row shows "Tap to move point N" for a
     // marker that no longer exists.
     if (_dragIndex == _waypoints.length - 1) {
       setState(() => _dragIndex = null);
@@ -593,7 +593,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   }
 
   /// Remove the currently-dragged waypoint and re-route through the
-  /// rest. Surfaced via the trash button in the status pill when a
+  /// rest. Surfaced via the trash button in the status row when a
   /// marker is "lifted" (drag mode active).
   ///
   /// Pre-fix, the only way to remove a specific interior waypoint
@@ -1389,22 +1389,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         ],
       ),
       overlays: [
-        // Distance + elevation gain + spinner.
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: _StatusPill(
-            distanceM: _distanceM,
-            elevationGainM: _elevationGainM,
-            routing: _routing,
-            saving: _saving,
-            waypointCount: _waypoints.length,
-            mode: _mode,
-            dragIndex: _dragIndex,
-            onCancelDrag: () => setState(() => _dragIndex = null),
-            onDeleteDragged: _deleteSelectedWaypoint,
-          ),
-        ),
-        // Search results hang from the app bar, over the status pill.
+        // Search results hang from the app bar.
         if (_searchOpen)
           Material(
             elevation: 4,
@@ -1483,27 +1468,44 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         ),
       ],
       attribution: MapAttribution(darkBasemap: darkBasemap),
-      panel: switch (_locateNote) {
-        final note? => Padding(
-            key: const Key('route-builder-locate-note'),
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(note, style: theme.textTheme.bodyMedium),
-                ),
-                if (_locateOffersSettings)
-                  TextButton(
-                    onPressed: () => unawaited(Geolocator.openAppSettings()),
-                    child: Text(l10n.runOpenSettings),
-                  )
-                else
-                  const SizedBox(width: 12),
-              ],
-            ),
+      // Under the map, never over it: the distance and climb, the hint for
+      // the next tap and a picked point's actions (rule 3, issue #1631).
+      panel: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _StatusRow(
+            distanceM: _distanceM,
+            elevationGainM: _elevationGainM,
+            routing: _routing,
+            saving: _saving,
+            waypointCount: _waypoints.length,
+            mode: _mode,
+            dragIndex: _dragIndex,
+            onCancelDrag: () => setState(() => _dragIndex = null),
+            onDeleteDragged: _deleteSelectedWaypoint,
           ),
-        null => null,
-      },
+          if (_locateNote case final note?)
+            Padding(
+              key: const Key('route-builder-locate-note'),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(note, style: theme.textTheme.bodyMedium),
+                  ),
+                  if (_locateOffersSettings)
+                    TextButton(
+                      onPressed: () => unawaited(Geolocator.openAppSettings()),
+                      child: Text(l10n.runOpenSettings),
+                    )
+                  else
+                    const SizedBox(width: 12),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
     // Any placed waypoint is unsaved work (Save pops directly after
     // persisting, which bypasses the guard).
@@ -1625,7 +1627,7 @@ List<List<LatLng>> overlapLatLngsFor(
   return out;
 }
 
-class _StatusPill extends StatelessWidget {
+class _StatusRow extends StatelessWidget {
   final double distanceM;
   final double elevationGainM;
   final bool routing;
@@ -1636,7 +1638,7 @@ class _StatusPill extends StatelessWidget {
   final VoidCallback onCancelDrag;
   final VoidCallback onDeleteDragged;
 
-  const _StatusPill({
+  const _StatusRow({
     required this.distanceM,
     required this.elevationGainM,
     required this.routing,
@@ -1680,12 +1682,9 @@ class _StatusPill extends StatelessWidget {
           : l10n.routeBuilderStatusNoGain(distance, waypointCount);
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor),
-      ),
+      key: const Key('route-builder-status'),
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
       child: Row(
         children: [
           Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
@@ -1712,7 +1711,9 @@ class _StatusPill extends StatelessWidget {
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
-          ],
+            const SizedBox(width: 12),
+          ] else
+            const SizedBox(width: 12),
         ],
       ),
     );

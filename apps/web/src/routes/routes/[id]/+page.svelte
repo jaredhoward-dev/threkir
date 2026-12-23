@@ -1618,6 +1618,8 @@
 	}
 
 	.stats-panel {
+		/* Holds the panel's hidden text: unpositioned, it lengthens the page. */
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		padding: var(--space-xl);

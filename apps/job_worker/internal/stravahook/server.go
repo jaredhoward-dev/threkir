@@ -157,11 +157,10 @@ func (p StravaEventPayload) isAthleteDeauthorization() bool {
 	return false
 }
 
-// IsPrivacyChange mirrors internal.StravaEventPayload's method of the same
+// IsActivityUpdate mirrors internal.StravaEventPayload's method of the same
 // name (this package stays a leaf).
-func (p StravaEventPayload) IsPrivacyChange() bool {
-	_, ok := p.Updates["private"]
-	return ok && p.ObjectType == "activity" && p.AspectType == "update"
+func (p StravaEventPayload) IsActivityUpdate() bool {
+	return p.ObjectType == "activity" && p.AspectType == "update"
 }
 
 // WebhookSecretHeader is the request header a caller may carry the
@@ -316,11 +315,11 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Aspect filter: a create is ingested, and an update that says the
-	// activity's privacy changed narrows the run here. Other updates and
-	// deletes are 200-no-op. Skipping here keeps the dedupe table from
-	// filling with rows for noise.
-	if event.AspectType != "create" && !event.IsPrivacyChange() {
+	// Aspect filter: a create is ingested, and any update is queued so the
+	// worker can narrow the run here to who sees the activity on Strava now
+	// (decisions § 3130). Deletes are 200-no-op. Skipping here keeps the
+	// dedupe table from filling with rows for noise.
+	if event.AspectType != "create" && !event.IsActivityUpdate() {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "skipped": "non_create"})
 		return
 	}

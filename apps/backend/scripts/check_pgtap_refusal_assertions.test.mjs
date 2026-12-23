@@ -1156,6 +1156,44 @@ test('a dropped signature does not survive the migration replay', () => {
 	assert.equal(gone.size, 0);
 });
 
+test('a write handed to a private helper is still the caller\'s own', () => {
+	const helper = (/** @type {string} */ body) =>
+		`create function private.store(p_user uuid, p_doc jsonb, p_kind text) returns void language plpgsql as $$\nbegin\n${body}\nend;\n$$;`;
+	const caller = (/** @type {string} */ call) =>
+		`create function f(p_payload jsonb, p_label text) returns void language plpgsql as $$\nbegin\n  ${call}\nend;\n$$;`;
+	const insert = "  insert into t (doc, kind) values (p_doc->>'x', p_kind);";
+	const landsOf = (/** @type {string[]} */ ...texts) =>
+		(writerFunctions(texts.map((text, i) => ({ name: `00${i}.sql`, text }))).get('f/2')?.lands ?? []).map(
+			(l) => [l.column, l.param, l.verbatim],
+		);
+	// The shape create_training_plan took when its write moved out of its body.
+	assert.deepEqual(landsOf(helper(insert), caller('perform private.store(auth.uid(), p_payload, p_label);')), [
+		['doc', 'p_payload', false],
+		['kind', 'p_label', true],
+	]);
+	// Named arguments, and an expression at the call site: what the helper
+	// plants verbatim is no longer what the caller was handed.
+	assert.deepEqual(landsOf(helper(insert), caller('perform private.store(p_kind => btrim(p_label));')), [
+		['kind', 'p_label', false],
+	]);
+	// A helper dropped later, or one that calls itself, adds nothing and ends.
+	assert.deepEqual(
+		landsOf(
+			helper(insert),
+			caller('perform private.store(auth.uid(), p_payload, p_label);'),
+			'drop function private.store(uuid, jsonb, text);',
+		),
+		[],
+	);
+	assert.deepEqual(
+		landsOf(
+			helper(`${insert}\n  perform private.store(p_user, p_doc, p_kind);`),
+			caller('perform private.store(auth.uid(), null, p_label);'),
+		),
+		[['kind', 'p_label', true]],
+	);
+});
+
 test('signatureParameters reads a signature that documents itself', () => {
 	// Six of this tree's `create function` signatures carry a trailing comment
 	// per parameter. Left in the text, the comment is the start of the NEXT

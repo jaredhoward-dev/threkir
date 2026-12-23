@@ -73,6 +73,9 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(page.getByTestId('group-run-form')).toBeVisible({ timeout: 15_000 });
 			await expect(page.getByTestId('group-run-public-note')).toContainText('Unverified');
 			await expect(page.getByTestId('group-run-public-note')).toContainText('3 posted runs');
+			await expect(page.getByTestId('group-run-meet-public-hint')).toHaveText(
+				'Anyone can see this meeting point, signed in or not.',
+			);
 			await fillRun(page, title);
 
 			const submit = page.getByTestId('group-run-submit');
@@ -159,6 +162,7 @@ test.describe.serial('posting a group run without a club', () => {
 			const form = page.getByTestId('group-run-form');
 			await expect(form).toBeVisible();
 			await expect(form.getByTestId('group-run-ack')).toHaveCount(0);
+			await expect(form.getByTestId('group-run-meet-public-hint')).toBeVisible();
 			await form.getByTestId('group-run-title').fill(`${title} edited`);
 			await form.getByTestId('group-run-submit').click();
 			await expect(page.getByTestId('group-run-heading')).toHaveText(`${title} edited`);

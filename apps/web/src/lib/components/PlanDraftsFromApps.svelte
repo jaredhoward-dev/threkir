@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Whole plans a connected app (Claude) drafted, waiting for the runner to
-	// start them here (issue #1672 C5/C8, decisions § 3113): a chat yes is
+	// start them here (issue #1672 C5/C8, decisions § 3115): a chat yes is
 	// reported by the app and cannot be checked, so a whole plan needs a tap
 	// in Threkir. Each card shows the plan, every reason it needs a yes and
 	// every plan it would end; Start asks for that yes first. Renders nothing
@@ -51,7 +51,7 @@
 			const drafts = await fetchTrainingPlanDrafts();
 			cards = drafts.map((draft) => ({
 				draft,
-				app: draft.client_name?.trim() || m('planAppChange.unknownApp'),
+				app: draft.client_name ?? m('planAppChange.unknownApp'),
 				summary: planDraftSummary(draft.plan, draft.weeks),
 				reasons: planDraftReasons(draft.reasons),
 			}));
@@ -163,10 +163,10 @@
 		</button>
 	</p>
 {:else if cards.length > 0}
-	<section class="drafts" aria-label={m('planDraft.title')} data-testid="plan-drafts">
+	<section class="plan-drafts" aria-label={m('planDraft.title')} data-testid="plan-drafts">
 		<h2 class="heading">{m('planDraft.title')}</h2>
 		{#each cards as card (card.draft.id)}
-			<article class="draft" data-testid="plan-draft" data-status={card.draft.status}>
+			<article class="plan-draft" data-testid="plan-draft" data-status={card.draft.status}>
 				<p class="badge">
 					<span class="material-symbols" aria-hidden="true">auto_awesome</span>
 					{m('planDraft.madeWith', { app: card.app })}
@@ -250,7 +250,7 @@
 />
 
 <style>
-	.drafts {
+	.plan-drafts {
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
@@ -260,7 +260,7 @@
 		font-size: 1rem;
 		margin: 0;
 	}
-	.draft {
+	.plan-draft {
 		padding: 0.75rem;
 		border: 1px dashed var(--color-border);
 		border-radius: var(--radius-md);

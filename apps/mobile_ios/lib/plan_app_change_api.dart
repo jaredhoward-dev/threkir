@@ -7,6 +7,7 @@ library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'client_name.dart';
 import 'plan_app_change.dart';
 import 'plan_draft_start.dart';
 
@@ -58,9 +59,12 @@ class WholePlanDraftRow {
   /// `ok`, `confirm` or `unknown`: the last two need the runner's yes.
   final String verdict;
   final PlanDraftSummary summary;
+
+  /// The grade's reasons. Each plan starting it would end has its own, which
+  /// also makes the verdict `confirm` (`private.grade_whole_plan`).
   final List<PlanDraftReason> reasons;
 
-  bool get needsYes => verdict != 'ok';
+  bool get needsYes => verdict != 'ok' || reasons.isNotEmpty;
 }
 
 String? _str(Object? v) {
@@ -103,7 +107,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
         if ((_str(r['id']), _time(r['created_at'])) case (final id?, final at?))
           PlanAppChangeRow(
             id: id,
-            appName: _str(r['client_name']),
+            appName: clientDisplayName(r['client_name']),
             createdAt: at,
             undoneAt: _time(r['undone_at']),
             lines: planAppChangeLines(r['changes']),
@@ -125,7 +129,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
     final out = <String, String>{};
     for (final r in rows) {
       final id = _str(r['client_id']);
-      final name = _str(r['client_name']);
+      final name = clientDisplayName(r['client_name']);
       if (id != null && name != null) out.putIfAbsent(id, () => name);
     }
     return out;
@@ -179,7 +183,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
         if (_str(r['id']) case final id?)
           WholePlanDraftRow(
             id: id,
-            appName: _str(r['client_name']),
+            appName: clientDisplayName(r['client_name']),
             verdict: _str(r['verdict']) ?? 'unknown',
             summary: planDraftSummary(r['plan'], r['weeks']),
             reasons: planDraftReasons(r['reasons']),

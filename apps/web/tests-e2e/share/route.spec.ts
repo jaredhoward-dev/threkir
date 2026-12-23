@@ -30,6 +30,12 @@ test.describe('/share/route/[id] — anon', () => {
 		// to keep the assertion pinned at the body-level summary strip.)
 		await expect(page.locator('.route-meta .surface-tag')).toHaveText('Road');
 		await expect(page.locator('.route-meta')).toContainText('10');
+
+		// One filled button (issue #1631 rule 6): the ask under the stats
+		// leads and the card at the foot repeats it, outlined.
+		await expect(page.getByTestId('share-route-signup-ask').getByRole('link')).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('share-route-signup')).toHaveClass(/btn-outline/);
+		await expect(page.getByTestId('share-route-signup')).not.toHaveClass(/btn-primary/);
 	});
 
 	test('anon visitor gets full SEO unfurl tags on the share page', async ({ page }) => {

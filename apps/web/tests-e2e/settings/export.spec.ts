@@ -23,6 +23,25 @@ import { chooseRunsList, chooseEverything, openOtherFormats } from '../fixtures/
 test.describe('/settings/account/data — data export', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
+	test('Your data is two rows: Import runs, where restoring lives, and Download my data', async ({
+		page
+	}) => {
+		await page.goto('/settings/account');
+		const rows = page.getByTestId('your-data').getByRole('link');
+		await expect(rows).toHaveCount(2);
+		await expect(page.getByTestId('your-data-import')).toContainText('Import runs');
+		await expect(page.getByTestId('your-data-import')).toHaveAttribute('href', '/settings/integrations');
+
+		await page.getByTestId('your-data-download').click();
+		await expect(page).toHaveURL(/\/settings\/account\/data$/);
+		await expect(page.getByTestId('download-everything')).toBeChecked();
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
+
+		await page.goto('/settings/integrations');
+		await expect(page.locator('input[type="file"][accept=".zip"]')).toBeAttached();
+	});
+
 	test('Export All Runs (CSV) downloads a dated CSV with seed rows', async ({
 		page
 	}) => {
@@ -249,13 +268,13 @@ test.describe('/settings/account/data — data export', () => {
 		expect(downloaded).toBe(false);
 	});
 
-	test('Cloud export (GPX zip) surfaces a server-side failure as a toast', async ({
+	test('Cloud export (GPX zip) surfaces a server-side failure that stays with Try again', async ({
 		page
 	}) => {
-		// A 500 from the EF must surface as a readable error toast
-		// instead of swallowing the failure, otherwise a user staring
-		// at a stuck "Building zip…" button has no idea why nothing
-		// happens.
+		// A 500 from the EF must surface as a readable failure that
+		// stays on the page with Try again (decisions § 3099), otherwise
+		// a user staring at a stuck "Building zip…" button has no idea
+		// why nothing happens.
 		await page.route('**/functions/v1/export-data', (route) =>
 			route.fulfill({
 				status: 500,
@@ -267,9 +286,13 @@ test.describe('/settings/account/data — data export', () => {
 		await page.goto('/settings/account/data');
 		await openOtherFormats(page);
 		await page.getByRole('button', { name: /Cloud export \(GPX zip\)/ }).click();
-		await expect(page.getByText(/Export failed:/)).toBeVisible({
+		await expect(page.getByTestId('export-job-state')).toHaveAttribute('data-state', 'failed', {
 			timeout: 5_000
 		});
+		await expect(page.getByTestId('export-job-failed')).toContainText(/Export failed:/);
+		await expect(page.getByTestId('export-job-retry')).toBeVisible();
+		// The card is the one announcement: no toast repeats it.
+		await expect(page.locator('.toast-error')).toHaveCount(0);
 	});
 
 	test('Full account archive posts {format:"backup"} and opens the signed URL', async ({
@@ -324,7 +347,7 @@ test.describe('/settings/account/data — data export', () => {
 		});
 	});
 
-	test('Full account archive surfaces a server-side failure as a toast', async ({
+	test('Full account archive surfaces a server-side failure that stays with Try again', async ({
 		page
 	}) => {
 		// Fail-closed: a 500 must not leave the button stuck on
@@ -339,9 +362,13 @@ test.describe('/settings/account/data — data export', () => {
 
 		await page.goto('/settings/account/data');
 		await chooseEverything(page);
-		await expect(page.getByText(/Export failed:/)).toBeVisible({
+		await expect(page.getByTestId('export-job-state')).toHaveAttribute('data-state', 'failed', {
 			timeout: 5_000
 		});
+		await expect(page.getByTestId('export-job-failed')).toContainText(/Export failed:/);
+		await expect(page.getByTestId('export-job-retry')).toBeVisible();
+		// The card is the one announcement: no toast repeats it.
+		await expect(page.locator('.toast-error')).toHaveCount(0);
 	});
 
 	test('a truncated cloud export says so instead of "Export ready"', async ({

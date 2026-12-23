@@ -5,7 +5,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show ExerciseRow, GymWorkoutRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeading;
+import 'package:ui_kit/ui_kit.dart' show EmptyState, PageHeading;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
@@ -19,7 +19,6 @@ import '../lib/screens/gym_screen.dart';
 import '../lib/screens/routine_library_screen.dart';
 import '../lib/screens/sessions_screen.dart';
 import '../lib/widgets/pending_sync_banner.dart';
-import '../lib/widgets/surface_peer_strip.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
 import 'worst_case_layout.dart';
@@ -218,12 +217,31 @@ const Map<String, Object?> _draftSnapshot = {
   ],
 };
 
+/// [_draftSnapshot] as this app version writes it, with the session's steps.
+final Map<String, Object?> _draftWithSteps = {
+  ..._draftSnapshot,
+  'steps': [
+    for (var i = 0; i < 2; i++)
+      {
+        'exercise_name': 'Bench',
+        'exercise_key': 'bench',
+        'set_index': i,
+        'set_type': 'working',
+        'target_reps_min': 5,
+        'target_weight_kg': 80.0,
+        'rest_s': 0,
+      },
+  ],
+};
+
 /// A store pair seeded with an in-flight guided-session draft (one logged
 /// bench set of a two-set routine) plus the routine it came from — the state
 /// a mid-session process kill leaves behind.
 Future<({LocalGymStore store, LocalRoutineStore routines, Directory dir})>
     _seedDraft(WidgetTester tester,
-        {bool withRoutine = true, Object? draftMarker = _defaultMarker}) async {
+        {bool withRoutine = true,
+        Object? draftMarker = _defaultMarker,
+        bool edited = false}) async {
   late LocalGymStore store;
   late LocalRoutineStore routines;
   late Directory dir;
@@ -260,9 +278,18 @@ Future<({LocalGymStore store, LocalRoutineStore routines, Directory dir})>
           'id': 'routine-1',
           'title': 'Bench routine',
           'exercise_count': 1,
-          'last_modified_at': '2026-03-01T09:00:00.000Z',
+          'last_modified_at':
+              edited ? '2026-03-01T11:00:00.000Z' : '2026-03-01T09:00:00.000Z',
         },
         [
+          if (edited)
+            StoredRoutineExercise(
+              exerciseName: 'Row',
+              exerciseKey: 'row',
+              sets: [
+                StoredRoutineSet(targetRepsMin: 8, targetWeightKg: 40, restS: 0),
+              ],
+            ),
           StoredRoutineExercise(
             exerciseName: 'Bench',
             exerciseKey: 'bench',
@@ -288,6 +315,8 @@ Widget _gymScreen(LocalGymStore store, LocalRoutineStore routines) =>
         routineStore: routines,
       ),
     );
+
+final _viewBar = find.byKey(const ValueKey('gym-view-bar')).hitTestable();
 
 void main() {
   // The list rows render a localised date via formatDateMed → intl DateFormat,
@@ -516,7 +545,8 @@ void main() {
           home: GymScreen(api: _HangingApi(), store: store),
         ));
         await tester.pump();
-        final add = find.byTooltip(l10n.gymLog);
+        final add = find.descendant(
+            of: find.byType(EmptyState), matching: find.text(l10n.gymLog));
         expect(add, findsOneWidget);
         await tester.tap(add);
         await tester.pump();
@@ -642,7 +672,7 @@ void main() {
       await tester.pumpWidget(_gymScreen(s.store, s.routines));
       await tester.pumpAndSettle();
 
-      final strip = find.byType(SurfacePeerStrip);
+      final strip = _viewBar;
       expect(strip, findsOneWidget);
       expect(
           find.descendant(of: strip, matching: find.text('Log')), findsOneWidget);
@@ -664,14 +694,14 @@ void main() {
       await tester.pumpAndSettle();
 
       final records = find.descendant(
-          of: find.byType(SurfacePeerStrip), matching: find.text('Records'));
+          of: _viewBar, matching: find.text('Records'));
       expect(records, findsOneWidget);
       await tester.tap(records);
       await tester.pumpAndSettle();
       expect(find.byType(GymRecordsScreen), findsOneWidget);
     });
 
-    testWidgets('an un-init()ed routine store hides the Gym routines peer',
+    testWidgets('an un-init()ed routine store hides the Gym routines view',
         (tester) async {
       // A routine store whose init() threw is resident but directoryless, and
       // every write to it then refuses (decisions § 660). Offering the peer
@@ -681,25 +711,95 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.descendant(
-              of: find.byType(SurfacePeerStrip),
+              of: _viewBar,
               matching: find.text('Gym routines')),
           findsNothing);
       expect(
           find.descendant(
-              of: find.byType(SurfacePeerStrip), matching: find.text('Log')),
+              of: _viewBar, matching: find.text('Log')),
           findsNothing,
           reason: 'a switch between one view is no switch');
     });
 
-    testWidgets('Gym routines opens the routine library', (tester) async {
+    testWidgets('Gym routines switches in place, and its actions replace Log workout', (tester) async {
       final s = await seed(tester);
       await tester.pumpWidget(_gymScreen(s.store, s.routines));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
-          of: find.byType(SurfacePeerStrip),
+          of: _viewBar,
           matching: find.text('Gym routines')));
       await tester.pumpAndSettle();
       expect(find.byType(RoutineLibraryScreen), findsOneWidget);
+      expect(
+          tester.state<NavigatorState>(find.byType(Navigator).first).canPop(),
+          isFalse,
+          reason: 'a chip switches the view and never pushes a page');
+      expect(_viewBar,
+          findsOneWidget,
+          reason: 'the chips stay on every view');
+      final log = find.byKey(const Key('gymMenuLog'));
+      final newRoutine = find.byKey(const Key('routinesMenuNew'));
+      final library = find.byKey(const Key('routinesMenuLibrary'));
+      Future<void> openMenu() async {
+        await tester.tap(find.byKey(const Key('hub-menu')).hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      await openMenu();
+      expect(newRoutine, findsOneWidget);
+      expect(library, findsOneWidget);
+      expect(log, findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('tab-view-log')).hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.byType(RoutineLibraryScreen), findsNothing);
+      await openMenu();
+      expect(log, findsOneWidget);
+      expect(newRoutine, findsNothing);
+      expect(library, findsNothing);
+    });
+
+    testWidgets('Records falls back to Log when its last record is deleted',
+        (tester) async {
+      final s = await seed(tester, withRecord: true);
+      await tester.pumpWidget(_gymScreen(s.store, s.routines));
+      await tester.pumpAndSettle();
+      final records =
+          find.descendant(of: _viewBar, matching: find.text('Records'));
+      await tester.tap(records);
+      await tester.pumpAndSettle();
+      expect(find.byType(GymRecordsScreen), findsOneWidget);
+
+      await tester.runAsync(
+          () => s.store.deleteLocal(s.store.workouts.single.id));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(GymRecordsScreen), findsNothing);
+      expect(records, findsNothing);
+      expect(find.byKey(const Key('hub-menu')).hitTestable(), findsOneWidget,
+          reason: 'the Log view, with its ⋮');
+
+      await tester.runAsync(() => s.store.createLocal(
+            title: 'Pull day',
+            startedAt: DateTime.utc(2026, 2, 2),
+            sets: const [
+              (
+                exerciseName: 'Row',
+                reps: 5,
+                weightKg: 60.0,
+                rpe: null,
+                setType: null,
+                durationS: null,
+                exerciseId: null
+              ),
+            ],
+          ));
+      await tester.pumpAndSettle();
+      expect(records, findsOneWidget);
+      expect(find.byType(GymRecordsScreen), findsNothing,
+          reason: 'a new record does not pull the runner off the log');
     });
 
     testWidgets('a signed-in gym reaches its own session plans',
@@ -716,7 +816,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final strip = find.byType(SurfacePeerStrip);
+      final strip = _viewBar;
       final sessions =
           find.descendant(of: strip, matching: find.text('Session plans'));
       expect(sessions, findsOneWidget);
@@ -749,7 +849,7 @@ void main() {
       ));
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.byType(SurfacePeerStrip), findsOneWidget);
+      expect(_viewBar, findsOneWidget);
       expect(find.byType(PendingSyncBanner), findsOneWidget);
       // The arrival read is bounded now, so let its client timeout expire
       // rather than leaving the timer pending at teardown.
@@ -918,6 +1018,88 @@ void main() {
           reason: 'finishing must clear the draft marker');
       expect(meta['gym_adherence'], 'completed');
 
+    });
+
+    // decisions § 3161: the replay is by step position, so a routine edited on
+    // web in the meantime must not decide which exercise a logged set is.
+    for (final (name, withRoutine) in [('edited', true), ('deleted', false)]) {
+      testWidgets(
+          'offline, a session whose routine was $name resumes on its own steps',
+          (tester) async {
+        final s = await _seedDraft(tester,
+            withRoutine: withRoutine,
+            edited: withRoutine,
+            draftMarker: _draftWithSteps);
+        addTearDown(() => s.dir.deleteSync(recursive: true));
+
+        await tester.pumpWidget(_gymScreen(s.store, s.routines));
+        await tester.pump();
+        expect(find.text('Bench routine · 1 set logged'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Resume'));
+        await tester.pumpAndSettle();
+        expect(find.text('Set 2 of 2 · 2 of 2 in session'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+        await tester.pump();
+        await tester.tap(find.text('Finish'));
+        await _pumpUntil(
+            tester,
+            () => tester.any(find.text(
+                "Saved on this phone. It will sync when you're back online.")),
+            describe: 'the saved banner after Finish');
+
+        final w = s.store.workouts.single;
+        expect([for (final set in w.sets) set['exercise_name']],
+            ['Bench', 'Bench']);
+        final results =
+            (w.row['metadata'] as Map)['gym_step_results'] as List;
+        expect({for (final r in results) (r as Map)['exercise_key']}, {'bench'});
+      });
+    }
+
+    testWidgets('a session with its own steps is offered though routines failed to load',
+        (tester) async {
+      final s = await _seedDraft(tester,
+          withRoutine: false, draftMarker: _draftWithSteps);
+      addTearDown(() => s.dir.deleteSync(recursive: true));
+
+      // Never initialised, which is what a failed init leaves behind.
+      await tester.pumpWidget(_gymScreen(s.store, LocalRoutineStore()));
+      await tester.pump();
+      expect(find.widgetWithText(FilledButton, 'Resume'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a session saved by an older app is not resumed onto an edited routine',
+        (tester) async {
+      final s = await _seedDraft(tester, edited: true);
+      addTearDown(() => s.dir.deleteSync(recursive: true));
+
+      await tester.pumpWidget(_gymScreen(s.store, s.routines));
+      await tester.pump();
+
+      expect(
+          find.text('This routine changed since you started'), findsOneWidget);
+      expect(
+          find.textContaining(
+              'Resuming would put those sets under the wrong exercises.'),
+          findsOneWidget);
+      expect(find.text('Resume'), findsNothing);
+      await tester.tap(find.text('This routine changed since you started'));
+      await tester.pumpAndSettle();
+      expect(find.text('Complete set'), findsNothing,
+          reason: 'the card itself must not resume either');
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save as is'));
+      await _pumpUntil(
+          tester,
+          () => !tester.any(find.text('This routine changed since you started')),
+          describe: 'the card to clear after "Save as is"');
+      final w = s.store.workouts.single;
+      expect(w.sets.single['exercise_name'], 'Bench');
+      expect(w.sets.single['weight_kg'], 80.0);
+      expect((w.row['metadata'] as Map).containsKey('gym_session_draft'), isFalse);
     });
 
     testWidgets('Save as is keeps the sets and clears the draft marker',

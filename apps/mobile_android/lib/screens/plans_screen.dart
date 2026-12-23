@@ -16,8 +16,7 @@ import 'package:ui_kit/ui_kit.dart'
         HubTabBody,
         ListCard,
         ListSummary,
-        LoadingState,
-        PrimaryAction;
+        LoadingState;
 
 import '../plan_app_change_api.dart';
 import '../widgets/plan_app_changes.dart';
@@ -88,17 +87,22 @@ class PlansScreen extends StatefulWidget {
 class _PlansScreenState extends State<PlansScreen> {
   List<TrainingPlanRow> _plans = const [];
   bool _loading = true;
+  bool _loadedOnce = false;
   _PlansLoadError? _error;
   _StatusFilter _filter;
   String? _creatingStarterId;
   late final PlanAppChangeApi? _planAppChangeApi = widget.planAppChangeApi ??
       (ApiClient.isInitialized ? SupabasePlanAppChangeApi() : null);
 
+  /// Global, so the section keeps its state (an open dialog, a start still
+  /// out) when a refresh takes the list from empty to its first plan.
+  final GlobalKey _draftsKey = GlobalKey();
+
   Widget _aiDrafts() => switch (_planAppChangeApi) {
         final api? => WholePlanDraftsSection(
-            key: ValueKey(
-                'whole-plan-drafts-${widget.training.serverChanges.value}'),
+            key: _draftsKey,
             api: api,
+            reloadOn: widget.training.serverChanges,
             onStarted: (_) => _load(),
           ),
         null => const SizedBox.shrink(),
@@ -153,9 +157,10 @@ class _PlansScreenState extends State<PlansScreen> {
     // A list already on screen stays there while it refreshes; a failed
     // refresh is a banner over it, as on plan detail, not an error page that
     // takes the plans away. The list reloads on every TrainingService change.
-    final refreshing = _plans.isNotEmpty;
+    // An empty list stays too: its drafts section may have a dialog open.
+    final refreshing = _loadedOnce;
     setState(() {
-      _loading = true;
+      _loading = !refreshing;
       _error = null;
     });
     try {
@@ -165,6 +170,7 @@ class _PlansScreenState extends State<PlansScreen> {
       setState(() {
         _plans = p;
         _loading = false;
+        _loadedOnce = true;
       });
     } catch (e, s) {
       debugPrint('PlansScreen._load failed: $e\n$s');
@@ -306,10 +312,16 @@ class _PlansScreenState extends State<PlansScreen> {
     }
     return HubTabBody(
       title: l10n.runSurfaceTabPlans,
-      // A second way to get a plan, as on web, so it is behind the ⋮ rather
-      // than a tab or a second primary button; with no plans it is a labelled
-      // button under the starters, where a runner looking for a plan is.
+      // With no plans the library is a labelled button under the starters
+      // instead, where a runner looking for a plan is.
       menu: [
+        HubMenuItem(
+          itemKey: const ValueKey('plans-new-plan'),
+          label: l10n.plansNewPlan,
+          description: l10n.plansNewPlanDescription,
+          icon: Icons.add,
+          onSelected: _openNewPlan,
+        ),
         if (_plans.isNotEmpty)
           HubMenuItem(
             itemKey: const ValueKey('plans-browse-library'),
@@ -319,11 +331,6 @@ class _PlansScreenState extends State<PlansScreen> {
             onSelected: _openLibrary,
           ),
       ],
-      primary: PrimaryAction(
-        label: l10n.plansNewPlan,
-        icon: Icons.add,
-        onPressed: _openNewPlan,
-      ),
       filters: _plans.isEmpty ? null : _filterBar(l10n),
       onRefresh: () => pullToRefresh(_load),
       body: AsyncView<List<TrainingPlanRow>>(
@@ -348,6 +355,12 @@ class _PlansScreenState extends State<PlansScreen> {
                 onPick: _createStarter,
               ),
               const SizedBox(height: AppSpace.sm),
+              TextButton.icon(
+                key: const ValueKey('plans-empty-new-plan'),
+                onPressed: _openNewPlan,
+                icon: const Icon(Icons.add),
+                label: Text(l10n.plansNewPlan),
+              ),
               TextButton.icon(
                 key: const ValueKey('plans-empty-browse-library'),
                 onPressed: _openLibrary,
@@ -409,7 +422,7 @@ class _PlansScreenState extends State<PlansScreen> {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppInsets.pageTop,
-          AppInsets.gutter, fabScrollClearance(context)),
+          AppInsets.gutter, listEndClearance(context)),
       itemCount: shown.length + 1,
       separatorBuilder: (_, i) =>
           SizedBox(height: i == 0 ? 0 : AppInsets.itemGap),

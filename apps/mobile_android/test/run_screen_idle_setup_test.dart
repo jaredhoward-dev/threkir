@@ -9,6 +9,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppMenuRow;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/audio_cues.dart';
@@ -17,22 +18,27 @@ import '../lib/ble_treadmill.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/widgets/route_picker_sheet.dart';
+import '../lib/screens/explore_screen.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/start_planned_workout.dart';
 import '../lib/training.dart' show toIsoDate;
 import '../lib/training_service.dart';
 import '../lib/widgets/idle_setup_chip.dart';
+import '../lib/widgets/loaded_workout_card.dart';
 import '../lib/widgets/todays_workout_card.dart';
 import '../lib/widgets/top_banner.dart' show kTopBannerMaxDuration;
 import 'pre_run_dialogs.dart';
 import 'pump_until.dart';
+import 'run_idle_options.dart';
 import 'supabase_test_init.dart';
+import 'worst_case_layout.dart';
 
 /// The Run start screen's setup state (issue #1226): what the runner loads
 /// before GO must be visible, removable, and must not outlive the run it was
@@ -127,6 +133,69 @@ class _LiveApi extends ApiClient {
   }
 }
 
+/// Signed in beside the start line of one park course, whose route is theirs
+/// to read whole.
+class _CourseApi extends _LiveApi {
+  final List<String> routeReads = [];
+
+  /// Holds the route read open until completed, as a slow network would.
+  Completer<void>? routeGate;
+
+  @override
+  Future<List<cm.ParkCourseListing>> fetchParkCoursesStartingIn({
+    required double minLat,
+    required double minLng,
+    required double maxLat,
+    required double maxLng,
+  }) async =>
+      [
+        cm.ParkCourseListing(
+          course: cm.ParkCourseRow.fromJson({
+            'id': 'c1',
+            'park_id': 'p1',
+            'global_segment_id': 's1',
+            'route_id': _loop.id,
+            'slug': 'river-loop',
+            'short_name': 'River 5K',
+            'course_shape': 'loop',
+            'status': 'open',
+            'geometry_source': 'osm',
+            'seasonal_closures': const <dynamic>[],
+            'checkpoints': const <dynamic>[],
+            'created_at': '2026-11-20T00:00:00Z',
+          }),
+          segment: cm.GlobalSegmentRow.fromJson({
+            'id': 's1',
+            'name': 'River Park, 5 km',
+            'waypoints': [
+              {'lat': 47.3703, 'lng': 8.54},
+              {'lat': 47.3743, 'lng': 8.54},
+            ],
+            'distance_m': 5000,
+            'surface': 'trail',
+            'is_active': true,
+            'created_at': '2026-11-20T00:00:00Z',
+            'start_gate_lat': 47.3703,
+            'start_gate_lng': 8.54,
+            'start_gate_bearing_deg': 0,
+            'start_gate_half_width_m': 15,
+            'end_gate_lat': 47.3703,
+            'end_gate_lng': 8.54,
+            'end_gate_bearing_deg': 0,
+            'end_gate_half_width_m': 15,
+          }),
+        ),
+      ];
+
+  @override
+  Future<({cm.Route? route, String? ownerId})> fetchRouteById(
+      String routeId) async {
+    routeReads.add(routeId);
+    await routeGate?.future;
+    return (route: _loop, ownerId: userId);
+  }
+}
+
 /// Signed in with no route of their own on the phone, and one bookmark.
 class _BookmarkApi extends _LiveApi {
   @override
@@ -144,6 +213,8 @@ class _BookmarkApi extends _LiveApi {
 
 /// No plan behind a loaded workout, so no backend round-trip. With [today]
 /// the active plan has that workout scheduled for today.
+int _overviewReads = 0;
+
 class _IdleTraining extends TrainingService {
   final cm.PlanWorkoutRow? today;
   final Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow;
@@ -159,6 +230,7 @@ class _IdleTraining extends TrainingService {
 
   @override
   Future<ActivePlanOverview?> fetchActiveOverview() async {
+    _overviewReads++;
     final wo = today;
     if (wo == null) return null;
     final now = DateTime.now();
@@ -249,6 +321,17 @@ final _hill = cm.Route(
   ],
 );
 
+final _longNamed = cm.Route(
+  id: 'route-long',
+  userId: 'u1',
+  name: 'Deep Run Park, 10 km (2 laps) by the ponds and back',
+  distanceMetres: 10000,
+  waypoints: const [
+    cm.Waypoint(lat: 47.37, lng: 8.54),
+    cm.Waypoint(lat: 47.371, lng: 8.541),
+  ],
+);
+
 const _workoutKeys = [
   cm.MetadataKeys.planWorkoutId,
   cm.MetadataKeys.workoutStepResults,
@@ -322,8 +405,10 @@ void main() {
     cm.Route? initialRoute,
     cm.PlanWorkoutRow? todayWorkout,
     ApiClient? api,
+    Locale? worstCaseLocale,
     Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow,
   }) async {
+    _overviewReads = 0;
     SharedPreferences.setMockInitialValues({});
     final prefs = preferences = Preferences();
     await prefs.init();
@@ -333,29 +418,30 @@ void main() {
     final social = SocialService();
     routeStore = LocalRouteStore()
       ..debugSeed(routes, dir: runsDir, markSynced: false);
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: RunStopDock(
-          docked: true,
-          child: RunScreen(
-            apiClient: api,
-            runStore: runStore,
-            routeStore: routeStore,
-            preferences: prefs,
-            audioCues: AudioCues(),
-            social: social,
-            raceController: RaceController(social),
-            training: _IdleTraining(today: todayWorkout, workoutNow: workoutNow),
-            heartRate: BleHeartRate(),
-            treadmill: BleTreadmill(),
-            initialWorkout: initialWorkout,
-            initialRoute: initialRoute,
-          ),
-        ),
+    final home = RunStopDock(
+      docked: true,
+      child: RunScreen(
+        apiClient: api,
+        runStore: runStore,
+        routeStore: routeStore,
+        preferences: prefs,
+        audioCues: AudioCues(),
+        social: social,
+        raceController: RaceController(social),
+        training: _IdleTraining(today: todayWorkout, workoutNow: workoutNow),
+        heartRate: BleHeartRate(),
+        treadmill: BleTreadmill(),
+        initialWorkout: initialWorkout,
+        initialRoute: initialRoute,
       ),
     );
+    await tester.pumpWidget(worstCaseLocale != null
+        ? worstCaseApp(locale: worstCaseLocale, home: home)
+        : MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: home,
+          ));
     await tester.pump();
     return runStore;
   }
@@ -549,21 +635,21 @@ void main() {
 
   group('the followed route', () {
     Future<void> openPicker(WidgetTester tester) async {
-      await tester.tap(find.text('Change route'));
+      await tester.tap(find.byKey(const ValueKey('run-idle-route')));
       await tester.pumpAndSettle();
       expect(find.byType(RoutePickerSheet), findsOneWidget);
     }
 
     testWidgets('survives backing out of the picker', (tester) async {
       await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
-      expect(find.text('FOLLOWING'), findsOneWidget);
+      expect(followedName(tester), isNotNull);
 
       await openPicker(tester);
       // System back, the gesture a runner uses to leave a list.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.text('FOLLOWING'), findsOneWidget,
+      expect(followedName(tester), isNotNull,
           reason: 'looking at the list and backing out changes nothing');
       expect(find.text('River loop'), findsOneWidget);
       await unmount(tester);
@@ -576,12 +662,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('route-picker-no-route')));
       await tester.pumpAndSettle();
 
-      expect(find.text('FOLLOWING'), findsNothing);
-      expect(find.text('Choose route'), findsOneWidget);
+      expect(followedName(tester), isNull);
+      expect(find.text('No route'), findsOneWidget);
       await unmount(tester);
     });
 
-    testWidgets('is cleared by the x on its card, with no confirm',
+    testWidgets('is cleared by the x on its chip, with no confirm',
         (tester) async {
       await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
 
@@ -593,56 +679,72 @@ void main() {
 
       expect(find.byType(AlertDialog), findsNothing,
           reason: 'picking the route again undoes it, so nothing to confirm');
-      expect(find.text('FOLLOWING'), findsNothing);
+      expect(followedName(tester), isNull);
       expect(find.text('River loop'), findsNothing);
-      expect(find.text('Choose route'), findsOneWidget);
+      expect(find.text('No route'), findsOneWidget);
       await unmount(tester);
     });
 
-    testWidgets('its card switches the turn cues, and has no switch while '
+    testWidgets('the picker switches the turn cues, and has no switch while '
         'spoken cues are off', (tester) async {
       await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
       final toggle = find.byKey(const ValueKey('run-route-turn-cues'));
+      expect(toggle, findsNothing, reason: 'the route card and its switch went');
+      await openPicker(tester);
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
       await tester.tap(toggle);
       await tester.pump();
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
       expect(preferences.turnByTurnCues, isFalse);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(followedName(tester), 'River loop',
+          reason: 'switching the cues is not a pick');
 
       await preferences.setAudioCues(false);
-      await tester.pump();
+      await openPicker(tester);
       expect(toggle, findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await unmount(tester);
     });
 
     testWidgets('can be a bookmark, with no saved route on the phone',
         (tester) async {
       await pumpRunScreen(tester, api: _BookmarkApi());
-      await tester.tap(find.text('Choose route'));
+      await tester.tap(find.text('No route'));
       await tester.pumpAndSettle();
       expect(find.byType(RoutePickerSheet), findsOneWidget);
       await tester.tap(find.text('River loop'));
       await tester.pumpAndSettle();
-      expect(find.text('FOLLOWING'), findsOneWidget);
+      expect(followedName(tester), isNotNull);
       await unmount(tester);
     });
 
-    testWidgets('signed out with no saved route, says where to get one',
+    testWidgets('signed out with no saved route, offers Explore routes',
         (tester) async {
       await pumpRunScreen(tester);
-      await tester.tap(find.text('Choose route'));
+      await tester.tap(find.text('No route'));
       await tester.pump();
       expect(find.byType(RoutePickerSheet), findsNothing);
-      expect(find.text('No routes saved. Import one from the Routes tab.'),
-          findsOneWidget);
-      await tester.pump(kTopBannerMaxDuration);
+      expect(find.text('No routes saved yet'), findsOneWidget);
+      expect(find.textContaining('Routes tab'), findsNothing,
+          reason: 'an action, not a sentence pointing somewhere else');
+
+      await tester.tap(find.text('Explore routes'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ExploreScreen), findsOneWidget,
+          reason: 'with no shell listening the link pushes Explore itself');
+      expect(find.text('No routes saved yet'), findsNothing,
+          reason: 'taking the action dismisses the banner');
       await unmount(tester);
     });
 
-    testWidgets('opens the picker when its card is tapped', (tester) async {
+    testWidgets('opens the picker when its chip is tapped', (tester) async {
       await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
 
-      await tester.tap(find.text('FOLLOWING'));
+      await tester.tap(find.text('River loop'));
       await tester.pumpAndSettle();
       expect(find.byType(RoutePickerSheet), findsOneWidget);
       expect(
@@ -654,7 +756,7 @@ void main() {
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('FOLLOWING'), findsOneWidget);
+      expect(followedName(tester), isNotNull);
       await unmount(tester);
     });
   });
@@ -673,7 +775,7 @@ void main() {
       expect(followedName(tester), isNull,
           reason: 'a finished run has spent its route');
 
-      await tester.tap(find.text('Choose route'));
+      await tester.tap(find.text('No route'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Hill repeat'));
       await tester.pumpAndSettle();
@@ -812,96 +914,185 @@ void main() {
   });
 
   group('the setup row', () {
-    IdleSetupChip chip(WidgetTester tester, String label) =>
-        tester.widget<IdleSetupChip>(find.widgetWithText(IdleSetupChip, label));
+    IdleSetupChip routeChip(WidgetTester tester) => tester
+        .widget<IdleSetupChip>(find.byKey(const ValueKey('run-idle-route')));
 
-    Color fill(WidgetTester tester, String label) => tester
-        .widget<Material>(find
-            .descendant(
-                of: find.widgetWithText(IdleSetupChip, label),
-                matching: find.byType(Material))
-            .first)
-        .color!;
+    Badge optionsBadge(WidgetTester tester) => tester.widget<Badge>(find
+        .descendant(
+            of: find.byKey(const ValueKey('run-idle-options')),
+            matching: find.byType(Badge)));
 
-    testWidgets('is one control style, with set and not-set told apart',
+    testWidgets('is an activity chip, a route chip and the Options icon',
         (tester) async {
       await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
 
+      final row = find.ancestor(
+          of: find.byKey(const ValueKey('run-idle-route')),
+          matching: find.byType(Row)).first;
+      expect(
+          find.descendant(of: row, matching: find.byType(IdleSetupChip)),
+          findsNWidgets(2));
+      expect(find.descendant(of: row, matching: find.byType(TextButton)),
+          findsNothing);
+      expect(find.descendant(of: row, matching: find.byType(OutlinedButton)),
+          findsNothing);
       for (final label in const [
-        'Change route',
         'Share live link',
         'Guided run',
         'Race strategy',
         'Training plans',
       ]) {
-        expect(find.widgetWithText(IdleSetupChip, label), findsOneWidget,
-            reason: '"$label" is a setup-row chip');
+        expect(find.text(label), findsNothing,
+            reason: '"$label" is in the Options sheet, not on the page');
       }
-      final row = find.ancestor(
-          of: find.widgetWithText(IdleSetupChip, 'Guided run'),
-          matching: find.byType(Wrap));
-      expect(find.descendant(of: row, matching: find.byType(TextButton)),
-          findsNothing);
-      expect(find.descendant(of: row, matching: find.byType(OutlinedButton)),
-          findsNothing);
 
-      expect(chip(tester, 'Change route').isSet, isTrue);
-      expect(chip(tester, 'Guided run').isSet, isFalse);
-      expect(fill(tester, 'Change route'),
-          isNot(fill(tester, 'Guided run')),
-          reason: 'a set item must not look like an unset one');
+      expect(routeChip(tester).isSet, isTrue);
+      expect(routeChip(tester).label, 'River loop');
+      final activity = tester.widget<IdleSetupChip>(
+          find.byKey(const ValueKey('run-idle-activity')));
+      expect(activity.label, 'Run');
+      expect(activity.isSet, isFalse);
 
       await tester.tap(find.byTooltip('Remove route'));
       await tester.pump();
-      expect(chip(tester, 'Choose route').isSet, isFalse);
-      expect(fill(tester, 'Choose route'), fill(tester, 'Guided run'));
+      expect(routeChip(tester).isSet, isFalse);
+      expect(routeChip(tester).label, 'No route');
+      expect(find.byTooltip('Remove route'), findsNothing);
       await unmount(tester);
     });
 
-    testWidgets('an armed guided run looks set and its x disarms it',
-        (tester) async {
+    testWidgets('the Options icon is a 48 dp target named Options, with no '
+        'dot while nothing is set', (tester) async {
+      await pumpRunScreen(tester);
+      final options = find.byTooltip('Options');
+      expectTouchTarget(tester, options);
+      expect(optionsBadge(tester).isLabelVisible, isFalse);
+      expect(runOptionsSet(tester), isNull);
+
+      await openRunOptions(tester);
+      expect(find.text('Guided run'), findsOneWidget);
+      expect(find.text('Race strategy'), findsOneWidget);
+      expect(find.text('Share live link'), findsOneWidget);
+      expect(find.byType(AppMenuRow), findsNWidgets(3));
+      expect(find.text("Today's workout"), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    });
+
+    testWidgets('Race strategy is offered for a run only', (tester) async {
+      await pumpRunScreen(tester);
+      await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('run-idle-activity-walk')));
+      await tester.pumpAndSettle();
+
+      await openRunOptions(tester);
+      expect(find.text('Guided run'), findsOneWidget);
+      expect(find.text('Race strategy'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    });
+
+    testWidgets('an armed guided run puts the dot on Options, is named to a '
+        'screen reader, and its x in the sheet disarms it', (tester) async {
       final easy = lookupAppLocalizations(const Locale('en')).guidedEasy30Title;
       await pumpRunScreen(tester);
+
+      await openRunOptions(tester);
       expect(find.byTooltip('Remove guided run'), findsNothing,
           reason: 'nothing to remove while none is armed');
-
       await tester.tap(find.text('Guided run'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(easy));
       await tester.pumpAndSettle();
-      expect(chip(tester, easy).isSet, isTrue);
+      expect(optionsBadge(tester).isLabelVisible, isTrue);
+      expect(runOptionsSet(tester), 'Options. Set: $easy');
 
+      await openRunOptions(tester);
+      expect(find.text(easy), findsOneWidget,
+          reason: 'the row says which run is armed');
       final clear = find.byTooltip('Remove guided run');
       expectTouchTarget(tester, clear);
       await tester.tap(clear);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text(easy), findsNothing);
-      expect(chip(tester, 'Guided run').isSet, isFalse);
+      expect(optionsBadge(tester).isLabelVisible, isFalse);
+      expect(runOptionsSet(tester), isNull);
       await unmount(tester);
     });
 
-    testWidgets('a race strategy looks set and its x clears it',
-        (tester) async {
+    testWidgets('a race strategy puts the dot on Options and its x in the '
+        'sheet clears it', (tester) async {
       await pumpRunScreen(tester);
-      expect(find.byTooltip('Remove race strategy'), findsNothing);
 
+      await openRunOptions(tester);
+      expect(find.byTooltip('Remove race strategy'), findsNothing);
       await tester.tap(find.text('Race strategy'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Even pace'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
-      expect(chip(tester, 'Even pace').isSet, isTrue);
+      expect(optionsBadge(tester).isLabelVisible, isTrue);
+      expect(runOptionsSet(tester), 'Options. Set: Even pace');
+      // No route means no distance, which raises a banner over the row on
+      // its own timer.
+      await tester.pump(kTopBannerMaxDuration);
 
+      await openRunOptions(tester);
       final clear = find.byTooltip('Remove race strategy');
       expectTouchTarget(tester, clear);
       await tester.tap(clear);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(chip(tester, 'Race strategy').isSet, isFalse);
-      // No route means no distance, which raises a banner on its own timer.
-      await tester.pump(kTopBannerMaxDuration);
+      expect(runOptionsSet(tester), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets("Today's workout is a row only when the plan has one today, "
+        'and Load loads it', (tester) async {
+      await pumpRunScreen(tester, todayWorkout: _workout);
+      await pumpUntil(tester, () => _overviewReads > 0,
+          describe: 'the plan read');
+      await tester.pump();
+
+      await openRunOptions(tester);
+      expect(find.text("Today's workout"), findsOneWidget);
+      expect(find.text('Load'), findsOneWidget);
+      await tester.tap(find.text("Today's workout"));
+      await pumpUntil(tester,
+          () => find.byType(LoadedWorkoutCard).evaluate().isNotEmpty,
+          describe: 'the workout to load');
+      expect(optionsBadge(tester).isLabelVisible, isTrue);
+
+      await openRunOptions(tester);
+      expect(find.text("Today's workout"), findsNothing,
+          reason: 'it is loaded; its card under the row unloads it');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    });
+
+    worstCaseTestWidgets('fits one row with a long route name',
+        (tester, locale) async {
+      await pumpRunScreen(tester,
+          routes: [_longNamed],
+          initialRoute: _longNamed,
+          worstCaseLocale: locale);
+      final row = tester.getSize(find
+          .ancestor(
+              of: find.byKey(const ValueKey('run-idle-route')),
+              matching: find.byType(Row))
+          .first);
+      final chip = tester.getSize(find.byKey(const ValueKey('run-idle-route')));
+      expect(chip.height, row.height, reason: 'one row: nothing wrapped');
+      expect(find.byTooltip(lookupAppLocalizations(locale).runIdleOptions),
+          findsOneWidget);
+      expect(
+          tester.getSize(find.byKey(const ValueKey('run-idle-options'))).width,
+          greaterThanOrEqualTo(48));
       await unmount(tester);
     });
   });
@@ -912,16 +1103,16 @@ void main() {
       final api = _LiveApi();
       await pumpRunScreen(tester, api: api);
 
+      await openRunOptions(tester);
       await tester.tap(find.text('Share live link'));
       await pumpUntil(tester, () => api.calls.contains('begin'),
           describe: 'the pre-GO broadcast begin');
       await tester.pump();
-      expect(find.text('Share live link'), findsNothing,
+      expect(runOptionsSet(tester), 'Options. Set: Live link shared',
           reason: 'the idle screen must not look unchanged once shared');
-      final armed = tester.widget<IdleSetupChip>(
-          find.widgetWithText(IdleSetupChip, 'Live link shared'));
-      expect(armed.isSet, isTrue);
 
+      await openRunOptions(tester);
+      expect(find.text('Share live link'), findsNothing);
       await tester.tap(find.text('Live link shared'));
       await tester.pumpAndSettle();
       expect(find.text('Share link again'), findsOneWidget);
@@ -929,8 +1120,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.calls, contains('conclude'));
-      expect(find.text('Share live link'), findsOneWidget,
-          reason: 'stopped, the chip offers sharing again');
+      expect(runOptionsSet(tester), isNull,
+          reason: 'stopped, Options offers sharing again');
+      await openRunOptions(tester);
+      expect(find.text('Share live link'), findsOneWidget);
+      await tester.binding.handlePopRoute();
       await tester.pump(kTopBannerMaxDuration);
       await unmount(tester);
     });
@@ -963,19 +1157,93 @@ void main() {
         'Home', (tester) async {
       await pumpRunScreen(tester,
           routes: [_loop], initialRoute: _loop, todayWorkout: _workout);
-      await pumpUntil(
-          tester,
-          () => find.widgetWithText(IdleSetupChip, 'Autumn 10K block')
-              .evaluate()
-              .isNotEmpty,
+      await pumpUntil(tester, () => _overviewReads > 0,
           describe: 'the plan read');
+      await tester.pump();
 
-      expect(find.text('FOLLOWING'), findsOneWidget);
+      expect(followedName(tester), isNotNull);
       expect(find.byType(TodaysWorkoutCard), findsNothing,
           reason: "Home's Today carries today's workout and its Start "
               '(issue #1374); the start page no longer repeats it');
       expect(find.byKey(const ValueKey('run-idle-start')), findsNothing,
           reason: 'docked, the centre button is the Start');
+      await unmount(tester);
+    });
+  });
+
+  // Issue #1661: near a start line the page offers the course, and only the
+  // tap chooses it.
+  group('the nearby course chip', () {
+    const chip = ValueKey('pre-run-nearby-chip');
+    const loading = ValueKey('pre-run-nearby-loading');
+
+    Future<void> showChip(WidgetTester tester) async {
+      await pumpUntil(tester, () => geolocator._positions?.hasListener == true,
+          describe: 'the idle page listening for fixes');
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      await pumpUntil(tester, () => find.byKey(chip).evaluate().isNotEmpty,
+          describe: 'the nearby course chip');
+    }
+
+    testWidgets('follows its course on a tap, and not before', (tester) async {
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final api = _CourseApi();
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+      expect(
+          find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
+          findsOneWidget);
+      expect(api.routeReads, isEmpty);
+      expect(followedName(tester), isNull);
+
+      await tester.tap(find.byKey(chip));
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed');
+      expect(api.routeReads, [_loop.id]);
+      expect(followedName(tester), 'River loop');
+      expect(find.byKey(chip), findsNothing);
+      expect(pendingArmRunWithRoute.value, isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('shows it is loading and takes no second tap', (tester) async {
+      final api = _CourseApi()..routeGate = Completer<void>();
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(find.byKey(loading), findsOneWidget);
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(api.routeReads, [_loop.id]);
+
+      api.routeGate!.complete();
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed');
+      expect(api.routeReads, [_loop.id]);
+      await unmount(tester);
+    });
+
+    testWidgets('Start pressed while the course loads: the run starts at '
+        'once and follows the course when it lands', (tester) async {
+      final api = _CourseApi()..routeGate = Completer<void>();
+      final store = await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await reachRecording(tester);
+      expect(runRecordingActive.value, isTrue,
+          reason: 'Start does not wait on the course read');
+
+      api.routeGate!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await finishRecording(tester, store);
+      expect(store.captured.last.routeId, _loop.id);
       await unmount(tester);
     });
   });

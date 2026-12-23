@@ -39,6 +39,7 @@
     {
       "slug": "machicomoco-5k",
       "name": "Machicomoco State Park, 5 km",
+      "short_name": "Machicomoco 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -157,6 +158,7 @@
     {
       "slug": "machicomoco-10k",
       "name": "Machicomoco State Park, 10 km",
+      "short_name": "Machicomoco 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -311,6 +313,7 @@
     {
       "slug": "machicomoco-half",
       "name": "Machicomoco State Park, half marathon",
+      "short_name": "Machicomoco Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

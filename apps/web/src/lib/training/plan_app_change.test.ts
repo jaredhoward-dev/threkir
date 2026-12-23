@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appNameFor, discardDraftGone, planAppChangeLines, undoRefusal } from './plan_app_change.ts';
+import { appNameFor, planAppChangeLines, undoRefusal } from './plan_app_change.ts';
 
 const img = (over: Record<string, unknown> = {}) => ({
 	id: 'w1',
@@ -91,11 +91,6 @@ test('each refusal undo_plan_change raises maps to its reason', () => {
 	assert.deepEqual(undoRefusal('This change was already undone.'), { reason: 'alreadyUndone' });
 	assert.deepEqual(undoRefusal('No saved plan change of yours has that id.'), { reason: 'notFound' });
 	assert.equal(undoRefusal('Failed to fetch'), null);
-});
-
-test('a discard refused because the draft is no longer open is told apart', () => {
-	assert.equal(discardDraftGone('No open draft of yours has that id. (MCPN1)'), true);
-	assert.equal(discardDraftGone('Failed to fetch'), false);
 });
 
 test('the app name falls back to another change from the same client', () => {

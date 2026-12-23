@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { expect, test } from '../fixtures/test';
 import { browserDate } from '../fixtures/dates';
 import { readRow } from '../fixtures/db-read';
@@ -6,7 +8,7 @@ import { USER_B } from '../fixtures/users';
 
 /**
  * A whole plan a connected app drafted is started by a tap in the app, never
- * by a yes in the chat (issue #1672 C5/C8, decisions § 3113). USER_B has an
+ * by a yes in the chat (issue #1672 C5/C8, decisions § 3115). USER_B has an
  * open draft on /plans, seeded the way mcp_draft_training_plan stores one;
  * Start asks for a yes to its warning, then start_drafted_plan creates the
  * plan and the page opens it. Discard leaves no plan behind.
@@ -14,6 +16,9 @@ import { USER_B } from '../fixtures/users';
 
 const admin = getAdminClient();
 const NAME = 'e2e drafted 10K';
+// private.grade_whole_plan's fingerprint of a runner whose plans the draft
+// overlaps none of; any other value is refused as "your plans changed".
+const NO_OVERLAP = createHash('md5').update('[]').digest('hex');
 let draftId: string;
 
 function weeks() {
@@ -60,7 +65,7 @@ test.describe('starting a plan a connected app drafted', () => {
 			overlap: 'refuse',
 			verdict: 'unknown',
 			reasons: [{ code: 'history_too_short', level: 'unknown' }],
-			fingerprint: '0123456789abcdef0123456789abcdef',
+			fingerprint: NO_OVERLAP,
 		});
 		expect(error).toBeNull();
 	});

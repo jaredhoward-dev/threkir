@@ -228,10 +228,15 @@
 	}
 	let linkedWorkout = $state<PlanWorkout | null>(null);
 	/// Selected segment from the map. Set when the user clicks a point
-	/// on the trace; cleared by tapping the overlay's close button or
-	/// re-clicking the same area is reset by the next selection. Drives
-	/// the floating "Segment details" card overlaying the map.
+	/// on the trace; cleared by the card's close button, replaced by the
+	/// next selection. Drives the segment card at the top of the info
+	/// pane's Preview section, which a pick scrolls into view because the
+	/// pane may be scrolled far from it when the map is clicked.
 	let selectedSegment = $state<SelectedSegment | null>(null);
+	let segmentCardEl = $state<HTMLElement | null>(null);
+	$effect(() => {
+		if (selectedSegment && segmentCardEl) segmentCardEl.scrollIntoView({ block: 'nearest' });
+	});
 
 	function segmentRangeLabel(seg: SelectedSegment): string {
 		const unit = getUnit();
@@ -1355,7 +1360,7 @@
 
 	/// Owner-only: force a fresh map-match against the current track.
 	/// Resets run_matched_tracks to pending and queues a `map_match`
-	/// job (server-side RPC enqueue_run_rematch). The match-pill flips
+	/// job (server-side RPC enqueue_run_rematch). The match status line flips
 	/// to 'pending' on the next mount; we also re-fetch immediately so
 	/// the user sees feedback without a manual reload. Idempotent
 	/// against already-queued jobs.
@@ -2177,97 +2182,6 @@
 				</p>
 			</div>
 		{/if}
-		<!-- Map-match status pill. Only renders when we have a status
-		     to communicate — pending / failed / skipped are the
-		     informational cases ("the worker hasn't produced a
-		     matched line yet" / "the engine couldn't"). The matched
-		     case is silent because the cleaner display speaks for
-		     itself. -->
-		{#if matchInfo && matchInfo.status !== 'matched'}
-			<aside class="match-pill match-pill-{matchInfo.status}" title={m('runDetail.mapMatching')}>
-				{#if matchInfo.status === 'pending'}
-					<span class="material-symbols">hourglass_top</span>
-					{m('runDetail.snappingToRoads')}
-				{:else if matchInfo.status === 'skipped'}
-					<span class="material-symbols">block</span>
-					{m('runDetail.notSnapped')}
-				{:else if matchInfo.status === 'failed'}
-					<span class="material-symbols">error</span>
-					{m('runDetail.snapFailed')}
-				{/if}
-				{#if run && auth.user?.id === run.user_id && matchInfo.status !== 'pending'}
-					<button
-						type="button"
-						class="match-pill-action"
-						onclick={handleRematch}
-						disabled={rematchBusy}
-						title={m('runDetail.rematchTitle')}
-					>
-						<span class="material-symbols">refresh</span>
-						{rematchBusy ? m('runDetail.queueing') : m('runDetail.rematch')}
-					</button>
-				{/if}
-			</aside>
-		{/if}
-		<!-- Nike-style segment-detail card. Click any point on the trace
-		     to drop a pin and see ±150 m of stats around that location:
-		     distance covered, elapsed time (when the track has per-point
-		     timestamps), avg pace, avg HR, elevation gain / loss. -->
-		{#if selectedSegment}
-			<aside class="segment-card">
-				<header class="segment-card-head">
-					<div class="segment-title">
-						<span class="segment-eyebrow">{m('runDetail.segmentEyebrow')}</span>
-						<span class="segment-range">{segmentRangeLabel(selectedSegment)}</span>
-					</div>
-					<button
-						class="segment-close"
-						aria-label={m('runDetail.closeSegmentDetails')}
-						onclick={() => (selectedSegment = null)}
-					>
-						<span class="material-symbols">close</span>
-					</button>
-				</header>
-				<div class="segment-grid">
-					<div class="segment-stat">
-						<span class="segment-stat-label">{m('runDetail.distance')}</span>
-						<span class="segment-stat-value">{formatDistance(selectedSegment.distance_m)}</span>
-					</div>
-					{#if selectedSegment.duration_s != null}
-						<div class="segment-stat">
-							<span class="segment-stat-label">{m('runDetail.time')}</span>
-							<span class="segment-stat-value">{formatDuration(selectedSegment.duration_s)}</span>
-						</div>
-					{/if}
-					{#if selectedSegment.avg_pace_sec_per_km != null}
-						<div class="segment-stat">
-							<span class="segment-stat-label">{m('runDetail.pace')}</span>
-							<span class="segment-stat-value">
-								{formatPace(selectedSegment.avg_pace_sec_per_km, 1000)}
-							</span>
-						</div>
-					{/if}
-					{#if selectedSegment.avg_bpm != null}
-						<div class="segment-stat">
-							<span class="segment-stat-label">{m('runDetail.avgHr')}</span>
-							<span class="segment-stat-value">{selectedSegment.avg_bpm} bpm</span>
-						</div>
-					{/if}
-					{#if selectedSegment.ele_gain_m > 0 || selectedSegment.ele_loss_m > 0}
-						<div class="segment-stat">
-							<span class="segment-stat-label">{m('runDetail.elev')}</span>
-							<span class="segment-stat-value">
-								{#if selectedSegment.ele_gain_m > 0}+{formatElevation(selectedSegment.ele_gain_m)}{/if}
-								{#if selectedSegment.ele_gain_m > 0 && selectedSegment.ele_loss_m > 0}
-									·
-								{/if}
-								{#if selectedSegment.ele_loss_m > 0}−{formatElevation(selectedSegment.ele_loss_m)}{/if}
-							</span>
-						</div>
-					{/if}
-				</div>
-			</aside>
-		{/if}
 	</main>
 		{/if}
 		{/snippet}
@@ -2616,6 +2530,36 @@
 			</div>
 		{/if}
 
+		{#if matchInfo && matchInfo.status !== 'matched'}
+			<div class="match-status" role="group" aria-label={m('runDetail.mapMatching')} data-testid="run-match-status">
+				<span class="material-symbols" aria-hidden="true"
+					>{matchInfo.status === 'pending' ? 'hourglass_top' : matchInfo.status === 'skipped' ? 'block' : 'error'}</span
+				>
+				<span class="match-status-text" role="status">
+					{#if matchInfo.status === 'pending'}
+						{m('runDetail.snappingToRoads')}
+					{:else if matchInfo.status === 'skipped'}
+						{m('runDetail.notSnapped')}
+					{:else}
+						{m('runDetail.snapFailed')}
+					{/if}
+				</span>
+				{#if auth.user?.id === run.user_id && matchInfo.status !== 'pending'}
+					<button
+						type="button"
+						class="btn-outline match-status-action"
+						onclick={handleRematch}
+						disabled={rematchBusy}
+						title={m('runDetail.rematchTitle')}
+						data-testid="run-rematch"
+					>
+						<span class="material-symbols" aria-hidden="true">refresh</span>
+						{rematchBusy ? m('runDetail.queueing') : m('runDetail.rematch')}
+					</button>
+				{/if}
+			</div>
+		{/if}
+
 		<!-- Scrubber section. Lives in the info panel (not below the
 			 map) so it's always visible above the page fold + the
 			 marker on the map is anchored to a control the user can
@@ -2625,6 +2569,70 @@
 		{#if hasMapTrack}
 			<section class="section preview-section">
 				<h2>{m('runDetail.preview')}</h2>
+				<div class="segment-slot" aria-live="polite">
+					{#if selectedSegment}
+						<section
+							class="segment-card"
+							aria-labelledby="run-segment-title"
+							data-testid="run-segment-card"
+							bind:this={segmentCardEl}
+						>
+							<header class="segment-card-head">
+								<div class="segment-title" id="run-segment-title">
+									<span class="segment-eyebrow">{m('runDetail.segmentEyebrow')}</span>
+									<span class="segment-range">{segmentRangeLabel(selectedSegment)}</span>
+								</div>
+								<button
+									type="button"
+									class="segment-close"
+									aria-label={m('runDetail.closeSegmentDetails')}
+									data-testid="run-segment-close"
+									onclick={() => (selectedSegment = null)}
+								>
+									<span class="material-symbols" aria-hidden="true">close</span>
+								</button>
+							</header>
+							<div class="segment-grid">
+								<div class="segment-stat">
+									<span class="segment-stat-label">{m('runDetail.distance')}</span>
+									<span class="segment-stat-value">{formatDistance(selectedSegment.distance_m)}</span>
+								</div>
+								{#if selectedSegment.duration_s != null}
+									<div class="segment-stat">
+										<span class="segment-stat-label">{m('runDetail.time')}</span>
+										<span class="segment-stat-value">{formatDuration(selectedSegment.duration_s)}</span>
+									</div>
+								{/if}
+								{#if selectedSegment.avg_pace_sec_per_km != null}
+									<div class="segment-stat">
+										<span class="segment-stat-label">{m('runDetail.pace')}</span>
+										<span class="segment-stat-value">
+											{formatPace(selectedSegment.avg_pace_sec_per_km, 1000)}
+										</span>
+									</div>
+								{/if}
+								{#if selectedSegment.avg_bpm != null}
+									<div class="segment-stat">
+										<span class="segment-stat-label">{m('runDetail.avgHr')}</span>
+										<span class="segment-stat-value">{selectedSegment.avg_bpm} bpm</span>
+									</div>
+								{/if}
+								{#if selectedSegment.ele_gain_m > 0 || selectedSegment.ele_loss_m > 0}
+									<div class="segment-stat">
+										<span class="segment-stat-label">{m('runDetail.elev')}</span>
+										<span class="segment-stat-value">
+											{#if selectedSegment.ele_gain_m > 0}+{formatElevation(selectedSegment.ele_gain_m)}{/if}
+											{#if selectedSegment.ele_gain_m > 0 && selectedSegment.ele_loss_m > 0}
+												·
+											{/if}
+											{#if selectedSegment.ele_loss_m > 0}−{formatElevation(selectedSegment.ele_loss_m)}{/if}
+										</span>
+									</div>
+								{/if}
+							</div>
+						</section>
+					{/if}
+				</div>
 				<RoutePreviewScrubber
 					totalDistanceM={run.distance_m}
 					fraction={scrubFraction}
@@ -3427,6 +3435,7 @@
 	.not-found h1 { color: var(--color-text); margin: 0; }
 
 	.other-run {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-lg);
@@ -3695,74 +3704,39 @@
 		gap: 0.4rem;
 	}
 
-	.match-pill {
-		position: absolute;
-		top: 12px;
-		inset-inline-start: 12px;
+	.match-status {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs) var(--space-sm);
+		margin: calc(-1 * var(--space-md)) 0 var(--space-xl);
+		font-size: 0.85rem;
+		color: var(--color-text-secondary);
+	}
+	.match-status > .material-symbols {
+		font-size: 1.1rem;
+	}
+	.match-status-text {
+		flex: 1;
+		min-width: 0;
+	}
+	.match-status-action {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
-		padding: 0.35rem 0.7rem;
-		border-radius: 999px;
-		background: rgba(20, 22, 38, 0.78);
-		/* A FIXED near-black scrim over the basemap, not a theme surface, so
-		   both foregrounds are fixed with it — a theme token resolves to the
-		   wrong side here. --color-text-secondary read 1.402:1 in light, and
-		   the hairline INVERTS: --color-border is 6.084:1 in light but 2.366:1
-		   once it carries the 3:1 line value. Measured against the worst-case
-		   composite (the scrim over a white map tile): 8.022:1 and 4.111:1. */
-		color: #F3F1F7;
-		font-size: 0.75rem;
-		line-height: 1;
-		border: 1px solid #A9A4B6;
-		backdrop-filter: blur(6px);
-		z-index: 5;
-		pointer-events: none;
+		gap: var(--space-xs);
 	}
-	.match-pill .material-symbols {
-		font-size: 0.95rem;
-	}
-	.match-pill-failed { color: var(--color-text); }
-	.match-pill-skipped { color: var(--color-text-tertiary); }
-
-	.match-pill-action {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		margin-inline-start: 0.4rem;
-		padding: 0.15rem 0.45rem;
-		border-radius: 999px;
-		background: transparent;
-		border: 1px solid var(--color-border);
-		color: inherit;
-		font-size: 0.72rem;
-		line-height: 1;
-		cursor: pointer;
-		pointer-events: auto;
-	}
-	.match-pill-action:hover:not(:disabled) {
-		background: rgba(255, 255, 255, 0.08);
-	}
-	.match-pill-action:disabled {
+	.match-status-action:disabled {
 		opacity: 0.55;
 		cursor: progress;
 	}
-	.match-pill-action .material-symbols {
-		font-size: 0.85rem;
-	}
 
 	.segment-card {
-		position: absolute;
-		inset-inline-start: 12px;
-		bottom: 12px;
-		min-width: 16rem;
-		max-width: calc(100% - 24px);
-		background: var(--color-surface);
+		margin-bottom: var(--space-md);
+		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 		padding: 0.6rem 0.8rem;
-		z-index: 5;
+		scroll-margin: var(--space-lg);
 	}
 
 	.segment-card-head {
@@ -3796,9 +3770,10 @@
 	.segment-close {
 		background: transparent;
 		border: none;
-		color: var(--color-text-tertiary);
+		color: var(--color-text-secondary);
 		cursor: pointer;
-		padding: 0.1rem;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -3839,6 +3814,8 @@
 	}
 
 	.stats-panel {
+		/* Holds the panel's hidden text: unpositioned, it lengthens the page. */
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		padding: var(--space-xl);

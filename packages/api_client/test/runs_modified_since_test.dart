@@ -169,4 +169,51 @@ void main() {
     expect(delta.runs, isEmpty);
     expect(delta.cursor, cursor);
   });
+
+  group('getRunDeletionsSince', () {
+    Map<String, dynamic> gone(String id, String at) => {
+      'run_id': id,
+      'deleted_at': at,
+    };
+
+    test('reads the caller\'s record behind the cursor by a day', () async {
+      final cursor = DateTime.utc(2026, 12, 20, 9);
+      await api.getRunDeletionsSince(cursor);
+
+      final url = fake.requests.first.url;
+      expect(url.path, '/rest/v1/run_deletions');
+      expect(url.queryParameters['user_id'], 'eq.user-1');
+      expect(url.queryParameters['deleted_at'], 'gt.2026-12-19T09:00:00.000Z');
+      expect(url.queryParameters['order'], startsWith('deleted_at.asc'));
+    });
+
+    test('pages past a tie and hands back the newest server instant', () async {
+      fake.pages.addAll([
+        [
+          for (var i = 0; i < kPostgrestMaxRows; i++)
+            gone('f${i.toString().padLeft(4, '0')}', '2026-12-20T09:00:00+00:00'),
+        ],
+        [gone('last', '2026-12-20T09:00:00.000001+00:00')],
+      ]);
+      final read = await api.getRunDeletionsSince(null);
+
+      expect(
+        fake.requests.first.url.queryParameters.containsKey('deleted_at'),
+        isFalse,
+      );
+      expect(
+        fake.requests[1].url.queryParameters['or'],
+        contains('run_id.gt.'),
+      );
+      expect(read.ids, hasLength(kPostgrestMaxRows + 1));
+      expect(read.cursor, DateTime.utc(2026, 12, 20, 9, 0, 0, 0, 1));
+    });
+
+    test('nothing new leaves the cursor where it was', () async {
+      final cursor = DateTime.utc(2026, 12, 20, 9);
+      final read = await api.getRunDeletionsSince(cursor);
+      expect(read.ids, isEmpty);
+      expect(read.cursor, cursor);
+    });
+  });
 }

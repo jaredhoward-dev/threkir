@@ -5,11 +5,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show DetailHero;
+import 'package:ui_kit/ui_kit.dart' show DetailHero, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_broadcast.dart';
 import '../lib/screens/live_spectator_screen.dart';
 import '../lib/screens/public_run_screen.dart';
+import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/section_scroll_view.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -20,7 +22,8 @@ import 'worst_case_layout.dart';
 class _FakeApi extends ApiClient {
   final RunRow run;
   final UserProfileRow author;
-  _FakeApi({required this.run, required this.author});
+  final List<Waypoint> track;
+  _FakeApi({required this.run, required this.author, this.track = const []});
 
   @override
   Future<RunRow?> fetchPublicRunById(String runId) async => run;
@@ -29,11 +32,10 @@ class _FakeApi extends ApiClient {
   Future<UserProfileRow?> fetchPublicProfile(String userId) async => author;
 
   @override
-  Future<List<Waypoint>> fetchTrackByPath(String path) async => const [];
+  Future<List<Waypoint>> fetchTrackByPath(String path) async => track;
 
   @override
-  Future<List<Waypoint>> fetchClippedTrackForRun(String runId) async =>
-      const [];
+  Future<List<Waypoint>> fetchClippedTrackForRun(String runId) async => track;
 }
 
 RunRow _run() => RunRow(safetyAudience: false, 
@@ -289,6 +291,51 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(LiveSpectatorScreen), findsOneWidget);
+    });
+
+    testWidgets('the map\'s stack takes the one seat and the page ends above '
+        'the navigation bar', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      const inset = FakeViewPadding(top: 24, bottom: 48);
+      tester.view.padding = inset;
+      tester.view.viewPadding = inset;
+      addTearDown(tester.view.reset);
+      await _pumpApi(
+        tester,
+        _FakeApi(run: _run(), author: _author('Al'), track: [
+          for (var i = 0; i <= 10; i++)
+            Waypoint(lat: -37.8136 + i * 0.0009, lng: 144.9631),
+        ]),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final map = tester.getRect(find.byType(LiveRunMap));
+      final zoomOut = tester
+          .getRect(find.byKey(const ValueKey('live-run-map-zoom-out')));
+      final foot = LiveRunMap.controlStackBase(
+          tester.element(find.byType(LiveRunMap)), map.width);
+      expect(map.right - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
+      expect(foot, greaterThanOrEqualTo(MapControlSeat.gap));
+      expect(map.bottom - zoomOut.bottom, closeTo(foot, 0.5));
+
+      // Scrolled directly: a drag over the map would pan the map instead.
+      final position = tester
+          .state<ScrollableState>(find
+              .descendant(
+                  of: find.byType(SectionScrollView),
+                  matching: find.byType(Scrollable))
+              .first)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      final last = tester.getRect(find
+          .descendant(
+              of: find.byType(SectionScrollView), matching: find.byType(Text))
+          .last);
+      expect(last.bottom, lessThanOrEqualTo(800 - 48));
     });
 
     testWidgets('a finished run shows no live banner', (tester) async {

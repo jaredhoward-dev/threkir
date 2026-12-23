@@ -75,7 +75,10 @@ type Backend interface {
 	// it, or, with an empty trackURL, records that Strava has no track.
 	SettleStravaTrack(ctx context.Context, runID, trackURL string, bests map[string]*int) error
 	LinkStravaGear(ctx context.Context, runID string, gear *StravaGear) error
-	SetRunAudience(ctx context.Context, runID string, isPublic, followersOnly bool) error
+	// SetRunAudience writes a run's visibility and the Strava audience last
+	// seen for it (seen "" drops the record) only while the run is still as
+	// `read` found it, and reports whether it was.
+	SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool, seen string) (bool, error)
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".
@@ -540,7 +543,12 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 	// shape as the watch's drain classifier.
 	msg := err.Error()
 	if isTransient(err) {
-		status, derr := w.Backend.DeferJob(ctx, job.ID, w.Config.TransientDelay, ptr(msg))
+		delay := w.Config.TransientDelay
+		var later *RetryAfterError
+		if errors.As(err, &later) {
+			delay = int(later.After / time.Second)
+		}
+		status, derr := w.Backend.DeferJob(ctx, job.ID, delay, ptr(msg))
 		switch {
 		case derr != nil:
 			logger.Error("defer_job failed", "err", derr)
@@ -551,7 +559,7 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 			// the jobs-failed-alert will surface.
 			logger.Error("job failed (retries exhausted)", "attempts", job.Attempts, "err", err)
 		default:
-			logger.Warn("job deferred", "delay_s", w.Config.TransientDelay, "err", err)
+			logger.Warn("job deferred", "delay_s", delay, "err", err)
 		}
 		return
 	}
@@ -904,6 +912,17 @@ func isRetryableUpstreamStatus(status int) bool {
 	}
 	return status >= 500 && status < 600
 }
+
+// RetryAfterError is a transient failure whose retry must wait After rather
+// than Config.TransientDelay: an upstream that said when it will answer again.
+// It classifies as whatever Err classifies as.
+type RetryAfterError struct {
+	Err   error
+	After time.Duration
+}
+
+func (e *RetryAfterError) Error() string { return e.Err.Error() }
+func (e *RetryAfterError) Unwrap() error { return e.Err }
 
 // isTransient classifies an error as worth-retrying. Network blips,
 // 5xx upstream, request timeouts, and the retry-shaped 4xx → defer + retry.

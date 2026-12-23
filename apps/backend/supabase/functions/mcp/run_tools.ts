@@ -6,6 +6,7 @@
 /// reads a track itself.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { reportFailure, type ReportFailure } from './failures.ts';
 import { kmOf, type RunRow, summarizeRun } from './lib.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
 import { dayContext, type TrainingPrefs, zoneFields } from './training.ts';
@@ -21,6 +22,18 @@ export interface RunDetailDeps {
   /// mcp_run_motion: the stored moving time and splits of those of `runIds`
   /// that have current ones. A run missing from the map has none.
   runMotion: (token: string, runIds: string[]) => Promise<Map<string, RunMotion>>;
+  reportFailure?: ReportFailure;
+}
+
+/// Moving time and splits are an extra on a run that is already read, so a
+/// failure there is reported and leaves them unknown instead of losing the run.
+export async function readMotion(deps: RunDetailDeps, token: string, runIds: string[]): Promise<Map<string, RunMotion>> {
+  try {
+    return await deps.runMotion(token, runIds);
+  } catch (e) {
+    await reportFailure(deps.reportFailure, 'run motion', e);
+    return new Map();
+  }
 }
 
 export interface RunMotion {
@@ -118,7 +131,7 @@ export function registerRunTools(
     {
       title: 'Run detail',
       description:
-        'One of your runs or other activities: the same summary list_recent_runs gives, plus its moving time and splits and each lap you marked. duration_s and pace_s_per_km are elapsed and include every stop; moving_time_s and moving_pace_s_per_km leave the stops out, the figures the run page leads with, so a run with stops has a moving pace faster than its elapsed one. splits_km and splits_mi are the run page\'s splits, one per kilometre or mile (a last part-split when it is over 50 m): distance, pace per kilometre over the split\'s clock time (stops inside a split count), and its net climb in metres. Moving time and splits are null when the run has no timed GPS track (typed in, or a result with no track) or they have not been worked out yet, which happens shortly after a run is saved. laps are only the ones the runner marked during the run (distance, time, pace), or an empty list. "entry" is "by_hand" when the run was typed in, so its time and distance are what the runner remembers, not a measurement. Takes a run_id from list_recent_runs.',
+        'One of your runs or other activities: the same summary list_recent_runs gives, plus its moving time and splits and each lap you marked. duration_s and pace_s_per_km are elapsed and include every stop; moving_time_s and moving_pace_s_per_km leave the stops out, the figures the run page leads with, so a run with stops has a moving pace faster than its elapsed one. splits_km and splits_mi are the run page\'s splits, one per kilometre or mile (a last part-split when it is over 50 m): distance, pace per kilometre over the split\'s clock time (stops inside a split count), and its net climb in metres. Moving time and splits are null when the run has no timed GPS track (typed in, or a result with no track) or they have not been worked out yet, which happens shortly after a run is saved, or could not be read just now. laps are only the ones the runner marked during the run (distance, time, pace), or an empty list. "entry" is "by_hand" when the run was typed in, so its time and distance are what the runner remembers, not a measurement. Takes a run_id from list_recent_runs.',
       inputSchema: fromJsonSchema<{ run_id: string }>({
         type: 'object',
         properties: { run_id: { type: 'string', pattern: UUID_PATTERN, description: "The run's run_id." } },
@@ -134,14 +147,14 @@ export function registerRunTools(
       const row = await deps.getRun(token, userId, args.run_id);
       if (!row) {
         return refusal(
-          `No run of yours that Claude can read has run_id ${args.run_id}. Apple Health, Health Connect, Strava and Garmin activities are left out.`,
+          `No run of yours that a connected app can read has run_id ${args.run_id}. Apple Health, Health Connect, Strava and Garmin activities are left out.`,
         );
       }
       const [prefs, laps, byHand, motions] = await Promise.all([
         deps.readTrainingPrefs(token, userId),
         deps.getRunLaps(token, row.id),
         deps.handEnteredRuns(token, [row.id]),
-        deps.runMotion(token, [row.id]),
+        readMotion(deps, token, [row.id]),
       ]);
       const motion = motions.get(row.id);
       const day = dayContext(prefs, now());

@@ -45,6 +45,7 @@
     {
       "slug": "deep-run-park-5k",
       "name": "Deep Run Park, 5 km",
+      "short_name": "Deep Run 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -298,6 +299,7 @@
     {
       "slug": "deep-run-park-10k",
       "name": "Deep Run Park, 10 km (2 laps)",
+      "short_name": "Deep Run 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

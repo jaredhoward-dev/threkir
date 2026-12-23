@@ -41,6 +41,7 @@
     {
       "slug": "mesa-verde-wetherill-5k",
       "name": "Mesa Verde National Park, Wetherill Mesa 5 km",
+      "short_name": "Wetherill Mesa 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -152,6 +153,7 @@
     {
       "slug": "mesa-verde-wetherill-10k",
       "name": "Mesa Verde National Park, Wetherill Mesa 10 km (2 laps)",
+      "short_name": "Wetherill Mesa 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -305,6 +307,7 @@
     {
       "slug": "mesa-verde-wetherill-half",
       "name": "Mesa Verde National Park, Wetherill Mesa half marathon (3 laps)",
+      "short_name": "Wetherill Mesa Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

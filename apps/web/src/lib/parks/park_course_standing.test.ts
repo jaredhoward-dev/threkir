@@ -21,6 +21,7 @@ function time(over: Partial<RunParkCourseTime> = {}): RunParkCourseTime {
 	return {
 		effort_id: 'e1',
 		course_name: 'Lake Loop',
+		course_short_name: null,
 		course_slug: 'lake-loop',
 		park_name: 'Pocahontas State Park',
 		park_slug: 'pocahontas',

@@ -40,6 +40,8 @@ interface StubOptions {
   existingRuns?: Array<{ id: string; started_at: string | null; distance_m: number | null } & Record<string, unknown>>;
   rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown } | undefined;
   failInsertFor?: (row: Record<string, unknown>) => boolean;
+  /// The row a read of one held Strava run answers with.
+  heldRun?: Record<string, unknown>;
 }
 
 interface Stub {
@@ -47,12 +49,17 @@ interface Stub {
   inserted: Array<Record<string, unknown>>;
   integrationPatches: Array<Record<string, unknown>>;
   rpcs: Array<{ name: string; args: Record<string, unknown> }>;
+  /// The single-run reads `recordStravaAudienceAtSync` made, and every `runs` patch.
+  heldReads: { count: number };
+  runPatches: Array<Record<string, unknown>>;
 }
 
 function dbStub(opts: StubOptions = {}): Stub {
   const inserted: Array<Record<string, unknown>> = [];
   const integrationPatches: Array<Record<string, unknown>> = [];
   const rpcs: Stub['rpcs'] = [];
+  const heldReads = { count: 0 };
+  const runPatches: Array<Record<string, unknown>> = [];
   let insertSeq = 0;
   // deno-lint-ignore no-explicit-any
   const chain = (result: unknown): any => ({
@@ -64,6 +71,8 @@ function dbStub(opts: StubOptions = {}): Stub {
     // the stub serves its runs on one page, so a cursor reads past the end.
     or: () => chain({ data: [], error: null }),
     limit: () => chain(result),
+    is: () => chain(result),
+    not: () => chain(result),
     maybeSingle: () => Promise.resolve(result),
     single: () => Promise.resolve(result),
     // deno-lint-ignore no-explicit-any
@@ -90,8 +99,17 @@ function dbStub(opts: StubOptions = {}): Stub {
       }
       if (table === 'runs') {
         return {
-          select: (cols: string) =>
-            chain({
+          select: (cols: string) => {
+            if (cols.includes('updated_at')) {
+              // deno-lint-ignore no-explicit-any
+              const one: any = { eq: () => one, or: () => one, limit: () => one };
+              one.maybeSingle = () => {
+                heldReads.count++;
+                return Promise.resolve({ data: opts.heldRun ?? null, error: null });
+              };
+              return one;
+            }
+            return chain({
               data: cols.includes('strava_id')
                 ? [
                   ...(opts.stravaIds ?? []).map((id) => ({ id: `run-${id}`, started_at: '', strava_id: id })),
@@ -99,7 +117,8 @@ function dbStub(opts: StubOptions = {}): Stub {
                 ]
                 : [],
               error: null,
-            }),
+            });
+          },
           insert: (row: Record<string, unknown>) => {
             inserted.push(row);
             const fails = opts.failInsertFor?.(row) === true;
@@ -109,7 +128,10 @@ function dbStub(opts: StubOptions = {}): Stub {
                 : { data: { id: `run_${++insertSeq}` }, error: null },
             );
           },
-          update: () => chain({ data: null, error: null }),
+          update: (patch: Record<string, unknown>) => {
+            runPatches.push(patch);
+            return chain({ data: null, error: null });
+          },
         };
       }
       return {
@@ -121,7 +143,7 @@ function dbStub(opts: StubOptions = {}): Stub {
       };
     },
   } as unknown as DbClient;
-  return { client, inserted, integrationPatches, rpcs };
+  return { client, inserted, integrationPatches, rpcs, heldReads, runPatches };
 }
 
 const DAY_MS = 86400_000;
@@ -590,6 +612,16 @@ Deno.test('a track that fails for another reason keeps the sync incomplete', asy
   });
 });
 
+Deno.test('an owed-track list that cannot be read is never reported as none owed', async () => {
+  const stub = dbStub({
+    rpc: (name) => (name === 'strava_tracks_owed' ? { data: null, error: { message: 'unavailable' } } : undefined),
+  });
+  await walk(stub, [], (r) => {
+    assertEquals([r.complete, r.resumable, r.tracks_owed], [false, true, 0]);
+  });
+  assertEquals(stub.integrationPatches, [{ sync_cursor: null }], 'the sync is not stamped as finished');
+});
+
 Deno.test('a sync out of time stops asking Strava and leaves a resume point', async () => {
   const stub = dbStub();
   let t = Date.now();
@@ -630,6 +662,28 @@ Deno.test('a run is never open to more people here than on Strava', async () => 
     await walk(stub, [activity({ id: 1, ...over })], () => {});
     assertEquals([stub.inserted[0].is_public, stub.inserted[0].followers_only], want, `${pref} ${JSON.stringify(over)}`);
   }
+});
+
+Deno.test('a sync records the Strava audience of a held run that has none, and only of that one', async () => {
+  const stub = dbStub({
+    existingRuns: [
+      { id: 'x', started_at: null, distance_m: 5000, external_id: 'strava:7', is_public: false, followers_only: false },
+      { id: 'y', started_at: null, distance_m: 5000, external_id: 'strava:8', is_public: false, followers_only: false, strava_audience: 'followers' },
+      { id: 'z', started_at: null, distance_m: 5000, external_id: 'strava:9', is_public: true, followers_only: false },
+      { id: 'w', started_at: null, distance_m: 5000, external_id: 'strava:10', is_public: false, followers_only: false },
+    ],
+    heldRun: { id: 'x', is_public: false, followers_only: false, updated_at: 't0', metadata: { strava_id: '7', title: 'Long run' } },
+  });
+  await walk(stub, [
+    activity({ id: 7 }),
+    activity({ id: 8 }),
+    activity({ id: 9, visibility: 'only_me', private: true }),
+    activity({ id: 10, visibility: undefined }),
+  ], (r) => {
+    assertEquals([r.skipped, r.imported, r.wider_than_strava], [4, 0, 1]);
+  });
+  assertEquals(stub.heldReads.count, 1, 'a recorded audience, a wider run and an unstated audience cost no read');
+  assertEquals(stub.runPatches, [{ metadata: { strava_id: '7', title: 'Long run', strava_audience: 'everyone' } }]);
 });
 
 Deno.test('a run already public here that Strava calls private is counted and left alone', async () => {

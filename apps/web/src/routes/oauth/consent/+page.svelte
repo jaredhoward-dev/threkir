@@ -4,6 +4,7 @@
 	// /login by the root layout with this URL as return_to, so the request
 	// survives the sign-in (issue #1650, decisions § 3032).
 	import { page } from '$app/state';
+	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -11,13 +12,14 @@
 	import {
 		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
+		hostNotice,
 		TRAINING_READ,
 		answerConsentRequest,
+		checkBeforeLeaving,
 		connectorAge,
 		consentFailureOf,
 		isFollowableRedirect,
 		loadConsentRequest,
-		nameHostMismatch,
 		redirectHost,
 		retryable,
 		type ConnectorAge,
@@ -26,10 +28,12 @@
 	} from '#lib/oauth/consent.ts';
 
 	type Ask = Extract<ConsentRequest, { kind: 'ask' }>;
+	type Confirm = Extract<ConsentRequest, { kind: 'confirm' }>;
 	type View =
 		| { kind: 'loading' }
-		| { kind: 'ask'; request: Ask }
-		| { kind: 'ageBlocked'; request: Ask; age: Exclude<ConnectorAge, 'ok'> }
+		| { kind: 'ask'; request: Ask | Confirm }
+		| { kind: 'stopped'; host: string }
+		| { kind: 'ageBlocked'; request: Ask | Confirm; age: Exclude<ConnectorAge, 'ok'> }
 		| { kind: 'leaving'; host: string }
 		| { kind: 'failed'; failure: ConsentFailure };
 
@@ -37,6 +41,10 @@
 	let view = $state<View>({ kind: 'loading' });
 	let answering = $state<'approve' | 'deny' | null>(null);
 	let started = false;
+	let listUnread = $state(false);
+	// Auth answers the read of an approved request once, so a retry after a
+	// failed age check reuses it.
+	let loaded: ConsentRequest | null = null;
 
 	function leave(url: string) {
 		const host = redirectHost(url);
@@ -55,11 +63,8 @@
 		}
 		view = { kind: 'loading' };
 		try {
-			const request = await loadConsentRequest(supabase, authorizationId);
-			if (request.kind === 'redirect') {
-				leave(request.url);
-				return;
-			}
+			loaded ??= await loadConsentRequest(supabase, authorizationId);
+			const request = loaded;
 			const age = await connectorAge(() =>
 				supabase.rpc('connector_age_state', undefined, { get: true }),
 			);
@@ -76,9 +81,32 @@
 		void load();
 	});
 
+	async function answerAgain(request: Confirm, approve: boolean) {
+		if (!approve) {
+			view = { kind: 'stopped', host: request.host };
+			return;
+		}
+		answering = 'approve';
+		listUnread = false;
+		const check = await checkBeforeLeaving(supabase, request);
+		if (check === 'leave') leave(request.url);
+		else if (check === 'changed') view = { kind: 'failed', failure: 'answered' };
+		else listUnread = true;
+		answering = null;
+	}
+
+	// Back can restore this page as it was when it left.
+	function onpageshow(e: PageTransitionEvent) {
+		if (e.persisted && view.kind === 'leaving') view = { kind: 'failed', failure: 'answered' };
+	}
+
 	async function answer(approve: boolean) {
 		if (answering || (view.kind !== 'ask' && view.kind !== 'ageBlocked')) return;
 		if (approve && view.kind !== 'ask') return;
+		if (view.request.kind === 'confirm') {
+			await answerAgain(view.request, approve);
+			return;
+		}
 		answering = approve ? 'approve' : 'deny';
 		try {
 			leave(await answerConsentRequest(supabase, view.request.authorizationId, approve));
@@ -95,6 +123,8 @@
 	<title>{m('oauthConsent.title')} — Threkir</title>
 </svelte:head>
 
+<svelte:window {onpageshow} />
+
 <div class="page">
 	<section class="card consent" data-testid="oauth-consent">
 		{#if view.kind === 'loading'}
@@ -105,6 +135,9 @@
 			<p class="muted" role="status" data-testid="oauth-consent-leaving">
 				{m('oauthConsent.redirecting', { host: view.host })}
 			</p>
+		{:else if view.kind === 'stopped'}
+			<PageHeader title={m('oauthConsent.title')} />
+			<p role="status" data-testid="oauth-consent-stopped">{m('oauthConsent.stopped', { host: view.host })}</p>
 		{:else if view.kind === 'failed'}
 			<PageHeader title={m('oauthConsent.errorTitle')} />
 			<p class="error" role="alert" data-testid="oauth-consent-error" data-failure={view.failure}>
@@ -118,26 +151,38 @@
 			<p class="error" role="alert" data-testid="oauth-consent-age" data-age={view.age}>
 				{m(CONNECTOR_AGE_COPY[view.age])}
 			</p>
-			<button
-				type="button"
-				class="btn btn-outline"
-				onclick={() => answer(false)}
-				disabled={answering !== null}
-				aria-busy={answering === 'deny'}
-				data-testid="oauth-consent-back"
-			>
-				{m('oauthConsent.backToApp')}
-			</button>
+			{#if view.request.kind === 'ask'}
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={() => answer(false)}
+					disabled={answering !== null}
+					aria-busy={answering === 'deny'}
+					data-testid="oauth-consent-back"
+				>
+					{m('oauthConsent.backToApp')}
+				</button>
+			{/if}
 		{:else}
 			{@const req = view.request}
-			<PageHeader kicker={m('oauthConsent.title')} title={m('oauthConsent.heading', { name: req.clientName })} />
+			{@const notice = hostNotice(req.clientName, req.host)}
+			{@const name = req.clientName ?? ''}
+			<PageHeader kicker={m('oauthConsent.title')} title={req.clientName === null ? m('oauthConsent.headingAgain') : m('oauthConsent.heading', { name })} />
 			<p class="host" data-testid="oauth-consent-host">
 				<span class="material-symbols" aria-hidden="true">open_in_new</span>
-				<span>{m('oauthConsent.sendsTo', { host: req.host })}</span>
+				<span>{m(req.kind === 'confirm' ? 'oauthConsent.sendsToIfAllowed' : 'oauthConsent.sendsTo', { host: req.host })}</span>
 			</p>
-			{#if nameHostMismatch(req.clientName, req.host)}
+			{#if notice === 'mismatch'}
 				<p class="warning" role="alert" data-testid="oauth-consent-mismatch">
-					{m('oauthConsent.mismatch', { name: req.clientName, host: req.host })}
+					{m('oauthConsent.mismatch', { name, host: req.host })}
+				</p>
+			{:else if notice === 'unconfirmed'}
+				<p class="caution" data-testid="oauth-consent-unconfirmed">
+					{m('oauthConsent.unconfirmed', { name, host: req.host })}
+				</p>
+			{:else if notice === 'unknownApp'}
+				<p class="caution" data-testid="oauth-consent-unknown-app">
+					{m('oauthConsent.unknownApp', { host: req.host })}
 				</p>
 			{:else}
 				<p class="muted">{m('oauthConsent.checkHost', { host: req.host })}</p>
@@ -145,22 +190,17 @@
 
 			<div class="access">
 				<h2>{m(TRAINING_READ.heading)}</h2>
-				<h3>{m('oauthConsent.canHeading')}</h3>
-				<ul class="can">
-					{#each TRAINING_READ.can as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
-				<h3>{m('oauthConsent.changeHeading')}</h3>
-				<ul class="change">
-					{#each TRAINING_READ.change as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
-				<h3>{m('oauthConsent.cannotHeading')}</h3>
-				<ul class="cannot">
-					{#each TRAINING_READ.cannot as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
+				<ConnectedAppAccess />
 			</div>
 
 			<p class="muted">{m('oauthConsent.revokeNote')}</p>
-			<p class="muted">{m('oauthConsent.signedInAs', { email: req.email })}</p>
+			{#if req.kind === 'ask'}
+				<p class="muted">{m('oauthConsent.signedInAs', { email: req.email })}</p>
+			{/if}
+
+			{#if listUnread}
+				<p class="error" role="alert" data-testid="oauth-consent-list-unread">{m('oauthConsent.errorNetwork')}</p>
+			{/if}
 
 			<div class="actions">
 				<button
@@ -207,12 +247,6 @@
 		font-size: 1rem;
 		margin: 0 0 var(--space-xs);
 	}
-	h3 {
-		font-size: 0.85rem;
-		font-weight: 600;
-		color: var(--color-text-secondary);
-		margin: var(--space-sm) 0 var(--space-2xs);
-	}
 	.host {
 		display: flex;
 		align-items: center;
@@ -229,14 +263,13 @@
 		border-top: 1px solid var(--color-border);
 		padding-top: var(--space-sm);
 	}
-	ul {
-		margin: 0;
-		padding-inline-start: 1.25rem;
-		line-height: 1.5;
-	}
 	.muted {
 		color: var(--color-text-secondary);
 		font-size: 0.9rem;
+		margin: 0;
+	}
+	.caution {
+		font-weight: 600;
 		margin: 0;
 	}
 	.warning,

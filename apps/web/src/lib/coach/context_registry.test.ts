@@ -20,6 +20,7 @@ import {
 	COACH_CONTEXT_REGISTRY,
 	COACH_DERIVED_FIELDS,
 	COACH_PLAN_COLUMNS,
+	COACH_WEEKLY_RUNS_CAP,
 	COACH_PLAN_WEEK_COLUMNS,
 	COACH_PLAN_WORKOUT_COLUMNS,
 	COACH_RUN_COLUMNS,
@@ -180,6 +181,7 @@ async function contextAt(
 	profile: CoachProfileRow = PROFILE,
 	scope: CoachPlanScope = 'plan',
 	tables = fullFixture(),
+	nowMs?: number,
 ) {
 	const read = new Set<string>();
 	const selects = new Map<string, Set<string>>();
@@ -192,6 +194,7 @@ async function contextAt(
 		'2026-06-15',
 		version,
 		scope,
+		nowMs,
 	);
 	return { data: ctx.data as Record<string, unknown>, read, selects };
 }
@@ -554,7 +557,7 @@ test('weekly totals carry what Claude cannot see, and the load is the app\'s fou
 		{ ...run, id: 'r1', source: 'app', distance_m: 10_000, activity_type: 'run', started_at: '2026-06-14T12:00:00.000Z' },
 		{ ...run, id: 'r2', source: 'strava', distance_m: 5_000, activity_type: 'run', started_at: '2026-06-01T12:00:00.000Z' },
 	];
-	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
+	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables, Date.parse('2026-06-15T12:00:00Z'));
 	const weeks = data.weekly_totals as Record<string, unknown>[];
 	assert.equal(weeks.length, 5);
 	const total = weeks.reduce((n, w) => n + (w.distance_m as number), 0);
@@ -571,6 +574,34 @@ test('weekly totals carry what Claude cannot see, and the load is the app\'s fou
 	assert.equal(load.band, 'insufficient');
 	const recent = (data.recent_runs as Record<string, unknown>[]).map((r) => r.source);
 	assert.deepEqual(recent, ['app', 'strava']);
+	assert.deepEqual(data.weekly_totals_coverage, { complete: true, partial_because: [] });
+});
+
+test('weekly totals end on the runner\'s own day in the account zone, not the browser\'s', async () => {
+	const tables = fullFixture();
+	// Monday 15 June 08:00 in Auckland is still Sunday for a UTC browser.
+	const now = Date.parse('2026-06-14T20:00:00Z');
+	tables.runs = [{ ...tables.runs[0], source: 'app', distance_m: 5_000, started_at: '2026-06-14T19:00:00.000Z' }];
+	tables.user_settings[0] = {
+		...tables.user_settings[0],
+		prefs: { ...(tables.user_settings[0].prefs as Record<string, unknown>), time_zone: 'Pacific/Auckland' },
+	};
+	const ctx = await buildContext(
+		recordingSupabase(tables, new Set()) as never, USER, null, 10, PROFILE, '2026-06-14',
+		AI_DISCLOSURE_CURRENT_VERSION, 'plan', now,
+	);
+	const [week] = (ctx.data as Record<string, unknown>).weekly_totals as Record<string, unknown>[];
+	assert.deepEqual(
+		{ start: week.week_start, now: week.in_progress, runs: week.activities, m: week.distance_m },
+		{ start: '2026-06-15', now: true, runs: 1, m: 5_000 },
+	);
+});
+
+test('weekly totals say when the read hit its cap', async () => {
+	const tables = fullFixture();
+	tables.runs = Array.from({ length: COACH_WEEKLY_RUNS_CAP }, (_, i) => ({ ...tables.runs[0], id: `r${i}` }));
+	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
+	assert.deepEqual(data.weekly_totals_coverage, { complete: false, partial_because: ['too_many_activities'] });
 });
 
 test('gym sessions are dated on the runner\'s day, not the UTC one (issue #1672 J8)', async () => {

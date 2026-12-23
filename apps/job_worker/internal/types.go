@@ -3,6 +3,8 @@ package internal
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/schema"
 )
 
 // Job is the row shape returned by claim_next_job. The function returns
@@ -142,7 +144,8 @@ type StravaEventPayload struct {
 	OwnerID    int64  `json:"owner_id"`    // Strava athlete id (== integrations.external_id for the user)
 	EventTime  int64  `json:"event_time"`  // unix seconds
 	// Updates carries the changed fields of an "update" event. The one the
-	// worker acts on is an athlete's `authorized: "false"` (deauthorization).
+	// worker reads is an athlete's `authorized: "false"` (deauthorization);
+	// an activity update is acted on whatever it carries.
 	Updates map[string]any `json:"updates,omitempty"`
 }
 
@@ -164,11 +167,12 @@ func (p StravaEventPayload) IsAthleteDeauthorization() bool {
 	return false
 }
 
-// IsPrivacyChange is an activity update saying its privacy changed on Strava.
-// Mirrors stravahook.StravaEventPayload's method of the same name.
-func (p StravaEventPayload) IsPrivacyChange() bool {
-	_, ok := p.Updates["private"]
-	return ok && p.ObjectType == "activity" && p.AspectType == "update"
+// IsActivityUpdate is any update to an activity on Strava. `updates.private`
+// is sent only for a move to or from Only You, so every update is read again
+// (decisions § 3130). Mirrors stravahook.StravaEventPayload's method of the
+// same name.
+func (p StravaEventPayload) IsActivityUpdate() bool {
+	return p.ObjectType == "activity" && p.AspectType == "update"
 }
 
 // NotificationEmailPayload is the payload the notifications AFTER INSERT
@@ -491,6 +495,71 @@ func AudienceWithinStrava(isPublic, followersOnly bool, act *StravaActivity) (bo
 	return false, false
 }
 
+// The runs.metadata.strava_audience values (docs/backend/metadata.md): who
+// could see the activity on Strava when it was last read.
+const (
+	StravaAudienceEveryone  = "everyone"
+	StravaAudienceFollowers = "followers"
+	StravaAudienceOnlyMe    = "only_me"
+)
+
+func stravaAudienceRank(a string) int {
+	switch a {
+	case StravaAudienceEveryone:
+		return 2
+	case StravaAudienceFollowers:
+		return 1
+	}
+	return 0
+}
+
+// StravaAudienceOf is who can see the activity on Strava, with the fail-closed
+// reading AudienceWithinStrava uses. Mirrors stravaAudience in
+// apps/backend/supabase/functions/_shared/strava.ts.
+func StravaAudienceOf(act *StravaActivity) string {
+	switch {
+	case act.Private != nil && *act.Private:
+		return StravaAudienceOnlyMe
+	case act.Visibility == "everyone":
+		return StravaAudienceEveryone
+	case act.Visibility == "followers_only":
+		return StravaAudienceFollowers
+	case act.Visibility == "" && act.Private != nil:
+		return StravaAudienceFollowers
+	}
+	return StravaAudienceOnlyMe
+}
+
+// AudienceAfterStravaUpdate is what an activity update does to the run here,
+// and the Strava audience to remember. The run is capped only when Strava's
+// audience is narrower than the one last seen, so a run the runner published
+// here on purpose is not taken back by a title edit on Strava. With nothing
+// recorded (lastSeen "", or a value not known) it is capped to Strava's
+// audience outright. `private: false` without `visibility` cannot tell
+// Everyone from Followers, so against a recorded audience it is not a
+// narrowing. Never widens. Mirrors audienceAfterStravaUpdate in
+// apps/backend/supabase/functions/_shared/strava.ts.
+func AudienceAfterStravaUpdate(isPublic, followersOnly bool, lastSeen string, act *StravaActivity) (bool, bool, string) {
+	now := StravaAudienceOf(act)
+	switch lastSeen {
+	case StravaAudienceEveryone, StravaAudienceFollowers, StravaAudienceOnlyMe:
+	default:
+		capPublic, capFollowers := AudienceWithinStrava(isPublic, followersOnly, act)
+		return capPublic, capFollowers, now
+	}
+	if act.Visibility == "" && act.Private != nil && !*act.Private {
+		if lastSeen == StravaAudienceOnlyMe {
+			return isPublic, followersOnly, StravaAudienceFollowers
+		}
+		return isPublic, followersOnly, lastSeen
+	}
+	if stravaAudienceRank(now) < stravaAudienceRank(lastSeen) {
+		capPublic, capFollowers := AudienceWithinStrava(isPublic, followersOnly, act)
+		return capPublic, capFollowers, now
+	}
+	return isPublic, followersOnly, now
+}
+
 // StravaRunRef is a run already here for a Strava activity.
 type StravaRunRef struct {
 	ID            string  `json:"id"`
@@ -500,6 +569,35 @@ type StravaRunRef struct {
 	IsPublic      bool    `json:"is_public"`
 	FollowersOnly bool    `json:"followers_only"`
 	TrackState    *string `json:"strava_track"`
+	UpdatedAt     *string `json:"updated_at"`
+	// The whole bag, raw: a write that records the Strava audience sends it
+	// back with one key changed.
+	Metadata map[string]json.RawMessage `json:"metadata"`
+}
+
+// StravaAudience is the Strava audience recorded for the run, or "".
+func (r *StravaRunRef) StravaAudience() string {
+	var v string
+	if raw, ok := r.Metadata[schema.MetaStravaAudience]; ok && json.Unmarshal(raw, &v) == nil {
+		return v
+	}
+	return ""
+}
+
+// MetadataWithStravaAudience is the run's metadata bag with the recorded
+// Strava audience set to seen, or removed when seen is "". Every other key is
+// passed through byte for byte.
+func (r *StravaRunRef) MetadataWithStravaAudience(seen string) map[string]json.RawMessage {
+	bag := make(map[string]json.RawMessage, len(r.Metadata)+1)
+	for k, v := range r.Metadata {
+		bag[k] = v
+	}
+	if seen == "" {
+		delete(bag, schema.MetaStravaAudience)
+	} else {
+		bag[schema.MetaStravaAudience], _ = json.Marshal(seen)
+	}
+	return bag
 }
 
 // OwedTrack is whether an earlier attempt left the run waiting for its track.

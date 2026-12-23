@@ -15,6 +15,7 @@ import 'direct_messages.dart';
 import 'effort_rank.dart';
 import 'live_overlay.dart';
 import 'route_delete.dart';
+import 'run_delete.dart';
 import 'segments_rank.dart';
 import 'smoothed_sidecar.dart';
 
@@ -129,6 +130,15 @@ class DistanceRecomputeRefused implements Exception {
   @override
   String toString() => 'DistanceRecomputeRefused(${reason.name})';
 }
+/// The server kept a gym routine it was asked to delete, because it is not
+/// this user's to delete.
+class GymRoutineDeleteRefused implements Exception {
+  const GymRoutineDeleteRefused(this.routineId);
+  final String routineId;
+  @override
+  String toString() => 'GymRoutineDeleteRefused($routineId)';
+}
+
 
 class ApiClient {
   /// Custom-scheme deep link GoTrue redirects the signup-confirmation /
@@ -207,6 +217,22 @@ class ApiClient {
       onRunRouteLinkDropped?.call(runId, routeId);
     } catch (e) {
       debugPrint('ApiClient.onRunRouteLinkDropped listener failed: $e');
+    }
+  }
+
+  /// Called with the server's answer to whether [userId] has health-data
+  /// consent, each time one is read, granted or withdrawn; null when the last
+  /// answer stopped standing and no new one is known. The mobile food log
+  /// keeps it for a cold start with no signal (decisions § 3166). A read that
+  /// a withdrawal, a grant or an account change overtook is not reported.
+  static void Function(String userId, bool? consented)?
+      onHealthDataConsentAnswer;
+
+  static void _notifyHealthDataConsentAnswer(String userId, bool? consented) {
+    try {
+      onHealthDataConsentAnswer?.call(userId, consented);
+    } catch (e) {
+      debugPrint('ApiClient.onHealthDataConsentAnswer listener failed: $e');
     }
   }
 
@@ -364,11 +390,21 @@ class ApiClient {
 
   /// Adds [deltaMl] (negative to take away) to [isoDay]'s water and returns
   /// the new total. A change, never a total, so a device holding an old count
-  /// cannot overwrite a newer one. Mirrors web `adjustWaterIntake`.
-  Future<int> adjustWaterIntake(String isoDay, int deltaMl) async {
+  /// cannot overwrite a newer one. The server counts a [requestId] (a UUID)
+  /// once, so the same change can be sent again when its reply was lost.
+  /// Mirrors web `adjustWaterIntake`.
+  Future<int> adjustWaterIntake(
+    String isoDay,
+    int deltaMl,
+    String requestId,
+  ) async {
     final result = await _client.rpc(
       'adjust_water_intake',
-      params: {'p_day': isoDay, 'p_delta_ml': deltaMl},
+      params: {
+        'p_day': isoDay,
+        'p_delta_ml': deltaMl,
+        'p_request_id': requestId,
+      },
     );
     return (result as num).toInt();
   }
@@ -1705,35 +1741,54 @@ class ApiClient {
         blocked: Map.unmodifiable(blocked),
       );
 
-  /// Delete a run from the backend, including its gzipped track file
-  /// and every attached photo's bytes in Storage.
+  /// Delete a run of the caller's: its files, then its row, from the id alone,
+  /// so a queued delete does all of it even when the phone holds no copy.
   ///
-  /// The DB cascade kills `run_photos` rows when the run is gone, but
-  /// the bytes orphan in the `run-photos` bucket and pay for storage
-  /// indefinitely. Visibility-wise the orphans become unreachable
-  /// (the Storage SELECT policy joins through `run_photos` — without
-  /// a matching row the policy denies access), but the bucket-cost
-  /// concern stays. Sweep them here. Audit/storage Medium fix.
-  Future<void> deleteRun(Run run) async {
+  /// [stillWanted] is asked before each step. False stops it there, with a
+  /// [RunDeleteWithdrawnException]: the runner has kept the run.
+  ///
+  /// Throws a [RunDeleteRefusedException] when the account changed on the way or
+  /// the run is still there after a delete that removed nothing.
+  Future<void> deleteRunById(
+    String runId, {
+    bool Function()? stillWanted,
+  }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
+    // Between two requests the runner can sign out, and the rest would go as
+    // nobody, or as the next account.
+    void sameUser() {
+      if (_client.auth.currentUser?.id != userId) {
+        throw RunDeleteRefusedException(runId);
+      }
+    }
 
-    // The track, and the job_worker's map-matched track and smoothed-position
-    // sidecar, whose bytes the row cascade never reaches (removing a path that
-    // is not there is a no-op).
-    final trackPath = run.metadata?['track_url'] as String?;
+    void step() {
+      sameUser();
+      if (stillWanted != null && !stillWanted()) {
+        throw const RunDeleteWithdrawnException();
+      }
+    }
+
+    // The track, the indoor heart rate, and the job_worker's map-matched track
+    // and smoothed-position sidecar, whose bytes the row cascade never reaches
+    // (removing a path that is not there is a no-op). The row can name no other
+    // path (runs_track_url_path_shape, runs_hr_series_url_path_shape).
     final runPaths = [
-      if (trackPath != null && trackPath.isNotEmpty) trackPath,
-      smoothedSidecarPath(userId, run.id),
-      '$userId/${run.id}.matched.json.gz',
+      _trackPath(userId, runId),
+      '$userId/$runId.hr.json.gz',
+      smoothedSidecarPath(userId, runId),
+      '$userId/$runId.matched.json.gz',
     ];
+    step();
     try {
-      _storedTracks.remove(_trackPath(userId, run.id));
+      _storedTracks.remove(_trackPath(userId, runId));
       await _client.storage.from(StorageBuckets.runs).remove(runPaths);
     } catch (e) {
       // Best-effort — the row delete is more important than the file cleanup.
     }
 
+    step();
     try {
       // Sweep both the original upload AND the worker-generated
       // 512-wide thumbnail. Until the audit/storage pass landed,
@@ -1746,7 +1801,7 @@ class ApiClient {
           .select(
             '${RunPhotoRow.colStoragePath}, ${RunPhotoRow.colThumb512Path}',
           )
-          .eq(RunPhotoRow.colRunId, run.id);
+          .eq(RunPhotoRow.colRunId, runId);
       final paths = <String>[];
       for (final row in photoRows) {
         final storage = row[RunPhotoRow.colStoragePath] as String?;
@@ -1755,8 +1810,13 @@ class ApiClient {
         if (thumb != null && thumb.isNotEmpty) paths.add(thumb);
       }
       if (paths.isNotEmpty) {
+        step();
         await _client.storage.from(StorageBuckets.runPhotos).remove(paths);
       }
+    } on RunDeleteWithdrawnException {
+      rethrow;
+    } on RunDeleteRefusedException {
+      rethrow;
     } catch (e) {
       // Same best-effort posture as the track sweep above. Orphan
       // photo bytes don't leak data after the row cascade — the
@@ -1764,19 +1824,22 @@ class ApiClient {
       // until manually swept.
     }
 
-    await _client.from(RunRow.table).delete().eq(RunRow.colId, run.id);
-  }
-
-  /// Delete a run from the backend by id only — used by the SyncService
-  /// retry path for runs the user already removed locally (so the full
-  /// `Run` object is no longer available). Skips the Storage cleanup
-  /// because the track url isn't known here; an orphan track file is a
-  /// far smaller blast-radius than a phantom row that re-appears on
-  /// next sync.
-  Future<void> deleteRunById(String runId) async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw Exception('Not authenticated');
-    await _client.from(RunRow.table).delete().eq(RunRow.colId, runId);
+    step();
+    final removed = await _client
+        .from(RunRow.table)
+        .delete()
+        .eq(RunRow.colId, runId)
+        .select(RunRow.colId);
+    if (removed.isNotEmpty) return;
+    // Nothing removed: gone already or never uploaded, unless it can still be
+    // read, or the session ended on the way and nobody could have read it.
+    final still = await _client
+        .from(RunRow.table)
+        .select(RunRow.colId)
+        .eq(RunRow.colId, runId)
+        .maybeSingle();
+    sameUser();
+    if (still != null) throw RunDeleteRefusedException(runId);
   }
 
   /// Fetch a single owned run by id, as a full domain [Run]. RLS scopes the
@@ -2141,6 +2204,51 @@ class ApiClient {
   static const List<KeysetKey> _runsModifiedOrder = [
     KeysetKey(RunRow.colUpdatedAt, ascending: true, nullsFirst: false),
     KeysetKey(RunRow.colId, ascending: true, nullsFirst: false),
+  ];
+
+  /// How far behind its cursor [getRunDeletionsSince] re-reads. A record is
+  /// stamped while its delete is still uncommitted, so a long delete (a bulk
+  /// repair) can land behind a cursor a later, shorter one already moved. A
+  /// day is far past any transaction, and the ids read twice drop nothing.
+  static const Duration runDeletionsOverlap = Duration(days: 1);
+
+  /// The ids of the caller's runs the server deleted later than [cursor] minus
+  /// [runDeletionsOverlap], and the cursor to pass next time (decisions
+  /// § 3160).
+  ///
+  /// The cursor is the newest `deleted_at` the server sent, never a device
+  /// clock, and [cursor] itself when nothing came back. A null [cursor] walks
+  /// everything the server still holds, a year. The record says a run was
+  /// deleted, not that it is still gone: a caller about to remove something
+  /// checks that too.
+  Future<({Set<String> ids, DateTime? cursor})> getRunDeletionsSince(
+    DateTime? cursor,
+  ) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final from =
+        cursor?.toUtc().subtract(runDeletionsOverlap).toIso8601String();
+    final rows = await _walk(_runDeletionsOrder, () {
+      final q = _client
+          .from(RunDeletionRow.table)
+          .select('${RunDeletionRow.colRunId}, ${RunDeletionRow.colDeletedAt}')
+          .eq(RunDeletionRow.colUserId, userId);
+      return from == null ? q : q.gt(RunDeletionRow.colDeletedAt, from);
+    });
+    var next = cursor;
+    for (final row in rows) {
+      final at = parseIsoStrictValue(row[RunDeletionRow.colDeletedAt]);
+      if (at != null && (next == null || at.isAfter(next))) next = at;
+    }
+    return (
+      ids: {for (final r in rows) r[RunDeletionRow.colRunId] as String},
+      cursor: next,
+    );
+  }
+
+  static const List<KeysetKey> _runDeletionsOrder = [
+    KeysetKey(RunDeletionRow.colDeletedAt, ascending: true, nullsFirst: false),
+    KeysetKey(RunDeletionRow.colRunId, ascending: true, nullsFirst: false),
   ];
 
   /// The signed-in user's runs among [ids], as track-less [Run]s like
@@ -4723,9 +4831,19 @@ class ApiClient {
   /// the `get_my_profile()` SECURITY DEFINER RPC because those columns
   /// are revoked from direct SELECT (migration 20260707_001).
   Future<UserProfileRow?> fetchMyProfile() async {
+    final uid = _client.auth.currentUser?.id;
+    final epoch = _healthConsentEpoch;
     final row = profileRowFrom(
         await _client.rpc('get_my_profile', params: const {}, get: true));
-    return row == null ? null : UserProfileRow.fromJson(row);
+    final profile = row == null ? null : UserProfileRow.fromJson(row);
+    if (uid != null &&
+        uid == _client.auth.currentUser?.id &&
+        epoch == _healthConsentEpoch) {
+      final consented = profile?.healthDataConsentAt != null;
+      if (!consented) _healthConsentMemo = null;
+      _notifyHealthDataConsentAnswer(uid, consented);
+    }
+    return profile;
   }
 
   /// The caller's row out of a `get_my_profile()` response, or null when
@@ -7248,6 +7366,20 @@ class ApiClient {
     ];
   }
 
+  /// Add to board (issue #1661, decisions § 3095): moves the caller's own
+  /// `unclaimed` park course time to `ok` (`claim_park_course_effort`) and
+  /// returns the state it is left in, `ok`, `under_review` or `excluded`,
+  /// because a claimed time goes through the same holds as a new one. Throws
+  /// the [PostgrestException] it refused with: P0002 not the caller's or no
+  /// longer unclaimed, 55000 the course is closed.
+  Future<String> claimParkCourseEffort(String effortId) async {
+    final result = await _client.rpc(
+      'claim_park_course_effort',
+      params: {'p_effort_id': effortId},
+    );
+    return result as String;
+  }
+
   /// Why one of the caller's own runs got no time on each park course it set
   /// out on (`get_run_park_course_attempts`, issue #1446), for run detail's
   /// "no time" cards beside the course chips. Mirrors web
@@ -9476,6 +9608,28 @@ class ApiClient {
     return out;
   }
 
+  /// Every logged activity in the half-open range [from, to), newest first.
+  /// Bounded by the range rather than a row count: the view holds meals too,
+  /// so the newest N rows can stop short of a day not long past.
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return [];
+    final data = await _client
+        .from('activities')
+        .select('id, kind, started_at, summary')
+        .eq('user_id', uid)
+        .gte('started_at', from.toUtc().toIso8601String())
+        .lt('started_at', to.toUtc().toIso8601String())
+        .order('started_at', ascending: false);
+    return [
+      for (final raw in (data as List).cast<Map<String, dynamic>>())
+        ?ActivityRow.fromRow(raw),
+    ];
+  }
+
   /// Upsert a workout on its PK + replace its sets. The caller may mint [id]
   /// (offline-create path) — `gym_workouts.id` defaults to gen_random_uuid()
   /// but accepts a client value, so the local id IS the server id (no
@@ -9776,8 +9930,23 @@ class ApiClient {
   /// Delete a routine; exercises + sets cascade via FK (migration
   /// 20270101_001). Logged gym_workouts are untouched (the plan→log link is a
   /// metadata string, not an FK).
+  ///
+  /// Row security answers a delete it refuses with success and no rows, so an
+  /// empty answer is checked: a routine still there throws
+  /// [GymRoutineDeleteRefused], and one already gone is what was asked for.
   Future<void> deleteGymRoutine(String id) async {
-    await _client.from(GymRoutineRow.table).delete().eq(GymRoutineRow.colId, id);
+    final removed = await _client
+        .from(GymRoutineRow.table)
+        .delete()
+        .eq(GymRoutineRow.colId, id)
+        .select(GymRoutineRow.colId);
+    if (removed.isNotEmpty) return;
+    final still = await _client
+        .from(GymRoutineRow.table)
+        .select(GymRoutineRow.colId)
+        .eq(GymRoutineRow.colId, id)
+        .maybeSingle();
+    if (still != null) throw GymRoutineDeleteRefused(id);
   }
 
   /// Club-owned gym routines published as templates (`gym_routines.club_id`
@@ -10008,6 +10177,7 @@ class ApiClient {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    bool isEstimate = false,
     bool isPublic = false,
     String? productRef,
     DateTime? lastModifiedAt,
@@ -10031,6 +10201,7 @@ class ApiClient {
           FoodLogRow.colSodiumMg: sodiumMg,
           FoodLogRow.colSaturatedFatG: saturatedFatG,
           FoodLogRow.colCholesterolMg: cholesterolMg,
+          FoodLogRow.colIsEstimate: isEstimate,
           FoodLogRow.colIsPublic: isPublic,
           FoodLogRow.colProductRef: productRef,
           if (lastModifiedAt != null)
@@ -10041,15 +10212,20 @@ class ApiClient {
     return FoodLogRow.fromJson(row);
   }
 
-  /// Patch a food entry. Stamps `last_modified_at` for newer-wins sync.
+  /// Patch a food entry. Stamps `last_modified_at` for newer-wins sync. A null
+  /// field is left as it is; a `clear` flag sets its amount to unknown.
   Future<void> updateFoodLog(
     String id, {
     String? itemName,
     String? mealSlot,
     double? calories,
+    bool clearCalories = false,
     double? proteinG,
+    bool clearProteinG = false,
     double? carbsG,
+    bool clearCarbsG = false,
     double? fatG,
+    bool clearFatG = false,
     double? fiberG,
     double? sugarG,
     double? sodiumMg,
@@ -10064,10 +10240,26 @@ class ApiClient {
     };
     if (itemName != null) patch[FoodLogRow.colItemName] = itemName;
     if (mealSlot != null) patch[FoodLogRow.colMealSlot] = mealSlot;
-    if (calories != null) patch[FoodLogRow.colCalories] = calories;
-    if (proteinG != null) patch[FoodLogRow.colProteinG] = proteinG;
-    if (carbsG != null) patch[FoodLogRow.colCarbsG] = carbsG;
-    if (fatG != null) patch[FoodLogRow.colFatG] = fatG;
+    if (clearCalories) {
+      patch[FoodLogRow.colCalories] = null;
+    } else if (calories != null) {
+      patch[FoodLogRow.colCalories] = calories;
+    }
+    if (clearProteinG) {
+      patch[FoodLogRow.colProteinG] = null;
+    } else if (proteinG != null) {
+      patch[FoodLogRow.colProteinG] = proteinG;
+    }
+    if (clearCarbsG) {
+      patch[FoodLogRow.colCarbsG] = null;
+    } else if (carbsG != null) {
+      patch[FoodLogRow.colCarbsG] = carbsG;
+    }
+    if (clearFatG) {
+      patch[FoodLogRow.colFatG] = null;
+    } else if (fatG != null) {
+      patch[FoodLogRow.colFatG] = fatG;
+    }
     if (fiberG != null) patch[FoodLogRow.colFiberG] = fiberG;
     if (sugarG != null) patch[FoodLogRow.colSugarG] = sugarG;
     if (sodiumMg != null) patch[FoodLogRow.colSodiumMg] = sodiumMg;
@@ -10425,13 +10617,17 @@ class ApiClient {
   /// behind this. Returns the effective (original-if-already-set)
   /// timestamp.
   Future<DateTime?> grantHealthDataConsent() async {
-    if (_client.auth.currentUser?.id == null) {
-      throw StateError('not signed in');
-    }
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('not signed in');
     forgetHealthDataConsent();
+    final epoch = _healthConsentEpoch;
     final res = await _client.rpc('grant_health_data_consent');
     if (res is! String) return null;
-    return parseIsoStrict(res);
+    final stamp = parseIsoStrict(res);
+    if (uid == _client.auth.currentUser?.id && epoch == _healthConsentEpoch) {
+      _notifyHealthDataConsentAnswer(uid, true);
+    }
+    return stamp;
   }
 
   /// Withdraw health-data consent (GDPR Art 7(3)) via the
@@ -10446,13 +10642,19 @@ class ApiClient {
   /// afterwards). The caller still clears the Art 9 prefs-bag DOB mirror.
   /// Server-side insert-or-update, so a missing client-provisioned profile
   /// row can't turn the withdrawal into a 0-row silent no-op; throws on a
-  /// missing session for the same reason.
+  /// missing session for the same reason. The remembered answer goes before
+  /// the call, so it is gone even when the call fails, and again after it, so
+  /// a read that was out meanwhile cannot bring it back.
   Future<void> withdrawHealthDataConsent() async {
     if (_client.auth.currentUser?.id == null) {
       throw StateError('not signed in');
     }
     forgetHealthDataConsent();
-    await _client.rpc('withdraw_health_data_consent');
+    try {
+      await _client.rpc('withdraw_health_data_consent');
+    } finally {
+      forgetHealthDataConsent();
+    }
   }
 
   /// Whether the signed-in runner has health-data consent on record, read
@@ -10471,6 +10673,7 @@ class ApiClient {
         DateTime.now().difference(memo.at) < _healthConsentMemoTtl) {
       return memo.consented;
     }
+    final epoch = _healthConsentEpoch;
     final bool consented;
     try {
       consented = (await fetchMyProfile())?.healthDataConsentAt != null;
@@ -10480,12 +10683,26 @@ class ApiClient {
       if (memo != null && memo.userId == uid) return memo.consented;
       rethrow;
     }
-    _healthConsentMemo = (userId: uid, consented: consented, at: DateTime.now());
+    if (epoch == _healthConsentEpoch) {
+      _healthConsentMemo =
+          (userId: uid, consented: consented, at: DateTime.now());
+    }
     return consented;
   }
 
-  /// Drop the remembered answer of [fetchHealthDataConsented].
-  void forgetHealthDataConsent() => _healthConsentMemo = null;
+  /// Drop the remembered answer of [fetchHealthDataConsented], here and in
+  /// [onHealthDataConsentAnswer]'s listener.
+  void forgetHealthDataConsent() {
+    _healthConsentMemo = null;
+    _healthConsentEpoch++;
+    final uid = _client.auth.currentUser?.id;
+    if (uid != null) _notifyHealthDataConsentAnswer(uid, null);
+  }
+
+  /// Moves on every grant and withdrawal, so a profile read begun before one
+  /// is not taken as the answer after it. Static because the memory it guards
+  /// outlives any one client.
+  static int _healthConsentEpoch = 0;
 
   ({String userId, bool consented, DateTime at})? _healthConsentMemo;
   static const Duration _healthConsentMemoTtl = Duration(seconds: 30);

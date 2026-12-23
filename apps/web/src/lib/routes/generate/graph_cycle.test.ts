@@ -5,9 +5,12 @@ import {
 	buildGraphCycleUrl,
 	fetchGraphCycle,
 	GraphCycleError,
+	MAX_CROSSINGS,
 	parseGraphCycle,
 	parseLargestCleanM,
 	parsePreferenceApplied,
+	parseStrictFallbackReason,
+	parseStrictLoop,
 } from './graph_cycle';
 import { handleGenerate } from './handler';
 import type { Fetcher } from './graphhopper';
@@ -204,6 +207,155 @@ test('parsePreferenceApplied accepts only the shared vocabulary', () => {
 	assert.equal(parsePreferenceApplied({ preferenceApplied: true }), null);
 	assert.equal(parsePreferenceApplied({}), null);
 	assert.equal(parsePreferenceApplied(null), null);
+});
+
+// --- quiet_strict: the crossing list and the reason it was not served ---
+
+const CROSSING = {
+	point: [-77, 40],
+	roadName: 'Mill Road',
+	roadClass: 'secondary',
+	control: 'signal',
+};
+
+function strictServed(extra: Record<string, unknown>): Response {
+	return new Response(
+		JSON.stringify({
+			found: true,
+			coordinates: squareLoop(0, 0, 0.0056),
+			distanceM: 5000,
+			preferenceApplied: 'quiet_strict',
+			preferenceShare: 1,
+			...extra,
+		}),
+		{ status: 200, headers: { 'content-type': 'application/json' } },
+	);
+}
+
+function askStrict(fetcher: Fetcher, cfg: Record<string, unknown>, preference = 'quiet_strict') {
+	return handleGenerate(
+		AUTH,
+		{ start: { lat: 0, lng: 0 }, targetDistanceM: 5000, seeds: 1, preference },
+		{ ...GATE_CFG, graphCycleUrl: GC, graphhopperUrl: GH, ...cfg },
+		{ fetcher, proChecker: asPro },
+	);
+}
+
+test('parseStrictLoop keeps readable fields and leaves the rest absent', () => {
+	assert.deepEqual(
+		parseStrictLoop({ crossings: [CROSSING], runOnceShare: 0.8, turnArounds: 2 }),
+		{ crossings: [CROSSING], runOnceShare: 0.8, turnArounds: 2 },
+	);
+	// None crossed is a fact and survives; not reported is not a fact.
+	assert.deepEqual(parseStrictLoop({ crossings: [] }), { crossings: [] });
+	for (const bad of [null, {}, { crossings: null, runOnceShare: '1', turnArounds: 1.5 }, { runOnceShare: 1.2, turnArounds: -1 }]) {
+		assert.deepEqual(parseStrictLoop(bad), {}, JSON.stringify(bad));
+	}
+});
+
+test('parseStrictLoop drops the whole list when one crossing is unreadable', () => {
+	for (const bad of [null, {}, { point: [1] }, { point: ['1', 2] }, { point: [null, 2] }, { point: [181, 2] }, { point: [1, -90.5] }, { point: [NaN, 2] }, { point: [1, Infinity] }]) {
+		assert.deepEqual(parseStrictLoop({ crossings: [CROSSING, bad] }), {}, JSON.stringify(bad));
+	}
+});
+
+test('parseStrictLoop bounds the list and the road text', () => {
+	const many = (n: number) => ({ crossings: Array.from({ length: n }, () => CROSSING) });
+	assert.equal(parseStrictLoop(many(MAX_CROSSINGS)).crossings?.length, MAX_CROSSINGS);
+	// Dropped whole, not cut short: a shortened list understates the roads.
+	assert.deepEqual(parseStrictLoop(many(MAX_CROSSINGS + 1)), {});
+
+	const edge = { point: [-180, 90], control: 'stop', roadName: 'n'.repeat(255), roadClass: 'c'.repeat(255) };
+	assert.deepEqual(parseStrictLoop({ crossings: [edge] }).crossings, [edge]);
+	// Text too long to be a map tag is left out; the crossing itself stays.
+	const long = { ...edge, roadName: 'n'.repeat(256), roadClass: 'c'.repeat(256) };
+	assert.deepEqual(parseStrictLoop({ crossings: [long] }).crossings, [{ point: [-180, 90], control: 'stop' }]);
+});
+
+test('parseStrictLoop reads an unknown control as none mapped and omits an unknown road', () => {
+	assert.deepEqual(parseStrictLoop({ crossings: [{ point: [1, 2], control: 'hovercraft', roadName: '' }] }), {
+		crossings: [{ point: [1, 2], control: 'none_mapped' }],
+	});
+});
+
+test('parseStrictFallbackReason accepts only the sidecar vocabulary', () => {
+	for (const r of ['start_not_quiet', 'crossing_cap', 'distance', 'undetermined']) {
+		assert.equal(parseStrictFallbackReason({ strictFallbackReason: r }), r);
+	}
+	for (const bad of [null, {}, { strictFallbackReason: 'unavailable' }, { strictFallbackReason: 3 }]) {
+		assert.equal(parseStrictFallbackReason(bad), null);
+	}
+});
+
+test('handleGenerate passes a strict loop\'s crossings and shape through', async () => {
+	let sent: string | undefined;
+	const res = await askStrict(async (_u, init) => {
+		sent = JSON.parse(init?.body as string).preference;
+		return strictServed({ crossings: [CROSSING], runOnceShare: 0.8, turnArounds: 1 });
+	}, {});
+	assert.equal(sent, 'quiet_strict');
+	assert.deepEqual(res, {
+		status: 200,
+		body: {
+			coordinates: squareLoop(0, 0, 0.0056),
+			distanceM: 5000,
+			preferenceApplied: 'quiet_strict',
+			crossings: [CROSSING],
+			runOnceShare: 0.8,
+			turnArounds: 1,
+		},
+	});
+});
+
+test('handleGenerate names why strict was not served, whichever engine served instead', async () => {
+	const answer = (body: Record<string, unknown>) => async () =>
+		new Response(JSON.stringify(body), { status: 200 });
+	const plain = { found: true, coordinates: squareLoop(0, 0, 0.0056), distanceM: 5000 };
+	const roundTrip: Fetcher = async () => ghResponse(squareLoop(0, 0, 0.0056), 5000);
+	const refuses: Fetcher = async (_u, init) =>
+		String(init?.body).includes('preference')
+			? new Response('unknown field', { status: 400 })
+			: answer(plain)();
+	const cases: [string, Fetcher, Record<string, unknown>, string][] = [
+		['sidecar fell back', answer({ ...plain, strictFallbackReason: 'crossing_cap' }), {}, 'crossing_cap'],
+		['sidecar found nothing, round_trip served', answer({ found: false, strictFallbackReason: 'start_not_quiet' }), {}, 'start_not_quiet'],
+		['a reason we cannot read', answer({ ...plain, strictFallbackReason: 'weather' }), {}, 'unavailable'],
+		['a sidecar that dropped the ask', answer(plain), {}, 'unavailable'],
+		['a sidecar that refused the field', refuses, {}, 'unavailable'],
+		['sidecar down', async () => new Response('down', { status: 503 }), {}, 'unavailable'],
+		['sidecar too slow', async () => { throw new DOMException('aborted', 'AbortError'); }, {}, 'unavailable'],
+		['sidecar not configured', roundTrip, { graphCycleUrl: undefined }, 'unavailable'],
+	];
+	for (const [label, onCycle, cfg, want] of cases) {
+		const res = await askStrict(byEngine(onCycle, roundTrip), cfg);
+		assert.equal(res.status, 200, label);
+		if (res.status !== 200) continue;
+		assert.equal(res.body.strictFallbackReason, want, label);
+		assert.equal(res.body.preferenceApplied, undefined, label);
+		assert.equal(res.body.crossings, undefined, label);
+	}
+});
+
+test('no other request gains a strict field, whatever the sidecar volunteers', async () => {
+	const noisy = { crossings: [CROSSING], runOnceShare: 1, turnArounds: 0, strictFallbackReason: 'distance' };
+	for (const pref of ['quiet', 'scenic', 'cul_de_sac', '']) {
+		const served = await askStrict(async () => strictServed({ ...noisy, preferenceApplied: pref }), {}, pref);
+		const fellBack = await askStrict(
+			byEngine(
+				async () => new Response(JSON.stringify({ found: false, ...noisy }), { status: 200 }),
+				async () => ghResponse(squareLoop(0, 0, 0.0056), 5000),
+			),
+			{},
+			pref,
+		);
+		for (const res of [served, fellBack]) {
+			assert.equal(res.status, 200, pref);
+			const extra = Object.keys(res.body).filter(
+				(k) => !['coordinates', 'distanceM', 'preferenceApplied'].includes(k),
+			);
+			assert.deepEqual(extra, [], `${pref || 'no preference'} gained ${extra.join(', ')}`);
+		}
+	}
 });
 
 test('fetchGraphCycle reports the preference the sidecar actually applied', async () => {

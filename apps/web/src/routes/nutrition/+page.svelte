@@ -2,7 +2,8 @@
 	import { localStore } from '#lib/core/browser_storage.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -13,7 +14,9 @@
 		fetchLatestWeightKg,
 		fetchRuns,
 		fetchGymWorkouts,
+		createFoodEntry,
 		deleteFoodEntry,
+		fetchFoodHistory,
 		fetchMealTemplatesWithError,
 		fetchMealTemplateDetail,
 		createMealTemplate,
@@ -63,9 +66,12 @@
 	import {
 		sumMacros,
 		groupByMealSlot,
+		MEAL_SLOTS,
 		ringFraction,
-		type MealSlotGroup,
+		type MealSlot,
 	} from '#lib/nutrition/nutrition_totals.ts';
+	import { foodKey, usualFoods } from '#lib/nutrition/food_memory.ts';
+	import { repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
 	import { macroBudget, type MacroKind } from '#lib/nutrition/nutrition_budget.ts';
 	import { hydrationTargetMl, hydrationBudget } from '#lib/nutrition/hydration.ts';
 	import {
@@ -84,20 +90,22 @@
 		resolveDiaryDate,
 		stepDiaryDate,
 		trailingDates,
-		waterDayKey,
 	} from '#lib/nutrition/diary_day.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import type { FoodMacros } from '#lib/nutrition/food_search.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { formatDecimal } from '#lib/format/number.ts';
+	import { formatDecimal, formatInteger } from '#lib/format/number.ts';
+	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { deviceWaterFor, readWaterSeen, rememberWater, waterMovedKey, waterSeenKey } from '#lib/nutrition/water_move.ts';
-	import { WaterWrites } from '#lib/nutrition/water_writes.ts';
+	import { moveDeviceWater } from '#lib/nutrition/water_move.ts';
+	import { WaterDays, waterQueueKey, withTabLock, type WaterDayView } from '#lib/nutrition/water_days.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
-	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
+	import FoodEntryEditor from '#lib/components/FoodEntryEditor.svelte';
 	import LogFoodPanel from '#lib/components/LogFoodPanel.svelte';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
 	import MealPlanEditor from '#lib/components/MealPlanEditor.svelte';
@@ -123,13 +131,26 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let showLog = $state(false);
-	let entries = $state<FoodEntry[]>([]);
+	let logSlot = $state<MealSlot | undefined>(undefined);
+	let dayEntries = $state<FoodEntry[]>([]);
+	// Deleted here and held behind the undo bar, so a reload while it is up
+	// still reads them back.
+	let removedIds = $state<string[]>([]);
+	const entries = $derived(dayEntries.filter((e) => !removedIds.includes(e.id)));
+	let editing = $state<FoodEntry | null>(null);
+	let editor = $state<ReturnType<typeof FoodEntryEditor> | null>(null);
+	let logPanel = $state<ReturnType<typeof LogFoodPanel> | null>(null);
+	// The food logged in the four weeks before `day`, kept with the day it is
+	// for so one day's usual foods never show on another.
+	let foodHistory = $state.raw<{ day: string; rows: FoodEntry[] } | null>(null);
+	const USUAL_LIMIT = 4;
+	const addingUsual = new SvelteSet<string>();
 	let targets = $state<NutritionTargets | null>(null);
 	let exerciseKcal = $state(0);
-	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number }[]>([]);
-	/// Null when the account could not be read and nothing was remembered for
-	/// the day: the count is unknown, which is not the same as none.
-	let waterMl = $state<number | null>(0);
+	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number; logged: boolean }[]>([]);
+	let waterByDay = $state<Record<string, WaterDayView>>({});
+	const waterMl = $derived(waterByDay[viewDate]?.ml ?? null);
+	const waterFailed = $derived(waterByDay[viewDate]?.failed ?? false);
 	let weightKg = $state<number | null>(null);
 	let exerciseMinutes = $state(0);
 
@@ -144,6 +165,9 @@
 
 	let templates = $state<MealTemplateSummary[]>([]);
 	let templatesError = $state(false);
+	// What a save dialog is about: one meal, as it stood when the dialog opened,
+	// so a day that changes underneath cannot swap in another one's food.
+	let mealEntries = $state.raw<FoodEntry[]>([]);
 	let showSaveMeal = $state(false);
 	let mealName = $state('');
 	let savingMeal = $state(false);
@@ -171,13 +195,26 @@
 	const TREND_DAYS = 7;
 
 	const consumed = $derived<FoodMacros>(sumMacros(entries));
-	const groups = $derived<MealSlotGroup<FoodEntry>[]>(groupByMealSlot(entries));
+	const meals = $derived.by(() => {
+		const logged = new Map(groupByMealSlot(entries).map((g) => [g.slot, g]));
+		const past = foodHistory?.day === viewDate ? foodHistory.rows : [];
+		// From the days before this one, so adding a food here reorders nothing.
+		const dayBefore = new Date(`${stepDiaryDate(viewDate, -1, new Date())}T12:00:00`);
+		return MEAL_SLOTS.map((slot) => {
+			const rows = logged.get(slot)?.entries ?? [];
+			return {
+				slot,
+				entries: rows,
+				calories: knownCalories(rows),
+				eaten: new Set(rows.map((e) => foodKey(e.item_name))),
+				usual: usualFoods(past, slot, dayBefore, { limit: USUAL_LIMIT }),
+			};
+		});
+	});
 
-	function waterStorageKey(): string {
-		// User-scoped (issue #231): a shared browser profile's next account
-		// must not inherit — or increment — the prior account's water count.
-		// Day-scoped by the viewed day, so stepping back shows that day's count.
-		return `water_ml_${auth.user?.id ?? 'anon'}_${waterDayKey(viewDate)}`;
+	/// Null when no entry says how many calories it has: unknown, not 0.
+	function knownCalories(rows: FoodEntry[]): number | null {
+		return rows.some((e) => e.calories !== null) ? sumMacros(rows).calories : null;
 	}
 
 	function litres(ml: number): string {
@@ -190,6 +227,7 @@
 			loading = false;
 			return;
 		}
+		void openWater(auth.user.id).send();
 		authReady = true;
 	});
 
@@ -226,6 +264,8 @@
 		viewDate = next;
 		if (!authReady || next === loadedDate) return;
 		loadedDate = next;
+		showSaveMeal = false;
+		showSaveRecipe = false;
 		// The fetch is a side effect of the URL changing, not a dependency of it:
 		// untracked so `load`'s own synchronous reads (`viewDate`, the auth store)
 		// cannot re-arm the effect that just wrote them.
@@ -281,7 +321,10 @@
 
 	onMount(() => {
 		const onVisibility = () => {
-			if (document.visibilityState === 'visible') syncDay();
+			if (document.visibilityState === 'visible') {
+				syncDay();
+				sendWater();
+			}
 		};
 		document.addEventListener('visibilitychange', onVisibility);
 		armRollover(new Date());
@@ -302,7 +345,9 @@
 		);
 	});
 
-	async function load() {
+	/// `quiet` keeps the page on screen while it re-reads after a write, so
+	/// the button just pressed is still there to hold focus.
+	async function load({ quiet = false } = {}) {
 		if (!auth.user) return;
 		const day = viewDate;
 		const dayWindow = diaryWindow(day);
@@ -313,7 +358,7 @@
 		// the user has already left.
 		const gen = ++loadGen;
 		const current = () => gen === loadGen;
-		loading = true;
+		if (!quiet) loading = true;
 		loadError = null;
 		try {
 			// The food-log read is the primary surface: distinguish a real fetch
@@ -326,7 +371,8 @@
 				loading = false;
 				return;
 			}
-			entries = dayFood.entries;
+			dayEntries = dayFood.entries;
+			if (foodHistory?.day !== day) void loadFoodHistory(day);
 
 			// Targets: assemble body metrics + activity/goal prefs, plus the
 			// viewed day's runs + gym sessions for the "base + exercise" goal.
@@ -424,11 +470,11 @@
 				label: new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' }),
 				calories: Math.round(calByDay.get(iso) ?? 0),
 				protein: Math.round(proByDay.get(iso) ?? 0),
+				logged: calByDay.has(iso),
 			}));
 
-			const water = await loadWater(day);
+			await loadWater(day);
 			if (!current()) return;
-			waterMl = water;
 
 			await loadTemplates();
 			await loadRecipes();
@@ -440,6 +486,18 @@
 			if (current()) loadError = errorCopy(e, m, 'nutrition: loadError');
 		}
 		if (current()) loading = false;
+	}
+
+	/// The one-tap usual foods are a shortcut, so a failed read leaves them out.
+	async function loadFoodHistory(day: string) {
+		const before = diaryWindow(stepDiaryDate(day, -1, new Date()), 28);
+		if (!before) return;
+		try {
+			const rows = await fetchFoodHistory(before.startIso, before.endIso);
+			if (day === viewDate) foodHistory = { day, rows };
+		} catch (e) {
+			console.warn('usual foods not read', e);
+		}
 	}
 
 	async function loadTemplates() {
@@ -454,9 +512,98 @@
 		recipesError = res.error !== null;
 	}
 
+	function openLog(slot?: MealSlot) {
+		logSlot = slot;
+		showLog = true;
+	}
+
 	function onLogged() {
 		showLog = false;
-		void load();
+		void load({ quiet: true });
+	}
+
+	/// Focus falls to the body when the control it was on has left the page: a
+	/// deleted row, or one that moved to another meal.
+	async function keepFocus(id: string) {
+		await tick();
+		if (document.activeElement !== document.body) return;
+		const el = document.getElementById(id);
+		if (el && el.tabIndex < 0) el.tabIndex = -1;
+		el?.focus();
+	}
+
+	/// The neighbour's own delete button, or the day's heading once the last
+	/// row takes its card with it.
+	function focusAfterRemoving(rows: { id: string }[], id: string, prefix: string): string {
+		const at = rows.findIndex((r) => r.id === id);
+		const neighbour = rows[at + 1] ?? rows[at - 1];
+		return neighbour ? `${prefix}-${neighbour.id}` : 'day-heading';
+	}
+
+	async function addUsual(entry: FoodEntry, slot: MealSlot) {
+		const key = `${slot}:${foodKey(entry.item_name)}`;
+		if (addingUsual.has(key)) return;
+		addingUsual.add(key);
+		const day = viewDate;
+		try {
+			const created = await createFoodEntry({
+				...repeatEntry(entry, slot),
+				started_at: entryTimestampFor(day, new Date()),
+			});
+			noteModalityData('nutrition');
+			showToast(m('nutrition.foodAdded', { item: entry.item_name }), 'success');
+			// Shown before the reload answers, so the button is ticked by the time
+			// it can be pressed again.
+			if (day === viewDate) {
+				dayEntries = [...dayEntries, created];
+				void load({ quiet: true });
+			}
+		} catch (e) {
+			if (isFoodConsentRequiredError(e)) foodConsentAbsent = true;
+			else showToast(m('nutrition.addFailed', { error: errorCopy(e, m, 'nutrition.addFailed') }), 'error');
+		} finally {
+			addingUsual.delete(key);
+		}
+	}
+
+	async function onEdited(id: string) {
+		if (editing?.id === id) editing = null;
+		await load({ quiet: true });
+		await keepFocus(`food-${id}`);
+	}
+
+	function entriesAt(slot: MealSlot): FoodEntry[] {
+		return entries.filter((e) => (e.meal_slot ?? 'snack') === slot);
+	}
+
+	function mealActions(slot: MealSlot): ActionMenuItem[] {
+		return [
+			{
+				id: 'meal',
+				label: m('nutrition.saveAsMeal'),
+				description: m('nutrition.saveAsMealDescription'),
+				icon: 'bookmark_add',
+				testid: 'save-as-meal',
+				onSelect: () => {
+					mealEntries = entriesAt(slot);
+					mealName = '';
+					showSaveMeal = true;
+				},
+			},
+			{
+				id: 'recipe',
+				label: m('nutrition.saveAsRecipe'),
+				description: m('nutrition.saveAsRecipeDescription'),
+				icon: 'restaurant',
+				testid: 'save-as-recipe',
+				onSelect: () => {
+					mealEntries = entriesAt(slot);
+					recipeName = '';
+					recipeServings = servingsBounds.min;
+					showSaveRecipe = true;
+				},
+			},
+		];
 	}
 
 	/// Navigate the diary to `iso`. Today keeps the bare `/nutrition` URL so the
@@ -487,10 +634,10 @@
 	}
 
 	async function saveMeal() {
-		if (savingMeal || entries.length === 0) return;
+		if (savingMeal || mealEntries.length === 0) return;
 		savingMeal = true;
 		try {
-			const draft = templateFromEntries(mealName, entries);
+			const draft = templateFromEntries(mealName, mealEntries);
 			await createMealTemplate({
 				name: draft.name,
 				meal_slot: draft.mealSlot,
@@ -555,7 +702,7 @@
 				startedAt: entryTimestampFor(viewDate, new Date()),
 			});
 			showToast(m('nutrition.templateLogged', { n, name: t.name }), 'success');
-			await load();
+			await load({ quiet: true });
 		} catch (e) {
 			if (isFoodConsentRequiredError(e)) foodConsentAbsent = true;
 			else showToast(m('nutrition.templateLogFailed', { error: errorCopy(e, m, 'nutrition.templateLogFailed') }), 'error');
@@ -570,8 +717,11 @@
 		deletingTemplate = true;
 		try {
 			await deleteMealTemplate(t.id);
+			const next = focusAfterRemoving(templates, t.id, 'delete-template');
 			templates = templates.filter((x) => x.id !== t.id);
 			confirmDeleteTemplate = null;
+			showToast(m('nutrition.entryRemoved', { item: t.name }), 'success');
+			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteTemplateFailed', { error: errorCopy(e, m, 'nutrition.deleteTemplateFailed') }), 'error');
 		} finally {
@@ -580,10 +730,10 @@
 	}
 
 	async function saveRecipe() {
-		if (savingRecipe || entries.length === 0) return;
+		if (savingRecipe || mealEntries.length === 0) return;
 		savingRecipe = true;
 		try {
-			const draft = recipeFromEntries(recipeName, entries);
+			const draft = recipeFromEntries(recipeName, mealEntries);
 			await createRecipe({
 				name: draft.name,
 				servings: Math.min(
@@ -624,7 +774,7 @@
 				startedAt: entryTimestampFor(viewDate, new Date()),
 			});
 			showToast(m('nutrition.recipeLogged', { n, name: r.name }), 'success');
-			await load();
+			await load({ quiet: true });
 		} catch (e) {
 			if (isFoodConsentRequiredError(e)) foodConsentAbsent = true;
 			else showToast(m('nutrition.recipeLogFailed', { error: errorCopy(e, m, 'nutrition.recipeLogFailed') }), 'error');
@@ -639,8 +789,11 @@
 		deletingRecipe = true;
 		try {
 			await deleteRecipe(r.id);
+			const next = focusAfterRemoving(recipes, r.id, 'delete-recipe');
 			recipes = recipes.filter((x) => x.id !== r.id);
 			confirmDeleteRecipe = null;
+			showToast(m('nutrition.entryRemoved', { item: r.name }), 'success');
+			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteRecipeFailed', { error: errorCopy(e, m, 'nutrition.deleteRecipeFailed') }), 'error');
 		} finally {
@@ -648,96 +801,72 @@
 		}
 	}
 
-	function localWater(): number {
-		const stored = localStore()?.getItem(waterStorageKey()) ?? null;
-		return stored ? Number(stored) || 0 : 0;
+	// Water lives on the account (decisions § 3121). The page is behind the
+	// sign-in guard, so there is no signed-out count to keep.
+	let water: WaterDays | null = null;
+	let waterUserId: string | null = null;
+
+	function openWater(userId: string): WaterDays {
+		if (water && waterUserId === userId) return water;
+		waterByDay = {};
+		waterUserId = userId;
+		const opened: WaterDays = new WaterDays({
+			userId,
+			store: localStore(),
+			now: () => new Date(),
+			newId: () => crypto.randomUUID(),
+			read: async (day) => (await fetchWaterIntake(day)) ?? 0,
+			moveFirst: async () => {
+				const store = localStore();
+				if (store) await moveDeviceWater(store, userId, importDeviceWater);
+			},
+			adjust: async (tap) => {
+				try {
+					return await adjustWaterIntake(userId, tap.day, tap.delta_ml, tap.id);
+				} catch (e) {
+					console.warn('water tap not saved', e);
+					throw e;
+				}
+			},
+			exclusive: (send) => withTabLock(navigator.locks, waterQueueKey(userId), send),
+			onchange: (day, view) => {
+				if (waterUserId === userId) waterByDay[day] = view;
+			},
+			onlost: (e) =>
+				showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error'),
+		});
+		water = opened;
+		return opened;
 	}
 
-	function seenWater(userId: string): Record<string, number> {
-		return readWaterSeen(localStore()?.getItem(waterSeenKey(userId)) ?? null);
-	}
-	function rememberSeenWater(userId: string, day: string, ml: number) {
-		try {
-			localStore()?.setItem(waterSeenKey(userId), JSON.stringify(rememberWater(seenWater(userId), day, ml)));
-		} catch (_) {
-			/* quota / private mode — only the fallback is lost */
-		}
+	function sendWater() {
+		void water?.send();
 	}
 
-	// Signed in, water lives on the account (decisions § 3121): this
-	// browser's own counts move there once, then the account is read. A failed
-	// read shows the count the account last answered for the day, or unknown
-	// (null) when there is none — never a 0 the account may not hold.
-	async function loadWater(day: string): Promise<number | null> {
+	async function loadWater(day: string) {
 		const userId = auth.user?.id;
-		if (!userId) return localWater();
-		await moveDeviceWater(userId);
+		if (!userId) return;
+		const store = localStore();
+		if (store) {
+			try {
+				await moveDeviceWater(store, userId, importDeviceWater);
+			} catch (e) {
+				console.warn('water move failed', e);
+			}
+		}
 		try {
-			const ml = (await fetchWaterIntake(day)) ?? 0;
-			rememberSeenWater(userId, day, ml);
-			return ml;
+			await openWater(userId).load(day);
 		} catch (e) {
 			console.warn('water read failed', e);
-			return seenWater(userId)[day] ?? null;
 		}
 	}
 
-	async function moveDeviceWater(userId: string) {
-		const store = localStore();
-		if (!store || store.getItem(waterMovedKey(userId)) !== null) return;
-		const entries: [string, string | null][] = [];
-		for (let i = 0; i < store.length; i++) {
-			const key = store.key(i);
-			if (key !== null) entries.push([key, store.getItem(key)]);
-		}
-		const { days, keys } = deviceWaterFor(userId, entries);
-		try {
-			if (Object.keys(days).length > 0) await importDeviceWater(days);
-			for (const key of keys) store.removeItem(key);
-			store.setItem(waterMovedKey(userId), '1');
-		} catch (e) {
-			// Kept for the next visit: nothing is removed until the account holds it.
-			console.warn('water move failed', e);
-		}
-	}
-
-	const waterWrites = new WaterWrites();
-	async function changeWater(deltaMl: number) {
-		const userId = auth.user?.id;
-		if (!userId) {
-			waterMl = Math.max(0, (waterMl ?? 0) + deltaMl);
-			saveWater();
-			return;
-		}
-		const day = viewDate;
-		if (waterMl !== null) waterMl = Math.max(0, waterMl + deltaMl);
-		const write = waterWrites.begin();
-		try {
-			const total = await adjustWaterIntake(day, deltaMl);
-			rememberSeenWater(userId, day, total);
-			const shown = waterWrites.answered(write, day, viewDate, total);
-			if (shown !== null) waterMl = shown;
-		} catch (e) {
-			const shown = waterWrites.failed(write, day, viewDate, waterMl, deltaMl);
-			if (shown !== null) waterMl = shown;
-			showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error');
-		}
-	}
 	function addWater() {
-		void changeWater(WATER_UNIT_ML);
+		void water?.change(viewDate, WATER_UNIT_ML);
 	}
 	function removeWater() {
-		if (waterMl === null || waterMl <= 0) return;
-		void changeWater(-WATER_UNIT_ML);
-	}
-	// Signed out, the count is this device's only record of the day's water,
-	// and a full or blocked storage must not stop the tap counting on screen.
-	function saveWater() {
-		try {
-			localStore()?.setItem(waterStorageKey(), String(waterMl ?? 0));
-		} catch (_) {
-			/* quota / private mode — the on-screen count stands */
-		}
+		if (!waterMl) return;
+		void water?.change(viewDate, -WATER_UNIT_ML);
 	}
 
 	// A logged entry is the app's most frequently deleted row and is
@@ -746,13 +875,18 @@
 	// deletes below keep their confirms — those are authored, reusable
 	// artefacts, deleted rarely.
 	function removeEntry(entry: FoodEntry) {
-		const before = entries;
-		entries = entries.filter((e) => e.id !== entry.id);
+		const slot = entry.meal_slot ?? 'snack';
+		const rows = entriesAt(slot);
+		const at = rows.findIndex((e) => e.id === entry.id);
+		const neighbour = rows[at + 1] ?? rows[at - 1];
+		removedIds = [...removedIds, entry.id];
+		void keepFocus(neighbour ? `food-${neighbour.id}` : `add-to-${slot}`);
 		deferDestructive({
 			message: m('nutrition.entryRemoved', { item: entry.item_name }),
 			commit: () => deleteFoodEntry(entry.id),
 			restore: () => {
-				entries = before;
+				removedIds = removedIds.filter((id) => id !== entry.id);
+				void keepFocus(`food-${entry.id}`);
 			},
 			onCommitError: (e) =>
 				showToast(
@@ -814,7 +948,6 @@
 	const nutrientBudgets = $derived(
 		extendedNutrientBudgets(entries, extendedNutrientTargets(targets, exerciseMinutes)),
 	);
-	const hasMeals = $derived(groups.length > 0);
 	const hasAnyData = $derived(entries.length > 0 || weekDays.some((d) => d.calories > 0));
 	const weekSummary = $derived(
 		weeklyIntakeSummary(weekDays.map((d) => d.calories), dayTargets?.calories ?? null),
@@ -862,12 +995,14 @@
 	);
 </script>
 
+<svelte:window ononline={sendWater} onstorage={(e) => water?.storageChanged(e.key, e.oldValue)} />
+
 <svelte:head><title>{m('nutrition.heading')} — Threkir</title></svelte:head>
 
 <div class="page">
 	<PageHeader flush title={m('nutrition.heading')}>
 		{#snippet actions()}
-			<button class="btn btn-primary" type="button" onclick={() => (showLog = true)} data-testid="log-food">{m('nutrition.logFood')}</button>
+			<button class="btn btn-primary" type="button" onclick={() => openLog()} data-testid="log-food">{m('nutrition.logFood')}</button>
 		{/snippet}
 	</PageHeader>
 
@@ -1065,33 +1200,229 @@
 			<NutritionAdherencePanel {adherence} isToday={isViewingToday} />
 		{/if}
 
+		<section class="card-elevated meals-card">
+			<SectionHeader id="day-heading" label={dayLabel} class="nutrition-card-head">
+				{#snippet trailing()}
+					{#if entries.length === 0 || knownCalories(entries) !== null}<span class="card-meta">{consumed.calories} kcal</span>{/if}
+				{/snippet}
+			</SectionHeader>
+			{#if entries.length === 0}
+				<p class="meals-empty" data-testid="macro-rings-empty">{isViewingToday ? m('nutrition.empty') : m('nutrition.day.emptyPast')}</p>
+			{/if}
+			<div class="meal-groups">
+				{#each meals as g (g.slot)}
+					{@const slotName = m(`nutrition.slot_${g.slot}`)}
+					<div class="meal-group" data-testid={`meal-${g.slot}`}>
+						<div class="meal-head">
+							<a class="meal-head-link" href={`/nutrition/${viewDate}/${g.slot}`}>
+								<h3>{slotName}</h3>
+								<span class="meal-kcal">{#if g.calories !== null}{g.calories} kcal{/if}<span class="material-symbols meal-chevron" aria-hidden="true">chevron_right</span></span>
+							</a>
+							{#if g.entries.length > 0}
+								<ActionMenu
+									iconOnly
+									icon="more_horiz"
+									label={m('nutrition.mealMenu', { meal: slotName })}
+									items={mealActions(g.slot)}
+									testid={`meal-menu-${g.slot}`}
+								/>
+							{/if}
+							<button
+								id={`add-to-${g.slot}`}
+								class="icon-btn meal-add"
+								type="button"
+								onclick={() => openLog(g.slot)}
+								aria-label={m('nutrition.addToMeal', { meal: slotName })}
+								data-testid={`add-to-${g.slot}`}
+							>
+								<span class="material-symbols" aria-hidden="true">add</span>
+							</button>
+						</div>
+						{#if g.usual.length > 0}
+							<div class="usual-foods" data-testid={`usual-${g.slot}`}>
+								{#each g.usual as u (u.id)}
+									{@const added = g.eaten.has(foodKey(u.item_name))}
+									{@const busy = addingUsual.has(`${g.slot}:${foodKey(u.item_name)}`)}
+									{@const facts = [
+										u.calories === null ? null : `${Math.round(u.calories)} kcal`,
+										u.is_estimate ? m('nutrition.estimate') : null,
+										added ? m('nutrition.usualAdded') : null,
+									].filter((f) => f !== null)}
+									<button
+										class="btn btn-outline btn-sm usual-food"
+										class:usual-food-added={added}
+										type="button"
+										aria-disabled={added}
+										aria-busy={busy}
+										onclick={() => {
+											if (!added) void addUsual(u, g.slot);
+										}}
+										aria-label={added
+											? m('nutrition.foodAdded', { item: u.item_name })
+											: m('nutrition.addUsual', { item: u.item_name, meal: slotName })}
+										aria-describedby={facts.length > 0 ? `usual-${g.slot}-${u.id}` : undefined}
+									>
+										<span class="material-symbols" aria-hidden="true">{added ? 'check' : 'add'}</span>
+										<span class="usual-text">
+											<span class="usual-name">{u.item_name}</span>
+											{#if facts.length > 0}<span class="usual-facts" id={`usual-${g.slot}-${u.id}`}>{facts.join(' · ')}</span>{/if}
+										</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
+						{#if g.entries.length > 0}
+							<ul class="meal-list">
+								{#each g.entries as e (e.id)}
+									<li>
+										<button
+											id={`food-${e.id}`}
+											class="item-edit"
+											type="button"
+											onclick={() => (editing = e)}
+											aria-label={m('common.labelValue', { label: m('nutrition.editTitle'), value: e.item_name })}
+											aria-describedby={`food-${e.id}-facts`}
+										>
+											<span class="item-name">{e.item_name}</span>
+											<span class="item-facts" id={`food-${e.id}-facts`}>
+												<span class="item-macros">
+													{#if e.is_estimate}<span class="estimate-badge" title={m('nutrition.estimateHint')} data-testid="food-estimate">{m('nutrition.estimate')}</span>{/if}
+													{#if e.protein_g}<span class="macro-chip macro-p">{e.protein_g}g P</span>{/if}
+													{#if e.carbs_g}<span class="macro-chip macro-c">{e.carbs_g}g C</span>{/if}
+													{#if e.fat_g}<span class="macro-chip macro-f">{e.fat_g}g F</span>{/if}
+												</span>
+												{#if e.calories !== null}<span class="item-kcal-wrap"><span class="item-kcal">{Math.round(e.calories)}</span><span class="item-kcal-unit">kcal</span></span>{/if}
+											</span>
+										</button>
+										<button class="icon-btn" type="button" onclick={() => removeEntry(e)} aria-label={`${m('nutrition.delete')} ${e.item_name}`}>
+											<span class="material-symbols" aria-hidden="true">close</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
+				{/each}
+			</div>
+		</section>
+
+		{#if templatesError}
+			<section class="card-elevated templates-card" data-testid="templates-error">
+				<SectionHeader label={m('nutrition.templates')} class="nutrition-card-head" />
+				<p class="section-hint">
+					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
+					{m('nutrition.templatesLoadFailed')}
+					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadTemplates()}>{m('nutrition.templatesRetry')}</button>
+				</p>
+			</section>
+		{:else if templates.length > 0}
+			<section class="card-elevated templates-card" data-testid="meal-templates">
+				<SectionHeader label={m('nutrition.templates')} class="nutrition-card-head" />
+				<ul class="template-list">
+					{#each templates as t (t.id)}
+						<li class="template-row">
+							<div class="template-main">
+								<span class="template-name">{t.name}</span>
+								<span class="template-meta">{m('nutrition.templateItems', { n: t.item_count })}</span>
+							</div>
+							<button
+								class="btn btn-primary btn-sm"
+								type="button"
+								aria-disabled={loggingTemplateId === t.id}
+								onclick={() => void logTemplate(t)}
+								data-testid="log-template"
+							>{m('nutrition.logTemplate')}</button>
+							<button
+								id={`delete-template-${t.id}`}
+								class="icon-btn"
+								type="button"
+								onclick={() => (confirmDeleteTemplate = t)}
+								aria-label={`${m('nutrition.deleteTemplate')} ${t.name}`}
+							>
+								<span class="material-symbols" aria-hidden="true">delete</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
+		{#if recipesError}
+			<section class="card-elevated templates-card" data-testid="recipes-error">
+				<SectionHeader label={m('nutrition.recipes')} class="nutrition-card-head" />
+				<p class="section-hint">
+					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
+					{m('nutrition.recipesLoadFailed')}
+					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadRecipes()}>{m('nutrition.templatesRetry')}</button>
+				</p>
+			</section>
+		{:else if recipes.length > 0}
+			<section class="card-elevated templates-card" data-testid="recipes">
+				<SectionHeader label={m('nutrition.recipes')} class="nutrition-card-head" />
+				<ul class="template-list">
+					{#each recipes as r (r.id)}
+						<li class="template-row">
+							<div class="template-main">
+								<span class="template-name">{r.name}</span>
+								<span class="template-meta">{m('nutrition.recipeMeta', { n: r.ingredient_count, servings: r.servings })}</span>
+							</div>
+							<button
+								class="btn btn-primary btn-sm"
+								type="button"
+								aria-disabled={loggingRecipeId === r.id}
+								onclick={() => void logRecipeEntry(r)}
+								data-testid="log-recipe"
+							>{m('nutrition.logRecipe')}</button>
+							<button
+								id={`delete-recipe-${r.id}`}
+								class="icon-btn"
+								type="button"
+								onclick={() => (confirmDeleteRecipe = r)}
+								aria-label={`${m('nutrition.deleteRecipe')} ${r.name}`}
+							>
+								<span class="material-symbols" aria-hidden="true">delete</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
 		{@const drunkPips = Math.round((waterMl ?? 0) / WATER_UNIT_ML)}
 		{@const pipCount = Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips)}
 		<section class="card-elevated water-card">
 			<SectionHeader label={m('nutrition.water')} class="nutrition-card-head">
 				{#snippet trailing()}
 					<div class="budget-head" aria-live="polite">
-						<span class="water-amount">{waterMl === null ? '–' : litres(waterMl)} / {litres(waterTargetMl)} L</span>
-						{#if waterMl === null}
-							<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterUnknown')}</span>
-						{:else if waterBudget.reached}
-							<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
-						{:else}
-							<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
+						{#if waterMl !== null}
+							<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
+							{#if waterBudget.reached}
+								<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
+							{:else}
+								<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
+							{/if}
 						{/if}
 					</div>
 				{/snippet}
 			</SectionHeader>
-			<div class="water-controls">
-				<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
-				<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
-					{#each Array(pipCount) as _, i (i)}
-						<span class="water-pip" class:filled={i < drunkPips}></span>
-					{/each}
+			{#if waterFailed}
+				<p class="section-hint" role="alert" data-testid="water-load-failed">
+					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
+					{m('nutrition.waterLoadFailed')}
+					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadWater(viewDate)}>{m('nutrition.retry')}</button>
+				</p>
+			{:else}
+				<div class="water-controls">
+					<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
+					<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
+						{#each Array(pipCount) as _, i (i)}
+							<span class="water-pip" class:filled={i < drunkPips}></span>
+						{/each}
+					</div>
+					<span class="water-units">{drunkPips} × 250 ml</span>
+					<button class="btn btn-primary btn-sm water-btn" type="button" onclick={addWater} disabled={waterMl === null} data-testid="add-water" aria-label={m('nutrition.waterAdd')}>＋</button>
 				</div>
-				<span class="water-units">{waterMl === null ? '–' : drunkPips} × 250 ml</span>
-				<button class="btn btn-primary btn-sm water-btn" type="button" onclick={addWater} data-testid="add-water" aria-label={m('nutrition.waterAdd')}>＋</button>
-			</div>
+			{/if}
 		</section>
 
 		{#if nutrientBudgets.length > 0}
@@ -1132,165 +1463,6 @@
 					<span class="material-symbols hint-icon" aria-hidden="true">info</span>
 					{m('nutrition.nutrientsHint')}
 				</p>
-			</section>
-		{/if}
-
-		<NutritionPlanLibrary
-			{plans}
-			followingPlanId={governingPlan?.id ?? null}
-			canFollow={isViewingToday}
-			busyPlanId={followingPlanId}
-			onfollow={(p) => void followPlan(p)}
-			onnew={() => openPlanEditor(null)}
-		/>
-
-		{#if templatesError}
-			<section class="card-elevated templates-card" data-testid="templates-error">
-				<SectionHeader label={m('nutrition.templates')} class="nutrition-card-head" />
-				<p class="section-hint">
-					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
-					{m('nutrition.templatesLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadTemplates()}>{m('nutrition.templatesRetry')}</button>
-				</p>
-			</section>
-		{:else if templates.length > 0}
-			<section class="card-elevated templates-card" data-testid="meal-templates">
-				<SectionHeader label={m('nutrition.templates')} class="nutrition-card-head" />
-				<ul class="template-list">
-					{#each templates as t (t.id)}
-						<li class="template-row">
-							<div class="template-main">
-								<span class="template-name">{t.name}</span>
-								<span class="template-meta">{m('nutrition.templateItems', { n: t.item_count })}</span>
-							</div>
-							<button
-								class="btn btn-primary btn-sm"
-								type="button"
-								disabled={loggingTemplateId === t.id}
-								onclick={() => void logTemplate(t)}
-								data-testid="log-template"
-							>{m('nutrition.logTemplate')}</button>
-							<button
-								class="icon-btn"
-								type="button"
-								onclick={() => (confirmDeleteTemplate = t)}
-								aria-label={`${m('nutrition.deleteTemplate')} ${t.name}`}
-							>
-								<span class="material-symbols" aria-hidden="true">delete</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if recipesError}
-			<section class="card-elevated templates-card" data-testid="recipes-error">
-				<SectionHeader label={m('nutrition.recipes')} class="nutrition-card-head" />
-				<p class="section-hint">
-					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
-					{m('nutrition.recipesLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadRecipes()}>{m('nutrition.templatesRetry')}</button>
-				</p>
-			</section>
-		{:else if recipes.length > 0}
-			<section class="card-elevated templates-card" data-testid="recipes">
-				<SectionHeader label={m('nutrition.recipes')} class="nutrition-card-head" />
-				<ul class="template-list">
-					{#each recipes as r (r.id)}
-						<li class="template-row">
-							<div class="template-main">
-								<span class="template-name">{r.name}</span>
-								<span class="template-meta">{m('nutrition.recipeMeta', { n: r.ingredient_count, servings: r.servings })}</span>
-							</div>
-							<button
-								class="btn btn-primary btn-sm"
-								type="button"
-								disabled={loggingRecipeId === r.id}
-								onclick={() => void logRecipeEntry(r)}
-								data-testid="log-recipe"
-							>{m('nutrition.logRecipe')}</button>
-							<button
-								class="icon-btn"
-								type="button"
-								onclick={() => (confirmDeleteRecipe = r)}
-								aria-label={`${m('nutrition.deleteRecipe')} ${r.name}`}
-							>
-								<span class="material-symbols" aria-hidden="true">delete</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if !hasMeals}
-			<EmptyState
-				icon="restaurant"
-				title={isViewingToday ? m('nutrition.empty') : m('nutrition.day.emptyPast')}
-				text={m('nutrition.searchPlaceholder')}
-				data-testid="macro-rings-empty"
-			>
-				{#snippet actions()}
-					<button class="btn btn-primary" type="button" onclick={() => (showLog = true)}>{m('nutrition.logFood')}</button>
-				{/snippet}
-			</EmptyState>
-		{:else}
-			<section class="card-elevated meals-card">
-				<SectionHeader label={dayLabel} class="nutrition-card-head">
-					{#snippet trailing()}
-						<div class="meals-head-right">
-							<span class="card-meta">{consumed.calories} kcal</span>
-							<button
-								class="btn btn-outline btn-sm"
-								type="button"
-								onclick={() => {
-									mealName = '';
-									showSaveMeal = true;
-								}}
-								data-testid="save-as-meal"
-							>{m('nutrition.saveAsMeal')}</button>
-							<button
-								class="btn btn-outline btn-sm"
-								type="button"
-								onclick={() => {
-									recipeName = '';
-									recipeServings = servingsBounds.min;
-									showSaveRecipe = true;
-								}}
-								data-testid="save-as-recipe"
-							>{m('nutrition.saveAsRecipe')}</button>
-						</div>
-					{/snippet}
-				</SectionHeader>
-				<div class="meal-groups">
-					{#each groups as g (g.slot)}
-						<div class="meal-group">
-							<a class="meal-head meal-head-link" href={`/nutrition/${viewDate}/${g.slot}`}>
-								<h3>{m(`nutrition.slot_${g.slot}`)}</h3>
-								<span class="meal-kcal">{g.calories} kcal<span class="material-symbols meal-chevron" aria-hidden="true">chevron_right</span></span>
-							</a>
-							<ul class="meal-list">
-								{#each g.entries as e (e.id)}
-									<li>
-										<div class="item-main">
-											<span class="item-name">{e.item_name} {#if e.is_estimate}<span class="estimate-badge" title={m('nutrition.estimateHint')} data-testid="food-estimate">{m('nutrition.estimate')}</span>{/if}</span>
-											{#if e.protein_g || e.carbs_g || e.fat_g}
-												<span class="item-macros">
-													{#if e.protein_g}<span class="macro-chip macro-p">{e.protein_g}g P</span>{/if}{#if e.carbs_g}<span class="macro-chip macro-c">{e.carbs_g}g C</span>{/if}{#if e.fat_g}<span class="macro-chip macro-f">{e.fat_g}g F</span>{/if}
-												</span>
-											{/if}
-										</div>
-										<span class="item-kcal-wrap"><span class="item-kcal">{e.calories ?? 0}</span><span class="item-kcal-unit">kcal</span></span>
-										<button class="icon-btn" type="button" onclick={() => removeEntry(e)} aria-label={`${m('nutrition.delete')} ${e.item_name}`}>
-											<span class="material-symbols" aria-hidden="true">close</span>
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/each}
-				</div>
 			</section>
 		{/if}
 
@@ -1339,12 +1511,21 @@
 					>{m('nutrition.protein')}</button>
 				</div>
 				<div class="trend-bars">
-					<div class="trend-track">
+					<ul class="visually-hidden" data-testid="trend-text">
+						{#each weekDays as d, i (d.iso)}
+							<li>{m('common.labelValue', {
+								label: d.label,
+								value: d.logged
+									? `${formatInteger(trendSeries.values[i] ?? 0, currentLocale())} ${trendSeries.unit}`
+									: m('nutrition.nothingLogged'),
+							})}</li>
+						{/each}
+					</ul>
+					<div class="trend-track" aria-hidden="true">
 						{#if trendSeries.avg > 0}
 							<div
 								class="trend-avg-line"
 								style={`bottom: ${Math.round((trendSeries.avg / trendMax) * 100)}%`}
-								aria-hidden="true"
 							></div>
 						{/if}
 						{#if trendSeries.goal}
@@ -1352,7 +1533,6 @@
 								class="trend-goal-line"
 								style={`bottom: ${Math.round((trendSeries.goal / trendMax) * 100)}%`}
 								title={m('common.labelValue', { label: m('nutrition.goalLine'), value: `${trendSeries.goal} ${trendSeries.unit}` })}
-								aria-hidden="true"
 							></div>
 						{/if}
 						{#each weekDays as d, i (d.iso)}
@@ -1367,7 +1547,7 @@
 							</div>
 						{/each}
 					</div>
-					<div class="trend-days">
+					<div class="trend-days" aria-hidden="true">
 						{#each weekDays as d, i (d.iso)}
 							<span class="trend-day" class:trend-viewed-day={i === weekDays.length - 1}>{d.label}</span>
 						{/each}
@@ -1375,6 +1555,15 @@
 				</div>
 			</section>
 		{/if}
+
+		<NutritionPlanLibrary
+			{plans}
+			followingPlanId={governingPlan?.id ?? null}
+			canFollow={isViewingToday}
+			busyPlanId={followingPlanId}
+			onfollow={(p) => void followPlan(p)}
+			onnew={() => openPlanEditor(null)}
+		/>
 	{/if}
 </div>
 
@@ -1384,9 +1573,22 @@
 		? m('nutrition.logHeading')
 		: m('nutrition.day.logHeadingFor', { date: dayLabel })}
 	narrow
-	onclose={() => (showLog = false)}
+	onclose={() => logPanel?.requestClose(() => (showLog = false))}
 >
-	<LogFoodPanel oncreated={onLogged} diaryDate={viewDate} />
+	<LogFoodPanel
+		bind:this={logPanel}
+		oncreated={onLogged}
+		onadded={() => void load({ quiet: true })}
+		diaryDate={viewDate}
+		initialSlot={logSlot}
+	/>
+</Modal>
+
+<Modal open={editing !== null} title={m('nutrition.editTitle')} narrow onclose={() => editor?.requestClose()}>
+	{#if editing}
+		{@const id = editing.id}
+		<FoodEntryEditor bind:this={editor} entry={editing} onsaved={() => void onEdited(id)} oncancel={() => (editing = null)} />
+	{/if}
 </Modal>
 
 <Modal
@@ -1424,7 +1626,7 @@
 		</label>
 		<div class="save-meal-actions">
 			<button class="btn btn-outline" type="button" onclick={() => (showSaveMeal = false)}>{m('nutrition.cancel')}</button>
-			<button class="btn btn-primary" type="submit" disabled={savingMeal || entries.length === 0} data-testid="confirm-save-meal">
+			<button class="btn btn-primary" type="submit" disabled={savingMeal || mealEntries.length === 0} data-testid="confirm-save-meal">
 				{m('nutrition.saveTemplate')}
 			</button>
 		</div>
@@ -1472,7 +1674,7 @@
 		<p class="section-hint">{m('nutrition.recipeServingsHint')}</p>
 		<div class="save-meal-actions">
 			<button class="btn btn-outline" type="button" onclick={() => (showSaveRecipe = false)}>{m('nutrition.cancel')}</button>
-			<button class="btn btn-primary" type="submit" disabled={savingRecipe || entries.length === 0} data-testid="confirm-save-recipe">
+			<button class="btn btn-primary" type="submit" disabled={savingRecipe || mealEntries.length === 0} data-testid="confirm-save-recipe">
 				{m('nutrition.saveRecipe')}
 			</button>
 		</div>
@@ -1523,9 +1725,24 @@
 		gap: var(--space-xs);
 		flex-wrap: wrap;
 	}
+	/* Ahead of .day-step and .meal-add, which win on order alone. */
+	.icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: var(--tap-target-min);
+		height: var(--tap-target-min);
+		flex-shrink: 0;
+		background: none;
+		border: none;
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+		color: var(--color-text-tertiary);
+		transition: background var(--transition-fast), color var(--transition-fast);
+	}
+	.icon-btn .material-symbols { font-size: 1.15rem; }
+	.icon-btn:hover { background: var(--color-danger-light); color: var(--color-danger-text); }
 	.day-step {
-		width: 2.5rem;
-		height: 2.5rem;
 		color: var(--color-text-secondary);
 	}
 	/* .icon-btn's own hover is the danger tint the delete buttons want; a day
@@ -1678,7 +1895,7 @@
 		white-space: nowrap;
 	}
 	.budget-left {
-		color: var(--color-primary);
+		color: var(--color-accent-orange-text);
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
 	}
 	.budget-on {
@@ -1724,7 +1941,7 @@
 		color: var(--color-text);
 		font-variant-numeric: tabular-nums;
 	}
-	/* The +/- buttons hold a 2.5rem tap target, so this row wraps rather
+	/* The +/- buttons hold the full tap target, so this row wraps rather
 	   than letting them shrink below it. */
 	.water-controls {
 		display: flex;
@@ -1733,8 +1950,8 @@
 		gap: var(--space-sm) var(--space-md);
 	}
 	.water-btn {
-		min-width: 2.5rem;
-		min-height: 2.5rem;
+		min-width: var(--tap-target-min);
+		min-height: var(--tap-target-min);
 		font-size: 1.1rem;
 		line-height: 1;
 	}
@@ -1762,11 +1979,9 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.meals-head-right {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-sm) var(--space-md);
+	.meals-empty {
+		margin: 0 0 var(--space-md);
+		color: var(--color-text-secondary);
 	}
 
 	/* Meal templates — a self-hiding section above the day's meals, mirroring
@@ -1786,6 +2001,8 @@
 		border-bottom: 1px solid var(--color-bg-secondary);
 	}
 	.template-row:last-child { border-bottom: none; }
+	/* Not `disabled`, which would drop the focus it was pressed with. */
+	.template-row .btn[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; }
 	.template-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
 	.template-name {
 		font-size: 0.95rem;
@@ -1862,9 +2079,8 @@
 	}
 	.meal-head {
 		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: var(--space-md);
+		align-items: center;
+		gap: var(--space-xs);
 		padding-bottom: var(--space-2xs);
 		border-bottom: 1px solid var(--color-border);
 	}
@@ -1874,6 +2090,13 @@
 		font-weight: 700;
 	}
 	.meal-head-link {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0 var(--space-md);
 		text-decoration: none;
 		color: inherit;
 		cursor: pointer;
@@ -1888,9 +2111,52 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.1rem;
+		white-space: nowrap;
 	}
 	.meal-chevron {
 		font-size: 1.1rem;
+	}
+	.meal-add {
+		background: var(--color-primary-light);
+		color: var(--color-primary);
+	}
+	.meal-add:hover {
+		background: color-mix(in srgb, var(--color-primary) 24%, transparent);
+		color: var(--color-primary);
+	}
+	.usual-foods {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+		margin-top: var(--space-sm);
+	}
+	.usual-food {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2xs);
+		max-width: 100%;
+		min-height: 2.5rem;
+	}
+	.usual-food .material-symbols { font-size: 1.1rem; }
+	.usual-food-added,
+	.usual-food-added:hover {
+		background: none;
+		border-color: var(--color-border);
+		color: var(--color-text-secondary);
+		cursor: default;
+	}
+	.usual-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		text-align: start;
+		white-space: normal;
+	}
+	.usual-name { overflow-wrap: anywhere; }
+	.usual-facts {
+		font-size: 0.75rem;
+		font-weight: 500;
+		color: var(--color-text-secondary);
 	}
 	.meal-list {
 		list-style: none;
@@ -1907,8 +2173,30 @@
 		border-bottom: 1px solid var(--color-bg-secondary);
 	}
 	.meal-list li:last-child { border-bottom: none; }
-	.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
-	.item-name { font-size: 0.95rem; color: var(--color-text); }
+	.item-edit {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2xs);
+		padding: var(--space-xs) var(--space-sm);
+		margin-inline-start: calc(-1 * var(--space-sm));
+		border: none;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.item-edit:hover { background: var(--color-bg-secondary); }
+	.item-facts {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-md);
+	}
+	.item-name { font-size: 0.95rem; color: var(--color-text); overflow-wrap: anywhere; }
 	.estimate-badge {
 		display: inline-block;
 		font-size: var(--font-size-section-label);
@@ -1943,23 +2231,6 @@
 		color: var(--color-text);
 	}
 	.item-kcal-unit { font-weight: 500; font-size: 0.8rem; color: var(--color-text-tertiary); }
-	.icon-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		flex-shrink: 0;
-		background: none;
-		border: none;
-		border-radius: var(--radius-sm);
-		cursor: pointer;
-		color: var(--color-text-tertiary);
-		transition: background var(--transition-fast), color var(--transition-fast);
-	}
-	.icon-btn .material-symbols { font-size: 1.15rem; }
-	.icon-btn:hover { background: var(--color-danger-light); color: var(--color-danger-text); }
-
 	.load-error-banner {
 		display: flex;
 		align-items: center;
@@ -2024,7 +2295,7 @@
 	   is more than a 320px screen leaves. The bars and their day labels
 	   scroll as ONE block so a column stays over its own label; a shared
 	   min-width keeps them in register (WCAG 1.4.10). */
-	.trend-bars { display: flex; flex-direction: column; gap: var(--space-xs); max-width: 100%; overflow-x: auto; }
+	.trend-bars { display: flex; flex-direction: column; gap: var(--space-xs); max-width: 100%; overflow-x: auto; position: relative; }
 	.trend-track,
 	.trend-days { min-width: calc(7 * 1.75rem + 6 * var(--space-sm)); }
 	.trend-track {
@@ -2042,12 +2313,15 @@
 		pointer-events: none;
 	}
 	/* The calorie goal — a coloured dashed line distinct from the subtle grey
-	   avg line, so "where I am" vs "where I'm aiming" read apart at a glance. */
+	   avg line, so "where I am" vs "where I'm aiming" read apart at a glance. Its
+	   surface-coloured edge keeps it visible across the viewed day's bar,
+	   which is the same primary. */
 	.trend-goal-line {
 		position: absolute;
 		inset-inline: 0;
-		border-top: 1.5px dashed var(--color-primary);
-		opacity: 0.7;
+		border-top: 2px dashed var(--color-primary);
+		background: var(--color-surface);
+		box-shadow: 0 0 0 2px var(--color-surface);
 		pointer-events: none;
 	}
 	.trend-meta {
@@ -2066,7 +2340,7 @@
 		white-space: nowrap;
 	}
 	.week-delta-under {
-		color: var(--color-primary);
+		color: var(--color-accent-orange-text);
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
 	}
 	.week-delta-on {
@@ -2090,7 +2364,10 @@
 		justify-content: flex-end;
 		gap: var(--space-2xs);
 	}
+	/* Over the goal line, which would otherwise strike through a figure. */
 	.trend-val {
+		position: relative;
+		background: var(--color-surface);
 		font-size: var(--font-size-section-label);
 		color: var(--color-text-tertiary);
 		font-variant-numeric: tabular-nums;
@@ -2123,5 +2400,14 @@
 	@media (max-width: 36rem) {
 		.rings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 		.ring-hero { grid-column: 1 / -1; }
+		.water-pips { order: -1; flex-basis: 100%; }
+		/* Beside the sidebar's rail a row is narrower than its buttons and its
+		   text together: the buttons drop below the text rather than over it. */
+		.meal-head,
+		.template-row { flex-wrap: wrap; justify-content: flex-end; }
+		.meal-head-link { flex-basis: 6.5rem; }
+		.template-main { flex-basis: 8rem; }
+		.meal-list li { gap: var(--space-xs); }
+		.item-facts { flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); }
 	}
 </style>

@@ -39,6 +39,7 @@
     {
       "slug": "seven-bends-10k",
       "name": "Seven Bends State Park, 10 km",
+      "short_name": "Seven Bends 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -226,6 +227,7 @@
     {
       "slug": "seven-bends-half",
       "name": "Seven Bends State Park, half marathon",
+      "short_name": "Seven Bends Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

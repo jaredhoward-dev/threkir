@@ -2,7 +2,15 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
-	import { fetchRunParkCourseTimes } from '#lib/core/data.ts';
+	import { claimParkCourseEffort, fetchRunParkCourseTimes } from '#lib/core/data.ts';
+	import {
+		courseClaimCanRetry,
+		courseClaimRefusalKey,
+		courseTimeLabel,
+		groupCourseTimes,
+		withClaimOutcome,
+	} from '#lib/parks/course_claim.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { boardPeriodParam, COURSE_BOARD_HASH, regionSlug, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
 	import { monthName } from '#lib/format/calendar.ts';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
@@ -56,6 +64,32 @@
 		if (isOwner) void load();
 	});
 
+	const groups = $derived(groupCourseTimes(times));
+
+	/// Add to board (issue #1661): one claim at a time, and a refusal stays
+	/// under its own time until the next press.
+	let claiming = $state<string | null>(null);
+	let claimRefused = $state<Record<string, MessageKey>>({});
+
+	async function addToBoard(t: RunParkCourseTime) {
+		if (claiming !== null) return;
+		claiming = t.effort_id;
+		const forRunId = runId;
+		claimRefused = Object.fromEntries(Object.entries(claimRefused).filter(([id]) => id !== t.effort_id));
+		try {
+			const outcome = await claimParkCourseEffort(t.effort_id);
+			if (forRunId !== runId) return;
+			times = withClaimOutcome(times, t.effort_id, outcome);
+			ontimes?.(times, forRunId);
+			await load();
+		} catch (e) {
+			console.warn('add to board failed', e);
+			if (forRunId === runId) claimRefused = { ...claimRefused, [t.effort_id]: courseClaimRefusalKey(e) };
+		} finally {
+			claiming = null;
+		}
+	}
+
 	/// The course on the effort's month board, the place the chip names first.
 	function href(t: RunParkCourseTime): string {
 		const period = boardPeriodParam({ kind: 'month', season: t.season, month: t.month });
@@ -90,22 +124,55 @@
 			<span>{m('runDetail.parkCoursesLoadFailed')}</span>
 			<button type="button" class="retry" onclick={load} disabled={loading} aria-busy={loading}>{m('runs.retry')}</button>
 		</p>
-	{:else if times.length > 0}
-		<ul class="park-course-chips" aria-label={m('runDetail.parkCourses')} data-testid="run-park-courses">
-			{#each times as t (t.effort_id)}
-				<li>
-					<a class="park-course-chip" href={href(t)} data-testid="run-park-course-chip">
-						<span class="material-symbols" aria-hidden="true">park</span>
-						<span class="name">{t.course_name}</span>
-						<span class="time">{formatDuration(t.time_seconds)}</span>
-						{#if rank(t)}
-							<span class="rank">{rank(t)}</span>
+	{:else}
+		{#if groups.listed.length > 0}
+			<ul class="park-course-chips" aria-label={m('runDetail.parkCourses')} data-testid="run-park-courses">
+				{#each groups.listed as t (t.effort_id)}
+					<li>
+						<a class="park-course-chip" href={href(t)} data-testid="run-park-course-chip">
+							<span class="material-symbols" aria-hidden="true">park</span>
+							<span class="name">{courseTimeLabel(t)}</span>
+							<span class="time">{formatDuration(t.time_seconds)}</span>
+							{#if rank(t)}
+								<span class="rank">{rank(t)}</span>
+							{/if}
+						</a>
+						<AdminEffortLink effortId={t.effort_id} />
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if groups.unclaimed.length > 0}
+			<ul class="course-claims" data-testid="run-course-claims">
+				{#each groups.unclaimed as t (t.effort_id)}
+					{@const refused = claimRefused[t.effort_id]}
+					<li data-testid="run-course-claim">
+						<div class="claim-row">
+							<span class="claim-text">
+								{m('courseClaim.line', { course: courseTimeLabel(t), time: formatDuration(t.time_seconds) })}
+							</span>
+							{#if !refused || courseClaimCanRetry(refused)}
+								<button
+									type="button"
+									class="btn btn-secondary claim-add"
+									disabled={claiming !== null}
+									aria-busy={claiming === t.effort_id}
+									aria-label={m('courseClaim.addAria', { course: courseTimeLabel(t) })}
+									data-testid="run-course-claim-add"
+									onclick={() => addToBoard(t)}
+								>{m('courseClaim.add')}</button>
+							{/if}
+							<AdminEffortLink effortId={t.effort_id} />
+						</div>
+						{#if refused}
+							<p class="claim-refused" role="alert" data-testid="run-course-claim-refused">{m(refused)}</p>
+						{:else}
+							<p class="claim-note">{m('courseClaim.privateNote')}</p>
 						{/if}
-					</a>
-					<AdminEffortLink effortId={t.effort_id} />
-				</li>
-			{/each}
-		</ul>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	{/if}
 {/if}
 
@@ -161,6 +228,38 @@
 	.rank {
 		color: var(--color-text-secondary);
 		flex-shrink: 0;
+	}
+	.course-claims {
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		margin: 0;
+		padding: var(--space-sm) 0;
+	}
+	.claim-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+	}
+	.claim-text {
+		font-size: 0.9rem;
+		color: var(--color-text);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.claim-add {
+		min-height: 2.75rem;
+	}
+	.claim-note,
+	.claim-refused {
+		margin: 0.2rem 0 0;
+		font-size: 0.8rem;
+		color: var(--color-text-tertiary);
+	}
+	.claim-refused {
+		color: var(--color-danger-text);
 	}
 	.park-course-error {
 		display: flex;

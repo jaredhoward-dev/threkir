@@ -41,6 +41,7 @@
     {
       "slug": "yosemite-glacier-point-half",
       "name": "Yosemite National Park, Glacier Point half marathon (3 laps)",
+      "short_name": "Glacier Point Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

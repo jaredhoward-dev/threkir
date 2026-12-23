@@ -40,6 +40,7 @@
     {
       "slug": "joshua-tree-black-rock-10k",
       "name": "Joshua Tree National Park, Black Rock 10 km",
+      "short_name": "Black Rock 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -193,6 +194,7 @@
     {
       "slug": "joshua-tree-black-rock-half",
       "name": "Joshua Tree National Park, Black Rock half marathon (2 laps)",
+      "short_name": "Black Rock Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

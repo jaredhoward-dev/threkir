@@ -1092,12 +1092,16 @@ export function signatureParameters(signature) {
  * rather than hypothetical; it happened to be harmless only because in all
  * three the surviving definition was also the last one written.
  * @param {string} text
+ * @param {'public' | 'private'} [schema]
  * @returns {Map<string, FunctionDefinition>}
  */
-export function functionBodies(text) {
+export function functionBodies(text, schema = 'public') {
   /** @type {Map<string, FunctionDefinition>} */
   const out = new Map();
-  for (const m of text.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z0-9_]+)\s*\(/gi)) {
+  const qualifier = schema === 'public' ? '(?:public\\.)?' : `${schema}\\.`;
+  for (const m of text.matchAll(
+    new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+${qualifier}([a-z0-9_]+)\\s*\\(`, 'gi'),
+  )) {
     const open = (m.index ?? 0) + m[0].length;
     const close = closingParen(text, open);
     if (close === null) continue;
@@ -1135,12 +1139,16 @@ export function signatureKey(name, arity) {
  * signature overwrote the narrower entry whether or not it was dropped, so the
  * two errors cancelled.
  * @param {string} text
+ * @param {'public' | 'private'} [schema]
  * @returns {{ name: string, arity: number }[]}
  */
-export function droppedSignatures(text) {
+export function droppedSignatures(text, schema = 'public') {
   /** @type {{ name: string, arity: number }[]} */
   const out = [];
-  for (const m of text.matchAll(/drop\s+function\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\s*\(/gi)) {
+  const qualifier = schema === 'public' ? '(?:public\\.)?' : `${schema}\\.`;
+  for (const m of text.matchAll(
+    new RegExp(`drop\\s+function\\s+(?:if\\s+exists\\s+)?${qualifier}([a-z0-9_]+)\\s*\\(`, 'gi'),
+  )) {
     const open = (m.index ?? 0) + m[0].length;
     const close = closingParen(text, open);
     if (close === null) continue;
@@ -1705,23 +1713,76 @@ export function parameterLandings(body, params) {
  * Every function the migrations leave behind that plants one of its own
  * parameters in a column, keyed by `<name>/<arity>` and carrying the parameter
  * list a call site is resolved against.
+ *
+ * A write handed to a `private.` helper is the caller's own: splitting
+ * create_training_plan into a public checker and private.insert_training_plan
+ * changed nothing about what it stores, and read off its own body alone it
+ * looked like a function that stores nothing.
  * @param {{ name: string, text: string }[]} migrations
  * @returns {Map<string, WriterFunction>}
  */
 export function writerFunctions(migrations) {
+  const publicFns = liveFunctions(migrations, 'public');
+  const privateFns = [...liveFunctions(migrations, 'private').values()];
   /** @type {Map<string, WriterFunction>} */
   const out = new Map();
+  for (const [key, fn] of publicFns) {
+    const lands = landingsThroughHelpers(fn, privateFns, new Set());
+    if (lands.length > 0) out.set(key, { name: fn.name, params: fn.params, lands });
+  }
+  return out;
+}
+
+/**
+ * The definitions the migrations leave live in one schema.
+ * @param {{ name: string, text: string }[]} migrations
+ * @param {'public' | 'private'} schema
+ * @returns {Map<string, FunctionDefinition>}
+ */
+function liveFunctions(migrations, schema) {
+  /** @type {Map<string, FunctionDefinition>} */
+  const out = new Map();
   for (const { text } of migrations) {
-    for (const { name, arity } of droppedSignatures(text)) out.delete(signatureKey(name, arity));
-    for (const fn of functionBodies(text).values()) {
-      const key = signatureKey(fn.name, fn.params.length);
-      const lands = parameterLandings(fn.body, fn.params);
-      if (lands.length === 0) {
-        out.delete(key);
-        continue;
+    for (const { name, arity } of droppedSignatures(text, schema)) out.delete(signatureKey(name, arity));
+    for (const [key, fn] of functionBodies(text, schema)) out.set(key, fn);
+  }
+  return out;
+}
+
+/**
+ * [fn]'s own landings, plus those of every `private.` helper it calls, renamed
+ * to the parameter of [fn] that was handed over. An argument wrapped in an
+ * expression does not arrive unchanged, whatever the helper then does with it.
+ * @param {FunctionDefinition} fn
+ * @param {FunctionDefinition[]} helpers
+ * @param {Set<FunctionDefinition>} seen
+ * @returns {ParameterLanding[]}
+ */
+function landingsThroughHelpers(fn, helpers, seen) {
+  if (seen.has(fn)) return [];
+  const path = new Set(seen).add(fn);
+  const out = parameterLandings(fn.body, fn.params);
+  const body = fn.body.replace(/--[^\n]*/g, '');
+  for (const m of body.matchAll(/\bprivate\.([a-z0-9_]+)\s*\(/gi)) {
+    const open = (m.index ?? 0) + m[0].length;
+    const close = closingParen(body, open);
+    if (close === null) continue;
+    const inner = body.slice(open, close);
+    const args = inner.trim() === '' ? [] : splitArgs(inner);
+    const helper = resolveOverload(helpers.filter((h) => h.name === m[1].toLowerCase()), args);
+    if (helper === null) continue;
+    const lands = landingsThroughHelpers(helper, helpers, path);
+    args.forEach((arg, i) => {
+      const named = /^([a-z0-9_]+)\s*=>\s*([\s\S]*)$/i.exec(arg.trim());
+      const target = named === null ? helper.params[i] : named[1].toLowerCase();
+      const expr = (named === null ? arg : named[2]).trim();
+      const param = fn.params.find((p) => new RegExp(`\\b${p}\\b`, 'i').test(expr));
+      if (param === undefined) return;
+      for (const l of lands) {
+        if (l.param !== target) continue;
+        out.push({ ...l, param, verbatim: l.verbatim && expr.toLowerCase() === param });
       }
-      out.set(key, { name: fn.name, params: fn.params, lands });
-    }
+    });
   }
   return out;
 }
@@ -1817,6 +1878,19 @@ export function stampedThroughRpc(landings, stamped) {
   return out;
 }
 
+// What private.insert_training_plan writes from an expression over p_plan, for
+// every assertion that saves a plan through create_training_plan.
+const CREATED_PLAN_COLUMNS = [
+  'training_plans.current_5k_seconds',
+  'training_plans.days_per_week',
+  'training_plans.goal_distance_m',
+  'training_plans.goal_event',
+  'training_plans.goal_time_seconds',
+  'training_plans.name',
+  'training_plans.notes',
+  'training_plans.vdot',
+];
+
 /**
  * Positive assertions that hand a value to a function which does not plant it
  * verbatim, with why the claim survives that. Same discipline as the two
@@ -1825,6 +1899,156 @@ export function stampedThroughRpc(landings, stamped) {
  * @type {{ file: string, description: string, columns: string[], readBack?: string, reason: string }[]}
  */
 export const FILTERED_RPC_ARGUMENTS = [
+  {
+    file: 'challenge_parks_metric_test.sql',
+    description: "an admin excludes the third unit's effort",
+    columns: ['global_segment_efforts.state_reason'],
+    reason:
+      'private.set_segment_effort_state trims the reason, and clears it on a restore. The ' +
+      'subject is the parks badge, which follows the state and is read back after each call; ' +
+      'the stored reason is admin_effort_state_test.sql\'s claim.',
+  },
+  {
+    file: 'challenge_parks_metric_test.sql',
+    description: 'an admin restores it',
+    columns: ['global_segment_efforts.state_reason'],
+    reason:
+      'private.set_segment_effort_state trims the reason, and clears it on a restore. The ' +
+      'subject is the parks badge, which follows the state and is read back after each call; ' +
+      'the stored reason is admin_effort_state_test.sql\'s claim.',
+  },
+  {
+    file: 'mcp_session_plan_round_trip_test.sql',
+    description: 'the plan as read is accepted back',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    readBack: 'sending the plan back as read changes no column of the plan, its blocks or its items',
+    reason:
+      'private.mcp_write_session_plan trims both and keeps the stored value of one the payload ' +
+      'leaves out. The named read-back compares every column of the plan with the copy taken ' +
+      'before the call.',
+  },
+  {
+    file: 'mcp_session_plan_round_trip_test.sql',
+    description: 'a title alone is an update',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    readBack: 'a rename changes only the title',
+    reason:
+      'The payload names neither column, so both keep their stored values; the named read-back ' +
+      'compares the whole plan and allows only the title to differ.',
+  },
+  {
+    file: 'mcp_session_plan_round_trip_test.sql',
+    description: 'a partial block and partial items are accepted',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    readBack: 'null clears equipment and leaves the pacing choice',
+    reason:
+      'The payload sets equipment to null and leaves discipline out. The named read-back states ' +
+      'the cleared equipment; a column left out keeping its value is what the rename before it ' +
+      'reads back.',
+  },
+  {
+    file: 'mcp_session_plan_round_trip_test.sql',
+    description: 'a hold turned into reps is not refused over its old seconds',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    reason:
+      'The payload names only blocks, so neither column is supplied. The subject is the item, ' +
+      'read back after the call; a column left out keeping its value is what the rename before ' +
+      'it reads back.',
+  },
+  {
+    file: 'mcp_session_plan_round_trip_test.sql',
+    description: 'a plan of 150 moves, past what create allows, goes back as read',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    reason:
+      'The subject is the size limit, and the move count is read back after the call. The plan ' +
+      'was filed with neither column set; both surviving a round trip is what the first case of ' +
+      'the file reads back.',
+  },
+  {
+    file: 'mcp_session_plan_round_trip_test.sql',
+    description: 'but its own fields can still change',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    reason:
+      'The payload names only the title, and the subject is that no move is lost, which the ' +
+      'count after the call states. A column left out keeping its value is what the rename ' +
+      'earlier in the file reads back.',
+  },
+  {
+    file: 'mcp_session_plan_writes_test.sql',
+    description: 'update with the current updated_at succeeds',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    readBack: 'update without wait_between_steps or discipline keeps the stored ones',
+    reason:
+      'The payload names neither column. The named read-back states that the discipline the ' +
+      'create stored is still there.',
+  },
+  {
+    file: 'mcp_session_plan_writes_test.sql',
+    description: 'update naming block and item ids succeeds',
+    columns: ['session_plans.discipline', 'session_plans.equipment'],
+    reason:
+      'The payload names neither column; the subject is that the named blocks and items keep ' +
+      'their ids, which the assertions after it read back. A left-out column keeping its value ' +
+      'is read back earlier in the file.',
+  },
+  {
+    file: 'race_course_link_test.sql',
+    description: 'the organiser links its own public route',
+    columns: ['race_listing_audit.action'],
+    readBack: 'every claim, link, review and unlink is in the audit log',
+    reason:
+      'link_race_course passes `unlink` or `link` for the audit action by whether a route was ' +
+      'given, so the action is never the argument. The named read-back states every action on ' +
+      'the race in order.',
+  },
+  {
+    file: 'race_course_link_test.sql',
+    description: 'the organiser re-checks the course',
+    columns: ['race_listing_audit.action'],
+    readBack: 'every claim, link, review and unlink is in the audit log',
+    reason:
+      'link_race_course passes `unlink` or `link` for the audit action by whether a route was ' +
+      'given, so the action is never the argument. The named read-back states every action on ' +
+      'the race in order.',
+  },
+  {
+    file: 'race_course_link_test.sql',
+    description: 'the organiser unlinks the course',
+    columns: ['race_listing_audit.action'],
+    readBack: 'every claim, link, review and unlink is in the audit log',
+    reason:
+      'link_race_course passes `unlink` or `link` for the audit action by whether a route was ' +
+      'given, so the action is never the argument. The named read-back states every action on ' +
+      'the race in order.',
+  },
+  {
+    file: 'race_course_link_test.sql',
+    description: 'the organiser links the course again',
+    columns: ['race_listing_audit.action'],
+    readBack: 'every claim, link, review and unlink is in the audit log',
+    reason:
+      'link_race_course passes `unlink` or `link` for the audit action by whether a route was ' +
+      'given, so the action is never the argument. The named read-back states every action on ' +
+      'the race in order.',
+  },
+  {
+    file: 'whole_plan_drafts_test.sql',
+    description: 'and so does a build from before p_confirmed, whose own dialog asked',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is that a call without p_confirmed is let through where an explicit false ' +
+      'was refused two assertions before. The columns written from the jsonb are ' +
+      'atomic_plan_create_test.sql\'s trim case\'s claim, read back there for the same function.',
+  },
+  {
+    file: 'whole_plan_drafts_test.sql',
+    description: 'with the yes it does',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is that p_confirmed lets through the replace the assertion before it saw ' +
+      'refused. The columns written from the jsonb are atomic_plan_create_test.sql\'s trim ' +
+      'case\'s claim, read back there for the same function.',
+  },
   {
     file: 'park_course_report_deadline_cap_test.sql',
     description: 'the 60th ordinary report is filed: the deadline requests this hour do not count toward its cap',
@@ -2061,22 +2285,26 @@ export const FILTERED_RPC_ARGUMENTS = [
   {
     file: 'race_course_review_queue_test.sql',
     description: 'the organiser rejects the only suggestion on its race',
-    columns: ['race_course_suggestions.status'],
+    columns: ['race_course_suggestions.status', 'race_listing_audit.route_id', 'race_listings.route_id'],
     readBack: 'the rejection marks the suggestion rejected',
     reason:
       'p_approve becomes the status text (approved / rejected) rather than landing as the boolean; ' +
       'the read-back reads status from a row created pending, so a server that stopped writing it ' +
-      'would report pending.',
+      'would report pending. ' +
+      'The two route columns take the argument only on an approval, which this is not; ' +
+      'race_course_link_test.sql reads an approval back.',
   },
   {
     file: 'race_course_link_test.sql',
     description: "the organiser approves, linking the club's own copy",
-    columns: ['race_course_suggestions.status'],
+    columns: ['race_course_suggestions.status', 'race_listing_audit.route_id', 'race_listings.route_id'],
     readBack: "approval marks the suggestion and links the club's course",
     reason:
       'p_approve becomes the status text (approved / rejected) rather than landing as the boolean; ' +
       'the read-back reads status from a row created pending, so a server that stopped writing it ' +
-      'would report pending.',
+      'would report pending. ' +
+      'The route is the argument or, without one, the suggested route; the same read-back states ' +
+      'race_listings.route_id.',
   },
   {
     file: 'dm_conversations_test.sql',
@@ -2183,6 +2411,35 @@ export const FILTERED_RPC_ARGUMENTS = [
       'both the workouts and the plan window, which neither shift alone would produce.',
   },
   {
+    file: 'atomic_plan_create_test.sql',
+    description: 'an overlapping create with trim succeeds',
+    columns: CREATED_PLAN_COLUMNS,
+    readBack: "the new plan is the caller's, active, generated, for its goal, with blank notes collapsed to null",
+    reason:
+      'create_training_plan hands p_plan to private.insert_training_plan, which casts each column ' +
+      'out of the jsonb, trims `name` and collapses blank `notes` to NULL, so none lands verbatim. ' +
+      'The named read-back finds the plan by its stored name and states goal_event, notes, vdot and ' +
+      'current_5k_seconds; the assertion after it states goal_distance_m, goal_time_seconds and ' +
+      'days_per_week.',
+  },
+  {
+    file: 'atomic_plan_create_test.sql',
+    description: 'an overlapping create with replace succeeds',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is the overlap resolution: that replace completes the plan the same window ' +
+      'refused under trim, which the assertion after it reads back. The columns written from the ' +
+      'jsonb are the trim case\'s claim, read back there for the same function.',
+  },
+  {
+    file: 'atomic_plan_create_test.sql',
+    description: 'a create into free dates needs no overlap choice',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is ownership: that a user_id smuggled into p_plan is ignored, which the ' +
+      'assertion after it reads back. The cast columns are the trim case\'s claim, read back there.',
+  },
+  {
     file: 'plan_chaining_followups_test.sql',
     description: 'shifting a block with the queued plans following it succeeds',
     columns: [
@@ -2224,6 +2481,34 @@ export const FILTERED_RPC_ARGUMENTS = [
       'The subject is that a paused plan holds no dates against the active one it now overlaps. ' +
       'The dates are `+ p_days` over the stored ones, and the named read-back states the paused ' +
       'plan\'s shifted window.',
+  },
+  {
+    file: 'walk_run_two_days_test.sql',
+    description: 'a two-day walk-run plan saves',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is that the two-day floor admits a walk-run plan, which the days_per_week ' +
+      'read-back after it states. The cast columns are atomic_plan_create_test.sql\'s trim case\'s ' +
+      'claim, read back there for the same function.',
+  },
+  {
+    file: 'plan_chaining_edges_test.sql',
+    description: 'a create with replace over two active plans succeeds',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is the overlap resolution: that replace completes every plan it overlaps and ' +
+      'leaves a queued and a paused plan alone, which the status read-back after it states. The ' +
+      'cast columns are atomic_plan_create_test.sql\'s trim case\'s claim, read back there for the ' +
+      'same function.',
+  },
+  {
+    file: 'plan_chaining_edges_test.sql',
+    description: 'a paused plan over the new dates does not make a refusing create refuse',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is that a paused plan is not an overlap to refuse over, which the status ' +
+      'read-back after it states. The cast columns are atomic_plan_create_test.sql\'s trim case\'s ' +
+      'claim, read back there for the same function.',
   },
   {
     file: 'plan_review_followups_test.sql',

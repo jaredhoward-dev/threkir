@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'diary_day.dart';
 import 'run_upload_signal.dart';
 import 'watch_sent_routes.dart';
 
@@ -563,20 +564,12 @@ Map<String, dynamic>? _workoutReviewFromWatch(Map<String, dynamic> raw) {
     // The date the workout carried on the watch, so the server refuses the
     // link when the workout has moved since (decisions § 3112). Forwarded only
     // as a calendar date; anything else is dropped, never the run.
-    if (date is String && _isIsoDate(date)) cm.MetadataKeys.planWorkoutDate: date,
+    if (date is String && parseIsoDate(date) != null) cm.MetadataKeys.planWorkoutDate: date,
     cm.MetadataKeys.workoutAdherence: adherence,
     cm.MetadataKeys.workoutStepResults: [
       for (final e in steps) Map<String, dynamic>.from(e as Map),
     ],
   };
-}
-
-bool _isIsoDate(String s) {
-  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)) return false;
-  final d = DateTime.tryParse(s);
-  return d != null &&
-      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}' ==
-          s;
 }
 
 double? _finiteOrNull(Object? v) =>

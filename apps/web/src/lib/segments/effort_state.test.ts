@@ -34,3 +34,9 @@ test('effortStanding: a row without a state (a board row) or an unknown state ke
 	assert.deepEqual(effortStanding({}, 2), { kind: 'rank', rank: 2 });
 	assert.deepEqual(effortStanding({ state: 'something_new', state_reason: 'x' }, null), { kind: 'rank', rank: null });
 });
+
+test('effortStanding: an unclaimed time is not on the board, never a rank, even when one arrives', () => {
+	const standing = { kind: 'unclaimed', labelKey: 'courseClaim.notOnBoard' };
+	assert.deepEqual(effortStanding({ state: 'unclaimed', state_reason: null }, null), standing);
+	assert.deepEqual(effortStanding({ state: 'unclaimed' }, 3), standing);
+});

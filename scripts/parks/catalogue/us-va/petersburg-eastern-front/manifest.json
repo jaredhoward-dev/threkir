@@ -40,6 +40,7 @@
     {
       "slug": "petersburg-eastern-front-5k",
       "name": "Petersburg National Battlefield, Eastern Front, 5 km",
+      "short_name": "Petersburg Eastern Front 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -157,6 +158,7 @@
     {
       "slug": "petersburg-eastern-front-10k",
       "name": "Petersburg National Battlefield, Eastern Front, 10 km (2 laps)",
+      "short_name": "Petersburg Eastern Front 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -324,6 +326,7 @@
     {
       "slug": "petersburg-eastern-front-half",
       "name": "Petersburg National Battlefield, Eastern Front, half marathon (3 laps)",
+      "short_name": "Petersburg Eastern Front Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

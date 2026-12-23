@@ -100,20 +100,15 @@ select is((select notes from w where id = '3d000000-0000-4000-8000-000000000a21'
 select is((select steps from w where id = '3d000000-0000-4000-8000-000000000a21'),
   '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"rep":{"distance_m":1000,"pace_sec_per_km":240},"recovery":{"duration_s":90,"pace":"jog"}}}'::jsonb,
   'the steps come back as warm-up and repeats with rep and recovery');
--- refusal: heart rate is withheld from the connector whatever the runner's consent
 select is((select steps from w where id = '3d000000-0000-4000-8000-000000000a25'),
   '{"steady":{"distance_m":6000,"pace_sec_per_km":270}}'::jsonb,
   'steps stored with a heart-rate target come back without it');
--- refusal: heart rate is withheld from the connector whatever the runner's consent
 select is((select race_name from w where id = '3d000000-0000-4000-8000-000000000a24'), null, 'a race name that names heart rate is withheld');
-select ok((select race_name_withheld from w where id = '3d000000-0000-4000-8000-000000000a24'), 'and the row says it was withheld');
--- refusal: heart rate is withheld from the connector whatever the runner's consent
+select ok((select race_name_withheld from w where id = '3d000000-0000-4000-8000-000000000a24'), 'and the row says the race name was withheld');
 select is((select notes from w where id = '3d000000-0000-4000-8000-000000000a22'), null, 'a note that names heart rate is withheld whole');
-select ok((select notes_withheld from w where id = '3d000000-0000-4000-8000-000000000a22'), 'and the row says it was withheld');
--- refusal: heart rate is withheld from the connector whatever the runner's consent
+select ok((select notes_withheld from w where id = '3d000000-0000-4000-8000-000000000a22'), 'and the row says the note was withheld');
 select is((select pace_zone from w where id = '3d000000-0000-4000-8000-000000000a22'), null, 'a pace zone that names heart rate is withheld');
 
--- refusal: the deployed connector's direct read must not reach text that names heart rate
 select is(
   (select count(*)::int from plan_workouts where id in ('3d000000-0000-4000-8000-000000000a22', '3d000000-0000-4000-8000-000000000a24')),
   0, 'a direct read sees no workout whose pace zone or race name names heart rate');
@@ -128,7 +123,6 @@ select is((select (completed, completed_run_id, completed_run_started_at, comple
 select ok(not (select completed from w where id = '3d000000-0000-4000-8000-000000000a23'), 'completed_at alone does not make a workout done');
 
 -- ── 4. Nobody else's ──
--- refusal: another runner's plan is not the token user's, even a coach's own athlete or coach
 select is(
   (select count(*)::int from mcp_plan_workouts(array['3d000000-0000-4000-8000-000000000b01']::uuid[], current_date - 30, current_date + 30)),
   0, 'another runner''s plan id returns nothing');

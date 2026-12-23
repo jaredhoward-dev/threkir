@@ -39,6 +39,7 @@
     {
       "slug": "forest-park-portland-5k",
       "name": "Forest Park, Portland, 5 km",
+      "short_name": "Forest Park, Portland 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -212,6 +213,7 @@
     {
       "slug": "forest-park-portland-10k",
       "name": "Forest Park, Portland, 10 km",
+      "short_name": "Forest Park, Portland 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

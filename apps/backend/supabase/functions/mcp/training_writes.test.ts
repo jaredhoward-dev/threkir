@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { makeMcpHandler, type McpDeps, type TrainingWriteDeps } from './handler.ts';
+import { makeMcpHandler, type TrainingWriteDeps } from './handler.ts';
 import {
   isTimestampWithOffset,
   manualRunPayload,
@@ -9,9 +9,9 @@ import {
   trainingWriteErrorText,
   trainingWriteFailure,
 } from './training_writes.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const RUN_ID = '3e000000-0000-4000-8000-0000000000f1';
 
 function jwt(payload: Record<string, unknown>): string {
@@ -45,40 +45,19 @@ function setup(o: Opts = {}) {
         repeated: o.repeated ?? false,
       }),
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
+  const deps = testDeps({
     readToolFlags: () =>
       o.enabled === 'throws'
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, training_write: o.enabled ?? true }),
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    listRecentRuns: () => Promise.resolve([]),
-    hiddenRunCounts: () => Promise.resolve([]),
-    markedDoneWorkouts: () => Promise.resolve([]),
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: () => Promise.resolve([]),
-    readTrainingPrefs: () => Promise.resolve(null),
-    listPlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
     ...(o.writes === 'absent' ? {} : { trainingWrites }),
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -112,13 +91,13 @@ Deno.test('the training write tools exist only while mcp_training_write is on', 
   assertEquals(await names({ writes: 'absent' }), []);
 });
 
-Deno.test('annotations: a log writes without destroying and is not idempotent', async () => {
+Deno.test('annotations: a log only adds, and a repeat adds nothing more', async () => {
   const byName = new Map((await tools()).map((t) => [t.name, t.annotations ?? {}]));
   for (const name of WRITE_TOOLS) {
     assertEquals(byName.get(name)?.readOnlyHint, false, name);
     assertEquals(byName.get(name)?.destructiveHint, false, name);
   }
-  assertEquals(byName.get('log_manual_run')?.idempotentHint, false);
+  assertEquals(byName.get('log_manual_run')?.idempotentHint, true);
 });
 
 Deno.test('the descriptions send Claude to the reads first', async () => {
@@ -189,8 +168,8 @@ Deno.test('the log description asks for a request_id per write', async () => {
 Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
   const cases: Array<[string, string, string, string]> = [
     ['log_manual_run', 'MCPV1', 'started_at is in the future; only a run already done can be logged.', 'The run was not logged: started_at is in the future'],
-    ['log_manual_run', 'MCPL1', 'Claude can log at most 30 runs a day; try again in 3 hour(s).', 'at most 30 runs a day'],
-    ['log_manual_run', 'MCPF1', 'Changing your training from Claude is not switched on.', 'not switched on'],
+    ['log_manual_run', 'MCPL1', 'Connected apps can log at most 30 runs a day; try again in 3 hour(s).', 'at most 30 runs a day'],
+    ['log_manual_run', 'MCPF1', 'Changing your training from a connected app is not switched on.', 'not switched on'],
   ];
   for (const [tool, code, message, expected] of cases) {
     const { handler } = setup({ fail: new TrainingWriteError(code, message) });
@@ -232,9 +211,9 @@ Deno.test('the write goes through its definer function, never a table write', as
 });
 
 Deno.test('a run already in the history reaches Claude as a refusal, in the database\'s words', () => {
-  const clash = new TrainingWriteError('MCPV1', 'An activity is already in the history at that time, from a source Claude cannot see.');
+  const clash = new TrainingWriteError('MCPV1', 'An activity is already in the history at that time, from a source connected apps cannot see.');
   assertEquals(
     trainingWriteErrorText(clash),
-    'The run was not logged: An activity is already in the history at that time, from a source Claude cannot see.',
+    'The run was not logged: An activity is already in the history at that time, from a source connected apps cannot see.',
   );
 });

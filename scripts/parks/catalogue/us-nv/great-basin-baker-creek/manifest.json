@@ -41,6 +41,7 @@
     {
       "slug": "great-basin-baker-creek-half",
       "name": "Great Basin National Park, Baker Creek half marathon",
+      "short_name": "Baker Creek Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

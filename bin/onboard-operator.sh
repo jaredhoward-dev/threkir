@@ -105,7 +105,7 @@ for env_name in "${ENV_LIST[@]}"; do
 	# Sid must be unique within the policy and ≤ 128 chars (AWS limit).
 	# Append a short hash of the ARN so two principals with similar
 	# alphanumeric forms don't collide.
-	sid_suffix="$(printf '%s' "$PRINCIPAL_ARN" | sha256sum | cut -c1-8)"
+	sid_suffix="$(printf '%s' "$PRINCIPAL_ARN" | if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi | cut -c1-8)"
 	new_policy="$(echo "$current_policy" | jq --arg p "$PRINCIPAL_ARN" --arg sfx "$sid_suffix" '
 		.Statement += [{
 			Sid: ("OperatorAccess-" + ($p | gsub("[^A-Za-z0-9]"; ""))[0:96] + "-" + $sfx),

@@ -155,11 +155,11 @@ select throws_ok(
 select throws_ok(
   $$ select mcp_update_session_plan('3d000000-0000-4000-8000-000000000d06', now(),
        '{"title":"Leaked","blocks":[{"items":[{"movement_name":"X","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
-  'MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.',
+  'MCPP1', 'This plan is shared publicly; make it private in Threkir before a connected app can change it.',
   'update of the caller''s own public plan is refused');
 select throws_ok(
   $$ select mcp_delete_session_plan('3d000000-0000-4000-8000-000000000d06') $$,
-  'MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.',
+  'MCPP1', 'This plan is shared publicly; make it private in Threkir before a connected app can change it.',
   'delete of the caller''s own public plan is refused');
 select throws_ok(
   $$ select mcp_update_session_plan('3d000000-0000-4000-8000-000000000e06', now(),
@@ -300,7 +300,7 @@ update rate_limits set count = 50
 set local role mcp_connector;
 select throws_like(
   $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0003","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
-  'Claude can create at most 50 session plans a day; try again in %',
+  'Connected apps can create at most 50 session plans a day; try again in %',
   'the 51st create of the day is refused');
 reset role;
 select is((select sum(count)::int from rate_limits
@@ -313,7 +313,7 @@ select '3d000000-0000-4000-8000-0000000000a1', 'Bulk ' || g from generate_series
 set local role mcp_connector;
 select throws_ok(
   $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0004","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
-  'MCPL1', 'You already have 200 personal session plans, the most Claude can create plans beside; delete some in Threkir before Claude creates another.',
+  'MCPL1', 'You already have 200 personal session plans, the most a connected app can create plans beside; delete some in Threkir before a connected app creates another.',
   'a create past 200 personal plans is refused');
 reset role;
 delete from session_plans where author_id = '3d000000-0000-4000-8000-0000000000a1' and title like 'Bulk %';
@@ -368,7 +368,7 @@ update private.feature_flags set enabled = false where name = 'mcp_plan_write';
 set local role mcp_connector;
 select throws_ok(
   $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0014","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
-  'MCPF1', 'Changing session plans from Claude is not switched on.', 'create is refused with the flag off');
+  'MCPF1', 'Changing session plans from a connected app is not switched on.', 'create is refused with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_plan_write';
 delete from auth.sessions where id = '3d000000-0000-4000-8000-00000000005a';

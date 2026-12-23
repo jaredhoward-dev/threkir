@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,11 +19,16 @@ class _FakeFoodApi extends ApiClient {
   Set<String> failedDeletes = const {};
 
   final productRefs = <String?>[];
+  final updates = <Map<String, Object?>>[];
+  final clears = <Set<String>>[];
   List<FoodLogRow> recent = const [];
 
   @override
   Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async =>
       recent.take(limit).toList();
+
+  final Completer<void> createStarted = Completer<void>();
+  Completer<void>? createGate;
 
   @override
   Future<FoodLogRow> logFood({
@@ -39,14 +45,17 @@ class _FakeFoodApi extends ApiClient {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    bool isEstimate = false,
     bool isPublic = false,
     String? productRef,
     DateTime? lastModifiedAt,
   }) async {
     calls.add('create:$id');
+    if (!createStarted.isCompleted) createStarted.complete();
+    await createGate?.future;
     productRefs.add(productRef);
     if (failedCreates.contains(id)) throw StateError('create failed');
-    return FoodLogRow(
+    final row = FoodLogRow(
       id: id ?? 'server-generated',
       userId: 'test-user',
       startedAt: startedAt,
@@ -56,13 +65,15 @@ class _FakeFoodApi extends ApiClient {
       proteinG: proteinG,
       carbsG: carbsG,
       fatG: fatG,
-      isEstimate: false,
+      isEstimate: isEstimate,
       loggedByConnector: false,
       isPublic: isPublic,
       productRef: productRef,
       lastModifiedAt: lastModifiedAt ?? DateTime.now().toUtc(),
       createdAt: DateTime.now().toUtc(),
     );
+    recent = [row, ...recent];
+    return row;
   }
 
   @override
@@ -71,9 +82,13 @@ class _FakeFoodApi extends ApiClient {
     String? itemName,
     String? mealSlot,
     double? calories,
+    bool clearCalories = false,
     double? proteinG,
+    bool clearProteinG = false,
     double? carbsG,
+    bool clearCarbsG = false,
     double? fatG,
+    bool clearFatG = false,
     double? fiberG,
     double? sugarG,
     double? sodiumMg,
@@ -83,6 +98,26 @@ class _FakeFoodApi extends ApiClient {
     DateTime? lastModifiedAt,
   }) async {
     calls.add('update:$id');
+    clears.add({
+      if (clearCalories) 'calories',
+      if (clearProteinG) 'protein_g',
+      if (clearCarbsG) 'carbs_g',
+      if (clearFatG) 'fat_g',
+    });
+    updates.add({
+      'item_name': itemName,
+      'meal_slot': mealSlot,
+      'calories': calories,
+      'protein_g': proteinG,
+      'carbs_g': carbsG,
+      'fat_g': fatG,
+      'fiber_g': fiberG,
+      'sugar_g': sugarG,
+      'sodium_mg': sodiumMg,
+      'saturated_fat_g': saturatedFatG,
+      'cholesterol_mg': cholesterolMg,
+      'is_public': isPublic,
+    });
     if (failedUpdates.contains(id)) throw StateError('update failed');
   }
 
@@ -113,6 +148,24 @@ Map<String, dynamic> _serverRow(
       'last_modified_at':
           (lastModifiedAt ?? DateTime.utc(2026, 6, 1)).toIso8601String(),
       'created_at': DateTime.utc(2026, 6, 1).toIso8601String(),
+    };
+
+Map<String, dynamic> _fullRow(String id) => {
+      ..._serverRow(id, itemName: 'Oats'),
+      'meal_slot': 'breakfast',
+      'calories': 350.0,
+      'protein_g': 12.0,
+      'carbs_g': 60.0,
+      'fat_g': 6.0,
+      'fiber_g': 8.0,
+      'sugar_g': 1.0,
+      'sodium_mg': 5.0,
+      'saturated_fat_g': 1.5,
+      'cholesterol_mg': 0.0,
+      'is_estimate': true,
+      'is_public': true,
+      'product_ref': 'off:111',
+      'external_id': 'mcp:req-1:1',
     };
 
 /// Tests for [LocalFoodStore] — the disk-backed offline food-log cache.
@@ -277,6 +330,190 @@ void main() {
       expect(store.hasPending, isTrue);
       expect(store.rows.first['item_name'], 'Edited');
     });
+
+    test('an edit changes what it names, keeps the rest, and pushes only that',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      await store.updateLocal('f1', itemName: 'Porridge', calories: 0);
+      final edited = {'item_name': 'Porridge', 'calories': 0.0};
+      expect(
+          {...store.rows.single}..remove('last_modified_at'),
+          {..._fullRow('f1'), ...edited}..remove('last_modified_at'));
+
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect({...api.updates.single}..removeWhere((_, v) => v == null), edited,
+          reason: 'the rest may be older than what the server has');
+      expect(api.clears.single, isEmpty);
+    });
+
+    test('edits made one after another, over a restart, are pushed together',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      await store.updateLocal('f1', itemName: 'Porridge');
+      final reloaded = LocalFoodStore();
+      await reloaded.init(overrideDirectory: dir);
+      await reloaded.updateLocal('f1', fatG: 9, clearCarbsG: true);
+      final api = _FakeFoodApi();
+      await reloaded.syncWithServer(api);
+      expect({...api.updates.single}..removeWhere((_, v) => v == null),
+          {'item_name': 'Porridge', 'fat_g': 9.0});
+      expect(api.clears.single, {'carbs_g'});
+
+      await reloaded.updateLocal('f1', mealSlot: 'lunch');
+      await reloaded.syncWithServer(api);
+      expect({...api.updates.last}..removeWhere((_, v) => v == null),
+          {'meal_slot': 'lunch'},
+          reason: 'what was sent once is not sent again');
+    });
+
+    test('an edit saved before the edited columns were kept still pushes whole',
+        () async {
+      File('${dir.path}/f1.json').writeAsStringSync(jsonEncode({
+        'row': _fullRow('f1'),
+        'sync_state': 'pending_update',
+        'last_modified_at': '2026-06-02T00:00:00.000Z',
+      }));
+      final old = LocalFoodStore();
+      await old.init(overrideDirectory: dir);
+      expect(old.hasPending, isTrue);
+      await old.updateLocal('f1', fatG: 9);
+      final api = _FakeFoodApi();
+      await old.syncWithServer(api);
+      expect(api.updates.single['fat_g'], 9);
+      expect(api.updates.single['item_name'], 'Oats');
+      expect(api.updates.single['fiber_g'], 8);
+      expect(api.updates.single['is_public'], isTrue);
+    });
+
+    test('a write the disk refused leaves the entry as it was', () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      File('${dir.path}/f1.json').deleteSync();
+      Directory('${dir.path}/f1.json').createSync();
+      await expectLater(store.updateLocal('f1', calories: 1),
+          throwsA(isA<FileSystemException>()));
+      expect(store.rows.single['calories'], 350);
+      expect(store.hasPending, isFalse);
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.calls, isEmpty);
+    });
+
+    test('a cleared amount survives a restart and a failed push, then clears '
+        'on the server', () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      await store.updateLocal('f1',
+          clearCalories: true,
+          clearProteinG: true,
+          clearCarbsG: true,
+          clearFatG: true);
+      await store.updateLocal('f1', itemName: 'Porridge', carbsG: 0);
+
+      final reloaded = LocalFoodStore();
+      await reloaded.init(overrideDirectory: dir);
+      final entry = reloaded.rowsById['f1']!.entry;
+      expect([entry.calories, entry.proteinG, entry.fatG], everyElement(isNull));
+      expect(entry.carbsG, 0);
+      expect(entry.fiberG, 8);
+
+      final api = _FakeFoodApi()..failedUpdates = {'f1'};
+      await reloaded.syncWithServer(api);
+      api.failedUpdates = const {};
+      await reloaded.syncWithServer(api);
+      expect(api.clears, [
+        {'calories', 'protein_g', 'fat_g'},
+        {'calories', 'protein_g', 'fat_g'},
+      ]);
+      expect(api.updates.last['carbs_g'], 0);
+
+      await reloaded.updateLocal('f1', itemName: 'Oats');
+      await reloaded.syncWithServer(api);
+      expect(api.clears.last, isEmpty,
+          reason: 'a clear is sent once, not with every later edit');
+    });
+
+    test('an amount this device never knew is not cleared by an edit',
+        () async {
+      await store.replaceFromServer([_serverRow('f1')]);
+      await store.updateLocal('f1', itemName: 'Oats');
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.clears.single, isEmpty);
+    });
+
+    test('clearing an entry not yet pushed creates it without the amount',
+        () async {
+      final stored = await store.createLocal(
+          startedAt: DateTime.utc(2026, 6, 2),
+          itemName: 'Oats',
+          calories: 350,
+          fatG: 6);
+      await store.updateLocal(stored.id, clearCalories: true);
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.calls, ['create:${stored.id}']);
+      expect(api.recent.single.calories, isNull);
+      expect(api.recent.single.fatG, 6);
+    });
+  });
+
+  group('logAgain', () {
+    test('copies the food into a new private entry at the new time and meal',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      final source = store.rowsById['f1']!.entry;
+      final at = DateTime(2026, 6, 9, 19);
+      final again =
+          await store.logAgain(source, startedAt: at, mealSlot: 'dinner');
+
+      expect(again.id, isNot('f1'));
+      expect(again.syncState, FoodSyncState.pendingCreate);
+      final stamps = ['id', 'created_at', 'last_modified_at'];
+      expect({...again.row}..removeWhere((k, _) => stamps.contains(k)), {
+        ..._fullRow('f1'),
+        'started_at': at.toUtc().toIso8601String(),
+        'meal_slot': 'dinner',
+        'is_public': false,
+        'external_id': null,
+      }..removeWhere((k, _) => stamps.contains(k)));
+      expect(store.rowsById['f1']!.row, _fullRow('f1'));
+    });
+
+    test('an estimate logged again is still marked after a push and a refresh',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'dinner');
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      await store.refreshRecent(api);
+      expect(store.rowsById[again.id]!.syncState, FoodSyncState.synced);
+      expect(store.rowsById[again.id]!.row.containsKey('user_id'), isTrue,
+          reason: 'the row came back from the server');
+      expect(store.rowsById[again.id]!.entry.isEstimate, isTrue);
+    });
+
+    test('leaves an unknown amount unknown, and a plain entry unmarked',
+        () async {
+      await store.replaceFromServer([_serverRow('f1', itemName: 'Oats')]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+      expect(again.entry.calories, isNull);
+      expect(again.entry.fiberG, isNull);
+      expect(again.entry.productRef, isNull);
+      expect(again.entry.isEstimate, isFalse);
+    });
+
+    test('takes the product of an old row out of external_id, not the id',
+        () async {
+      await store.replaceFromServer([
+        {..._serverRow('f1'), 'external_id': 'usda:9'},
+      ]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+      expect(again.row['product_ref'], 'usda:9');
+      expect(again.row['external_id'], isNull);
+    });
   });
 
   group('deleteLocal', () {
@@ -289,6 +526,48 @@ void main() {
       await reloaded.init(overrideDirectory: dir);
       expect(reloaded.rows, isEmpty);
       expect(reloaded.hasPending, isFalse);
+    });
+
+    test('an entry deleted while its insert is on the way is deleted there too',
+        () async {
+      final stored = await store.createLocal(
+          startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
+      final api = _FakeFoodApi()..createGate = Completer<void>();
+      final drain = store.syncWithServer(api);
+      await api.createStarted.future;
+      await store.deleteLocal(stored.id);
+      expect(store.rows, isEmpty);
+      api.createGate!.complete();
+      await drain;
+      await store.syncWithServer(api);
+      expect(api.calls, ['create:${stored.id}', 'delete:${stored.id}']);
+      expect(store.rowsById, isEmpty);
+    });
+
+    test('an insert whose answer was lost is deleted there too, after a restart',
+        () async {
+      final stored = await store.createLocal(
+          startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
+      final api = _FakeFoodApi()..failedCreates = {stored.id};
+      await store.syncWithServer(api);
+      final reloaded = LocalFoodStore();
+      await reloaded.init(overrideDirectory: dir);
+      await reloaded.deleteLocal(stored.id);
+      await reloaded.syncWithServer(api);
+      expect(api.calls.last, 'delete:${stored.id}');
+      expect(reloaded.rowsById, isEmpty);
+    });
+
+    test('an entry kept before the sent mark existed counts as sent', () async {
+      File('${dir.path}/old.json').writeAsStringSync(jsonEncode({
+        'row': _serverRow('old'),
+        'sync_state': 'pending_create',
+        'last_modified_at': '2026-06-02T00:00:00.000Z',
+      }));
+      final old = LocalFoodStore();
+      await old.init(overrideDirectory: dir);
+      await old.deleteLocal('old');
+      expect(old.rowsById['old']!.syncState, FoodSyncState.pendingDelete);
     });
 
     test('synced entries become pendingDelete tombstones', () async {

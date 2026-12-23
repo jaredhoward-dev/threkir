@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/audio_cues.dart';
 import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
+import '../lib/diary_day.dart';
+import '../lib/fitness_surface_requests.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gear_store.dart';
@@ -22,9 +24,11 @@ import '../lib/screens/home_screen.dart';
 import '../lib/screens/nutrition_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/nutrition_day_picker.dart';
 
 /// Gym and Nutrition are each ONE surface reached by two entry points — the
-/// Fitness hub's sub-tab and the centre Log action. These tests address the
+/// Fitness hub's sub-tab and a link from another page (Home's cards, the
+/// Coach, Settings), which asks the shell for the tab. These tests address the
 /// pair, which is where the defect lived: either entry point on its own looked
 /// perfectly correct.
 void main() {
@@ -59,11 +63,6 @@ void main() {
     await gymStore.init(overrideDirectory: tmp('ident_gym_'));
     final foodStore = LocalFoodStore();
     await foodStore.init(overrideDirectory: tmp('ident_food_'));
-    // A logged lift is what puts the capture fan back on the Log button's tap
-    // rather than a one-tap run start (decisions § 63 self-hiding).
-    await tester.runAsync(() async {
-      await gymStore.createLocal(title: 'Push day', startedAt: DateTime.now());
-    });
     final social = SocialService();
     return HomeScreen(
       apiClient: null,
@@ -98,16 +97,13 @@ void main() {
     await tester.pump();
   }
 
-  /// Always from Home. Each modality surface carries its own FAB tooltipped
-  /// with the same string the speed-dial item uses, so firing the shell's Log
-  /// action while standing on one of them finds two (decisions § 1647) — and
-  /// leaving and coming back is the journey these tests are about anyway.
-  Future<void> logFromHome(WidgetTester tester, String item) async {
+  /// Always from Home: leaving the surface and coming back is the journey
+  /// these tests are about.
+  Future<void> followLinkFromHome(WidgetTester tester, FitnessTab tab) async {
     await tester.tap(find.text('Home').first);
     await settle(tester);
-    await tester.tap(find.byTooltip('Log'));
-    await settle(tester);
-    await tester.tap(find.byTooltip(item));
+    expect(fitnessSurfaceRequests.request(tab), isTrue,
+        reason: 'the shell is not listening, so the link would push a copy');
     await settle(tester);
   }
 
@@ -124,22 +120,22 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('the Log action and the Fitness tab reach ONE Nutrition surface',
+  testWidgets('a link and the Fitness tab reach ONE Nutrition surface',
       (tester) async {
     await pumpShell(tester);
     await openFitnessTab(tester, 'Nutrition');
-    await logFromHome(tester, 'Log food');
+    await followLinkFromHome(tester, FitnessTab.nutrition);
     // Both entry points had built their own keep-alive instance, so the tree
     // carried two. Offstage counts: a kept-alive page is in the tree whether
     // or not it is the visible one, which is exactly the duplication.
     expect(find.byType(NutritionScreen, skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('the Log action and the Fitness tab reach ONE Gym surface',
+  testWidgets('a link and the Fitness tab reach ONE Gym surface',
       (tester) async {
     await pumpShell(tester);
     await openFitnessTab(tester, 'Gym');
-    await logFromHome(tester, 'Log lift');
+    await followLinkFromHome(tester, FitnessTab.gym);
     expect(find.byType(GymScreen, skipOffstage: false), findsOneWidget);
   });
 
@@ -151,27 +147,42 @@ void main() {
     await pumpShell(tester);
     await openFitnessTab(tester, 'Gym');
     final gym = tester.state(find.byType(GymScreen));
-    await logFromHome(tester, 'Log lift');
+    await followLinkFromHome(tester, FitnessTab.gym);
     expect(identical(tester.state(find.byType(GymScreen)), gym), isTrue,
         reason: 'Gym was rebuilt from scratch on the way back');
   });
 
-  testWidgets('Log food opens the day the diary was left on, not today',
+  testWidgets('a link opens the day the diary was left on, not today',
       (tester) async {
     await pumpShell(tester);
     await openFitnessTab(tester, 'Nutrition');
-    await tester.tap(find.byTooltip('Previous day'));
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    String shown() => tester
+        .widget<NutritionDayPicker>(find.byType(NutritionDayPicker))
+        .selected;
+    // Through the month: yesterday can be on the strip's previous page.
+    await tester.tap(find.byTooltip('Show the month'));
     await settle(tester);
-    expect(find.text('Yesterday'), findsOneWidget,
+    if (yesterday.month != now.month) {
+      await tester.tap(find.byTooltip('Previous month'));
+      await settle(tester);
+    }
+    await tester.tap(find
+        .descendant(
+            of: find.byType(NutritionDayPicker),
+            matching: find.text('${yesterday.day}'))
+        .hitTestable());
+    await settle(tester);
+    expect(shown(), isoDateOf(yesterday),
         reason: 'the diary did not step back a day');
 
     // Leave the surface and come back by the other door. The runner who
-    // stepped back to backfill yesterday's dinner and then tapped Log meant
-    // the day they were reading, not the day the second instance was born on.
-    await logFromHome(tester, 'Log food');
-    expect(find.text('Yesterday'), findsOneWidget,
-        reason:
-            'Log food landed on a different day than the diary was showing');
+    // stepped back to backfill yesterday's dinner meant the day they were
+    // reading, not the day a second instance was born on.
+    await followLinkFromHome(tester, FitnessTab.nutrition);
+    expect(shown(), isoDateOf(yesterday),
+        reason: 'the link landed on a different day than the diary was showing');
     // The backfill hint only renders off today, so it also says the log would
     // land on the day being read rather than on the one the clock says.
     expect(find.text('Anything you log here is added to this day.'),

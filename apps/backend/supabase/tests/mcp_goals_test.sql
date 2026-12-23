@@ -13,14 +13,11 @@
 --      same id with another change is refused.
 --   4. Each rule is refused under MCPV1: no request_id, no runner yes, an
 --      unknown field, a bad goal, a stale expected figure.
---   4b. A goal title that mentions heart rate is read as null with
---       title_withheld, refused on write, and its goal cannot be changed
---       from Claude.
 --   5. Saves stop at 30 a UTC day.
 --   6. The flag off, or the session gone, refuses; neither `authenticated`
 --      nor `anon` can call either function.
 begin;
-select plan(34);
+select plan(30);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -109,7 +106,7 @@ select is(mcp_set_goals('{"request_id":"req-change-001","runner_agreed":true,"we
   'a repeated request_id answers the first reply');
 reset role;
 select is((select prefs -> 'weekly_mileage_goal_m' from user_settings where user_id = '3f000000-0000-4000-8000-0000000000a1'), '40000'::jsonb,
-  'and writes nothing');
+  'and the repeat writes nothing');
 set local role mcp_connector;
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-change-001","runner_agreed":true,"weekly_goal_m":47000,"expected_weekly_goal_m":40000}') $$,
   'MCPV1', 'request_id req-change-001 was already used for a different change; use a new one.',
@@ -134,27 +131,6 @@ select throws_ok($$ select mcp_set_goals('{"request_id":"req-weekly-001","runner
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-weekly-002","runner_agreed":true,"weekly_goal_m":50000}') $$,
   'MCPV1', null, 'a new weekly figure needs the figure Claude read');
 
--- ── 4b. Titles that mention heart rate ──
-reset role;
-update user_settings
-   set prefs = jsonb_set(prefs, '{run_goals,hr}', '{"period":"week","title":"Keep HR under 150","run_count":3}')
- where user_id = '3f000000-0000-4000-8000-0000000000a1';
-set local role mcp_connector;
-select is(mcp_get_goals() -> 'run_goals' -> 'hr', '{"period":"week","title":null,"title_withheld":true,"run_count":3}'::jsonb,
-  'a goal title that mentions heart rate is withheld whole and flagged');
-select is(mcp_get_goals() -> 'run_goals' -> 'g1', '{"period":"month","distance_m":150000}'::jsonb,
-  'other goals are returned as stored');
-select throws_ok($$ select mcp_set_goals('{"request_id":"req-hrtitle-01","runner_agreed":true,"run_goals":{"g4":{"period":"week","title":"Keep HR under 150","run_count":2}}}') $$,
-  'MCPV1', 'Goal "g4": a title may not mention heart rate; write the goal without it.',
-  'a title that mentions heart rate is refused, saying what to do');
-select throws_ok($$ select mcp_set_goals('{"request_id":"req-hrtitle-02","runner_agreed":true,"run_goals":{"hr":null}}') $$,
-  'MCPV1', 'Goal "hr" has a title Claude cannot see, so it can only be changed or removed in the Threkir app.',
-  'a goal whose title is withheld is not changed or removed from Claude, so no undo would need the hidden title');
-reset role;
-update user_settings set prefs = prefs #- '{run_goals,hr}'
- where user_id = '3f000000-0000-4000-8000-0000000000a1';
-set local role mcp_connector;
-
 -- ── 5. The daily cap ──
 -- Three saves spent the day's count so far (a repeat and a refusal spend
 -- none); 27 more fill it.
@@ -174,7 +150,7 @@ update private.feature_flags set enabled = false where name = 'mcp_goal_write';
 delete from rate_limits where user_id = '3f000000-0000-4000-8000-0000000000a1';
 set local role mcp_connector;
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-off-00001","runner_agreed":true,"run_goals":{"c":{"period":"week","run_count":1}}}') $$,
-  'MCPF1', 'Changing your goals from Claude is not switched on.', 'the flag off refuses the write');
+  'MCPF1', 'Changing your goals from a connected app is not switched on.', 'the flag off refuses the write');
 select lives_ok($$ select mcp_get_goals() $$, 'the read does not depend on the write flag');
 
 reset role;
@@ -183,7 +159,7 @@ delete from auth.sessions where id = '3f000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok($$ select mcp_get_goals() $$, 'MCPF1', null, 'a revoked session reads nothing');
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-gone-00001","runner_agreed":true,"run_goals":{"c":{"period":"week","run_count":1}}}') $$,
-  'MCPF1', null, 'and writes nothing');
+  'MCPF1', null, 'and a revoked session writes nothing');
 
 reset role;
 select ok(not has_function_privilege('authenticated', 'public.mcp_set_goals(jsonb)', 'execute')

@@ -95,9 +95,19 @@ export function sessionCheckFromStatus(status: number): 'live' | 'invalid' {
   throw new Error(`auth_user_check_failed:${status}`);
 }
 
-/// `null` when no Origin is sent (Claude's servers send none); otherwise
-/// whether it is allowed. The MCP transport spec requires the check, against
-/// DNS rebinding from a browser.
+/// MCP_ALLOWED_ORIGINS, comma-separated, replaces the defaults whole. Set but
+/// empty it allows no browser at all, never every one.
+export function parseAllowedOrigins(env: string | undefined, defaults: readonly string[]): string[] {
+  if (env === undefined) return [...defaults];
+  return env.split(',').map((o) => o.trim()).filter(Boolean);
+}
+
+/// Whether the request may go on to the token check. The MCP transport spec
+/// requires this against DNS rebinding from a browser. It guards browsers only
+/// and authenticates nobody: any client but a browser can omit the header or
+/// send what it likes, so a request with no Origin passes here and a listed
+/// one still needs its token. ChatGPT and Grok call from servers and
+/// document no browser origin, so neither is on the list (decisions § 3156).
 export function originAllowed(origin: string | null, allowed: readonly string[]): boolean {
   if (origin === null) return true;
   return allowed.includes(origin);

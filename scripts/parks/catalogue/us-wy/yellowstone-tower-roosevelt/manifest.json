@@ -41,6 +41,7 @@
     {
       "slug": "yellowstone-tower-roosevelt-5k",
       "name": "Yellowstone National Park, Tower-Roosevelt 5 km",
+      "short_name": "Tower-Roosevelt 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

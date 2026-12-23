@@ -702,9 +702,11 @@ and install from there.
        still complete a moved workout.
      - `water_intake`, `adjust_water_intake` and `import_device_water`
        (`20280318100000`, decisions § 3121): a new web or phone build reads
-       and writes the day's water there, and against an older database every
-       tap fails and is taken back, and the device's own counts stay on it
-       until the migration lands.
+       and writes the day's water there. Against an older database a tap
+       fails and is kept on the device, and the device's own counts stay on
+       it, until the migration lands; both are sent then. `adjust_water_intake`
+       takes a request id with every tap; no released build calls it, so there
+       is no form without one.
   3. **Then `web@*`, `mobile_android@*` and `mobile_ios@*`**, in any order.
      Older clients keep working against the new database: they never send
      the new keys, and an older phone's whole-bag writes never named
@@ -744,11 +746,24 @@ and install from there.
     does not know and lists no gym tools, so nothing misbehaves in between;
     the gym tools appear when the new function is deployed. `mcp_gym_write`
     stays off in `prod_config.json` until its own sign-off.
-  - `create_training_plan` keeps its three arguments in `20280312100000`
-    (decisions § 3115), so web and phone builds from either side of the
-    release call it unchanged. The new plan-draft screens call
-    `start_drafted_plan` and `discard_training_plan_draft`, which exist only
-    after the backend release: ship the backend first.
+  - `create_training_plan` gains `p_confirmed` (`20280312100000`, decisions
+    § 3115): the three-argument form is dropped. A `web@*` or phone build from
+    before this release still calls it with three arguments, which PostgREST
+    resolves to the new function with `p_confirmed` null. Null counts as the
+    runner's yes, because that build showed its own overlap dialog, so its
+    "replace" and "trim" keep working; only an explicit `false` is refused
+    with `PLNC1`.
+  - The same function now refuses, for old and new builds alike, a plan with
+    a workout that cannot be run (over 300 km, a distance and duration that
+    do not fit) or that sits outside its week (`PLNR1`). How fast the weeks
+    grow does not refuse the runner's own plan: the app's ramp check warns
+    and Save works, as before. Only a plan a connected app drafts is held to
+    the load limit (owner, 2026-12-21).
+  - `20280319100000` installs the app-connected notice's trigger on Auth's
+    `oauth_consents`. Where Auth has no such table, or does not grant it, the
+    release goes on and its log says `app_connected notice not installed`. To
+    check afterwards (read-only): `select tgname from pg_trigger where tgname
+    = 'oauth_consents_app_connected';`.
 
   - A new `web@*` or phone build against a database still on the old
     `merge_my_settings` (before `20280308100200`) loses a new weekly goal: the

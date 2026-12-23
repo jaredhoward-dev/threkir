@@ -19,6 +19,8 @@ class _FakeGeolocatorPlatform extends GeolocatorPlatform {
   // [permissionState] so simple tests don't need to set both.
   LocationPermission? requestPermissionResult;
 
+  void Function()? onRequestPermission;
+
   StreamController<Position>? _positions;
   Stream<Position> get positions => _positions!.stream;
   int subscriptionsOpened = 0;
@@ -43,6 +45,7 @@ class _FakeGeolocatorPlatform extends GeolocatorPlatform {
 
   @override
   Future<LocationPermission> requestPermission() async {
+    onRequestPermission?.call();
     final result = requestPermissionResult ?? permissionState;
     permissionState = result;
     return result;
@@ -139,6 +142,73 @@ void main() {
 
   tearDown(() async {
     await fake.dispose();
+  });
+
+  group('RunRecorder.prepare(indoor: true)', () {
+    test('keeps the stream and its foreground service, and takes no fix',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final r = RunRecorder();
+      await r.prepare(indoor: true);
+      expect(r.indoor, isTrue);
+      expect(fake.subscriptionsOpened, 1,
+          reason: 'the stream carries the foreground service and wake lock');
+      final settings = fake.lastLocationSettings.single as AndroidSettings;
+      expect(settings.foregroundNotificationConfig, isNotNull);
+      expect(settings.foregroundNotificationConfig!.enableWakeLock, isTrue);
+
+      r.begin();
+      for (var i = 0; i < 4; i++) {
+        fake.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(r.debugCurrentWaypoint, isNull);
+      expect(r.debugTrack, isEmpty);
+      expect(r.debugDistanceMetres, 0);
+      final run = await r.stop();
+      expect(run.track, isEmpty);
+      expect(run.distanceMetres, 0);
+      r.dispose();
+    });
+
+    test('a resumed indoor session stays indoor: a fix does not replace '
+        'its distance', () async {
+      final r = RunRecorder();
+      await r.resumeSession(
+        track: const [],
+        distanceMetres: 0,
+        elapsed: const Duration(minutes: 12),
+        startedAt: DateTime.utc(2026, 12, 21, 7),
+        indoor: true,
+      );
+      expect(r.indoor, isTrue);
+      expect(fake.subscriptionsOpened, 1);
+      for (var i = 0; i < 4; i++) {
+        fake.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(r.debugCurrentWaypoint, isNull);
+      expect(r.debugTrack, isEmpty);
+      expect(r.debugDistanceMetres, 0);
+      await r.stop();
+      r.dispose();
+    });
+
+    test('asks for no permission and reports no error with location denied',
+        () async {
+      fake.permissionState = LocationPermission.denied;
+      var asked = 0;
+      fake.onRequestPermission = () => asked++;
+      final r = RunRecorder();
+      await r.prepare(indoor: true);
+      expect(asked, 0);
+      expect(r.prepared, isTrue);
+      expect(fake.subscriptionsOpened, 0,
+          reason: 'no grant, no stream: the time-only session a refused '
+              'prepare leaves');
+      r.dispose();
+    });
   });
 
   group('RunRecorder.prepare — error paths', () {

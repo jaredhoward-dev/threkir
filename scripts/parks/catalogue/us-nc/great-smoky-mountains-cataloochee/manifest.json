@@ -41,6 +41,7 @@
     {
       "slug": "great-smoky-mountains-cataloochee-half",
       "name": "Great Smoky Mountains National Park, Cataloochee half marathon (2 laps)",
+      "short_name": "Cataloochee Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

@@ -493,6 +493,9 @@ class _GroupRunFormState extends State<GroupRunForm> {
               key: const ValueKey('group-run-pin-error'),
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.error)),
+        const SizedBox(height: 4),
+        Text(l10n.groupRunMeetPublicHint,
+            key: const ValueKey('group-run-meet-public-hint'), style: muted),
         const SizedBox(height: 8),
         EventParkCoursePicker(
           social: widget.social,

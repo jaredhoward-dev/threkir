@@ -443,6 +443,11 @@ class RunRecorder {
   /// — an external sample fed in from a platform plugin the package doesn't
   /// depend on.
   bool _treadmillMode = false;
+
+  /// The run was prepared as indoor: its position stream is kept for the
+  /// foreground service it carries and every fix on it is discarded.
+  bool _indoor = false;
+  bool get indoor => _indoor;
   double _treadmillDistanceMetres = 0;
   double? _treadmillBaselineMetres;
   // Last cumulative belt total seen. A total BELOW this one is the console
@@ -562,7 +567,9 @@ class RunRecorder {
   }
 
   void _onGnssStatus(GnssStatusSample s) {
-    if (_recording && !_paused && !_treadmillMode) _gnssSignal.add(s);
+    if (_recording && !_paused && !_treadmillMode && !_indoor) {
+      _gnssSignal.add(s);
+    }
   }
 
   /// Whether [begin] has been called and time/distance are accumulating.
@@ -600,6 +607,17 @@ class RunRecorder {
   /// run has learned one is still step-filled: the caller persists
   /// [strideMetres] per runner and activity and passes it back here. Out of
   /// range or null means no seed.
+  ///
+  /// [indoor] is the runner saying before Start that this run has no sky.
+  /// Every fix is discarded on arrival, so one that leaks through a window
+  /// cannot turn the run into a GPS one: no position, no track, no GPS
+  /// distance. The platform position stream is still opened where location
+  /// is usable, because that stream is what starts Android's foreground
+  /// service and wake lock and keeps iOS running in the background; without
+  /// it a locked phone suspends the clock and the step count. Where location
+  /// is off or not granted nothing is asked and nothing is thrown: the run
+  /// is the time-only session a refused [prepare] leaves, with the retry
+  /// loop still watching for a grant.
   Future<void> prepare({
     Route? route,
     int distanceFilterMetres = 3,
@@ -608,6 +626,7 @@ class RunRecorder {
     LocationAccuracy accuracy = LocationAccuracy.bestForNavigation,
     double accuracyGateMetres = kDefaultAccuracyGateMetres,
     double? initialStrideM,
+    bool indoor = false,
   }) async {
     if (_disposed) {
       throw StateError('RunRecorder.prepare() called after dispose()');
@@ -652,6 +671,7 @@ class RunRecorder {
     _backgroundLocationLimited = false;
     _preciseLocationOff = false;
     _resetTreadmill();
+    _indoor = indoor;
     _prepared = true;
 
     // Start the self-healing retry loop regardless of whether GPS is
@@ -659,6 +679,14 @@ class RunRecorder {
     // the run and flips it on later, or if Android tears the stream down
     // mid-run, the loop re-subscribes within a few seconds.
     _startGpsRetryLoop();
+
+    if (indoor) {
+      if (await Geolocator.isLocationServiceEnabled() &&
+          _permissionAllowsStream(await Geolocator.checkPermission())) {
+        _openPositionStream();
+      }
+      return;
+    }
 
     // Device-level location services must be on before we even try to get a
     // permission or open a position stream — otherwise getPositionStream
@@ -756,7 +784,7 @@ class RunRecorder {
   /// service that keeps the process alive, so it stays open regardless.
   void _openGnssStream() {
     final open = _gnssPositions;
-    if (_disposed || open == null || _gnssSub != null) return;
+    if (_disposed || _indoor || open == null || _gnssSub != null) return;
     final now = DateTime.now();
     final last = _gnssLastOpenAt;
     if (last != null && now.difference(last) < _gnssReopenInterval) return;
@@ -846,6 +874,7 @@ class RunRecorder {
   /// reach the estimator while the receiver holds the run, but they do not on
   /// their own keep fused off.
   void _onGnssPosition(Position pos) {
+    if (_indoor) return;
     if (!_isUsableFix(pos) ||
         !(pos.accuracy >= 0 && pos.accuracy <= _sourceArbitrationGateMetres)) {
       if (_onGnss) _onPosition(pos);
@@ -867,6 +896,7 @@ class RunRecorder {
   /// A fix from the platform's location stream: the only source on iOS, the
   /// fallback on Android while the receiver is silent.
   void _onPlatformPosition(Position pos) {
+    if (_indoor) return;
     if (_onGnss) {
       final last = _lastGnssArrival!;
       if (_sourceClock.elapsed - last <= _gnssStaleAfter) return;
@@ -968,7 +998,8 @@ class RunRecorder {
     _gpsRetryTimer?.cancel();
     _gpsRetryTimer = Timer.periodic(_gpsRetryInterval, (_) async {
       if (!_prepared) return;
-      if (_positionSub != null && (_gnssPositions == null || _gnssSub != null)) {
+      if (_positionSub != null &&
+          (_indoor || _gnssPositions == null || _gnssSub != null)) {
         return;
       }
       try {
@@ -1182,6 +1213,7 @@ class RunRecorder {
     double accuracyGateMetres = kDefaultAccuracyGateMetres,
     double? initialStrideM,
     bool trackComplete = false,
+    bool indoor = false,
   }) async {
     Object? prepareError;
     try {
@@ -1193,6 +1225,7 @@ class RunRecorder {
         accuracy: accuracy,
         accuracyGateMetres: accuracyGateMetres,
         initialStrideM: initialStrideM,
+        indoor: indoor,
       );
     } catch (e) {
       // prepare() reset state, flipped _prepared true, and started the retry

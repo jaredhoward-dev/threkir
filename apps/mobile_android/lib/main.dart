@@ -24,6 +24,7 @@ import 'engagement_cache.dart';
 import 'firebase_push_messaging.dart';
 import 'follow_state.dart';
 import 'foreign_row_cleanup.dart';
+import 'health_consent_gate.dart' show rememberHealthConsentAnswers;
 import 'in_progress_recovery.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
@@ -32,6 +33,7 @@ import 'local_food_store.dart';
 import 'local_gear_store.dart';
 import 'local_gym_store.dart';
 import 'local_route_store.dart';
+import 'local_routine_store.dart';
 import 'local_run_store.dart';
 import 'offline_store_wipe.dart';
 import 'offline_tile_pack.dart' show OfflineTilePackStore;
@@ -41,6 +43,7 @@ import 'preferences.dart';
 import 'push_messaging_bridge.dart';
 import 'push_target.dart';
 import 'race_controller.dart';
+import 'routine_delete_refused.dart';
 import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -64,6 +67,7 @@ import 'training_service.dart';
 import 'today_widget.dart' show TodayWidgetBridge;
 import 'watch_ingest.dart';
 import 'watch_ingest_queue.dart';
+import 'water_days.dart';
 import 'wear_auth_bridge.dart';
 import 'wear_routes_bridge.dart';
 import 'watch_park_courses.dart' show WatchParkCourses;
@@ -254,6 +258,7 @@ void main() async {
   final gearStore = LocalGearStore();
   final gymStore = LocalGymStore();
   LocalGymStore.app = gymStore;
+  LocalRoutineStore.onDeleteRefused = showRoutineDeleteRefused;
   final foodStore = LocalFoodStore();
   final prefs = Preferences();
   final watchQueue = WatchIngestQueue();
@@ -374,6 +379,7 @@ void main() async {
   SettingsSyncService? settingsSync;
   if (hasSupabase && ApiClient.isInitialized) {
     try {
+      rememberHealthConsentAnswers(prefs);
       api = ApiClient();
       final sp = await SharedPreferences.getInstance();
       settingsSync = SettingsSyncService(
@@ -442,6 +448,7 @@ void main() async {
       runStore: store,
       routeStore: routeStore,
     ),
+    waterDays: api == null ? null : WaterDays.of(api),
   );
   syncService.start();
   // An import the app was closed in carries on; a finished one nobody has
@@ -472,8 +479,10 @@ void main() async {
         if (settingsSync case final sync?)
           'settings': () => sync.refresh(mayApply: () => refresh.mayApply),
         'runs': readRuns,
+        'water': WaterDays.of(serverApi).send,
       },
-      onServerReached: training.serverMayHaveChanged,
+      onServerReached: ({required forced}) =>
+          training.serverMayHaveChanged(shareReadsOut: !forced),
       signedIn: () => serverApi.userId != null,
       busy: runSessionBusy,
     )..start();
@@ -620,6 +629,8 @@ void main() async {
         // The active plan saved for offline reads (today's workout on Home,
         // the Run tab and the dashboard) belongs to the departing account.
         unawaited(clearActivePlanCache());
+        // Water taps still waiting to be sent go too, as unsynced food does.
+        unawaited(WaterDays.of(apiNonNull).clear());
         // Unsent message drafts, and the kudos and follows remembered this
         // session, are the departing account's too (issue #1374 round 2).
         DmDrafts.clear();

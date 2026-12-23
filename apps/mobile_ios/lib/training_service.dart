@@ -398,10 +398,11 @@ class TrainingService extends ChangeNotifier {
   final ValueNotifier<int> serverChanges = ValueNotifier(0);
 
   /// The plan may have changed somewhere else: every plan surface reads again
-  /// (`ServerRefresh`).
-  void serverMayHaveChanged() {
+  /// (`ServerRefresh`). [shareReadsOut] false after a change made from this
+  /// phone, which an overview read already out may predate.
+  void serverMayHaveChanged({bool shareReadsOut = true}) {
     serverChanges.value++;
-    _keepOverviewRead = true;
+    _keepOverviewRead = shareReadsOut;
     try {
       notifyListeners();
     } finally {
@@ -1334,6 +1335,9 @@ class TrainingService extends ChangeNotifier {
             }
         ],
         'p_overlap': onOverlap.name,
+        // replace and trim are sent only after the overlap dialog, which
+        // names the plans they end: the runner's yes the RPC asks for.
+        'p_confirmed': onOverlap.name != 'refuse',
       });
     } catch (e, st) {
       Error.throwWithStackTrace(await _planCreateError(e, toIsoDate(startDate)), st);

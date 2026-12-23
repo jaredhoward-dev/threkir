@@ -6,7 +6,7 @@ import { USER_B } from '../fixtures/users';
 
 /**
  * A connected app's changes to a plan, on the plan page (issue #1672 J4,
- * decisions § 3113). USER_B owns a plan a connected app moved one workout
+ * decisions § 3116). USER_B owns a plan a connected app moved one workout
  * on; the page names the app, and Undo puts the workout back through
  * undo_plan_change, or says why it cannot when the workout changed since. An
  * open draft can be discarded. Rows are seeded the way mcp_save_plan_change
@@ -97,7 +97,7 @@ test.describe('connected app changes on the plan page', () => {
 		await page.goto(`/plans/${planId}`);
 		const card = page.getByTestId('plan-app-change');
 		await expect(card).toBeVisible({ timeout: 10_000 });
-		await expect(card.getByTestId('plan-app-change-badge')).toHaveText(`Made with ${APP}`);
+		await expect(card.getByTestId('plan-app-change-badge')).toContainText(`Made with ${APP}`);
 		await expect(card).toContainText('Moved:');
 
 		await card.getByTestId('plan-app-change-undo').click();
@@ -172,34 +172,5 @@ test.describe('connected app changes on the plan page', () => {
 			admin.from('plan_workouts').select('scheduled_date').eq('id', easyId).single(),
 		);
 		expect(workout.scheduled_date).toBe(browserDate(3));
-	});
-
-	test('a draft saved meanwhile cannot be discarded, and the page says so and catches up', async ({ page }) => {
-		const draftId = crypto.randomUUID();
-		const { error } = await admin.from('plan_change_drafts').insert({
-			id: draftId,
-			user_id: USER_B.id,
-			plan_id: planId,
-			client_id: 'e2e-connected-app',
-			operations: [{ op: 'move', workout_id: easyId, date: browserDate(4) }],
-			changes: [{ id: easyId, before: image(easyId, browserDate(3)), after: image(easyId, browserDate(4)) }],
-			verdict: 'ok',
-			fingerprint: '0123456789abcdef0123456789abcdef',
-		});
-		expect(error).toBeNull();
-
-		await page.goto(`/plans/${planId}`);
-		const draft = page.getByTestId('plan-app-change-draft');
-		await expect(draft).toBeVisible({ timeout: 10_000 });
-		const { error: savedErr } = await admin
-			.from('plan_change_drafts')
-			.update({ status: 'saved', decided_at: new Date().toISOString() })
-			.eq('id', draftId);
-		expect(savedErr).toBeNull();
-
-		await draft.getByTestId('plan-app-change-discard').click();
-		await page.getByTestId('plan-app-change-confirm').getByRole('button', { name: 'Discard' }).click();
-		await expect(page.getByText('This change was already saved or replaced')).toBeVisible({ timeout: 10_000 });
-		await expect(draft).toHaveCount(0);
 	});
 });

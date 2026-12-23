@@ -39,6 +39,7 @@
     {
       "slug": "sweet-run-5k",
       "name": "Sweet Run State Park, 5 km",
+      "short_name": "Sweet Run 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -285,6 +286,7 @@
     {
       "slug": "sweet-run-10k",
       "name": "Sweet Run State Park, 10 km",
+      "short_name": "Sweet Run 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -567,6 +569,7 @@
     {
       "slug": "sweet-run-half",
       "name": "Sweet Run State Park, half marathon",
+      "short_name": "Sweet Run Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

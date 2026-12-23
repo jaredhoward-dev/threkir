@@ -9,6 +9,8 @@
 /// Web twin: `apps/web/src/lib/training/plan_app_change.ts`.
 library;
 
+import 'client_name.dart';
+
 class PlanAppWorkoutState {
   const PlanAppWorkoutState({
     required this.scheduledDate,
@@ -157,8 +159,8 @@ String? appNameFor(
   String? clientName,
   Map<String, String> knownNames,
 ) {
-  final own = clientName?.trim();
-  if (own != null && own.isNotEmpty) return own;
+  final own = clientDisplayName(clientName);
+  if (own != null) return own;
   if (clientId != null) return knownNames[clientId];
   return null;
 }

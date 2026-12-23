@@ -56,6 +56,7 @@
   {
    "slug": "mount-rogers-feathercamp-half",
    "name": "Mount Rogers NRA: Iron Mountain and Feathercamp, half marathon",
+   "short_name": "Feathercamp Half",
    "race_distance": "half",
    "course_shape": "loop",
    "laps": 1,
