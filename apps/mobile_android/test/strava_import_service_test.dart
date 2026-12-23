@@ -7,6 +7,7 @@ import 'package:api_client/api_client.dart';
 import 'package:archive/archive.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 
 import '../lib/import_queue_drain.dart';
 import '../lib/imported_run_id.dart';
@@ -36,6 +37,10 @@ class _FakeServer extends ApiClient {
   void Function()? onConsentRead;
   void Function()? onAttach;
   bool seriesFail = false;
+
+  /// What the attach throws, and how often it was asked.
+  Object? seriesError;
+  int seriesAsked = 0;
 
   /// The attach finds no consent, whatever was read before it.
   bool attachRefused = false;
@@ -114,7 +119,9 @@ class _FakeServer extends ApiClient {
     required String runId,
     required Uint8List gzippedBytes,
   }) async {
+    seriesAsked++;
     if (seriesFail) throw const SocketException('offline');
+    if (seriesError case final error?) throw error;
     if (attachRefused) return HrSeriesAttach.noConsent;
     if (series.containsKey(runId)) return HrSeriesAttach.alreadyThere;
     if (!runGone) {
@@ -729,6 +736,157 @@ void main() {
     final server = _FakeServer()..runGone = true;
     await run(treadmillArchive(), server);
     expect(store.waitingHeartRateIds, {belt});
+  });
+
+  group('a heart rate the server refuses', () {
+    const tooLarge = StorageException('The object exceeded the maximum size',
+        statusCode: '413');
+    late DateTime now;
+
+    /// One drain, long after the last.
+    Future<void> later(_FakeServer server, [LocalRunStore? of]) async {
+      now = now.add(const Duration(days: 2));
+      final s = of ?? store;
+      s.clock = () => now;
+      await drainImportQueue(server, s);
+    }
+
+    Future<_FakeServer> refusing({Object? error, bool noRun = false}) async {
+      now = DateTime.utc(2026);
+      store.clock = () => now;
+      final server = _FakeServer()
+        ..seriesError = error
+        ..runGone = noRun;
+      await run(treadmillArchive(), server);
+      expect(server.seriesAsked, 1);
+      return server;
+    }
+
+    test('is parked after three tries, kept, and stays parked', () async {
+      for (final noRun in [false, true]) {
+        await store.delete(belt);
+        await store.delete(stableRunIdFromExternalId('strava:2'));
+        final server =
+            await refusing(error: noRun ? null : tooLarge, noRun: noRun);
+        await drainImportQueue(server, store);
+        expect(server.seriesAsked, 1, reason: 'just refused');
+        await later(server);
+        await later(server);
+        expect(server.seriesAsked, 3);
+        await later(server);
+        await later(server, await openStore());
+        expect(server.seriesAsked, 3);
+        expect(store.waitingHeartRateIds, {belt}, reason: 'in the backup');
+        expect(await store.readImportedHeartRate(belt), isNotEmpty);
+      }
+    });
+
+    Future<_FakeServer> parked({Object? error, bool noRun = false}) async {
+      final server = await refusing(error: error, noRun: noRun);
+      await later(server);
+      await later(server);
+      await later(server);
+      expect(server.seriesAsked, 3);
+      return server
+        ..seriesError = null
+        ..runGone = false;
+    }
+
+    test('is tried again once its run is edited', () async {
+      final server = await parked(error: tooLarge);
+      await store.update((await store.runById(belt))!);
+      await drainImportQueue(server, store);
+      expect(server.series.keys, [belt]);
+      expect(store.hasImportedHeartRate, isFalse);
+      expect(File('${dir.path}/runs/import_heart_rate/refused.json')
+          .existsSync(), isFalse);
+    });
+
+    test('is tried again once its file is put back', () async {
+      final server = await parked(error: tooLarge);
+      await store.keepImportedHeartRate(
+          belt, (await store.readImportedHeartRate(belt))!);
+      await drainImportQueue(server, store);
+      expect(server.series.keys, [belt]);
+    });
+
+    test('is tried again once the missing run lands or is pulled', () async {
+      final landed = await parked(noRun: true);
+      await store.markSynced(belt);
+      await drainImportQueue(landed, store);
+      expect(landed.series.keys, [belt]);
+
+      await store.delete(belt);
+      await store.delete(stableRunIdFromExternalId('strava:2'));
+      final pulled = await parked(noRun: true);
+      await store.saveManyFromRemote([(await store.runById(belt))!]);
+      await drainImportQueue(pulled, store);
+      expect(pulled.series.keys, [belt]);
+    });
+
+    test('for its size is not tried again because its run was pulled',
+        () async {
+      final server = await parked(error: tooLarge);
+      await store.saveManyFromRemote([(await store.runById(belt))!]);
+      await drainImportQueue(server, store);
+      expect(server.seriesAsked, 3);
+      expect(store.waitingHeartRateIds, {belt});
+    });
+
+    test('is not counted for a failure that may pass', () async {
+      for (final error in const [
+        SocketException('offline'),
+        StorageException('bad gateway', statusCode: '502'),
+        StorageException('slow down', statusCode: '429'),
+        StorageException('SocketException', statusCode: '_ClientSocketException'),
+      ]) {
+        await store.delete(belt);
+        await store.delete(stableRunIdFromExternalId('strava:2'));
+        final server = await refusing(error: error);
+        for (var i = 0; i < 5; i++) {
+          await drainImportQueue(server, store);
+        }
+        expect(server.seriesAsked, 6, reason: '$error');
+      }
+    });
+
+    test('is not counted while consent cannot be read, and is dropped when it '
+        'was withdrawn', () async {
+      const policy = StorageException('row-level security', statusCode: '403');
+      final server = await refusing(error: SocketException('offline'));
+      server.seriesError = policy;
+      var reads = 0;
+      server.onConsentRead = () => server.consentUnknown = (++reads).isEven;
+      for (var i = 0; i < 5; i++) {
+        reads = 0;
+        server.consentUnknown = false;
+        await drainImportQueue(server, store);
+      }
+      expect(server.seriesAsked, 6);
+      expect(store.waitingHeartRateIds, {belt});
+
+      reads = 0;
+      server
+        ..consentUnknown = false
+        ..onConsentRead = () => server.consent = ++reads < 2;
+      await drainImportQueue(server, store);
+      expect(store.hasImportedHeartRate, isFalse);
+    });
+
+    test('is not counted when the account changed meanwhile', () async {
+      final server = await refusing(error: const SocketException('offline'));
+      server
+        ..seriesError = null
+        ..runGone = true
+        ..onAttach = () => server.user = 'user-2';
+      await drainImportQueue(server, store);
+      server
+        ..user = 'user-1'
+        ..runGone = false
+        ..onAttach = null;
+      await drainImportQueue(server, store);
+      expect(server.series.keys, [belt]);
+    });
   });
 
   test('a withdrawal drops this account\'s waiting heart rate only', () async {

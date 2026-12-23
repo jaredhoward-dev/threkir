@@ -154,6 +154,14 @@ class LocalRunStore extends ChangeNotifier {
   // per run, kept until the series is on the server (decisions § 3174).
   static const _importedHeartRateDirname = 'import_heart_rate';
   static const _importedHeartRateSuffix = '.hr.json.gz';
+  static const _heartRateRefusalsFilename = 'refused.json';
+
+  /// Refusals of a waiting heart-rate series, hours apart, before it is
+  /// parked ([noteHeartRateRefused]).
+  static const int heartRateRefusalsToPark = 3;
+
+  /// The refusal of a series whose run has no row on the server.
+  static const String heartRateRunMissing = 'no_run';
   // Sidecar of [_pendingEdits]. Absent on a store written before § 2147,
   // which reads as no pending edit.
   static const _pendingEditsFilename = 'pending_edits.json';
@@ -592,6 +600,7 @@ class LocalRunStore extends ChangeNotifier {
     final wasSynced = _syncedIds.remove(stamped.id);
     final wasQueued = _clearQueuedInMemory([stamped.id]);
     final wasBlocked = _clearBlockedInMemory([stamped.id]);
+    _forgetHeartRateRefusals([stamped.id]);
     // The whole-row upsert this queues carries every field, so a pending
     // field edit to the same id has nothing left to say.
     final hadPendingEdit = _clearPendingEditsInMemory([stamped.id]);
@@ -663,6 +672,7 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   Future<void> _saveFromRemote(Run run) async {
+    _forgetHeartRateRefusals([run.id], reason: heartRateRunMissing);
     final rebasedBefore = _pendingEdits[run.id];
     final result = await _mergeRemote(run);
     if (result == null) return;
@@ -799,6 +809,8 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> _saveManyFromRemote(Iterable<Run> runs) async {
     if (runs.isEmpty) return;
     final all = runs.toList();
+    _forgetHeartRateRefusals([for (final r in all) r.id],
+        reason: heartRateRunMissing);
     var wrote = false;
     for (var i = 0; i < all.length; i += kRemoteWriteBatch) {
       final end = i + kRemoteWriteBatch < all.length
@@ -920,6 +932,7 @@ class LocalRunStore extends ChangeNotifier {
     final wasBlocked =
         _blocked[stored.id] != RunPushBlockReason.deletedElsewhere &&
             _clearBlockedInMemory([stored.id]);
+    _forgetHeartRateRefusals([stored.id]);
     if (_clearQueuedInMemory([stored.id])) await _persistImportQueue();
     _upsertSummary(stored, synced: asFieldEdit);
     if (asFieldEdit) {
@@ -1100,6 +1113,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> _adoptServerRow(Run server,
       {PendingRunEdit? landed, Set<String> held = const {}}) async {
     final id = server.id;
+    _forgetHeartRateRefusals([id], reason: heartRateRunMissing);
     final current = _pendingEdits[id];
     if (landed != null && identical(current, landed)) {
       if (held.isEmpty) {
@@ -1360,6 +1374,7 @@ class LocalRunStore extends ChangeNotifier {
       for (final id in orphans) {
         _importedHeartRateFile(id).deleteSync();
       }
+      _forgetHeartRateRefusals(const []);
       return true;
     } catch (e) {
       debugPrint('Account erasure: heart rate not removed: $e');
@@ -1802,6 +1817,7 @@ class LocalRunStore extends ChangeNotifier {
       final tmp = File('${file.path}.tmp');
       await tmp.writeAsBytes(series, flush: true);
       await tmp.rename(file.path);
+      _forgetHeartRateRefusals([runId]);
       return true;
     } catch (e) {
       debugPrint('Failed to keep the heart rate of import $runId: $e');
@@ -1830,7 +1846,79 @@ class LocalRunStore extends ChangeNotifier {
         debugPrint('Failed to drop the heart rate of import $id: $e');
       }
     }
+    _forgetHeartRateRefusals(runIds);
   }
+
+  File get _heartRateRefusalsFile =>
+      File('${_importedHeartRateDir.path}/$_heartRateRefusalsFilename');
+
+  /// Read from the disk each time: the background task drains through a store
+  /// of its own.
+  Map<String, RunRefusal> _heartRateRefusals() {
+    if (_dirOrNull == null || !_heartRateRefusalsFile.existsSync()) return {};
+    try {
+      final data = jsonDecode(_heartRateRefusalsFile.readAsStringSync());
+      final raw = data is Map ? data['refused'] : null;
+      return {
+        if (raw is Map)
+          for (final e in raw.entries)
+            if (e.key is String)
+              e.key as String: ?RunRefusal.fromJson(e.value),
+      };
+    } catch (e) {
+      debugPrint('Failed to read heart rate refusals: $e');
+      return {};
+    }
+  }
+
+  /// Keeps only the refusals of a series still waiting here.
+  void _writeHeartRateRefusals(Map<String, RunRefusal> refusals) {
+    try {
+      final waiting = {
+        ..._importedHeartRateIds(),
+        ..._handedOverHeartRate().keys,
+      };
+      refusals.removeWhere((id, _) => !waiting.contains(id));
+      final file = _heartRateRefusalsFile;
+      if (refusals.isEmpty) {
+        if (file.existsSync()) file.deleteSync();
+        return;
+      }
+      File('${file.path}.tmp')
+        ..writeAsStringSync(
+            jsonEncode({
+              kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+              'refused': {
+                for (final e in refusals.entries) e.key: e.value.toJson(),
+              },
+            }),
+            flush: true)
+        ..renameSync(file.path);
+    } catch (e) {
+      debugPrint('Failed to persist heart rate refusals: $e');
+    }
+  }
+
+  /// Have the series of [runIds] tried again: something that could change the
+  /// answer did. With [reason], only those refused for it.
+  void _forgetHeartRateRefusals(Iterable<String> runIds, {String? reason}) {
+    if (_dirOrNull == null || !_heartRateRefusalsFile.existsSync()) return;
+    final ids = runIds.toSet();
+    _writeHeartRateRefusals(_heartRateRefusals()
+      ..removeWhere((id, r) =>
+          ids.contains(id) && (reason == null || r.reason == reason)));
+  }
+
+  /// Record that the server refused the waiting series of [runId]. It is left
+  /// alone for an hour, then two, and after [heartRateRefusalsToPark] for the
+  /// same reason until its run or its file changes. The file is never deleted
+  /// for it and stays in a backup (decisions § 3185).
+  Future<void> noteHeartRateRefused(String runId, String reason) =>
+      _serialised(() async {
+        final refusals = _heartRateRefusals();
+        refusals[runId] = RunRefusal.after(refusals[runId], reason, clock());
+        _writeHeartRateRefusals(refusals);
+      });
 
   /// Whether any imported run's heart-rate series is still on this phone only.
   bool get hasImportedHeartRate {
@@ -1844,7 +1932,9 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   /// This account's runs that are on the server and whose heart-rate series
-  /// is not. Drops the series of a run that is no longer on the phone.
+  /// is not, without those refused too recently or too often to ask about
+  /// ([noteHeartRateRefused]). Drops the series of a run that is no longer on
+  /// the phone.
   Future<List<String>> importedHeartRateToSend() => _serialised(() async {
         _sweepImportedHeartRate();
         final ids = _importedHeartRateIds().toSet();
@@ -1860,6 +1950,14 @@ class LocalRunStore extends ChangeNotifier {
               id,
         };
         _deleteImportedHeartRate(gone);
+        final refusals = _heartRateRefusals();
+        final now = clock();
+        bool held(String id) {
+          final r = refusals[id];
+          return r != null &&
+              (r.times >= heartRateRefusalsToPark || r.holdsAt(now));
+        }
+
         return [
           for (final s in _summaries)
             if (ids.contains(s.id) &&
@@ -1867,10 +1965,11 @@ class LocalRunStore extends ChangeNotifier {
                 !handedOver.containsKey(s.id) &&
                 _syncedIds.contains(s.id) &&
                 !_importQueue.contains(s.id) &&
+                !held(s.id) &&
                 _summaryVisible(s))
               s.id,
           for (final e in handedOver.entries)
-            if (_ownerTagVisible(e.value.owner)) e.key,
+            if (!held(e.key) && _ownerTagVisible(e.value.owner)) e.key,
         ];
       });
 
@@ -1903,6 +2002,7 @@ class LocalRunStore extends ChangeNotifier {
             await dir.create();
             await file
                 .rename('${dir.path}/$storedId$_importedHeartRateSuffix');
+            _forgetHeartRateRefusals([storedId]);
           } catch (e) {
             debugPrint('Failed to hand over the heart rate of $id: $e');
             kept.add(id);
@@ -1992,6 +2092,7 @@ class LocalRunStore extends ChangeNotifier {
       _serialised(() => _settleImports(runIds));
 
   Future<void> _settleImports(Iterable<String> runIds) async {
+    _forgetHeartRateRefusals(runIds, reason: heartRateRunMissing);
     _askAgain(runIds);
     final ids = runIds.where(_importQueue.contains).toSet();
     if (ids.isEmpty) return;
@@ -2065,6 +2166,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> _markSynced(String runId) async {
     _askAgain([runId]);
     _syncedIds.add(runId);
+    _forgetHeartRateRefusals([runId], reason: heartRateRunMissing);
     _markSummariesSynced({runId});
     await _persistSyncedIds();
     await _forgetRefused({runId});
@@ -2105,6 +2207,7 @@ class LocalRunStore extends ChangeNotifier {
     }
     if (ids.isEmpty) return;
     _syncedIds.addAll(ids);
+    _forgetHeartRateRefusals(ids, reason: heartRateRunMissing);
     _markSummariesSynced(ids);
     await _persistSyncedIds();
     await _forgetRefused(ids);

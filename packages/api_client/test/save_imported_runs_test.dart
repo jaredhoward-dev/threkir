@@ -264,6 +264,28 @@ void main() {
     });
   });
 
+  test('hrSeriesRefusal names only an answer about the series itself', () {
+    String? of(String? status) => ApiClient.hrSeriesRefusal(
+        StorageException('said in words', statusCode: status));
+    for (final s in ['400', '403', '413', '415', '422']) {
+      expect(of(s), 'storage $s');
+    }
+    for (final s in ['401', '404', '408', '409', '429', '500', '503', '544',
+        'SocketException', null]) {
+      expect(of(s), isNull, reason: '$s');
+    }
+    String? row(String code, [String message = '']) =>
+        ApiClient.hrSeriesRefusal(
+            PostgrestException(message: message, code: code));
+    expect(row('23514', 'violates check constraint "runs_path"'),
+        '23514 runs_path');
+    expect(row('42501', 'violates row-level security policy'), '42501');
+    for (final code in ['PGRST301', '57014', '08006', '500']) {
+      expect(row(code), isNull, reason: code);
+    }
+    expect(ApiClient.hrSeriesRefusal(StateError('the account changed')), isNull);
+  });
+
   group('confirmNoHealthDataConsent', () {
     test('asks the server past a remembered no, which others still get',
         () async {

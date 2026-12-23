@@ -2601,6 +2601,20 @@ class ApiClient {
     return linked.isEmpty ? HrSeriesAttach.noRun : HrSeriesAttach.noConsent;
   }
 
+  /// What refused a series in [attachImportedHrSeries], when [e] is the
+  /// server's answer about that series: its size, its type, its path or its
+  /// row. Null for anything a later try may pass: a lost connection, a
+  /// timeout, a rate limit, a server fault. A 400 or 403 from Storage can also
+  /// be the session or consent, so the caller checks those before counting it.
+  static String? hrSeriesRefusal(Object e) => switch (e) {
+        StorageException(:final statusCode?)
+            when const {'400', '403', '413', '415', '422'}
+                .contains(statusCode) =>
+          'storage $statusCode',
+        PostgrestException() when _isRunRowRefusal(e) => _refusalReason(e),
+        _ => null,
+      };
+
   /// Raw-row read of the `runs` table. Returns the underlying row
   /// `Map<String, dynamic>` rather than a `Run` domain object — the
   /// backup writer needs every column verbatim so round-trips preserve
