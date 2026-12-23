@@ -45,6 +45,9 @@
       "difficulty": "easy",
       "geometry_source": "osm",
       "source_ref": "way/1299380905,way/1173825629,way/1173825630,way/159492553,way/1225128179,way/1225128178,way/426221365,way/426221362,way/366884810",
+      "trail_names": [
+        "Green Lake Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "green-lake-loop.geojson",
       "distance_m": 4504,
@@ -144,6 +147,9 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/1299380905,way/1173825629,way/1173825630,way/159492553,way/1225128179,way/1225128178,way/426221365,way/426221362,way/366884810,way/329988486,way/503297510,way/503297504,way/5117844,way/102753487",
+      "trail_names": [
+        "Green Lake Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "green-lake-seattle-5k.geojson",
       "elevation_m": 0,

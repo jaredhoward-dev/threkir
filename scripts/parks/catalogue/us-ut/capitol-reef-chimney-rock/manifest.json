@@ -56,6 +56,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/30685386,way/1002387265,way/1088575564",
+      "trail_names": [
+        "Chimney Rock Loop Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "capitol-reef-chimney-rock-5k.geojson",
       "elevation_m": 235,

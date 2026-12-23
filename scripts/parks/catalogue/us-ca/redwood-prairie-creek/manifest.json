@@ -55,6 +55,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/42730238,way/42730240,way/288250774,way/436333912,way/436333924,way/436333950,way/600902468,way/600902473,way/600902474,way/600902476,way/600902477,way/600943837,way/600943838,way/600943841,way/600943847,way/1008782142,way/1008782143,way/1008782144,way/1308509225,way/1308509226",
+      "trail_names": [
+        "Cathedral Trees Trail",
+        "Circle Trail",
+        "Foothill Trail",
+        "Karl Knapp Trail",
+        "South Fork Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "redwood-prairie-creek-5k.geojson",
       "elevation_m": 68,

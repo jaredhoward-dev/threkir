@@ -62,6 +62,13 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/54920528,way/366058168,way/485393082,way/485393087,way/485393093,way/485393147,way/716898433,way/879356218,way/1016378101",
+      "trail_names": [
+        "Corrals Trail",
+        "General Grant Trail",
+        "Grant Tree Loop",
+        "Lone Pine Trail",
+        "North Boundary Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "kings-canyon-grant-grove-5k.geojson",
       "elevation_m": 163,
@@ -229,6 +236,13 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/54920528,way/366058168,way/485393082,way/485393087,way/485393093,way/485393147,way/716898433,way/879356218,way/1016378101",
+      "trail_names": [
+        "Corrals Trail",
+        "General Grant Trail",
+        "Grant Tree Loop",
+        "Lone Pine Trail",
+        "North Boundary Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "kings-canyon-grant-grove-10k.geojson",
       "elevation_m": 329,

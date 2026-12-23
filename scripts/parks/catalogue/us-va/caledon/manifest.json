@@ -63,6 +63,14 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/345594892,way/345594901,way/421713174,way/1127611828,way/1127611830,way/1127611831,way/1127611832,way/1127611835,way/1127611836,way/1127611837,way/1127611838",
+      "trail_names": [
+        "Belmont Trail",
+        "Benchmark",
+        "Fern Hollow",
+        "Laurel Glen",
+        "Poplar Grove",
+        "Smoot Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "caledon-5k.geojson",
       "elevation_m": 132,
@@ -288,6 +296,14 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/345594892,way/345594901,way/421713174,way/1127611828,way/1127611830,way/1127611831,way/1127611832,way/1127611835,way/1127611836,way/1127611837,way/1127611838",
+      "trail_names": [
+        "Belmont Trail",
+        "Benchmark",
+        "Fern Hollow",
+        "Laurel Glen",
+        "Poplar Grove",
+        "Smoot Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "caledon-10k.geojson",
       "elevation_m": 265,
@@ -549,6 +565,15 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/345594892,way/345594901,way/421713174,way/1127611828,way/1127611830,way/1127611831,way/1127611832,way/1127611835,way/1127611836,way/1127611837,way/1127611838,way/1127611840",
+      "trail_names": [
+        "Belmont Trail",
+        "Benchmark",
+        "Cedar Ridge",
+        "Fern Hollow",
+        "Laurel Glen",
+        "Poplar Grove",
+        "Smoot Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "caledon-half.geojson",
       "elevation_m": 673,

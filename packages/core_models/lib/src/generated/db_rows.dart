@@ -5304,6 +5304,7 @@ class ParkCourseRow {
   static const String colSeasonOpenEnded = 'season_open_ended';
   static const String colWalkIn = 'walk_in';
   static const String colShortName = 'short_name';
+  static const String colTrailNames = 'trail_names';
 
   final String id;
   final String parkId;
@@ -5330,6 +5331,7 @@ class ParkCourseRow {
   final bool seasonOpenEnded;
   final dynamic walkIn;
   final String? shortName;
+  final List<String> trailNames;
 
   const ParkCourseRow({
     required this.id,
@@ -5357,6 +5359,7 @@ class ParkCourseRow {
     required this.seasonOpenEnded,
     this.walkIn,
     this.shortName,
+    required this.trailNames,
   });
 
   factory ParkCourseRow.fromJson(Map<String, dynamic> json) => ParkCourseRow(
@@ -5385,6 +5388,7 @@ class ParkCourseRow {
     seasonOpenEnded: (json['season_open_ended'] as bool?) ?? false,
     walkIn: json['walk_in'],
     shortName: json['short_name'] as String?,
+    trailNames: (json['trail_names'] as List<dynamic>).cast<String>(),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5413,6 +5417,7 @@ class ParkCourseRow {
     colSeasonOpenEnded: seasonOpenEnded,
     colWalkIn: walkIn,
     colShortName: shortName,
+    colTrailNames: trailNames,
   };
 
   ParkCourseRow copyWith({
@@ -5441,6 +5446,7 @@ class ParkCourseRow {
     bool? seasonOpenEnded,
     dynamic walkIn,
     String? shortName,
+    List<String>? trailNames,
   }) => ParkCourseRow(
     id: id ?? this.id,
     parkId: parkId ?? this.parkId,
@@ -5467,6 +5473,7 @@ class ParkCourseRow {
     seasonOpenEnded: seasonOpenEnded ?? this.seasonOpenEnded,
     walkIn: walkIn ?? this.walkIn,
     shortName: shortName ?? this.shortName,
+    trailNames: trailNames ?? this.trailNames,
   );
 }
 

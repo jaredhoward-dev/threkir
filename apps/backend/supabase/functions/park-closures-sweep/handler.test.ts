@@ -28,8 +28,8 @@ interface Target {
   courses: Array<{ id: string; name: string }>;
 }
 
-const SHEN: Target = { park_id: 'park-shen', nps_park_code: 'shen', courses: [{ id: 'big-meadows', name: 'Big Meadows Loop' }] };
-const PRWI: Target = { park_id: 'park-prwi', nps_park_code: 'prwi', courses: [{ id: 'mary-byrd', name: 'Mary Byrd Branch Trail' }] };
+const SHEN: Target = { park_id: 'park-shen', nps_park_code: 'shen', courses: [{ id: 'big-meadows', name: 'Big Meadows Loop', trail_names: [] }] };
+const PRWI: Target = { park_id: 'park-prwi', nps_park_code: 'prwi', courses: [{ id: 'mary-byrd', name: 'Mary Byrd Branch Trail', trail_names: [] }] };
 
 function harness(opts: {
   targets?: Target[];

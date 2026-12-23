@@ -54,6 +54,13 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/5695838,way/44220302,way/105354597,way/105354620,way/105354674,way/105354698,way/132500956,way/180345273,way/180345276,way/180345278,way/188161562,way/188161563,way/225367713,way/225367718,way/225367722,way/419968838,way/419968840,way/419968841,way/419968842,way/421314429,way/426005030,way/441941269,way/441943040,way/441951763,way/441953033,way/600327603,way/737223564,way/737235936,way/737235939,way/737235940,way/737235942,way/746832824,way/746832829,way/746832831,way/746832832,way/747488141,way/864873860,way/932218767,way/932218768,way/932218769,way/1093940407,way/1106225384,way/1106225385,way/1149047855,way/1149047856,way/1355421789,way/1355421790,way/1424461655",
+      "trail_names": [
+        "Cross Country",
+        "John Kieran Nature Trail",
+        "John Muir Trail",
+        "Putnam Greenway",
+        "Yonkers Branch"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "van-cortlandt-5k.geojson",
       "elevation_m": 46,
@@ -417,6 +424,13 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/5695838,way/44220302,way/75128446,way/105354597,way/105354620,way/105354674,way/105354698,way/132500956,way/180345273,way/180345276,way/180345278,way/188161562,way/188161563,way/225367713,way/225367718,way/225367722,way/349456464,way/419968838,way/419968840,way/419968841,way/419968842,way/421314429,way/426005030,way/426005035,way/441941269,way/441943040,way/441950759,way/441950820,way/441951763,way/441951764,way/441953033,way/442624353,way/600327601,way/600328618,way/600328619,way/730333624,way/737223562,way/737223563,way/737235936,way/737235940,way/737235941,way/746832824,way/746832825,way/746832829,way/746832831,way/746832832,way/747488141,way/875762408,way/875762409,way/875762410,way/875762411,way/875787869,way/1106225384,way/1106225385,way/1149047855,way/1149047856,way/1335270331,way/1493787584,way/1493787588,way/1493787592",
+      "trail_names": [
+        "Cross Country",
+        "John Muir Trail",
+        "Old Croton Aqueduct Trail",
+        "Putnam Greenway",
+        "Yonkers Branch"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "van-cortlandt-10k.geojson",
       "elevation_m": 130,
@@ -794,6 +808,13 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/5695838,way/44220302,way/75128446,way/105354597,way/105354620,way/105354674,way/105354698,way/132500956,way/180345273,way/180345276,way/180345278,way/225367713,way/225367718,way/225367722,way/349456464,way/419968838,way/419968840,way/419968841,way/419968842,way/421314429,way/426005030,way/426005035,way/441941269,way/441943040,way/441950759,way/441950820,way/441951763,way/441951764,way/441953033,way/442624353,way/600327601,way/600327603,way/600328618,way/600328619,way/730333624,way/737223562,way/737223563,way/737223564,way/737235936,way/737235939,way/737235940,way/746832824,way/746832831,way/746832832,way/747488141,way/875762408,way/875762409,way/875762410,way/875762411,way/875787869,way/1093940407,way/1093940408,way/1106225384,way/1106225385,way/1149047855,way/1149047856,way/1335270331,way/1493787584,way/1493787588,way/1493787592",
+      "trail_names": [
+        "Cross Country",
+        "John Muir Trail",
+        "Old Croton Aqueduct Trail",
+        "Putnam Greenway",
+        "Yonkers Branch"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "van-cortlandt-half.geojson",
       "elevation_m": 317,

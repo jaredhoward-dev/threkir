@@ -56,6 +56,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/38312216,way/38312226,way/314359336,way/314359337,way/402031605,way/866021872,way/1173561805,way/1173561806,way/1351562077,way/1351562078",
+      "trail_names": [
+        "Gould Mine Trail",
+        "Hugh Norris Trail",
+        "King Canyon Trail",
+        "Sendero Esperanza Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "saguaro-king-canyon-half.geojson",
       "elevation_m": 1055,

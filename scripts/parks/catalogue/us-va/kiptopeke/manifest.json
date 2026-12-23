@@ -54,6 +54,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/424677253,way/424677255,way/424677272,way/424854028,way/424854029,way/1450989927,way/1450989941",
+      "trail_names": [
+        "Baywoods Trail",
+        "Raptor Trail",
+        "Songbird Trail",
+        "Wren Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "kiptopeke-5k.geojson",
       "elevation_m": 3,
@@ -184,6 +190,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/424677253,way/424677255,way/424677272,way/424854028,way/424854029,way/1450989927,way/1450989941",
+      "trail_names": [
+        "Baywoods Trail",
+        "Raptor Trail",
+        "Songbird Trail",
+        "Wren Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "kiptopeke-10k.geojson",
       "elevation_m": 6,

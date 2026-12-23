@@ -65,6 +65,10 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/902184282,way/1111682869",
+      "trail_names": [
+        "Serviceberry Trail",
+        "Snake Creek Road"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "great-basin-snake-creek-5k.geojson",
       "elevation_m": 228,
@@ -199,6 +203,10 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/902184282,way/1111682869",
+      "trail_names": [
+        "Serviceberry Trail",
+        "Snake Creek Road"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "great-basin-snake-creek-10k.geojson",
       "elevation_m": 464,

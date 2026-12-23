@@ -64,6 +64,14 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/36506889,way/59996969,way/59996972,way/77697722,way/89546761,way/289964481,way/289964482,way/289964485,way/337070580,way/337070587,way/533230663,way/533230665,way/533230666,way/533230667,way/683634488,way/683634489,way/684510975,way/684510976,way/1445594724",
+      "trail_names": [
+        "Condor Gulch Trail",
+        "High Peaks Trail",
+        "Juniper Canyon Trail",
+        "Moses Spring Trail",
+        "Rim Trail",
+        "Tunnel Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "pinnacles-bear-gulch-10k.geojson",
       "elevation_m": 652,

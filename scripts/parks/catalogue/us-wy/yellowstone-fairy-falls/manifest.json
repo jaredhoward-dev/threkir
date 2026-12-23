@@ -56,6 +56,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/15780053,way/23681453,way/23696193,way/27749879,way/103758779,way/103758997,way/631529178,way/631529179,way/631529182,way/631529183,way/631529184,way/631529185,way/631529186,way/631529187,way/631529188,way/1302946515,way/1565281297",
+      "trail_names": [
+        "Fairy Falls Trail",
+        "Imperial Meadows Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "yellowstone-fairy-falls-10k.geojson",
       "elevation_m": 30,

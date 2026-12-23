@@ -54,6 +54,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/904892559,way/904892562,way/1541097872,way/377769056,way/974090046,way/974090036,way/974090037,way/974090032",
+      "trail_names": [
+        "Massanutten Trail",
+        "Pawpaw Hollow Trail",
+        "Reservoir Trail",
+        "River Bend Rise Trail",
+        "Talus Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "seven-bends-10k.geojson",
       "elevation_m": 444,
@@ -242,6 +249,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/904892559,way/904892562,way/1541097872,way/377769056,way/974090046,way/974090036,way/20476521,way/974090035,way/974090032",
+      "trail_names": [
+        "Massanutten Trail",
+        "Pawpaw Hollow Trail",
+        "Reservoir Trail",
+        "River Bend Rise Trail",
+        "Stonecrop Ridge Trail",
+        "Talus Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "seven-bends-half.geojson",
       "elevation_m": 926,

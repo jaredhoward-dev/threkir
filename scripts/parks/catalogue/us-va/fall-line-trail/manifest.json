@@ -51,6 +51,10 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/96284745,way/610557809,way/790755518,way/1236075348,way/1328267704,way/1328267705,way/1418422730,way/1419573364,way/1419573365,way/1448676650,way/1448676651,way/1448676652,way/1448676653,way/1448676656,way/1448676657,way/1448676658,way/1448676659,way/1448676660,way/1448676661,way/1448676662,way/1448676663,way/1448676664,way/1449494694,way/1449494695,way/1449494696,way/1449494697",
+      "trail_names": [
+        "Ashland Trolley Line Trail",
+        "Fall Line Trail"
+      ],
       "source_checked_at": "2026-12-12",
       "geojson": "flt-ashland-5k.geojson",
       "elevation_m": 10,
@@ -175,6 +179,10 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/96284745,way/610557809,way/790755518,way/1236075348,way/1328267704,way/1328267705,way/1418422730,way/1419573364,way/1419573365,way/1448676650,way/1448676651,way/1448676652,way/1448676653,way/1448676656,way/1448676657,way/1448676658,way/1448676659,way/1448676660,way/1448676661,way/1448676662,way/1448676663,way/1448676664,way/1449494694,way/1449494695,way/1449494696,way/1449494697",
+      "trail_names": [
+        "Ashland Trolley Line Trail",
+        "Fall Line Trail"
+      ],
       "source_checked_at": "2026-12-12",
       "geojson": "flt-ashland-10k.geojson",
       "elevation_m": 17,
@@ -343,6 +351,10 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/96284745,way/610557809,way/790755518,way/1236075348,way/1328267704,way/1328267705,way/1418422730,way/1419573364,way/1419573365,way/1448676650,way/1448676651,way/1448676652,way/1448676653,way/1448676656,way/1448676657,way/1448676658,way/1448676659,way/1448676660,way/1448676661,way/1448676662,way/1448676663,way/1448676664,way/1449494694,way/1449494695,way/1449494696,way/1449494697",
+      "trail_names": [
+        "Ashland Trolley Line Trail",
+        "Fall Line Trail"
+      ],
       "source_checked_at": "2026-12-12",
       "geojson": "flt-ashland-15k.geojson",
       "elevation_m": 38,

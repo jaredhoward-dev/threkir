@@ -54,6 +54,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/696004652,way/696004653,way/696194708,way/696194710,way/696224359,way/696227494,way/1206169357,way/1206169361,way/1206739281,way/1206739282,way/1206739283,way/1206739284",
+      "trail_names": [
+        "Big Woods Trail",
+        "Cedar Run Trail",
+        "Glenora Trail",
+        "Sawtooth Trail",
+        "Turkey Run Trail"
+      ],
       "source_checked_at": "2026-12-01",
       "geojson": "lake-anna-half.geojson",
       "elevation_m": 260,

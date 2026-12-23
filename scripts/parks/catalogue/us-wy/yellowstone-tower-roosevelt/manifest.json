@@ -56,6 +56,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/103758216,way/103758247,way/243104098,way/243104104,way/909102554,way/909102555,way/909102560,way/909102561,way/1078396011",
+      "trail_names": [
+        "Lost Lake",
+        "Lost Lake Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "yellowstone-tower-roosevelt-5k.geojson",
       "elevation_m": 217,

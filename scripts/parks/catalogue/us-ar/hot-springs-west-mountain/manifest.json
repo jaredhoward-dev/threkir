@@ -56,6 +56,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/250875468,way/626283171,way/626283172,way/982296362",
+      "trail_names": [
+        "Canyon Trail",
+        "Mountain Top Trail",
+        "Oak Trail",
+        "West Mountain Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "hot-springs-west-mountain-5k.geojson",
       "elevation_m": 193,

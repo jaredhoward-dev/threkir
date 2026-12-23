@@ -56,6 +56,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/5051093,way/5051096,way/1336512480,way/5051102",
+      "trail_names": [
+        "Boiling Springs Lake Trail",
+        "Pacific Crest Trail",
+        "Terminal Geyser Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "lassen-volcanic-warner-valley-5k.geojson",
       "elevation_m": 153,
@@ -164,6 +169,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/5051093,way/5051096,way/1336512480,way/5051102",
+      "trail_names": [
+        "Boiling Springs Lake Trail",
+        "Pacific Crest Trail",
+        "Terminal Geyser Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "lassen-volcanic-warner-valley-10k.geojson",
       "elevation_m": 306,

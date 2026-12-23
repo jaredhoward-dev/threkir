@@ -85,6 +85,14 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/16849797,way/110981725,way/111528878,way/111528879,way/111529690,way/111529691,way/111529692,way/111529693,way/120454989,way/120454991,way/120454992,way/120454995,way/127569267,way/127569268,way/144433055,way/144433059,way/144433065,way/164571862,way/164571863,way/164571867,way/164572759,way/164657870,way/170991042,way/171130694,way/171152087,way/171152091,way/171152094,way/204081545,way/204081547,way/204081549,way/204081554,way/204081559,way/204081560,way/204081563,way/204082741,way/294832817,way/363527577,way/363531118,way/395928766,way/496971385,way/496971391,way/566409733,way/566409735,way/566409738,way/566409740,way/566409742,way/569506305,way/623592850,way/623592851,way/623786221,way/623786222,way/700069497,way/1214450897,way/1214450898,way/1214450899,way/1214450901,way/1214450902,way/1214450903,way/1214450922,way/1214450923,way/1214450925,way/1214450926,way/1214450927,way/1214450929,way/1214450930,way/1214450932,way/1361845565,way/1361845574,way/1361845577,way/1361845579,way/1361845580,way/1361845583,way/1361845586,way/1414105218,way/1417059615,way/1417067630,way/1417067631,way/1417067632,way/1417070318,way/1417070320,way/1418162740,way/1418162741,way/1418771236,way/1422129558,way/1422129559,way/1476229111",
+      "trail_names": [
+        "Bright Angel Trail",
+        "Grand Canyon Visitor Center Loop",
+        "Greenway",
+        "Maswik Sidewalk",
+        "Rim Trail",
+        "Village Loop Drive Sidewalk"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "grand-canyon-south-rim-10k.geojson",
       "elevation_m": 117,
@@ -462,6 +470,12 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/110981725,way/111528878,way/120454986,way/120454989,way/126469457,way/126469460,way/171152094,way/208964444,way/208966662,way/566409730,way/566409731,way/639373429,way/700069498,way/1361845568,way/1417067631,way/1418162742,way/1418162744,way/1548558980,way/1548558983,way/700069497",
+      "trail_names": [
+        "Arizona National Scenic trail",
+        "Grand Canyon Visitor Center Loop",
+        "Greenway",
+        "Village Greenway"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "grand-canyon-south-rim-half.geojson",
       "elevation_m": 210,

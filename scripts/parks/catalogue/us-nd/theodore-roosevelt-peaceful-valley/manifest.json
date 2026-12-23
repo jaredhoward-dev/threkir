@@ -59,6 +59,11 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/9590732,way/60510447,way/79450879,way/79450892",
+      "trail_names": [
+        "Big Plateau Trail",
+        "Ekblom Trail",
+        "Maah Daah Hey Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "theodore-roosevelt-peaceful-valley-half.geojson",
       "elevation_m": 422,

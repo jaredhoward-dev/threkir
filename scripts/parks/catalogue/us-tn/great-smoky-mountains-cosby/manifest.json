@@ -56,6 +56,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/167431869,way/167432593,way/167432600,way/167432607,way/167434315,way/237614145",
+      "trail_names": [
+        "Appalachian Trail",
+        "Cosby Nature Trail",
+        "Low Gap Trail",
+        "Lower Mount Cammerer Trail",
+        "Snake Den Ridge Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "great-smoky-mountains-cosby-half.geojson",
       "elevation_m": 1232,
