@@ -27759,7 +27759,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 30 dias.';
+      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 28 dias.';
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Eliminada noutro dispositivo';
@@ -55539,7 +55539,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 30 dias.';
+      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 28 dias.';
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Excluída em outro dispositivo';

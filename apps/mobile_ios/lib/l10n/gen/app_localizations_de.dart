@@ -27742,7 +27742,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 30 Tage lang wiederherstellen.';
+      'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 28 Tage lang wiederherstellen.';
 
   @override
   String get runDetailDeletedElsewhereTitle =>

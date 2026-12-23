@@ -93,7 +93,7 @@
             "items": [
               "Só quando o Threkir ativar, você escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e excluir. Se depois o Threkir ativar algo que não constava na tela de consentimento de um app conectado, isso fica desativado para esse app até você conectá-lo de novo ou permitir.",
               "O Threkir pergunta a você antes de cada uma dessas alterações, na conversa ou no Threkir. Se você não responder, nada muda.",
-              "O que o app exclui fica 30 dias em “Excluídos recentemente”. Você pode restaurar, ou excluir de vez a qualquer momento.",
+              "O que o app exclui fica 28 dias em “Excluídos recentemente”. Você pode restaurar, ou excluir de vez a qualquer momento.",
               "As atividades da Saúde da Apple, da Conexão Saúde, do Strava e da Garmin ficam como estão. O mesmo vale para a distância e o tempo de uma corrida que você gravou.",
               "Com o último nível, ele também pode alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição, unidades, primeiro dia da semana e atividade padrão."
             ]

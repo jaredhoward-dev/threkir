@@ -93,7 +93,7 @@
             "items": [
               "Uniquement quand Threkir l'active, vous choisissez un niveau pour chaque application : lecture seule ; ajout ; ou ajout, modification et suppression. Si Threkir active ensuite quelque chose qui ne figurait pas sur l'écran de consentement d'une application connectée, cela reste désactivé pour elle tant que vous ne la reconnectez pas ou ne l'autorisez pas.",
               "Threkir vous demande votre accord avant chacune de ces modifications, dans la conversation ou dans Threkir. Si vous ne répondez pas, rien ne change.",
-              "Ce que l'application supprime reste 30 jours dans « Supprimés récemment ». Vous pouvez le restaurer, ou le supprimer définitivement à tout moment.",
+              "Ce que l'application supprime reste 28 jours dans « Supprimés récemment ». Vous pouvez le restaurer, ou le supprimer définitivement à tout moment.",
               "Les activités d'Apple Santé, de Santé Connect, de Strava et de Garmin restent inchangées. La distance et le temps d'une course que vous avez enregistrée en direct aussi.",
               "Avec le dernier niveau, elle peut aussi modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel, unités, premier jour de la semaine et activité par défaut."
             ]
