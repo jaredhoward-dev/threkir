@@ -2855,6 +2855,10 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// deleted_items — what is in Recently deleted, whole, for the 28 days it
 		// is kept (migration 20280422110000).
 		{name: "deleted_items.json", table: schema.TableDeletedItems, filter: uidEq, sel: "*"},
+		// change_requests — what connected apps asked to change, with the values
+		// before and after, until answered, undone or expired (migration
+		// 20280430100000).
+		{name: "change_requests.json", table: schema.TableChangeRequests, filter: uidEq, sel: "*"},
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no
