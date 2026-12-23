@@ -9735,6 +9735,26 @@ class ApiClient {
     ];
   }
 
+  /// Every set the signed-in user logged in a workout started at or before
+  /// [at], each with its workout's `started_at` under `gym_workouts`: the
+  /// history behind the page [fetchGymWorkoutsWithSets] returns, which an
+  /// all-time record has to be judged against. Only the columns a record
+  /// reads. Walked, because it is the longer part of a long history; a failed
+  /// page throws rather than answering with a shorter one.
+  Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return [];
+    return _walk(
+      _gymSetOrder,
+      () => _client
+          .from(GymSetRow.table)
+          .select('id, workout_id, set_index, exercise_name, reps, weight_kg, '
+              'gym_workouts!inner(started_at, user_id)')
+          .eq('gym_workouts.user_id', uid)
+          .lte('gym_workouts.started_at', at.toUtc().toIso8601String()),
+    );
+  }
+
   /// Session plans (session_planner.md P1) the caller can see: their own plans
   /// plus any plan owned by a club they belong to (RLS owns the authority).
   /// Read-only on mobile in P1 — the editor lives on web first.

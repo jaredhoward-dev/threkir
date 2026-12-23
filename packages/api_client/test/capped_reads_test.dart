@@ -100,6 +100,38 @@ void main() {
     });
   });
 
+  group('fetchGymSetsUpTo', () {
+    final sets = [
+      for (var i = 0; i < 1250; i++)
+        {
+          'id': _id('s', i),
+          'workout_id': _id('w', i ~/ 25),
+          'set_index': i % 25,
+          'exercise_name': 'Bench',
+          'reps': 5,
+          'weight_kg': i == 1200 ? 140 : 100,
+          'gym_workouts': {'started_at': _at, 'user_id': 'user-1'},
+        },
+    ];
+
+    test('reads the record past the cap, of this user, up to the date',
+        () async {
+      fake.replies.addAll(_pages(sets));
+      final read = await api.fetchGymSetsUpTo(DateTime.utc(2026, 6, 2));
+      expect(read, hasLength(1250));
+      expect(read.where((s) => s['weight_kg'] == 140), hasLength(1));
+      final query = fake.requests.first.url.queryParameters;
+      expect(query['gym_workouts.user_id'], 'eq.user-1');
+      expect(query['gym_workouts.started_at'], startsWith('lte.2026-06-02'));
+    });
+
+    test('a failed page throws rather than answering with part of it', () {
+      fake.replies.addAll([_pages(sets).first, null]);
+      expect(api.fetchGymSetsUpTo(DateTime.utc(2026, 6, 2)),
+          throwsA(isA<PostgrestException>()));
+    });
+  });
+
   group('a diary range', () {
     final from = DateTime(2026, 6, 1);
     final to = DateTime(2026, 6, 8);
