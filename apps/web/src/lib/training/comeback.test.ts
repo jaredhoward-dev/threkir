@@ -402,6 +402,13 @@ test('capReturnRamp keeps the advice of a long run it shortens, and drops it wit
 	assert.ok(!('advice' in plain));
 });
 
+test('capReturnRamp keeps the advice of a week it caps', () => {
+	const week = { ...rampWeek(0, [rampWorkout('long', 12_000), rampWorkout('easy', 8_000)]), advice: 'step_back' };
+	const [capped] = capReturnRamp([week], 10_000, 420);
+	assert.equal(capped.target_volume_m, 10_000);
+	assert.equal(capped.advice, 'step_back');
+});
+
 test('capReturnRamp labels an easy run it shortens under 4 km a recovery run', () => {
 	// Two 6 km easy runs against a 7 km cap become two 3.5 km runs.
 	const [week] = capReturnRamp([rampWeek(0, [rampWorkout('easy', 6_000), rampWorkout('easy', 6_000)])], 7_000, 420);

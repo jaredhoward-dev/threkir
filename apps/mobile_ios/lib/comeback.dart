@@ -410,6 +410,7 @@ GeneratedWeek _capWeek(GeneratedWeek week, double capM, int easyPace) {
     phase: week.phase,
     targetVolumeM: volume,
     notes: week.notes,
+    advice: week.advice,
     workouts: workouts,
   );
 }

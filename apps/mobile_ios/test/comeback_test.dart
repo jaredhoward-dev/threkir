@@ -486,6 +486,24 @@ void main() {
       );
     });
 
+    test('keeps the advice of a week it caps', () {
+      final capped = capReturnRamp([
+        GeneratedWeek(
+          weekIndex: 0,
+          phase: PlanPhase.build,
+          targetVolumeM: 20000,
+          advice: 'step_back',
+          workouts: [
+            workout(WorkoutKind.long, 12000),
+            workout(WorkoutKind.easy, 8000),
+          ],
+        ),
+      ], 10000, 420)
+          .single;
+      expect(capped.targetVolumeM, 10000);
+      expect(capped.advice, 'step_back');
+    });
+
     test('labels an easy run it shortens under 4 km a recovery run', () {
       // Two 6 km easy runs against a 7 km cap become two 3.5 km runs.
       final w = capReturnRamp([
