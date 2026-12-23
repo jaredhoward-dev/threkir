@@ -146,8 +146,8 @@
 								wait: rateLimitWait(m, e instanceof CloudExportError ? e.retryAfterS : null),
 							})
 						: errorCopy(e, m, 'settingsAccount.exportFailed', 'settingsAccount.exportReasonServer');
-			refused = { format, reason };
-			if (!refusalShownOnScreen(job)) showToast(m('settingsAccount.exportFailed', { error: reason }), 'error');
+			if (refusalShownOnScreen(job)) refused = { format, reason };
+			else showToast(m('settingsAccount.exportFailed', { error: reason }), 'error');
 		} finally {
 			starting = false;
 			exportingGpx = false;

@@ -299,8 +299,11 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
   /// that is building or ready the screen keeps showing that one, so the
   /// refusal is a banner there.
   void _showRefusal(String format, String reason) {
-    setState(() => _refused = (format: format, reason: reason));
-    if (!refusalShownOnScreen(_exportJob)) showTopBanner(context, reason);
+    if (refusalShownOnScreen(_exportJob)) {
+      setState(() => _refused = (format: format, reason: reason));
+    } else {
+      showTopBanner(context, reason);
+    }
   }
 
   void _askAgain() {
