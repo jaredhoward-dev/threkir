@@ -372,10 +372,12 @@ Deno.test('a deauthorization that could be neither done nor queued is refused', 
 Deno.test('an activity the database keeps no run for is finished, not queued for another try', async () => {
 	const db = new FakeDb();
 	db.keepsNoRun = true;
+	const alerts: string[] = [];
 	await withStrava(() => activity(), async () => {
-		const res = await handleStravaActivityEvent(db.client(), CREATE);
+		const res = await handleStravaActivityEvent(db.client(), CREATE, (_err, alert) => alerts.push(alert));
 		assertEquals(res.status, 200);
 	});
+	assertEquals(alerts, []);
 	assertEquals(db.tables.runs, []);
 	assertEquals(db.tables.jobs.filter((j) => j.status === 'queued'), []);
 });
