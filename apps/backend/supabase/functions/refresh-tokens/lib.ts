@@ -17,6 +17,7 @@ export async function refreshExpiringStravaTokens(
 		.from('integrations')
 		.select('id, user_id')
 		.eq('provider', 'strava')
+		.is('disconnected_at', null)
 		.lt('token_expiry', new Date(Date.now() + 3600_000).toISOString())
 		.order('token_expiry', { ascending: true })
 		.limit(500);
