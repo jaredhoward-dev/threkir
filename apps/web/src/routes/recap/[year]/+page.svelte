@@ -16,9 +16,11 @@
 	import { recapCardText } from '#lib/share/recap_card_text.ts';
 	import { recapCardLayout, type RecapCardAspect } from '#lib/share/recap_card_layout.ts';
 	import { buildRecapShareCanonical } from '#lib/share/share_recap_meta.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import RecapView from '#lib/components/RecapView.svelte';
 	import { rasterizeSvgToPng } from '#lib/format/svg_raster.ts';
 	import { fmtKm, getUnit } from '#lib/format/units.svelte.ts';
+	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { Run } from '#lib/types.ts';
@@ -29,6 +31,7 @@
 		personalRecordCount: 0
 	});
 	let loading = $state(true);
+	let loadError = $state<string | null>(null);
 	let parkSummary = $state<RecapParkSummary>(recapParkSummary([]));
 	let recap = $state<YearInRunningRecap | null>(null);
 	let publishing = $state(false);
@@ -39,7 +42,11 @@
 	const videoRequested = $derived(page.url.searchParams.get('video') === '1');
 	let valid = $derived(!Number.isNaN(year) && year >= 2010 && year <= 2100);
 
-	onMount(async () => {
+	onMount(load);
+
+	async function load() {
+		loading = true;
+		loadError = null;
 		await auth.ready();
 		if (!auth.user) {
 			loading = false;
@@ -53,12 +60,16 @@
 				.then((rows) => (parkSummary = recapParkSummary(rows)))
 				.catch((e) => console.warn('recap park courses read failed', e));
 		}
-		[runs, extras] = await Promise.all([
-			valid ? fetchRunsForRecap(yr) : Promise.resolve([] as RecapRun[]),
-			valid ? fetchRecapExtras(yr) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
-		]);
+		try {
+			[runs, extras] = await Promise.all([
+				valid ? fetchRunsForRecap(yr) : Promise.resolve([] as RecapRun[]),
+				valid ? fetchRecapExtras(yr) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
+			]);
+		} catch (e) {
+			loadError = errorCopy(e, t, 'recap: loadError');
+		}
 		loading = false;
-	});
+	}
 
 	$effect(() => {
 		if (!valid) return;
@@ -159,6 +170,21 @@
 		<p class="muted">{t('recap.loadingYear')}</p>
 	{:else if !auth.user}
 		<p class="muted">{t('recap.signInPrompt')}</p>
+	{:else if loadError}
+		<EmptyState
+			icon="error"
+			tone="danger"
+			title={t('runs.loadFailed')}
+			text={loadError}
+			role="alert"
+			data-testid="recap-load-error"
+		>
+			{#snippet actions()}
+				<button type="button" class="btn btn-primary" data-testid="recap-load-retry" onclick={load}>
+					{t('runs.retry')}
+				</button>
+			{/snippet}
+		</EmptyState>
 	{:else if recap == null || recap.runCount === 0}
 		<header class="hero-empty">
 			<p class="kicker">{year}</p>
