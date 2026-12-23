@@ -16,7 +16,7 @@
 --   9. Consent withdrawal empties its heart rate.
 --  10. Another account's deletion takes its rows out of the trash.
 begin;
-select no_plan();
+select plan(82);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5e000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
