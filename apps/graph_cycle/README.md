@@ -60,7 +60,7 @@ A `quiet_strict` request adds the following, and no other request does:
 | `runOnceShare` | strict loop served: 0..1, share of its length run once |
 | `turnArounds` | strict loop served: times the runner doubles back on the spot |
 | `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings), `distance` (none near the length asked for) or `undetermined` (no time to tell the last two apart; that check stops 5 s into the request) |
-| `quietNetworkM` | metres of quiet street and path a strict loop from the start can use, each street once, served or not. `0` on `start_not_quiet`. Omitted when there was no time to measure it. |
+| `quietNetworkM` | metres of quiet street and path a strict run from the start can use and come home from, each map segment once, served or not. Counts dead ends, and a separately mapped sidewalk as well as its street, so it is not a possible loop length. `0` on `start_not_quiet`. Omitted when there was no time to measure it. |
 | `quietNetworkCapped` | `true` when the measurement stopped at its 200 km cap, so the network is at least that long. Omitted otherwise. |
 | `largestQuietLoop` | strict not served, and a shorter strict loop was found: `{"coordinates","distanceM","shortfallM","areaEfficiency","crossings","runOnceShare","turnArounds"}`. `distanceM + shortfallM` is the length asked for. It keeps every strict rule; the top-level loop beside it does not. |
 
@@ -143,8 +143,8 @@ unpreferenced search and names the reason in `strictFallbackReason`. Crossing
 controls and road names come from the same two PBF passes and cost one 10-byte
 row per crossable node (`internal/graph/crossing.go`).
 
-The quiet network (`internal/graph/quietnetwork.go`) counts a street when a loop
-can run it and come home inside the cap, which means it is at most one crossing
+The quiet network (`internal/graph/quietnetwork.go`) counts a street when a run
+can use it and come home inside the cap, if only out and back, which means it is at most one crossing
 from the start. The loop offered when none fits is the longest one found, not
 proof that no longer one exists. A search built for small
 quiet networks is later work on
