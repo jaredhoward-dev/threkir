@@ -7,12 +7,10 @@
 -- returns. None returns or raises with the line, the start, the box round it,
 -- the description, the tags or a link to the map.
 --
---   * public.mcp_list_saved_routes(): the routes the runner owns. A route of
---     someone else's that they bookmarked is not listed; the reply says there
---     are some. `runs_linked` counts the runner's own finished runs on the
---     route that a connected app may read, and `some_runs_not_included` says,
---     without a number, that others were left out (decisions § 3105). It is not
---     routes.run_count, which counts other people's public runs too.
+--   * public.mcp_list_saved_routes(): the routes the runner owns, each as its
+--     id, name and distance, which is all the consent page and the Privacy
+--     Policy name. A route of someone else's that they bookmarked is not
+--     listed.
 --   * public.mcp_rename_saved_route(payload): the name and nothing else, by the
 --     app's own rule (trimmed, 1 to 120 characters). Only a route nobody but
 --     the runner can see: the app screens no name, so text an app wrote does
@@ -164,7 +162,8 @@ $$;
 
 revoke execute on function private.mcp_saved_route_name_shown(text) from public, anon, authenticated;
 
--- One route as every reply shows it.
+-- One route as every reply shows it. A null name is one held back: the column
+-- itself is never null.
 create or replace function private.mcp_saved_route_item(p_route_id uuid)
 returns jsonb
 language sql
@@ -175,20 +174,9 @@ as $$
   select jsonb_build_object(
            'route_id', t.id,
            'name', case when private.mcp_saved_route_name_shown(t.name) then t.name end,
-           'name_withheld', not private.mcp_saved_route_name_shown(t.name),
-           'distance_m', round(t.distance_m)::bigint,
-           'official_distance_m', round(t.official_distance_m)::bigint,
-           'climb_m', round(t.elevation_m)::bigint,
-           'surface', t.surface,
-           'runs_linked', count(r.id) filter (where not private.mcp_source_hidden(r.source)),
-           'some_runs_not_included', coalesce(bool_or(private.mcp_source_hidden(r.source)), false))
+           'distance_m', round(t.distance_m)::bigint)
     from public.routes t
-    left join public.runs r
-      on r.route_id = t.id
-     and r.user_id = t.user_id
-     and (r.metadata -> 'in_progress') is distinct from 'true'::jsonb
-   where t.id = p_route_id
-   group by t.id;
+   where t.id = p_route_id;
 $$;
 
 revoke execute on function private.mcp_saved_route_item(uuid) from public, anon, authenticated;
@@ -214,12 +202,7 @@ begin
                where r.user_id = v_uid
                order by r.created_at desc nulls last, r.id
                limit c_shown) t), '[]'::jsonb),
-    'truncated', (select count(*) > c_shown from public.routes r where r.user_id = v_uid),
-    'bookmarks_not_listed', exists (
-      select 1
-        from public.saved_routes s
-        join public.routes r on r.id = s.route_id
-       where s.user_id = v_uid and r.user_id <> v_uid));
+    'truncated', (select count(*) > c_shown from public.routes r where r.user_id = v_uid));
 end;
 $$;
 

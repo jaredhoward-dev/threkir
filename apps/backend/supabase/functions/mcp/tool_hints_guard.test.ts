@@ -145,7 +145,7 @@ const READS: Readonly<Record<string, unknown>> = {
     activities_left_out: false,
   },
   'progress.challenges': { time_zone: null, challenges: [] },
-  'savedRoutes.list': { routes: [], truncated: false, bookmarks_not_listed: false },
+  'savedRoutes.list': { routes: [], truncated: false },
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };
 

@@ -1,11 +1,9 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler } from './handler.ts';
 import {
-  BOOKMARKS_NOTE,
   ROUTE_CHANGES_A_DAY,
   ROUTE_NAME_MAX,
   ROUTE_NAME_WITHHELD_NOTE,
-  ROUTE_RUNS_LEFT_OUT_NOTE,
   ROUTE_TEXT_NOTICE,
   type SavedRouteDeps,
   savedRouteErrorText,
@@ -24,18 +22,12 @@ const LINK = { runner_agreed: true, run_id: RUN_ID, route_id: ROUTE_ID };
 const ROUTE: SavedRouteRow = {
   route_id: ROUTE_ID,
   name: 'River loop',
-  name_withheld: false,
   distance_m: 5000,
-  official_distance_m: null,
-  climb_m: 82,
-  surface: 'trail',
-  runs_linked: 2,
-  some_runs_not_included: false,
 };
 
 /// What a function would add if it returned the whole row: none of it may
 /// reach a reply.
-const PLACE = {
+const REST_OF_ROW = {
   waypoints: [{ lat: 47.3712, lng: 8.5412 }],
   start_point: 'SRID=4326;POINT(8.5412 47.3712)',
   geom: '0102000020E6100000',
@@ -43,24 +35,29 @@ const PLACE = {
   slug: 'at-47-3712',
   description: 'Starts at 47.3712, 8.5412',
   tags: ['zurich'],
+  elevation_m: 82,
+  climb_m: 82,
+  surface: 'trail',
+  runs_linked: 2,
+  some_runs_not_included: true,
 };
-const PLACE_WORDS = /47[.-]|8\.5|waypoint|lat|lng|geom|point|bbox|slug|zurich|"description"|"tags"/i;
+const NOT_SHARED = /47[.-]|8\.5|waypoint|lat|lng|geom|point|bbox|slug|zurich|"description"|"tags"|elevation|climb_m|surface|runs_linked|some_runs/i;
 
-function setup(o: { flags?: Partial<ToolFlags>; row?: Partial<SavedRouteRow>; bookmarks?: boolean; none?: boolean; fail?: Error; unchanged?: boolean } = {}) {
+function setup(o: { flags?: Partial<ToolFlags>; row?: Partial<SavedRouteRow>; none?: boolean; fail?: Error; unchanged?: boolean } = {}) {
   const calls: Array<{ dep: string; token: string; args?: unknown }> = [];
-  const route = { ...ROUTE, ...PLACE, ...o.row } as SavedRouteRow;
+  const route = { ...ROUTE, ...REST_OF_ROW, ...o.row } as SavedRouteRow;
   const reply = <T>(dep: string, token: string, args: unknown, body: T): Promise<T> => {
     calls.push({ dep, token, args });
-    return o.fail ? Promise.reject(o.fail) : Promise.resolve({ ...body, ...PLACE });
+    return o.fail ? Promise.reject(o.fail) : Promise.resolve({ ...body, ...REST_OF_ROW });
   };
   const savedRoutes: SavedRouteDeps = {
     list: (token) =>
-      reply('list', token, undefined, { routes: o.none ? [] : [route], truncated: false, bookmarks_not_listed: o.bookmarks ?? false }),
+      reply('list', token, undefined, { routes: o.none ? [] : [route], truncated: false }),
     rename: (token, change) =>
       reply('rename', token, change, {
         changed: !o.unchanged,
         route,
-        undo: o.unchanged ? null : { route_id: ROUTE_ID, name: 'River loop', ...PLACE },
+        undo: o.unchanged ? null : { route_id: ROUTE_ID, name: 'River loop', ...REST_OF_ROW },
       }),
     linkRun: (token, change) =>
       reply('link', token, change, {
@@ -68,7 +65,7 @@ function setup(o: { flags?: Partial<ToolFlags>; row?: Partial<SavedRouteRow>; bo
         run_id: RUN_ID,
         linked: true,
         route,
-        undo: o.unchanged ? null : { run_id: RUN_ID, route_id: ROUTE_ID, linked: false, ...PLACE },
+        undo: o.unchanged ? null : { run_id: RUN_ID, route_id: ROUTE_ID, linked: false, ...REST_OF_ROW },
       }),
   };
   const handler = makeMcpHandler(
@@ -114,13 +111,12 @@ Deno.test('the three tools are served only on their own flag', async () => {
   assertEquals(await names({ training_write: true, training_load_read: true, plan_upkeep: true }), []);
 });
 
-Deno.test('no reply, changed, unchanged or refused, carries any part of where a route is', async () => {
+Deno.test('no reply, changed, unchanged or refused, carries any part of where a route is, or the rest of its row', async () => {
   const refusals = ['MCPV1', 'MCPF1', 'MCPL1'].map((code) => new TrainingWriteError(code, 'Refused.'));
   const setups = [
     {},
     { unchanged: true },
-    { bookmarks: true, row: { some_runs_not_included: true } },
-    { row: { name: null, name_withheld: true } },
+    { row: { name: null } },
     ...refusals.map((fail) => ({ fail })),
     // A fault as index.ts turns it into an error.
     { fail: trainingWriteFailure({ code: '23514', message: 'Failing row contains (47.3712, 8.5412)' }, 'saved_route_rename_failed') },
@@ -131,29 +127,38 @@ Deno.test('no reply, changed, unchanged or refused, carries any part of where a 
       const res = await call(handler, name, args);
       assertEquals(calls.length, 1, `${name} was reached`);
       const said = JSON.stringify(res.error ?? res.result);
-      assert(!PLACE_WORDS.test(said), `${name} with ${JSON.stringify(o)} said ${said}`);
+      assert(!NOT_SHARED.test(said), `${name} with ${JSON.stringify(o)} said ${said}`);
     }
   }
 });
 
-Deno.test('list_saved_routes gives the agreed fields, and the notes that go with them', async () => {
+Deno.test('list_saved_routes gives each route, and says why a name is missing', async () => {
   const one = (await call(setup().handler, 'list_saved_routes')).result;
-  const { name_withheld: _, ...shown } = ROUTE;
-  assertEquals(one.structuredContent, { routes: [shown], truncated: false, notice: ROUTE_TEXT_NOTICE });
+  assertEquals(one.structuredContent, { routes: [ROUTE], truncated: false, notice: ROUTE_TEXT_NOTICE });
   assertEquals(JSON.parse(one.content[0].text), one.structuredContent);
 
-  const held = (await call(
-    setup({ bookmarks: true, row: { name: null, name_withheld: true, some_runs_not_included: true } }).handler,
-    'list_saved_routes',
-  )).result.structuredContent;
-  assertEquals(
-    [held.routes[0].name, held.routes[0].name_note, held.routes[0].runs_note, held.bookmarks_note],
-    [null, ROUTE_NAME_WITHHELD_NOTE, ROUTE_RUNS_LEFT_OUT_NOTE, BOOKMARKS_NOTE],
-  );
+  const held = (await call(setup({ row: { name: null } }).handler, 'list_saved_routes')).result.structuredContent;
+  assertEquals([held.routes[0].name, held.names_note], [null, ROUTE_NAME_WITHHELD_NOTE]);
 
-  const none = (await call(setup({ none: true, bookmarks: true }).handler, 'list_saved_routes')).result;
+  const none = (await call(setup({ none: true }).handler, 'list_saved_routes')).result;
   assertStringIncludes(none.content[0].text, 'no saved routes of their own');
-  assertStringIncludes(none.content[0].text, BOOKMARKS_NOTE);
+});
+
+Deno.test('a reply has these keys and no other: a route is its id, name and distance', async () => {
+  const route = ['distance_m', 'name', 'route_id'];
+  const expected = {
+    list_saved_routes: { args: {}, keys: ['names_note', 'notice', 'routes', 'truncated'], undo: null },
+    rename_route: { args: RENAME, keys: ['changed', 'route', 'undo'], undo: ['name', 'route_id'] },
+    link_run_to_route: { args: LINK, keys: ['changed', 'linked', 'route', 'run_id', 'undo'], undo: ['linked', 'route_id', 'run_id'] },
+  };
+  for (const [name, { args, keys, undo }] of Object.entries(expected)) {
+    const { content, structuredContent } = (await call(setup({ row: { name: null } }).handler, name, args)).result;
+    const inText = JSON.parse(content[0].text.slice(content[0].text.indexOf('{')));
+    assertEquals(inText, structuredContent, `${name} says the same in its text`);
+    assertEquals(Object.keys(structuredContent).sort(), keys, name);
+    for (const r of structuredContent.routes ?? [structuredContent.route]) assertEquals(Object.keys(r).sort(), route, `${name}: a route`);
+    if (undo) assertEquals(Object.keys(structuredContent.undo).sort(), undo, `${name}: the undo`);
+  }
 });
 
 Deno.test('the writes pass the change on unchanged and answer with the undo', async () => {

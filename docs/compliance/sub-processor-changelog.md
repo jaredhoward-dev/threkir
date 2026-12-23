@@ -208,11 +208,11 @@ need a notarised log of changes prior to a specific date, email
 
 ## Planned — AI assistants a runner connects — saved routes (no new sub-processor)
 
-* **What changes** (issue #1684 P5.5, decisions § 3218): with `mcp_saved_routes` on, a connected assistant reads the runner's own saved routes: name, distance (and the official distance when set), climb, surface and how many of the runner's runs are linked to each. Once the runner lets that app edit, which is not possible yet, it can also rename a route only the runner can see and link one of their runs to a route.
+* **What changes** (issue #1684 P5.5, decisions § 3218): with `mcp_saved_routes` on, a connected assistant reads the name and distance of the runner's own saved routes, and nothing else about them. Once the runner lets that app edit, which is not possible yet, it can also rename a route only the runner can see and link one of their runs to a route.
 * **Never where a route is**: no line, start, coordinate, description, tag or map link is returned. A name holding coordinates, a map code or a link is held back, as is one that mentions heart rate. A place or street the runner put in a name is part of the name and does reach the assistant.
-* **Excluded sources stay out**: Apple Health, Health Connect, Strava and Garmin runs are not counted, and the reply says when a route has some, not how many.
+* **Excluded sources stay out**: a run from Apple Health, Health Connect, Strava or Garmin cannot be linked by an assistant.
 * **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
-* **Gate**: built and off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen and the Privacy Policy name saved routes by name and distance only, so climb, surface and the run count have to be added there, or dropped from the reply, before it is on for anyone.
+* **Gate**: built and off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen and the Privacy Policy already name saved routes, by name and distance (decisions § 3157).
 * **Activation date**: not set.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 

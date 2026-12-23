@@ -2,20 +2,18 @@
 -- connected app lists the runner's own saved routes, renames one and links a
 -- run to one.
 --
---   1. The list holds the caller's own routes, no field but the agreed ones and
---      no position in any reply; bookmarks of other people's are only mentioned.
---   2. Runs from a service the connector may not read are not counted, and the
---      reply says there are some; an unfinished run is not counted.
---   3. A name that carries a position or mentions heart rate comes back null.
---   4. Both writes are refused at every level but 'edit', which no app has.
---   5. With it, a rename changes the name alone, by the app's own rule, and
+--   1. The list holds the caller's own routes, each its id, name and distance
+--      and nothing else; bookmarks of other people's are not in it.
+--   2. A name that carries a position or mentions heart rate comes back null.
+--   3. Both writes are refused at every level but 'edit', which no app has.
+--   4. With it, a rename changes the name alone, by the app's own rule, and
 --      only on a route nobody else can see.
---   6. A link leaves the run as the app's own link does, visibility included,
+--   5. A link leaves the run as the app's own link does, visibility included,
 --      never moves a run and never deletes a segment time.
---   7. No refusal carries a name or a position.
---   8. Daily cap, switch, consent page, revoked connection, grants.
+--   6. No refusal carries a name or a position.
+--   7. Daily cap, switch, consent page, revoked connection, grants.
 begin;
-select plan(66);
+select plan(64);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -59,10 +57,6 @@ select ('3d180000-0000-4000-8000-0000000002' || v.n)::uuid, ('3d180000-0000-4000
        timestamptz '2024-02-01T08:00:00Z' + (v.n::integer || ' days')::interval, 1800, 5000, v.source, v.pub,
        ('3d180000-0000-4000-8000-0000000001' || v.route)::uuid, v.meta::jsonb
   from (values
-    ('01', 'a1', 'app', false, '01', '{}'),
-    ('02', 'a1', 'app', true, '01', '{}'),
-    ('03', 'a1', 'strava', false, '01', '{}'),
-    ('04', 'a1', 'app', false, '01', '{"in_progress": true}'),
     ('05', 'a1', 'app', false, null, '{}'),
     ('06', 'a1', 'app', true, null, '{}'),
     ('07', 'a1', 'healthkit', false, null, '{}'),
@@ -92,7 +86,7 @@ create function pg_temp.link(p_run text, p_route text, p_linked boolean default 
   select mcp_link_run_to_route(jsonb_build_object(
     'runner_agreed', true, 'run_id', pg_temp.run(p_run), 'route_id', pg_temp.route(p_route), 'linked', p_linked));
 $$;
--- The refusal's code and message, the message kept for section 7.
+-- The refusal's code and message, the message kept for section 6.
 create function pg_temp.refusal(p_sql text) returns text language plpgsql as $$
 begin
   execute p_sql;
@@ -105,12 +99,8 @@ $$;
 grant usage on schema extensions to mcp_connector;
 
 -- ── 1. The list ──
-insert into saved_routes (user_id, route_id) values ('3d180000-0000-4000-8000-0000000000a1', pg_temp.route('01'));
-select pg_temp.act_as('app');
-set local role mcp_connector;
-select is(mcp_list_saved_routes() -> 'bookmarks_not_listed', 'false', 'a bookmark of one''s own route is no bookmark left out');
-reset role;
 insert into saved_routes (user_id, route_id) values ('3d180000-0000-4000-8000-0000000000a1', pg_temp.route('09'));
+select pg_temp.act_as('app');
 set local role mcp_connector;
 insert into said select 'list', mcp_list_saved_routes();
 reset role;
@@ -118,25 +108,17 @@ reset role;
 select is((select array_agg(r ->> 'route_id' order by o) from said, jsonb_array_elements(v -> 'routes') with ordinality as x(r, o) where k = 'list'),
   array(select pg_temp.route(n)::text from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '10']) n),
   'every route the runner owns, newest first, and nobody else''s');
-select is((select v - 'routes' from said where k = 'list'), '{"truncated": false, "bookmarks_not_listed": true}',
-  'a bookmark of someone else''s route is mentioned, not listed');
+select is((select v - 'routes' from said where k = 'list'), '{"truncated": false}', 'the reply says nothing else, bookmarks included');
 select is((select array_agg(distinct f order by f) from said, jsonb_array_elements(v -> 'routes') r, jsonb_object_keys(r) f where k = 'list'),
-  array['climb_m', 'distance_m', 'name', 'name_withheld', 'official_distance_m', 'route_id', 'runs_linked', 'some_runs_not_included', 'surface'],
-  'a route comes with these fields and no other');
+  array['distance_m', 'name', 'route_id'], 'a route is its id, name and distance, and no other field');
+select is((select v -> 'routes' -> 0 from said where k = 'list'),
+  jsonb_build_object('route_id', pg_temp.route('01'), 'name', 'River loop', 'distance_m', 5000), 'the distance is in whole metres');
 select unalike((select v::text from said where k = 'list'), '%47%', 'and no part of where it starts');
 
--- ── 2. Runs left out ──
-select is((select v -> 'routes' -> 0 from said where k = 'list') - 'route_id',
-  '{"name": "River loop", "name_withheld": false, "distance_m": 5000, "official_distance_m": null, "climb_m": 82, "surface": "trail", "runs_linked": 2, "some_runs_not_included": true}'::jsonb,
-  'two readable runs are counted; the Strava one is only said to exist, and the unfinished one is not');
-select is((select v -> 'routes' -> 1 from said where k = 'list') - 'route_id',
-  '{"name": "Hill loop", "name_withheld": false, "distance_m": 5000, "official_distance_m": 5000, "climb_m": null, "surface": "trail", "runs_linked": 1, "some_runs_not_included": false}'::jsonb,
-  'a route with no climb and no hidden run says so');
-
--- ── 3. Names ──
-select is((select array_agg(r -> 'name' || (r -> 'name_withheld') order by o) from said, jsonb_array_elements(v -> 'routes') with ordinality as x(r, o)
+-- ── 2. Names ──
+select is((select array_agg(r -> 'name' order by o) from said, jsonb_array_elements(v -> 'routes') with ordinality as x(r, o)
             where k = 'list' and o in (3, 4, 9)),
-  array['[null, true]', '[null, true]', '["Home to 12 Elm Street", false]']::jsonb[],
+  array['null', 'null', '"Home to 12 Elm Street"']::jsonb[],
   'coordinates and heart rate in a name are held back; a street is part of the name the runner shares');
 select is(array(select t from unnest(array[
     '47.3712, 8.5412', '47.37 -8.54', '47,3712', 'N 47.37 E 8.54', 'N47.37E8.54', '47°22''16"N 8°32''28"E', '47 22.272N 8 32.472E', '47º22',
@@ -148,7 +130,7 @@ select is(array(select t from unnest(array[
     'Tempo 20°C', 'Loop 3 + 4', 'St. James Park', 'No. 10 Downing St', 'Route 66 long 12', 'Race 2026-12-23', '3.1 or 6.2']) t
     where private.mcp_text_has_position(t)), array['Half marathon 21.0975'], 'and ordinary names are not, but for a distance to four decimals');
 
--- ── 4. The level ──
+-- ── 3. The level ──
 set local role mcp_connector;
 select is(pg_temp.refusal($$ select pg_temp.rename('01', 'New name') $$),
   'MCPF1 The runner has not allowed this app to make this kind of change.', 'no app may rename a route today');
@@ -165,7 +147,7 @@ select is((select count(*) from rate_limits where bucket = 'mcp_saved_route_writ
 -- What the runner's choice of 'edit' will answer (issue #1684 P3.2).
 create or replace function private.mcp_app_level() returns text language sql stable security definer set search_path = '' as $$ select 'edit'::text $$;
 
--- ── 5. Rename ──
+-- ── 4. Rename ──
 create temporary table route_before on commit drop as select * from routes where id = pg_temp.route('01');
 set local role mcp_connector;
 insert into said select 'renamed', pg_temp.rename('01', E'  Canal loop \n');
@@ -204,7 +186,7 @@ reset role;
 select is((select array_agg(name order by id) from routes where id in (pg_temp.route('05'), pg_temp.route('06'), pg_temp.route('07'), pg_temp.route('08'), pg_temp.route('09'))),
   array['Public loop', 'Followers loop', 'Club loop', 'Shared loop', 'Someone else''s loop'], 'every name others see is as it was');
 
--- ── 6. Link ──
+-- ── 5. Link ──
 -- 06 through the connector and 11, once made public too, as the app writes it.
 update runs set is_public = true where id = pg_temp.run('11');
 create temporary table run_before on commit drop as select * from runs where id in (pg_temp.run('06'), pg_temp.run('11'));
@@ -220,7 +202,8 @@ select is((select v - 'route' from said where k = 'linked'),
   jsonb_build_object('changed', true, 'linked', true, 'run_id', pg_temp.run('06'),
     'undo', jsonb_build_object('run_id', pg_temp.run('06'), 'route_id', pg_temp.route('02'), 'linked', false)),
   'a link answers what takes it off');
-select is((select v -> 'route' -> 'runs_linked' from said where k = 'linked'), '3', 'and the route''s new count');
+select is((select array_agg(f order by f) from said, jsonb_object_keys(v -> 'route') f where k = 'linked'),
+  array['distance_m', 'name', 'route_id'], 'and the route as the list shows it, with no run count');
 select is(
   (select array_agg(c order by c) from runs r, run_before b, jsonb_each(to_jsonb(r)) n(c, x)
     where r.id = pg_temp.run('06') and b.id = r.id and x is distinct from to_jsonb(b) -> c and c <> 'updated_at'),
@@ -256,12 +239,12 @@ select matches(pg_temp.refusal($$ select pg_temp.link('10', '02', false) $$), '^
 reset role;
 select is((select count(*) from segment_efforts where run_id = pg_temp.run('10')), 1::bigint, 'and its time');
 
--- ── 7. What the refusals said ──
+-- ── 6. What the refusals said ──
 select ok((select count(*) from refused) > 25, 'the refusals above were kept');
 select is((select count(*) from refused where message ~ '47|8\.54|loop|Elm|HR'), 0::bigint, 'and none carries a route''s name or where it is');
-select is((select count(*) from said where v::text ~ '47\.|8\.54|waypoint|geom|start_point|slug|description|tags'), 0::bigint, 'nor does any reply');
+select is((select count(*) from said where v::text ~ '47\.|8\.54|waypoint|geom|start_point|slug|description|tags|climb|elevation|surface|official|runs_linked|bookmark'), 0::bigint, 'nor does any reply');
 
--- ── 8. Cap, switch, page, connection, grants ──
+-- ── 7. Cap, switch, page, connection, grants ──
 update rate_limits set count = 30
  where user_id = '3d180000-0000-4000-8000-0000000000a1' and bucket = 'mcp_saved_route_write_day';
 set local role mcp_connector;
