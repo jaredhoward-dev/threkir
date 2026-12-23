@@ -120,6 +120,10 @@ class TrackTooLargeException implements Exception {
 /// [notAuthorized] never says which.
 enum DistanceRecomputeRefusal { notAuthorized, noTrack }
 
+/// What [ApiClient.attachImportedHrSeries] found. [noRun] is not final: the
+/// row may belong to an account that is no longer signed in.
+enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
+
 /// A typed refusal from [ApiClient.requestDistanceRecompute], so a caller can
 /// tell "not yours" and "no track" apart from a transport failure.
 class DistanceRecomputeRefused implements Exception {
@@ -2551,28 +2555,49 @@ class ApiClient {
   /// file, gzipped as [fetchHrSeries] reads it. A run that has a series, or
   /// that is not the caller's, is left alone, so a repeat writes nothing.
   /// Nothing is sent without health-data consent, and an answer that cannot
-  /// be read throws (decisions § 2514).
-  Future<void> attachImportedHrSeries({
+  /// be read throws, as a change of account part-way does (decisions § 2514,
+  /// § 3174).
+  Future<HrSeriesAttach> attachImportedHrSeries({
     required String runId,
     required Uint8List gzippedBytes,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
-    if (!await fetchHealthDataConsented()) return;
+    void sameUser() {
+      if (_client.auth.currentUser?.id != userId) {
+        throw StateError('the account changed');
+      }
+    }
+
+    if (!await fetchHealthDataConsented()) return HrSeriesAttach.noConsent;
+    sameUser();
     final row = await _client
         .from(RunRow.table)
         .select(RunRow.colHrSeriesUrl)
         .eq(RunRow.colId, runId)
         .eq(RunRow.colUserId, userId)
         .maybeSingle();
-    if (row == null || row[RunRow.colHrSeriesUrl] != null) return;
+    sameUser();
+    if (row == null) return HrSeriesAttach.noRun;
+    if (row[RunRow.colHrSeriesUrl] != null) return HrSeriesAttach.alreadyThere;
     await uploadHrSeriesBytes(
         userId: userId, runId: runId, gzippedBytes: gzippedBytes);
-    await _client
+    sameUser();
+    final path = '$userId/$runId.hr.json.gz';
+    final linked = await _client
         .from(RunRow.table)
-        .update({RunRow.colHrSeriesUrl: '$userId/$runId.hr.json.gz'})
+        .update({RunRow.colHrSeriesUrl: path})
         .eq(RunRow.colId, runId)
-        .eq(RunRow.colUserId, userId);
+        .eq(RunRow.colUserId, userId)
+        .select(RunRow.colHrSeriesUrl);
+    sameUser();
+    if (linked.isNotEmpty && linked.first[RunRow.colHrSeriesUrl] == path) {
+      return HrSeriesAttach.stored;
+    }
+    // The run was deleted, or consent withdrawn (`runs_health_hr_gate` clears
+    // the column), while the object went up: nothing names it now.
+    await _client.storage.from(StorageBuckets.runs).remove([path]);
+    return linked.isEmpty ? HrSeriesAttach.noRun : HrSeriesAttach.noConsent;
   }
 
   /// Raw-row read of the `runs` table. Returns the underlying row
@@ -10628,6 +10653,11 @@ class ApiClient {
       // own, and an offline-first store must not stop on a dead network.
       if (memo != null && memo.userId == uid) return memo.consented;
       rethrow;
+    }
+    // A sign-out or a switch during the read makes this nobody's answer, or
+    // the next account's.
+    if (_client.auth.currentUser?.id != uid) {
+      throw StateError('the account changed');
     }
     _healthConsentMemo = (userId: uid, consented: consented, at: DateTime.now());
     return consented;

@@ -19,6 +19,10 @@ import 'run_upload_signal.dart';
 /// rewritten every few seconds during a recording, so a crash mid-run can
 /// be recovered on next launch.
 class LocalRunStore extends ChangeNotifier {
+  /// The app's one live store, registered by main.dart, for a screen reached
+  /// from somewhere that does not pass it (a health-consent withdrawal).
+  static LocalRunStore? app;
+
   /// Fires when runs are marked synced or written from the server, so plan
   /// completion can be re-read without listening to every store change.
   final RunUploadSignal landed = RunUploadSignal();
@@ -1634,16 +1638,25 @@ class LocalRunStore extends ChangeNotifier {
             name.substring(0, name.length - _importedHeartRateSuffix.length));
   }
 
-  /// A series that cannot be kept never costs its run.
-  Future<void> _writeImportedHeartRate(String runId, Uint8List series) async {
+  /// Clear what a write cut short left behind.
+  void _sweepImportedHeartRate() {
+    if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) return;
+    sweepStoreScratchFiles(_importedHeartRateDir,
+        onError: (m) => debugPrint('local_run_store: $m'));
+  }
+
+  /// A series that cannot be kept never costs its run: false, not a throw.
+  Future<bool> _writeImportedHeartRate(String runId, Uint8List series) async {
     try {
       await _importedHeartRateDir.create(recursive: true);
       final file = _importedHeartRateFile(runId);
       final tmp = File('${file.path}.tmp');
       await tmp.writeAsBytes(series, flush: true);
       await tmp.rename(file.path);
+      return true;
     } catch (e) {
       debugPrint('Failed to keep the heart rate of import $runId: $e');
+      return false;
     }
   }
 
@@ -1651,7 +1664,9 @@ class LocalRunStore extends ChangeNotifier {
     for (final id in runIds) {
       try {
         final file = _importedHeartRateFile(id);
-        if (file.existsSync()) file.deleteSync();
+        for (final f in [file, File('${file.path}.tmp')]) {
+          if (f.existsSync()) f.deleteSync();
+        }
       } catch (e) {
         debugPrint('Failed to drop the heart rate of import $id: $e');
       }
@@ -1671,6 +1686,7 @@ class LocalRunStore extends ChangeNotifier {
   /// This account's runs that are on the server and whose heart-rate series
   /// is not. Drops the series of a run that is no longer on the phone.
   Future<List<String>> importedHeartRateToSend() => _serialised(() async {
+        _sweepImportedHeartRate();
         final ids = _importedHeartRateIds().toSet();
         if (ids.isEmpty) return const <String>[];
         // Asked of the disk: another isolate's store may have saved the run.
@@ -1698,6 +1714,31 @@ class LocalRunStore extends ChangeNotifier {
 
   Future<void> dropImportedHeartRate(String runId) =>
       _serialised(() async => _deleteImportedHeartRate([runId]));
+
+  /// Keep the heart-rate series of a run a backup is bringing back, to go up
+  /// after the run does. False when it could not be written.
+  Future<bool> keepImportedHeartRate(String runId, Uint8List series) =>
+      _serialised(() => _writeImportedHeartRate(runId, series));
+
+  /// This account's runs whose heart-rate series is waiting on this phone,
+  /// whether or not the run itself has gone up.
+  Set<String> get waitingHeartRateIds {
+    final ids = _importedHeartRateIds().toSet();
+    return {
+      for (final s in _summaries)
+        if (ids.contains(s.id) && _summaryVisible(s)) s.id,
+    };
+  }
+
+  /// Delete this account's waiting heart-rate series: health-data consent was
+  /// withdrawn. Another account's are left alone.
+  Future<void> dropWaitingHeartRate() => _serialised(() async {
+        try {
+          _deleteImportedHeartRate(waitingHeartRateIds);
+        } catch (e) {
+          debugPrint('Failed to drop waiting heart rate: $e');
+        }
+      });
 
   /// How many imported runs this account still has to upload.
   int get queuedImportCount => _importQueue.isEmpty
@@ -2494,6 +2535,7 @@ class LocalRunStore extends ChangeNotifier {
 
     sweepStoreScratchFiles(_dir,
         onError: (m) => debugPrint('local_run_store: $m'));
+    _sweepImportedHeartRate();
 
     // listSync is intentional: the async stream form (`_dir.list()`)
     // deadlocks inside `testWidgets` because the I/O isolate's reply

@@ -8,9 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
+import '../lib/local_run_store.dart';
 import '../lib/session_pacing.dart';
 import '../lib/session_resume.dart';
 import '../lib/session_resume_store.dart';
@@ -515,6 +517,66 @@ void main() {
       expect((gym.workouts.single.row['metadata'] as Map)['session_plan_id'],
           'p1');
       await tester.runAsync(gym.debugWritesSettled);
+    });
+
+    testWidgets('withdrawal deletes the heart rate waiting to upload',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final api = _ConsentedApi();
+      final dir = Directory.systemTemp.createTempSync('body_metrics_hr');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final runs = LocalRunStore();
+      await tester.runAsync(() async {
+        await runs.init(overrideDirectory: dir);
+        await runs.saveImportedRuns([
+          Run(
+            id: 'belt-1',
+            startedAt: DateTime.utc(2025, 1, 1),
+            duration: const Duration(minutes: 30),
+            distanceMetres: 5000,
+            source: RunSource.strava,
+            externalId: 'strava:1',
+          ),
+        ], heartRate: {
+          'belt-1': Uint8List.fromList([1, 2, 3]),
+        });
+      });
+      expect(runs.hasImportedHeartRate, isTrue);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsBodyMetricsScreen(
+            api: api,
+            settingsSync: null,
+            preferences: prefs,
+            runStore: runs,
+            resumeStore: _MemoryResumeStore(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.enterText(find.widgetWithText(TextField, 'Height'), '');
+      await tester.enterText(find.widgetWithText(TextField, 'Weight'), '');
+      await tester.pump();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pump();
+      await tester.runAsync(
+          () => tester.tap(find.widgetWithText(FilledButton, 'Save')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() =>
+          tester.tap(find.widgetWithText(TextButton, 'Withdraw & erase')));
+      await pumpUntil(
+        tester,
+        () => !runs.hasImportedHeartRate,
+        describe: 'the waiting heart rate to be deleted',
+      );
+      expect(api.withdrawCalled, isTrue);
+      expect(runs.summaries.single.id, 'belt-1', reason: 'the run stays');
+      await tester.runAsync(runs.debugWritesSettled);
     });
 
     testWidgets(

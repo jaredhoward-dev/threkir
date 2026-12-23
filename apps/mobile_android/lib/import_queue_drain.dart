@@ -78,28 +78,38 @@ Future<ImportDrain> _drain(
 /// upload drops a run's own heart rate; an answer that cannot be read leaves
 /// it on the phone for a later drain (decisions § 2514, § 3174). One that
 /// fails is kept too, and never holds up a run.
+///
+/// The list, the answer and the drop belong to the account signed in at the
+/// start. Once that changes nothing more is sent or dropped: the next
+/// account's "no", or its missing row, says nothing about these files.
 Future<void> _sendHeartRate(ApiClient api, LocalRunStore store,
     Set<String> tried, bool Function()? stop) async {
+  final user = api.userId;
+  if (user == null) return;
+  bool over() => api.userId != user || (stop?.call() ?? false);
   try {
-    final ready = [
-      for (final id in await store.importedHeartRateToSend())
-        if (tried.add(id)) id,
-    ];
-    if (ready.isEmpty) return;
-    for (final id in ready) {
-      if (api.userId == null || (stop?.call() ?? false)) return;
+    final waiting = await store.importedHeartRateToSend();
+    for (final id in waiting) {
+      if (over()) return;
+      if (!tried.add(id)) continue;
       final consented = await healthDataConsented(api);
-      if (consented == null) return;
+      if (consented == null || over()) return;
       if (consented) {
         try {
           final bytes = await store.readImportedHeartRate(id);
+          if (over()) return;
           if (bytes == null) continue;
-          await api.attachImportedHrSeries(runId: id, gzippedBytes: bytes);
+          final outcome =
+              await api.attachImportedHrSeries(runId: id, gzippedBytes: bytes);
+          // Kept: a run deleted elsewhere takes its file with it once this
+          // phone hears of the delete, and any other reason may pass.
+          if (outcome == HrSeriesAttach.noRun) continue;
         } catch (e) {
           debugPrint('import queue: heart rate of $id not sent: $e');
           continue;
         }
       }
+      if (api.userId != user) return;
       await store.dropImportedHeartRate(id);
     }
   } catch (e) {
