@@ -53,6 +53,8 @@ import {
 import {
 	fetchGraphCycle,
 	GraphCycleError,
+	type LargestQuietLoop,
+	type QuietNetworkDetail,
 	type SidecarStrictReason,
 	type StrictLoopDetail,
 } from './graph_cycle';
@@ -194,7 +196,12 @@ export type GenerateResult =
 				/// strictly, and on nothing else: the loop here may run along a busy
 				/// road. `unavailable` means the strict search never answered.
 				strictFallbackReason?: StrictFallbackReason;
-			} & StrictLoopDetail;
+				/// Only beside `strictFallbackReason`: a shorter loop that keeps
+				/// every strict rule, for the client to offer. It is never the
+				/// loop in `coordinates`.
+				largestQuietLoop?: LargestQuietLoop;
+			} & StrictLoopDetail &
+				QuietNetworkDetail;
 	  }
 	| { status: 400 | 401 | 422 | 429 | 500 | 501 | 502; body: { error: string } }
 	| { status: 403; body: { error: 'pro_required'; upgrade: true } }
@@ -353,6 +360,13 @@ export async function handleGenerate(
 	// where silence reads as "not applied", strict was a promise about busy roads.
 	const strictAsked = req.preference === 'quiet_strict';
 	let strictReason: StrictFallbackReason = 'unavailable';
+	let quietNetwork: QuietNetworkDetail = {};
+	let largestQuietLoop: LargestQuietLoop | null = null;
+	const explainUnservedStrict = (body: GenerateBody) => {
+		body.strictFallbackReason = strictReason;
+		Object.assign(body, quietNetwork);
+		if (largestQuietLoop) body.largestQuietLoop = largestQuietLoop;
+	};
 
 	// Whether the graph-cycle call FAILED, as opposed to answering "loop-poor".
 	// With no round_trip fallback configured the two ended at the same 502, so a
@@ -398,6 +412,7 @@ export async function handleGenerate(
 			});
 			largestCleanM = result.largestCleanM;
 			strictReason = result.strictFallbackReason ?? 'unavailable';
+			({ quietNetwork, largestQuietLoop } = result);
 			if (result.loop) {
 				const body: GenerateBody = {
 					coordinates: result.loop.coordinates,
@@ -410,9 +425,9 @@ export async function handleGenerate(
 				// trusted to describe the loop actually served.
 				if (req.preference && result.preferenceApplied === req.preference) {
 					body.preferenceApplied = req.preference;
-					if (strictAsked) Object.assign(body, result.strictLoop);
+					if (strictAsked) Object.assign(body, result.strictLoop, quietNetwork);
 				} else if (strictAsked) {
-					body.strictFallbackReason = strictReason;
+					explainUnservedStrict(body);
 				}
 				return { status: 200, body };
 			}
@@ -506,6 +521,6 @@ export async function handleGenerate(
 		body.largestLoopM = largestCleanM;
 	}
 	if (roundTripPreference) body.preferenceApplied = roundTripPreference;
-	if (strictAsked) body.strictFallbackReason = strictReason;
+	if (strictAsked) explainUnservedStrict(body);
 	return { status: 200, body };
 }
