@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { page } from '$app/state';
@@ -152,7 +153,7 @@
 		const { sets: history, error } = await fetchExerciseSetHistoryBatch(
 			[...byKey.values()].map((e) => e.exercise_name),
 		);
-		if (error) throw error;
+		if (error) throw dbError(error);
 		for (const [key, ex] of byKey) {
 			const last = lastSessionSets(history, ex.exercise_name);
 			if (!last) continue;

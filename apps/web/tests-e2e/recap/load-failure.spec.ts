@@ -35,7 +35,7 @@ test.describe('/recap — a failed run read is not a smaller year', () => {
 		});
 	}
 
-	test('a photo count that could not be read is not a 0, is not published, and can be retried', async ({ page }) => {
+	test('a photo count that could not be read is not a 0, is not published, and can be retried', async ({ page, mockRoute }) => {
 		const runId = await insertRun({ user_id: USER_A.id, duration_s: 1800, distance_m: 5000 });
 		try {
 			let failing = true;
@@ -43,10 +43,8 @@ test.describe('/recap — a failed run read is not a smaller year', () => {
 				if (!failing) return route.fallback();
 				await route.fulfill({ status: 500, body: '' });
 			});
-			let published = 0;
-			await page.route('**/rest/v1/public_recaps?*', async (route) => {
-				if (route.request().method() === 'POST') published += 1;
-				await route.fallback();
+			await mockRoute(page, '**/rest/v1/public_recaps*', (route) => route.abort(), {
+				neverFires: 'a recap with an unread count is not published',
 			});
 
 			await page.goto(`/recap/${browserYear()}`);
@@ -58,7 +56,6 @@ test.describe('/recap — a failed run read is not a smaller year', () => {
 
 			await page.getByRole('button', { name: 'Publish & copy link' }).click();
 			await expect(page.getByText("Couldn't publish the recap. Try again.")).toBeVisible();
-			expect(published).toBe(0);
 
 			failing = false;
 			await card.getByRole('button', { name: 'Retry' }).click();
