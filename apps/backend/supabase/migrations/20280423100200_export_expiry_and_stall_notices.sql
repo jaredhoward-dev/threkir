@@ -48,6 +48,9 @@ as $$
 declare
   r record;
   v_expired integer := 0;
+  v_announce constant boolean := coalesce(
+    (select f.enabled from private.feature_flags f where f.name = 'data_export_expired_notice'),
+    false);
 begin
   for r in
     select d.id, d.user_id, d.created_at, d.object_path
@@ -63,7 +66,7 @@ begin
     v_expired := v_expired + 1;
 
     continue when r.object_path is null
-      or not private.feature_flag_on_for('data_export_expired_notice', r.user_id)
+      or not v_announce
       or exists (
       select 1 from public.data_export_jobs n
        where n.user_id = r.user_id
@@ -85,8 +88,8 @@ grant execute on function public.expire_stale_export_jobs() to service_role;
 
 comment on function public.expire_stale_export_jobs() is
   'Marks a ready export expired 7 days after it was built and drops its path, '
-  'and, while the data_export_expired_notice switch is on for its owner, tells '
-  'them with one data_export_expired notification unless they have asked for a '
+  'and, while the data_export_expired_notice switch is on, tells its '
+  'owner with one data_export_expired notification unless they have asked for a '
   'newer export. Called nightly by enqueue_export_blob_reap(). '
   'Returns the number of rows expired.';
 
