@@ -403,8 +403,31 @@ void main() {
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(_restore('food:f'), 200, scrollable: list);
     await _tap(tester, _restore('food:f'));
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('deleted-items-more')), 200,
-        scrollable: list);
+    final l10n = l10nFor(locale);
+    final note = find.text(l10n.recentlyDeletedConflict('Porridge'));
+    await tester.scrollUntilVisible(note, 100, scrollable: list);
+    expect(note, findsOneWidget);
+    expectNoOverflow(tester, 'the conflict note [$locale]');
+
+    await _tap(tester, _delete('food:f'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.recentlyDeletedConfirmBody), findsOneWidget);
+    expectNoOverflow(tester, 'the confirmation [$locale]');
+    final cancel = find.descendant(
+        of: find.byType(AlertDialog), matching: find.text(l10n.commonCancel));
+    final confirm = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(l10n.recentlyDeletedForGood));
+    expect(confirm.hitTestable(), findsOneWidget);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    final more = find.byKey(const ValueKey('deleted-items-more'));
+    await tester.scrollUntilVisible(more, 200, scrollable: list);
+    api.listError = StateError('down');
+    await _tap(tester, more);
+    expect(find.text(l10n.recentlyDeletedLoadMoreFailed), findsOneWidget);
+    await walkScrollable(tester, list, 'the list [$locale]');
   });
 }
