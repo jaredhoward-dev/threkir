@@ -76,7 +76,11 @@ class WatchIngestQueue {
     try {
       if (_lastOwnerFile.existsSync()) {
         final txt = (await _lastOwnerFile.readAsString()).trim();
-        if (txt.isNotEmpty) _lastKnownOwnerCache = txt;
+        if (txt.startsWith(_erasedPrefix)) {
+          _erasedAt = DateTime.tryParse(txt.substring(_erasedPrefix.length));
+        } else if (txt.isNotEmpty) {
+          _lastKnownOwnerCache = txt;
+        }
       }
     } catch (e) {
       debugPrint('WatchIngestQueue.init last-owner read failed: $e');
@@ -107,8 +111,20 @@ class WatchIngestQueue {
   /// is a fresh uuid nothing else names, and a drain awaits `api.saveRun` per
   /// file — putting a watch payload's write behind a stalled upload is the one
   /// thing this must not do.
-  Future<void> setLastKnownOwner(String? userId) async {
+  Future<void> setLastKnownOwner(String? userId) {
     _lastKnownOwnerCache = userId;
+    _erasedAt = null;
+    return _writeLastOwner(userId);
+  }
+
+  static const String _erasedPrefix = 'erased:';
+
+  /// When the last-known owner's account was deleted, until someone signs in.
+  /// A run the watch delivers afterwards and that began before this was the
+  /// deleted account's, and must not be adopted by the next one.
+  DateTime? _erasedAt;
+
+  Future<void> _writeLastOwner(String? userId) async {
     await cm.serialiseStoreWrite(_queueDir.path, () async {
       try {
         if (userId == null || userId.isEmpty) {
@@ -137,8 +153,13 @@ class WatchIngestQueue {
   ///
   /// Returns whether the payload is now on disk. The Apple Watch bridge
   /// lets go of its copy on `true`, so `true` must never be said of a
-  /// write that did not land.
+  /// write that did not land. The one exception is a deleted account's run,
+  /// which is dropped so the watch forgets it too (decisions § 3177).
   Future<bool> enqueue(Map<String, dynamic> payload, {String? owner}) async {
+    if (owner == null && _wasErasedOwners(payload)) {
+      debugPrint('WatchIngestQueue.enqueue: dropped a deleted account\'s run');
+      return true;
+    }
     final filename = '${_uuid.v4()}.json';
     final file = File('${_queueDir.path}/$filename');
     final stamp = owner ?? _lastKnownOwnerCache;
@@ -156,6 +177,19 @@ class WatchIngestQueue {
     } catch (e) {
       debugPrint('WatchIngestQueue.enqueue failed: $e');
       return false;
+    }
+  }
+
+  /// A payload with no readable start could never be uploaded, so it goes too.
+  bool _wasErasedOwners(Map<String, dynamic> payload) {
+    final erasedAt = _erasedAt;
+    if (erasedAt == null) return false;
+    try {
+      return !cm
+          .parseIsoStrictRequired(payload['started_at'], 'started_at')
+          .isAfter(erasedAt);
+    } catch (_) {
+      return true;
     }
   }
 
@@ -277,8 +311,8 @@ class WatchIngestQueue {
   }
 
   /// Remove every payload, waiting or rejected, stamped for [userId], whose
-  /// account the server has confirmed deleted, and stop stamping new ones with
-  /// it. An entry with another stamp, none, or nothing readable stays. False
+  /// account the server has confirmed deleted, and from here drop the runs of
+  /// it that the watch has still to deliver. An entry with another stamp, none, or nothing readable stays. False
   /// when one could not be removed.
   Future<bool> eraseOwner(String userId) async {
     var complete = true;
@@ -303,7 +337,11 @@ class WatchIngestQueue {
         complete = false;
       }
     }
-    if (_lastKnownOwnerCache == userId) await setLastKnownOwner(null);
+    if (_lastKnownOwnerCache == userId) {
+      _lastKnownOwnerCache = null;
+      final erasedAt = _erasedAt = DateTime.now().toUtc();
+      await _writeLastOwner('$_erasedPrefix${erasedAt.toIso8601String()}');
+    }
     return complete;
   }
 

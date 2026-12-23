@@ -245,7 +245,19 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   bool _runVisible(Run r) => _ownerTagVisible(
-      r.metadata?[MetadataKeys.createdByUserId] as String?);
+      r.metadata?[MetadataKeys.createdByUserId] as String? ??
+          _indexOwners[r.id]);
+
+  /// Owner tags the index holds, by run id. A pulled run's file carries none,
+  /// so its tag is in the index only (decisions § 3177).
+  final Map<String, String> _indexOwners = {};
+
+  void _noteIndexOwners() {
+    _indexOwners.clear();
+    for (final s in _summaries) {
+      if (!_untagged(s)) _indexOwners[s.id] = s.createdByUserId!;
+    }
+  }
 
   bool _summaryVisible(RunSummary s) => _ownerTagVisible(s.createdByUserId);
 
@@ -621,8 +633,30 @@ class LocalRunStore extends ChangeNotifier {
   /// Save a run that came from the backend. Marks it as already synced.
   ///
   /// The merge is [_mergeRemote]'s; no device clock decides it.
+  /// Tagged with whoever is signed in as it is called, not once the queue of
+  /// writes gets to it.
   Future<void> saveFromRemote(Run run) =>
-      _serialised(() => _saveFromRemote(run));
+      _serialisedPull([run], () => _saveFromRemote(run));
+
+  Future<void> _serialisedPull(
+    Iterable<Run> runs,
+    Future<void> Function() write,
+  ) {
+    final owner = currentUserIdProvider?.call();
+    return _serialised(() {
+      _tagInIndex(owner, runs.map((r) => r.id));
+      return write();
+    });
+  }
+
+  /// Have the summaries of [ids] written with [owner]'s tag, unless they
+  /// already carry one.
+  void _tagInIndex(String? owner, Iterable<String> ids) {
+    if (owner == null || owner.isEmpty) return;
+    for (final id in ids) {
+      _indexOwners.putIfAbsent(id, () => owner);
+    }
+  }
 
   Future<void> _saveFromRemote(Run run) async {
     final rebasedBefore = _pendingEdits[run.id];
@@ -752,7 +786,7 @@ class LocalRunStore extends ChangeNotifier {
   /// afterwards — making it resident would load every track in the history
   /// into memory. And only one batch of hydrated runs is held at a time.
   Future<void> saveManyFromRemote(Iterable<Run> runs) =>
-      _serialised(() => _saveManyFromRemote(runs));
+      _serialisedPull(runs, () => _saveManyFromRemote(runs));
 
   /// Runs hydrated and written per batch by [saveManyFromRemote].
   static const int kRemoteWriteBatch = 50;
@@ -1241,8 +1275,9 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   /// Put [userId]'s owner tag on the untagged runs among [ids], which the
-  /// server has just said the account owns. A pulled run carries no tag, and
-  /// once the account is deleted nothing is left to say whose it was.
+  /// server has just said the account owns: runs pulled by a build that did not
+  /// tag them, or whose index was rebuilt from files that carry no tag. Once
+  /// the account is deleted nothing is left to say whose they were.
   ///
   /// In the index only: the run files are not rewritten.
   Future<void> claimOwned(String userId, Set<String> ids) =>
@@ -1252,6 +1287,7 @@ class LocalRunStore extends ChangeNotifier {
           final s = _summaries[i];
           if (!ids.contains(s.id) || !_untagged(s)) continue;
           _summaries[i] = s.withOwner(userId);
+          _indexOwners[s.id] = userId;
           changed = true;
         }
         if (changed) await _persistIndex();
@@ -2322,7 +2358,10 @@ class LocalRunStore extends ChangeNotifier {
   /// same reader by pushing an old run to the front.
   void _upsertSummary(Run run, {required bool synced}) {
     _summaries.removeWhere((s) => s.id == run.id);
-    final summary = RunSummary.fromRun(run, synced: synced);
+    var summary = RunSummary.fromRun(run, synced: synced);
+    final owner = _indexOwners[run.id];
+    if (_untagged(summary) && owner != null) summary = summary.withOwner(owner);
+    if (!_untagged(summary)) _indexOwners[run.id] = summary.createdByUserId!;
     var lo = 0;
     var hi = _summaries.length;
     while (lo < hi) {
@@ -2759,6 +2798,7 @@ class LocalRunStore extends ChangeNotifier {
       _summaries = [
         for (final s in index) s.withSynced(_syncedIds.contains(s.id)),
       ];
+      _noteIndexOwners();
       _sortSummaries();
       // Residency invariant: newest [kResidentWindow] by date ∪ ALL unsynced
       // (unsynced runs carry their track + must always be drainable by sync).
@@ -2839,6 +2879,7 @@ class LocalRunStore extends ChangeNotifier {
 
     _runs = resident;
     _summaries = summaries;
+    _noteIndexOwners();
     _sortSummaries();
     // Repair the sidecar from whatever record we recovered — AFTER `_summaries`
     // exists. `_persistSyncedIds` prunes the set against `_summaries`, so

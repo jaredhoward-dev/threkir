@@ -423,7 +423,7 @@ class StravaImportService extends ChangeNotifier {
         debugPrint('Strava import: shoes not read: $e');
       }
     }
-    while (_extras.isNotEmpty) {
+    while (_extras.isNotEmpty && !_abandoned) {
       final chunk = _extras.take(_attachBatch).toList();
       final landed = [
         for (final x in chunk)
@@ -456,6 +456,7 @@ class StravaImportService extends ChangeNotifier {
       }
       for (final x in landed) {
         for (var i = 0; i < x.photos.length; i++) {
+          if (_abandoned) return;
           if (!await _uploadPhoto(api!, x.runId, bytes[x.photos[i]], i)) {
             missed++;
           }

@@ -43,6 +43,7 @@ class AccountErasure {
     required this.watchQueue,
     required this.stravaImport,
     this.deviceWide = const {},
+    this.settings = const {},
     Future<void> Function(String routeId)? deleteOfflineMap,
   }) : _deleteOfflineMap =
             deleteOfflineMap ?? OfflineTilePackStore.shared.deletePack;
@@ -58,6 +59,11 @@ class AccountErasure {
   /// deleted account is still the one signed in: later, what is there may be
   /// someone else's.
   final Map<String, Future<void> Function(String userId)> deviceWide;
+
+  /// What the account left in the preferences and outside the app, by name.
+  /// No file time says whose it is, so these also run when nobody is signed
+  /// in: a kill after the sign-out would otherwise leave them.
+  final Map<String, Future<void> Function(String userId)> settings;
 
   final Future<void> Function(String routeId) _deleteOfflineMap;
 
@@ -114,14 +120,18 @@ class AccountErasure {
     // Before the sign-out: an import still reading would save its next runs
     // with no owner.
     await step('strava import', () => stravaImport.eraseOwner(userId));
-    if (api?.userId == userId) {
-      for (final MapEntry(key: name, value: body) in deviceWide.entries) {
-        await step(name, () async {
-          await body(userId);
-          return true;
-        });
-      }
+    final signedIn = api?.userId;
+    final theirs = signedIn == userId;
+    for (final MapEntry(key: name, value: body) in {
+      if (theirs || (api != null && signedIn == null)) ...settings,
+      if (theirs) ...deviceWide,
+    }.entries) {
+      await step(name, () async {
+        await body(userId);
+        return true;
+      });
     }
+    await step('map positions', _eraseMapPositions);
     await step(
         'device-wide files',
         () => markers.sweepDeviceWide(markers.confirmedAt(userId)));
@@ -160,6 +170,15 @@ class AccountErasure {
     return api.userId != userId;
   }
 
+  /// Whoever is signed in: losing where a map last stood costs them nothing,
+  /// and it may still be the deleted account's home.
+  Future<bool> _eraseMapPositions() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(kLastBrowseFixKey);
+    await prefs.remove(kExploreViewKey);
+    return true;
+  }
+
   /// What is kept beside a route rather than in its store. Before the routes:
   /// they are what says which.
   Future<bool> _eraseRouteExtras(String userId) async {
@@ -181,13 +200,24 @@ void registerActiveAccountErasure(AccountErasure? erasure) =>
     _active = erasure;
 
 /// What the signed-out listener in `main.dart` empties, done here in order and
-/// waited for, plus the two last map positions and the unfinished gym form,
-/// which sign-out leaves.
+/// waited for, plus the unfinished gym form, which sign-out leaves. The rest
+/// is in [settingsErasureSteps].
 Map<String, Future<void> Function(String userId)> deviceWideErasureSteps({
-  required ApiClient? api,
-  required SettingsSyncService? settingsSync,
   required LocalRunStore runStore,
   required List<OfflineSyncStore> singletonStores,
+}) =>
+    {
+      for (final store in singletonStores)
+        store.debugLabel: (_) => store.clear(),
+      'screen-owned stores': (_) => wipeScreenOwnedOfflineStores(),
+      'gym form': (_) => GymComposeDraftStore.shared.clear(),
+      'run in progress': (_) => wipeInProgressRecording(runStore),
+    };
+
+/// The settings half of what the signed-out listener empties.
+Map<String, Future<void> Function(String userId)> settingsErasureSteps({
+  required ApiClient? api,
+  required SettingsSyncService? settingsSync,
 }) =>
     {
       'settings': (userId) async =>
@@ -196,16 +226,6 @@ Map<String, Future<void> Function(String userId)> deviceWideErasureSteps({
       'active plan': (_) => clearActivePlanCache(),
       'home-screen widget': (_) => TodayWidgetBridge().clear(),
       'watch park courses': (_) => WatchParkCourses().clear(),
-      for (final store in singletonStores)
-        store.debugLabel: (_) => store.clear(),
-      'screen-owned stores': (_) => wipeScreenOwnedOfflineStores(),
-      'gym form': (_) => GymComposeDraftStore.shared.clear(),
-      'run in progress': (_) => wipeInProgressRecording(runStore),
-      'map positions': (_) async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove(kLastBrowseFixKey);
-        await prefs.remove(kExploreViewKey);
-      },
     };
 
 /// Remove [userId] from the preferences: every key that names the account, and

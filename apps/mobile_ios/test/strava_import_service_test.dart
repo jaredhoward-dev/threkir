@@ -53,6 +53,7 @@ class _FakeServer extends ApiClient {
   final Map<String, List<String>> worn = {};
   final List<({String? runId, Uint8List bytes, int position})> photos = [];
   bool photosFail = false;
+  FutureOr<void> Function()? onPhoto;
 
   @override
   String? get userId => user;
@@ -77,6 +78,7 @@ class _FakeServer extends ApiClient {
     String? eventId,
     DateTime? eventInstanceStart,
   }) async {
+    await onPhoto?.call();
     if (photosFail) throw const SocketException('offline');
     photos.add((runId: runId, bytes: bytes, position: positionIdx));
     return RunPhotoRow(
@@ -853,6 +855,34 @@ void main() {
     expect(service.progress.phase, StravaImportPhase.done);
     expect(service.progress.added, 2);
     expect(service.progress.photos, 3);
+  });
+
+  test('deleting the account stops the photos', () async {
+    const media = 'media/a.jpg|media/b.jpg|media/c.jpg';
+    final csv = utf8.encode('Activity ID,Activity Date,Activity Name,'
+        'Activity Type,Moving Time,Distance,Activity Gear,Filename,Media\n'
+        '1,2020-01-01T07:00:00Z,Run 1,Run,1800,5,,,$media\n');
+    final photo = jpegWithExif();
+    final zip = Archive()
+      ..addFile(ArchiveFile('activities.csv', csv.length, csv));
+    for (final name in media.split('|')) {
+      zip.addFile(ArchiveFile(name, photo.length, photo));
+    }
+    final path = '${dir.path}/strava.zip';
+    File(path).writeAsBytesSync(ZipEncoder().encode(zip));
+
+    final server = _FakeServer();
+    final service = serviceOf(store);
+    store.currentUserIdProvider = () => server.user;
+    Future<bool>? erased;
+    server.onPhoto = () async {
+      erased ??= service.eraseOwner('user-1');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    };
+    service.start(path, api: server);
+    await service.debugRunning;
+    expect(await erased, isTrue);
+    expect(server.photos, hasLength(1));
   });
 
   test('a second start is ignored while one is running', () async {

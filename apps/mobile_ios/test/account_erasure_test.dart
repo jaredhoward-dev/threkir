@@ -129,6 +129,7 @@ void main() {
 
   AccountErasure erasure({
     Map<String, Future<void> Function(String)> deviceWide = const {},
+    Map<String, Future<void> Function(String)> settings = const {},
   }) =>
       AccountErasure(
         markers: markers,
@@ -138,6 +139,7 @@ void main() {
         watchQueue: watch,
         stravaImport: StravaImportService.of(runs),
         deviceWide: deviceWide,
+        settings: settings,
         deleteOfflineMap: (id) async => offlineMapsDeleted.add(id),
       );
 
@@ -446,5 +448,101 @@ void main() {
             .listSync(recursive: true)
             .whereType<File>(),
         isEmpty);
+  });
+
+  test('pulled runs are known for the account\'s without asking the server',
+      () async {
+    await runs.saveFromRemote(_run('pulled'));
+    api.user = _other;
+    await runs.saveManyFromRemote([_run('theirs')]);
+    api.user = null;
+    expect(runs.runs, isEmpty);
+    expect(runs.summaries, isEmpty);
+    expect(await runs.runById('pulled'), isNull);
+
+    api.user = _gone;
+    await open();
+    expect([for (final r in runs.runs) r.id], ['pulled']);
+    api.ownedFails = true;
+    final e = erasure();
+    await e.prepare(_gone);
+    expect(await e.eraseConfirmed(_gone), isTrue);
+    expect(runsLeft(), {'theirs'});
+  });
+
+  test('a run its watch delivers after the deletion is not the next account\'s',
+      () async {
+    Map<String, dynamic> recorded(String id, DateTime at) => {
+          'id': id,
+          'started_at': at.toUtc().toIso8601String(),
+          'duration_s': 1500,
+          'distance_m': 5000.0,
+          'source': 'watch',
+          'track': const <dynamic>[],
+        };
+    Iterable<Map> waiting() => [
+          for (final f in Directory(
+                  '${root.path}/documents/watch_ingest_queue')
+              .listSync()
+              .whereType<File>())
+            if (f.path.endsWith('.json')) jsonDecode(f.readAsStringSync()) as Map,
+        ];
+    final before = DateTime.now().subtract(const Duration(hours: 2));
+    final after = DateTime.now().add(const Duration(hours: 2));
+
+    await watch.setLastKnownOwner(_gone);
+    expect(await erasure().eraseConfirmed(_gone), isTrue);
+    await open();
+
+    expect(await watch.enqueue(recorded('late', before)), isTrue,
+        reason: 'the watch lets go of its copy');
+    expect(await watch.enqueue({'id': 'no-start'}), isTrue);
+    expect(waiting(), isEmpty);
+
+    await watch.enqueue(recorded('since', after));
+    expect(waiting().single.containsKey('intended_owner_user_id'), isFalse);
+
+    await watch.setLastKnownOwner(_other);
+    await watch.enqueue(recorded('of-other', before));
+    expect(waiting(), hasLength(2));
+    for (final f in Directory('${root.path}/documents').listSync(recursive: true)) {
+      if (f is File) expect(f.readAsStringSync(), isNot(contains(_gone)));
+    }
+  });
+
+  test('killed after the sign-out, the settings still go', () async {
+    SharedPreferences.setMockInitialValues({
+      'last_browse_fix': 'x',
+      'locale': 'de',
+    });
+    markers.write(_gone);
+    api.user = null;
+    final ran = <String>[];
+    AccountErasure e() => erasure(
+          settings: {'settings': (_) async => ran.add('settings')},
+          deviceWide: {'gym': (_) async => ran.add('gym')},
+        );
+    await e().resume();
+    expect(ran, ['settings'],
+        reason: 'gym rows may be from after the deletion; their files\' times say');
+    expect(markers.any, isFalse);
+
+    markers.write(_gone);
+    api.user = _other;
+    ran.clear();
+    await e().resume();
+    expect(ran, isEmpty);
+  });
+
+  test('the share plugin\'s copies go, one shared since stays', () async {
+    final dir = Directory('${root.path}/temp/share_plus')
+      ..createSync(recursive: true);
+    final old = File('${dir.path}/backup.zip')..createSync();
+    final since = File('${dir.path}/new.zip')
+      ..createSync()
+      ..setLastModifiedSync(DateTime.now().add(const Duration(hours: 1)));
+    expect(await erasure().eraseConfirmed(_gone), isTrue);
+    expect(old.existsSync(), isFalse);
+    expect(since.existsSync(), isTrue);
   });
 }

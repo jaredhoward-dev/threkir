@@ -423,9 +423,8 @@ void main() async {
       routeStore: routeStore,
       watchQueue: watchQueue,
       stravaImport: StravaImportService.of(store),
+      settings: settingsErasureSteps(api: api, settingsSync: settingsSync),
       deviceWide: deviceWideErasureSteps(
-        api: api,
-        settingsSync: settingsSync,
         runStore: store,
         singletonStores: [gearStore, gymStore, foodStore],
       ),

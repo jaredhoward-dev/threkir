@@ -113,6 +113,8 @@ class AccountErasureMarkers {
       for (final name in folders) Directory('${documents.path}/$name'),
       // Its own files only: the folders under it are caches.
       ?temp,
+      // Where the share plugin keeps its copy until the next share.
+      if (temp case final temp?) Directory('${temp.path}/share_plus'),
     ]) {
       try {
         if (dir.existsSync()) files.addAll(dir.listSync().whereType<File>());
