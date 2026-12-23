@@ -2506,6 +2506,7 @@
   "recentlyDeletedKindWorkout": "Gym-Workout",
   "recentlyDeletedKindRoutine": "Gym-Routine",
   "recentlyDeletedKindSessionPlan": "Session-Plan",
+  "recentlyDeletedKindRun": "Lauf",
   "recentlyDeletedOn": "Gelöscht am {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Weniger als ein Tag übrig} one{Noch {days} Tag} other{Noch {days} Tage}}",
   "recentlyDeletedRestore": "Wiederherstellen",

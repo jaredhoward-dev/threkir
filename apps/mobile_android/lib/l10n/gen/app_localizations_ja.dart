@@ -8880,6 +8880,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recentlyDeletedKindSessionPlan => 'セッションプラン';
 
   @override
+  String get recentlyDeletedKindRun => 'ラン';
+
+  @override
   String recentlyDeletedOn(String date) {
     return '$date に削除';
   }

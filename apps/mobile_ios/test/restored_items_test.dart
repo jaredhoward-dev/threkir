@@ -9,6 +9,7 @@ import '../lib/deleted_items.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
+import '../lib/local_run_store.dart';
 import '../lib/offline_sync_store.dart';
 import '../lib/restored_items.dart';
 
@@ -396,5 +397,24 @@ void main() {
     await restored.prepare(item);
     expect(await restored.show(item), isTrue);
     expect(restoredSessionPlans.value, before + 1);
+  });
+
+  test('a run whose delete still waits here is not deleted after its restore',
+      () async {
+    final runs = LocalRunStore();
+    await runs.init(overrideDirectory: sub('runs'));
+    await runs.markPendingRemoteDelete('a', ownerUserId: 'u1');
+    final withRuns = RestoredItems(api: server, runStore: runs);
+    final item = _deleted(DeletedItemKind.run, 'a');
+    await withRuns.prepare(item);
+    expect(runs.pendingRemoteDeleteIds, isEmpty);
+    expect(await withRuns.show(item), isFalse,
+        reason: 'the sync brings it, not this');
+  });
+
+  test('a run is not restored when its waiting delete cannot be looked for',
+      () async {
+    await expectLater(restored.prepare(_deleted(DeletedItemKind.run, 'a')),
+        throwsStateError);
   });
 }

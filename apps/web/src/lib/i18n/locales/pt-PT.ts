@@ -2251,6 +2251,7 @@ export const messages = {
 	"recentlyDeleted.kindWorkout": "Treino de ginásio",
 	"recentlyDeleted.kindRoutine": "Rotina de ginásio",
 	"recentlyDeleted.kindSessionPlan": "Plano de sessão",
+	"recentlyDeleted.kindRun": "Corrida",
 	"recentlyDeleted.on": "Eliminado em {date}",
 	"recentlyDeleted.daysLeft": "{days, plural, =0 {Resta menos de um dia} one {Resta # dia} other {Restam # dias}}",
 	"recentlyDeleted.restore": "Restaurar",

@@ -149,14 +149,23 @@ Future<void> _settleBanner(WidgetTester tester) async {
 void main() {
   testWidgets('each item says its name, kind, date and time left',
       (tester) async {
-    await _pump(tester, _FakeApi([_four[0], _four[1]]));
+    await _pump(
+        tester,
+        _FakeApi([
+          _four[0],
+          _four[1],
+          _item('n', DeletedItemKind.run, 'Morning loop',
+              left: const Duration(days: 9)),
+        ]));
+    expect(find.text('Morning loop'), findsOneWidget);
+    expect(find.text('Run'), findsOneWidget);
     expect(find.text('Porridge'), findsOneWidget);
     expect(find.text('Food entry'), findsOneWidget);
     expect(find.text('28 days left'), findsOneWidget);
     expect(find.text('Leg day'), findsOneWidget);
     expect(find.text('Gym workout'), findsOneWidget);
     expect(find.text('5 days left'), findsOneWidget);
-    expect(find.textContaining('Deleted '), findsNWidgets(2));
+    expect(find.textContaining('Deleted '), findsNWidgets(3));
   });
 
   testWidgets('the last day, and an item with no name', (tester) async {

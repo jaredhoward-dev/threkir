@@ -6,6 +6,7 @@ import 'deleted_items.dart';
 import 'local_food_store.dart';
 import 'local_gym_store.dart';
 import 'local_routine_store.dart';
+import 'local_run_store.dart';
 import 'offline_sync_store.dart';
 
 /// Changes when a session plan has been restored. Plans have no store on the
@@ -25,16 +26,19 @@ class RestoredItems {
     LocalGymStore? gymStore,
     LocalFoodStore? foodStore,
     LocalRoutineStore? routineStore,
+    LocalRunStore? runStore,
     this.timeout = kBackendLoadTimeout,
   })  : _gym = gymStore,
         _food = foodStore,
-        _routines = routineStore;
+        _routines = routineStore,
+        _runs = runStore ?? LocalRunStore.app;
 
   final ApiClient? api;
   final Duration timeout;
   LocalGymStore? _gym;
   LocalFoodStore? _food;
   LocalRoutineStore? _routines;
+  final LocalRunStore? _runs;
 
   Future<LocalGymStore> _gymStore() async =>
       _gym ??= await _opened(LocalGymStore.app ?? LocalGymStore());
@@ -60,6 +64,11 @@ class RestoredItems {
       case DeletedItemKind.gymRoutine:
         store = await _routineStore();
       case DeletedItemKind.sessionPlan:
+        return;
+      case DeletedItemKind.run:
+        final runs = _runs;
+        if (runs == null) throw StateError('restored items: no run store');
+        await runs.clearPendingRemoteDelete(item.id).timeout(timeout);
         return;
     }
     await store.forgetDelete(item.id, wait: timeout);
@@ -150,6 +159,9 @@ class RestoredItems {
         return true;
       case DeletedItemKind.sessionPlan:
         return true;
+      case DeletedItemKind.run:
+        // Runs come with the sync, which pulls a restored one as changed.
+        return false;
     }
   }
 }

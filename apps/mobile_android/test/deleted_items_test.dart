@@ -33,9 +33,9 @@ final _item = DeletedItem(
 
 void main() {
   group('parseDeletedItems', () {
-    test('reads the four kinds', () {
+    test('reads every kind', () {
       final page = parseDeletedItems([
-        for (final k in ['food', 'gym_workout', 'gym_routine', 'session_plan'])
+        for (final k in ['food', 'gym_workout', 'gym_routine', 'session_plan', 'run'])
           _row(k, kind: k),
       ], limit: 50);
       expect([for (final i in page.items) i.kind], DeletedItemKind.values);
@@ -53,7 +53,7 @@ void main() {
         () {
       final page = parseDeletedItems([
         _row('a'),
-        _row('b', kind: 'run', deletedAt: '2027-02-20T09:00:00.000001+00:00'),
+        _row('b', kind: 'route', deletedAt: '2027-02-20T09:00:00.000001+00:00'),
       ], limit: 2);
       expect(page.items.single.id, 'a');
       expect(page.next, DateTime.utc(2027, 2, 20, 9, 0, 0, 0, 1));

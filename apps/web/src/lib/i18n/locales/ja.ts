@@ -2247,6 +2247,7 @@ export const messages = {
 	"recentlyDeleted.kindWorkout": "ジムワークアウト",
 	"recentlyDeleted.kindRoutine": "ジムルーティン",
 	"recentlyDeleted.kindSessionPlan": "セッションプラン",
+	"recentlyDeleted.kindRun": "ラン",
 	"recentlyDeleted.on": "{date} に削除",
 	"recentlyDeleted.daysLeft": "{days, plural, =0 {残り1日未満} other {残り#日}}",
 	"recentlyDeleted.restore": "元に戻す",

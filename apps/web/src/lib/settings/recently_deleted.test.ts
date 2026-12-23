@@ -53,7 +53,7 @@ test('a blank name reads as no name', () => {
 });
 
 test('a kind this build does not know is left out, and the page after it can still be read', () => {
-	const page = deletedItemsPage([row(), row({ item_kind: 'run', deleted_at: '2026-12-01T10:00:00.5+00:00' })], 2);
+	const page = deletedItemsPage([row(), row({ item_kind: 'route', deleted_at: '2026-12-01T10:00:00.5+00:00' })], 2);
 	assert.deepEqual(page.items.map((i) => i.kind), ['food']);
 	assert.equal(page.before, '2026-12-01T10:00:00.5+00:00');
 });

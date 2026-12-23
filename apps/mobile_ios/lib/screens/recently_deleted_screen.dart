@@ -276,6 +276,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
         DeletedItemKind.gymWorkout => l10n.recentlyDeletedKindWorkout,
         DeletedItemKind.gymRoutine => l10n.recentlyDeletedKindRoutine,
         DeletedItemKind.sessionPlan => l10n.recentlyDeletedKindSessionPlan,
+        DeletedItemKind.run => l10n.recentlyDeletedKindRun,
       };
 
   static String _name(AppLocalizations l10n, DeletedItem item) =>

@@ -2268,6 +2268,7 @@ export const en = {
 	"recentlyDeleted.kindWorkout": "Gym workout",
 	"recentlyDeleted.kindRoutine": "Gym routine",
 	"recentlyDeleted.kindSessionPlan": "Session plan",
+	"recentlyDeleted.kindRun": "Run",
 	"recentlyDeleted.on": "Deleted {date}",
 	"recentlyDeleted.daysLeft": "{days, plural, =0 {Less than a day left} one {# day left} other {# days left}}",
 	"recentlyDeleted.restore": "Restore",

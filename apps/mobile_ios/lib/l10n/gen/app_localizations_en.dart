@@ -9516,6 +9516,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recentlyDeletedKindSessionPlan => 'Session plan';
 
   @override
+  String get recentlyDeletedKindRun => 'Run';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Deleted $date';
   }
