@@ -41,6 +41,9 @@ scripts/parks/
   unbuilt_parks.json             the waits of scouted parks with no catalogue folder yet, written by hand
   lib/course_recheck.mjs         pure: the weekly re-check: which parks a run takes, what a fresh rebuild means for each course, what is written, the report
   recheck.mjs                    scheduled step (calls the map services): re-fetch and rebuild a window of the parks with a held course, then a window of the parks with none, in a temporary copy -> rebuilt parks and cleared waits where a course now passes, live courses that would now fail, and a report
+  lib/closure_dates.mjs          pure: which dated closures need a fresh look, what a cited page's sentences state, the verdict, the edit and the report
+  lib/closure_sources.mjs        reads a cited page: robots.txt, one request at a time, a deadline and a size cap, HTML to text
+  closure_dates.mjs              scheduled step (calls the cited websites): do the specs' closure dates still match their sources -> a new `reopens_on` where a source clearly states one, and a report
   recheck_live_failures.json     live courses that fail the gate on fresh map data, written by recheck.mjs (only while there is one)
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
@@ -215,6 +218,19 @@ node scripts/parks/recheck.mjs --report-json "$TMPDIR/recheck.json" --report-md 
 ```
 
 That command calls the OSM API, Overpass and USGS 3DEP. The tests (`lib/course_recheck.test.mjs`) inject the fetch and the build and reach nothing.
+
+### The weekly closure dates check
+
+`closure_dates.mjs` re-reads the pages each dated closure cites and says whether its dates still agree (issue #1647, decisions § 3206). The **Park closure dates** workflow runs it every Wednesday; `docs/features/park_courses.md` (The weekly closure dates check) has the rules. It edits only `reopens_on` in `park.json` and the same date in the rebuilt `manifest.json`. When you merge its pull request, or act on a closure it lists, also bring the entry's `closure` text and the review's `checked_at` up to date by hand.
+
+```sh
+node scripts/parks/closure_dates.mjs --list
+node scripts/parks/closure_dates.mjs --dry-run --report-json "$TMPDIR/dates.json" --report-md "$TMPDIR/dates.md"
+```
+
+`--list` reads files only and prints the closures due, in order. `--dry-run` calls the cited websites and writes nothing but the report. `--park <region>/<slug>` narrows either to one park, and `--max-closures` (40) caps a run. The tests inject the fetch and reach nothing.
+
+To let the job read a closure, start its `trails` text with the trail's own name as the land manager writes it (`East Rim Trail, from ...`): a new date is only taken from a sentence that has that first name in it.
 
 ## Route guides
 
