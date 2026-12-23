@@ -118,6 +118,8 @@ test('only a flag whose newest gate asks the shared check can be on for testers'
 	assert.deepEqual([...testerFlagNamesFromMigrations([gate("  select private.feature_flag_on_for('b_gate', auth.uid());")])], [], 'another flag is not this one');
 	assert.deepEqual([...testerFlagNamesFromMigrations([gate("  -- private.feature_flag_on_for('a_gate', auth.uid())\n  select false;")])], []);
 	assert.deepEqual([...flagNamesFromMigrations([shared])], ['a_gate'], 'a gate written only on the shared check still defines its flag');
+	const revoked = `${shared}\nrevoke execute on function private.a_gate_enabled() from public;\ncreate function private.other() returns int language sql as $$ select 1; $$;`;
+	assert.deepEqual([...testerFlagNamesFromMigrations([revoked])], ['a_gate'], 'a revoke that names the gate is not a new definition of it');
 });
 
 test('enabling needs a sign-off that links the approval', () => {

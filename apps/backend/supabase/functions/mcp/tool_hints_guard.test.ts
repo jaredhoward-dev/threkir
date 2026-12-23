@@ -43,6 +43,13 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
     blocks: [{ items: [{ movement_name: 'Pigeon', kind: 'hold', duration_s: 60 }] }],
   },
   log_food: { request_id: REQUEST, entries: [{ item_name: 'Oats', is_estimate: false }] },
+  log_gym_workout: {
+    request_id: REQUEST,
+    started_at: '2026-12-21T18:00:00Z',
+    duration_s: 3000,
+    unit: 'kg',
+    exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
+  },
   log_manual_run: { request_id: REQUEST, started_at: '2026-12-21T07:30:00Z', distance_m: 5000, duration_s: 1800 },
   draft_plan_change: { operations: [{ op: 'skip', workout_id: ID }] },
   draft_training_plan: {
@@ -57,6 +64,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   delete_food_entry: { entry_id: ID },
   delete_gym_routine: { routine_id: ID },
   delete_session_plan: { plan_id: ID },
+  undo_gym_workout: { workout_id: ID },
   discard_training_plan_draft: { draft_id: ID },
 };
 
