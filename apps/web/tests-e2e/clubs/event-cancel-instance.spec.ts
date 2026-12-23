@@ -256,7 +256,7 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		);
 		await going.click();
 		expect(await (await answer).json()).toMatchObject({ message: 'event_occurrence_called_off' });
-		await expect(page.getByText('This event was cancelled')).toBeVisible();
+		await expect(page.getByTestId('toast-live-assertive')).toContainText('This event was cancelled');
 
 		const rows = await readRows(
 			'event_attendees by event_id',
