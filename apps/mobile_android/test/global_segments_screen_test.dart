@@ -159,6 +159,7 @@ class _CatalogueApi extends ApiClient {
           checkpoints: const [],
           seasonalClosures: const [],
           seasonOpenEnded: false,
+          trailNames: const [],
           attribution: credit,
           createdAt: created,
         ),

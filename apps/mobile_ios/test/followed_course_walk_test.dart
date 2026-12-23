@@ -17,6 +17,7 @@ ParkCourseRow _course({String status = 'open', Object? walkIn}) =>
       createdAt: DateTime.utc(2026, 1, 1),
       seasonalClosures: const [],
       seasonOpenEnded: false,
+      trailNames: const [],
       walkIn: walkIn,
     );
 

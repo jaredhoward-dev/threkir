@@ -130,6 +130,7 @@ ParkCourseListing _course({
     checkpoints: checkpoints,
     seasonalClosures: const [],
     seasonOpenEnded: false,
+    trailNames: const [],
     seasonReopensOn: seasonReopensOn,
     laps: laps,
     attribution: attribution,
