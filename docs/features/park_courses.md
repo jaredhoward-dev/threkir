@@ -1537,7 +1537,8 @@ course from the run* below).
   server allows before the start is not the phone's lower bound: the course
   can be loaded the day before, and the server judges the run's own start.
   The button does not follow the club event screen's occurrence picker. Not
-  going, or a next occurrence called off, shows the block without the
+  going, or a next occurrence that is called off or whose cancellations
+  could not be read (decisions § 3173), shows the block without the
   button; the "Runs <course>" row still opens the course page, whose own
   button is unchanged. Ignoring the action changes nothing. No new string:
   `parksRunThisCourse` and the existing closure and failure lines. The idle
