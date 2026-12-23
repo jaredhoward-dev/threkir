@@ -725,6 +725,24 @@ Every mobile importer therefore derives the local `id` **deterministically from 
 
 `private.run_is_import(source, metadata)` (migration `20280217100000`) is true for a run whose source is another service or whose metadata has `imported_from`. Such a run takes no default shoe (nor does any run older than seven days), sends no "finished" message to safety contacts, and, once it started over 24 hours ago, its matching, scoring, photo, climb and moving-time jobs go in the bulk lane behind everyone's ordinary work ([api_database.md § jobs](../backend/api_database.md#jobs)).
 
+### Where an imported run counts
+
+An imported run is a `runs` row whose `source` is `strava`, `garmin`, `healthkit` or `healthconnect`, or an `app` row whose metadata has `imported_from` (a CSV or other file); `parkrun` and `race` rows count the same way. No surface below filters on `source` except where the table says so, and each was read for a field an import may lack: a GPS track, heart rate, moving time, a shoe, a route ([decisions § 3195](../architecture/decisions.md)). The database rows are pinned by `imports_count_everywhere_test.sql`, which also runs the same import twice.
+
+| Surface | Imported run | Decided in |
+|---|---|---|
+| Bests | Counted, every source. A run with no track has no best inside a longer run, only its whole-run time | `private.personal_record_candidates` ([derived_state.md § personal_records](../backend/derived_state.md#personal_records)) |
+| Totals | Counted. Year and period summaries walk the whole history; the dashboard reads the last 730 days | `runs/recap.ts`, `core/weekly_mileage.ts`, `fetchRuns` in `core/data.ts` |
+| Training load | Counted. A run with no heart rate carries a load from its distance; VDOT takes every import source and leaves out indoor runs | `training/training_load.ts`, `SOURCE_QUALIFIES` in `training/fitness.ts` and their Dart twins |
+| Heatmap | A run with a stored track is drawn; one without is left out on purpose. Web and phone both draw the newest 250 tracks, and the phone asks the server for runs that have one (`getRunsWithTrack`) so imports without GPS cannot use up the 250 | `explore/personal_heat.ts`, `personal_heat.dart` |
+| Streaks | Counted, every source | `run_streaks_for_user`, `runs/streaks.ts` |
+| Shoes | Left out on purpose: an import takes no default shoe (§ What an import does not set off). A shoe the runner picks, or one Strava names (§ Shoes), carries the distance | `auto_tag_default_gear`, `link_strava_gear`, `gear_with_distance` |
+| Routes | Counted when the run is linked to a route (`runs.route_id`). An import arrives unlinked, like any run not started from a route; its track, when it has one, is road-matched like any other | `routes_run_count_trigger`, `runs_enqueue_match_job` |
+| Segments | An import with a track is scored and holds a board place when its source says a device recorded it or says nothing. Left out on purpose: `manual`, `trainer` and `flagged` imports ([decisions § 2623](../architecture/decisions.md)), and no import is in the verified tier ([decisions § 2639](../architecture/decisions.md)) | `runs_enqueue_segment_match`, `private.run_counts_on_boards`, `private.effort_is_verified` |
+| Plans | Counted: any run write completes the planned workout of its local day | `private.match_runs_to_plan_workouts` |
+| Badges | Counted, every source, awarded by the database on the import itself; an import also earns the badge of a joined challenge it reaches, however long ago that ended | `achievement_tiers_met`, `private.recompute_challenges_for_imports` |
+| Coach | Counted: the newest runs and the weekly totals take every source. Left out on purpose from the Claude connector only, which cannot read `strava`, `garmin`, `healthkit` or `healthconnect` runs | `coach/context.ts`, `coach/connector_view.ts`, `EXCLUDED_RUN_SOURCES` in `functions/mcp/lib.ts` |
+
 ### Cross-provider near-duplicate guard
 
 `external_id` (and the Strava `metadata.strava_id` / Garmin `garmin_id` keys) only dedupe **within one provider** — each source mints its own id namespace. They do **not** catch the same physical activity arriving under two providers: a Garmin watch that auto-uploads to Strava lands a `source='strava'` row (`strava:{id}`), and a later Garmin bulk-export ZIP import of the same run mints `garmin:{file_id}` — a different key, so the per-source dedupe never sees the Strava row and the run duplicates.

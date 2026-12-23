@@ -52,7 +52,8 @@ Future<PersonalHeat> loadPersonalHeat(
   final paths = <String>[];
   if (api.userId != null) {
     try {
-      for (final r in await api.getRuns(limit: personalHeatMaxTracks)) {
+      for (final r
+          in await api.getRunsWithTrack(limit: personalHeatMaxTracks)) {
         if (local + paths.length >= personalHeatMaxTracks) break;
         if (localIds.contains(r.id)) continue;
         final url = r.metadata?['track_url'] as String?;
