@@ -437,6 +437,28 @@ Prefer `allow` — it excuses only the matching crash, and an entry that excused
 
 **A surface that derives from activity is also swept at the minimum.** `cross-cutting/minimal-activity-sweep.spec.ts` (#1161 round 3) seeds one account through `fixtures/minimal-activity.ts` — `seedMinimalActivity(user)`: a 3 m / 10 s run with a 2-point track, a 0 m run with one fix, a one-set gym session and a 2-point route — and visits every authenticated page that reads runs, gym sessions or routes, with the net pinned to `fail`. Each page must also print no NaN, infinity or negative zero, by the pattern the mobile sweep (`apps/mobile_android/test/rendered_text_sweep.dart`) uses, held in `fixtures/degenerate-text.ts` and pinned to the Dart source by its unit test. The routes are a table in the spec; a new page that derives from activity is one line there.
 
+### 12. Form part image baselines
+
+`apps/web/tests-e2e/cross-cutting/form-parts.spec.ts` compares the drawn result of six shared form parts with a committed image, in light and dark: a text field with label and hint, a select, a textarea, the checkbox option card off and on, a radio group, and the `ListRow` switch off and on (issue #1686, decisions § 3195). It is the only image comparison in the repo. `form-switch.spec.ts` measures one switch against another; this one fails on any change to how a part is drawn, whichever property carried it.
+
+**What it draws.** The spec opens Explore, appends a fixed stage over the page and writes the `.editor-form` parts into it as plain markup that follows app.css's own conventions, so no feature's copy, seed row or flag can move a baseline. The switch's look lives in `ListRow`'s scoped CSS, so its two rows are cloned from the real switch in Explore's Filters sheet and given fixed text. The part list is `tests-e2e/fixtures/form-parts.ts`; `fixtures/form-parts.test.ts` (web unit suite) fails when the spec, the list and the committed images disagree.
+
+**Baselines come from the CI runner and nowhere else.** A workstation draws text differently from the runner, so a baseline made on one fails on the other. The spec is skipped off CI with that reason (set `FORM_PARTS_LOCAL=1` to compare anyway, expecting differences), and the images live at `tests-e2e/cross-cutting/form-parts.spec.ts-snapshots/<part>-<scheme>.png` with no platform in the name.
+
+**A missing baseline fails; nothing passes without one.** Playwright writes the image it drew to `test-results` and fails the test without retrying it. The config sets no `updateSnapshots`, and the unit test fails if one is added. Each comparison is a soft assertion, so one run draws every part even when the first one fails.
+
+**Creating or updating baselines** (the first time, and after any intended change to a form part's look):
+
+1. Push the change and let `ci.yml` run (a draft PR runs none, so mark it ready first). The `Web e2e (Playwright)` shard holding `form-parts.spec.ts` fails and uploads `playwright-report-shard-<N>`.
+2. Download that artifact: `gh run download <run id> --name playwright-report-shard-<N> --dir <dir>`. Find `<N>` from the failing job's name.
+3. From `apps/web`: `pnpm adopt:form-baselines <dir>`. It copies each `<part>-<scheme>-actual.png` (the last attempt's) over its baseline and lists the parts the run did not redraw, which are the ones that still matched.
+4. Open the images under `form-parts.spec.ts-snapshots/` and look at each one. This is the review: a wrong image adopted here is the baseline from then on. Beside each `-actual.png` in the artifact are the `-expected.png` and `-diff.png` of a part that changed.
+5. Commit the images with the change that moved them and push. The shard passes on the next run.
+
+**What keeps an image stable.** The spec waits for the four Manrope weights the parts use (400, 500, 600, 700) to load and fails if one is missing, turns animations off, hides the caret, asks for reduced motion, moves the pointer off the stage, and screenshots each part alone at CSS scale over an opaque background. A comparison allows 1% of pixels to differ, which absorbs antialiasing noise; the 2px switch was a change in the image's size, which fails whatever the ratio.
+
+**When the images move and nobody changed a form.** Chromium is pinned by `pnpm-lock.yaml` (`@playwright/test`), and the runner is `ubuntu-latest`, which is not pinned. A Playwright bump or a new runner image can redraw text by a pixel. If all twelve fail together on a PR that touched no CSS, that is the cause: adopt the new images in that PR and say so in its body.
+
 ---
 
 ## How to add a new test

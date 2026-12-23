@@ -1871,6 +1871,7 @@ The web twin of ui_kit's `ListRow` (§ Mobile hub tabs and list controls; `Setti
 - **A form field is still a checkbox.** A tick saved with its form (an editor's "make public", the donation form's "anonymous", a consent tick) is not a setting that applies at once and stays a checkbox in its label; only a row that saves on change is a `ListRow` toggle. `list_row_guard.test.ts` fails a toggle with no `onchange`, which is what such a field looks like.
 - On a surface swept by `control_hints_guard.test.ts` a `ListRow` switch needs a `subtitle` or a `describedby` naming an id on the page, like any other control.
 - `apps/web/src/lib/list_row_guard.test.ts` counts, per file, a `label.checkbox-row` / `switch-row` / `toggle-row` around a checkbox, a checkbox given `role="switch"` by hand, and a link or button in a list item drawing its own `chevron_right`. Its LEFT entries name the files whose rows are form fields, with the reason; the counts may only shrink.
+- A change to how a shared form part is drawn (the `.editor-form` field, select, textarea, checkbox card and radio styles in `app.css`, or `ListRow`'s switch) moves its image in `tests-e2e/cross-cutting/form-parts.spec.ts`, in light and dark. Adopt the new images from the failing CI run in the same PR and look at each one ([testing.md § Form part image baselines](../testing/testing.md), decisions § 3195).
 
 ## Web status / accent colour tokens — pick the variant for the JOB
 
