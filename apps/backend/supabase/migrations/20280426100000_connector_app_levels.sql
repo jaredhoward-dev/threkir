@@ -48,17 +48,17 @@ comment on table private.connector_app_levels is
 alter table private.connector_app_levels enable row level security;
 revoke all on private.connector_app_levels from public, anon, authenticated;
 
-create or replace function private.connector_levels_enabled(p_user_id uuid)
+create or replace function private.connected_app_levels_enabled()
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select private.feature_flag_on_for('connected_app_levels', p_user_id);
+  select private.feature_flag_on_for('connected_app_levels', auth.uid());
 $$;
 
-revoke execute on function private.connector_levels_enabled(uuid) from public, anon, authenticated;
+revoke execute on function private.connected_app_levels_enabled() from public, anon, authenticated;
 
 -- The first consent page that offered 'edit'.
 create or replace function private.connector_edit_page()
@@ -72,9 +72,9 @@ $$;
 
 revoke execute on function private.connector_edit_page() from public, anon, authenticated;
 
--- One row per app the runner has connected now: the page it was approved on,
+-- One row per app the signed-in runner has connected now: the page it was approved on,
 -- 1 when none is on record (§ 3189), and the level in force.
-create or replace function private.connector_grants(p_user_id uuid)
+create or replace function private.connector_grants()
 returns table (client_id uuid, page_version integer, level text)
 language sql
 stable
@@ -87,7 +87,7 @@ as $$
            when l.level = 'edit'
                 and l.granted_at = g.granted_at
                 and v.page >= private.connector_edit_page()
-                and private.connector_levels_enabled(p_user_id) then 'edit'
+                and private.connected_app_levels_enabled() then 'edit'
            else 'add'
          end
     from auth.oauth_consents g
@@ -100,11 +100,11 @@ as $$
       on l.user_id = g.user_id
      and l.client_id = g.client_id
    cross join lateral (select coalesce(c.page_version, 1) as page) v
-   where g.user_id = p_user_id
+   where g.user_id = auth.uid()
      and g.revoked_at is null;
 $$;
 
-revoke execute on function private.connector_grants(uuid) from public, anon, authenticated;
+revoke execute on function private.connector_grants() from public, anon, authenticated;
 
 create or replace function private.mcp_app_level()
 returns text
@@ -117,7 +117,7 @@ declare
   v_level text;
 begin
   select g.level into v_level
-    from private.connector_grants(auth.uid()) g
+    from private.connector_grants() g
    where g.client_id::text = private.request_client_id();
   return coalesce(v_level, 'add');
 exception when undefined_table or undefined_column then
@@ -190,7 +190,7 @@ begin
   if v_uid is null or private.request_client_id() is not null then
     raise exception '%: only the runner''s own session may do this', p_function using errcode = '42501';
   end if;
-  if not private.connector_levels_enabled(v_uid) then
+  if not private.connected_app_levels_enabled() then
     raise exception '%: levels for connected apps are not switched on', p_function
       using errcode = 'feature_not_supported';
   end if;
@@ -208,12 +208,11 @@ security definer
 set search_path = ''
 as $$
 #variable_conflict use_column
-declare
-  v_uid uuid := private.connector_levels_caller('list_connector_levels');
 begin
+  perform private.connector_levels_caller('list_connector_levels');
   return query
     select g.client_id, g.level, g.page_version, g.page_version = private.mcp_newest_consent_page()
-      from private.connector_grants(v_uid) g
+      from private.connector_grants() g
      order by g.client_id;
 end;
 $$;
@@ -251,7 +250,7 @@ begin
   end if;
 
   if p_level = 'edit' then
-    select g.page_version into v_page from private.connector_grants(v_uid) g where g.client_id = p_client_id;
+    select g.page_version into v_page from private.connector_grants() g where g.client_id = p_client_id;
     if v_page is null or v_page < private.connector_edit_page() then
       raise exception 'set_connector_level: connect the app again first; the page it was approved on did not offer editing and deleting'
         using errcode = '55000';
@@ -264,7 +263,7 @@ begin
     set level = excluded.level,
         granted_at = excluded.granted_at,
         set_at = excluded.set_at;
-  return (select g.level from private.connector_grants(v_uid) g where g.client_id = p_client_id);
+  return (select g.level from private.connector_grants() g where g.client_id = p_client_id);
 end;
 $$;
 
