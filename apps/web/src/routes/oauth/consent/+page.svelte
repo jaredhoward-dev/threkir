@@ -9,25 +9,31 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { localStore } from '#lib/core/browser_storage.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import {
 		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
+		LEVEL_COPY,
 		hostNotice,
 		TRAINING_READ,
 		answerConsentRequest,
+		appLevel,
 		checkBeforeLeaving,
+		connectAtLevel,
 		connectorAge,
 		consentFailureOf,
 		isFollowableRedirect,
 		loadConsentRequest,
 		preselectedLevel,
 		readConnectorLevels,
+		readOnlyOwed,
 		recordConsentPage,
 		redirectHost,
 		retryable,
 		revokeConnectedApp,
 		setConnectorLevels,
+		settleOwed,
 		type ConnectorAge,
 		type ConnectorLevel,
 		type ConsentFailure,
@@ -52,12 +58,10 @@
 	// Auth answers the read of an approved request once, so a retry after a
 	// failed age check reuses it.
 	let loaded: ConsentRequest | null = null;
-	// Null while levels are not switched on for this runner.
+	// Null while levels are not switched on for this runner. For an app approved
+	// before, the level every connected app is at, null when they differ: Auth
+	// does not say which one is asking.
 	let level = $state<ConnectorLevel | null>(null);
-	// Where Auth sends an approved runner, kept back while their choice of
-	// level is not saved: leaving would connect the app with more than they
-	// chose.
-	let held = $state<string | null>(null);
 
 	function leave(url: string) {
 		const host = redirectHost(url);
@@ -83,7 +87,12 @@
 			);
 			if (age === 'ok') {
 				const levels = await readConnectorLevels(() => supabase.rpc('list_connector_levels', undefined, { get: true }));
-				level = levels && preselectedLevel(levels, request.kind === 'ask' ? request.clientId : '');
+				if (request.kind === 'ask') {
+					level = levels && preselectedLevel(levels, request.clientId);
+				} else {
+					const now = await settleOwed(levels, request.grants, owed(), (args) => supabase.rpc('set_connector_level', args));
+					level = now && (appLevel(now, now.map((l) => l.clientId))?.level ?? null);
+				}
 			}
 			view = age === 'ok' ? { kind: 'ask', request } : { kind: 'ageBlocked', request, age };
 		} catch (e) {
@@ -97,6 +106,8 @@
 		started = true;
 		void load();
 	});
+
+	const owed = () => readOnlyOwed(localStore(), auth.user?.id ?? '');
 
 	const recordPage = () =>
 		recordConsentPage(
@@ -139,24 +150,26 @@
 			await answerAgain(view.request, approve);
 			return;
 		}
-		const { authorizationId: id, clientId, host } = view.request;
+		const { authorizationId: id, clientId } = view.request;
 		answering = approve ? 'approve' : 'deny';
 		try {
-			if (!approve && held !== null) {
-				await revokeConnectedApp(supabase, clientId);
-				view = { kind: 'stopped', host };
+			if (!approve) {
+				leave(await answerConsentRequest(supabase, id, false));
 				return;
 			}
-			const url = held ?? (await answerConsentRequest(supabase, id, approve));
-			if (approve) {
-				// The page first: the database refuses 'edit' to an app with none.
-				await recordPage();
-				if (level !== null && !(await saveLevel(clientId, level))) {
-					held = url;
-					return;
-				}
-			}
-			leave(url);
+			const result = await connectAtLevel(
+				{
+					approve: () => answerConsentRequest(supabase, id, true),
+					recordPage,
+					saveLevel: (chosen) => saveLevel(clientId, chosen),
+					revoke: () => revokeConnectedApp(supabase, clientId),
+				},
+				owed(),
+				clientId,
+				level,
+			);
+			if ('failure' in result) view = { kind: 'failed', failure: result.failure };
+			else leave(result.url);
 		} catch (e) {
 			console.error('oauth consent: answer failed', e);
 			view = { kind: 'failed', failure: consentFailureOf(e) };
@@ -247,7 +260,11 @@
 						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
 					</div>
 				{:else}
-					<p class="muted" data-testid="oauth-consent-level-stays">{m('oauthConsent.levelStays')}</p>
+					<div class="choice" data-testid="oauth-consent-level-now">
+						<h2>{m('connectedApps.levelHeading')}</h2>
+						<p>{m(LEVEL_COPY[level].label)}</p>
+						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
+					</div>
 				{/if}
 			{/if}
 
@@ -258,10 +275,6 @@
 
 			{#if listUnread}
 				<p class="error" role="alert" data-testid="oauth-consent-list-unread">{m('oauthConsent.errorNetwork')}</p>
-			{/if}
-
-			{#if held !== null}
-				<p class="error" role="alert" data-testid="oauth-consent-level-error">{m('oauthConsent.errorLevelNotSaved')}</p>
 			{/if}
 
 			<div class="actions">

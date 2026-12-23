@@ -188,7 +188,9 @@ test('every consent line that is not on yet says so, in every language', async (
 test('the choice of editing and deleting says it does nothing yet, in every language', async () => {
 	for (const locale of SUPPORTED_LOCALES) {
 		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
-		if (isOff('editOwn')) assert.match(catalogue[LEVEL_COPY.edit.hint] ?? '', APP_CONDITION[locale], locale);
+		for (const key of [LEVEL_COPY.edit.hint, 'connectedApps.levelEditConfirmBody']) {
+			if (isOff('editOwn')) assert.match(catalogue[key] ?? '', APP_CONDITION[locale], `${locale} ${key}`);
+		}
 	}
 });
 

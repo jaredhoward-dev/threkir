@@ -293,21 +293,56 @@ test.describe('OAuth consent and connected apps', () => {
 		await expect(level('Add new things')).toBeChecked();
 		await level('Read only').check();
 
-		// A choice that was not saved keeps the runner here: the app would
+		// A choice that was not saved takes the approval back: the app would
 		// otherwise connect with more than they chose.
 		const SAVE = '**/rest/v1/rpc/set_connector_level*';
-		await mockRoute(page, SAVE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		const REVOKE = '**/auth/v1/user/oauth/grants*';
+		const failure = page.getByTestId('oauth-consent-error');
+		const fail = async (pattern: string) =>
+			mockRoute(page, pattern, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await fail(SAVE);
 		await page.getByTestId('oauth-consent-approve').click();
-		await expect(page.getByTestId('oauth-consent-level-error')).toBeVisible();
+		await expect(failure).toHaveAttribute('data-failure', 'levelNotSaved');
+		await page.goto('/settings/integrations');
+		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+
+		// When that fails too, the approval is left behind and the page says so.
+		// Reloading and connecting again still lets the app in only as chosen.
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await level('Read only').check();
+		await mockRoute(page, REVOKE, async (route) => {
+			if (route.request().method() === 'DELETE') {
+				await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+			} else await route.fallback();
+		});
+		await page.getByTestId('oauth-consent-approve').click();
+		await expect(failure).toHaveAttribute('data-failure', 'levelNotUndone');
+		await page.reload();
+		await expect(failure).toBeVisible();
+		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await expect(failure).toHaveAttribute('data-failure', 'unknown');
+		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
 		expect(visits, 'the page went nowhere').toEqual([]);
 		await page.unroute(SAVE);
+		await page.unroute(REVOKE);
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await expect(page.getByTestId('oauth-consent-level-now')).toContainText('Read only');
 		await page.getByTestId('oauth-consent-approve').click();
 		await page.waitForURL(`${CALLBACK}**`);
 
 		await page.goto('/settings/integrations');
 		await expect(level('Read only')).toBeChecked();
 		await expect(page.getByTestId('connected-app-older-page')).toHaveCount(0);
-		await level('Add, edit and delete').check();
+		// The widest level asks first, and saying no leaves the app as it was.
+		const ask = page.getByTestId('connected-app-edit-confirm');
+		await level('Add, edit and delete').click();
+		await expect(ask).toContainText('Let Level tool edit and delete?');
+		await ask.getByRole('button', { name: 'Cancel' }).click();
+		await expect(ask).toHaveCount(0);
+		await expect(level('Read only')).toBeChecked();
+		await level('Add, edit and delete').click();
+		await ask.getByRole('button', { name: 'Allow' }).click();
 		await expect(page.getByText('Level tool is now set to “Add, edit and delete”.')).toBeVisible();
 		await page.reload();
 		await expect(level('Add, edit and delete')).toBeChecked();
