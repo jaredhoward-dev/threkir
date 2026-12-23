@@ -730,6 +730,19 @@ and install from there.
   `mcp_challenges` and a `training_load_read` key in `mcp_tool_flags()`; it
   goes after `20280410100000`, whose `gym_log_write` key it keeps. The
   previous `mcp` function never calls them and ignores the new key.
+- **Plan copies and the park alerts page need `backend@*` before `web@*` and
+  the phone builds** ([decisions § 3207](../architecture/decisions.md),
+  [§ 3210](../architecture/decisions.md)). Web and phone write
+  `plan_workouts.advice` (migration `20280410180000`); an older database
+  refuses the unknown column, so making or copying a plan fails. "Close
+  course" on `/admin/park-alerts` sends `p_reopens_on`, and
+  `/admin/park-alerts/activity` calls a function only migration
+  `20280410140000` has.
+- **Recently deleted needs `backend@*` before `worker@*`**
+  ([decisions § 3202](../architecture/decisions.md)): the data export reads
+  `deleted_items` (migration `20280410110000`).
+- **The policy change notice has its own order** (backend, worker, web, then
+  the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;
   turn it on only in a later release. No web or phone build depends on it.
 - **In the same release, the Claude connector misbehaves between the

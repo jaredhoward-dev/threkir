@@ -1076,6 +1076,15 @@ Rollback: the same entry with `"enabled": false`; the tools disappear from the n
 
 Rollback: the same entry with `"enabled": false`; the tools disappear from the next request and the functions refuse at once. Workouts already logged stay; the runner deletes them in the app.
 
+**Recently deleted (issue #1684 P3.5, decisions § 3202) — off until its screens ship.** `move_to_trash`, `restore_deleted_item`, `list_deleted_items` and `delete_for_good` (migration `20280410110000`) refuse until the `recently_deleted` row in `private.feature_flags` is on. No screen or connector tool calls them yet.
+
+1. **Ship first:** the Recently deleted screens and the app and connector deletes that use it (issue #1684 P3.7 to P3.10).
+2. **Publish the retention line.** Privacy Policy § 7 names only what an AI assistant deletes. Before the switch is on, it has to say that food entries, gym workouts, routines and session plans the runner deletes are kept in Recently deleted for up to 30 days and then erased.
+3. **Turn it on.** Change `"recently_deleted": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after the `backend@*` release carrying the migration is live.
+4. **Verify:** delete a gym workout and restore it; its sets and totals come back unchanged.
+
+Rollback: the same entry with `"enabled": false`; the four functions refuse at once. The daily purge, its overdue alert, the data export and the consent erasure do not read the switch, so what is already there is still erased on time.
+
 ### Sign-up consent from metadata — after the legal memo and owner approval
 
 An email sign-up's 16+ and Terms stamps are written to `user_profiles` from its sign-up metadata when the account is confirmed (`private.stamp_signup_consent()`, migration `20271023000001`, decisions § 2238, #1229). Until then such accounts meet the consent gate again on their first sign-in. The trigger ships closed: no migration writes its flag row, so prod behaves exactly as before.
