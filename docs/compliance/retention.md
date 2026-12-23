@@ -187,7 +187,7 @@ Confirmed means the `delete-account` function answered `{ok: true}`, which it se
 | Crash recovery (`runs/in_progress*.json`) | Removed | Removed |
 | Routes, their owner tags, markers and edits, waiting route deletes | Kept, hidden | Those the account saved or owns are removed |
 | Offline map packs and race-plan settings of those routes | Kept | Removed |
-| Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One the watch delivers later, from before the deletion, is dropped. One that cannot be read says no owner and stays until its 30-day sweep |
+| Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One the watch delivers later, from before the deletion, is dropped unless another account has signed in by then. One that cannot be read says no owner and stays until its 30-day sweep |
 | A Strava archive import: its position and the copy of the archive | Kept | Stopped and removed |
 | Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
 | The unfinished gym form (`gym_compose_draft`) | Kept | Removed |
