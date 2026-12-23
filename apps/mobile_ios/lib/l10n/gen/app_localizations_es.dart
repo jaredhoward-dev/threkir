@@ -9580,6 +9580,136 @@ class AppLocalizationsEs extends AppLocalizations {
       'Exporta todo o solo una lista de tus carreras';
 
   @override
+  String get recentlyDeletedTitle => 'Eliminados recientemente';
+
+  @override
+  String get recentlyDeletedSubtitle =>
+      'Restaura un elemento o elimínalo definitivamente';
+
+  @override
+  String get recentlyDeletedIntro =>
+      'Puedes restaurar todo lo que hay aquí hasta que se acabe su plazo. Después se elimina definitivamente.';
+
+  @override
+  String get recentlyDeletedEmptyTitle => 'No hay nada aquí';
+
+  @override
+  String get recentlyDeletedEmptyBody =>
+      'Lo que aún puedes restaurar aparece aquí durante 28 días después de eliminarlo.';
+
+  @override
+  String get recentlyDeletedKindFood => 'Entrada de comida';
+
+  @override
+  String get recentlyDeletedKindWorkout => 'Entrenamiento de gimnasio';
+
+  @override
+  String get recentlyDeletedKindRoutine => 'Rutina de gimnasio';
+
+  @override
+  String get recentlyDeletedKindSessionPlan => 'Plan de sesión';
+
+  @override
+  String recentlyDeletedOn(String date) {
+    return 'Eliminado el $date';
+  }
+
+  @override
+  String recentlyDeletedDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Quedan $days días',
+      one: 'Queda $days día',
+      zero: 'Queda menos de un día',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRestore => 'Restaurar';
+
+  @override
+  String get recentlyDeletedRestoring => 'Restaurando…';
+
+  @override
+  String recentlyDeletedRestoreLabel(String name) {
+    return 'Restaurar $name';
+  }
+
+  @override
+  String get recentlyDeletedForGood => 'Eliminar definitivamente';
+
+  @override
+  String recentlyDeletedForGoodLabel(String name) {
+    return 'Eliminar $name definitivamente';
+  }
+
+  @override
+  String recentlyDeletedConfirmTitle(String name) {
+    return '¿Eliminar $name definitivamente?';
+  }
+
+  @override
+  String get recentlyDeletedConfirmBody => 'Después no podrás recuperarlo.';
+
+  @override
+  String recentlyDeletedRestored(String name) {
+    return 'Se ha restaurado $name.';
+  }
+
+  @override
+  String recentlyDeletedAlreadyRestored(String name) {
+    return '$name ya se había restaurado.';
+  }
+
+  @override
+  String recentlyDeletedRestoredNotShown(String name) {
+    return 'Se ha restaurado $name en tu cuenta, pero este teléfono no pudo cargarlo. Actualiza la página correspondiente.';
+  }
+
+  @override
+  String recentlyDeletedRestoreGone(String name) {
+    return 'No se puede restaurar $name. Ya no está en Eliminados recientemente.';
+  }
+
+  @override
+  String recentlyDeletedConflict(String name) {
+    return 'No se puede restaurar $name porque algo que añadiste después ocupa su lugar. Seguirá aquí hasta que se acabe su plazo.';
+  }
+
+  @override
+  String recentlyDeletedRestoreFailed(String name) {
+    return 'No se pudo restaurar $name. Inténtalo de nuevo.';
+  }
+
+  @override
+  String recentlyDeletedDeletedForGood(String name) {
+    return 'Se ha eliminado $name definitivamente.';
+  }
+
+  @override
+  String recentlyDeletedAlreadyGone(String name) {
+    return '$name ya no está en Eliminados recientemente. Puede que se haya restaurado o eliminado en otro dispositivo.';
+  }
+
+  @override
+  String recentlyDeletedDeleteFailed(String name) {
+    return 'No se pudo eliminar $name. Inténtalo de nuevo.';
+  }
+
+  @override
+  String get recentlyDeletedLoadFailed =>
+      'No se pudieron cargar tus elementos eliminados recientemente.';
+
+  @override
+  String get recentlyDeletedLoadMoreFailed => 'No se pudieron cargar más.';
+
+  @override
+  String get recentlyDeletedOff =>
+      'Eliminados recientemente no está disponible en este momento.';
+
+  @override
   String get dataDownloadTitle => 'Descargar mis datos';
 
   @override

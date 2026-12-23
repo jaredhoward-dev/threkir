@@ -306,7 +306,10 @@ export const PAIRS = [
 	},
 	{
 		tableColumn: 'deleted_items.item_kind',
-		clients: [{ file: 'apps/web/src/lib/settings/recently_deleted.ts', decl: 'DeletedItemKind', shape: 'union' }],
+		clients: [
+			{ file: 'apps/web/src/lib/settings/recently_deleted.ts', decl: 'DeletedItemKind', shape: 'union' },
+			{ file: 'apps/mobile_android/lib/deleted_items.dart', decl: 'DeletedItemKind', shape: 'enum' },
+		],
 	},
 	{
 		tableColumn: 'deletion_audit_log.result',

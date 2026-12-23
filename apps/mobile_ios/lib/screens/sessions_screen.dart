@@ -7,6 +7,7 @@ import '../adaptive_width.dart';
 import '../fab_clearance.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
+import '../restored_items.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/stale_refresh_banner.dart';
@@ -42,7 +43,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
   @override
   void initState() {
     super.initState();
+    restoredSessionPlans.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    restoredSessionPlans.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {

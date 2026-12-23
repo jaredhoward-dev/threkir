@@ -9595,6 +9595,138 @@ class AppLocalizationsDe extends AppLocalizations {
       'Alles exportieren oder nur eine Liste deiner Läufe';
 
   @override
+  String get recentlyDeletedTitle => 'Zuletzt gelöscht';
+
+  @override
+  String get recentlyDeletedSubtitle =>
+      'Eintrag wiederherstellen oder endgültig löschen';
+
+  @override
+  String get recentlyDeletedIntro =>
+      'Alles hier lässt sich wiederherstellen, bis die Zeit abläuft. Danach wird es endgültig gelöscht.';
+
+  @override
+  String get recentlyDeletedEmptyTitle => 'Nichts vorhanden';
+
+  @override
+  String get recentlyDeletedEmptyBody =>
+      'Was du noch wiederherstellen kannst, steht hier 28 Tage lang nach dem Löschen.';
+
+  @override
+  String get recentlyDeletedKindFood => 'Ernährungseintrag';
+
+  @override
+  String get recentlyDeletedKindWorkout => 'Gym-Workout';
+
+  @override
+  String get recentlyDeletedKindRoutine => 'Gym-Routine';
+
+  @override
+  String get recentlyDeletedKindSessionPlan => 'Session-Plan';
+
+  @override
+  String recentlyDeletedOn(String date) {
+    return 'Gelöscht am $date';
+  }
+
+  @override
+  String recentlyDeletedDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Noch $days Tage',
+      one: 'Noch $days Tag',
+      zero: 'Weniger als ein Tag übrig',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRestore => 'Wiederherstellen';
+
+  @override
+  String get recentlyDeletedRestoring => 'Wird wiederhergestellt…';
+
+  @override
+  String recentlyDeletedRestoreLabel(String name) {
+    return '$name wiederherstellen';
+  }
+
+  @override
+  String get recentlyDeletedForGood => 'Endgültig löschen';
+
+  @override
+  String recentlyDeletedForGoodLabel(String name) {
+    return '$name endgültig löschen';
+  }
+
+  @override
+  String recentlyDeletedConfirmTitle(String name) {
+    return '$name endgültig löschen?';
+  }
+
+  @override
+  String get recentlyDeletedConfirmBody =>
+      'Danach kannst du es nicht mehr zurückholen.';
+
+  @override
+  String recentlyDeletedRestored(String name) {
+    return '$name ist wiederhergestellt.';
+  }
+
+  @override
+  String recentlyDeletedAlreadyRestored(String name) {
+    return '$name war bereits wiederhergestellt.';
+  }
+
+  @override
+  String recentlyDeletedRestoredNotShown(String name) {
+    return '$name ist in deinem Konto wiederhergestellt, konnte auf diesem Telefon aber nicht geladen werden. Aktualisiere die zugehörige Seite.';
+  }
+
+  @override
+  String recentlyDeletedRestoreGone(String name) {
+    return '$name kann nicht wiederhergestellt werden und ist nicht mehr unter „Zuletzt gelöscht“.';
+  }
+
+  @override
+  String recentlyDeletedConflict(String name) {
+    return '$name kann nicht wiederhergestellt werden, weil etwas später Hinzugefügtes den Platz einnimmt. Es bleibt hier, bis die Zeit abläuft.';
+  }
+
+  @override
+  String recentlyDeletedRestoreFailed(String name) {
+    return '$name konnte nicht wiederhergestellt werden. Bitte versuche es erneut.';
+  }
+
+  @override
+  String recentlyDeletedDeletedForGood(String name) {
+    return '$name ist endgültig gelöscht.';
+  }
+
+  @override
+  String recentlyDeletedAlreadyGone(String name) {
+    return '$name ist nicht mehr unter „Zuletzt gelöscht“. Vielleicht wurde es auf einem anderen Gerät wiederhergestellt oder gelöscht.';
+  }
+
+  @override
+  String recentlyDeletedDeleteFailed(String name) {
+    return '$name konnte nicht gelöscht werden. Bitte versuche es erneut.';
+  }
+
+  @override
+  String get recentlyDeletedLoadFailed =>
+      'Deine zuletzt gelöschten Einträge konnten nicht geladen werden.';
+
+  @override
+  String get recentlyDeletedLoadMoreFailed =>
+      'Weitere Einträge konnten nicht geladen werden.';
+
+  @override
+  String get recentlyDeletedOff =>
+      '„Zuletzt gelöscht“ ist gerade nicht verfügbar.';
+
+  @override
   String get dataDownloadTitle => 'Meine Daten herunterladen';
 
   @override

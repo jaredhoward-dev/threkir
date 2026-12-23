@@ -1,0 +1,217 @@
+/// The runner's recently deleted items, kept for 28 days: the list, putting
+/// one back and deleting one for good (issue #1684 P3.8, decisions § 3214).
+///
+/// Three functions behind the `recently_deleted` switch (decisions § 3202).
+/// None of them returns what an item held, only its name and dates.
+library;
+
+import 'package:core_models/core_models.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'backend_timeout.dart';
+
+enum DeletedItemKind {
+  food('food'),
+  gymWorkout('gym_workout'),
+  gymRoutine('gym_routine'),
+  sessionPlan('session_plan');
+
+  const DeletedItemKind(this.wire);
+  final String wire;
+
+  static DeletedItemKind? parse(Object? wire) {
+    for (final kind in values) {
+      if (kind.wire == wire) return kind;
+    }
+    return null;
+  }
+}
+
+class DeletedItem {
+  const DeletedItem({
+    required this.kind,
+    required this.id,
+    required this.name,
+    required this.itemDate,
+    required this.deletedAt,
+    required this.expiresAt,
+  });
+
+  final DeletedItemKind kind;
+  final String id;
+
+  /// Null for an item that had no name.
+  final String? name;
+
+  /// When it was eaten or trained. Null for a routine or a session plan.
+  final DateTime? itemDate;
+  final DateTime deletedAt;
+  final DateTime expiresAt;
+
+  String get key => '${kind.wire}:$id';
+
+  /// Whole days left, rounded up as the 28 days are said; 0 in the last 24
+  /// hours.
+  int daysLeft(DateTime now) {
+    final left = expiresAt.difference(now);
+    if (left < const Duration(days: 1)) return 0;
+    return (left.inMicroseconds / Duration.microsecondsPerDay).ceil();
+  }
+}
+
+/// One page of the list. [next] is where the next one starts, null on the last.
+class DeletedItemsPage {
+  const DeletedItemsPage({required this.items, this.next});
+
+  final List<DeletedItem> items;
+  final DateTime? next;
+}
+
+/// A row this build cannot show (a kind added since) is left out, but still
+/// counts toward a full page, so what lies past it can be reached.
+DeletedItemsPage parseDeletedItems(Object? body, {required int limit}) {
+  if (body is! List) {
+    throw const FormatException('list_deleted_items: not a list');
+  }
+  final items = <DeletedItem>[];
+  DateTime? last;
+  for (final row in body) {
+    if (row is! Map) continue;
+    final deletedAt = parseIsoStrictValue(row['deleted_at'])?.toUtc();
+    final expiresAt = parseIsoStrictValue(row['expires_at'])?.toUtc();
+    if (deletedAt != null) last = deletedAt;
+    final kind = DeletedItemKind.parse(row['item_kind']);
+    final id = row['item_id'];
+    if (kind == null || id is! String || deletedAt == null) continue;
+    if (expiresAt == null) continue;
+    final name = row['name'];
+    items.add(
+      DeletedItem(
+        kind: kind,
+        id: id,
+        name: name is String && name.trim().isNotEmpty ? name.trim() : null,
+        itemDate: parseIsoStrictValue(row['item_date'])?.toUtc(),
+        deletedAt: deletedAt,
+        expiresAt: expiresAt,
+      ),
+    );
+  }
+  return DeletedItemsPage(items: items, next: body.length < limit ? null : last);
+}
+
+enum RestoreResult {
+  restored('restored'),
+
+  /// It was back already: restored from another device, or by a request whose
+  /// answer was lost.
+  alreadyRestored('already_restored'),
+
+  /// Expired, deleted for good, or erased with health-data consent.
+  notFound('not_found'),
+
+  /// Something saved since uses its place. It stays in the list.
+  conflict('conflict');
+
+  const RestoreResult(this.wire);
+  final String wire;
+
+  static RestoreResult parse(Object? wire) {
+    for (final result in values) {
+      if (result.wire == wire) return result;
+    }
+    throw FormatException('restore_deleted_item: unknown answer $wire');
+  }
+}
+
+/// The `recently_deleted` switch is off for this account.
+class DeletedItemsOff implements Exception {
+  const DeletedItemsOff();
+  @override
+  String toString() => 'DeletedItemsOff';
+}
+
+const int kDeletedItemsPageSize = 50;
+
+/// Every call throws [DeletedItemsOff] while the switch is off.
+abstract class DeletedItemsApi {
+  Future<DeletedItemsPage> list({
+    DateTime? before,
+    int limit = kDeletedItemsPageSize,
+  });
+  Future<RestoreResult> restore(DeletedItem item);
+
+  /// False when it was already gone from the list.
+  Future<bool> deleteForGood(DeletedItem item);
+}
+
+/// Whether to offer the list at all. There is no separate question to ask the
+/// server: the list itself is refused while the switch is off. Any other
+/// failure hides it too, and the next visit asks again.
+Future<bool> deletedItemsOffered(DeletedItemsApi api) async {
+  try {
+    await api.list(limit: 1);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+class SupabaseDeletedItemsApi implements DeletedItemsApi {
+  SupabaseDeletedItemsApi({
+    SupabaseClient? client,
+    this.timeout = kBackendLoadTimeout,
+  }) : _client = client ?? Supabase.instance.client;
+
+  final SupabaseClient _client;
+  final Duration timeout;
+
+  /// `feature_not_supported`, which only the switch raises here.
+  static const _offCode = '0A000';
+
+  Future<T> _call<T>(Future<T> Function() send) async {
+    try {
+      return await send().timeout(timeout);
+    } on PostgrestException catch (e) {
+      if (e.code == _offCode) throw const DeletedItemsOff();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<DeletedItemsPage> list({
+    DateTime? before,
+    int limit = kDeletedItemsPageSize,
+  }) =>
+      _call(() async {
+        final rows = await _client.rpc(
+          'list_deleted_items',
+          params: {
+            'p_before': ?before?.toUtc().toIso8601String(),
+            'p_limit': limit,
+          },
+          get: true,
+        );
+        return parseDeletedItems(rows, limit: limit);
+      });
+
+  @override
+  Future<RestoreResult> restore(DeletedItem item) => _call(() async {
+        final answer = await _client.rpc(
+          'restore_deleted_item',
+          params: {'p_kind': item.kind.wire, 'p_id': item.id},
+        );
+        return RestoreResult.parse(answer);
+      });
+
+  @override
+  Future<bool> deleteForGood(DeletedItem item) => _call(() async {
+        final answer = await _client.rpc(
+          'delete_for_good',
+          params: {'p_kind': item.kind.wire, 'p_id': item.id},
+        );
+        if (answer is! bool) {
+          throw FormatException('delete_for_good: unknown answer $answer');
+        }
+        return answer;
+      });
+}

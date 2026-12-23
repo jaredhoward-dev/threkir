@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart' show ListCard, ListSkeleton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
+import '../lib/restored_items.dart';
 import '../lib/screens/session_detail_screen.dart';
 import '../lib/screens/sessions_screen.dart';
 import '../lib/widgets/official_badge.dart';
@@ -129,6 +130,24 @@ void main() {
           _wrap(SessionsScreen(api: _FakeApi(), gymStore: gym)));
       await tester.pumpAndSettle();
       expect(find.text('No session plans yet.'), findsOneWidget);
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a plan restored from Recently deleted joins the open list',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('sessions_restored');
+    try {
+      final gym = await _gymStore(dir);
+      final plans = [_plan('p1', 'Morning Flow')];
+      await tester.pumpWidget(
+          _wrap(SessionsScreen(api: _FakeApi(plans: plans), gymStore: gym)));
+      await tester.pumpAndSettle();
+      plans.add(_plan('p2', 'Evening Flow'));
+      restoredSessionPlans.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('Evening Flow'), findsOneWidget);
     } finally {
       dir.deleteSync(recursive: true);
     }
