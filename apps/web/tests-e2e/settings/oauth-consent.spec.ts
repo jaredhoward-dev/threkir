@@ -181,7 +181,7 @@ test.describe('OAuth consent and connected apps', () => {
 		// The app reaches only what this version of the page listed.
 		const { data, error } = await getAdminClient().rpc('export_connected_apps', { p_user_id: runner.id });
 		if (error) throw error;
-		expect(data.map((g) => g.consent_page_version), 'Allow recorded the page').toEqual([3]);
+		expect(data.map((g: { consent_page_version: number }) => g.consent_page_version), 'Allow recorded the page').toEqual([3]);
 
 		await row.getByTestId('connected-app-revoke').click();
 		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
