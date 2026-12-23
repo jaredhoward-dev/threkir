@@ -171,27 +171,12 @@ Deno.test('a connect checks who holds the athlete before it writes, and refuses 
 	const h = connectHandler();
 	const lookup = h.indexOf('liveStravaAthleteHolders(admin, athleteId)');
 	const decision = h.indexOf('connectLinkDecision(userId, holders)');
-	const upsert = h.indexOf(".from('integrations').upsert(");
-	assert(lookup !== -1 && decision !== -1 && upsert !== -1, 'the holder lookup, decision and upsert must all be present');
-	assert(lookup < decision && decision < upsert, 'the athlete-holder check must run before the integration is written');
+	const store = h.indexOf('storeStravaLink(supabase, admin, userId, athleteId, tokens)');
+	assert(lookup !== -1 && decision !== -1 && store !== -1, 'the holder lookup, decision and store must all be present');
+	assert(lookup < decision && decision < store, 'the athlete-holder check must run before the integration is written');
 	assert(h.includes("connectRefusal('strava_already_linked', 409)"), 'another owner is a coded 409 refusal');
 	assert(h.includes("const admin = createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey())"),
 		'the holder lookup crosses users, so it needs the secret key, not the RLS-scoped client');
-});
-
-Deno.test('a racing connect that trips the unique index reads as already linked', () => {
-	const h = connectHandler();
-	const upsertErr = h.indexOf('if (upsertErr) {');
-	assert(upsertErr !== -1);
-	const branch = h.slice(upsertErr, h.indexOf("connectRefusal('store_integration_failed', 500)", upsertErr));
-	assert(branch.includes("upsertErr.code === '23505'") && branch.includes("connectRefusal('strava_already_linked', 409)"));
-});
-
-Deno.test('a connect makes the link live again', () => {
-	const h = connectHandler();
-	const upsert = h.slice(h.indexOf(".from('integrations').upsert("), h.indexOf("onConflict: 'user_id,provider'"));
-	assert(upsert.includes('disconnected_at: null') && upsert.includes('disconnected_reason: null'),
-		'a reconnect must clear the disconnected stamp, or the link stays invisible to the live-only index and lookups');
 });
 
 Deno.test('the missing-scope refusal revokes the just-issued grant only through the holder guard', () => {
@@ -208,11 +193,11 @@ Deno.test('the missing-scope refusal revokes the just-issued grant only through 
 Deno.test('the previous grant is read before Vault is overwritten and revoked only after the new one is stored', () => {
 	const h = connectHandler();
 	const read = h.indexOf('readPreviousGrant(supabase, userId)');
-	const store = h.indexOf("rpc('set_integration_tokens'");
+	const store = h.indexOf('storeStravaLink(');
 	const storeFailed = h.indexOf("connectRefusal('store_tokens_failed', 500)");
 	const revoke = h.indexOf('deauthorizePreviousGrant(previous!');
 	assert(read !== -1 && store !== -1 && revoke !== -1);
-	assert(read < store, 'the old tokens must be read before set_integration_tokens replaces them');
+	assert(read < store, 'the old tokens must be read before storeStravaLink replaces them');
 	assert(storeFailed < revoke, 'a failed store keeps the old grant: the revoke comes after it');
 	const guarded = h.slice(h.indexOf('if (mayDeauthorizePreviousGrant(', storeFailed), revoke);
 	assert(guarded.includes('try {'), 'the revoke is best effort and cannot fail the reconnect');

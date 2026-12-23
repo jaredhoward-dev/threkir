@@ -49,13 +49,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database } from '../_shared/database.ts';
 import { handleStravaActivityEvent, handleStravaDeauthorization } from './event.ts';
+import { refuseUncredentialed, secretRefusal } from './gate.ts';
 import { discardBody, readJsonWithLimit } from '../_shared/body_limit.ts';
-import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import * as Sentry from 'https://deno.land/x/sentry@8.40.0/index.mjs';
 import { sanitizeErrorForCapture } from '../_shared/sentry_scrub.ts';
 import {
-	WEBHOOK_SECRET_HEADER,
 	timingSafeEqual,
 	validateFreshness,
 } from '../_shared/webhook_security.ts';
@@ -97,43 +96,18 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		return refuseUnread(Response.json({ error: 'webhook_not_configured' }, { status: 503 }));
 	}
 
-	// IP-keyed rate limit BEFORE the secret check — closes the
-	// brute-force surface from /audit/all edge-functions Medium. A
-	// caller that has discovered the function URL (semi-public — it's
-	// registered with Strava's API) could otherwise grind the secret
-	// at network rate; `timingSafeEqual` closes the per-byte channel
-	// but doesn't slow the offline guess rate. 60 hits/hour/IP is
-	// generous for legitimate Strava traffic (a single subscription
-	// emits maybe 1-10 events/hour for an active user) and brutal
-	// for an attacker. Service-role client is required because
-	// `ipBucketKey` returns a synthetic UUID that can't satisfy the
-	// `auth.uid()` guard in `check_rate_limit`.
+	// The per-address limit counts only wrong guesses at a credential
+	// (`./gate.ts`). It needs the service-role client: `ipBucketKey` returns a
+	// synthetic UUID that can't satisfy the `auth.uid()` guard in
+	// `check_rate_limit`.
 	const adminClient = createClient<Database>(
 		Deno.env.get('SUPABASE_URL')!,
 		secretKey(),
 	);
-	{
-		const anonKey = await ipBucketKey(req);
-		const denied = await checkRateLimit(
-			adminClient,
-			anonKey,
-			'strava-webhook:anon',
-			60,
-			3600,
-			{ failClosed: true },
-		);
-		if (denied) return refuseUnread(denied);
-	}
+	const refused = await secretRefusal(req, webhookSecret, adminClient);
+	if (refused) return refuseUnread(refused);
 
 	const url = new URL(req.url);
-	// Header first, and NOT as a preference among equals: if a caller
-	// supplies the header it is the value we judge, so a wrong header
-	// can't fall through to a second attempt at the query param.
-	const headerSecret = req.headers.get(WEBHOOK_SECRET_HEADER);
-	const suppliedSecret = headerSecret ?? url.searchParams.get('secret');
-	if (!suppliedSecret || !timingSafeEqual(suppliedSecret, webhookSecret)) {
-		return refuseUnread(Response.json({ error: 'forbidden' }, { status: 403 }));
-	}
 
 	// GET: Strava webhook subscription handshake.
 	if (req.method === 'GET') {
@@ -146,7 +120,7 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		// response-latency differences. The two secrets are independent;
 		// hardening this one closes the side-channel.
 		if (!expectedToken || !timingSafeEqual(verifyToken, expectedToken)) {
-			return refuseUnread(Response.json({ error: 'forbidden' }, { status: 403 }));
+			return refuseUnread(await refuseUncredentialed(req, verifyToken, adminClient));
 		}
 
 		return refuseUnread(Response.json({ 'hub.challenge': challenge }));

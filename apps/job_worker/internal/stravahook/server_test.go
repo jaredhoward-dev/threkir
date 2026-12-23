@@ -491,90 +491,58 @@ func jsonInt(n int64) string {
 	return string(b)
 }
 
-// audit/strava Critical #2 — per-IP throttle BEFORE the secret-gate.
-func TestServer_IPRateLimitFiresBeforeSecretCompare(t *testing.T) {
+// Strava's deliveries come from a few addresses: only a caller that fails a
+// credential check may spend its address's allowance (decisions § 3179).
+func TestServer_IPRateLimitCountsOnlyRefusedCallers(t *testing.T) {
+	const secret = "right-secret-32-chars-long-deadbf"
 	srv := &Server{
-		WebhookSecret: "right-secret-32-chars-long-deadbf",
+		WebhookSecret: secret,
 		VerifyToken:   "verify",
 		Enqueuer:      &fakeEnqueuer{},
 		WebhookEvents: &fakeWebhookEvents{},
 	}
-	// Force the limiter into "no tokens left" by pre-allocating a
-	// custom one at rate=1/h and burning the first slot. The next
-	// call (from the SAME IP) must 429 — and crucially it must NOT
-	// fall through to the secret compare (which would 403 with a
-	// wrong secret).
-	srv.ipLimitImpl = newIPRateLimiter(1, time.Hour)
+	srv.ipLimitImpl = newIPRateLimiter(2, time.Hour)
 	srv.ipLimitOnce.Do(func() {})
-
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
-	ts := httptest.NewServer(mux)
-	t.Cleanup(ts.Close)
 
-	// First request burns the token.
-	r1, _ := http.NewRequest("GET", ts.URL+"/v1/strava/webhook?secret=right-secret-32-chars-long-deadbf&hub.mode=subscribe&hub.verify_token=verify&hub.challenge=x", nil)
-	r1.Header.Set("cf-connecting-ip", "1.2.3.4")
-	resp, err := http.DefaultClient.Do(r1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("first call should pass, got %d", resp.StatusCode)
-	}
-
-	// Second from same IP with the WRONG secret. A bypass of the
-	// limiter would land at the secret-compare → 403; correct
-	// behaviour is 429 (limiter fires first).
-	r2, _ := http.NewRequest("POST", ts.URL+"/v1/strava/webhook?secret=WRONG-still-32-chars-long-deadbeef", nil)
-	r2.Header.Set("cf-connecting-ip", "1.2.3.4")
-	resp2, err := http.DefaultClient.Do(r2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp2.Body.Close()
-	if resp2.StatusCode != http.StatusTooManyRequests {
-		t.Fatalf("expected 429 (rate-limit before secret), got %d", resp2.StatusCode)
-	}
-	if ra := resp2.Header.Get("Retry-After"); ra == "" {
-		t.Fatal("Retry-After header should be set on 429")
-	}
-}
-
-func TestServer_IPRateLimitPerKey(t *testing.T) {
-	// Different IPs maintain independent buckets.
-	srv := &Server{
-		WebhookSecret: "secret-32-chars-long-deadbeef-yyyy",
-		VerifyToken:   "v",
-		Enqueuer:      &fakeEnqueuer{},
-		WebhookEvents: &fakeWebhookEvents{},
-	}
-	srv.ipLimitImpl = newIPRateLimiter(1, time.Hour)
-	srv.ipLimitOnce.Do(func() {})
-
-	mux := http.NewServeMux()
-	srv.RegisterRoutes(mux)
-	ts := httptest.NewServer(mux)
-	t.Cleanup(ts.Close)
-
-	for _, ip := range []string{"1.1.1.1", "2.2.2.2", "3.3.3.3"} {
-		r, _ := http.NewRequest("GET", ts.URL+"/v1/strava/webhook?secret=secret-32-chars-long-deadbeef-yyyy&hub.mode=subscribe&hub.verify_token=v&hub.challenge=c", nil)
+	send := func(ip, query string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/v1/strava/webhook?"+query, nil)
 		r.Header.Set("cf-connecting-ip", ip)
-		resp, err := http.DefaultClient.Do(r)
-		if err != nil {
-			t.Fatal(err)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	good := "secret=" + secret + "&hub.verify_token=verify&hub.challenge=x"
+	for i := 0; i < 100; i++ {
+		if w := send("1.2.3.4", good); w.Code != http.StatusOK {
+			t.Fatalf("delivery %d with the secret answered %d", i, w.Code)
 		}
-		resp.Body.Close()
-		if resp.StatusCode != 200 {
-			t.Fatalf("ip %s first call should pass, got %d", ip, resp.StatusCode)
+	}
+	for i, c := range []struct {
+		ip, query string
+		want      int
+	}{
+		{"1.2.3.4", "", http.StatusForbidden},
+		{"1.2.3.4", "secret=wrong", http.StatusForbidden},
+		{"1.2.3.4", "secret=" + secret + "&hub.verify_token=wrong", http.StatusForbidden},
+		{"1.2.3.4", "secret=wrong", http.StatusTooManyRequests},
+		{"5.6.7.8", "secret=wrong", http.StatusForbidden},
+		{"1.2.3.4", good, http.StatusOK},
+	} {
+		w := send(c.ip, c.query)
+		if w.Code != c.want {
+			t.Errorf("step %d answered %d, want %d", i, w.Code, c.want)
+		}
+		if c.want == http.StatusTooManyRequests && w.Header().Get("Retry-After") == "" {
+			t.Error("a 429 needs Retry-After")
 		}
 	}
 }
 
 // TestIPRateLimiterTableStaysBounded pins the limiter table's size. clientIP
-// keys on caller-supplied forwarding headers and the throttle runs before the
-// shared-secret compare, so an unauthenticated caller could mint one permanent
+// keys on caller-supplied forwarding headers and the throttle counts callers
+// without the secret, so an unauthenticated caller could mint one permanent
 // bucket per fabricated header value — 500k of them retained ~88 MB for the
 // process lifetime, in the process the job-drain loop runs in.
 func TestIPRateLimiterTableStaysBounded(t *testing.T) {

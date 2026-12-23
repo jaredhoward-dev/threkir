@@ -206,6 +206,7 @@ Deno.test('a failed database step hands the event to the queue', async () => {
 		['webhook_events.insert', CREATE],
 		['integrations.select', CREATE],
 		['rpc.get_integration_tokens', CREATE],
+		['runs.select', CREATE],
 		['runs.insert', CREATE],
 		['rpc.get_integration_tokens', UPDATE],
 		['runs.select', UPDATE],
