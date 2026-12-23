@@ -296,7 +296,8 @@ day. Count the 30 days from it.
    raise `app_versions`.
 2. Publish the final Privacy Policy wording. The notice links to it.
 3. Send the test to the one admin account, and read it in the inbox and the
-   mailbox.
+   mailbox. If the text changes, release it and send the test again; the start
+   waits for that email.
 4. Start it with the link to the sign-off. It is refused before a test email has
    been sent.
 5. Read the progress until `state` is `sent`, then record `sent_on`.

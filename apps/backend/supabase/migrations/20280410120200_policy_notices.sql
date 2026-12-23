@@ -278,6 +278,10 @@ begin
     end if;
   end if;
 
+  -- A repeat is a test of the text as it is now, so it replaces the finished
+  -- one and starting waits for its email. One still on its way is left alone.
+  delete from private.policy_notice_deliveries d
+   where d.notice_key = p_key and d.is_test and d.email_status not in ('queued', 'sending');
   perform private.deliver_policy_notice(p_key, v_users, true);
   return private.policy_notice_status(p_key);
 end;

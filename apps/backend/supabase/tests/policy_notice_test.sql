@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(49);
+select plan(51);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, created_at, instance_id, aud, role)
 select ('a0710000-0000-4000-8000-00000000000' || v.n)::uuid, v.email, '', v.confirmed, now() - interval '10 days',
@@ -105,6 +105,14 @@ select throws_ok(
   $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684') $$,
   '55000', null, 'a test email still on its way is not a tested notice');
 select public.finish_policy_notice_email('connector_changes', pg_temp.acct('1'), 'sent');
+
+savepoint corrected_text;
+select private.send_policy_notice_test('connector_changes');
+select is(pg_temp.mail_jobs('1'), 2, 'a test repeated after its email went out sends another');
+select throws_ok(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684') $$,
+  '55000', null, 'and starting waits for that one, so a corrected text is seen first');
+rollback to savepoint corrected_text;
 
 -- ── starting ────────────────────────────────────────────────────────────────
 
