@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 
+import 'health_consent_gate.dart';
 import 'local_run_store.dart';
 
 /// Whether [drainImportQueue] got to the end of the queue. Runs it could not
@@ -34,10 +35,13 @@ Future<ImportDrain> drainImportQueue(
 Future<ImportDrain> _drain(
     ApiClient api, LocalRunStore store, bool Function()? stop) async {
   final held = <String>{};
+  final seriesTried = <String>{};
   while (true) {
-    if (api.userId == null || (stop?.call() ?? false)) {
+    final user = api.userId;
+    if (user == null || (stop?.call() ?? false)) {
       return ImportDrain.stopped;
     }
+    await _sendHeartRate(api, store, seriesTried, stop);
     await store.syncDeletes();
     // A run queued for deletion goes with the delete, not up.
     final deleting = store.pendingRemoteDeletesForUser(api.userId);
@@ -46,6 +50,7 @@ Future<ImportDrain> _drain(
     if (batch.isEmpty) {
       return held.isEmpty ? ImportDrain.finished : ImportDrain.stopped;
     }
+    if (api.userId != user) return ImportDrain.stopped;
     final RunPushOutcome outcome;
     try {
       outcome = await api.saveImportedRuns(batch);
@@ -64,7 +69,74 @@ Future<ImportDrain> _drain(
     ]);
     // The server's copy is the one to keep; the next refresh brings it here.
     if (outcome.alreadyStored.isNotEmpty) {
-      await store.deleteMany(outcome.alreadyStored.keys);
+      held.addAll(
+          await store.yieldToStored(outcome.alreadyStored, owner: user));
     }
+  }
+}
+
+/// Send the heart-rate series of imported runs that are on the server.
+///
+/// Sent only on a recorded yes to health data. No sends nothing, and drops
+/// the series only once the server has confirmed it: this session may be
+/// repeating an old answer, and consent been given on the web since. One that
+/// cannot be read leaves it on the phone for a later drain (decisions § 2514,
+/// § 3174). One that fails is kept too, and never holds up a run. One the
+/// server refuses is parked after a few tries, never dropped (§ 3185).
+///
+/// The list, the answer and the drop belong to the account signed in at the
+/// start. Once that changes nothing more is sent or dropped: the next
+/// account's "no", or its missing row, says nothing about these files.
+Future<void> _sendHeartRate(ApiClient api, LocalRunStore store,
+    Set<String> tried, bool Function()? stop) async {
+  final user = api.userId;
+  if (user == null) return;
+  bool over() => api.userId != user || (stop?.call() ?? false);
+  try {
+    final waiting = await store.importedHeartRateToSend();
+    for (final id in waiting) {
+      if (over()) return;
+      if (!tried.add(id)) continue;
+      final consented = await healthDataConsented(api);
+      if (consented == null || over()) return;
+      var refused = !consented;
+      if (consented) {
+        try {
+          final bytes = await store.readImportedHeartRate(id);
+          if (over()) return;
+          if (bytes == null) continue;
+          final outcome =
+              await api.attachImportedHrSeries(runId: id, gzippedBytes: bytes);
+          if (api.userId != user) return;
+          // Kept: a run deleted elsewhere takes its file with it once this
+          // phone hears of the delete, and any other reason may pass.
+          if (outcome == HrSeriesAttach.noRun) {
+            await store.noteHeartRateRefused(
+                id, LocalRunStore.heartRateRunMissing);
+            continue;
+          }
+          refused = outcome == HrSeriesAttach.noConsent;
+        } catch (e) {
+          debugPrint('import queue: heart rate of $id not sent: $e');
+          final reason = ApiClient.hrSeriesRefusal(e);
+          if (reason == null) continue;
+          // Storage answers a withdrawn consent and an expired session with a
+          // refusal too, so it counts only beside a fresh yes.
+          final still = await api.healthDataConsentNow();
+          if (still == null) continue;
+          if (api.userId != user) return;
+          if (still) {
+            await store.noteHeartRateRefused(id, reason);
+            continue;
+          }
+          refused = true;
+        }
+      }
+      if (refused && !await api.confirmNoHealthDataConsent()) return;
+      if (api.userId != user) return;
+      await store.dropImportedHeartRate(id);
+    }
+  } catch (e) {
+    debugPrint('import queue: heart rate not sent: $e');
   }
 }

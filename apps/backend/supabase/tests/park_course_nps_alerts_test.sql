@@ -9,11 +9,13 @@
 -- sweep did not see. No client reads or writes the table. Only an app admin
 -- reads the queue and acts on it, and closing from it closes the course with
 -- its note and marks every pending flag on it reviewed. A flag never changes
--- a course by itself. The queue holds every flag in a state, however many
+-- a course by itself. The targets carry each course's trail names, and a flag
+-- matched by a trail keeps the trail and the words that matched, which the
+-- queue returns (20280411100000). The queue holds every flag in a state, however many
 -- (20271228100001), gone ones last. The daily schedule is armed.
 
 begin;
-select plan(44);
+select plan(50);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -56,6 +58,9 @@ values
    'd1301111-0000-0000-0000-000000000004', 'state-loop', 'loop', 'osm', 'open', null),
   ('d1303333-0000-0000-0000-000000000005', 'd1302222-0000-0000-0000-000000000003',
    'd1301111-0000-0000-0000-000000000005', 'pulled-loop', 'loop', 'nps', 'open', null);
+
+update park_courses set trail_names = array['Lewis Falls Trail', 'Appalachian Trail']
+ where id = 'd1303333-0000-0000-0000-000000000001';
 
 -- ── The park code ───────────────────────────────────────────────────────────
 
@@ -135,9 +140,10 @@ select is(
     where t.park_id in ('d1302222-0000-0000-0000-000000000001', 'd1302222-0000-0000-0000-000000000002',
                         'd1302222-0000-0000-0000-000000000003')),
   jsonb_build_array(jsonb_build_object('code', 'shen', 'courses', jsonb_build_array(
-    jsonb_build_object('id', 'd1303333-0000-0000-0000-000000000001', 'name', 'Big Meadows Loop'),
-    jsonb_build_object('id', 'd1303333-0000-0000-0000-000000000002', 'name', 'Rapidan Trail')))),
-  'the targets are active NPS parks with a code, with their courses that are not closed');
+    jsonb_build_object('id', 'd1303333-0000-0000-0000-000000000001', 'name', 'Big Meadows Loop',
+                       'trail_names', jsonb_build_array('Lewis Falls Trail', 'Appalachian Trail')),
+    jsonb_build_object('id', 'd1303333-0000-0000-0000-000000000002', 'name', 'Rapidan Trail', 'trail_names', '[]'::jsonb)))),
+  'the targets are active NPS parks with a code, with their courses that are not closed and the trails each walks');
 
 create temp table recorded (n int, created int, seen int, gone int);
 grant select, insert on recorded to service_role;
@@ -186,7 +192,44 @@ select throws_ok(
 select throws_ok(
   $$select * from record_park_nps_alerts('d1302222-0000-0000-0000-000000000001', '{}', array[]::text[])$$,
   '22023', null, 'flags that are not a list are refused');
+
+-- A flag matched by a trail carries its evidence.
+select throws_ok(
+  $$select * from record_park_nps_alerts('d1302222-0000-0000-0000-000000000001',
+     '[{"course_id":"d1303333-0000-0000-0000-000000000001","alert_id":"AT-1","category":"Park Closure","title":"T","match":"trail"}]',
+     array['FIRE-1', 'AT-1'])$$,
+  '23514', null, 'a trail match without the trail and the words that matched is refused');
+insert into recorded select 20, * from record_park_nps_alerts(
+  'd1302222-0000-0000-0000-000000000001',
+  '[{"course_id":"d1303333-0000-0000-0000-000000000001","alert_id":"AT-1","category":"Park Closure",
+     "title":"Appalachian Trail Closure","description":"The Appalachian Trail is closed between A and B.","url":null,
+     "match":"trail_unclear","matched_trail":"Appalachian Trail","matched_text":"The Appalachian Trail is closed between A and B."}]',
+  array['FIRE-1', 'AT-1']);
+select is((select (created, seen, gone)::text from recorded where n = 20), '(1,0,0)', 'a trail match with its evidence is recorded');
+select is(
+  (select status from park_courses where id = 'd1303333-0000-0000-0000-000000000001'), 'open',
+  'a trail match never changes the course');
+insert into recorded select 21, * from record_park_nps_alerts(
+  'd1302222-0000-0000-0000-000000000001',
+  '[{"course_id":"d1303333-0000-0000-0000-000000000001","alert_id":"AT-1","category":"Park Closure",
+     "title":"Appalachian Trail Closure","description":"The Appalachian Trail is closed between A and B.","url":null,
+     "match":"trail","matched_trail":"Appalachian Trail","matched_text":"The Appalachian Trail is closed"}]',
+  array['FIRE-1', 'AT-1']);
+select is(
+  (select match || ':' || matched_text from park_course_nps_alerts where alert_id = 'AT-1'),
+  'trail:The Appalachian Trail is closed', 'a later sweep rewrites the match and its evidence');
 reset role;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"d1300000-0000-0000-0000-000000000002","role":"authenticated"}';
+select is(
+  (select q.match || ':' || q.matched_trail || ':' || q.matched_text from admin_park_nps_alerts() q where q.alert_id = 'AT-1'),
+  'trail:Appalachian Trail:The Appalachian Trail is closed', 'the queue returns the evidence');
+select is(
+  (select count(*)::int from admin_park_nps_alerts() q where q.alert_id = 'FIRE-1' and q.matched_trail is null and q.matched_text is null),
+  2, 'a flag matched by name carries none');
+reset role;
+delete from park_course_nps_alerts where alert_id = 'AT-1';
 
 -- ── The queue ───────────────────────────────────────────────────────────────
 

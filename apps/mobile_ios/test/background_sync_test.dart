@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -30,6 +31,20 @@ class _FakeApiClient extends ApiClient {
 
   @override
   String? get userId => fakeUserId;
+
+  final List<String> attachedSeries = [];
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => true;
+
+  @override
+  Future<HrSeriesAttach> attachImportedHrSeries({
+    required String runId,
+    required Uint8List gzippedBytes,
+  }) async {
+    attachedSeries.add(runId);
+    return HrSeriesAttach.stored;
+  }
 
   final List<List<Object>> waterTaps = [];
 
@@ -131,6 +146,20 @@ void main() {
   tearDown(() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     if (routeTempDir.existsSync()) routeTempDir.deleteSync(recursive: true);
+  });
+
+  test('sends an imported heart rate still waiting, with no run left to upload',
+      () async {
+    await store.saveImportedRuns([_untaggedRun('belt-1')], heartRate: {
+      'belt-1': Uint8List.fromList([1, 2, 3]),
+    });
+    await store.settleImports(['belt-1']);
+    expect(store.queuedImportCount, 0);
+    final api = _FakeApiClient();
+    await runBackgroundSyncCycle(api, store, routeStore);
+    expect(api.saveBatchCallCount, 0);
+    expect(api.attachedSeries, ['belt-1']);
+    expect(store.hasImportedHeartRate, isFalse);
   });
 
   // ────────────────────────────────────────────────────────────────

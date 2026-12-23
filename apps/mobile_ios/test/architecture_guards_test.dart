@@ -805,26 +805,21 @@ void main() {
       );
     });
 
-    test('_onStatsOverlaySized defers setState to a post-frame callback', () {
-      // Reason: the panel's size is reported synchronously from inside
-      // `_RenderLaidOutSizeReporter.performLayout` — we're still in the
-      // layout phase when the callback fires. Calling `setState` directly
-      // from here throws a "Build scheduled during frame" assertion.
-      // Repro: hold the stop button on the collapsed bar; the per-tick
-      // progress-ring rebuild triggers a panel relayout which reports a
-      // size mid-layout. Schedule the state change for the next frame.
-      final body = _extractMethodBody(
-        source,
-        r'void _onStatsOverlaySized\(Size size\)\s*\{',
-      );
+    test('the recording page\'s measured heights land after the frame', () {
+      // Reason: a size is known inside performLayout, where a setState throws
+      // "Build scheduled during frame". Repro: hold the stop button on the
+      // collapsed bar; the per-tick progress ring relays out the panel, which
+      // reports a size mid-layout. ReportSize posts every report, and the page
+      // has no reporter of its own.
+      final report = File('../../packages/ui_kit/lib/src/widgets/'
+              'report_size.dart')
+          .readAsStringSync();
       expect(
-        body,
+        _extractMethodBody(report, r'void performLayout\(\)\s*\{'),
         contains('addPostFrameCallback'),
-        reason: '_onStatsOverlaySized must wrap its setState in '
-            'WidgetsBinding.instance.addPostFrameCallback so the '
-            'rebuild lands in the next frame, not during the layout '
-            'pass that reported the size.',
       );
+      expect(source, contains('return MapUnderPanel('));
+      expect(source, isNot(contains('void performLayout()')));
     });
 
     test('_HoldToStopButton Listener is HitTestBehavior.opaque', () {

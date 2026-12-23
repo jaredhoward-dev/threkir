@@ -56,6 +56,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/103757824,way/103758246",
+      "trail_names": [
+        "Clear Lake - Ribbon Lake Trail",
+        "Wapiti Lake Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "yellowstone-canyon-10k.geojson",
       "elevation_m": 169,

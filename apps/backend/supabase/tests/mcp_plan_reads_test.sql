@@ -10,6 +10,8 @@
 --   4. Another runner's plan, a template, and a revoked grant read nothing.
 begin;
 select plan(28);
+-- What each consent page opens is mcp_consent_page_test.sql's subject.
+select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values

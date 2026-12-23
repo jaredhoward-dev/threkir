@@ -37,6 +37,8 @@
 		session: RaceSessionRow | null;
 		isDirector: boolean;
 		going: boolean;
+		/// The occurrence was called off, so there is nothing to join.
+		calledOff?: boolean;
 		courseCount: number;
 		courseChosen: boolean;
 		busy?: boolean;
@@ -55,6 +57,7 @@
 		session,
 		isDirector,
 		going,
+		calledOff = false,
 		courseCount,
 		courseChosen,
 		busy = false,
@@ -276,7 +279,7 @@
 		<p class="muted">{m('raceStart.closed')}</p>
 	{/if}
 
-	{#if attempt && attempt !== 'closed' && attempt !== 'not_open' && !isDirector}
+	{#if attempt && !calledOff && attempt !== 'closed' && attempt !== 'not_open' && !isDirector}
 		<div class="attempt" data-testid="self-timed-banner" data-attempt={attempt}>
 			{#if attempt === 'join'}
 				<p>{m('raceStart.joinHint')}</p>

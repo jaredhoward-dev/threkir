@@ -377,7 +377,7 @@ A simplified version of the web route builder, optimised for touch:
 
 Gesture UX: pinch to zoom, long-press to undo last waypoint, double-tap to finish.
 
-Draw a shape: the gesture button beside the mode chips turns one-finger drags into drawing (turn it off to pan again). The stroke is matched to roads and paths with the same shared helpers as web (`route_art.dart`), and a card above the controls shows the score and verdict; a match under 60 % is refused with a banner naming the score.
+Draw a shape: the gesture button at the top of the map's control stack turns one-finger drags into drawing (turn it off to pan again). The stroke is matched to roads and paths with the same shared helpers as web (`route_art.dart`), and a card above the controls shows the score and verdict; a match under 60 % is refused with a banner naming the score.
 
 **Done when:**
 - User can plan a 5km loop in under 3 minutes on a phone

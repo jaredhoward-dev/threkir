@@ -54,6 +54,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/665074404,way/665074408,way/665074409,way/699270048,way/699270050,way/699270051,way/699270059,way/773979931",
+      "trail_names": [
+        "Big Woods Trail",
+        "Cabin Trail",
+        "Campground Trail",
+        "Coyote Run",
+        "Pine Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "powhatan-5k.geojson",
       "elevation_m": 43,
@@ -204,6 +211,16 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20406076,way/665074404,way/665074407,way/665074408,way/665074409,way/699270048,way/699270050,way/699270051,way/699270059,way/699270069,way/1414156511,way/1414156512",
+      "trail_names": [
+        "Big Woods Trail",
+        "Cabin Trail",
+        "Campground Trail",
+        "Coyote Run",
+        "Gold Dust Trail",
+        "Pine Trail",
+        "River Trail",
+        "Turkey Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "powhatan-10k.geojson",
       "elevation_m": 92,

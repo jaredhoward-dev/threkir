@@ -18,6 +18,7 @@
  */
 
 import { GENERATE_PREFERENCES, type Fetcher, type GeneratePreference, type LoopCandidate } from './graphhopper';
+import { haversineMetres } from '../../geo/haversine';
 import { thrownMessage } from '../../core/supabase_error';
 
 /// Typed transport failure so the handler can distinguish "URL not set" from
@@ -70,13 +71,16 @@ export interface GraphCycleRequest {
 /// but its own unweighted retry is what found the loop, so a caller can be honest
 /// about an ask it couldn't meet.
 /// `strictLoop` describes a served `quiet_strict` loop, field by field;
-/// `strictFallbackReason` is the sidecar's word on why it could not serve one.
+/// `strictFallbackReason` is the sidecar's word on why it could not serve one, and
+/// `largestQuietLoop` the shorter loop it offers instead.
 export interface GraphCycleResult {
 	loop: LoopCandidate | null;
 	largestCleanM: number | null;
 	preferenceApplied: GeneratePreference | null;
 	strictLoop: StrictLoopDetail;
 	strictFallbackReason: SidecarStrictReason | null;
+	quietNetwork: QuietNetworkDetail;
+	largestQuietLoop: LargestQuietLoop | null;
 }
 
 /// What the map says helps a runner over a busy road. `none_mapped` is no data,
@@ -101,6 +105,32 @@ export interface StrictLoopDetail {
 	/// 0..1, the share of the loop's length run only once.
 	runOnceShare?: number;
 	turnArounds?: number;
+	/// Set only on a loop lengthened with dead-end spurs. Null means it was, by an
+	/// amount the sidecar did not report readably: absent would say it was not.
+	padding?: RoutePadding | null;
+}
+
+/// What a padded loop runs out and back, over the whole loop.
+export interface RoutePadding {
+	/// Dead ends run to and back from; the same number as `turnArounds`.
+	spurs: number;
+	/// Metres of street run twice. They make up twice this of `distanceM`.
+	runTwiceM: number;
+}
+
+/// How much quiet street and path a strict loop from the start can use, however
+/// long the ask. Both absent when the sidecar did not report it readably.
+export interface QuietNetworkDetail {
+	quietNetworkM?: number;
+	/// The measurement stopped early: the network is AT LEAST `quietNetworkM`.
+	quietNetworkCapped?: true;
+}
+
+/// The longest loop found that keeps every strict rule, offered when none fits
+/// the distance asked for. Always shorter than the ask, by `shortfallM`: show its
+/// own `distanceM`, never the distance the runner typed.
+export interface LargestQuietLoop extends LoopCandidate, StrictLoopDetail {
+	shortfallM: number;
 }
 
 /// Why a `quiet_strict` ask was not served, as the sidecar reports it: no quiet
@@ -190,12 +220,28 @@ function parseCrossing(json: unknown): RouteCrossing | null {
 	return out;
 }
 
+/// How far `runTwiceM` may miss what `runOnceShare` says it is, for rounding.
+const RUN_TWICE_TOLERANCE_M = 1;
+
+/// Parse the padding of a loop, which has to agree with the rest of its report.
+function parsePadding(
+	json: unknown,
+	loop: { distanceM?: unknown; runOnceShare?: number; turnArounds?: number },
+): RoutePadding | null {
+	const { spurs, runTwiceM } = (json ?? {}) as { spurs?: unknown; runTwiceM?: unknown };
+	if (typeof spurs !== 'number' || spurs < 1 || spurs !== loop.turnArounds) return null;
+	if (typeof runTwiceM !== 'number' || !(runTwiceM > 0)) return null;
+	if (typeof loop.distanceM !== 'number' || loop.runOnceShare === undefined) return null;
+	const want = (loop.distanceM * (1 - loop.runOnceShare)) / 2;
+	return Math.abs(runTwiceM - want) <= RUN_TWICE_TOLERANCE_M ? { spurs, runTwiceM } : null;
+}
+
 /// Parse what the sidecar says about a served strict loop. Pure. One unreadable
 /// crossing drops the whole list: a list a crossing short would tell the runner
 /// about fewer busy roads than they will meet. So does a list past MAX_CROSSINGS.
 export function parseStrictLoop(json: unknown): StrictLoopDetail {
 	const j = json as
-		| { crossings?: unknown; runOnceShare?: unknown; turnArounds?: unknown }
+		| { crossings?: unknown; runOnceShare?: unknown; turnArounds?: unknown; padding?: unknown; distanceM?: unknown }
 		| null;
 	const out: StrictLoopDetail = {};
 	if (Array.isArray(j?.crossings) && j.crossings.length <= MAX_CROSSINGS) {
@@ -206,6 +252,9 @@ export function parseStrictLoop(json: unknown): StrictLoopDetail {
 	if (typeof share === 'number' && share >= 0 && share <= 1) out.runOnceShare = share;
 	const turns = j?.turnArounds;
 	if (typeof turns === 'number' && Number.isInteger(turns) && turns >= 0) out.turnArounds = turns;
+	if (j?.padding !== undefined && j.padding !== null) {
+		out.padding = parsePadding(j.padding, { ...out, distanceM: j.distanceM });
+	}
 	return out;
 }
 
@@ -216,6 +265,60 @@ export function parseStrictFallbackReason(json: unknown): SidecarStrictReason | 
 	return (SIDECAR_STRICT_REASONS as readonly unknown[]).includes(v)
 		? (v as SidecarStrictReason)
 		: null;
+}
+
+/// Where the sidecar stops measuring (`quietNetworkCapM`), with a metre for
+/// rounding: a longer figure did not come from that measurement.
+const MAX_QUIET_NETWORK_M = 200_000 + 1;
+
+/// Parse the length of the quiet network. Pure. A cap flag we can't read counts as
+/// set, since "at least this much" is true either way.
+export function parseQuietNetwork(json: unknown): QuietNetworkDetail {
+	const j = json as { quietNetworkM?: unknown; quietNetworkCapped?: unknown } | null;
+	const m = j?.quietNetworkM;
+	if (typeof m !== 'number' || !(m >= 0 && m <= MAX_QUIET_NETWORK_M)) return {};
+	const capped = j?.quietNetworkCapped ?? false;
+	return capped === false ? { quietNetworkM: m } : { quietNetworkM: m, quietNetworkCapped: true };
+}
+
+/// How far the offered length and its shortfall may miss the ask, for rounding.
+const SHORTFALL_TOLERANCE_M = 1;
+/// How far apart the ends of an offered loop may be, for rounding.
+const CLOSED_TOLERANCE_M = 5;
+
+function isLngLat(c: unknown): c is [number, number] {
+	return (
+		Array.isArray(c) &&
+		c.length >= 2 &&
+		typeof c[0] === 'number' &&
+		Math.abs(c[0]) <= 180 &&
+		typeof c[1] === 'number' &&
+		Math.abs(c[1]) <= 90
+	);
+}
+
+/// Parse the shorter quiet loop. Pure. Null unless the whole line is readable, it
+/// ends where it starts, and its length plus its shortfall is the distance asked for: a short loop that does
+/// not say how short it is must not reach the runner.
+export function parseLargestQuietLoop(json: unknown, targetDistanceM: number): LargestQuietLoop | null {
+	const l = (json as { largestQuietLoop?: unknown } | null)?.largestQuietLoop as
+		| { coordinates?: unknown; distanceM?: unknown; shortfallM?: unknown }
+		| null
+		| undefined;
+	if (!l || !Array.isArray(l.coordinates) || l.coordinates.length < 4) return null;
+	if (!l.coordinates.every(isLngLat)) return null;
+	const [first, last] = [l.coordinates[0], l.coordinates[l.coordinates.length - 1]];
+	if (haversineMetres(first[1], first[0], last[1], last[0]) > CLOSED_TOLERANCE_M) return null;
+	const { distanceM, shortfallM } = l;
+	if (typeof distanceM !== 'number' || !(distanceM > 0)) return null;
+	if (typeof shortfallM !== 'number' || !(shortfallM > 0)) return null;
+	if (!(Math.abs(distanceM + shortfallM - targetDistanceM) <= SHORTFALL_TOLERANCE_M)) return null;
+	return {
+		coordinates: l.coordinates.map(([lng, lat]): [number, number] => [lng, lat]),
+		distanceM,
+		shortfallM,
+		...parseStrictLoop(l),
+	};
 }
 
 /// Parse the sidecar's `largestClean` distance. Pure. The sidecar reports
@@ -291,5 +394,7 @@ export async function fetchGraphCycle(
 		preferenceApplied: parsePreferenceApplied(json),
 		strictLoop: parseStrictLoop(json),
 		strictFallbackReason: parseStrictFallbackReason(json),
+		quietNetwork: parseQuietNetwork(json),
+		largestQuietLoop: parseLargestQuietLoop(json, req.targetDistanceM),
 	};
 }

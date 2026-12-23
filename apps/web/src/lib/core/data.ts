@@ -66,6 +66,7 @@ import {
 	type PlanTargets,
 } from '../nutrition/meal_plan';
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
+import { CALLED_OFF_REFUSAL } from '../social/rsvp_send';
 import { isParkChallengeMetric } from '../social/challenge_collection';
 import {
 	EARLIEST_RUN_YEAR,
@@ -4680,7 +4681,8 @@ export async function fetchNextRsvpedEvent(
 
 	// An RSVP row survives its occurrence being called off — the organiser can
 	// reinstate it — so the card has to subtract `event_exceptions` itself
-	// rather than trust that a `going` row means the run is on.
+	// rather than trust that a `going` row means the run is on. A failed read
+	// still shows the card: it only opens the event page, which reads again.
 	const { data: exceptionRows } = await supabase
 		.from('event_exceptions')
 		.select('event_id, instance_start')
@@ -4834,7 +4836,7 @@ async function enrichEvents(events: (Event & { park_course?: unknown })[]): Prom
 	// next instance is picked, so this read cannot join the parallel batch
 	// below — the counts RPC is keyed on the instant this resolves to. Only
 	// future exceptions can move the answer, so the scan stays small.
-	const { data: exceptionRows } = await queryChunked(ids, (part) =>
+	const { data: exceptionRows, error: exceptionsError } = await queryChunked(ids, (part) =>
 		supabase
 			.from('event_exceptions')
 			.select('event_id, instance_start')
@@ -4912,7 +4914,8 @@ async function enrichEvents(events: (Event & { park_course?: unknown })[]): Prom
 		park_course: parseEventParkCourse(e.park_course),
 		attendee_count: counts.get(e.id) ?? 0,
 		viewer_rsvp: rsvps.get(e.id) ?? null,
-		next_instance_start: liveMap.get(e.id) ?? null
+		next_instance_start: liveMap.get(e.id) ?? null,
+		cancellations_known: exceptionsError == null
 	}));
 }
 
@@ -5107,12 +5110,25 @@ export interface EventException {
 	cancelled_at: string;
 }
 
-export async function fetchEventExceptions(eventId: string): Promise<EventException[]> {
-	const { data } = await supabase
+/// Null when the read failed: that is not "none called off".
+export async function fetchEventExceptions(eventId: string): Promise<EventException[] | null> {
+	const { data, error } = await supabase
 		.from('event_exceptions')
 		.select('event_id, instance_start, cancelled_by, reason, cancelled_at')
 		.eq('event_id', eventId);
-	return (data as EventException[] | null) ?? [];
+	return error ? null : ((data as EventException[] | null) ?? []);
+}
+
+/// Whether one occurrence was called off. Throws on a failed read.
+export async function isOccurrenceCalledOff(eventId: string, instanceStart: string): Promise<boolean> {
+	const { data, error } = await supabase
+		.from('event_exceptions')
+		.select('instance_start')
+		.eq('event_id', eventId)
+		.eq('instance_start', instanceStart)
+		.maybeSingle();
+	if (error) throw dbError(error);
+	return data != null;
 }
 
 /// Event meetup coordinates, gated to active club members by the
@@ -5627,6 +5643,8 @@ export async function rsvpEvent(
 		.upsert(row, { onConflict: 'event_id,user_id,instance_start' })
 		.select('status')
 		.single();
+	// Plain, before dbError puts the code on the message: sendRsvp compares it.
+	if (error?.message === CALLED_OFF_REFUSAL) throw new Error(CALLED_OFF_REFUSAL);
 	if (error) throw dbError(error);
 	return (data?.status as RsvpStatus | undefined) ?? status;
 }
@@ -17210,7 +17228,8 @@ export async function adminDecideSegmentEffortAppeal(
 }
 
 /** `park_course_nps_alerts.match`, a rail in check_constraint_unions.mjs. */
-export type ParkNpsAlertMatch = 'named' | 'park_wide';
+export type ParkNpsAlertMatch = 'named' | 'trail' | 'trail_unclear' | 'park_wide';
+const PARK_NPS_ALERT_MATCHES: readonly ParkNpsAlertMatch[] = ['named', 'trail', 'trail_unclear', 'park_wide'];
 /** `park_course_nps_alerts.review_status`, a rail in check_constraint_unions.mjs. */
 export type ParkNpsAlertStatus = 'pending' | 'reviewed' | 'dismissed';
 
@@ -17231,6 +17250,10 @@ export interface ParkNpsAlert {
 	description: string;
 	url: string | null;
 	match: ParkNpsAlertMatch;
+	/** For `trail` and `trail_unclear`: the trail of the course the alert names,
+	 *  and the alert's words that matched it. */
+	matched_trail: string | null;
+	matched_text: string | null;
 	review_status: ParkNpsAlertStatus;
 	reviewed_at: string | null;
 	first_seen_at: string;
@@ -17259,7 +17282,9 @@ export async function fetchParkNpsAlerts(status: ParkNpsAlertStatus = 'pending')
 		url: r.url ?? null,
 		reviewed_at: r.reviewed_at ?? null,
 		gone_at: r.gone_at ?? null,
-		match: r.match === 'park_wide' ? 'park_wide' : 'named',
+		match: PARK_NPS_ALERT_MATCHES.find((m) => m === r.match) ?? 'named',
+		matched_trail: r.matched_trail ?? null,
+		matched_text: r.matched_text ?? null,
 		review_status: r.review_status === 'reviewed' || r.review_status === 'dismissed' ? r.review_status : 'pending',
 	}));
 }

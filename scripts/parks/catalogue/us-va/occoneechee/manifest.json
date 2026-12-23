@@ -54,6 +54,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/1378152505,way/20359776,way/1378123392",
+      "trail_names": [
+        "Panhandle Multi-use Trail",
+        "Panhandle Multi-use Trail Loop"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "occoneechee-half.geojson",
       "elevation_m": 132,
@@ -226,6 +230,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/1378152505,way/20359776,way/254430350,way/1378123392,way/1378152502",
+      "trail_names": [
+        "Panhandle Multi-use Trail",
+        "Panhandle Multi-use Trail Loop"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "occoneechee-10k.geojson",
       "elevation_m": 73,
@@ -332,6 +340,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/1378152505,way/20359776,way/250255420,way/1378123392,way/1378152503",
+      "trail_names": [
+        "Panhandle Multi-use Trail",
+        "Panhandle Multi-use Trail Loop"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "occoneechee-marathon.geojson",
       "elevation_m": 304,

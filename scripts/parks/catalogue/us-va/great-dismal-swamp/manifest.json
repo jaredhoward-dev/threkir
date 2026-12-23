@@ -52,6 +52,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20615842,way/828685843,way/828685844",
+      "trail_names": [
+        "Washington Ditch Road"
+      ],
       "source_checked_at": "2026-12-01",
       "geojson": "gds-washington-ditch-10k.geojson",
       "elevation_m": 0,

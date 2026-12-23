@@ -204,6 +204,7 @@ Future<int> pullMissingRuns(
   // previous account's runs against the next one's ids.
   if (api.userId != userId) return 0;
   if (mayApply != null && !mayApply()) return 0;
+  await store.claimOwned(userId, owned);
   await dropHeldStravaCopies(store, owned);
   final missing = planMissingRunIds(
     ownedIds: owned,

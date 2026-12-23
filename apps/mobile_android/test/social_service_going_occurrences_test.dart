@@ -114,6 +114,7 @@ void main() {
     expect([for (final e in found) e.row.id], ['e1', 'e2']);
     expect(found.first.nextInstanceStart.toUtc(), soon);
     expect(found.first.viewerRsvp, 'going');
+    expect(found.first.cancellationsKnown, isTrue);
     expect(exceptionReads, 1);
 
     final bounds = rsvpRead!.queryParametersAll['instance_start']!;
@@ -134,10 +135,18 @@ void main() {
   });
 
   test('a failed cancellation read fails the Run page answer, and the card '
-      'still shows the run', () async {
+      'still shows the run, marked as unchecked', () async {
+    final checked = await card();
+    expect(checked?.cancellationsKnown, isTrue);
+    expect(checked?.confirmedNextStart?.toUtc(), soon);
+    exceptionReads = 0;
+
     exceptionsStatus = 500;
     await expectLater(going(), throwsA(anything));
-    expect((await card())?.row.id, 'e1');
+    final shown = await card();
+    expect(shown?.row.id, 'e1');
+    expect(shown?.cancellationsKnown, isFalse);
+    expect(shown?.confirmedNextStart, isNull);
     expect(exceptionReads, 2);
   });
 

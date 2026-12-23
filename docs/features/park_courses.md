@@ -231,6 +231,17 @@ decisions § 2383.
   `run_park_course_times` returns it as `course_short_name` (migration
   `20280226100200`), and the web's and the phone's `RunParkCourseTime` carry
   it; no screen shows it yet (followups).
+- **`trail_names`** (text list, never null, at most 60; migration
+  `20280411100000`, issue #1647, decisions § 3191): the OSM names of
+  the ways the course's line walks ("Boogerman Trail", "Caldwell Fork Trail"),
+  each once. The build reads them from the snapshot by the traced line, not
+  from the spec's `osm_ways`, so a listed way the trace prunes is not named
+  (`scripts/parks/lib/trail_names.mjs`), and writes them to the manifest; the
+  load stores them. Names are kept as OSM writes them, "Loop Trail" included:
+  which ones are specific enough to match an alert is the closures sweep's
+  rule (Reports and closures), so changing it needs no rebuild. On 2026-12-23,
+  266 of the 272 live courses walked a named way and 258 (95%) one with a name
+  the sweep can use; of the 136 in NPS parks, 133 (98%).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -697,7 +708,7 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `course_time_status` parity pair (web `parks/course_time_status.ts`, Dart
   `course_time_status.dart`), fed only what run detail already reads (the
   run's park course times and its attempts):
-  1. the run holds a time or an attempt card: no line, the chips and cards
+  1. the run holds a time that is not `unclaimed`, or an attempt card: no line, the chips and cards
      speak (today's behaviour), whatever the phone wrote;
   2. `not_started` and neither: "No course time for this run. The clock never
      started because you did not set off from inside the start box.";
@@ -771,8 +782,10 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `RunParkCourseAttempts` reads the server's answer, the times and the
   attempts again every 30 s
   (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
-  when the line is no longer pending and on dispose. When a later read finds
-  the time or an attempt it tells run detail, which has the chips read again,
+  when the line is no longer pending and on dispose. An unclaimed time on
+  another course does not stop it (decisions § 3172). When a later read finds
+  a changed list of times, an unclaimed one included, or an attempt, it tells
+  run detail, which has the chips read again,
   so the time appears without reopening the screen. A failed re-read is
   logged and the next one still runs. Run detail has no pull-to-refresh.
 - **L4.** The line is additive: web renders it from derived state that falls
@@ -917,11 +930,14 @@ has its own standing: `catalogueEffortHeld` in
 of the rank pill, so it never reads as an unknown rank. The standing notes
 (`parkCourseStandingNotes`) leave an unclaimed time out, because the line
 above already says where it stands, and `pickShareCourse` leaves it off a
-share image because it does not count. Not built on the phone: two rules
-shared with web that still count an unclaimed time as a time, `boardPromptTime` (a private run with one
-counted and one unclaimed time is not asked "Show this run on the board?")
-and `courseTimeStatus` (an unclaimed time on a second course ends the pending
-line for a chosen course that has no answer yet).
+share image because it does not count.
+
+**An unclaimed time answers for no other time (decisions § 3172).** Two rules
+shared by web and the phone leave it out. `boardPromptTime` asks a private run
+"Show this run on the board?" about its counted time whether or not an
+unclaimed one sits beside it, and never names the unclaimed one.
+`courseTimeStatus` keeps "not ready yet" (or "the clock never started") for
+the chosen course while the only time written is an unclaimed one on another.
 
 **Add to board on the phone's finished-run summary.** A plain run (no chosen
 course) that covered a course shows the same line right after Stop:
@@ -1002,16 +1018,16 @@ change that.
   (`boardPromptTime`): the viewer owns the run; the run's audience is Only
   me (not public, not followers, not shared with named people, and not
   while that is still unknown); the owner has not answered Not now for it;
-  and every park course time the run holds is `ok` and
-  `counts_on_boards`. A run with a time that is excluded, under review or
+  and every park course time the run holds, `unclaimed` ones left out, is
+  `ok` and `counts_on_boards`, with at least one such time. A run with a time that is excluded, under review or
   blocked by the run-level rule (see "Seasons and boards") shows that
   time's note and no prompt: making the run public would not put it on a
   board, and the note's own fix comes first.
 - **What it says.** "Show this run on the board?", then one sentence naming
   the course and the time and saying what making the run public does (the
   run and its track are visible to anyone, privacy zones cut out), then
-  Make public and Not now. The first time the server lists is the one
-  named.
+  Make public and Not now. The first of those times the server lists is the
+  one named.
 - **Make public is the existing path.** The button opens the confirm every
   other control uses (web `requestMakePublic`, phone `_publish`), which
   reads the owner's privacy zones and says whether the track enters one,
@@ -1532,7 +1548,8 @@ course from the run* below).
   server allows before the start is not the phone's lower bound: the course
   can be loaded the day before, and the server judges the run's own start.
   The button does not follow the club event screen's occurrence picker. Not
-  going, or a next occurrence called off, shows the block without the
+  going, or a next occurrence that is called off or whose cancellations
+  could not be read (decisions § 3173), shows the block without the
   button; the "Runs <course>" row still opens the course page, whose own
   button is unchanged. Ignoring the action changes nothing. No new string:
   `parksRunThisCourse` and the existing closure and failure lines. The idle
@@ -2841,6 +2858,28 @@ decisions § 3144).
   is closed flags every course (`park_wide`), the ones it names as `named`. NPS
   files partial closures (a parking lot, a climbing area) as `Park Closure` too,
   so the category alone flags nothing.
+- **The match by trail** (`park-closures-sweep/trails.ts`, issue #1647,
+  decisions § 3191): an alert also flags a course when it closes a
+  trail the course walks (`trail_names`), whatever the course is called.
+  `trail` is a closure of the trail; `trail_unclear` is one a person has to
+  place: a section ("between X and Y", "from A to B", "a portion of"), a
+  detour, a road (most often shut to cars only), a hazard short of a closure,
+  a closure that only may happen, or a name that may be part of a longer one.
+  Each place the alert writes the name is read on its own. A trail offered as
+  the way round, said to be open, or only locating something ("the junction
+  with the Huskey Gap Trail"), a closure to cars, bikes, stock or camping, and
+  a parking lot or campground of the same name flag nothing, nor does a closure
+  said to be over ("no longer closed", "has reopened", "has been lifted"). A
+  list under "The following trails are closed:" and a headline that is only a
+  trail's name both carry the closure, and Mt/Mount and St/Saint are one word. "Ridge Trail" is
+  not found inside "Blue Ridge Trail", and a name of generic words only ("Loop
+  Trail", "Main Trail", "Orange Trail") never matches. The flag keeps the
+  trail and the sentence that matched (`matched_trail`, `matched_text`), which
+  the review page shows. One alert flags a course once, by the first of
+  `named`, `trail`, `park_wide`, `trail_unclear` that holds. Not matched: a
+  closure named by area ("all trails at the Malvern Hill unit") or by an
+  abbreviation ("the AT"), a trailhead, and a trail NPS calls something OSM
+  does not.
 - **The record** (`record_park_nps_alerts`, service role only): one row per
   course and alert; an alert whose text changed goes back to pending; one NPS
   stopped listing is stamped `gone_at` and kept. A park whose request failed
@@ -4212,12 +4251,17 @@ These gate going live, not the code:
 
 - NPS closures: Deno `supabase/functions/park-closures-sweep/lib.test.ts`
   (the match against a recorded NPS answer, `fixtures/nps_alerts_2026-11-10.json`,
-  and written alerts: named and short names, Information without a closure,
+  and written alerts, and in `trails.test.ts` the trail match against the 206
+  alerts nps.gov showed for the catalogue's NPS parks on 2026-12-23, notices
+  from parks' conditions pages, and the live courses' `trail_names` of that
+  day, each reading checked by hand, with the written cases marked synthetic:
+  named and short names, Information without a closure,
   partial closures filed as Park Closure, whole-park closures, word
   boundaries, clipping, no key in the URL) and `handler.test.ts` (the cron
   gate, no key asking nothing, one request per ten parks with a pause, paging,
   a failed chunk recording nothing, the schedule and the gate); pgTAP
-  `park_course_nps_alerts_test.sql` (the code's CHECK and its load, grants, the
+  `park_course_trail_names_test.sql` (the load of `trail_names`) and
+  `park_course_nps_alerts_test.sql` (a trail match and its evidence, the code's CHECK and its load, grants, the
   targets, created / seen / changed / gone, each refusal, the admin queue,
   close from a flag and dismiss, 250 flags in one state all returned with the
   gone one last); web `parks/nps_alert_queue.test.ts` (the queue order) and
@@ -4267,9 +4311,9 @@ These gate going live, not the code:
   skipped checkpoint, a failed read leaving the page standing, no card for a
   run with no attempt, never asked for by anyone else).
 - Board prompt (issue #1588, decisions § 2973): the `board_prompt` pair
-  (`parks/board_prompt.test.ts` ↔ `test/board_prompt_test.dart`, 9 mirrored:
+  (`parks/board_prompt.test.ts` ↔ `test/board_prompt_test.dart`, 10 mirrored:
   owner only, private only, not after Not now, no time, an off-board time of
-  any kind, the stored list's parsing and its cap; web has 1 more for the
+  any kind, an unclaimed time ignored, the stored list's parsing and its cap; web has 1 more for the
   storage key); Playwright `parks/run-board-prompt.spec.ts` (the prompt and
   its sentence, Make public through the share confirm, Cancel keeping the
   run private, Not now surviving a reload, an off-board time and a public

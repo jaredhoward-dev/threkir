@@ -56,6 +56,11 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/10417676,way/62045207,way/62045210,way/62045211,way/62045212,way/147100766,way/162322280,way/162322281,way/162322289,way/162322296,way/162322306,way/162322307,way/162322431,way/162322548,way/162322576,way/162322655,way/162802156,way/302328433,way/414874246,way/452749731,way/452749734,way/1084395452,way/1085020437,way/1085020438,way/1085020439,way/1121208886,way/1121208887,way/1268301881,way/1268301882",
+      "trail_names": [
+        "Bike Path",
+        "Cook's Meadow Trail",
+        "Valley Loop Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "yosemite-valley-5k.geojson",
       "elevation_m": 17,
@@ -254,6 +259,11 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/10417676,way/61981049,way/61981050,way/61981051,way/62045207,way/62045210,way/62045211,way/62045212,way/147100766,way/162322278,way/162322280,way/162322281,way/162322282,way/162322283,way/162322292,way/162322296,way/162322302,way/162322303,way/162322306,way/162322307,way/162322363,way/162322431,way/162322655,way/162802156,way/302328433,way/414874246,way/452749731,way/452749734,way/487817864,way/1084395452,way/1085020437,way/1085020438,way/1085020439,way/1121208886,way/1121208887,way/1268301881,way/1320515110,way/1448172010,way/1448172011",
+      "trail_names": [
+        "Bike Path",
+        "Cook's Meadow Trail",
+        "Valley Loop Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "yosemite-valley-10k.geojson",
       "elevation_m": 48,
@@ -516,6 +526,15 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/30097589,way/30097597,way/62045207,way/62045210,way/62045211,way/62045212,way/162322279,way/162322281,way/162322296,way/162322297,way/162322307,way/162322354,way/162322366,way/162322373,way/162322375,way/162322377,way/162322380,way/162322716,way/162322763,way/162384001,way/162637277,way/220380913,way/220380914,way/226800473,way/291401757,way/302328433,way/302328437,way/485700034,way/485700035,way/538517912,way/687674017,way/1035237742,way/1085020438,way/1085020439,way/1389402522,way/1389402524,way/1389402525",
+      "trail_names": [
+        "Bike Path",
+        "Cook's Meadow Trail",
+        "Four Mile Trail",
+        "Lower Yosemite Fall Trail",
+        "Southside Drive",
+        "Swinging Bridge",
+        "Valley Loop Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "yosemite-valley-half.geojson",
       "elevation_m": 180,
@@ -829,6 +848,15 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/30097589,way/30097597,way/62045207,way/62045210,way/62045211,way/62045212,way/162322279,way/162322281,way/162322296,way/162322297,way/162322307,way/162322354,way/162322366,way/162322373,way/162322375,way/162322377,way/162322380,way/162322716,way/162322763,way/162384001,way/162637277,way/220380913,way/220380914,way/226800473,way/291401757,way/302328433,way/302328437,way/485700034,way/485700035,way/538517912,way/687674017,way/1035237742,way/1085020438,way/1085020439,way/1389402522,way/1389402524,way/1389402525",
+      "trail_names": [
+        "Bike Path",
+        "Cook's Meadow Trail",
+        "Four Mile Trail",
+        "Lower Yosemite Fall Trail",
+        "Southside Drive",
+        "Swinging Bridge",
+        "Valley Loop Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "yosemite-valley-marathon.geojson",
       "elevation_m": 371,

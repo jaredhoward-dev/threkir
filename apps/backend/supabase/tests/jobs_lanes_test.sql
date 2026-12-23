@@ -87,8 +87,8 @@ select is((select kind from claimed where n = 5), 'lifecycle_email', 'one in ten
 select is((select kind from claimed where n = 10), 'segment_match', 'and one in ten is the import');
 
 -- Retries stay in their lane.
-insert into jobs (kind, payload, scheduled_at)
-values ('segment_match', '{"run_id":"1a000000-0000-0000-0000-00000000f002"}', now());
+insert into jobs (kind, payload, scheduled_at, status, attempts, locked_at, locked_by)
+values ('segment_match', '{"run_id":"1a000000-0000-0000-0000-00000000f002"}', now(), 'running', 1, now(), 'w');
 select is((select defer_job(id, 0) from jobs
             where payload ->> 'run_id' = '1a000000-0000-0000-0000-00000000f002'),
   'queued', 'a deferred job is queued again');

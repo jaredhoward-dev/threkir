@@ -78,6 +78,7 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 - **No Strava club.** `set_club_strava_link` is SECURITY DEFINER, so the row freeze does not reach it and a host club's owner passed its owner/admin check: a runner who admins a Strava club could have claimed it for their run's host club (the column is unique). It answers `not_club_admin` for a host club (`20280214100008`).
 - **No thread.** `club_posts.club_id` is required and a host club has no members to post, so a host run has no discussion thread in v1.
 - **RSVP notifications** go to the host (the host club's owner), as for a club organiser.
+- **A called-off run takes no RSVP** (decisions § 3176). The run is an ordinary event, so the server's `event_attendees_called_off_guard` covers it, and I'm going asks again first when the page could not read the cancellations ([clubs.md](clubs.md)).
 - **Third-party event names** (decisions § 2460) bind Threkir's own course surfaces; a posted title is user content and goes through reports. #1627 checks titles of runs linked to a park course.
 - **The name shown** is the host's display name when they posted; a later rename does not follow (v1).
 - **Parity:** `nearYouHref` and any other helper that builds an event link is a declared TS↔Dart pair; both halves change together.

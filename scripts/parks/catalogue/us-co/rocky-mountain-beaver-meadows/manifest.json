@@ -65,6 +65,10 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/174575641,way/174575643,way/253539591,way/253539592,way/253539593,way/253539594,way/253539595,way/549788011,way/1098410081,way/1224643523",
+      "trail_names": [
+        "Moraine Park Trail",
+        "Upper Beaver Meadows Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "rocky-mountain-beaver-meadows-5k.geojson",
       "elevation_m": 123,

@@ -55,6 +55,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/206381030,way/1013397871,way/1154907749,way/1177643141,way/1177643143",
+      "trail_names": [
+        "Chancellorsville History Loop Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "chancellorsville-5k.geojson",
       "elevation_m": 42,
@@ -187,6 +190,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/206381030,way/1013397871,way/1154907749,way/1177643141,way/1177643143",
+      "trail_names": [
+        "Chancellorsville History Loop Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "chancellorsville-10k.geojson",
       "elevation_m": 83,

@@ -209,17 +209,38 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
   Future<void> _toggleGoing(EventView e) async {
     if (_rsvpBusy || !e.hasLiveOccurrence) return;
     setState(() => _rsvpBusy = true);
+    var calledOff = false;
     try {
       if (e.viewerRsvp == 'going') {
         await widget.social.clearRsvp(e.row.id, e.nextInstanceStart);
       } else {
-        await widget.social.rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
+        calledOff = !e.cancellationsKnown &&
+            await widget.social
+                .isOccurrenceCalledOff(e.row.id, e.nextInstanceStart)
+                .timeout(kBackendLoadTimeout);
+        if (!calledOff) {
+          try {
+            await widget.social
+                .rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
+          } catch (err) {
+            if (!isCalledOffRefusal(err)) rethrow;
+            calledOff = true;
+          }
+        }
+        if (calledOff && mounted) {
+          showTopBanner(
+            context,
+            AppLocalizations.of(context).eventOccurrenceCancelled,
+            duration: const Duration(seconds: 6),
+          );
+        }
       }
       final fresh = await widget.social.fetchEventById(e.row.id);
       if (mounted && fresh != null) setState(() => _event = fresh);
     } catch (err) {
       debugPrint('GroupRunScreen rsvp failed: $err');
-      if (mounted) {
+      // A reload that fails after the called-off banner must not replace it.
+      if (mounted && !calledOff) {
         final l10n = AppLocalizations.of(context);
         showTopBanner(context, l10n.eventRsvpFailed(friendlyError(l10n, err)));
       }
@@ -418,7 +439,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                 ownDistanceM: e.row.distanceM,
                 onOpen: () => _open.openOnce(() => _openParkCourse(course)),
                 onRun: eventCourseRunOffered(
-                  nextLive: e.hasLiveOccurrence ? e.nextInstanceStart : null,
+                  nextLive: e.confirmedNextStart,
                   goingNext: going,
                   started: _startedOccurrence,
                   goingStarted: _goingStarted,

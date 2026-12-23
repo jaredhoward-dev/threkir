@@ -1,6 +1,7 @@
 // The phone's copy of the last parks and courses viewed, so a park or course
 // page opens with no signal and Run this course loads (#1584).
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core_models/core_models.dart';
@@ -22,6 +23,7 @@ ParkCourseListing _course(String id, {String? routeId}) => ParkCourseListing(
     createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
     seasonalClosures: const [],
     seasonOpenEnded: false,
+    trailNames: const [],
   ),
   segment: GlobalSegmentRow(
     id: 'seg-$id',
@@ -78,6 +80,31 @@ void main() {
     expect(route?.route.distanceMetres, 5000);
     // The waypoints the viewer may run against, not the row's own line.
     expect(route?.waypoints.map((w) => w.lat), [37, 37.01]);
+  });
+
+  test('a copy saved before a list column existed still opens', () async {
+    await cache.saveCourse(_course('c1'));
+    final file = dir.listSync(recursive: true).whereType<File>().single;
+    final all = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+    var stripped = 0;
+    void strip(Object? node) {
+      if (node is Map) {
+        if (node.containsKey('trail_names')) stripped++;
+        node.remove('trail_names');
+        node.values.forEach(strip);
+      } else if (node is List) {
+        node.forEach(strip);
+      }
+    }
+
+    strip(all);
+    expect(stripped, 1);
+    file.writeAsStringSync(jsonEncode(all));
+
+    final reopened = ParkCourseCache(directory: () async => dir);
+    final course = await reopened.readCourse('c1');
+    expect(course?.value.segment.name, 'Course c1');
+    expect(course?.value.course.trailNames, isEmpty);
   });
 
   test('nothing saved reads as no copy', () async {

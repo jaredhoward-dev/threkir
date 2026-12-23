@@ -56,6 +56,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/44729022,way/268145331,way/268145334,way/290252265,way/630269455,way/987006104",
+      "trail_names": [
+        "Halemauʻu Trail",
+        "Keoneheʻeheʻe"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "haleakala-summit-marathon.geojson",
       "elevation_m": 1461,

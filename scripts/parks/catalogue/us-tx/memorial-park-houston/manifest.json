@@ -45,6 +45,9 @@
       "difficulty": "easy",
       "geometry_source": "osm",
       "source_ref": "way/184036113,way/379737513,way/379737516,way/379737518,way/379737522,way/379737525,way/379737526,way/379737527,way/379737529,way/379737530,way/1025324976,way/1220401314,way/1220401315,way/1220401316,way/1266640533,way/1266640534",
+      "trail_names": [
+        "Seymour Lieberman Exercise Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "seymour-lieberman-trail.geojson",
       "distance_m": 4882,
@@ -154,6 +157,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/184036113,way/203366551,way/379737513,way/379737516,way/379737518,way/379737522,way/379737525,way/379737526,way/379737527,way/379737529,way/379737530,way/1025324976,way/1220401314,way/1220401315,way/1220401316,way/1266640533,way/1266640534",
+      "trail_names": [
+        "Seymour Lieberman Exercise Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "memorial-park-5k.geojson",
       "elevation_m": 3,
@@ -267,6 +273,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/184036113,way/203366551,way/379737513,way/379737516,way/379737518,way/379737522,way/379737525,way/379737526,way/379737527,way/379737529,way/379737530,way/1025324976,way/1220401314,way/1220401315,way/1220401316,way/1266640533,way/1266640534",
+      "trail_names": [
+        "Seymour Lieberman Exercise Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "memorial-park-10k.geojson",
       "elevation_m": 6,

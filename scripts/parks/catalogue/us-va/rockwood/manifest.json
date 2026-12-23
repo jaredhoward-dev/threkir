@@ -54,6 +54,15 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/287519753,way/317933558,way/317933559,way/317933561,way/317933562,way/317933563,way/317933564,way/317933565,way/970957724,way/1336065296,way/1336065297",
+      "trail_names": [
+        "Blue Trail",
+        "Green Trail",
+        "Orange Trail",
+        "Purple Trail",
+        "Red Trail",
+        "White Trail",
+        "Yellow"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "rockwood-park-5k.geojson",
       "elevation_m": 75,
@@ -303,6 +312,15 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/287519753,way/317933558,way/317933559,way/317933561,way/317933562,way/317933563,way/317933564,way/317933565,way/970957724,way/1336065296,way/1336065297",
+      "trail_names": [
+        "Blue Trail",
+        "Green Trail",
+        "Orange Trail",
+        "Purple Trail",
+        "Red Trail",
+        "White Trail",
+        "Yellow"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "rockwood-park-10k.geojson",
       "elevation_m": 140,

@@ -52,6 +52,7 @@ The GDPR Art 5(1)(e) storage-limitation principle requires retention to be "no l
 | **Connector tool-call record** (`mcp_tool_calls`) | Postgres | 90 days from `created_at`; ON DELETE CASCADE on account deletion | `purge-stale-mcp-tool-calls` cron (`20280222100000_mcp_tool_call_audit.sql`, daily) | One row per tool a connected AI assistant called: the OAuth client id, the tool, the argument names (never values) and the outcome (decisions § 3051). The owner can read their own rows; exported in the Art 20 archive (`mcp_tool_calls.json`). **Pre-deploy gate: owner + CISO / Security Analyst + counsel sign-off on the 90-day window and the Privacy Policy `#ai-connectors` sentence** |
 | **Drafted plan changes** (`plan_change_drafts`) | Postgres | 7 days after the draft expires (8 days from `created_at`); ON DELETE CASCADE with the plan and the account | `purge-stale-plan-change-drafts` cron (`20280309100000_plan_change_drafts.sql`, daily) | A change a connected AI assistant proposed: the planned workouts before and after, notes included, and the warnings. Owner-readable; exported (`plan_change_drafts.json`, decisions § 3113) |
 | **Drafted whole plans** (`training_plan_drafts`) | Postgres | 30 days after the draft expires (37 days from `created_at`); ON DELETE CASCADE on account deletion | `purge-stale-training-plan-drafts` cron (`20280312100000_whole_plan_drafts.sql`, daily) | A whole training plan a connected AI assistant drafted for the runner to start in the app: the plan, its weeks, the grade, and which plan it would end. Owner-readable; in the Art 20 export. |
+| **Consent page a connected app was approved on** (`private.connector_consent_pages`) | Postgres | As long as the account, like the `auth.oauth_consents` row it describes; ON DELETE CASCADE on account deletion | FK cascade | The OAuth client id, the version of the consent page the runner pressed Allow on, and when. The connector is held to what that page listed. A removed app's row stays, no longer counts, and is replaced when the app is approved again. No client can read it; in the Art 20 archive as `consent_page_version` and `consent_page_approved_at` in `connected_apps.json` |
 | **Plans a connected app drafted** (`private.app_drafted_plans`) | Postgres | As long as the plan; ON DELETE CASCADE with the plan, and so with the account | FK cascade | The plan's id and when it was started, nothing else, so the connector does not present an app's text as the runner's own. No client can read it, not in the Art 20 archive; the plan itself is |
 | **Saved plan changes** (`plan_changes`) | Postgres | As long as the plan; ON DELETE CASCADE with the plan and the account | FK cascade | What a connected AI assistant changed in the plan, which app, and the rows before, so the runner can see and undo it. No heart-rate target is ever copied. Owner-readable; exported (`plan_changes.json`) |
 | **Background-job records** (`jobs`) | Postgres | 30 days after terminal state (`finished_at`) | `purge-stale-jobs` cron (`20260928_001_gdpr_dsar_closeouts.sql`) | Holds the user's UUID inside `payload`, and a queued bulk job holds it in `owner` until it is claimed (cleared by `claim_next_job`, `20280324100200`); `delete-account` also drains both synchronously at deletion |
@@ -125,7 +126,7 @@ reports purge. The reports purge and the route-photo orphan sweep each read a
 `private.feature_flags` gate; the reports one is on (`20271022000001`), and the
 route-photo sweep does nothing until its gate is. The park course month-close
 job also raises notices, and both its sweep and its notices wait on its
-`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty-three live schedules are not retention
+`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty-four live schedules are not retention
 jobs and are excluded: `enqueue-token-refresh`, `build-direct-messages-body-trgm`
 (which builds the message-search index online and is a no-op once it exists), `enqueue-event-reminders`,
 `enqueue-workout-reminders`, `race-sessions-tick` (which creates, fires and
@@ -133,6 +134,8 @@ closes scheduled and self-timed race sessions and raises the starting-soon
 notice; it deletes nothing), `enqueue-weekly-digest`, `enqueue-lifecycle-drip`,
 `enqueue-safety-overdue-emails`, `sweep-challenge-completions`,
 `jobs-stuck-alert`, `jobs-failed-alert`, `jobs-backlog-alert`,
+`requeue-lost-jobs` (which puts a job whose worker died back in the queue, or
+fails it — it updates and inserts jobs, and deletes nothing),
 `mcp-tool-failures-alert` (which fails its run when connector calls fail),
 `export-retention-overrun-alert`, `expire-event-waitlist-offers` (which
 removes a lapsed paid-waitlist offer so the seat can be offered on — a state
@@ -169,6 +172,40 @@ with it. That guard exists because nothing did: `20270709000001` unscheduled
 sweep for nine migrations ([decisions § 1507](../architecture/decisions.md)).
 The ten exclusions are declared **by name** in the guard, so a new schedule
 cannot join them by being forgotten — an unclassified job fails.
+
+## On the runner's own devices
+
+Sign-out and account deletion are different promises. Sign-out keeps an account's runs and routes on the phone, hidden behind their owner tag, for when it signs in again. After a deletion nobody ever can, so once the server has confirmed it the app removes them too ([decisions § 3177](../architecture/decisions.md); `apps/mobile_android/lib/account_erasure.dart`).
+
+Confirmed means the `delete-account` function answered `{ok: true}`, which it sends last, after the auth user is gone. An error, a timeout or no connection removes nothing. A marker (`account_erasure/<user id>`, an empty file) is written first and removed last, so an erasure the app was killed in is finished at the next start, before recovery or any sync.
+
+The answer can be lost after the account is gone. Asking again is safe: a valid, unexpired token whose user Auth no longer finds is answered `{ok: true}` too, and the app offers the retry where it shows the failure. If the app is closed instead, `account_erasure_unconfirmed/<user id>` (an empty file, written before the request) has the next start ask Auth whether the account is gone. That question deletes nothing, and any answer but "no such user" for a valid token leaves everything on the phone and removes the file ([decisions § 3186](../architecture/decisions.md)). Once the token has expired, about an hour after it was issued, nothing can prove the deletion and the data stays.
+
+| On the phone | At sign-out | At a confirmed deletion |
+|---|---|---|
+| Runs with their tracks, edits waiting to be sent, blocked and refused lists, import queue | Kept, hidden from other accounts | Those tagged with the account (recorded or pulled while it was signed in), and untagged ones the server lists as its own, are removed |
+| Runs recorded signed out that never reached an account | Kept; whoever signs in next takes them on | Kept, the same |
+| Heart rate waiting to be sent (`runs/import_heart_rate`, and the folder per account inside it) | Kept | Removed with its run; the account's folder is removed |
+| Run deletes waiting to be sent (`runs/deletes`) | Kept | Removed. Each erased run leaves its id, with no owner, for 30 days, so the background task cannot upload it |
+| Crash recovery (`runs/in_progress*.json`) | Removed | Removed |
+| Routes, their owner tags, markers and edits, waiting route deletes | Kept, hidden | Those the account saved or owns are removed |
+| Offline map packs and race-plan settings of those routes | Kept | Removed |
+| Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One the watch delivers later, recorded before the deletion, is dropped whoever is signed in by then. The dates the phone had the account are kept without its id. One that cannot be read says no owner and stays until its 30-day sweep |
+| A Strava archive import: its position and the copy of the archive | Kept | Stopped and removed |
+| Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
+| The unfinished gym form (`gym_compose_draft`) | Removed. It names its account, so one the app was killed before removing is never offered to another | Removed |
+| Settings bags, saved plan, unsent water, message drafts, the home-screen widget, park courses on the watch | Removed | Removed |
+| Every other preference that names the account (race entries, parkrun barcode, stride calibration, closed panels) | Mostly kept, read by its owner only | Removed |
+| The last map positions | Removed | Removed |
+| The app's own temporary folder (backups and exports being shared) | A full backup made and not yet saved is removed; the rest is kept until the system clears it | Files from before the deletion are removed, the share sheet's copies included |
+| Map tiles seen on any map, language, theme | Kept, they belong to the phone | Kept |
+| Backups and exports the runner saved or shared elsewhere | Kept, they are the runner's | Kept |
+
+Nothing is scheduled with the phone's notification service, so there is nothing to cancel there; push tokens are removed on the server.
+
+On the web the browser keeps no runs. After a confirmed deletion every `localStorage` key holding the account's id is removed (`apps/web/src/lib/core/forget_account.ts`).
+
+A phone that is not the one the account was deleted from still holds its copy: it is signed out when its session fails, which is a sign-out like any other.
 
 ## Backups
 

@@ -54,6 +54,9 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/968248859,way/968261403,way/1164047176",
+      "trail_names": [
+        "Loop Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "machicomoco-5k.geojson",
       "elevation_m": 3,
@@ -173,6 +176,9 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/968248859,way/968261403,way/1164047176",
+      "trail_names": [
+        "Loop Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "machicomoco-10k.geojson",
       "elevation_m": 6,
@@ -328,6 +334,10 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/968248859,way/968261403,way/1164047176",
+      "trail_names": [
+        "Forestry Trail",
+        "Loop Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "machicomoco-half.geojson",
       "elevation_m": 0,

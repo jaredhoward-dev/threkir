@@ -107,12 +107,29 @@ void main() {
     expect(exceptionReads, 1);
   });
 
-  test("the screens' own cancellation read still answers none cancelled "
-      'when it fails', () async {
+  test("the screens' own cancellation read tells a failure from none "
+      'cancelled', () async {
+    final social = SocialService.withClient(client);
+    expect(await social.fetchCancelledInstances('e1'), isEmpty);
     exceptionsStatus = 500;
+    expect(await social.fetchCancelledInstances('e1'), isNull);
+  });
+
+  test('isOccurrenceCalledOff answers for one occurrence and throws when the '
+      'read fails', () async {
+    final social = SocialService.withClient(client);
+    expect(await social.isOccurrenceCalledOff('e1', instance), isFalse);
+    exceptions = [
+      {'instance_start': '2026-12-15T23:30:00+00:00'},
+    ];
+    expect(await social.isOccurrenceCalledOff('e1', instance), isTrue);
     expect(
-      await SocialService.withClient(client).fetchCancelledInstances('e1'),
-      isEmpty,
+      await social.isOccurrenceCalledOff(
+          'e1', instance.add(const Duration(days: 7))),
+      isFalse,
     );
+    exceptionsStatus = 500;
+    await expectLater(
+        social.isOccurrenceCalledOff('e1', instance), throwsA(anything));
   });
 }

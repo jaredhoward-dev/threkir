@@ -69,6 +69,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20413889,way/164024869,way/168547797,way/1315450300,way/1315450301",
+      "trail_names": [
+        "High Bridge Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "high-bridge-station-10k.geojson",
       "elevation_m": 13,
@@ -168,6 +171,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/164073280,way/164076332,way/164076340,way/164078570,way/164078573,way/164078574,way/164078575,way/164078578,way/168547797,way/970538169,way/970538170,way/1221364554,way/1223501049,way/1223501050,way/1223501054,way/1223501055,way/1223501056,way/1223501057,way/1315447974,way/1315447975,way/1315447976,way/1315447977,way/1315450299,way/1315450300,way/1315450301",
+      "trail_names": [
+        "High Bridge Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "river-road-to-prospect-half.geojson",
       "elevation_m": 80,
@@ -332,6 +338,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20413889,way/164024869,way/164073280,way/164076332,way/164076340,way/164078570,way/164078573,way/164078574,way/164078575,way/164078578,way/168547797,way/168927569,way/168927570,way/970538169,way/970538170,way/1221364554,way/1223501030,way/1223501031,way/1223501042,way/1223501043,way/1223501047,way/1223501048,way/1223501049,way/1223501050,way/1223501054,way/1223501055,way/1223501056,way/1223501057,way/1315444729,way/1315444730,way/1315447974,way/1315447975,way/1315447976,way/1315447977,way/1315450299,way/1315450300,way/1315450301,way/1315450304,way/1315450305",
+      "trail_names": [
+        "High Bridge Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "orchard-road-to-elam-marathon.geojson",
       "elevation_m": 119,
@@ -599,6 +608,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/164073280,way/164076332,way/164076340,way/169790104,way/1223501046,way/1223501047,way/1223501048,way/1223501049,way/1223501050,way/1315439286,way/1315439287,way/1315444722,way/1315444723,way/1315444729,way/1315444730,way/1315447974,way/1315447975,way/1315447976,way/1315447977",
+      "trail_names": [
+        "High Bridge Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "pamplin-50k.geojson",
       "elevation_m": 122,
@@ -849,6 +861,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20413889,way/164024869,way/164073280,way/164076332,way/164076340,way/164078570,way/164078573,way/164078574,way/164078575,way/164078578,way/168547797,way/169790104,way/970538169,way/970538170,way/1221364554,way/1223501046,way/1223501047,way/1223501048,way/1223501049,way/1223501050,way/1223501054,way/1223501055,way/1223501056,way/1223501057,way/1315439286,way/1315439287,way/1315444722,way/1315444723,way/1315444729,way/1315444730,way/1315447974,way/1315447975,way/1315447976,way/1315447977,way/1315450299,way/1315450300,way/1315450301,way/1315450304,way/1315450305",
+      "trail_names": [
+        "High Bridge Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "pamplin-50mi.geojson",
       "elevation_m": 168,
@@ -1264,6 +1279,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20413889,way/164024869,way/164073280,way/164076332,way/164076340,way/164078570,way/164078573,way/164078574,way/164078575,way/164078578,way/168547797,way/168927569,way/168927570,way/169790104,way/970538169,way/970538170,way/1221364554,way/1223501030,way/1223501031,way/1223501035,way/1223501036,way/1223501042,way/1223501043,way/1223501046,way/1223501047,way/1223501048,way/1223501049,way/1223501050,way/1223501054,way/1223501055,way/1223501056,way/1223501057,way/1315439286,way/1315439287,way/1315444722,way/1315444723,way/1315444729,way/1315444730,way/1315447974,way/1315447975,way/1315447976,way/1315447977,way/1315450299,way/1315450300,way/1315450301,way/1315450304,way/1315450305",
+      "trail_names": [
+        "High Bridge Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "pamplin-100k.geojson",
       "elevation_m": 198,

@@ -161,3 +161,30 @@ func BuildTestArterialGrid(rows, cols, busyCol int, spacingM, originLat, originL
 	g := assemble(ways, coords, newGreenGrid(nil), notes)
 	return g, Stats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Ways: len(ways)}
 }
+
+// BuildTestSpurRing builds a square quiet loop of 1200 m, a node every 100 m from
+// its south-west corner, with a dead-end street of each given length running
+// outward from successive nodes of its south, east and north sides.
+func BuildTestSpurRing(originLat, originLng float64, spursM ...float64) (*Graph, Stats) {
+	b := newBuilder()
+	at := func(id int64, x, y float64) {
+		b.addNode(id, Coord{Lat: originLat + metresToDegLat(y), Lng: originLng + metresToDegLng(x, originLat)})
+	}
+	sides := [4][4]float64{{0, 0, 1, 0}, {300, 0, 0, 1}, {300, 300, -1, 0}, {0, 300, 0, -1}}
+	for i := 0; i < 12; i++ {
+		s, d := sides[i/3], float64(i%3)*100
+		at(int64(i), s[0]+s[2]*d, s[1]+s[3]*d)
+	}
+	for i := int64(0); i < 12; i++ {
+		b.addSegment(i, (i+1)%12, classResidential)
+	}
+	// One node past each corner, so every spur leaves the ring at a right angle.
+	for i, m := range spursM {
+		anchor := 1 + i + i/2
+		s, d := sides[anchor/3], float64(anchor%3)*100
+		at(int64(12+i), s[0]+s[2]*d+s[3]*m, s[1]+s[3]*d-s[2]*m)
+		b.addSegment(int64(anchor), int64(12+i), classResidential)
+	}
+	g := b.finalize()
+	return g, Stats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Ways: 1 + len(spursM)}
+}

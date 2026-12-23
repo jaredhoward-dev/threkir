@@ -71,8 +71,8 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 	},
 	'src/lib/settings/settings_write.ts': { count: 1, reason: 'an Error message, rendered through errorCopy' },
 	'src/lib/training/plan_app_change.ts': {
-		count: 1,
-		reason: "a phrase of undo_plan_change's English database message, matched to a catalogue reason and never shown",
+		count: 2,
+		reason: "phrases of undo_plan_change's and discard_plan_change_draft's English database messages, matched to a catalogue reason and never shown",
 	},
 	'src/lib/billing/revenuecat_links.ts': { count: 2, reason: 'operator config validation, reported at build time' },
 	'src/lib/billing/donate_link.ts': { count: 1, reason: 'operator config validation, reported at build time' },

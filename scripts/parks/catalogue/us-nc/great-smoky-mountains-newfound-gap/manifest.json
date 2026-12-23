@@ -56,6 +56,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/167431985,way/167432212,way/167434371,way/359902628,way/359902629,way/1356499345,way/1443994302,way/1443994303",
+      "trail_names": [
+        "Appalachian Trail",
+        "Dry Sluice Gap Trail",
+        "Grassy Branch Trail",
+        "Sweat Heifer Creek Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "great-smoky-mountains-newfound-gap-half.geojson",
       "elevation_m": 1175,

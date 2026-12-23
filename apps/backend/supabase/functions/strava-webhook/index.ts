@@ -34,9 +34,12 @@
 /// captured POST is otherwise replayable forever. Each actionable
 /// event is bound to a 7-day freshness window on `event_time` AND
 /// deduped via `webhook_events` (provider='strava', event_id =
-/// '<owner>:<object>:<aspect>:<event_time>') — first writer wins,
-/// any 23505 unique-violation maps to a 200 ok-skipped. Mirrors the
-/// revenuecat-webhook pattern; see migration 20260623_001.
+/// '<owner>:<object>:<aspect>:<event_time>'): a 23505 unique-violation
+/// maps to a 200 ok-skipped. See migration 20260623_001.
+///
+/// Nothing is acknowledged that could still be lost: `./event.ts` queues
+/// the event as a `strava_event` job before it reserves the dedupe row, and
+/// takes the job back once the work is done here (decisions § 3171).
 ///
 /// Activity ingestion is delegated to `../_shared/strava.ts` so the
 /// webhook and the backfill EF (`strava-import`) write byte-identical
@@ -45,35 +48,25 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database } from '../_shared/database.ts';
-import {
-	fetchStravaActivityWithGrant,
-	ingestActivity,
-	isAlreadyImported,
-	isStravaRunFamily,
-	stravaSport,
-	narrowRunOnStravaUpdate,
-	stravaGrantFromRead,
-	type StravaFetchResult,
-	StravaGearLinker,
-} from '../_shared/strava.ts';
-import { resolveImportAudience } from '../_shared/privacy_default.ts';
+import { handleStravaActivityEvent, handleStravaDeauthorization } from './event.ts';
+import { refuseUncredentialed, secretRefusal } from './gate.ts';
 import { discardBody, readJsonWithLimit } from '../_shared/body_limit.ts';
-import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import * as Sentry from 'https://deno.land/x/sentry@8.40.0/index.mjs';
 import { sanitizeErrorForCapture } from '../_shared/sentry_scrub.ts';
 import {
-	WEBHOOK_SECRET_HEADER,
 	timingSafeEqual,
 	validateFreshness,
 } from '../_shared/webhook_security.ts';
 import { secretKey } from '../_shared/api_keys.ts';
 import {
 	type StravaWebhookEvent,
-	disconnectDeauthorizedAthlete,
 	isAthleteDeauthorization,
-	resolveStravaAthleteOwner,
 } from '../_shared/strava_disconnect.ts';
+
+/// The worker decodes these into int64, so anything else would be queued as
+/// a payload it can never read.
+const isStravaId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
 
 Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	// Body cap is enforced in the POST branch below via readJsonWithLimit
@@ -103,43 +96,18 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		return refuseUnread(Response.json({ error: 'webhook_not_configured' }, { status: 503 }));
 	}
 
-	// IP-keyed rate limit BEFORE the secret check — closes the
-	// brute-force surface from /audit/all edge-functions Medium. A
-	// caller that has discovered the function URL (semi-public — it's
-	// registered with Strava's API) could otherwise grind the secret
-	// at network rate; `timingSafeEqual` closes the per-byte channel
-	// but doesn't slow the offline guess rate. 60 hits/hour/IP is
-	// generous for legitimate Strava traffic (a single subscription
-	// emits maybe 1-10 events/hour for an active user) and brutal
-	// for an attacker. Service-role client is required because
-	// `ipBucketKey` returns a synthetic UUID that can't satisfy the
-	// `auth.uid()` guard in `check_rate_limit`.
+	// The per-address limit counts only wrong guesses at a credential
+	// (`./gate.ts`). It needs the service-role client: `ipBucketKey` returns a
+	// synthetic UUID that can't satisfy the `auth.uid()` guard in
+	// `check_rate_limit`.
 	const adminClient = createClient<Database>(
 		Deno.env.get('SUPABASE_URL')!,
 		secretKey(),
 	);
-	{
-		const anonKey = await ipBucketKey(req);
-		const denied = await checkRateLimit(
-			adminClient,
-			anonKey,
-			'strava-webhook:anon',
-			60,
-			3600,
-			{ failClosed: true },
-		);
-		if (denied) return refuseUnread(denied);
-	}
+	const refused = await secretRefusal(req, webhookSecret, adminClient);
+	if (refused) return refuseUnread(refused);
 
 	const url = new URL(req.url);
-	// Header first, and NOT as a preference among equals: if a caller
-	// supplies the header it is the value we judge, so a wrong header
-	// can't fall through to a second attempt at the query param.
-	const headerSecret = req.headers.get(WEBHOOK_SECRET_HEADER);
-	const suppliedSecret = headerSecret ?? url.searchParams.get('secret');
-	if (!suppliedSecret || !timingSafeEqual(suppliedSecret, webhookSecret)) {
-		return refuseUnread(Response.json({ error: 'forbidden' }, { status: 403 }));
-	}
 
 	// GET: Strava webhook subscription handshake.
 	if (req.method === 'GET') {
@@ -152,7 +120,7 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		// response-latency differences. The two secrets are independent;
 		// hardening this one closes the side-channel.
 		if (!expectedToken || !timingSafeEqual(verifyToken, expectedToken)) {
-			return refuseUnread(Response.json({ error: 'forbidden' }, { status: 403 }));
+			return refuseUnread(await refuseUncredentialed(req, verifyToken, adminClient));
 		}
 
 		return refuseUnread(Response.json({ 'hub.challenge': challenge }));
@@ -174,29 +142,24 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	const event = guarded.body ?? {};
 
 	if (isAthleteDeauthorization(event)) {
-		// Strava API terms require acting on a deauthorization. Always 200:
-		// Strava retries a non-200, and a retry can do nothing a failed
-		// first attempt could not. Not deduped — disconnecting is
-		// idempotent — but freshness-gated like an activity event, so a
-		// captured POST cannot be replayed later to cut a user's
-		// re-established connection.
+		// Strava API terms require acting on a deauthorization. Freshness-gated
+		// like an activity event; inside that window, a link connected again
+		// since the event is kept (`./event.ts`).
 		const athleteId = event.owner_id;
 		if (
-			typeof athleteId !== 'number' ||
-			typeof event.event_time !== 'number' ||
+			!isStravaId(athleteId) ||
+			!isStravaId(event.event_time) ||
 			validateFreshness(event.event_time * 1000, Date.now()) !== 'ok'
 		) {
 			return new Response('OK');
 		}
-		const { failed } = await disconnectDeauthorizedAthlete(adminClient, athleteId);
-		if (failed > 0) {
+		return await handleStravaDeauthorization(adminClient, athleteId, event.event_time, (failed) => {
 			Sentry.captureMessage('strava deauthorization not fully applied', {
 				level: 'error',
 				tags: { alert: 'strava_deauth_failure' },
 				extra: { failed },
 			});
-		}
-		return new Response('OK');
+		});
 	}
 
 	// Any update to an activity is read again: Strava sends `updates.private`
@@ -214,10 +177,10 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	const activityId = event.object_id;
 	const ownerId = event.owner_id;
 	const eventTime = event.event_time;
-	if (!activityId || !ownerId) {
+	if (!isStravaId(activityId) || !isStravaId(ownerId)) {
 		return Response.json({ error: 'missing_object_id_or_owner_id' }, { status: 400 });
 	}
-	if (typeof eventTime !== 'number') {
+	if (!isStravaId(eventTime)) {
 		return Response.json({ error: 'missing_event_time' }, { status: 400 });
 	}
 
@@ -227,185 +190,25 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	//   1. Freshness — reject events whose event_time is older than
 	//      REPLAY_WINDOW_MS or further in the future than CLOCK_SKEW_MS.
 	//      Catches captures sitting on a flash drive.
-	//   2. Event-id dedupe — first writer to webhook_events wins.
-	//      Strava doesn't send a server-side unique event id, so we
-	//      synthesise one from owner+object+aspect+event_time. A
-	//      replayed POST with the same body inserts the same key and
-	//      raises 23505, which we map to 200 ok-skipped.
-	//
+	//   2. Event-id dedupe — Strava doesn't send a server-side unique
+	//      event id, so `./event.ts` synthesises one from
+	//      owner+object+aspect+event_time.
 	if (validateFreshness(eventTime * 1000, Date.now()) !== 'ok') {
 		return Response.json({ error: 'event_outside_freshness_window' }, { status: 400 });
 	}
 
-	const supabase = createClient<Database>(
-		Deno.env.get('SUPABASE_URL')!,
-		secretKey(),
+	return await handleStravaActivityEvent(
+		adminClient,
+		{
+			object_type: 'activity',
+			object_id: activityId,
+			aspect_type: updated ? 'update' : 'create',
+			owner_id: ownerId,
+			event_time: eventTime,
+		},
+		// The sanitizer keeps a PostgREST error's row-bearing details/hint out
+		// of Sentry (audit-findings 2026-05-30 High).
+		(err, alert) => Sentry.captureException(sanitizeErrorForCapture(err), { tags: { alert } }),
 	);
-
-	const eventId = `${ownerId}:${activityId}:${event.aspect_type}:${eventTime}`;
-	const { error: dedupeErr } = await supabase
-		.from('webhook_events')
-		.insert({ provider: 'strava', event_id: eventId });
-	if (dedupeErr) {
-		if (dedupeErr.code === '23505') {
-			return Response.json({ ok: true, skipped: 'duplicate_event' });
-		}
-		// Log the SQLSTATE code only — a PostgREST `.message` (and the
-		// `details`/`hint` it travels with) can echo the offending row's
-		// values into the shared function-log aggregator. The code is
-		// enough to triage the error class. /audit/all edge-functions
-		// 2026-05-30 Low.
-		console.error('Webhook dedupe insert failed (code):', dedupeErr?.code ?? 'unknown');
-		return Response.json({ ok: false, error: 'dedupe_failed' }, { status: 500 });
-	}
-
-	// Look up the live link for this Strava athlete. Zero rows: the user
-	// isn't connected (or disconnected since the webhook fired), and a 200
-	// stops Strava retrying a payload we can never act on. Several rows
-	// predate integrations_live_external_id_uniq (decisions § 2622): the most
-	// recently updated link takes the event, rather than a single-row read erroring
-	// and dropping it for every holder. A failed lookup is transient, so the
-	// dedupe row is rolled back and Strava is asked to retry.
-	const owner = await resolveStravaAthleteOwner(supabase, String(ownerId));
-	if (owner.status === 'lookup_failed') {
-		const { error: undoErr } = await supabase
-			.from('webhook_events')
-			.delete()
-			.eq('provider', 'strava')
-			.eq('event_id', eventId);
-		if (undoErr) {
-			console.error('strava-webhook: failed to roll back dedupe row after owner lookup (code):', undoErr.code ?? 'unknown');
-		}
-		return Response.json({ error: 'owner_lookup_failed' }, { status: 500 });
-	}
-	if (owner.status === 'none') {
-		return new Response('OK');
-	}
-	if (owner.status === 'many') {
-		console.warn('strava-webhook: athlete linked to several live integrations', {
-			alert: 'strava_duplicate_athlete_link',
-			holders: owner.holders,
-		});
-	}
-
-	const userId = owner.userId;
-
-	const askStravaAgain = async (error: string): Promise<Response> => {
-		// The dedupe row would turn Strava's retry into a skipped duplicate.
-		const { error: undoErr } = await supabase
-			.from('webhook_events')
-			.delete()
-			.eq('provider', 'strava')
-			.eq('event_id', eventId);
-		if (undoErr) {
-			console.error('strava-webhook: failed to roll back dedupe row before retry (code):', undoErr.code ?? 'unknown');
-		}
-		return Response.json({ error }, { status: 500 });
-	};
-
-	// Webhooks fire whenever Strava feels like it, including hours after the
-	// user last opened the app, so the token is refreshed within 5 minutes
-	// of expiry. Null: the user disconnected Strava but the integration row
-	// outlived the disconnect. A token read that failed throws instead, and a
-	// refresh that failed for now turns a refused read into a retry.
-	let accessToken = '';
-	const fetchActivity = async (): Promise<StravaFetchResult | null> => {
-		const { data: tokenRows, error: tokenErr } = await supabase.rpc(
-			'get_integration_tokens',
-			{ p_user_id: userId, p_provider: 'strava' },
-		);
-		const tokenRow = stravaGrantFromRead(tokenRows, tokenErr);
-		if (tokenRow === null) return null;
-		const read = await fetchStravaActivityWithGrant(supabase, userId, tokenRow, activityId);
-		accessToken = read.accessToken;
-		return read.result;
-	};
-
-	if (updated) {
-		try {
-			const outcome = await narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity);
-			if (outcome !== 'retry') return new Response('OK');
-		} catch (err) {
-			Sentry.captureException(sanitizeErrorForCapture(err), { tags: { alert: 'strava_privacy_failure' } });
-		}
-		// The run may still be open to more people than on Strava.
-		return await askStravaAgain('privacy_update_failed');
-	}
-
-	// A backfill running concurrently may have already written this
-	// activity; no point fetching the detail again.
-	if (await isAlreadyImported(supabase, userId, activityId)) {
-		return new Response('OK');
-	}
-
-	let fetchResult: StravaFetchResult | null;
-	try {
-		fetchResult = await fetchActivity();
-	} catch (err) {
-		// Nothing is imported yet, so a redelivery cannot duplicate the run.
-		Sentry.captureException(sanitizeErrorForCapture(err), { tags: { alert: 'strava_ingest_failure' } });
-		return await askStravaAgain('token_read_failed');
-	}
-	if (fetchResult === null) {
-		// We can't act on this event; ack 200 so Strava stops retrying.
-		return new Response('OK');
-	}
-	if (fetchResult.status === 'rate_limited') {
-		// Strava retries a non-200 (up to 3 attempts).
-		return await askStravaAgain('upstream_rate_limited');
-	}
-	if (fetchResult.status === 'not_found') {
-		// Activity vanished between webhook + fetch (deleted within
-		// seconds, very unusual but possible). 200 prevents retries.
-		return new Response('OK');
-	}
-	const activity = fetchResult.activity;
-
-	// Drop activities Strava records but we don't surface — rides etc.
-	// ingestActivity now also rejects defensively, but a graceful early
-	// 200 OK here avoids logging an error on each non-run webhook hit.
-	if (!isStravaRunFamily(stravaSport(activity))) {
-		return new Response('OK');
-	}
-
-	try {
-		// Capped to who can see the activity on Strava inside ingestActivity.
-		const audience = await resolveImportAudience(supabase, userId);
-		const { runId } = await ingestActivity(
-			supabase,
-			userId,
-			accessToken,
-			activity,
-			audience.isPublic,
-			audience.followersOnly,
-		);
-		await new StravaGearLinker(supabase, accessToken).link(runId, activity.gear_id);
-	} catch (err) {
-		// Log but ack 200 so Strava doesn't retry — a retried import
-		// would create a duplicate before the dedupe can catch it.
-		// Log the message only — Postgrest `err.details` / `err.hint`
-		// can leak schema-adjacent data into the log aggregator.
-		// /audit/all edge-functions Low.
-		console.error('strava-webhook ingest failed', {
-			alert: 'strava_ingest_failure',
-			activityId,
-			userId,
-			error: err instanceof Error ? err.message : String(err),
-		});
-		// audit/strava May 2026 Low #4 — surface to Sentry with an
-		// explicit tag so dashboards light up. The `withSentry`
-		// wrapper catches throws from the handler body; this
-		// `try/catch` swallows BEFORE the wrapper sees, so we need
-		// to capture explicitly. Run through the shared sanitizer so a
-		// PostgREST error's row-bearing details/hint never reach Sentry
-		// (audit-findings 2026-05-30 High) — the same minimisation the
-		// withSentry catch + _shared captureException apply.
-		Sentry.captureException(sanitizeErrorForCapture(err), {
-			tags: { alert: 'strava_ingest_failure' },
-			extra: { activityId, userId },
-		});
-	}
-
-	return new Response('OK');
 }));
 

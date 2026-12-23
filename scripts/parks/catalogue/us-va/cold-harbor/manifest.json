@@ -56,6 +56,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20279308,way/20286978,way/320263974,way/320263976,way/455394851,way/320263980,way/455394850,way/320263962,way/20286996,way/20260277",
+      "trail_names": [
+        "Anderson Wright Drive",
+        "Extended Loop Trail",
+        "Main Trail",
+        "Western Trail"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "cold-harbor-5k.geojson",
       "elevation_m": 61,
@@ -242,6 +248,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20279308,way/20286978,way/320263974,way/320263976,way/455394851,way/320263980,way/455394850,way/320263962,way/20286996,way/20260277",
+      "trail_names": [
+        "Anderson Wright Drive",
+        "Extended Loop Trail",
+        "Main Trail",
+        "Western Trail"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "cold-harbor-10k.geojson",
       "elevation_m": 129,

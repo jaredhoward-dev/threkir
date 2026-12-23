@@ -85,7 +85,9 @@ class WatchIngest {
       }
       return true;
     }
-    if (api == null || owner == null) return false;
+    if (api == null || owner == null || !queue.isRunOf(owner, payload)) {
+      return false;
+    }
     try {
       await api.saveRun(
         runFromWatchPayload(

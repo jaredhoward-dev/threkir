@@ -55,7 +55,7 @@ function makeMock(opts: MockOpts) {
 		queries.push(q);
 		// deno-lint-ignore no-explicit-any
 		const b: any = {};
-		for (const fn of ['select', 'eq', 'lt', 'gt', 'order', 'limit']) {
+		for (const fn of ['select', 'eq', 'is', 'lt', 'gt', 'order', 'limit']) {
 			b[fn] = (...args: unknown[]) => {
 				q.calls.push({ fn, args });
 				return b;
@@ -135,6 +135,9 @@ Deno.test('the sweep asks only for Strava integrations, and only the expiring on
 	// The provider predicate is the one that keeps a Garmin or parkrun row
 	// out of Strava's OAuth endpoint entirely.
 	assertEquals(argsOf(q, 'eq'), [['provider', 'strava']]);
+
+	// A link that is not live is not refreshed, whatever tokens it holds.
+	assertEquals(argsOf(q, 'is'), [['disconnected_at', null]]);
 
 	// A single upper bound on token_expiry, an hour out. Bracketed against
 	// the test's own clock rather than recomputed from the subject's, so a

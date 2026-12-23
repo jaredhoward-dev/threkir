@@ -54,6 +54,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/24776341,way/26295838,way/26295840,way/26295850,way/26295857,way/30908590,way/34746710,way/40802584,way/180184831,way/299713063,way/308616802,way/308616803,way/542269351,way/542269352,way/555095264,way/641681179,way/866693592,way/1023513000,way/1119055955,way/1149048681,way/1370448513,way/1370448514",
+      "trail_names": [
+        "Mount Vernon Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "theodore-roosevelt-island-5k.geojson",
       "elevation_m": 34,
@@ -236,6 +239,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/24776341,way/26295838,way/26295840,way/26295850,way/26295857,way/30908590,way/34746710,way/40802584,way/180184831,way/299713063,way/308616802,way/308616803,way/542269351,way/542269352,way/555095264,way/641681179,way/866693592,way/1023513000,way/1119055955,way/1149048681,way/1276294411,way/1370448513,way/1370448514",
+      "trail_names": [
+        "Mount Vernon Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "theodore-roosevelt-island-10k.geojson",
       "elevation_m": 48,

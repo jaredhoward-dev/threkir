@@ -627,6 +627,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'このバックアップの健康データ（心拍数など）は復元されませんでした。Threkir は、同意がある場合にのみ健康データを保存します。同意してから、同じファイルをもう一度復元してください。';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'このバックアップの健康データ（心拍数など）は復元されませんでした。保存への同意を確認できませんでした。同じファイルをもう一度復元すると元に戻せます。';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'ラン $id は復元されませんでした：$error';
   }
@@ -8527,7 +8535,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'これにより、ラン、ルート、プロフィールがサーバーから完全に削除されます。新しいユーザーとしてサインインしない限り、デバイスのローカルデータは保持されます。この操作は取り消せません。';
+      'これにより、ラン、ルート、プロフィールがサーバーから完全に削除されます。このデバイスのランとルートも、まだアップロードされていないものを含めて削除されます。このアカウントに一度も含まれていないランは、このデバイスに残ります。この操作は取り消せません。';
 
   @override
   String get settingsAccountDeleteChallengeWord => '削除';

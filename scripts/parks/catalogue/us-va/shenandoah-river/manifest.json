@@ -54,6 +54,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/163212785,way/163218511,way/163223941,way/435851278,way/699282424,way/699282425,way/699282426,way/1264631563,way/163223958,way/163212436",
+      "trail_names": [
+        "Big Oak Trail",
+        "Culler's Trail",
+        "Redtail Ridge Trail",
+        "River Trail",
+        "Shale Barrens Trail",
+        "Tulip Poplar Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "shenandoah-river-5k.geojson",
       "elevation_m": 74,
@@ -184,6 +192,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/163212785,way/163218511,way/163223941,way/435851278,way/699282424,way/699282425,way/699282426,way/1264631563,way/163223958,way/163212436",
+      "trail_names": [
+        "Big Oak Trail",
+        "Culler's Trail",
+        "Redtail Ridge Trail",
+        "River Trail",
+        "Shale Barrens Trail",
+        "Tulip Poplar Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "shenandoah-river-10k.geojson",
       "elevation_m": 152,
@@ -361,6 +377,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/163212436,way/163212785,way/163212854,way/163218511,way/163223941,way/163223958,way/435851278,way/699282424,way/699282425,way/699282426,way/1264631563",
+      "trail_names": [
+        "Big Oak Trail",
+        "Culler's Trail",
+        "Redtail Ridge Trail",
+        "River Trail",
+        "Shale Barrens Trail",
+        "Tulip Poplar Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "shenandoah-river-half.geojson",
       "elevation_m": 257,

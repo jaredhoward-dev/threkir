@@ -580,9 +580,10 @@ neither, and neither carries a `List-Unsubscribe` header.
   webhook** is now built (`POST /v1/email/bounce`, worker
   `internal/bouncehook/` — parses Resend event JSON / SES-over-SNS
   notifications, writes a `bounce`/`complaint` row to `email_suppressions` per
-  affected address, soft bounces are a no-op; shared-secret authed +
-  rate-limited like the Strava hook, gated on `EMAIL_BOUNCE_WEBHOOK_SECRET`
-  unset → 503). Enabling an actual send (wiring the builder's `pg_cron`) is
+  affected address, soft bounces are a no-op; shared-secret authed,
+  and like the Strava hook it limits only wrong guesses at the secret, 120 an
+  hour per address, so a burst of real bounces is never refused (decisions
+  § 3182); `EMAIL_BOUNCE_WEBHOOK_SECRET` unset → 503). Enabling an actual send (wiring the builder's `pg_cron`) is
   **gated on CISO + counsel sign-off** (bulk/promotional mail under CAN-SPAM +
   GDPR/ePrivacy, unlike the transactional kinds) — the only remaining work for
   an enabled send is that operator-side `pg_cron` schedule + the sign-off.

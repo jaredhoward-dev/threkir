@@ -469,6 +469,8 @@ type StrictReport struct {
 	// TurnArounds is how often the runner doubles back on the spot. Coming home
 	// by the street the loop left on is not one: the run ends there.
 	TurnArounds int
+	// Padding is nil for a loop served as the search found it.
+	Padding *Padding
 }
 
 func (g *Graph) strictReport(path []int32) *StrictReport {
