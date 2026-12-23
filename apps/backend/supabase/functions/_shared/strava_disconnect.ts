@@ -62,31 +62,48 @@ export function isAthleteDeauthorization(event: StravaWebhookEvent): boolean {
 	return authorized === 'false' || authorized === false;
 }
 
+/// How far Strava's clock and the database's may disagree. Lockstep with
+/// stravaDeauthClockSkew in the worker's handler_strava_event.go.
+export const DEAUTH_CLOCK_SKEW_MS = 2 * 60_000;
+
 /// Disconnect every live integration linked to the deauthorized Strava
 /// athlete. Strava API terms require acting on this event; the tokens are
 /// already dead at Strava's end, so no `/oauth/deauthorize` call is made.
+///
+/// A late or replayed event must not cut a grant made since (decisions
+/// § 3171). `updated_at` moves when tokens are stored, and Strava refreshes no
+/// revoked grant, so tokens stored after the event came from a new connect and
+/// are kept. Too close to call is `undecided`: the worker asks Strava.
 export async function disconnectDeauthorizedAthlete(
 	supabase: DbClient,
 	athleteId: number,
-): Promise<{ disconnected: number; failed: number }> {
+	eventTime: number,
+): Promise<{ disconnected: number; failed: number; undecided: number }> {
 	const { data, error } = await supabase
 		.from('integrations')
-		.select('user_id')
+		.select('user_id, updated_at')
 		.eq('provider', 'strava')
 		.eq('external_id', String(athleteId))
 		.is('disconnected_at', null);
 	if (error) {
 		console.error('strava deauthorization: integration lookup failed (code):', error.code ?? 'unknown');
-		return { disconnected: 0, failed: 1 };
+		return { disconnected: 0, failed: 1, undecided: 0 };
 	}
 	let disconnected = 0;
 	let failed = 0;
+	let undecided = 0;
 	for (const row of data ?? []) {
+		const after = row.updated_at ? Date.parse(row.updated_at) - eventTime * 1000 : -Infinity;
+		if (after > DEAUTH_CLOCK_SKEW_MS) continue;
+		if (after >= -DEAUTH_CLOCK_SKEW_MS) {
+			undecided++;
+			continue;
+		}
 		const result = await disconnectStravaLocally(supabase, row.user_id, 'athlete_deauthorized');
 		if (result === 'ok') disconnected++;
 		else failed++;
 	}
-	return { disconnected, failed };
+	return { disconnected, failed, undecided };
 }
 
 export type StravaDeauthOutcome = 'ok' | 'skipped' | 'failed';

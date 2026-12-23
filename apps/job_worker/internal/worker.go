@@ -63,6 +63,10 @@ type Backend interface {
 	// Strava webhook ingest path — used by the kind='strava_event'
 	// handler that replaces apps/backend/supabase/functions/strava-webhook.
 	FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error)
+	// FindIntegrationByAthlete is the live link itself, or nil.
+	FindIntegrationByAthlete(ctx context.Context, provider string, athleteID int64) (*IntegrationLink, error)
+	// SetJobPayload replaces the payload of a job this worker is running.
+	SetJobPayload(ctx context.Context, jobID int64, payload json.RawMessage) error
 	// FindStravaRun is the run already here for a Strava activity, or nil.
 	FindStravaRun(ctx context.Context, userID string, stravaActivityID int64) (*StravaRunRef, error)
 	// FetchRunIdentitiesNear pulls the start + distance of every run within
@@ -923,6 +927,14 @@ type RetryAfterError struct {
 
 func (e *RetryAfterError) Error() string { return e.Err.Error() }
 func (e *RetryAfterError) Unwrap() error { return e.Err }
+
+// cutAnswerError is a response whose body stopped part-way. The error under
+// it depends on the protocol (an HTTP/2 stream error, a net.OpError, an
+// unexpected EOF), so callers match this type instead.
+type cutAnswerError struct{ err error }
+
+func (e *cutAnswerError) Error() string { return e.err.Error() }
+func (e *cutAnswerError) Unwrap() error { return e.err }
 
 // isTransient classifies an error as worth-retrying. Network blips,
 // 5xx upstream, request timeouts, and the retry-shaped 4xx → defer + retry.

@@ -107,7 +107,7 @@ func (c *SupabaseClient) doWithHeaders(ctx context.Context, req *http.Request) (
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, &cutAnswerError{err}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, resp.Header, &HTTPError{
@@ -337,7 +337,7 @@ func (c *SupabaseClient) downloadFromBucket(ctx context.Context, bucket, path st
 	defer resp.Body.Close()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, "", err
+		return nil, "", &cutAnswerError{err}
 	}
 	if resp.StatusCode >= 400 {
 		return nil, "", &HTTPError{
@@ -963,10 +963,19 @@ func (c *SupabaseClient) DeleteUserProviderSecrets(ctx context.Context, userID, 
 // matches — the caller treats that as "ack 200, skip" (the user
 // disconnected, or never connected).
 func (c *SupabaseClient) FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error) {
+	link, err := c.FindIntegrationByAthlete(ctx, provider, athleteID)
+	if err != nil || link == nil {
+		return "", err
+	}
+	return link.UserID, nil
+}
+
+// FindIntegrationByAthlete is the live link itself, or nil.
+func (c *SupabaseClient) FindIntegrationByAthlete(ctx context.Context, provider string, athleteID int64) (*IntegrationLink, error) {
 	q := url.Values{}
 	q.Set("provider", "eq."+provider)
 	q.Set("external_id", "eq."+strconv.FormatInt(athleteID, 10))
-	q.Set("select", "user_id")
+	q.Set("select", "user_id,updated_at")
 	// A disconnected link no longer owns the athlete, and duplicates that
 	// predate the live-athlete unique index resolve to the most recently
 	// updated link, the same keeper strava-webhook and
@@ -977,22 +986,20 @@ func (c *SupabaseClient) FindIntegrationUserByAthlete(ctx context.Context, provi
 	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	body, err := c.do(ctx, req)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	var rows []struct {
-		UserID string `json:"user_id"`
-	}
+	var rows []IntegrationLink
 	if err := json.Unmarshal(body, &rows); err != nil {
-		return "", err
+		return nil, err
 	}
 	if len(rows) == 0 {
-		return "", nil
+		return nil, nil
 	}
-	return rows[0].UserID, nil
+	return &rows[0], nil
 }
 
 // TryConsumeStravaQuota calls the `try_consume_strava_quota` RPC
@@ -1493,6 +1500,26 @@ func (c *SupabaseClient) TakeBackJob(ctx context.Context, jobID int64) error {
 	if err != nil {
 		return err
 	}
+	req.Header.Set("Prefer", "return=minimal")
+	_, err = c.do(ctx, req)
+	return err
+}
+
+// SetJobPayload replaces the payload of a job this worker is running.
+func (c *SupabaseClient) SetJobPayload(ctx context.Context, jobID int64, payload json.RawMessage) error {
+	q := url.Values{}
+	q.Set("id", "eq."+strconv.FormatInt(jobID, 10))
+	q.Set("status", "eq.running")
+	body, err := json.Marshal(map[string]json.RawMessage{"payload": payload})
+	if err != nil {
+		return err
+	}
+	u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Prefer", "return=minimal")
 	_, err = c.do(ctx, req)
 	return err

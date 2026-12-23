@@ -48,7 +48,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database } from '../_shared/database.ts';
-import { handleStravaActivityEvent, HANDOVER_DELAY_MS, queueStravaEvent } from './event.ts';
+import { handleStravaActivityEvent, handleStravaDeauthorization } from './event.ts';
 import { discardBody, readJsonWithLimit } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
@@ -62,7 +62,6 @@ import {
 import { secretKey } from '../_shared/api_keys.ts';
 import {
 	type StravaWebhookEvent,
-	disconnectDeauthorizedAthlete,
 	isAthleteDeauthorization,
 } from '../_shared/strava_disconnect.ts';
 
@@ -169,10 +168,9 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	const event = guarded.body ?? {};
 
 	if (isAthleteDeauthorization(event)) {
-		// Strava API terms require acting on a deauthorization. Not deduped —
-		// disconnecting is idempotent — but freshness-gated like an activity
-		// event, so a captured POST cannot be replayed later to cut a user's
-		// re-established connection.
+		// Strava API terms require acting on a deauthorization. Freshness-gated
+		// like an activity event; inside that window, a link connected again
+		// since the event is kept (`./event.ts`).
 		const athleteId = event.owner_id;
 		if (
 			!isStravaId(athleteId) ||
@@ -181,24 +179,13 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		) {
 			return new Response('OK');
 		}
-		const { failed } = await disconnectDeauthorizedAthlete(adminClient, athleteId);
-		if (failed > 0) {
+		return await handleStravaDeauthorization(adminClient, athleteId, event.event_time, (failed) => {
 			Sentry.captureMessage('strava deauthorization not fully applied', {
 				level: 'error',
 				tags: { alert: 'strava_deauth_failure' },
 				extra: { failed },
 			});
-			const jobId = await queueStravaEvent(adminClient, {
-				object_type: 'athlete',
-				object_id: athleteId,
-				aspect_type: 'update',
-				owner_id: athleteId,
-				event_time: event.event_time,
-				updates: { authorized: 'false' },
-			}, HANDOVER_DELAY_MS);
-			if (jobId === null) return Response.json({ error: 'queue_failed' }, { status: 500 });
-		}
-		return new Response('OK');
+		});
 	}
 
 	// Any update to an activity is read again: Strava sends `updates.private`

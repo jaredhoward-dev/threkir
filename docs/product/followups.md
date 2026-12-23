@@ -2430,6 +2430,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 
 - [ ] **The Strava webhook's queue-first order has not run against PostgREST** (decisions § 3171). The job insert, hold, take-back and hand-over are tested against an in-memory client only; replay one event against a local stack before either receiver is configured.
 - [x] **The Go Strava endpoint queues an event before it reserves the dedupe row**, and a `strava_event` job retries for about 32 hours (decisions § 3171).
+- [ ] **A deauthorization landing between a connect's two writes can cut the new link** (decisions § 3171). `strava-import` clears `disconnected_at`, then stores the tokens, and only the second moves `updated_at`; one write for both would close it. Milliseconds wide, and the runner can connect again.
 - [ ] **A job whose worker dies, or cannot reach the database to defer it, stays `running` for good** (every kind; decisions § 3171). `jobs_stuck_summary` shows it and nothing requeues it. For a `strava_event` job that is a lost event.
 - [ ] **The Strava webhook Edge Function's rate limit also counts Strava** (60 an hour per IP, answered 429 before the event is queued). Every activity edit of every athlete now spends one, so a busy hour rests on Strava's redelivery.
 - [ ] **`isAlreadyImported` reads a failed count as "not imported".** The unique `external_id` stops a second row, except for an older web import held only by `metadata.strava_id`.

@@ -24,7 +24,7 @@ import {
 	stravaSport,
 } from '../_shared/strava.ts';
 import { resolveImportAudience } from '../_shared/privacy_default.ts';
-import { resolveStravaAthleteOwner } from '../_shared/strava_disconnect.ts';
+import { disconnectDeauthorizedAthlete, resolveStravaAthleteOwner } from '../_shared/strava_disconnect.ts';
 
 /// The `strava_event` payload (`StravaEventPayload` in the worker's types.go).
 /// `updates` is left out for an activity: it carries the new title, and the
@@ -36,6 +36,9 @@ export type StravaEventJob = {
 	owner_id: number;
 	event_time: number;
 	updates?: { authorized: 'false' };
+	/// The run already here for the activity. The worker does not import the
+	/// activity again when it finds this run deleted.
+	imported_run_id?: string;
 };
 
 export type StravaActivityEvent = StravaEventJob & { object_type: 'activity' };
@@ -85,14 +88,44 @@ async function takeBackJob(supabase: DbClient, jobId: number): Promise<void> {
 }
 
 /// A job that cannot be brought forward is still due when its hold ends.
-async function handToWorker(supabase: DbClient, jobId: number): Promise<Response> {
+async function handToWorker(
+	supabase: DbClient,
+	jobId: number,
+	payload?: StravaEventJob,
+): Promise<Response> {
 	const { error } = await supabase
 		.from('jobs')
-		.update({ scheduled_at: new Date(Date.now() + HANDOVER_DELAY_MS).toISOString() })
+		.update({
+			scheduled_at: new Date(Date.now() + HANDOVER_DELAY_MS).toISOString(),
+			...(payload ? { payload } : {}),
+		})
 		.eq('id', jobId)
 		.eq('status', 'queued');
 	if (error) console.warn('strava-webhook: queued event not brought forward (code):', error.code ?? 'unknown');
 	return Response.json({ ok: true, queued: true });
+}
+
+/// Act on the athlete revoking our access. Not deduped: disconnecting is
+/// idempotent. What could not be done here, or not decided, goes to the queue.
+export async function handleStravaDeauthorization(
+	supabase: DbClient,
+	athleteId: number,
+	eventTime: number,
+	captureFailed: (failed: number) => void,
+): Promise<Response> {
+	const { failed, undecided } = await disconnectDeauthorizedAthlete(supabase, athleteId, eventTime);
+	if (failed > 0) captureFailed(failed);
+	if (failed + undecided === 0) return new Response('OK');
+	const jobId = await queueStravaEvent(supabase, {
+		object_type: 'athlete',
+		object_id: athleteId,
+		aspect_type: 'update',
+		owner_id: athleteId,
+		event_time: eventTime,
+		updates: { authorized: 'false' },
+	}, HANDOVER_DELAY_MS);
+	if (jobId === null) return Response.json({ error: 'queue_failed' }, { status: 500 });
+	return new Response('OK');
 }
 
 export async function handleStravaActivityEvent(
@@ -120,8 +153,9 @@ export async function handleStravaActivityEvent(
 	}
 
 	let finished = false;
+	const imported: { runId?: string } = {};
 	try {
-		finished = await processEvent(supabase, event);
+		finished = await processEvent(supabase, event, imported);
 	} catch (err) {
 		const alert = event.aspect_type === 'update' ? 'strava_privacy_failure' : 'strava_ingest_failure';
 		console.error('strava-webhook: event not finished', {
@@ -131,14 +165,21 @@ export async function handleStravaActivityEvent(
 		});
 		capture(err, alert);
 	}
-	if (!finished) return await handToWorker(supabase, jobId);
+	if (!finished) {
+		const { runId } = imported;
+		return await handToWorker(supabase, jobId, runId ? { ...event, imported_run_id: runId } : undefined);
+	}
 	await takeBackJob(supabase, jobId);
 	return new Response('OK');
 }
 
 /// Whether there is nothing left to do for the event. False, or a throw,
 /// leaves it to the worker.
-async function processEvent(supabase: DbClient, event: StravaActivityEvent): Promise<boolean> {
+async function processEvent(
+	supabase: DbClient,
+	event: StravaActivityEvent,
+	imported: { runId?: string },
+): Promise<boolean> {
 	const activityId = event.object_id;
 
 	// None: the athlete is not connected, or disconnected since the event was
@@ -194,6 +235,7 @@ async function processEvent(supabase: DbClient, event: StravaActivityEvent): Pro
 		audience.isPublic,
 		audience.followersOnly,
 	);
+	imported.runId = runId;
 	await new StravaGearLinker(supabase, accessToken).link(runId, activity.gear_id);
 	// The run is marked as owed its track; the worker finds it and fetches that.
 	return track !== 'rate_limited' && track !== 'failed';

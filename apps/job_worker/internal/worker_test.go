@@ -232,6 +232,8 @@ type fakeBackend struct {
 	quotaAllowOverride *bool
 	// strava_event inputs
 	integrationByAthlete map[int64]string
+	linkUpdatedAt        map[int64]time.Time
+	jobPayloads          []json.RawMessage
 	findIntegrationErr   error
 	stravaRuns           map[importedKey]*StravaRunRef
 	isAlreadyImportedErr error
@@ -1062,6 +1064,27 @@ func (f *fakeBackend) FindIntegrationUserByAthlete(_ context.Context, _ string, 
 		return "", err
 	}
 	return f.integrationByAthlete[athleteID], nil
+}
+
+func (f *fakeBackend) FindIntegrationByAthlete(ctx context.Context, provider string, athleteID int64) (*IntegrationLink, error) {
+	userID, err := f.FindIntegrationUserByAthlete(ctx, provider, athleteID)
+	if err != nil || userID == "" {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	link := &IntegrationLink{UserID: userID}
+	if at, ok := f.linkUpdatedAt[athleteID]; ok {
+		link.UpdatedAt = &at
+	}
+	return link, nil
+}
+
+func (f *fakeBackend) SetJobPayload(_ context.Context, _ int64, payload json.RawMessage) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.jobPayloads = append(f.jobPayloads, payload)
+	return nil
 }
 
 func (f *fakeBackend) FindStravaRun(_ context.Context, userID string, activityID int64) (*StravaRunRef, error) {

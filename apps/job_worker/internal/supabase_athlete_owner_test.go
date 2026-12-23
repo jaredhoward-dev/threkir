@@ -20,7 +20,7 @@ func TestFindIntegrationUserByAthlete_LiveLinkMostRecentFirst(t *testing.T) {
 			got[k] = q.Get(k)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"user_id":"user-new"}]`))
+		_, _ = w.Write([]byte(`[{"user_id":"user-new","updated_at":"2026-12-22T10:00:00.123456+00:00"}]`))
 	}))
 	defer srv.Close()
 
@@ -60,5 +60,21 @@ func TestFindIntegrationUserByAthlete_NoLiveLink(t *testing.T) {
 	}
 	if uid != "" {
 		t.Fatalf("user=%q, want empty", uid)
+	}
+}
+
+func TestFindIntegrationByAthlete_CarriesWhenTheTokensWereStored(t *testing.T) {
+	var selected string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		selected = r.URL.Query().Get("select")
+		_, _ = w.Write([]byte(`[{"user_id":"user-new","updated_at":"2026-12-22T10:00:00.123456+00:00"}]`))
+	}))
+	defer srv.Close()
+	link, err := NewSupabaseClient(srv.URL, "k").FindIntegrationByAthlete(context.Background(), "strava", 42)
+	if err != nil || link == nil || link.UpdatedAt == nil {
+		t.Fatalf("link=%+v err=%v", link, err)
+	}
+	if selected != "user_id,updated_at" || link.UpdatedAt.Unix() != 1797933600 {
+		t.Errorf("select=%q updated_at=%v", selected, link.UpdatedAt)
 	}
 }

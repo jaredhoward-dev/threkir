@@ -147,6 +147,16 @@ type StravaEventPayload struct {
 	// worker reads is an athlete's `authorized: "false"` (deauthorization);
 	// an activity update is acted on whatever it carries.
 	Updates map[string]any `json:"updates,omitempty"`
+	// ImportedRunID is the run an earlier attempt found or inserted for the
+	// activity. Not named run_id: private.job_owner reads that key.
+	ImportedRunID string `json:"imported_run_id,omitempty"`
+}
+
+// IntegrationLink is a live integrations row. UpdatedAt moves when tokens are
+// stored (a connect, or a refresh Strava granted) and not on a disconnect.
+type IntegrationLink struct {
+	UserID    string     `json:"user_id"`
+	UpdatedAt *time.Time `json:"updated_at"`
 }
 
 // IsAthleteDeauthorization reports Strava's athlete-revoked-access event:
