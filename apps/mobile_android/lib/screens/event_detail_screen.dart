@@ -969,7 +969,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (picked == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await widget.social.rsvpEvent(e.row.id, 'going', inst, courseId: picked);
+      await _sendRsvp(e, inst, 'going', courseId: picked);
       await _load();
     } catch (err) {
       if (mounted) {
@@ -1339,6 +1339,29 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     await _load();
   }
 
+  /// Every answer this page writes goes through here. When the page could not
+  /// read the cancellations it asks again first (decisions § 3173): a
+  /// called-off occurrence is said to be so and nothing is sent, and a check
+  /// that fails throws like a failed write.
+  Future<void> _sendRsvp(EventView e, DateTime inst, String status,
+      {String? courseId}) async {
+    if (!_cancellationsKnown &&
+        status != 'declined' &&
+        await widget.social
+            .isOccurrenceCalledOff(e.row.id, inst)
+            .timeout(kBackendLoadTimeout)) {
+      if (mounted) {
+        showTopBanner(
+          context,
+          AppLocalizations.of(context).eventOccurrenceCancelled,
+          duration: const Duration(seconds: 6),
+        );
+      }
+      return;
+    }
+    await widget.social.rsvpEvent(e.row.id, status, inst, courseId: courseId);
+  }
+
   Future<void> _rsvp(String status) async {
     final e = _event;
     final inst = _activeInstance;
@@ -1367,15 +1390,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (isSameNext) {
         await widget.social.clearRsvp(e.row.id, inst);
       } else {
-        final calledOff = !_cancellationsKnown &&
-            status != 'declined' &&
-            await widget.social
-                .isOccurrenceCalledOff(e.row.id, inst)
-                .timeout(kBackendLoadTimeout);
-        if (!calledOff) {
-          await widget.social
-              .rsvpEvent(e.row.id, status, inst, courseId: courseId);
-        }
+        await _sendRsvp(e, inst, status, courseId: courseId);
       }
     } catch (err) {
       // RSVP is the primary action, so its failure says why (offline, signed
@@ -1399,7 +1414,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
       return;
     }
-    // The RSVP landed; a failed reload after it is not a failed RSVP.
+    // The RSVP landed or was called off; a failed reload after it is not a
+    // failed RSVP.
     try {
       await _load();
     } finally {

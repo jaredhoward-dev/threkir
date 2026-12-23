@@ -981,7 +981,90 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
       expect(social.rsvpCalls, 0);
+      // The page's own note after the reload, and the banner over it.
       expect(find.text(l10n.eventEventCancelled), findsOneWidget);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('called off is still said when the reload cannot read the '
+        'cancellations either', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()
+        ..cancelledReadFails = true
+        ..calledOffAtPress = true;
+      await press(tester, social, "I'm in");
+      expect(social.rsvpCalls, 0);
+      expect(find.text(l10n.eventEventCancelled), findsNothing);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    Future<void> changeCourse(WidgetTester tester, _EventSocial social) async {
+      social
+        ..cancelledReadFails = true
+        ..viewerRsvp = 'going'
+        ..attendees = const [
+          AttendeeView(userId: 'u-viewer', status: 'going', courseId: 'c-5k'),
+        ]
+        ..courses = const [
+          EventCourseView(
+            id: 'c-5k',
+            eventId: 'e1',
+            routeId: 'r-5k',
+            name: '5K loop',
+            distanceM: 5000,
+            sortOrder: 0,
+          ),
+          EventCourseView(
+            id: 'c-10k',
+            eventId: 'e1',
+            routeId: 'r-10k',
+            name: '10K out-and-back',
+            distanceM: 10000,
+            sortOrder: 1,
+          ),
+        ];
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const Key('change-course')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const Key('course-option-c-10k')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    _tallTest('a course change on a called-off occurrence sends nothing and '
+        'says so', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()..calledOffAtPress = true;
+      await changeCourse(tester, social);
+      expect(social.pressChecks, 1);
+      expect(social.rsvpCalls, 0);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('a course change whose check fails sends nothing', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()..calledOffAtPress = null;
+      await changeCourse(tester, social);
+      expect(social.rsvpCalls, 0);
+      expect(find.text(l10n.eventCourseChangeFailed), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('a course change on an occurrence found on is sent', (
+      tester,
+    ) async {
+      final social = _EventSocial();
+      await changeCourse(tester, social);
+      expect(social.pressChecks, 1);
+      expect(social.lastRsvpCourseId, 'c-10k');
     });
 
     _tallTest('a check that fails sends nothing and offers Retry',

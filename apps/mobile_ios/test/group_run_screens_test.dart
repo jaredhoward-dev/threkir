@@ -54,7 +54,10 @@ class _Social extends SocialService {
   Future<_Ref?> fetchEventClubRef(String eventId) async => ref;
 
   @override
-  Future<EventView?> fetchEventById(String eventId) async => event;
+  Future<EventView?> fetchEventById(String eventId) async =>
+      eventReadFails ? throw StateError('event unreadable') : event;
+
+  bool eventReadFails = false;
 
   /// What the read of the already-started occurrence answers.
   bool goingStarted = false;
@@ -518,15 +521,51 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
 
-      social.calledOffAtPress = true;
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(social.going, isEmpty);
-
       social.calledOffAtPress = false;
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(social.going, hasLength(1));
+    });
+
+    testWidgets("I'm going on a called-off run sends nothing and says so, over "
+        'the reloaded page', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(cancellationsKnown: false)
+        ..calledOffAtPress = true;
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.event = _run(live: false);
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.groupRunEnded), findsOneWidget);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('a reload that fails does not replace the called-off banner', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(cancellationsKnown: false)
+        ..calledOffAtPress = true;
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.eventReadFails = true;
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
     });
 
     testWidgets('a runner who is not going sees the course without the run '
