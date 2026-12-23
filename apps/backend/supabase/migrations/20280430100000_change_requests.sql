@@ -50,19 +50,20 @@ create table public.change_requests (
   item_kind text not null
     constraint change_requests_item_kind_check check (item_kind in ('gym_workout')),
   item_id uuid not null,
-  item_name text,
+  item_name text constraint change_requests_item_name_length check (length(item_name) <= 120),
   item_date timestamptz,
   action text not null
     constraint change_requests_action_check check (action in ('edit', 'delete')),
   before jsonb not null,
   after jsonb,
-  fingerprint text not null,
+  fingerprint text not null constraint change_requests_fingerprint_length check (length(fingerprint) <= 128),
   status text not null default 'waiting'
     constraint change_requests_status_check
     check (status in ('waiting', 'applied', 'refused', 'stale', 'undone')),
   -- What the edit replaced, for the undo, and the item's fingerprint after it.
   original jsonb,
-  applied_fingerprint text,
+  applied_fingerprint text
+    constraint change_requests_applied_fingerprint_length check (length(applied_fingerprint) <= 128),
   created_at timestamptz not null default now(),
   answered_at timestamptz,
   unique (user_id, client_id, request_id)
