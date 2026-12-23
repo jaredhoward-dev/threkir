@@ -9919,6 +9919,21 @@ export type Database = {
           workout_id: string
         }[]
       }
+      gym_exercise_sets: {
+        Args: { p_names: string[] }
+        Returns: {
+          duration_s: number
+          exercise_name: string
+          normalised_name: string
+          reps: number
+          rpe: number
+          set_id: string
+          set_type: string
+          started_at: string
+          weight_kg: number
+          workout_id: string
+        }[]
+      }
       gym_has_weighted_sets: { Args: never; Returns: boolean }
       gym_routine_history: {
         Args: { p_recent_limit?: number; p_routine_id: string }

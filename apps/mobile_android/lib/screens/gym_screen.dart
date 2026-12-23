@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show MetadataKeys;
 import 'package:flutter/material.dart';
@@ -14,8 +16,10 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
+import '../offline_sync_store.dart' show parseServerTimestamp;
 import '../preferences.dart';
 import '../social_service.dart';
+import '../widgets/error_state.dart';
 import '../widgets/gym_compose_sheet.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/tab_view_bar.dart';
@@ -55,7 +59,7 @@ List<GymSetLike> _setsToLikes(StoredGymWorkout w) => [
     ];
 
 /// Flatten every stored workout's sets into the dated set list the records
-/// + progression surfaces consume (mirrors web `fetchGymSetHistory`). Each
+/// + progression surfaces consume (web's `GymSetWithDate`). Each
 /// set inherits its workout's id + started_at so the roll-up can group by
 /// session and date.
 List<DatedGymSet> gymSetHistory(List<StoredGymWorkout> workouts) {
@@ -75,17 +79,37 @@ List<DatedGymSet> gymSetHistory(List<StoredGymWorkout> workouts) {
   return out;
 }
 
+/// [gymSetHistory] of everything the store holds and the older sets read beside
+/// it: what an all-time record, or an exercise's progression, is judged on.
+List<DatedGymSet> gymFullSetHistory(LocalGymStore store) =>
+    [...gymSetHistory(store.workouts), ...store.olderSets];
+
 /// Which workouts set at least one PR. Walk oldest→newest with one running PR
 /// tracker so each workout is judged against everything logged before it in a
-/// single O(total sets) pass — mirrors web `/gym`'s `prWorkoutIds`.
-Set<String> gymPrWorkoutIds(List<StoredGymWorkout> workouts) {
+/// single O(total sets) pass — mirrors web `/gym`'s `prWorkoutIds`. [older]
+/// joins the walk at its own dates; its workouts are in no list to be badged.
+Set<String> gymPrWorkoutIds(List<StoredGymWorkout> workouts,
+    {List<DatedGymSet> older = const []}) {
   final ids = <String>{};
   // A workout whose started_at is missing or unparseable sorts last: comparing
   // it equal to every dated workout would make the comparator non-transitive,
   // so it could land anywhere and be judged "prior" to a dated one.
-  final ordered = [...workouts]..sort((a, b) {
-      final at = a.startedAt;
-      final bt = b.startedAt;
+  final olderByWorkout = <String, List<DatedGymSet>>{};
+  for (final s in older) {
+    (olderByWorkout[s.workoutId] ??= []).add(s);
+  }
+  final ordered = [
+    for (final w in workouts)
+      (id: w.id, at: w.startedAt, sets: _setsToLikes(w)),
+    for (final e in olderByWorkout.entries)
+      (
+        id: e.key,
+        at: parseServerTimestamp(e.value.first.startedAt),
+        sets: e.value,
+      ),
+  ]..sort((a, b) {
+      final at = a.at;
+      final bt = b.at;
       if (at == null && bt == null) return 0;
       if (at == null) return 1;
       if (bt == null) return -1;
@@ -93,7 +117,7 @@ Set<String> gymPrWorkoutIds(List<StoredGymWorkout> workouts) {
     });
   final tracker = RunningPrTracker();
   for (final w in ordered) {
-    if (tracker.judge(_setsToLikes(w)).isNotEmpty) ids.add(w.id);
+    if (tracker.judge(w.sets).isNotEmpty) ids.add(w.id);
   }
   return ids;
 }
@@ -277,7 +301,7 @@ class _GymScreenState extends State<GymScreen>
     if (!mounted) return;
     setState(() {
       // The view went with its last row; it must not come back on its own.
-      if (!_views(widget.store.workouts).contains(_show)) _show = GymShow.log;
+      if (!_views().contains(_show)) _show = GymShow.log;
     });
   }
 
@@ -289,9 +313,9 @@ class _GymScreenState extends State<GymScreen>
     }
     try {
       final fresh = await api
-          .fetchGymWorkoutsWithSets(limit: 100)
+          .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
           .timeout(kBackendLoadTimeout);
-      await widget.store.replaceFromServer(fresh, fetchLimit: 100);
+      await widget.store.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
       if (widget.store.hasPending) {
         await widget.store.syncWithServer(api);
       }
@@ -301,6 +325,9 @@ class _GymScreenState extends State<GymScreen>
       _isOnline = false;
       debugPrint('gym_screen: refresh failed, using cache: $e');
     }
+    // After the page, which says whether there is more behind it. Not awaited:
+    // the list does not wait for its badges.
+    unawaited(widget.store.ensureOlderSets(api));
     if (mounted) setState(() {});
   }
 
@@ -325,11 +352,11 @@ class _GymScreenState extends State<GymScreen>
   /// `Log · Gym routines · Session plans · Records`. Routines waits on the
   /// routine store's disk hydration; session plans read the server, so they
   /// need a signed-in client; Records is data-gated exactly as web's link is.
-  List<GymShow> _views(List<StoredGymWorkout> workouts) => [
+  List<GymShow> _views() => [
         GymShow.log,
         if (_routineStoreReady) GymShow.routines,
         if (widget.api?.userId != null) GymShow.sessions,
-        if (exerciseRecords(gymSetHistory(workouts)).isNotEmpty)
+        if (exerciseRecords(gymFullSetHistory(widget.store)).isNotEmpty)
           GymShow.records,
       ];
 
@@ -491,7 +518,7 @@ class _GymScreenState extends State<GymScreen>
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final workouts = widget.store.workouts;
-    final views = _views(workouts);
+    final views = _views();
     // A view can go while it shows (signing out, deleting the last record).
     final show = views.contains(_show) ? _show : GymShow.log;
     final bar = _viewBar(l10n, views, show);
@@ -577,6 +604,14 @@ class _GymScreenState extends State<GymScreen>
             isOnline: _isOnline,
             stores: [widget.store, _routineStore],
           ),
+          if (_isOnline && widget.store.olderSetsFailed)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
+              child: AppErrorState.inline(
+                message: l10n.gymOlderLoadFailed,
+                onRetry: () => widget.store.retryOlderSets(widget.api),
+              ),
+            ),
           if (_resumableDraft() case final d?) _draftCard(d, theme, l10n),
         ],
       ),
@@ -599,7 +634,10 @@ class _GymScreenState extends State<GymScreen>
 
   Widget _list(
       List<StoredGymWorkout> workouts, ThemeData theme, AppLocalizations l10n) {
-    final prIds = gymPrWorkoutIds(workouts);
+    // Judged on part of the history, a set that beat nothing gets a badge.
+    final prIds = widget.store.olderSetsMissing
+        ? const <String>{}
+        : gymPrWorkoutIds(workouts, older: widget.store.olderSets);
     final tag = localeToTag(Localizations.localeOf(context));
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(16, 16, 16, listEndClearance(context)),

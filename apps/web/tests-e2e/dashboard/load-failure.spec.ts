@@ -51,4 +51,40 @@ test.describe('/dashboard — a failed read is not an empty account', () => {
 		await expect(page.locator('.stat-card').first()).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('dash-load-error')).toHaveCount(0);
 	});
+
+	test('a failed gym read is said on both pages, beside the runs that did load', async ({ page }) => {
+		await page.route('**/rest/v1/gym_sets?*', async (route) => {
+			if (route.request().method() !== 'GET') return route.fallback();
+			await route.fulfill({ status: 500, body: 'boom' });
+		});
+		// Gym counts as in use, whatever this account has logged.
+		await page.route('**/rest/v1/gym_workouts?select=id&*', (route) => route.fulfill({ json: [{ id: 'x' }] }));
+
+		await page.goto('/dashboard');
+		await expect(page.getByTestId('dash-gym-load-error')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('today-progress-summary')).toBeVisible();
+		await page.goto('/dashboard/progress');
+		await expect(page.getByTestId('dash-gym-load-error')).toBeVisible({ timeout: 15_000 });
+
+		await page.unroute('**/rest/v1/gym_sets?*');
+		await page.getByTestId('dash-gym-load-error-retry').click();
+		await expect(page.getByTestId('dash-gym-load-error')).toHaveCount(0);
+	});
+
+	test('a failed food read is said in the place of the card, and Retry clears it', async ({ page }) => {
+		// `select=*` is the day's read; the one-row presence read asks for `id`.
+		await page.route('**/rest/v1/food_log?select=*&*', async (route) => {
+			if (route.request().method() !== 'GET') return route.fallback();
+			await route.fulfill({ status: 500, body: 'boom' });
+		});
+		await page.route('**/rest/v1/food_log?select=id&*', (route) => route.fulfill({ json: [{ id: 'x' }] }));
+
+		await page.goto('/dashboard');
+		await expect(page.getByTestId('dash-food-load-error')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('today-progress-summary')).toBeVisible();
+
+		await page.unroute('**/rest/v1/food_log?select=*&*');
+		await page.getByTestId('dash-food-load-error-retry').click();
+		await expect(page.getByTestId('dash-food-load-error')).toHaveCount(0);
+	});
 });

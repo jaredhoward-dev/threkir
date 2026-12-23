@@ -6791,6 +6791,7 @@ export const messages = {
 	"gym.empty.title": "Aucune séance de muscu",
 	"gym.empty.body": "Enregistrez une séance pour la suivre ici et alimenter votre charge d'entraînement.",
 	"gym.loadError": "Impossible de charger vos séances.",
+	"gym.historyLoadFailed": "Impossible de charger vos séries précédentes : les records et les charges suggérées ne sont pas affichés.",
 	"gym.deleteFailed": "Impossible de supprimer cette séance.",
 	"gym.created": "Séance enregistrée",
 	"gym.updated": "Séance mise à jour",

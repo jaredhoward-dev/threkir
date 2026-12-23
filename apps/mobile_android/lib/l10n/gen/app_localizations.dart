@@ -22029,6 +22029,12 @@ abstract class AppLocalizations {
   /// **'Back to records'**
   String get gymExerciseBack;
 
+  /// Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your older workouts, so some records and sessions may be missing.'**
+  String get gymOlderLoadFailed;
+
   /// No description provided for @gymExerciseEmpty.
   ///
   /// In en, this message translates to:

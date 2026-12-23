@@ -14458,6 +14458,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymExerciseBack => 'Voltar aos recordes';
 
   @override
+  String get gymOlderLoadFailed =>
+      'Não foi possível carregar os seus treinos mais antigos, por isso alguns recordes e sessões podem não aparecer.';
+
+  @override
   String get gymExerciseEmpty => 'Ainda não há histórico deste exercício.';
 
   @override
@@ -42753,6 +42757,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymExerciseBack => 'Voltar aos recordes';
+
+  @override
+  String get gymOlderLoadFailed =>
+      'Não foi possível carregar seus treinos mais antigos, então alguns recordes e sessões podem não aparecer.';
 
   @override
   String get gymExerciseEmpty => 'Ainda não há histórico deste exercício.';

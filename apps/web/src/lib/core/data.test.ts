@@ -2052,7 +2052,7 @@ test('every exercise write and read decides blankness on the key the column is s
 	// The three writes are keyed on a column the SERVER derives —
 	// `exercises.name_key`, `gym_routine_exercises.exercise_key` and
 	// `gym_sets.exercise_key`, each trigger-stamped and each under a
-	// `length >= 1` CHECK — and the two reads match on `normalise_exercise_name`
+	// `length >= 1` CHECK — and the read matches on `normalise_exercise_name`
 	// of what they send. The fold's whitespace class is not the set JS `trim()`
 	// strips, so a name of one U+0085 trims non-empty and folds to nothing: a
 	// spelling test lets through exactly the row the column refuses, as a 23514
@@ -2063,7 +2063,6 @@ test('every exercise write and read decides blankness on the key the column is s
 		'createCustomExercise',
 		'replaceGymSets',
 		'createGymRoutine',
-		'fetchExerciseSetHistoryWithError',
 		'fetchExerciseSetHistoryBatch',
 	];
 	for (const fn of fns) {

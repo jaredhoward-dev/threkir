@@ -1,7 +1,12 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'exercise_records.dart' show DatedGymSet;
 import 'offline_sync_store.dart';
+
+/// How many workouts the hydrating surfaces ask the server for.
+const int kGymFetchLimit = 100;
 
 /// Sync state for a single gym workout. Alias of the shared [SyncState] so the
 /// store tests + screens keep the `GymSyncState` name.
@@ -160,6 +165,97 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     return out;
   }
 
+  // ── Sets older than the workouts held here (decisions § 3230) ──────────
+  //
+  // The store holds the newest [kGymFetchLimit] workouts plus whatever it held
+  // before, so on a new phone a lifter's older sessions are not in it. An
+  // all-time record judged on the store alone is then wrong, so the sets behind
+  // it are read once and kept in memory, for the record surfaces only.
+
+  List<DatedGymSet>? _olderSets;
+  int _olderWipes = 0;
+  DateTime? _olderBound;
+  bool _olderWanted = false;
+  bool _olderFailed = false;
+  Future<void>? _olderRead;
+
+  bool get _olderCurrent => _olderWipes == wipes;
+
+  /// Sets of workouts the store does not hold; empty when there are none, or
+  /// none have been read.
+  List<DatedGymSet> get olderSets => !_olderCurrent
+      ? const []
+      : [
+          for (final s in _olderSets ?? const <DatedGymSet>[])
+            if (!rowsById.containsKey(s.workoutId)) s,
+        ];
+
+  /// There is older history and it is not in hand, so an all-time claim made
+  /// now could be false.
+  bool get olderSetsMissing =>
+      _olderCurrent && _olderWanted && _olderSets == null;
+
+  /// The read of it failed, as opposed to still running.
+  bool get olderSetsFailed => olderSetsMissing && _olderFailed;
+
+  /// Read the older sets unless they are in hand. Does nothing when the store
+  /// holds everything. Never throws: [olderSetsFailed] says it did not work.
+  Future<void> ensureOlderSets(ApiClient? api) {
+    if (api == null || api.userId == null) return Future.value();
+    if (!_olderCurrent) {
+      _olderWipes = wipes;
+      _olderSets = null;
+      _olderBound = null;
+      _olderWanted = false;
+      _olderFailed = false;
+      _olderRead = null;
+    }
+    if (_olderSets != null) return Future.value();
+    final bound = _olderBound ??
+        (rowsById.length >= kGymFetchLimit
+            // Not the oldest one held: a workout logged against a past date
+            // can sit far behind the rest, with a gap in front of it.
+            ? workouts.take(kGymFetchLimit).lastOrNull?.startedAt
+            : null);
+    if (bound == null) return Future.value();
+    _olderWanted = true;
+    return _olderRead ??= _readOlderSets(api, bound, wipes)
+        .whenComplete(() => _olderRead = null);
+  }
+
+  /// [ensureOlderSets] from a Retry button: the notice goes away while it
+  /// reads, and comes back if it fails again.
+  Future<void> retryOlderSets(ApiClient? api) {
+    _olderFailed = false;
+    notifyListeners();
+    return ensureOlderSets(api);
+  }
+
+  Future<void> _readOlderSets(ApiClient api, DateTime bound, int at) async {
+    List<DatedGymSet>? read;
+    try {
+      read = [
+        for (final r in await api.fetchGymSetsUpTo(bound))
+          if (!rowsById.containsKey(r['workout_id']))
+            DatedGymSet(
+              workoutId: r['workout_id'] as String,
+              startedAt:
+                  (r['gym_workouts'] as Map?)?['started_at'] as String? ?? '',
+              exerciseName: (r['exercise_name'] as String?) ?? '',
+              reps: r['reps'] as num?,
+              weightKg: r['weight_kg'] as num?,
+            ),
+      ];
+    } catch (e) {
+      debugPrint('$debugLabel: older sets read failed: $e');
+    }
+    // Signed out meanwhile: these belong to the departed account.
+    if (at != wipes) return;
+    _olderSets = read;
+    _olderFailed = read == null;
+    notifyListeners();
+  }
+
   /// Serialised live workouts (excludes tombstones) in the
   /// `StoredGymWorkout.toJson()` shape, for the backup archive's
   /// `gym_workouts.json`.
@@ -316,6 +412,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
       }
       windowStart = oldest;
+      // A full page: there may be more behind it.
+      if (_olderCurrent) _olderBound ??= oldest;
     }
     final preserved = <String, StoredGymWorkout>{};
     final syncedLocal = <String, StoredGymWorkout>{};

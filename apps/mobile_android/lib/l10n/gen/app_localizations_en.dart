@@ -14294,6 +14294,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymExerciseBack => 'Back to records';
 
   @override
+  String get gymOlderLoadFailed =>
+      'Couldn\'t load your older workouts, so some records and sessions may be missing.';
+
+  @override
   String get gymExerciseEmpty => 'No history for this exercise yet.';
 
   @override

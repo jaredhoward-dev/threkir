@@ -6786,6 +6786,7 @@ export const messages = {
 	"gym.empty.title": "まだジムのワークアウトがありません",
 	"gym.empty.body": "トレーニングを記録すると、ここに表示され、トレーニング負荷に反映されます。",
 	"gym.loadError": "トレーニングを読み込めませんでした。",
+	"gym.historyLoadFailed": "以前のセットを読み込めなかったため、記録と推奨重量は表示されません。",
 	"gym.deleteFailed": "このワークアウトを削除できませんでした。",
 	"gym.created": "ワークアウトを記録しました",
 	"gym.updated": "ワークアウトを更新しました",

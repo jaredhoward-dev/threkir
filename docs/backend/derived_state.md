@@ -255,7 +255,7 @@ retention cron referenced in a comment that was never created.
 - **What it caches:** the exercise grouping key for one logged set —
   `normalise_exercise_name(exercise_name)`. Every RPC that groups a lifter's
   history (`gym_exercise_names`, `gym_exercise_records`,
-  `gym_exercise_set_history`, `gym_exercise_set_history_batch`,
+  `gym_exercise_set_history`, `gym_exercise_set_history_batch`, `gym_exercise_sets`,
   `gym_workout_summaries`) folded the name once per `gym_sets` row inside its
   own scan until `20270706000002`; they read the column now. Measured on a
   15,000-set history the same aggregate went from 66-74 ms to 4.9-5.4 ms, and

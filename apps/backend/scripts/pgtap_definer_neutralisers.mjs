@@ -1007,6 +1007,31 @@ $neutralised$;`,
     },
   ],
   [
+    'gym_exercise_sets',
+    {
+      why: 'drops `gw.user_id = auth.uid()`; keeps the normalised name-array match',
+      sql: `create or replace function public.gym_exercise_sets(p_names text[])
+ returns table(set_id uuid, normalised_name text, workout_id uuid, started_at timestamptz,
+               exercise_name text, reps integer, weight_kg numeric, rpe numeric,
+               duration_s integer, set_type text)
+ language sql stable set search_path to 'public'
+as $neutralised$
+  select s.id, s.exercise_key, s.workout_id, gw.started_at, s.exercise_name, s.reps,
+         s.weight_kg, s.rpe, s.duration_s, s.set_type
+  from gym_sets s
+  join gym_workouts gw on gw.id = s.workout_id
+  where s.exercise_key <> ''
+    and s.exercise_key in (select normalise_exercise_name(n) from unnest(p_names) as n)
+    and ${mine('s')};
+$neutralised$;`,
+      subject: 'gym_sets s',
+      witness: {
+        setup: GYM_WITNESS_SETUP,
+        probe: `select count(*) from gym_exercise_sets(array['Pgtap Guard Witness']);`,
+      },
+    },
+  ],
+  [
     'gym_workout_summaries',
     {
       why: 'drops `gw.user_id = auth.uid()` from the `mine` CTE the whole body hangs off; the listing, the per-workout exercise count and the ordering are left as written',

@@ -44,8 +44,8 @@
 		resolveDisclosureLevel,
 	} from '#lib/settings/disclosure.ts';
 	import { PRIMARY_GOAL_KEY } from '#lib/settings/onboarding.ts';
-	import { fetchGymSetHistory, fetchGymWorkouts } from '#lib/core/data.ts';
-	import { fetchFoodLog, fetchLatestWeightKg, type FoodEntry } from '#lib/core/data.ts';
+	import { fetchGymSetHistoryWithError, fetchGymWorkoutsWithError } from '#lib/core/data.ts';
+	import { fetchFoodLogWithError, fetchLatestWeightKg, type FoodEntry } from '#lib/core/data.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import type { GymWorkout, GymSetWithDate, DashboardRun, PlanOverviewRead } from '#lib/core/data.ts';
 	import { liftsFromSetHistory } from '#lib/gym/lift_load.ts';
@@ -286,6 +286,11 @@
 	// read `gymWorkouts` + a sets-by-workout map. All self-hide when empty.
 	let gymWorkouts = $state<GymWorkout[]>([]);
 	let gymHistory = $state<GymSetWithDate[]>([]);
+	/// Which half of the gym read failed. Without the sessions the lift cards
+	/// have nothing to list; without their sets the load curve is running only
+	/// and a session has no exercise count. Either way the page says so.
+	let gymWorkoutsFailed = $state(false);
+	let gymSetsFailed = $state(false);
 	// A brand-new account — no run ever logged (all-time, not the dashboard's
 	// 90-day window) and no gym session. Every card below this point derives
 	// from one or the other, so without this branch the first screen after
@@ -294,7 +299,7 @@
 	// Deliberately not gated on nutrition: `todaysFood` only ever holds the
 	// current calendar day, so it cannot answer "has this account done
 	// anything yet".
-	let isNewAccount = $derived(allTimeStats.totalRuns === 0 && gymWorkouts.length === 0);
+	let isNewAccount = $derived(allTimeStats.totalRuns === 0 && gymWorkouts.length === 0 && !gymWorkoutsFailed);
 	// Floored on the window for the reason § 1658 gives: the all-time count
 	// degrades to zero on a failed read.
 	let hasRuns = $derived(Math.max(allTimeStats.totalRuns, runs.length) > 0);
@@ -306,6 +311,9 @@
 	// stays null when the Art 9 health-consent body-metrics are absent (exactly
 	// as /nutrition behaves — the rings render unfilled rather than zeroed).
 	let todaysFood = $state<FoodEntry[]>([]);
+	let foodFailed = $state(false);
+	/// What the mount read, kept for a retry of today's food.
+	let nutritionInputs: [LoadedSettings | null, DashboardProfile | null] = [null, null];
 	// The runner's show_gym / show_nutrition switches, over and above each
 	// card's own data check: an explicit Off hides a card even when data exists.
 	let gymShown = $derived(modalityVisible('gym'));
@@ -720,7 +728,6 @@
 		let runsRead: { runs: DashboardRun[]; error: Error | null };
 		let planRead: PlanOverviewRead;
 		let settingsRead: LoadedSettings | null;
-		let gymRead: [GymWorkout[], GymSetWithDate[]] | null;
 		let profileRead: DashboardProfile | null;
 		[
 			runsRead,
@@ -730,7 +737,6 @@
 			upcomingEvent,
 			fitnessHistory,
 			settingsRead,
-			gymRead,
 			profileRead,
 		] = await Promise.all([
 			fetchRunsForDashboard(),
@@ -740,19 +746,11 @@
 			fetchNextRsvpedEvent(HOME_EVENT_WINDOW_HOURS),
 			fetchFitnessSnapshots(60),
 			uid ? loadSettings(uid).catch(() => null) : Promise.resolve(null),
-			// Multi-modal: fold logged gym sessions into the same load curve as
-			// runs. A pure runner's queries return empty, so the cards + curve
-			// stay run-only purely by data presence. multi_modal.md Tier-1
-			// lift→load. The 180-day bound is because the dashboard only
-			// reasons about recent training — the 90-day load curve and the 5
-			// most-recent-lift cards. perf-hunt 2026-06-10.
-			Promise.all([fetchGymWorkouts({ limit: 50 }), fetchGymSetHistory({ sinceDays: 180 })]).catch(
-				() => null,
-			),
 			// Viewer DOB + sex for age-grading the PR table, and height for the
 			// nutrition targets. Self-read via get_my_profile (gender is
 			// deny-by-default for direct SELECTs).
 			fetchDashboardProfile(),
+			loadGym(),
 		]);
 		runs = runsRead.runs;
 		planOverview = planRead.overview;
@@ -769,9 +767,6 @@
 			const stamp = effective<unknown>(settingsRead, PLAN_SUGGESTION_DISMISSED_KEY);
 			recent5kDismissedAt = typeof stamp === 'string' ? stamp : null;
 		}
-		// An RLS blip just leaves the curve run-only — the contract: a
-		// lift-load failure can't corrupt run readiness.
-		if (gymRead) [gymWorkouts, gymHistory] = gymRead;
 		viewerDobIso = healthUseDob(profileRead);
 		if (
 			profileRead?.gender === 'male' ||
@@ -796,8 +791,39 @@
 			// unfilled, exactly as /nutrition does).
 			loadTodaysNutrition(settingsRead, profileRead),
 		]);
+		nutritionInputs = [settingsRead, profileRead];
 		loading = false;
 	});
+
+	/// Multi-modal: fold logged gym sessions into the same load curve as runs. A
+	/// pure runner's queries return empty, so the cards + curve stay run-only
+	/// purely by data presence. multi_modal.md Tier-1 lift→load. The 180-day
+	/// bound is because the dashboard only reasons about recent training — the
+	/// 90-day load curve and the 5 most-recent-lift cards. perf-hunt 2026-06-10.
+	///
+	/// Never rejects, so it cannot take the run-derived cards down with it: a
+	/// failed half leaves what the page holds and is said on screen.
+	async function loadGym(): Promise<void> {
+		try {
+			const [workouts, sets] = await Promise.all([
+				fetchGymWorkoutsWithError({ limit: 50 }),
+				fetchGymSetHistoryWithError({ sinceDays: 180 }),
+			]);
+			gymWorkoutsFailed = workouts.error !== null;
+			gymSetsFailed = sets.error !== null;
+			if (!workouts.error) gymWorkouts = workouts.workouts;
+			if (!sets.error) gymHistory = sets.sets;
+		} catch (e) {
+			console.warn('[dashboard] gym read failed', e);
+			gymWorkoutsFailed = gymSetsFailed = true;
+		}
+	}
+
+	/// Today's food target counts today's lifts, so it is worked out again.
+	async function retryGym(): Promise<void> {
+		await loadGym();
+		await loadTodaysNutrition(...nutritionInputs);
+	}
 
 	async function reloadPlanOverview(): Promise<void> {
 		const read = await fetchActivePlanOverview();
@@ -834,7 +860,10 @@
 			const tomorrow = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
 			const todayStartIso = todayStart.toISOString();
 			const tomorrowIso = tomorrow.toISOString();
-			todaysFood = await fetchFoodLog(todayStartIso, tomorrowIso);
+			const food = await fetchFoodLogWithError(todayStartIso, tomorrowIso);
+			foodFailed = food.error !== null;
+			if (food.error) return;
+			todaysFood = food.entries;
 			// No food today → the card self-hides; skip the target round-trip.
 			if (todaysFood.length === 0) {
 				nutritionTargets = null;
@@ -1348,6 +1377,21 @@
 		<!-- Readiness lives in the Today hero (#1187): the whole card where
 		     nothing is planned, one line beside a plan session or today's run.
 		     Inputs are TSB-only until sleep + resting-HR reads land. -->
+		{#snippet readFailed(title: string, retry: () => Promise<void>, testid: string)}
+			<div class="dash-load-error" role="alert" data-testid={testid}>
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>
+					<strong>{title}</strong>
+					<span class="dash-load-error-detail">{m('dash.planLoadErrorBody')}</span>
+				</div>
+				<button class="btn btn-outline" onclick={retry} data-testid="{testid}-retry">{m('dash.retry')}</button>
+			</div>
+		{/snippet}
+		{#snippet gymReadFailed()}
+			{#if (gymWorkoutsFailed || gymSetsFailed) && gymShown}
+				{@render readFailed(m('gym.loadError'), retryGym, 'dash-gym-load-error')}
+			{/if}
+		{/snippet}
 		{#snippet readinessCard()}
 			{#if loadNow != null}
 				<section class="readiness-card readiness-{readiness.band}" data-testid="hero-readiness-card">
@@ -1631,16 +1675,7 @@
 			{#if planOverview && planPosition}
 				<!-- The plan hero above already leads the page. -->
 			{:else if planLoadError}
-				<div class="dash-load-error" role="alert" data-testid="dash-plan-load-error">
-					<span class="material-symbols" aria-hidden="true">error</span>
-					<div>
-						<strong>{m('dash.planLoadErrorTitle')}</strong>
-						<span class="dash-load-error-detail">{m('dash.planLoadErrorBody')}</span>
-					</div>
-					<button class="btn btn-outline" onclick={reloadPlanOverview} data-testid="dash-plan-load-retry"
-						>{m('dash.retry')}</button
-					>
-				</div>
+				{@render readFailed(m('dash.planLoadErrorTitle'), reloadPlanOverview, 'dash-plan-load-error')}
 			{:else if !planOverview && pausedPlan}
 				<a class="plan-promo" href="/plans/{pausedPlan.id}?resume=1" data-testid="dash-paused-plan">
 					<div>
@@ -1704,6 +1739,7 @@
 			<!-- Today's lift — a "today's modality" card (multi_modal.md §
 			     Home). Self-hiding: only renders when a gym session was logged
 			     today. A pure runner has none, so never sees it. -->
+			{@render gymReadFailed()}
 			{#if latestTodayLift && gymShown}
 				<a class="card-elevated today-lift-card" href="/gym/{latestTodayLift.id}">
 					<div class="today-lift-icon">
@@ -1712,12 +1748,14 @@
 					<div class="today-lift-body">
 						<span class="today-label">{m('dash.todayLiftLabel')}</span>
 						<strong class="today-lift-title">{latestTodayLift.title || m('gym.untitled')}</strong>
-						<span class="today-lift-meta">
-							{m('gym.exercisesShort', { count: liftExerciseCount(latestTodayLift.id) })}
-							{#if liftVolume(latestTodayLift.id) > 0}
-								&middot; {formatWeight(liftVolume(latestTodayLift.id))}
-							{/if}
-						</span>
+						{#if !gymSetsFailed}
+							<span class="today-lift-meta">
+								{m('gym.exercisesShort', { count: liftExerciseCount(latestTodayLift.id) })}
+								{#if liftVolume(latestTodayLift.id) > 0}
+									&middot; {formatWeight(liftVolume(latestTodayLift.id))}
+								{/if}
+							</span>
+						{/if}
 					</div>
 					<span class="material-symbols today-lift-arrow">chevron_right</span>
 				</a>
@@ -1728,7 +1766,9 @@
 			     hiding: only renders when food was logged today (a runner who tracks
 			     no food never sees it). Targets stay null without body metrics
 			     (Art 9 health-consent gate), so the rings render unfilled. -->
-			{#if todaysFood.length > 0 && nutritionShown}
+			{#if foodFailed && nutritionShown}
+				{@render readFailed(m('nutrition.loadFailed'), () => loadTodaysNutrition(...nutritionInputs), 'dash-food-load-error')}
+			{:else if todaysFood.length > 0 && nutritionShown}
 				<NutritionRingsCard consumed={nutritionConsumed} targets={nutritionTargets} />
 			{/if}
 
@@ -1859,6 +1899,7 @@
 					onopenweek={() => (periodModal = { type: 'week', date: new Date() })}
 				/>
 			{/if}
+			{@render gymReadFailed()}
 			<!-- Source filter — applies to every metric below the today
 			     card / upcoming event. Sits up here so the user understands
 			     which slice of their data drives the analytics that follow.
@@ -2525,7 +2566,9 @@
 												<span class="run-distance">{w.title || m('gym.untitled')}</span>
 											</div>
 											<div class="run-meta lift-row-meta">
-												<span class="run-pace">{m('gym.exercisesShort', { count: liftExerciseCount(w.id) })}</span>
+												{#if !gymSetsFailed}
+													<span class="run-pace">{m('gym.exercisesShort', { count: liftExerciseCount(w.id) })}</span>
+												{/if}
 												{#if liftVolume(w.id) > 0}
 													<span class="lift-volume">{formatWeight(liftVolume(w.id))}</span>
 												{/if}
@@ -2545,7 +2588,7 @@
 			     empty card / zeroed chart, anti-clutter checklist). Following it
 			     switches a hidden Gym on; a runner who switched Gym off is not
 			     offered it. -->
-			{#if !loading && gymWorkouts.length === 0 && modalityExplicit('gym') !== false}
+			{#if !loading && gymWorkouts.length === 0 && !gymWorkoutsFailed && modalityExplicit('gym') !== false}
 				<a class="gym-footer-prompt" href="/gym" onclick={revealOnNavigate('gym')}>
 					<span class="material-symbols">fitness_center</span>
 					<span>{m('dash.gymFooterPrompt')}</span>

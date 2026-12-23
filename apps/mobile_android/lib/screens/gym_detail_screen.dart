@@ -27,15 +27,17 @@ import '../local_gym_store.dart';
 import '../local_routine_store.dart';
 import '../metrics.dart';
 import '../next_target_hints.dart';
+import '../offline_sync_store.dart' show parseServerTimestamp;
 import '../preferences.dart';
 import '../progression_prefill.dart';
+import '../widgets/error_state.dart';
 import '../widgets/next_target_chip.dart';
 import '../widgets/gym_compose_sheet.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'gym_exercise_screen.dart';
-import 'gym_screen.dart' show gymExerciseSuggestions, gymSetHistory;
+import 'gym_screen.dart' show gymExerciseSuggestions, gymFullSetHistory;
 import '../screen_names.dart';
 import '../widgets/visibility_icon.dart';
 
@@ -86,7 +88,13 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
-    _ensureLoaded().then((_) => _loadNextTargets());
+    // Before the first build, so no chip is drawn on a history known to be
+    // short; again after the fetch, which may be what finds it is.
+    widget.store.ensureOlderSets(widget.api);
+    _ensureLoaded().then((_) {
+      widget.store.ensureOlderSets(widget.api);
+      return _loadNextTargets();
+    });
     _initRoutines();
   }
 
@@ -120,8 +128,8 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     }
     if (widget.store.byId(widget.workoutId) != null) return;
     try {
-      final fresh = await api.fetchGymWorkoutsWithSets(limit: 100);
-      await widget.store.replaceFromServer(fresh, fetchLimit: 100);
+      final fresh = await api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit);
+      await widget.store.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
     } catch (e) {
       _isOnline = false;
       debugPrint('gym_detail_screen: load failed: $e');
@@ -445,8 +453,15 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   /// PR kinds this workout achieved, per (normalised) exercise, judged
   /// against every set the user logged in an earlier workout.
   Map<String, List<PrKind>> _prByExercise(StoredGymWorkout w) {
+    // Judged on part of the history, a set that beat nothing gets a badge.
+    if (widget.store.olderSetsMissing) return const {};
     final startedAt = w.startedAt;
     final prior = <GymSetLike>[];
+    for (final s in widget.store.olderSets) {
+      final at = parseServerTimestamp(s.startedAt);
+      if (startedAt != null && at != null && !at.isBefore(startedAt)) continue;
+      prior.add(s);
+    }
     for (final o in widget.store.workouts) {
       if (o.id == w.id) continue;
       final ot = o.startedAt;
@@ -476,7 +491,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     // whole flat history (every set across every workout) to filter for that
     // one exercise — O(exercises × all-sets) on every detail-screen open.
     // Grouping once makes each lookup scan only its own exercise's sets.
-    final history = gymSetHistory(widget.store.workouts);
+    final history = gymFullSetHistory(widget.store);
     final byExercise = <String, List<DatedGymSet>>{};
     for (final s in history) {
       (byExercise[normaliseExerciseName(s.exerciseName)] ??= <DatedGymSet>[]).add(s);
@@ -670,6 +685,11 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
           ],
         ),
         const SizedBox(height: 16),
+        if (widget.store.olderSetsFailed)
+          AppErrorState.inline(
+            message: l10n.gymOlderLoadFailed,
+            onRetry: () => widget.store.retryOlderSets(widget.api),
+          ),
         for (final block in blocks)
           _exerciseBlock(block, prByExercise, prevByExercise, theme, l10n),
         if (_nextTargets.isNotEmpty) _nextTargetsSection(theme, l10n),

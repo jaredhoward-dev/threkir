@@ -18676,6 +18676,10 @@
     }
   },
   "gymExerciseBack": "Back to records",
+  "gymOlderLoadFailed": "Couldn't load your older workouts, so some records and sessions may be missing.",
+  "@gymOlderLoadFailed": {
+    "description": "Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows."
+  },
   "gymExerciseEmpty": "No history for this exercise yet.",
   "gymSinceFirstUp": "up {delta} since first session",
   "@gymSinceFirstUp": {
