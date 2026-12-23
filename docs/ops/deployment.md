@@ -1103,7 +1103,7 @@ Rollback: the same entry with `"enabled": false`; the tools disappear from the n
 
 **Recently deleted (issue #1684 P3.5, decisions § 3202) — off until its screens ship.** `move_to_trash`, `restore_deleted_item`, `list_deleted_items` and `delete_for_good` (migration `20280422110000`) refuse until the `recently_deleted` row in `private.feature_flags` is on. The web page `/settings/account/deleted` (decisions § 3213) and the phone screen (decisions § 3214) call the last three, and both hide their entry while the switch is off. The connector's four deletes put items there while it is on (migration `20280425100000`, decisions § 3215), so turn it on only once the released web and phone builds have the screens. Release the backend before the `mcp` function reads the new column; an older database reads as deleted for good.
 
-1. **Ship first:** the Recently deleted screens and the app and connector deletes that use it (issue #1684 P3.7 to P3.10).
+1. **Ship first:** the Recently deleted screens and the app and connector deletes that use it (issue #1684 P3.7 to P3.10), and a section on it in the `your-data-and-privacy` help guide, in every language.
 2. **Publish the retention line.** Privacy Policy § 7 names only what an AI assistant deletes. Before the switch is on, it has to say that food entries, gym workouts, routines and session plans the runner deletes are kept in Recently deleted for 28 days and then erased.
 3. **Turn it on.** Change `"recently_deleted": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after the `backend@*` release carrying the migration is live.
 4. **Verify:** delete a gym workout and restore it; its sets and totals come back unchanged.

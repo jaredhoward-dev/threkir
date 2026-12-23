@@ -550,7 +550,7 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 
 ### Recently deleted
 
-**Spec:** what the runner deletes waits 28 days in Settings, Account, Recently deleted (web `/settings/account/deleted`), where it can be restored under its old id or deleted for good after a confirm. Food entries, gym workouts, routines and session plans. Behind the default-off `recently_deleted` switch; a connected app's deletes go there, and the apps' own join in issue #1684 P3.9 and P3.10. Decisions § 3202, § 3213, § 3214, § 3215.
+**Spec:** what a connected app deletes waits 28 days in Settings, Account, Recently deleted (web `/settings/account/deleted`), where it can be restored under its old id or deleted for good after a confirm. Food entries, gym workouts, routines and session plans. Behind the default-off `recently_deleted` switch; the runner's own deletes in the apps do not go there yet (issue #1684 P3.9, P3.10). Decisions § 3202, § 3213, § 3214, § 3215.
 
 ## Claude connector
 
