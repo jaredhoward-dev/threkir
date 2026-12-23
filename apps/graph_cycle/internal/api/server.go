@@ -210,6 +210,17 @@ func crossingsJSON(cs []graph.Crossing) []crossingJSON {
 	return out
 }
 
+// quietOfferJSON is the longest strict loop found when none fits the length asked
+// for. It is its own object, never the served loop, and carries how far short it
+// falls, so no reader can take it for the distance asked.
+type quietOfferJSON struct {
+	loopJSON
+	ShortfallM   float64        `json:"shortfallM"`
+	Crossings    []crossingJSON `json:"crossings"`
+	RunOnceShare float64        `json:"runOnceShare"`
+	TurnArounds  int            `json:"turnArounds"`
+}
+
 func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	var req cycleRequest
 	if !decodeBody(w, r, &req) {
@@ -266,6 +277,21 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	// exactly that. Said even when no loop was found at all.
 	if res.StrictFallback != graph.StrictServed {
 		resp["strictFallbackReason"] = res.StrictFallback.String()
+	}
+	if res.QuietNetwork != nil {
+		resp["quietNetworkM"] = res.QuietNetwork.LengthM
+		if res.QuietNetwork.Capped {
+			resp["quietNetworkCapped"] = true
+		}
+	}
+	if o := res.QuietOffer; o != nil {
+		resp["largestQuietLoop"] = quietOfferJSON{
+			loopJSON:     *loopToJSON(o.Loop),
+			ShortfallM:   req.TargetDistanceM - o.Loop.DistanceM,
+			Crossings:    crossingsJSON(o.Report.Crossings),
+			RunOnceShare: o.Report.RunOnceShare,
+			TurnArounds:  o.Report.TurnArounds,
+		}
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
