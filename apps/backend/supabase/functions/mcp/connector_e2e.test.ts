@@ -79,6 +79,7 @@ const READ_TOOLS = [
   'list_session_plans',
   'list_upcoming_races',
   'list_workout_sessions',
+  'search_race_calendar',
 ];
 const WRITE_TOOLS = [
   'create_gym_routine',
@@ -88,6 +89,7 @@ const WRITE_TOOLS = [
   'delete_session_plan',
   'discard_training_plan_draft',
   'draft_plan_change',
+  'draft_race_change',
   'draft_training_plan',
   'end_training_plan',
   'link_run_to_route',
