@@ -151,12 +151,21 @@ void main() {
   testWidgets('a map that throws is replaced alone: the panel still takes its '
       'tap', (tester) async {
     var stops = 0;
-    await _pump(
-      tester,
-      map: (_, _) => throw StateError('no tiles'),
-      panel: FilledButton(onPressed: () => stops++, child: const Text('Stop')),
-    );
-    expect(tester.takeException(), isA<StateError>());
+    final thrown = <Object>[];
+    final report = FlutterError.onError;
+    FlutterError.onError = (details) => thrown.add(details.exception);
+    try {
+      await _pump(
+        tester,
+        map: (_, _) => throw StateError('no tiles'),
+        panel:
+            FilledButton(onPressed: () => stops++, child: const Text('Stop')),
+      );
+    } finally {
+      FlutterError.onError = report;
+    }
+    expect(thrown, isNotEmpty);
+    expect(thrown, everyElement(isA<StateError>()));
     await tester.tap(find.text('Stop'));
     expect(stops, 1);
   });
