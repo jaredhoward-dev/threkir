@@ -704,6 +704,14 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'Die Gesundheitsdaten in diesem Backup, etwa die Herzfrequenz, wurden nicht wiederhergestellt: Threkir speichert sie nur mit deiner Einwilligung. Erteile sie und stelle dann dieselbe Datei noch einmal wieder her.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'Die Gesundheitsdaten in diesem Backup, etwa die Herzfrequenz, wurden nicht wiederhergestellt: Wir konnten deine Einwilligung zum Speichern nicht prüfen. Stelle dieselbe Datei noch einmal wieder her, um sie zurückzuholen.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'Lauf $id wurde nicht wiederhergestellt: $error';
   }

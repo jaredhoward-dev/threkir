@@ -706,6 +706,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'No se restauraron los datos de salud de esta copia, como la frecuencia cardíaca: Threkir solo los guarda con tu consentimiento. Dalo y vuelve a restaurar el mismo archivo.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'No se restauraron los datos de salud de esta copia, como la frecuencia cardíaca: no pudimos comprobar tu consentimiento para guardarlos. Vuelve a restaurar el mismo archivo para recuperarlos.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'No se restauró la carrera $id: $error';
   }

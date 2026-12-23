@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
+import 'package:archive/archive.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,10 +50,11 @@ class _Database {
 }
 
 class _Account extends ApiClient {
-  _Account(this.db, this.uid, {this.consented = true});
+  _Account(this.db, this.uid, {this.consented = true, this.unread = false});
   final _Database db;
   final String uid;
   final bool consented;
+  final bool unread;
 
   Set<String> _ids(Map<String, _Row> t) =>
       {for (final r in db.owned(t, uid)) r['id'] as String};
@@ -60,7 +62,8 @@ class _Account extends ApiClient {
   @override
   String? get userId => uid;
   @override
-  Future<bool> fetchHealthDataConsented() async => consented;
+  Future<bool> fetchHealthDataConsented() async =>
+      unread ? throw const SocketException('offline') : consented;
   @override
   Future<OwnedRows> fetchOwnedRows() async => OwnedRows(
         runIds: _ids(db.runs),
@@ -179,8 +182,10 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<RestoreResult> into(_Database db, String uid, {bool consented = true}) =>
-      BackupService(api: _Account(db, uid, consented: consented))
+  Future<RestoreResult> into(_Database db, String uid,
+          {bool consented = true, bool unread = false}) =>
+      BackupService(
+              api: _Account(db, uid, consented: consented, unread: unread))
           .restore(zipFile: zip);
 
   test('into an empty account everything lands, runs on saved routes included',
@@ -247,6 +252,50 @@ void main() {
     expect(db.runs[_run(2)]!.containsKey('hr_series_url'), isFalse);
     expect(res.foodLogImported, 0);
     expect(res.gymWorkoutsImported, 1);
+    expect(res.warnings.map((w) => w.kind),
+        [RestoreWarningKind.healthDataNoConsent]);
+  });
+
+  test('consent that cannot be read says so, and the same file restored again '
+      'brings the heart rate back', () async {
+    final db = _Database();
+    final res = await into(db, _alice, unread: true);
+    expect(res.runsImported, 3);
+    expect(res.foodLogImported, 0);
+    expect(db.runs[_run(2)]!.containsKey('hr_series_url'), isFalse);
+    expect(res.warnings.map((w) => w.kind),
+        [RestoreWarningKind.healthDataUnchecked]);
+
+    final again = await into(db, _alice);
+    expect(again.warnings, isEmpty);
+    expect(again.foodLogImported, 1);
+    expect(db.runs[_run(2)]!['hr_series_url'], '$_alice/${_run(2)}.hr.json.gz');
+    expect(db.files, contains('$_alice/${_run(2)}.hr.json.gz'));
+  });
+
+  test('only an archive with health data in it is short of any', () {
+    Archive holding(String name) =>
+        Archive()..addFile(ArchiveFile(name, 1, [0]));
+    final none = holding('tracks/a.json.gz');
+    expect(holdsHealthData(none, null, const []), isFalse);
+    expect(
+        holdsHealthData(none, {
+          'profile': {'height_cm': null, 'display_name': 'Al'},
+          'settings_prefs': {'preferred_unit': 'km'},
+        }, const []),
+        isFalse);
+    expect(holdsHealthData(holding('hr/a.hr.json.gz'), null, const []), isTrue);
+    expect(holdsHealthData(none, null, const [<String, dynamic>{}]), isTrue);
+    expect(
+        holdsHealthData(none, {
+          'profile': {'height_cm': 180},
+        }, const []),
+        isTrue);
+    expect(
+        holdsHealthData(none, {
+          'settings_prefs': {'body_weight_kg': 70},
+        }, const []),
+        isTrue);
   });
 
   test('before signing in, gym and food wait in the phone\'s own stores',

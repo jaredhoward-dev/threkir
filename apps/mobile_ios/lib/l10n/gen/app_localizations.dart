@@ -899,6 +899,18 @@ abstract class AppLocalizations {
   /// **'The heart-rate data for run {id} wasn\'t restored: {error}'**
   String importRestoreWarnHeartRate(String id, String error);
 
+  /// Backup-restore warning: the archive's health data was left out because the account has not given health-data consent. Shown beside a healthConsentGiveAction button
+  ///
+  /// In en, this message translates to:
+  /// **'The health data in this backup, such as heart rate, wasn\'t restored: Threkir keeps it only with your consent. Give it, then restore the same file again.'**
+  String get importRestoreWarnHealthNoConsent;
+
+  /// Backup-restore warning: the archive's health data was left out because the account's health-data consent could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'The health data in this backup, such as heart rate, wasn\'t restored: we couldn\'t check your consent to store it. Restore the same file again to bring it back.'**
+  String get importRestoreWarnHealthUnchecked;
+
   /// Backup-restore warning: a run failed to save
   ///
   /// In en, this message translates to:

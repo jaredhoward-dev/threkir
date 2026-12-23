@@ -151,6 +151,8 @@
   "importRestoreWarnRunPresent": "A corrida {id} já está neste dispositivo e foi ignorada.",
   "importRestoreWarnTrack": "O trajeto GPS da corrida {id} não foi restaurado: {error}",
   "importRestoreWarnHeartRate": "Os dados de frequência cardíaca da corrida {id} não foram restaurados: {error}",
+  "importRestoreWarnHealthNoConsent": "Os dados de saúde da cópia de segurança, como a frequência cardíaca, não foram restaurados: a Threkir só os guarda com o seu consentimento. Dê-o e restaure novamente o mesmo ficheiro.",
+  "importRestoreWarnHealthUnchecked": "Os dados de saúde da cópia de segurança, como a frequência cardíaca, não foram restaurados: não foi possível verificar o seu consentimento para os guardar. Restaure novamente o mesmo ficheiro para os recuperar.",
   "importRestoreWarnRun": "A corrida {id} não foi restaurada: {error}",
   "importRestoreWarnRoute": "O percurso {id} não foi restaurado: {error}",
   "importRestoreWarnGym": "Os treinos de ginásio não foram restaurados: {error}",

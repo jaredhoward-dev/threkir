@@ -700,6 +700,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'The health data in this backup, such as heart rate, wasn\'t restored: Threkir keeps it only with your consent. Give it, then restore the same file again.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'The health data in this backup, such as heart rate, wasn\'t restored: we couldn\'t check your consent to store it. Restore the same file again to bring it back.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'Run $id wasn\'t restored: $error';
   }
