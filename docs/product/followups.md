@@ -2426,7 +2426,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **Starting a routine from its own page on the phone while a session of it is unfinished makes a second draft (issue #1684 P4.5b).** The Resume card then shows only the newer one until it is finished. No sets are lost.
 - [ ] **A very late delete can still remove a run kept in between (decisions § 3160).** It needs a killed or suspended app, a dropped connection, a gateway that gave up, or a phone clock moved on, together with a Keep. Closing it needs the server to refuse a delete older than the row.
 
-## Strava events, course times, called-off runs and indoor heart rate (2026-12-22, decisions § 3171 to § 3175)
+## Strava events, course times, called-off runs, indoor heart rate and quiet loops (2026-12-22, decisions § 3171 to § 3175)
 
 - [ ] **The Strava webhook's queue-first order has not run against PostgREST** (decisions § 3171). The job insert, hold, take-back and hand-over are tested against an in-memory client only; replay one event against a local stack before either receiver is configured.
 - [ ] **The Go Strava endpoint can still lose an event** (`stravahook/server.go`). It reserves the dedupe row before it enqueues and keeps the row when the enqueue fails, so Strava's redelivery is acknowledged as a duplicate. Queue first there as well.
@@ -2437,3 +2437,4 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] The server accepts an RSVP to a called-off occurrence: no trigger on `event_attendees` consults `event_exceptions`, only the clients refuse it. A guard there would make both clients' checks a courtesy.
 - [ ] Treadmill runs imported on the phone before § 3174 have no heart rate series: a re-import skips rows already present. A repair would need the archive again (match on `strava_id`, attach the series where `hr_series_url` is null).
 - [ ] `FitParser` does not rebuild the time of a FIT record with a compressed-timestamp header, so such a file's heart rate series (and its waypoints, as before) comes in without times on the phone.
+- [ ] **The quiet-network length and the shorter quiet loop have only run on synthetic data** (decisions § 3175, issue #1646): on a real extract, compare `quietNetworkM` with a map measurement at a few suburban starts, record how often `largestQuietLoop` is present and how far below the network length it falls, how often the reason is now `undetermined`, and the time added at 21 and 42 km.
