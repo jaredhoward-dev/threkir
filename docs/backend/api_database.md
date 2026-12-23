@@ -563,7 +563,7 @@ create table notifications (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid references auth.users(id) on delete cascade not null,
   actor_id    uuid references auth.users(id) on delete set null,
-  kind        text not null check (kind in ('kudos','comment','comment_reply','follow','event_rsvp','event_cancel','plan_update','message','club_post','run_completed','event_reminder','plan_assigned','achievement','challenge_complete','content_hidden','data_export_ready','refund_failed','event_waitlist_slot','follow_request','reaction','comment_like','mention','workout_reminder','plan_ai_edit','personal_record','club_join_request','club_join_approved','event_updated','plan_change_request','plan_change_decision','club_verification','course_alert')),
+  kind        text not null check (kind in ('kudos','comment','comment_reply','follow','event_rsvp','event_cancel','plan_update','message','club_post','run_completed','event_reminder','plan_assigned','achievement','challenge_complete','content_hidden','data_export_ready','refund_failed','event_waitlist_slot','follow_request','reaction','comment_like','mention','workout_reminder','plan_ai_edit','personal_record','club_join_request','club_join_approved','event_updated','plan_change_request','plan_change_decision','club_verification','course_alert','policy_notice')),
   run_id        uuid references runs(id) on delete cascade,
   comment_id    uuid references run_comments(id) on delete cascade,
   event_id      uuid references events(id) on delete cascade,
@@ -2263,6 +2263,8 @@ Pinned by `app_version_policy_test.sql` (19 assertions).
 | `purge-stale-training-plan-drafts` | `35 4 * * *` | Calls `purge_stale_training_plan_drafts()`: deletes `training_plan_drafts` rows 30 days past `expires_at` (decisions § 3115). | `20280312100000` |
 | `purge-stale-water-intake-requests` | `39 4 * * *` | Calls `private.purge_stale_water_intake_requests()` (SECURITY DEFINER, no API role may execute it): deletes `private.water_intake_requests` rows older than 90 days (decisions § 3121). | `20280318100000` |
 | `purge-stale-run-deletions` | `47 4 * * *` | Calls `private.purge_stale_run_deletions()` (SECURITY DEFINER, no API role may execute it): deletes `run_deletions` rows older than 365 days (decisions § 3160). | `20280329100000` |
+| `advance-policy-notices` | `* * * * *` | Calls `private.advance_policy_notices(p_batch integer default 200)`: adds the next batch of a started policy change notice, queues refused emails again and records the send date. Does nothing while no notice is started or under test (decisions § 3204). | `20280410120200` |
+| `purge-policy-notice-deliveries` | `53 4 * * *` | Calls `private.purge_policy_notice_deliveries()`: deletes a notice's delivery rows 365 days after it completed; its date and counts stay. | `20280410120200` |
 | `race-listings-sweep` | `*/5 * * * *` | Calls `invoke_race_listings_sweep()`, which invokes the race listings sweep Edge Function. | `20270805000002` |
 | `cleanup-stale-follow-request-notices` | `41 * * * *` | Calls `private.cleanup_stale_follow_request_notices()`: drops the follow-request notification cooldown rows once they have lapsed. | `20270829000012` |
 | `enqueue-workout-reminders` | `7 * * * *` | Calls `enqueue_workout_reminders()` to queue the planned-workout reminders due this hour. | `20270913000001` |
@@ -2363,6 +2365,8 @@ These tables ship in the live schema but don't have a full column-by-column bloc
 | `deletion_audit_log` | `20260917_001` | Tamper-evident account-deletion ledger keyed by the SHA-256 of the user id (no PII). `hashed_user_id, deleted_at, result (enum of outcomes), notes`. Append-only since `20260920_001`. **Retention: 7 years from `deleted_at`**, swept daily by `cleanup-deletion-audit-log` (`20270713000002`) — the window was unbounded and undecided until then; the reasoning and what is given up are in [retention.md](../compliance/retention.md) and [decisions § 1602](../architecture/decisions.md). `20270713000002` also writes the table's own comment, so `\d+` states the shape of the hash and the window. `third_party_outcomes` (jsonb, `20260928_001`) holds one key per third party delete-account calls (`strava_deauth`, `garmin_deauth`, `revenuecat_delete`, `fcm_remove`, `stripe_connect_delete`, `apple_revoke`), each `ok` / `skipped` / `failed` / `not_reached`; every key starts `not_reached` and the calls all run last, so an aborted deletion records `not_reached` on all six. The column comment says so since `20280108091455`. |
 | `app_quota` | `20261007_001` | App-level (not per-user) third-party rate-limit counter. `provider, window_kind ('short'/'day'), window_start, count`, PK `(provider, window_kind, window_start)`. |
 | `lifecycle_email_log` | `20261202_001` | Idempotency ledger for one-shot lifecycle emails (welcome, etc.). `user_id, template, sent_at`, PK `(user_id, template)`. |
+| `private.policy_notices` | `20280410120200` | One row per policy change notice (decisions § 3204). `key` PK, `signoff`, `started_at`, `paused`, `last_in_app_at`, `last_email_at`, `completed_at`, `sent_at` (the later of the last inbox row and the last email, set on completion), `counts`. No API role can read it; `private.policy_notice_status(p_key)` is the operator's read. |
+| `private.policy_notice_deliveries` | `20280410120200` | Who a notice went to and what became of the email; the PK `(notice_key, user_id)` keeps it to one per account. `is_test, in_app_at, email_status, email_attempts, email_job_id, email_updated_at, email_sent_at, email_error`. Cascades from `auth.users`; removed 365 days after the notice completed. The worker reaches it only through `public.claim_policy_notice_email(p_notice_key, p_user_id)` and `public.finish_policy_notice_email(p_notice_key, p_user_id, p_outcome, p_error)`, both service_role only. |
 | `account_deletion_receipts` | `20270217_001` | Non-cascading send-once ledger for the account-deletion receipt email (the user — and so `lifecycle_email_log` — is gone by send time). `email_hash`, `sent_at`, PK `email_hash`. Service-role only; 30-day cron retention. **The hash is keyed when the Go worker's `DELETION_AUDIT_KEY` is set** (HMAC-SHA256 over a domain-separated address) and the legacy unkeyed hex SHA-256 of the lowercased address when it is not — an address is a guessable input, so only the keyed form stops a holder of a candidate address asking the table whether that person deleted their account ([decisions § 1551](../architecture/decisions.md), [§ 1600](../architecture/decisions.md)). A keyed worker reads BOTH digests, so the changeover re-sends no receipt. `20270713000002` writes the table's own comment saying so. decisions §121. |
 | `email_suppressions` | `20270108_001` | Do-not-send list. `email, reason ('bounce'/'complaint'/'unsubscribe'/'manual'), created_at`, PK `email`. |
 | `webhook_events` | `20260623_001` | Replay-dedupe ledger for inbound webhooks (RevenueCat, Stripe). `provider, event_id, received_at`, PK `(provider, event_id)`; GC'd by `cleanup-stale-webhook-events`. |
@@ -2770,10 +2774,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 382 migrations write a function-level `from public, anon` revoke
-today (358 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 383 migrations write a function-level `from public, anon` revoke
+today (359 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1009 migrations in version order and fails the PR on
+keeps it — it replays all 1012 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

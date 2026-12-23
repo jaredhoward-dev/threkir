@@ -62,6 +62,10 @@ export const MIGRATIONS = 'apps/backend/supabase/migrations';
  * @type {Array<{ name: string, reason: string }>}
  */
 export const EXCLUDED_JOBS = [
+	{
+		name: 'advance-policy-notices',
+		reason: 'Sends a policy change notice an operator started, in batches; deletes nothing.',
+	},
 	{ name: 'enqueue-token-refresh', reason: 'Enqueues integration token refreshes; deletes nothing.' },
 	{
 		name: 'build-direct-messages-body-trgm',
