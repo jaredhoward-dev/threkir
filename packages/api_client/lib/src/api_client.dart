@@ -10,6 +10,7 @@ import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_version_policy.dart';
+import 'change_requests.dart';
 import 'chunk.dart';
 import 'direct_messages.dart';
 import 'effort_rank.dart';
@@ -10052,6 +10053,36 @@ class ApiClient {
   /// Delete a workout. `gym_sets` cascade via the FK.
   Future<void> deleteGymWorkout(String id) async {
     await _client.from(GymWorkoutRow.table).delete().eq(GymWorkoutRow.colId, id);
+  }
+
+  // ─────────────────── Changes connected apps asked for (#1684) ───────────────
+
+  /// What waits for the runner's answer, and what can still be undone, newest
+  /// first. Each of these three calls throws [ChangeRequestsOff] while the
+  /// server's switch is off.
+  Future<List<ChangeRequest>> fetchChangeRequests() => _changeRequestCall(
+      () async => parseChangeRequests(await _client.rpc(
+          'list_change_requests',
+          params: const {},
+          get: true)));
+
+  Future<ChangeAnswer> answerChangeRequest(String id,
+          {required bool approve}) =>
+      _changeRequestCall(() async => ChangeAnswer.parse(await _client.rpc(
+          'answer_change_request',
+          params: {'p_id': id, 'p_approve': approve})));
+
+  Future<ChangeUndo> undoChangeRequest(String id) =>
+      _changeRequestCall(() async => ChangeUndo.parse(
+          await _client.rpc('undo_change_request', params: {'p_id': id})));
+
+  Future<T> _changeRequestCall<T>(Future<T> Function() send) async {
+    try {
+      return await send();
+    } on PostgrestException catch (e) {
+      if (e.code == '0A000') throw const ChangeRequestsOff();
+      rethrow;
+    }
   }
 
   // ─────────────────── Gym routines (gym_programming.md P1) ───────────────────
