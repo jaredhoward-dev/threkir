@@ -51,7 +51,7 @@ func buildEverythingFixture(t *testing.T) []byte {
 		{
 			ID: fixtureRunID("3"), UserID: fixtureOwner, StartedAt: "2026-06-03T06:00:00+00:00",
 			DurationS: 1800, DistanceM: 5000.4, Source: "strava", ActivityType: "run",
-			ExternalID: str("strava:9001"), IsPublic: &yes, FollowersOnly: true,
+			ExternalID: str("strava:9001"), IsPublic: &no, FollowersOnly: true,
 			HrSeriesURL: str(hrPath(fixtureOwner, fixtureRunID("3"))),
 			Metadata:    map[string]interface{}{"title": "Treadmill", "indoor": true, "avg_bpm": 151.0},
 			CreatedAt:   "2026-06-03T07:00:00+00:00", UpdatedAt: "2026-06-03T07:00:00+00:00",

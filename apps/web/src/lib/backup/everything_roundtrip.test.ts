@@ -163,7 +163,7 @@ test('nobody can see more of a restored run than the archive allowed', async () 
 		assert.equal(r.followers_only, was.followers_only);
 		assert.equal(r.safety_audience, was.safety_audience);
 	}
-	assert.equal(db.owned(db.runs, BEN).filter((r) => r.is_public === false).length, 2);
+	assert.equal(db.owned(db.runs, BEN).filter((r) => r.is_public === false).length, 3);
 });
 
 test('restoring Everything twice adds nothing the second time', async () => {
