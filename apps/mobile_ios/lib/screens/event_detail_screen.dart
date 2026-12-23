@@ -1339,17 +1339,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     await _load();
   }
 
-  /// Every answer this page writes goes through here. When the page could not
-  /// read the cancellations it asks again first (decisions § 3173): a
-  /// called-off occurrence is said to be so and nothing is sent, and a check
-  /// that fails throws like a failed write.
+  /// Every answer this page writes goes through here. A called-off occurrence
+  /// is said to be so and nothing but a decline is sent (decisions § 3173).
+  /// The page's own cancellations answer, read at the send because a reload
+  /// can land while the course picker is open; when they could not be read it
+  /// asks again, and a check that fails throws like a failed write.
   Future<void> _sendRsvp(EventView e, DateTime inst, String status,
       {String? courseId}) async {
-    if (!_cancellationsKnown &&
-        status != 'declined' &&
-        await widget.social
-            .isOccurrenceCalledOff(e.row.id, inst)
-            .timeout(kBackendLoadTimeout)) {
+    if (status != 'declined' &&
+        (_cancellationsKnown
+            ? _cancelled.contains(inst.toUtc())
+            : await widget.social
+                .isOccurrenceCalledOff(e.row.id, inst)
+                .timeout(kBackendLoadTimeout))) {
       if (mounted) {
         showTopBanner(
           context,
@@ -2386,7 +2388,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _buildCourses(ThemeData theme) {
     final l10n = AppLocalizations.of(context);
     final mine = _myCourseId;
-    final canPick = _viewerGoing && _courses.length > 1;
+    final canPick = _canRsvp && _viewerGoing && _courses.length > 1;
     return Column(
       key: const Key('event-courses'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2654,7 +2656,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 _clock(_raceSession?.windowClosesAt)),
             style: theme.textTheme.bodyMedium,
           ),
-          if (!_viewerGoing) ...[
+          if (_canRsvp && !_viewerGoing) ...[
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const ValueKey('self-timed-join'),
