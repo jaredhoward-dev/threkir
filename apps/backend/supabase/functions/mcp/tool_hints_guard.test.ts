@@ -117,6 +117,24 @@ const READS: Readonly<Record<string, unknown>> = {
     estimated_entries: 0,
   },
   'nutrition.readWaterIntake': null,
+  'progress.trainingLoad': {
+    time_zone: null,
+    now: null,
+    weeks_before: [],
+    uses_heart_rate: false,
+    gym_included: true,
+    returning_after_a_break: false,
+    activities_left_out: false,
+  },
+  'progress.badges': {
+    time_zone: null,
+    current_streak_days: 0,
+    best_streak_days: 0,
+    badges: [],
+    withheld_badges: 0,
+    activities_left_out: false,
+  },
+  'progress.challenges': { time_zone: null, challenges: [] },
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };
 
