@@ -195,6 +195,14 @@ for the length of the backup; one that cannot be read leaves `tracks` in the
 manifest's `incomplete` list. The account export's "hasn't synced yet" notice
 counts them, since the server cannot see them either.
 
+A treadmill run from a Strava archive can have its heart rate still waiting on
+the phone (decisions § 3174). The phone writer adds it as
+`hr/<id>.hr.json.gz`, the entry a stored series uses, for the account being
+backed up and only when that account has health-data consent on record; one
+that cannot be read leaves `hr_series` in `incomplete`. A signed-in restore
+uploads it (with consent) and a signed-out one puts it back to wait for the
+run, as it does every `hr/` entry in the archive.
+
 ## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
 
 Plain rows of those three tables, `user_id` stripped, from every writer. The

@@ -1475,6 +1475,137 @@ void main() {
     });
   });
 
+  group('heart rate waiting to upload', () {
+    final series = Uint8List.fromList(
+        GZipEncoder().encode(utf8.encode('[{"bpm":140},{"bpm":150}]')));
+    cm.Run belt(String id) => cm.Run(
+          id: id,
+          startedAt: DateTime.utc(2026, 4, 10, 8),
+          duration: const Duration(seconds: 1500),
+          distanceMetres: 5000,
+          source: cm.RunSource.strava,
+          externalId: 'strava:$id',
+        );
+
+    Future<File> backUp({required bool consented}) async {
+      final out = File('${tempDir.path}/waiting.zip');
+      await BackupService.writeBackupZipStreaming(
+        outputFile: out,
+        runsOut: [BackupService.rawRunRowForBackup(belt('belt-1'))],
+        routesOut: const [],
+        profile: null,
+        settingsPrefs: const {},
+        userId: 'user-1',
+        exportedFrom: 'test',
+        runsWithTracks: const [],
+        waitingHrSeries: await BackupService.waitingHeartRate(
+          runStore,
+          consented: consented,
+          archived: const {'belt-1'},
+          onServer: const {},
+        ),
+        fetchTrackBytes: (_) async => Uint8List(0),
+      );
+      return out;
+    }
+
+    Map<String, dynamic> manifestOf(File out) =>
+        jsonDecode(utf8.decode(ZipDecoder()
+            .decodeBytes(out.readAsBytesSync())
+            .findFile('manifest.json')!
+            .content as List<int>)) as Map<String, dynamic>;
+
+    test('goes into the archive as a stored series does, and is counted',
+        () async {
+      await runStore.saveImportedRuns([belt('belt-1')],
+          heartRate: {'belt-1': series});
+      final out = await backUp(consented: true);
+      final archive = ZipDecoder().decodeBytes(out.readAsBytesSync());
+      expect(archive.findFile('hr/belt-1.hr.json.gz')!.content, series);
+      final manifest = manifestOf(out);
+      expect((manifest['counts'] as Map)['hr_series'], 1);
+      expect(manifest['complete'], isTrue);
+    });
+
+    test('stays out of the archive without health-data consent', () async {
+      await runStore.saveImportedRuns([belt('belt-1')],
+          heartRate: {'belt-1': series});
+      final out = await backUp(consented: false);
+      expect(
+          ZipDecoder()
+              .decodeBytes(out.readAsBytesSync())
+              .findFile('hr/belt-1.hr.json.gz'),
+          isNull);
+    });
+
+    test('is this account\'s only, for a run in the archive, and not one '
+        'Storage already has', () async {
+      String? user = 'user-1';
+      runStore.currentUserIdProvider = () => user;
+      await runStore.saveImportedRuns(
+          [belt('belt-1'), belt('belt-2'), belt('belt-3')],
+          heartRate: {'belt-1': series, 'belt-2': series, 'belt-3': series});
+      Future<Iterable<String>> ids() async =>
+          (await BackupService.waitingHeartRate(runStore,
+                  consented: true,
+                  archived: const {'belt-1', 'belt-2'},
+                  onServer: const {'belt-2'}))
+              .keys;
+      expect(await ids(), ['belt-1']);
+      user = 'user-2';
+      expect(await ids(), isEmpty);
+    });
+
+    test('that cannot be read makes the archive say it lacks heart rate',
+        () async {
+      final out = File('${tempDir.path}/unread.zip');
+      await BackupService.writeBackupZipStreaming(
+        outputFile: out,
+        runsOut: const [
+          {'id': 'belt-1'}
+        ],
+        routesOut: const [],
+        profile: null,
+        settingsPrefs: const {},
+        userId: 'user-1',
+        exportedFrom: 'test',
+        runsWithTracks: const [],
+        waitingHrSeries: {'belt-1': () async => null},
+        fetchTrackBytes: (_) async => Uint8List(0),
+      );
+      expect(manifestOf(out)['incomplete'], ['hr_series']);
+    });
+
+    test('comes back through a signed-in restore', () async {
+      await runStore.saveImportedRuns([belt('belt-1')],
+          heartRate: {'belt-1': series});
+      final out = await backUp(consented: true);
+      final api = _CapturingOnlineApi('user-1');
+      await BackupService(api: api).restore(zipFile: out);
+      expect(api.hrUploads, [('user-1', 'belt-1')]);
+      expect(
+          api.upsertedRuns.single['hr_series_url'], 'user-1/belt-1.hr.json.gz');
+    });
+
+    test('comes back through a signed-out restore, and waits again', () async {
+      await runStore.saveImportedRuns([belt('belt-1')],
+          heartRate: {'belt-1': series});
+      final out = await backUp(consented: true);
+      final fresh = LocalRunStore();
+      await fresh.init(
+          overrideDirectory: Directory('${tempDir.path}/fresh')..createSync());
+      final result = await BackupService(api: _OfflineApi())
+          .restore(zipFile: out, runStore: fresh);
+      expect(result.runsImported, 1);
+      expect(fresh.waitingHeartRateIds, {'belt-1'});
+      expect(await fresh.readImportedHeartRate('belt-1'), series);
+      expect(await fresh.importedHeartRateToSend(), isEmpty,
+          reason: 'the run goes up first');
+      await fresh.markSynced('belt-1');
+      expect(await fresh.importedHeartRateToSend(), ['belt-1']);
+    });
+  });
+
   // ---- M4: the offline restore is additive ----
   group('offline restore never clobbers a local run', () {
     test('a track-less archive entry leaves the richer local copy alone',
