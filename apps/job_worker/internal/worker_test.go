@@ -225,14 +225,16 @@ type fakeBackend struct {
 	getTokenCalls         []string
 	setTokenCalls         []setTokenCall
 	markDisconnectedCalls []markDisconnectedCall
-	deleteSecretsCalls    []string
-	deleteSecretsErr      error
+	// deauthorizedUsers holds the users whose link a deauthorization cut.
+	deauthorizedUsers []string
+	deauthorizeErr    error
 	// quotaAllowOverride: nil → always allow. Pointer-to-false →
 	// always deny. /audit/strava M7 test seam.
 	quotaAllowOverride *bool
 	// strava_event inputs
 	integrationByAthlete map[int64]string
 	linkUpdatedAt        map[int64]time.Time
+	beforeDeauthorize    func(refused *DeauthorizedLink)
 	jobPayloads          []json.RawMessage
 	findIntegrationErr   error
 	stravaRuns           map[importedKey]*StravaRunRef
@@ -1030,18 +1032,6 @@ func (f *fakeBackend) SetIntegrationTokensCAS(_ context.Context, userID, provide
 	return true, nil
 }
 
-func (f *fakeBackend) DeleteUserProviderSecrets(_ context.Context, userID, provider string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.deleteSecretsErr != nil {
-		err := f.deleteSecretsErr
-		f.deleteSecretsErr = nil
-		return err
-	}
-	f.deleteSecretsCalls = append(f.deleteSecretsCalls, userID+":"+provider)
-	return nil
-}
-
 func (f *fakeBackend) MarkIntegrationDisconnected(_ context.Context, userID, provider, reason string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -1066,18 +1056,39 @@ func (f *fakeBackend) FindIntegrationUserByAthlete(_ context.Context, _ string, 
 	return f.integrationByAthlete[athleteID], nil
 }
 
-func (f *fakeBackend) FindIntegrationByAthlete(ctx context.Context, provider string, athleteID int64) (*IntegrationLink, error) {
-	userID, err := f.FindIntegrationUserByAthlete(ctx, provider, athleteID)
-	if err != nil || userID == "" {
-		return nil, err
+// DisconnectDeauthorizedAthlete stub follows the function's rule
+// (tests/disconnect_deauthorized_athlete_test.sql). A link with no recorded
+// time is older than any event.
+func (f *fakeBackend) DisconnectDeauthorizedAthlete(_ context.Context, _ string, athleteID, eventTime int64, refused *DeauthorizedLink) ([]DeauthorizedLink, error) {
+	if f.beforeDeauthorize != nil {
+		f.beforeDeauthorize(refused)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	link := &IntegrationLink{UserID: userID}
-	if at, ok := f.linkUpdatedAt[athleteID]; ok {
-		link.UpdatedAt = &at
+	if f.deauthorizeErr != nil {
+		err := f.deauthorizeErr
+		f.deauthorizeErr = nil
+		return nil, err
 	}
-	return link, nil
+	userID, ok := f.integrationByAthlete[athleteID]
+	if !ok {
+		return nil, nil
+	}
+	at := f.linkUpdatedAt[athleteID]
+	link := DeauthorizedLink{UserID: userID, Outcome: "disconnected", UpdatedAt: &at}
+	after := at.Sub(time.Unix(eventTime, 0))
+	asked := refused != nil && refused.UserID == userID && refused.UpdatedAt.Equal(at)
+	switch {
+	case after > 2*time.Minute:
+		link.Outcome = "kept"
+	case after >= -2*time.Minute && !asked:
+		link.Outcome = "undecided"
+	default:
+		f.deauthorizedUsers = append(f.deauthorizedUsers, userID)
+		delete(f.integrationByAthlete, athleteID)
+		delete(f.tokensByUser, userID)
+	}
+	return []DeauthorizedLink{link}, nil
 }
 
 func (f *fakeBackend) SetJobPayload(_ context.Context, _ int64, payload json.RawMessage) error {

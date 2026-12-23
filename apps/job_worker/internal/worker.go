@@ -51,9 +51,6 @@ type Backend interface {
 	// filters by `disconnected_at IS NULL`, so the broken row
 	// stops re-appearing every hour. /audit/strava High #2.
 	MarkIntegrationDisconnected(ctx context.Context, userID, provider, reason string) error
-	// DeleteUserProviderSecrets drops the user's Vault token rows for
-	// `provider` (the `delete_user_provider_secrets` RPC). Idempotent.
-	DeleteUserProviderSecrets(ctx context.Context, userID, provider string) error
 	// TryConsumeStravaQuota gates the aggregate Strava-API call
 	// rate at 90% of Strava's published limits (90/15min + 900/day).
 	// Returns true → caller may proceed, false → caller must back
@@ -63,8 +60,10 @@ type Backend interface {
 	// Strava webhook ingest path — used by the kind='strava_event'
 	// handler that replaces apps/backend/supabase/functions/strava-webhook.
 	FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error)
-	// FindIntegrationByAthlete is the live link itself, or nil.
-	FindIntegrationByAthlete(ctx context.Context, provider string, athleteID int64) (*IntegrationLink, error)
+	// DisconnectDeauthorizedAthlete acts on the athlete revoking our access:
+	// the database judges each live link and cuts it under one lock. `refused`
+	// is a link whose grant the provider has said is gone, or nil.
+	DisconnectDeauthorizedAthlete(ctx context.Context, provider string, athleteID, eventTime int64, refused *DeauthorizedLink) ([]DeauthorizedLink, error)
 	// SetJobPayload replaces the payload of a job this worker is running.
 	SetJobPayload(ctx context.Context, jobID int64, payload json.RawMessage) error
 	// FindStravaRun is the run already here for a Strava activity, or nil.

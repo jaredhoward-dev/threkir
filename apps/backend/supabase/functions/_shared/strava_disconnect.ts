@@ -1,11 +1,9 @@
-// Forgetting a Strava grant on our side. Shared by the user-initiated
-// Disconnect in `strava-import` and the athlete-deauthorization event in
-// `strava-webhook`, so both leave the integration in the same state: Vault
-// token rows gone, `disconnected_at` stamped, sync cursor cleared.
+// Forgetting a Strava grant on our side: the user-initiated Disconnect in
+// `strava-import` and the athlete-deauthorization event in `strava-webhook`.
+// Both leave the integration in the same state: Vault token rows gone,
+// `disconnected_at` stamped, sync cursor cleared.
 
 import type { DbClient } from './database.ts';
-
-export type StravaDisconnectReason = 'user_initiated' | 'athlete_deauthorized';
 
 export type StravaDisconnectResult = 'ok' | 'vault_cleanup_failed' | 'stamp_failed';
 
@@ -15,7 +13,7 @@ export type StravaDisconnectResult = 'ok' | 'vault_cleanup_failed' | 'stamp_fail
 export async function disconnectStravaLocally(
 	supabase: DbClient,
 	userId: string,
-	reason: StravaDisconnectReason,
+	reason: 'user_initiated',
 ): Promise<StravaDisconnectResult> {
 	const { error: rpcErr } = await supabase.rpc('delete_user_provider_secrets', {
 		p_user_id: userId,
@@ -62,48 +60,29 @@ export function isAthleteDeauthorization(event: StravaWebhookEvent): boolean {
 	return authorized === 'false' || authorized === false;
 }
 
-/// How far Strava's clock and the database's may disagree. Lockstep with
-/// stravaDeauthClockSkew in the worker's handler_strava_event.go.
-export const DEAUTH_CLOCK_SKEW_MS = 2 * 60_000;
-
 /// Disconnect every live integration linked to the deauthorized Strava
 /// athlete. Strava API terms require acting on this event; the tokens are
 /// already dead at Strava's end, so no `/oauth/deauthorize` call is made.
 ///
-/// A late or replayed event must not cut a grant made since (decisions
-/// § 3171). `updated_at` moves when tokens are stored, and Strava refreshes no
-/// revoked grant, so tokens stored after the event came from a new connect and
-/// are kept. Too close to call is `undecided`: the worker asks Strava.
+/// The database judges each link and cuts it under one lock, so a late or
+/// replayed event cannot cut a grant made since (decisions § 3171, § 3183).
+/// Too close to call is `undecided`: the worker asks Strava.
 export async function disconnectDeauthorizedAthlete(
 	supabase: DbClient,
 	athleteId: number,
 	eventTime: number,
 ): Promise<{ disconnected: number; failed: number; undecided: number }> {
-	const { data, error } = await supabase
-		.from('integrations')
-		.select('user_id, updated_at')
-		.eq('provider', 'strava')
-		.eq('external_id', String(athleteId))
-		.is('disconnected_at', null);
-	if (error) {
-		console.error('strava deauthorization: integration lookup failed (code):', error.code ?? 'unknown');
+	const { data, error } = await supabase.rpc('disconnect_deauthorized_athlete', {
+		p_provider: 'strava',
+		p_external_id: String(athleteId),
+		p_event_time: eventTime,
+	});
+	if (error || !data) {
+		console.error('strava deauthorization: teardown failed (code):', error?.code ?? 'unknown');
 		return { disconnected: 0, failed: 1, undecided: 0 };
 	}
-	let disconnected = 0;
-	let failed = 0;
-	let undecided = 0;
-	for (const row of data ?? []) {
-		const after = row.updated_at ? Date.parse(row.updated_at) - eventTime * 1000 : -Infinity;
-		if (after > DEAUTH_CLOCK_SKEW_MS) continue;
-		if (after >= -DEAUTH_CLOCK_SKEW_MS) {
-			undecided++;
-			continue;
-		}
-		const result = await disconnectStravaLocally(supabase, row.user_id, 'athlete_deauthorized');
-		if (result === 'ok') disconnected++;
-		else failed++;
-	}
-	return { disconnected, failed, undecided };
+	const count = (outcome: string) => data.filter((link) => link.outcome === outcome).length;
+	return { disconnected: count('disconnected'), failed: 0, undecided: count('undecided') };
 }
 
 export type StravaDeauthOutcome = 'ok' | 'skipped' | 'failed';

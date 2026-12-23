@@ -32,6 +32,8 @@ class FakeDb {
 	/// Keyed `table.verb` or `rpc.name`.
 	failures: Record<string, Failure> = {};
 	token: Row = { access_token: 'tok', refresh_token: 'ref', token_expiry: null };
+	/// What `disconnect_deauthorized_athlete` answers.
+	links: Row[] = [];
 	#nextId = 1;
 
 	client(): DbClient {
@@ -39,7 +41,11 @@ class FakeDb {
 			from: (table: string) => new FakeQuery(this, table),
 			rpc: (name: string) => {
 				const error = this.failures[`rpc.${name}`] ?? null;
-				const data = name === 'get_integration_tokens' ? [this.token] : null;
+				const data = name === 'get_integration_tokens'
+					? [this.token]
+					: name === 'disconnect_deauthorized_athlete'
+					? this.links
+					: null;
 				return Promise.resolve({ data: error ? null : data, error });
 			},
 		} as unknown as DbClient;
@@ -328,34 +334,32 @@ function assertWorkerDisconnects(job: Row, athleteId: number, eventTime: number)
 
 Deno.test('a deauthorization that failed or cannot be decided here is queued as one the worker acts on', async () => {
 	const eventTime = 1_790_000_000;
-	const storedAt = (seconds: number) => new Date((eventTime + seconds) * 1000).toISOString();
-	const cases: Array<[string, number, string | null, number, boolean, number]> = [
-		// label, tokens stored (s after the event), failing step, jobs, cut, failures reported
-		['done here', -3600, null, 0, true, 0],
-		['lookup down', -3600, 'integrations.select', 1, false, 1],
-		['vault down', -3600, 'rpc.delete_user_provider_secrets', 1, false, 1],
-		['stamp down', -3600, 'integrations.update', 1, false, 1],
-		['connected again', 3600, null, 0, false, 0],
-		['too close to call', 30, null, 1, false, 0],
+	const cases: Array<[string, string[], boolean, number, number]> = [
+		// label, the database's answer, whether the call fails, jobs, failures reported
+		['done here', ['disconnected'], false, 0, 0],
+		['database down', [], true, 1, 1],
+		['connected again', ['kept'], false, 0, 0],
+		['nobody linked', [], false, 0, 0],
+		['too close to call', ['undecided'], false, 1, 0],
+		['one of two too close to call', ['disconnected', 'undecided'], false, 1, 0],
 	];
-	for (const [label, seconds, step, jobs, cut, reported] of cases) {
+	for (const [label, outcomes, down, jobs, reported] of cases) {
 		const db = new FakeDb();
-		db.tables.integrations[0].updated_at = storedAt(seconds);
-		if (step) db.failures[step] = DOWN;
+		db.links = outcomes.map((outcome) => ({ user_id: 'u-1', outcome, updated_at: null }));
+		if (down) db.failures['rpc.disconnect_deauthorized_athlete'] = DOWN;
 		let failures = 0;
 		await withStrava(() => new Response('', { status: 500 }), async () => {
 			const answer = await handleStravaDeauthorization(db.client(), 7, eventTime, (n) => failures += n);
 			assertEquals(answer.status, 200, label);
 		});
 		assertEquals([db.tables.jobs.length, failures], [jobs, reported], label);
-		assertEquals(db.tables.integrations[0].disconnected_at !== null, cut, label);
 		if (jobs) assertWorkerDisconnects(db.tables.jobs[0], 7, eventTime);
 	}
 });
 
 Deno.test('a deauthorization that could be neither done nor queued is refused', async () => {
 	const db = new FakeDb();
-	db.failures['rpc.delete_user_provider_secrets'] = DOWN;
+	db.failures['rpc.disconnect_deauthorized_athlete'] = DOWN;
 	db.failures['jobs.insert'] = DOWN;
 	await withStrava(() => new Response('', { status: 500 }), async () => {
 		assertEquals((await handleStravaDeauthorization(db.client(), 7, 1_790_000_000, () => {})).status, 500);

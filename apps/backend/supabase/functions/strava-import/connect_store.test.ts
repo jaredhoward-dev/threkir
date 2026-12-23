@@ -74,6 +74,11 @@ class FakeDb {
 				select: () => query,
 				eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), query),
 				is: (c: string, v: unknown) => (filters.push((r) => r[c] === v), query),
+				not(c: string, op: string, v: unknown) {
+					assertEquals([c, op, v], ['access_token_secret_id', 'is', null]);
+					filters.push((r) => r.tokens !== null);
+					return query;
+				},
 				or(filter: string) {
 					const other = /^external_id\.is\.null,external_id\.neq\.(.+)$/.exec(filter)![1];
 					filters.push((r) => r.external_id === null || r.external_id !== other);
@@ -117,11 +122,11 @@ const DOWN = { code: '57014' };
 const grant = (athlete: string) =>
 	({ access_token: athlete, refresh_token: 'r', expires_at: 1_900_000_000, scope: 'activity:read_all', athlete: { id: Number(athlete) } }) as StravaTokens;
 
-async function connect(db: FakeDb, athlete = '7') {
+async function connect(db: FakeDb, athlete = '7', client = db.client()) {
 	const error = console.error;
 	console.error = () => {};
 	try {
-		return await storeStravaLink(db.client(), db.client(), 'me', athlete, grant(athlete));
+		return await storeStravaLink(client, client, 'me', athlete, grant(athlete));
 	} finally {
 		console.error = error;
 	}
@@ -178,6 +183,23 @@ Deno.test('a deauthorization landing before the last write cannot cut the new li
 		};
 		assertEquals(await connect(db), 'ok', label);
 		assertEquals([db.own()!.tokens, db.own()!.disconnected_at], ['7', null], label);
+	}
+});
+
+Deno.test('a disconnect that drops the new tokens before the last write leaves the link not connected', async () => {
+	for (const [label, rows] of starts) {
+		const db = new FakeDb(rows());
+		const { rpc } = db.client() as unknown as { rpc: (name: string, args: Record<string, string>) => Promise<unknown> };
+		const client = {
+			...db.client(),
+			rpc: async (name: string, args: Record<string, string>) => {
+				const answer = await rpc(name, args);
+				if (name === 'set_integration_tokens') Object.assign(db.own()!, { tokens: null, disconnected_at: 't' });
+				return answer;
+			},
+		} as unknown as DbClient;
+		assertEquals(await connect(db, '7', client), 'store_failed', label);
+		assertEquals([db.own()!.tokens, db.own()!.disconnected_at !== null], [null, true], label);
 	}
 });
 
