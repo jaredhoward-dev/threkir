@@ -53,7 +53,7 @@ class _SignInControllableApi extends ApiClient {
   }
 
   @override
-  Future<void> deleteRunById(String runId) async {}
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {}
 }
 
 Run _makeRun(String id, {DateTime? startedAt, Map<String, dynamic>? metadata}) {

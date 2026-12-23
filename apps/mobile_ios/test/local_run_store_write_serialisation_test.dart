@@ -102,19 +102,16 @@ void main() {
     expect(ids, [for (var i = 0; i < 8; i++) 'u$i']);
   });
 
-  test('the pending-remote-delete sidecar survives overlapping marks',
+  test('the delete log survives overlapping marks',
       () async {
     await Future.wait([
       for (var i = 0; i < 8; i++)
         store.markPendingRemoteDelete('u$i', ownerUserId: 'owner'),
     ]);
 
-    final raw = jsonDecode(
-        File('${dir.path}/pending_remote_deletes.json').readAsStringSync());
-    final deletes = ((raw as Map)['deletes'] as Map).keys.toList()..sort();
-    expect(deletes, [for (var i = 0; i < 8; i++) 'u$i'],
-        reason: 'the sidecar is read-modify-write, so an overlapping mark '
-            'must not merge from a snapshot taken before the other wrote');
+    final reloaded = LocalRunStore();
+    await reloaded.init(overrideDirectory: dir);
+    expect(reloaded.pendingRemoteDeleteIds, {for (var i = 0; i < 8; i++) 'u$i'});
   });
 
   test('an in-progress recording write lands while the chain is blocked',

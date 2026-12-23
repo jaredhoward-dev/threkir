@@ -43,7 +43,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra **Fitness**, escolha a aba **Nutrição** e toque no botão da câmera, **Registrar a partir de uma foto**.',
+						'Abra **Fitness**, escolha a aba **Nutrição**, abra o menu ⋮ e toque em **Registrar a partir de uma foto**.',
 						'Toque em **Tirar foto** ou **Escolher foto**.',
 						'Adicione uma **Observação (opcional)** se ajudar e toque em **Estimar**.',
 					],
@@ -88,7 +88,7 @@ export const translation: GuideTranslation = {
 		's1.b0.i2': 'e1f5d3b8c8fe13e4',
 		's1.b0.i3': '945cfae0c52315dc',
 		's2.heading': 'f21eaef94c685b5c',
-		's2.b0.i0': 'c010f5524e29e935',
+		's2.b0.i0': '07d0a5766fe994cb',
 		's2.b0.i1': '788614966879c6fe',
 		's2.b0.i2': 'c74ad67ce20e5723',
 		's3.heading': 'a87450ed45241ef4',

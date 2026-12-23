@@ -50,7 +50,10 @@
               "Seus totais semanais, suas metas, suas provas e seus recordes pessoais.",
               "Seu plano de treino, passado e futuro, com as etapas e as notas de cada treino. Uma nota que menciona a frequência cardíaca não é enviada.",
               "Suas sessões guiadas, seus treinos de academia (exercícios, séries, repetições e cargas) e suas rotinas de academia.",
-              "Só se você tiver dado o consentimento de dados de saúde: seu registro alimentar, a água que você registrou em cada dia, suas metas nutricionais diárias e a nota de check-in que você deu antes de uma sessão guiada."
+              "Só se você tiver dado o consentimento de dados de saúde: seu registro alimentar, a água que você registrou em cada dia, suas metas nutricionais diárias e a nota de check-in que você deu antes de uma sessão guiada.",
+              "Só quando o Threkir ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado.",
+              "Só quando o Threkir ativar: seus tênis e bicicletas, o nome e a distância das suas rotas salvas, suas medalhas, sequências e desafios, e suas unidades, o primeiro dia da semana e a atividade padrão.",
+              "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: suas pontuações de prontidão e de carga de treino, e suas refeições salvas, receitas e plano de nutrição."
             ]
           }
         ]
@@ -60,7 +63,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Um app conectado só pode fazer alterações onde o Threkir as ativou. A tela de consentimento lista todas, então você aceita tudo uma única vez."
+            "text": "Um app conectado só pode fazer alterações onde o Threkir as ativou. A tela de consentimento lista todas antes de você conectar."
           },
           {
             "type": "list",
@@ -69,7 +72,30 @@
               "Seu registro alimentar, se você tiver dado o consentimento de dados de saúde: adicionar refeições, e alterar ou excluir refeições que ele adicionou nos últimos 30 dias.",
               "Seu treino: registrar uma corrida que você contar a ele, e mover, editar, adicionar ou ignorar treinos planejados. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo, e uma alteração em um plano do seu treinador vai primeiro para o seu treinador, a menos que você escolha outra coisa. Ele também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app.",
               "Sua meta de distância semanal e suas outras metas de corrida, só depois que você disser sim: definir, alterar ou remover. Toda alteração pode ser desfeita.",
-              "Suas rotinas de academia: criar novas e excluir as que ele criou. As rotinas que você fez ficam como estão."
+              "Suas rotinas de academia: criar novas e excluir as que ele criou.",
+              "Só quando o Threkir ativar: registrar um treino de academia ou uma sessão guiada que você contar a ele, e remover o que ele registrou se você não tiver alterado desde então.",
+              "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: salvar um peso corporal que você informar.",
+              "Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar, renomear ou encerrar um plano; adicionar ou alterar uma prova e seu tempo-alvo; e adicionar tênis e bicicletas.",
+              "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar água, registrar uma das suas refeições salvas ou receitas e criar um plano de nutrição."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Editar e excluir o que você registrou",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Um app conectado não pode editar nem excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, a menos que você permita. Você só pode fazer isso quando o Threkir ativar. A partir daí, funciona assim:"
+          },
+          {
+            "type": "list",
+            "items": [
+              "Só quando o Threkir ativar, você escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e excluir. Se depois o Threkir ativar algo que não constava na tela de consentimento de um app conectado, isso fica desativado para esse app até você conectá-lo de novo ou permitir.",
+              "O Threkir pergunta a você antes de cada uma dessas alterações, na conversa ou no Threkir. Se você não responder, nada muda.",
+              "O que o app exclui fica 30 dias em “Excluídos recentemente”. Você pode restaurar, ou excluir de vez a qualquer momento.",
+              "As atividades da Saúde da Apple, da Conexão Saúde, do Strava e da Garmin ficam como estão. O mesmo vale para a distância e o tempo de uma corrida que você gravou.",
+              "Com o último nível, ele também pode alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição, unidades, primeiro dia da semana e atividade padrão."
             ]
           }
         ]
@@ -984,7 +1010,7 @@
           },
           {
             "type": "p",
-            "text": "No app do celular, abra a tela de academia e toque em **Rotinas** e depois em **Nova rotina**."
+            "text": "No app do celular, abra **Fitness**, escolha a aba **Academia**, toque em **Rotinas de academia** e depois escolha **Nova rotina** no menu ⋮."
           }
         ]
       },
@@ -3939,7 +3965,7 @@
           {
             "type": "steps",
             "items": [
-              "Abra **Fitness**, escolha a aba **Nutrição** e toque no botão da câmera, **Registrar a partir de uma foto**.",
+              "Abra **Fitness**, escolha a aba **Nutrição**, abra o menu ⋮ e toque em **Registrar a partir de uma foto**.",
               "Toque em **Tirar foto** ou **Escolher foto**.",
               "Adicione uma **Observação (opcional)** se ajudar e toque em **Estimar**."
             ]
@@ -4362,7 +4388,7 @@
           {
             "type": "steps",
             "items": [
-              "Toque no botão grande no meio da barra inferior. Ele mostra **Correr**, ou **Registrar** se você ativou academia ou nutrição; nesse caso, escolha **Registrar corrida**.",
+              "Toque no botão grande no meio da barra inferior. Ele tem o nome da sua atividade padrão, por exemplo **Corrida**, e abre a página de corrida.",
               "Toque em **INICIAR**. Na primeira vez, o celular pede acesso à localização: permita, senão a corrida grava só o tempo, sem distância nem mapa.",
               "Uma contagem regressiva de três segundos corre enquanto o GPS se prepara, e então o cronômetro começa."
             ]

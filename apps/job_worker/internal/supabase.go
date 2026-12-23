@@ -1554,6 +1554,7 @@ var orderByTable = map[string]string{
 	schema.TableUserFollows:              "follower_id,followee_id",
 	schema.TableUserSettings:             "user_id",
 	schema.TableWaterIntake:              "user_id,day",
+	schema.TableRunDeletions:             "user_id,run_id",
 }
 
 // exportJobsFilter is the PostgREST filter for the jobs that are a user's:
@@ -2768,6 +2769,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		{name: "food_log.json", table: schema.TableFoodLog, filter: uidEq, sel: "*"},
 		// water_intake — ml drunk per local day (migration 20280318100000).
 		{name: "water_intake.json", table: schema.TableWaterIntake, filter: uidEq, sel: "*"},
+		// run_deletions — ids of the runs deleted from the account in the last
+		// year and when (migration 20280329100000).
+		{name: "run_deletions.json", table: schema.TableRunDeletions, filter: uidEq, sel: "*"},
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no

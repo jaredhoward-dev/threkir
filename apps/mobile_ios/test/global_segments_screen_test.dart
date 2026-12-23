@@ -9,7 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
-import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton, PageHeading;
+import 'package:ui_kit/ui_kit.dart'
+    show EmptyState, FilterBar, ListSkeleton, PageHeading;
 
 import '../lib/fitness_surface_requests.dart';
 import '../lib/map_browse.dart' show MapFacets, MapLayerId, anyFacets;
@@ -332,6 +333,12 @@ Future<void> _ensureEnvironment() async {
   _supabaseReady = true;
 }
 
+Future<void> openMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('hub-menu')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   setUpAll(_ensureEnvironment);
 
@@ -466,7 +473,8 @@ void main() {
         (tester) async {
       await pumpList(tester, _CatalogueApi(_catalogue),
           preferences: Preferences());
-      await tester.tap(find.byTooltip('Map'));
+      await openMenu(tester);
+      await tester.tap(find.byKey(const ValueKey('segments-map')));
       await pumpUntil(
         tester,
         () => find.byType(ExploreScreen).evaluate().isNotEmpty,
@@ -489,7 +497,8 @@ void main() {
       await pumpList(tester, _CatalogueApi(_catalogue),
           preferences: Preferences());
       await pickFilter(tester, 'Trail');
-      await tester.tap(find.byTooltip('Map'));
+      await openMenu(tester);
+      await tester.tap(find.byKey(const ValueKey('segments-map')));
       await pumpUntil(
         tester,
         () => find.byType(ExploreScreen).evaluate().isNotEmpty,
@@ -502,6 +511,7 @@ void main() {
     testWidgets('with no preferences to hand the map, there is no Map action',
         (tester) async {
       await pumpList(tester, _CatalogueApi(_catalogue));
+      await openMenu(tester);
       expect(find.byKey(const ValueKey('segments-map')), findsNothing);
       expect(find.byKey(const ValueKey('segments-parks-link')), findsOneWidget);
     });
@@ -554,23 +564,26 @@ void main() {
       expect(find.byType(TextField), findsNothing);
     });
 
-    testWidgets('a chrome seats the view menu at the start of the view row, '
-        'with Map and Park courses at its end', (tester) async {
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(
-        api: _CatalogueApi(_catalogue),
-        preferences: Preferences(),
-        chrome: const RoutesExploreChrome(menu: Text('Explore segments')),
-      )));
+    testWidgets('in the Routes tab the view chips head the list, and the menu '
+        'is offered only while it shows', (tester) async {
+      Widget list({required bool showing}) => _host(GlobalSegmentsScreen(
+            api: _CatalogueApi(_catalogue),
+            preferences: Preferences(),
+            chrome: RoutesExploreChrome(
+              views: ({required last}) =>
+                  const FilterBar(chips: [Text('view chips')]),
+              showing: showing,
+            ),
+          ));
+      await tester.pumpWidget(list(showing: true));
       await settle(tester);
-      final bar = find.byKey(const ValueKey('segments-view-bar'));
-      final menu =
-          find.descendant(of: bar, matching: find.text('Explore segments'));
-      expect(menu, findsOneWidget);
-      final map = find.descendant(
-          of: bar, matching: find.byKey(const ValueKey('segments-map')));
-      expect(tester.getCenter(menu).dx, lessThan(tester.getCenter(map).dx));
-      expect(tester.getRect(bar).bottom,
+      expect(tester.getRect(find.text('view chips')).bottom,
           lessThanOrEqualTo(tester.getRect(find.byType(TextField)).top));
+      expect(find.byKey(const Key('hub-menu')), findsOneWidget);
+
+      await tester.pumpWidget(list(showing: false));
+      await tester.pump();
+      expect(find.byKey(const Key('hub-menu')), findsNothing);
     });
 
     testWidgets('the empty catalogue points to the Courses view of Races & '
@@ -594,6 +607,7 @@ void main() {
       addTearDown(() => fitnessSurfaceRequests.removeListener(shell));
       await tester.pumpWidget(_host(GlobalSegmentsScreen(api: _NoParksApi())));
       await tester.pump();
+      await openMenu(tester);
       await tester.tap(find.byKey(const Key('segments-parks-link')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

@@ -61,11 +61,6 @@ void main() {
     await gymStore.init(overrideDirectory: tmp('ident_gym_'));
     final foodStore = LocalFoodStore();
     await foodStore.init(overrideDirectory: tmp('ident_food_'));
-    // A logged lift is what puts the capture fan back on the Log button's tap
-    // rather than a one-tap run start (decisions § 63 self-hiding).
-    await tester.runAsync(() async {
-      await gymStore.createLocal(title: 'Push day', startedAt: DateTime.now());
-    });
     final social = SocialService();
     return HomeScreen(
       apiClient: null,

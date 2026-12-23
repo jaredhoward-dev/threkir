@@ -6,7 +6,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { FUNCTION_ENV_ALLOW, taskName } from './prod_config.mjs';
+import { FUNCTION_ENV_ALLOW, featureFlagState, taskName } from './prod_config.mjs';
 import { parseCsv, stageScript } from './stages.mjs';
 
 /** @typedef {import('./prod_config.mjs').ProdConfig} ProdConfig */
@@ -23,8 +23,8 @@ const lit = (s) => `'${s.replace(/'/g, "''")}'`;
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 /**
- * Upserts each declared flag through private.apply_feature_flag. An absent
- * flag is not in the VALUES list, so it is never touched.
+ * Upserts each declared flag through private.apply_feature_flag_state, as off,
+ * testers or everyone. An absent flag is not in the VALUES list, so it is never touched.
  *
  * @param {ProdConfig} config
  * @returns {Stage}
@@ -36,7 +36,7 @@ export function featureFlagsStage(config) {
 		return { id: 'feature-flags', title: 'Feature flags', note, sql: 'select null::text as flag, null::text as action where false;\n' };
 	}
 	const values = entries
-		.map(([name, t]) => `(${lit(name)}, ${t.enabled}, ${t.signoff ? lit(t.signoff) : 'null'})`)
+		.map(([name, t]) => `(${lit(name)}, ${lit(featureFlagState(t))}, ${t.signoff ? lit(t.signoff) : 'null'})`)
 		.join(',\n  ');
 	return {
 		id: 'feature-flags',
@@ -47,9 +47,9 @@ export function featureFlagsStage(config) {
 			// through the definer function, which is granted to it alone.
 			'set local role service_role;\n' +
 			'create temp table prod_config_flags on commit drop as\n' +
-			'select f.name as flag, f.enabled, private.apply_feature_flag(f.name, f.enabled) as action, f.signoff\n' +
-			`  from (values\n  ${values}\n) as f(name, enabled, signoff);\n` +
-			'select flag, enabled, action, signoff from pg_temp.prod_config_flags order by flag;\n',
+			'select f.name as flag, f.state, private.apply_feature_flag_state(f.name, f.state) as action, f.signoff\n' +
+			`  from (values\n  ${values}\n) as f(name, state, signoff);\n` +
+			'select flag, state, action, signoff from pg_temp.prod_config_flags order by flag;\n',
 	};
 }
 

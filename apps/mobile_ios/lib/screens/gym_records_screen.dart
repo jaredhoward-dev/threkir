@@ -2,7 +2,9 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../adaptive_width.dart';
 import '../exercise_records.dart';
+import '../fab_clearance.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -22,7 +24,15 @@ class GymRecordsScreen extends StatefulWidget {
   final ApiClient? api;
   final LocalGymStore store;
 
-  const GymRecordsScreen({super.key, required this.api, required this.store});
+  /// The Gym tab's view chips. Null on its own.
+  final FilterBar? views;
+
+  const GymRecordsScreen({
+    super.key,
+    required this.api,
+    required this.store,
+    this.views,
+  });
 
   @override
   State<GymRecordsScreen> createState() => _GymRecordsScreenState();
@@ -71,30 +81,32 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final records = exerciseRecords(gymSetHistory(widget.store.workouts));
-    return PushedPage(
+    return HubTabBody(
       title: l10n.gymRecordsTitle,
-      body: records.isEmpty
-          ? PageState(title: l10n.gymRecordsTitle, child: EmptyState(
-              icon: Icons.emoji_events,
-              title: l10n.gymRecordsEmpty,
-              ctaLabel: l10n.gymLog,
-              onCta: _log,
-            ))
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: records.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (_, i) {
-                if (i == 0) {
-                  return PageHeader(
-                    title: l10n.gymRecordsTitle,
-                    subtitle: l10n.gymRecordsSubtitle,
-                    padding: const EdgeInsets.only(bottom: 8),
-                  );
-                }
-                return _card(records[i - 1], theme, l10n);
-              },
-            ),
+      filters: widget.views,
+      body: contentColumn(
+        context,
+        records.isEmpty
+            ? EmptyState(
+                icon: Icons.emoji_events,
+                title: l10n.gymRecordsEmpty,
+                ctaLabel: l10n.gymLog,
+                onCta: _log,
+              )
+            : ListView.separated(
+                padding: EdgeInsets.fromLTRB(
+                    16, AppInsets.pageTop, 16, listEndClearance(context)),
+                itemCount: records.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) => i == 0
+                    ? Text(
+                        l10n.gymRecordsSubtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant),
+                      )
+                    : _card(records[i - 1], theme, l10n),
+              ),
+      ),
     );
   }
 

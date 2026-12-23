@@ -27,6 +27,7 @@ export const variables = defineEnvVars({
 	PUBLIC_FLYOVER_VIDEO_MAPTILER_ENABLED: { public: true, schema: optional },
 	PUBLIC_FUNDRAISING_ENABLED: { public: true, schema: optional },
 	PUBLIC_GOOGLE_AUTH_ENABLED: { public: true, schema: optional },
+	PUBLIC_GYM_ROUTINE_EDIT_ENABLED: { public: true, schema: optional },
 	PUBLIC_LIVE_HUB_URL: { public: true, schema: optional },
 	PUBLIC_MAPTILER_KEY: { public: true, schema: optional },
 	PUBLIC_OFF_ROUTE_ESCALATION_ENABLED: { public: true, schema: optional },

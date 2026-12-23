@@ -43,7 +43,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Ouvrez **Fitness**, choisissez l\'onglet **Nutrition** et touchez le bouton appareil photo, **Saisir depuis une photo**.',
+						'Ouvrez **Fitness**, choisissez l\'onglet **Nutrition**, ouvrez le menu ⋮ et touchez **Saisir depuis une photo**.',
 						'Touchez **Prendre une photo** ou **Choisir une photo**.',
 						'Ajoutez une **Note (facultatif)** si c\'est utile, puis touchez **Estimer**.',
 					],
@@ -88,7 +88,7 @@ export const translation: GuideTranslation = {
 		's1.b0.i2': 'e1f5d3b8c8fe13e4',
 		's1.b0.i3': '945cfae0c52315dc',
 		's2.heading': 'f21eaef94c685b5c',
-		's2.b0.i0': 'c010f5524e29e935',
+		's2.b0.i0': '07d0a5766fe994cb',
 		's2.b0.i1': '788614966879c6fe',
 		's2.b0.i2': 'c74ad67ce20e5723',
 		's3.heading': 'a87450ed45241ef4',

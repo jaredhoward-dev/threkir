@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -18,13 +19,11 @@ import 'package:ui_kit/ui_kit.dart'
         HubSelection,
         HubTabBody,
         ListSummary,
-        PrimaryAction,
         SelectionHint,
         SheetScaffold,
         buildChoiceChip,
         showFilterSheet;
 
-import '../health_consent_gate.dart';
 import '../widgets/grisnir_moments.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
@@ -44,18 +43,17 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
 import '../preferences.dart';
+import '../run_deletion.dart';
 import '../server_refresh.dart';
 import '../runs_history_items.dart';
 import '../social_service.dart';
 import '../settings_sync.dart';
 import '../widgets/activity_timeline_list.dart';
 import '../widgets/error_state.dart';
-import '../widgets/gym_compose_sheet.dart';
-import '../widgets/log_sheet.dart';
-import '../widgets/nutrition_log_sheet.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/single_flight.dart';
 import 'add_run_screen.dart';
+import 'run_screen.dart' show runSessionBusy;
 import 'gym_detail_screen.dart';
 import 'gym_screen.dart';
 import 'import_screen.dart';
@@ -108,20 +106,9 @@ class RunsScreen extends StatefulWidget {
   /// clutters and overflows the Runs AppBar.
   final bool showSyncActions;
 
-
-  /// When false the screen renders no add FAB of its own. The Fitness hub's
-  /// History tab passes false: its add is the cross-modal run / lift / meal
-  /// picker, which is exactly what the shell's centre Log button one row below
-  /// already opens — two "+" buttons on screen at once for one action. Every
-  /// other mount's add is modality-specific, so it keeps its FAB.
-  final bool showAddFab;
-
-  /// Whether the shell's centre button is the run's: one tap opens the
-  /// recorder, and it is captioned for the default activity ("Run", "Ride",
-  /// ...) rather than "Log", so the empty state has to name it that way. The
-  /// host knows, because it is the one that can see whether lifts or meals
-  /// exist; this screen's Runs-only mount cannot.
-  final bool centreOpensRecorder;
+  /// When false the screen offers nothing in the hub's ⋮. The Fitness hub's
+  /// History tab passes false: each modality's own tab holds its add.
+  final bool showMenu;
 
   const RunsScreen({
     super.key,
@@ -135,8 +122,7 @@ class RunsScreen extends StatefulWidget {
     this.foodStore,
     this.showKindChips = true,
     this.showSyncActions = true,
-    this.showAddFab = true,
-    this.centreOpensRecorder = false,
+    this.showMenu = true,
   });
 
   @override
@@ -711,15 +697,25 @@ class _RunsScreenState extends State<RunsScreen>
         : formatDateMed(d, tag);
   }
 
+  /// Nothing the server sends is laid over the store while a run is going, as
+  /// for the app-wide refresh, which is asked to read again once it ends.
+  bool _mayApplyRemote() {
+    if (!runSessionBusy.value) return true;
+    unawaited(refreshAfterServerChange());
+    return false;
+  }
+
   Future<void> _fetchRemote() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    if (!_mayApplyRemote()) return;
     setState(() => _fetching = true);
     try {
       final userId = api.userId;
-      final walkedAll =
-          await pullChangedRuns(api, widget.runStore, widget.preferences);
-      if (api.userId != userId) return;
+      final walkedAll = await pullChangedRuns(
+          api, widget.runStore, widget.preferences,
+          mayApply: _mayApplyRemote);
+      if (api.userId != userId || !_mayApplyRemote()) return;
       // The membership reconcile stays as the net under the delta: a run the
       // phone does not hold whose `updated_at` is already behind the cursor
       // is never returned by it again.
@@ -727,7 +723,10 @@ class _RunsScreenState extends State<RunsScreen>
       // delta that already landed.
       var reconciled = false;
       try {
-        final pulled = await pullMissingRuns(api, widget.runStore);
+        final pulled = await pullMissingRuns(api, widget.runStore,
+            mayApply: _mayApplyRemote);
+        // Stopped part way, it proves nothing about what is still missing.
+        if (!_mayApplyRemote()) return;
         if (pulled > 0) debugPrint('RunsScreen: pulled $pulled missing runs');
         reconciled = true;
       } catch (e) {
@@ -810,6 +809,7 @@ class _RunsScreenState extends State<RunsScreen>
       final cursor = all.isEmpty ? DateTime.now() : all.last.startedAt;
       final remote =
           await api.getRuns(limit: _kRunsPageSize, before: cursor);
+      if (!_mayApplyRemote()) return;
       await widget.runStore.saveManyFromRemote(remote);
       if (!mounted) return;
       setState(() {
@@ -828,6 +828,17 @@ class _RunsScreenState extends State<RunsScreen>
     }
   }
 
+  /// What the parked runs need, each kind in its own sentence: one the server
+  /// refused, and one deleted elsewhere with an edit still here.
+  String _parkedMessage(AppLocalizations l10n) {
+    final gone = widget.runStore.deletedElsewhereCount;
+    final refused = widget.runStore.blockedCount - gone;
+    return [
+      if (gone > 0) l10n.historyDeletedElsewhere(gone),
+      if (refused > 0) l10n.historySyncBlocked(refused),
+    ].join('\n');
+  }
+
   Future<void> _syncAll() async {
     if (_syncing) return;
     final l10n = AppLocalizations.of(context);
@@ -837,6 +848,9 @@ class _RunsScreenState extends State<RunsScreen>
       return;
     }
 
+    // A run the background task deleted meanwhile must not go up from here.
+    await widget.runStore.syncDeletes();
+    if (!mounted || _syncing) return;
     final unsynced = widget.runStore.unsyncedRuns;
     final blocked = widget.runStore.blockedCount;
     if (unsynced.isEmpty) {
@@ -844,7 +858,7 @@ class _RunsScreenState extends State<RunsScreen>
       // else queued this button would otherwise do nothing and say nothing —
       // and the runner would be left with a badge and no explanation.
       if (blocked > 0) {
-        showTopBanner(context, l10n.historySyncBlocked(blocked),
+        showTopBanner(context, _parkedMessage(l10n),
             duration: const Duration(seconds: 6));
       }
       return;
@@ -935,11 +949,16 @@ class _RunsScreenState extends State<RunsScreen>
     final l10n = AppLocalizations.of(context);
     final count = _selected.length;
     if (count == 0) return;
+    final someDeletedElsewhere = _selected.any((id) =>
+        widget.runStore.blockedReason(id) ==
+        RunPushBlockReason.deletedElsewhere);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.historyDeleteConfirmTitle(count)),
-        content: Text(l10n.historyDeleteConfirmBody),
+        content: Text(someDeletedElsewhere
+            ? l10n.historyDeleteElsewhereBody
+            : l10n.historyDeleteConfirmBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -960,48 +979,18 @@ class _RunsScreenState extends State<RunsScreen>
     if (!mounted) return;
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);
-    final failedIds = <String>{};
-    final api = widget.apiClient;
+    final RunDeletionOutcome outcome;
     // The store calls below can throw (disk, corrupt sidecar). Without the
     // finally a throw would strand `_deleting` true, permanently disabling
     // both the delete AND the close action and trapping the user in
     // selection mode — worse than the double-fire this guard exists to stop.
     try {
-      if (api != null && api.userId != null) {
-        // Hydrate the selected runs (some may be outside the resident window) —
-        // deleteRun reads metadata.track_url to clean up the Storage track, so a
-        // track-less summary wouldn't remove the blob.
-        final runsToDelete = <Run>[];
-        for (final id in ids) {
-          final run = await widget.runStore.runById(id);
-          if (run != null) runsToDelete.add(run);
-        }
-        for (final run in runsToDelete) {
-          try {
-            await api.deleteRun(run);
-          } catch (e) {
-            debugPrint('deleteRun failed for ${run.id}: $e');
-            failedIds.add(run.id);
-          }
-        }
-      }
-      // Only delete locally the runs whose remote delete succeeded.
-      // Runs whose remote delete failed are kept locally so they don't
-      // silently resurface on the next sync, and queued for SyncService
-      // to retry on its usual triggers (foreground, connectivity-on,
-      // startup) — see data-sync audit P0-1.
-      await widget.runStore.deleteMany(ids.difference(failedIds));
-      if (failedIds.isNotEmpty) {
-        // Stamp the queued failures with the current user so a sign-out
-        // → other user sign-in cycle doesn't drain User A's pending
-        // deletes under User B's session (RLS would reject every one
-        // and the queue would get stuck). See `docs/architecture/decisions.md § 67`
-        // for the parallel run owner-tag design.
-        await widget.runStore.markManyPendingRemoteDelete(
-          failedIds,
-          ownerUserId: api?.userId,
-        );
-      }
+      outcome =
+          await deleteRunsEverywhere(widget.apiClient, widget.runStore, ids);
+    } catch (e) {
+      debugPrint('RunsScreen: delete failed: $e');
+      if (mounted) showTopBanner(context, friendlyError(l10n, e));
+      return;
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -1010,13 +999,12 @@ class _RunsScreenState extends State<RunsScreen>
       _selecting = false;
       _selected.clear();
     });
-    if (failedIds.isNotEmpty) {
+    final waiting = outcome.queued.length;
+    if (waiting > 0) {
       showTopBanner(
-          context,
-          l10n.historyDeletePartial(
-              ids.length - failedIds.length, failedIds.length));
-    } else {
-      showTopBanner(context, l10n.historyDeleteDone(count));
+          context, l10n.historyDeletePartial(outcome.deleted.length, waiting));
+    } else if (outcome.deleted.isNotEmpty) {
+      showTopBanner(context, l10n.historyDeleteDone(outcome.deleted.length));
     }
   }
 
@@ -1036,8 +1024,7 @@ class _RunsScreenState extends State<RunsScreen>
       title: _timelineMode ? l10n.navHistory : l10n.fitnessTabRuns,
       filters: _timelineMode || totalCount == 0 ? null : _searchBar(l10n),
       actions: _runActions(l10n),
-      primary: widget.showAddFab ? _addAction(l10n) : null,
-      menu: widget.showAddFab && _addKind == _HistoryKind.run
+      menu: widget.showMenu && (!_timelineMode || _kind == _HistoryKind.run)
           ? _runMenu(l10n)
           : const [],
       selection: _selecting ? _selection(l10n) : null,
@@ -1196,10 +1183,6 @@ class _RunsScreenState extends State<RunsScreen>
         },
       );
 
-  /// What the add affordance adds into: the active timeline chip, or a run
-  /// on the plain run list (a run-only mount has no chips).
-  _HistoryKind get _addKind => _timelineMode ? _kind : _HistoryKind.run;
-
   /// Adding a run after the fact and importing history are occasional jobs,
   /// and the shell's centre button one row below already records a run, so
   /// on a run list they are behind the hub's ⋮ rather than a FAB over
@@ -1220,92 +1203,6 @@ class _RunsScreenState extends State<RunsScreen>
           onSelected: _openImport,
         ),
       ];
-
-  /// The add affordance follows the active timeline chip, mirroring web
-  /// `/history`: the cross-modal All view opens a run / lift / meal picker; a
-  /// lift or meal tab adds straight into that modality beside its "View all"
-  /// link. Those add into a modality the shell's centre button does not
-  /// cover, so they keep the FAB; a run has none, and goes to [_runMenu].
-  PrimaryAction? _addAction(AppLocalizations l10n) {
-    final (String, String, VoidCallback)? add = switch (_addKind) {
-      _HistoryKind.all => (l10n.logSheetTitle, l10n.historyLogTooltip, _openLogPicker),
-      _HistoryKind.run => null,
-      _HistoryKind.lift => (l10n.logLift, l10n.historyLogTooltip, _openAddLift),
-      _HistoryKind.meal => (l10n.logFood, l10n.historyLogTooltip, _openAddMeal),
-    };
-    if (add == null) return null;
-    final (label, tooltip, onPressed) = add;
-    return PrimaryAction(
-      label: label,
-      icon: Icons.add,
-      tooltip: tooltip,
-      onPressed: onPressed,
-    );
-  }
-
-  /// All-view add: a run / lift / meal picker (the same sheet the home Log FAB
-  /// uses), then route into that modality's one-shot composer. Reuses the
-  /// most-recently-logged ordering and records the pick so the MRU stays
-  /// honest across both entry points.
-  Future<void> _openLogPicker() async {
-    final action = await showLogSheet(
-      context: context,
-      recent: logActionFromWire(widget.preferences.lastLogType),
-      hidden: hiddenLogActions(
-        gymShown: widget.preferences.gymShown(hasData: _hasLift),
-        nutritionShown: widget.preferences.nutritionShown(hasData: _hasMeal),
-      ),
-    );
-    if (action == null || !mounted) return;
-    await widget.preferences.setLastLogType(action.wire);
-    switch (action) {
-      case LogAction.run:
-        _openAddRun();
-      case LogAction.lift:
-        await _openAddLift();
-      case LogAction.food:
-        await _openAddMeal();
-    }
-  }
-
-  Future<void> _openAddLift() async {
-    final store = widget.gymStore;
-    if (store == null) return;
-    final saved = await showGymComposeSheet(
-      context: context,
-      store: store,
-      suggestions: gymExerciseSuggestions(store.workouts),
-    );
-    if (saved == true) await _drainModalitySync(store.syncWithServer);
-  }
-
-  Future<void> _openAddMeal() async {
-    final store = widget.foodStore;
-    if (store == null) return;
-    // A food log is health data, kept only with consent (decisions § 2514).
-    if (!await ensureFoodLogConsent(context,
-            api: widget.apiClient,
-            settingsSync: widget.settingsSync,
-            preferences: widget.preferences) ||
-        !mounted) {
-      return;
-    }
-    final saved = await showNutritionLogSheet(context: context, store: store);
-    if (saved == true) await _drainModalitySync(store.syncWithServer);
-  }
-
-  /// Best-effort drain of a just-logged lift / meal to the server (the local
-  /// store already notified, so the timeline updated regardless). Layered
-  /// resilience: a failure leaves the row pending for the next sync trigger.
-  Future<void> _drainModalitySync(Future<void> Function(ApiClient) sync) async {
-    final api = widget.apiClient;
-    if (api == null || api.userId == null) return;
-    try {
-      await sync(api);
-    } catch (e) {
-      debugPrint('History log sync failed: $e');
-    }
-  }
 
   void _openAddRun() {
     Navigator.push(
@@ -1453,7 +1350,9 @@ class _RunsScreenState extends State<RunsScreen>
               backgroundColor: Theme.of(context).colorScheme.error,
               child: IconButton(
                 icon: const Icon(Icons.cloud_off),
-                tooltip: l10n.historyBlockedTooltip(blockedCount),
+                tooltip: widget.runStore.deletedElsewhereCount > 0
+                    ? _parkedMessage(l10n)
+                    : l10n.historyBlockedTooltip(blockedCount),
                 onPressed: _syncAll,
               ),
             ),
@@ -1515,7 +1414,7 @@ class _RunsScreenState extends State<RunsScreen>
         );
       }
       // This is where a brand-new account lands, so it owes an action rather
-      // than only a sentence: the body names the shell's Log button (the Run
+      // than only a sentence: the body names the shell's centre button (the Run
       // tab it used to name was deleted by decisions § 139) and the CTA logs
       // a run the user has already finished, which is the one add this screen
       // can perform on its own.
@@ -1523,12 +1422,10 @@ class _RunsScreenState extends State<RunsScreen>
         icon: Icons.directions_run,
         illustration: grisnirWaitingOrNull(),
         title: l10n.historyEmptyTitle,
-        body: widget.centreOpensRecorder
-            ? l10n.historyEmptyBodyRunPrimary(activityTypeLabel(
-                l10n,
-                ActivityType.fromName(widget.preferences.defaultActivityType),
-              ))
-            : l10n.historyEmptyBody,
+        body: l10n.historyEmptyBodyRunPrimary(activityTypeLabel(
+          l10n,
+          ActivityType.fromName(widget.preferences.defaultActivityType),
+        )),
         ctaLabel: l10n.historyAddPastRun,
         onCta: _openAddRun,
       );
@@ -1546,9 +1443,7 @@ class _RunsScreenState extends State<RunsScreen>
         onTapRun: _openActivityRun,
         onTapLift: _openActivityLift,
         onRefresh: () => pullToRefresh(_refreshAll),
-        endPadding: widget.showAddFab && _addKind != _HistoryKind.run
-            ? fabScrollClearance(context)
-            : listEndClearance(context),
+        endPadding: listEndClearance(context),
       );
       content = contentColumn(context, content);
     } else {
@@ -1645,7 +1540,6 @@ class _RunsScreenState extends State<RunsScreen>
               preferences: widget.preferences,
               settingsSync: widget.settingsSync,
               social: widget.social,
-              centreOpensRecorder: widget.centreOpensRecorder,
             ),
           ),
         );
@@ -1935,6 +1829,8 @@ class _RunsScreenState extends State<RunsScreen>
       unit: unit,
       isUnsynced: _unsyncedIds.contains(run.id),
       isBlocked: _blockedIds.contains(run.id),
+      isDeletedElsewhere: widget.runStore.blockedReason(run.id) ==
+          RunPushBlockReason.deletedElsewhere,
       selecting: _selecting,
       selected: _selected.contains(run.id),
       onTap: () async {

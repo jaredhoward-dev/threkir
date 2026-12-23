@@ -5937,6 +5937,24 @@ export type Database = {
           },
         ]
       }
+      run_deletions: {
+        Row: {
+          deleted_at: string
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          deleted_at?: string
+          run_id: string
+          user_id: string
+        }
+        Update: {
+          deleted_at?: string
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       run_gear: {
         Row: {
           created_at: string
@@ -11150,6 +11168,17 @@ export type Database = {
           owner_name: string
           route_id: string
           started_at: string
+        }[]
+      }
+      save_gym_routine: {
+        Args: {
+          p_expected_last_modified_at: string
+          p_id: string
+          payload: Json
+        }
+        Returns: {
+          last_modified_at: string
+          status: string
         }[]
       }
       save_session_plan: {

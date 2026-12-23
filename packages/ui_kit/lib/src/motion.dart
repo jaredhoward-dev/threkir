@@ -28,7 +28,6 @@ abstract final class AppMotion {
 
   static const Curve curveStandard = Curves.easeOut;
   static const Curve curveEmphasised = Curves.easeOutCubic;
-  static const Curve curveOvershoot = Curves.easeOutBack;
 
   /// For interpolating a value toward a new *datum* rather than styling a UI
   /// change. Easing between two equally-spaced GPS fixes would make the dot

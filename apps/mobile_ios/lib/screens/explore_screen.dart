@@ -2314,7 +2314,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
     final page = MapBrowsePage(
       map: _mapWidget(context, inView),
-      leading: widget.chrome?.menu,
       query: _query,
       searchLabel: l10n.exploreSearchHint,
       layerSummary: layerSummary(
@@ -2356,6 +2355,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       title: l10n.exploreTitle,
       // A map never scrolls the hub's large title away (decisions § 2610).
       collapsesHubTitle: true,
+      filters: widget.chrome?.views(last: true),
       body: _CardBack(open: selected != null, onClose: _close, child: page),
     );
   }

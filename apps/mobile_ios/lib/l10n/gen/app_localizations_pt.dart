@@ -1366,12 +1366,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get navSettings => 'Config.';
 
   @override
-  String get navLog => 'Registar';
-
-  @override
-  String get logA11yLabel => 'Registar uma atividade';
-
-  @override
   String get navStartRun => 'Correr';
 
   @override
@@ -1403,9 +1397,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get logModalityShownGym => 'O Ginásio passou a ser mostrado';
-
-  @override
-  String get logModalityShownNutrition => 'A Nutrição passou a ser mostrada';
 
   @override
   String get navRecording => 'A gravar';
@@ -1567,29 +1558,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível guardar o seu perfil. Tente novamente.';
 
   @override
-  String get logSheetTitle => 'Registar';
-
-  @override
-  String get logRun => 'Registar corrida';
-
-  @override
-  String get logLift => 'Registar musculação';
-
-  @override
-  String get logFood => 'Registar comida';
-
-  @override
-  String get prefsKeepRunPrimary => 'Corrida como ação principal';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      'Toque no botão central para iniciar uma corrida. Já fica ativo enquanto Ginásio e Nutrição estiverem ocultos; manter premido abre sempre o menu de registo';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'Ativo enquanto Ginásio e Nutrição estiverem ocultos. Mostre um deles para escolher';
-
-  @override
   String get prefsSectionModalities => 'Ginásio e nutrição';
 
   @override
@@ -1597,7 +1565,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get prefsShowGymSubtitle =>
-      'Adiciona o separador Ginásio, «Registar musculação» e os seus treinos no Início';
+      'Adiciona o separador Ginásio, «Registar treino» e os seus treinos no Início';
 
   @override
   String get prefsShowNutrition => 'Mostrar Nutrição';
@@ -3305,9 +3273,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get historyLogTooltip => 'Registar corrida, treino ou refeição';
-
-  @override
   String historyLoadMore(int count) {
     return 'Carregar mais $count';
   }
@@ -3365,10 +3330,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get historyEmptyTitle => 'Ainda não há corridas';
-
-  @override
-  String get historyEmptyBody =>
-      'Toque em Registar para gravar uma corrida ou adicione uma que já tenha feito';
 
   @override
   String get historyFilterAll => 'Todas';
@@ -4373,6 +4334,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routesBuild => 'Criar';
+
+  @override
+  String get routesBuildDescription => 'Desenhar uma rota no mapa';
 
   @override
   String get routesImport => 'Importar';
@@ -7379,6 +7343,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get plansNewPlan => 'Novo plano';
+
+  @override
+  String get plansNewPlanDescription => 'Treino para uma prova ou um objetivo';
 
   @override
   String plansDeleteTitle(String name) {
@@ -13953,6 +13920,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymLog => 'Registar treino';
 
   @override
+  String get gymLogDescription => 'Os seus exercícios, séries e pesos';
+
+  @override
   String get gymUntitled => 'Treino sem título';
 
   @override
@@ -14319,6 +14289,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymRoutineNew => 'Nova rotina';
 
   @override
+  String get gymRoutineNewDescription => 'Um treino que pode reutilizar';
+
+  @override
   String get gymRoutineBack => 'Voltar para rotinas';
 
   @override
@@ -14415,6 +14388,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymLibraryLink => 'Biblioteca';
 
   @override
+  String get gymLibraryLinkDescription =>
+      'Rotinas partilhadas por outras pessoas';
+
+  @override
   String get gymLibraryTitle => 'Biblioteca pública de rotinas';
 
   @override
@@ -14467,6 +14444,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymRoutineDeleted => 'Rotina eliminada';
+
+  @override
+  String get gymRoutineDeleteFailed => 'Não foi possível eliminar esta rotina.';
 
   @override
   String get gymRoutineCreated => 'Rotina guardada';
@@ -14683,6 +14663,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get nutritionLogFood => 'Registar comida';
+
+  @override
+  String get nutritionLogFoodDescription => 'Algo que comeu ou bebeu';
 
   @override
   String get nutritionLogFromPhoto => 'Registar a partir de uma fotografia';
@@ -15502,6 +15485,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymDraftResume => 'Retomar';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Esta rotina mudou desde que começou';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Se retomar, essas séries vão parar aos exercícios errados. Guarde-as como estão e comece a rotina de novo.';
 
   @override
   String get gymDraftSave => 'Guardar como está';
@@ -19296,6 +19287,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get segmentCatalogueMap => 'Mapa';
+
+  @override
+  String get segmentCatalogueMapDescription => 'Ver os segmentos no mapa';
 
   @override
   String get segmentCatalogueBrowseAll => 'Ver todos';
@@ -23849,6 +23843,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksBrowseLink => 'Percursos de parques';
 
   @override
+  String get parksBrowseLinkDescription =>
+      'Percursos que pode correr quando quiser';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -25756,18 +25754,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreWhichPark => 'Qual parque?';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view, mudar de vista';
-  }
-
-  @override
   String get exploreMapViewMine => 'As minhas rotas';
 
   @override
   String get exploreMapViewRoutes => 'Explorar rotas';
-
-  @override
-  String get exploreMapViewSegments => 'Explorar segmentos';
 
   @override
   String get exploreMapBackToMap => 'Voltar ao mapa';
@@ -27307,6 +27297,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, desnível, parciais por quilómetro e por milha, voltas, se adicionou a corrida manualmente e se terminou';
 
   @override
+  String get connectedAppsCanRunNotes =>
+      'Só quando o Threkir o ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Só quando o Threkir o ativar: os seus ténis e bicicletas, o nome e a distância das suas rotas guardadas (nunca o mapa), as suas medalhas, sequências e desafios, e as suas unidades, o primeiro dia da semana e a atividade predefinida';
+
+  @override
   String get connectedAppsCanWeekly => 'Os seus totais semanais';
 
   @override
@@ -27339,27 +27337,51 @@ class AppLocalizationsPt extends AppLocalizations {
       'Apenas se tiver dado o consentimento de dados de saúde: o seu registo alimentar (os alimentos, calorias e nutrientes de cada refeição, e os totais de cada dia), a água que registou em cada dia e as suas metas diárias de nutrição com o que ainda falta delas. O seu peso, altura, idade e sexo não são enviados, embora a sua meta de proteína acompanhe o seu peso';
 
   @override
+  String get connectedAppsCanMoreHealth =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: as suas pontuações de prontidão e de carga de treino (não a sua frequência cardíaca), e as suas refeições guardadas, receitas e plano de nutrição';
+
+  @override
   String get connectedAppsChangeHeading => 'Pode alterar';
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Só quando o Threkir o ativar: os seus próprios planos de sessão, que pode criar, editar e eliminar. Os planos de clube e tudo o resto ficam como estão.';
+      'Só quando o Threkir o ativar: os seus próprios planos de sessão, que a app pode criar, editar e eliminar. Os planos de clube ficam como estão.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Só quando o Threkir o ativar: criar rotinas de ginásio com exercícios, séries, repetições e cargas, e eliminar as que criou. As rotinas que fez ficam como estão.';
+      'Só quando o Threkir o ativar: criar rotinas de ginásio com exercícios, séries, repetições e cargas, e eliminar as que a própria app criou.';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Só quando o Threkir o ativar: registar um treino de ginásio que lhe disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que tenha terminado. A app pode remover o que ela própria registou se não o tiver alterado desde então. O que a app regista é privado enquanto não o partilhar.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes) e alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias. Não pode alterar as entradas registadas por si.';
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes) e alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar. Os pesos que já estão na sua conta não são enviados.';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu, registar uma das suas refeições guardadas ou receitas e criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangeTraining =>
       'Só quando o Threkir o ativar: o seu treino, onde pode registar uma corrida que lhe disser que fez (sem GPS nem frequência cardíaca) e alterar os seus treinos planeados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo completo, que só começa quando o iniciar na app. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo e, num plano do seu treinador, as alterações vão primeiro para o seu treinador, salvo se decidir o contrário. Uma corrida registada pela app fica com a sua visibilidade predefinida para novas corridas: se for pública, qualquer pessoa a pode ver e os seus seguidores são notificados.';
 
   @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar, mudar o nome ou terminar um plano; e adicionar ou alterar uma prova e o seu tempo-alvo. A app não pode eliminar um plano.';
+
+  @override
   String get connectedAppsChangeGoals =>
-      'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que pode definir, alterar ou remover. Cada alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
+      'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que a app pode definir, alterar ou remover. Cada alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Só quando o Threkir o ativar: adicionar uns ténis ou uma bicicleta de que lhe fale.';
 
   @override
   String get connectedAppsCannotHeading => 'Não pode ver nem fazer';
@@ -27374,6 +27396,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get connectedAppsCannotHealth =>
       'As corridas importadas do Strava ou da Garmin, nem nada da app Saúde da Apple ou da Conexão Saúde, exceto quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida do que um recorde mostrado, que treinos planeados alguma concluiu e se alguma coincide com uma corrida que a app tente registar';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 30 dias.';
 
   @override
   String get connectedAppsCannotChange =>
@@ -27440,6 +27466,53 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Percursos que começam aqui';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Eliminada noutro dispositivo';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Não foi possível verificar a gravação desta corrida. Nada mudou. Ligue-se à Internet e toque novamente em «Manter esta corrida».';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'A corrida será guardada novamente, mas o mapa foi eliminado e não pode ser recuperado.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'A corrida será guardada novamente, mas o gráfico de frequência cardíaca foi eliminado e não pode ser recuperado.';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'A corrida é removida deste telemóvel. Se tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Isto não pode ser desfeito. As corridas já eliminadas noutro dispositivo são removidas deste telemóvel. Se alguma tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Esta corrida já foi eliminada, por isso não pode ser mantida.';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Manter esta corrida';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram eliminadas noutro dispositivo, mas têm alterações feitas aqui. Abra cada uma para a manter ou eliminar.',
+      one:
+          '$count corrida foi eliminada noutro dispositivo, mas tem uma alteração feita aqui. Abra-a para a manter ou eliminar.',
+    );
+    return '$_temp0';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -28801,12 +28874,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get navSettings => 'Config.';
 
   @override
-  String get navLog => 'Registrar';
-
-  @override
-  String get logA11yLabel => 'Registrar uma atividade';
-
-  @override
   String get navStartRun => 'Correr';
 
   @override
@@ -28838,9 +28905,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get logModalityShownGym => 'A Academia passou a ser mostrada';
-
-  @override
-  String get logModalityShownNutrition => 'A Nutrição passou a ser mostrada';
 
   @override
   String get navRecording => 'Gravando';
@@ -29001,29 +29065,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Não foi possível salvar seu perfil. Tente de novo.';
 
   @override
-  String get logSheetTitle => 'Registrar';
-
-  @override
-  String get logRun => 'Registrar corrida';
-
-  @override
-  String get logLift => 'Registrar musculação';
-
-  @override
-  String get logFood => 'Registrar comida';
-
-  @override
-  String get prefsKeepRunPrimary => 'Corrida como ação principal';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      'Toque no botão central para iniciar uma corrida. Já fica ativo enquanto Academia e Nutrição estiverem ocultas; pressione e segure para sempre abrir o menu de registro';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'Ativo enquanto Academia e Nutrição estiverem ocultas. Mostre uma delas para escolher';
-
-  @override
   String get prefsSectionModalities => 'Academia e nutrição';
 
   @override
@@ -29031,7 +29072,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsShowGymSubtitle =>
-      'Adiciona a aba Academia, “Registrar musculação” e seus treinos no Início';
+      'Adiciona a aba Academia, “Registrar treino” e seus treinos no Início';
 
   @override
   String get prefsShowNutrition => 'Mostrar Nutrição';
@@ -30742,9 +30783,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get historyLogTooltip => 'Registrar corrida, treino ou refeição';
-
-  @override
   String historyLoadMore(int count) {
     return 'Carregar mais $count';
   }
@@ -30803,10 +30841,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get historyEmptyTitle => 'Ainda não há corridas';
-
-  @override
-  String get historyEmptyBody =>
-      'Toque em Registrar para gravar uma corrida ou adicione uma que você já fez';
 
   @override
   String get historyFilterAll => 'Todas';
@@ -31809,6 +31843,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routesBuild => 'Criar';
+
+  @override
+  String get routesBuildDescription => 'Desenhar uma rota no mapa';
 
   @override
   String get routesImport => 'Importar';
@@ -34812,6 +34849,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get plansNewPlan => 'Novo plano';
+
+  @override
+  String get plansNewPlanDescription => 'Treino para uma prova ou um objetivo';
 
   @override
   String plansDeleteTitle(String name) {
@@ -41377,6 +41417,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymLog => 'Registrar treino';
 
   @override
+  String get gymLogDescription => 'Seus exercícios, séries e cargas';
+
+  @override
   String get gymUntitled => 'Treino sem título';
 
   @override
@@ -41743,6 +41786,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymRoutineNew => 'Nova rotina';
 
   @override
+  String get gymRoutineNewDescription => 'Um treino que você pode reutilizar';
+
+  @override
   String get gymRoutineBack => 'Voltar para rotinas';
 
   @override
@@ -41839,6 +41885,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymLibraryLink => 'Biblioteca';
 
   @override
+  String get gymLibraryLinkDescription =>
+      'Rotinas compartilhadas por outras pessoas';
+
+  @override
   String get gymLibraryTitle => 'Biblioteca pública de rotinas';
 
   @override
@@ -41891,6 +41941,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymRoutineDeleted => 'Rotina excluída';
+
+  @override
+  String get gymRoutineDeleteFailed => 'Não foi possível excluir esta rotina.';
 
   @override
   String get gymRoutineCreated => 'Rotina salva';
@@ -42107,6 +42160,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nutritionLogFood => 'Registrar comida';
+
+  @override
+  String get nutritionLogFoodDescription => 'Algo que você comeu ou bebeu';
 
   @override
   String get nutritionLogFromPhoto => 'Registrar a partir de uma foto';
@@ -42924,6 +42980,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymDraftResume => 'Retomar';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Esta rotina mudou desde que você começou';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Se você retomar, essas séries vão parar nos exercícios errados. Salve-as como estão e comece a rotina de novo.';
 
   @override
   String get gymDraftSave => 'Salvar como está';
@@ -46712,6 +46776,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get segmentCatalogueMap => 'Mapa';
+
+  @override
+  String get segmentCatalogueMapDescription => 'Ver os segmentos no mapa';
 
   @override
   String get segmentCatalogueBrowseAll => 'Ver todos';
@@ -51266,6 +51333,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksBrowseLink => 'Percursos de parques';
 
   @override
+  String get parksBrowseLinkDescription =>
+      'Percursos que você pode correr quando quiser';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -53170,18 +53241,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreWhichPark => 'Qual parque?';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view, mudar de visualização';
-  }
-
-  @override
   String get exploreMapViewMine => 'Minhas rotas';
 
   @override
   String get exploreMapViewRoutes => 'Explorar rotas';
-
-  @override
-  String get exploreMapViewSegments => 'Explorar segmentos';
 
   @override
   String get exploreMapBackToMap => 'Voltar ao mapa';
@@ -54720,6 +54783,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, ganho de elevação, parciais por quilômetro e por milha, voltas, se você adicionou a corrida manualmente e se terminou';
 
   @override
+  String get connectedAppsCanRunNotes =>
+      'Só quando o Threkir ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Só quando o Threkir ativar: seus tênis e bicicletas, o nome e a distância das suas rotas salvas (nunca o mapa), suas medalhas, sequências e desafios, e suas unidades, o primeiro dia da semana e a atividade padrão';
+
+  @override
   String get connectedAppsCanWeekly => 'Seus totais semanais';
 
   @override
@@ -54752,27 +54823,51 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Apenas se você tiver dado o consentimento de dados de saúde: seu registro alimentar (os alimentos, calorias e nutrientes de cada refeição, e os totais de cada dia), a água que você registrou em cada dia e suas metas diárias de nutrição com o que ainda falta delas. Seu peso, altura, idade e sexo não são enviados, embora sua meta de proteína acompanhe seu peso';
 
   @override
+  String get connectedAppsCanMoreHealth =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: suas pontuações de prontidão e de carga de treino (não sua frequência cardíaca), e suas refeições salvas, receitas e plano de nutrição';
+
+  @override
   String get connectedAppsChangeHeading => 'Pode alterar';
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Só quando o Threkir ativar: seus próprios planos de sessão, que ele pode criar, editar e excluir. Planos de clube e todo o resto ficam como estão.';
+      'Só quando o Threkir ativar: seus próprios planos de sessão, que ele pode criar, editar e excluir. Planos de clube ficam como estão.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Só quando o Threkir ativar: criar rotinas de academia com exercícios, séries, repetições e cargas, e excluir as que ele criou. As rotinas que você fez ficam como estão.';
+      'Só quando o Threkir ativar: criar rotinas de academia com exercícios, séries, repetições e cargas, e excluir as que o próprio app criou.';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Só quando o Threkir ativar: registrar um treino de academia que você disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que você concluiu. O app pode remover o que ele próprio registrou se você não tiver alterado desde então. O que o app registra é privado enquanto você não compartilhar.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que ele adicionou nos últimos 30 dias. Ele não pode alterar os itens que você registrou por conta própria.';
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que o próprio app adicionou nos últimos 30 dias.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: salvar um peso corporal que você informar. Os pesos que já estão na sua conta não são enviados.';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu, registrar uma das suas refeições salvas ou receitas e criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangeTraining =>
       'Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e alterar seus treinos planejados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app. Uma alteração pode ser desfeita até o treino ser concluído ou alterado de novo e, se o plano for do seu treinador, ela vai primeiro para o seu treinador, a menos que você decida o contrário. Uma corrida registrada por ele fica com sua visibilidade padrão para novas corridas: se for pública, qualquer pessoa pode vê-la e seus seguidores são notificados.';
 
   @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar, renomear ou encerrar um plano; e adicionar ou alterar uma prova e seu tempo-alvo. Ele não pode excluir um plano.';
+
+  @override
   String get connectedAppsChangeGoals =>
       'Só quando o Threkir ativar, e só depois que você disser sim: sua meta de distância semanal e suas outras metas de corrida, que ele pode definir, alterar ou remover. Toda alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam pelo plano.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Só quando o Threkir ativar: adicionar um tênis ou uma bicicleta que você contar a ele.';
 
   @override
   String get connectedAppsCannotHeading => 'Não pode ver nem fazer';
@@ -54787,6 +54882,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get connectedAppsCannotHealth =>
       'As corridas importadas do Strava ou da Garmin, ou qualquer coisa do app Saúde da Apple ou da Conexão Saúde, exceto quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida que um recorde que ele mostra, quais treinos planejados alguma concluiu e se alguma coincide com uma corrida que ele tente registrar';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 30 dias.';
 
   @override
   String get connectedAppsCannotChange =>
@@ -54853,4 +54952,51 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runNearbyCoursesTitle => 'Percursos que começam aqui';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Excluída em outro dispositivo';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Não foi possível verificar a gravação desta corrida. Nada mudou. Conecte-se à internet e toque de novo em “Manter esta corrida”.';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'A corrida será salva de novo, mas o mapa foi excluído e não pode ser recuperado.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'A corrida será salva de novo, mas o gráfico de frequência cardíaca foi excluído e não pode ser recuperado.';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'A corrida é removida deste celular. Se ela foi restaurada na sua conta, também é excluída de lá, mas só se você estiver online.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Isso não pode ser desfeito. As corridas já excluídas em outro dispositivo são removidas deste celular. Se alguma foi restaurada na sua conta, também é excluída de lá, mas só se você estiver online.';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Esta corrida já foi excluída, então não pode ser mantida.';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Este celular manteve a corrida porque uma alteração feita aqui ainda não tinha sido salva. Mantenha a corrida para salvá-la de novo na sua conta.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Manter esta corrida';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram excluídas em outro dispositivo, mas têm alterações feitas aqui. Abra cada uma para manter ou excluir.',
+      one:
+          '$count corrida foi excluída em outro dispositivo, mas tem uma alteração feita aqui. Abra para manter ou excluir.',
+    );
+    return '$_temp0';
+  }
 }

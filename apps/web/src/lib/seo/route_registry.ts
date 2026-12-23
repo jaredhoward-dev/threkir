@@ -106,6 +106,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/gym/records': signedIn,
 	'/gym/routines': signedIn,
 	'/gym/routines/[id]': signedIn,
+	'/gym/routines/[id]/edit': signedIn,
 	'/gym/routines/library': signedIn,
 	'/gym/routines/library/[id]': signedIn,
 	'/gym/routines/new': signedIn,

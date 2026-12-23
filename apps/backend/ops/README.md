@@ -30,7 +30,29 @@ off refuses new posts and drops posted runs from discovery, but a run already
 posted stays reachable by its link with its public meeting point until the
 poster deletes it or an admin hides it (`/admin/reports`, decisions § 2982).
 
-`signoff` is required whenever `enabled` is `true`. It is the URL of the GitHub
+### On for testers only
+
+A `private.feature_flags` switch has three states (decisions § 3158):
+
+| In `prod_config.json` | In the row | Who has it |
+|---|---|---|
+| `{ "enabled": false }` | `enabled` false, `testers` false | nobody |
+| `{ "enabled": false, "testers": true, "signoff": "…" }` | `enabled` false, `testers` true | testers |
+| `{ "enabled": true, "signoff": "…" }` | `enabled` true, `testers` false | everyone |
+
+A tester is an account in `app_admins`; `private.is_feature_tester()` is the
+only place that says so. The repo is public, so **never write an account id
+here**: the file says a switch is on for testers, the database knows who they
+are. Taking an account off `app_admins` shuts its switches on the next request.
+
+`enabled` stays `false` for testers on purpose, so code that reads `enabled`
+alone sees the switch as off. The guard refuses `testers` beside
+`"enabled": true`, under `function_env` or `web_env` (those switches have no
+account to ask about), and on a flag whose `private.<flag>_enabled()` gate does
+not ask `private.feature_flag_on_for()`: testers would find it off. Today the
+six `mcp_*` flags ask it.
+
+`signoff` is required whenever `enabled` or `testers` is `true`. It is the URL of the GitHub
 issue, PR or comment that records the approval (for example the #1097
 checkpoint comment), in a `jaredhoward-dev` repo (a link under the old
 `Absence0760` owner is refused, decisions § 2575), or a `reviews/` or `docs/`
@@ -62,7 +84,7 @@ exist; `reviews/` is gitignored, so prefer a link.
 
 | Section | What it sets | Applied by |
 |---|---|---|
-| `feature_flags` | A `private.feature_flags` row. The name must be one a migration reads or seeds. | The backend release, through `private.apply_feature_flag`. |
+| `feature_flags` | A `private.feature_flags` row. The name must be one a migration reads or seeds. May be on for testers only (above). | The backend release, through `private.apply_feature_flag_state`. |
 | `function_env` | An Edge Function secret, only from the allow-list of boolean toggles in `scripts/prod_sync/lib/prod_config.mjs` (today `MCP_CONNECTOR_ENABLED`, the Claude connector's gate, off until its owner + CISO + counsel sign-off, [deployment.md § Claude connector](../../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off); its food log tool is the `mcp_food_log` row under `feature_flags` instead, because the database policy reads the same switch; `PARKRUN_EVENTS_ENABLED` went with the parkrun events leg, decisions § 2467, and `EXAMPLE_TOGGLE_ENABLED` above is a placeholder), written as `true` / `false`. | The backend release, with `supabase secrets set`. It reads the current value only as the CLI's digest and never prints one. |
 | `web_env` | A `PUBLIC_*` gate a `*_flag.ts` module reads. It replaces that flag's repo secret in the web build. | The next **web** release (`release-web.yml` runs `scripts/prod_sync/web_env.mjs`). The backend release only validates it. |
 | `cron_urls` | The `<fn>_url` Vault entry `public.invoke_<fn>()` reads, built from the project ref as `https://<ref>.supabase.co/functions/v1/<fn-with-dashes>`. | The backend release, through `private.arm_cron_url`. It requires the `cron_secret` entry (checked by name, never read). For an entry it created or changed it invokes the function once and fails the step unless the response is 2xx. |
@@ -110,6 +132,7 @@ value to raise. Its tests are `scripts/prod_sync/lib/postgrest_cap.test.mjs`.
 
 If a release cannot run, the SQL each stage calls works by hand in the SQL
 Editor as the service role, for example
-`select private.apply_feature_flag('live_overlay', false);`. Commit the same
+`select private.apply_feature_flag('live_overlay', false);` (`false` also
+turns off a switch that was on for testers). Commit the same
 change to `prod_config.json` straight after, or the next release puts the
 committed value back.

@@ -99,6 +99,7 @@ const _tables = <String>{
   'user_follows',
   'follow_requests',
   'run_kudos',
+  'run_deletions',
   'run_reactions',
   'run_comment_likes',
   'run_comments',

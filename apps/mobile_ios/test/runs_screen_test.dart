@@ -18,6 +18,7 @@ import '../lib/widgets/run_list_tile.dart';
 import '../lib/screens/add_run_screen.dart';
 import '../lib/screens/import_screen.dart';
 import '../lib/fab_clearance.dart';
+import '../lib/screens/run_screen.dart';
 import 'pump_until.dart';
 
 /// A signed-in fake whose delta pull returns [deltaRuns] (empty by default:
@@ -30,6 +31,8 @@ class _FakeSignedInApi extends ApiClient {
   DateTime? lastCursor;
   List<Run> deltaRuns = const [];
   DateTime? deltaCursor;
+  void Function()? onDelta;
+  int ownedReads = 0;
 
   @override
   String? get userId => 'me';
@@ -40,6 +43,7 @@ class _FakeSignedInApi extends ApiClient {
   ) async {
     deltaCalls++;
     lastCursor = cursor;
+    onDelta?.call();
     return (runs: deltaRuns, cursor: deltaCursor ?? cursor);
   }
 
@@ -50,8 +54,10 @@ class _FakeSignedInApi extends ApiClient {
   List<String> requestedIds = const [];
 
   @override
-  Future<Set<String>> fetchOwnedRunIds() async =>
-      {...ownedLocal, for (final r in serverOnly) r.id};
+  Future<Set<String>> fetchOwnedRunIds() async {
+    ownedReads++;
+    return {...ownedLocal, for (final r in serverOnly) r.id};
+  }
 
   @override
   Future<List<Run>> getRunsByIds(Iterable<String> ids) async {
@@ -148,7 +154,6 @@ Future<void> _pump(
   required LocalRouteStore routeStore,
   required Preferences prefs,
   double textScale = 1.0,
-  bool centreOpensRecorder = false,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -164,7 +169,6 @@ Future<void> _pump(
         runStore: runStore,
         routeStore: routeStore,
         preferences: prefs,
-        centreOpensRecorder: centreOpensRecorder,
       ),
     ),
   );
@@ -211,7 +215,6 @@ void main() {
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
       final empty = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(empty.body, isNot(contains('Run tab')));
-      expect(empty.body, contains('Log'));
       expect(empty.onCta, isNotNull);
       await tester.tap(find.descendant(
           of: find.byType(EmptyState), matching: find.text('Add past run')));
@@ -219,14 +222,13 @@ void main() {
       expect(find.byType(AddRunScreen), findsOneWidget);
     });
 
-    testWidgets('the empty state names the centre button by its caption '
-        'when a tap on it opens the recorder', (tester) async {
+    testWidgets('the empty state names the centre button by its '
+        'caption', (tester) async {
       final s = await _makeStores();
       await _pump(tester,
           runStore: s.runStore,
           routeStore: s.routeStore,
-          prefs: s.prefs,
-          centreOpensRecorder: true);
+          prefs: s.prefs);
       final empty = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(empty.body, contains('Tap Run to record one'));
       expect(empty.body, isNot(contains('Log')));
@@ -243,8 +245,7 @@ void main() {
       await _pump(tester,
           runStore: s.runStore,
           routeStore: s.routeStore,
-          prefs: s.prefs,
-          centreOpensRecorder: true);
+          prefs: s.prefs);
       final empty = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(empty.body, contains('Tap Trail run'));
     });
@@ -874,6 +875,46 @@ void main() {
       expect(prefs.runsSyncCursor, serverCursor,
           reason: 'the cursor is what the server sent, never DateTime.now()');
     });
+
+    for (final (name, startsMidRead) in const [
+      ('while a run is recorded', false),
+      ('when a run starts during the read', true),
+    ]) {
+      testWidgets('nothing from the server is applied $name', (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = Preferences();
+        await prefs.init();
+        _runsDir = Directory.systemTemp.createTempSync('runs_screen_test_');
+        final runStore = LocalRunStore()
+          // ignore: invalid_use_of_visible_for_testing_member
+          ..debugSeed(_makeRuns(1), dir: _runsDir);
+        final api = _FakeSignedInApi()..deltaCursor = DateTime.utc(2026, 12, 20);
+        addTearDown(() => runRecordingActive.value = false);
+        runRecordingActive.value = !startsMidRead;
+        if (startsMidRead) {
+          api.onDelta = () => runRecordingActive.value = true;
+        }
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: RunsScreen(
+              apiClient: api,
+              runStore: runStore,
+              routeStore: LocalRouteStore(),
+              preferences: prefs,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(api.deltaCalls, startsMidRead ? 1 : 0);
+        expect(prefs.runsSyncCursor, isNull);
+        expect(api.ownedReads, 0);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets(
         'a device upgrading off the old device-clock watermark walks every '

@@ -1337,12 +1337,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSettings => 'Settings';
 
   @override
-  String get navLog => 'Log';
-
-  @override
-  String get logA11yLabel => 'Log an activity';
-
-  @override
   String get navStartRun => 'Start run';
 
   @override
@@ -1374,9 +1368,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logModalityShownGym => 'Gym is now shown';
-
-  @override
-  String get logModalityShownNutrition => 'Nutrition is now shown';
 
   @override
   String get navRecording => 'Recording';
@@ -1536,29 +1527,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save your profile. Please try again.';
 
   @override
-  String get logSheetTitle => 'Log';
-
-  @override
-  String get logRun => 'Log run';
-
-  @override
-  String get logLift => 'Log lift';
-
-  @override
-  String get logFood => 'Log food';
-
-  @override
-  String get prefsKeepRunPrimary => 'Run as primary action';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      'Tap the centre button to start a run. Already on while Gym and Nutrition are hidden; long-press always opens the log menu';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'On while Gym and Nutrition are hidden. Show either one to choose';
-
-  @override
   String get prefsSectionModalities => 'Gym & nutrition';
 
   @override
@@ -1566,7 +1534,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsShowGymSubtitle =>
-      'Adds the Gym tab, Log lift and your lifts on Home';
+      'Adds the Gym tab, Log workout and your lifts on Home';
 
   @override
   String get prefsShowNutrition => 'Show Nutrition';
@@ -3259,9 +3227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get historyLogTooltip => 'Log a run, lift or meal';
-
-  @override
   String historyLoadMore(int count) {
     return 'Load $count more';
   }
@@ -3317,10 +3282,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyEmptyTitle => 'No runs yet';
-
-  @override
-  String get historyEmptyBody =>
-      'Tap Log to record a run, or add one you have already finished';
 
   @override
   String get historyFilterAll => 'All';
@@ -4315,6 +4276,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routesBuild => 'Build';
+
+  @override
+  String get routesBuildDescription => 'Draw a route on the map';
 
   @override
   String get routesImport => 'Import';
@@ -7299,6 +7263,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plansNewPlan => 'New plan';
+
+  @override
+  String get plansNewPlanDescription => 'Training for a race or a goal';
 
   @override
   String plansDeleteTitle(String name) {
@@ -13791,6 +13758,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymLog => 'Log workout';
 
   @override
+  String get gymLogDescription => 'Your exercises, sets and weights';
+
+  @override
   String get gymUntitled => 'Untitled workout';
 
   @override
@@ -14154,6 +14124,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymRoutineNew => 'New routine';
 
   @override
+  String get gymRoutineNewDescription => 'A workout you can reuse';
+
+  @override
   String get gymRoutineBack => 'Back to routines';
 
   @override
@@ -14250,6 +14223,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymLibraryLink => 'Library';
 
   @override
+  String get gymLibraryLinkDescription => 'Routines other people have shared';
+
+  @override
   String get gymLibraryTitle => 'Public routine library';
 
   @override
@@ -14302,6 +14278,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymRoutineDeleted => 'Routine deleted';
+
+  @override
+  String get gymRoutineDeleteFailed => 'Couldn’t delete this routine.';
 
   @override
   String get gymRoutineCreated => 'Routine saved';
@@ -14517,6 +14496,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nutritionLogFood => 'Log food';
+
+  @override
+  String get nutritionLogFoodDescription => 'Something you ate or drank';
 
   @override
   String get nutritionLogFromPhoto => 'Log from a photo';
@@ -15324,6 +15306,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymDraftResume => 'Resume';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'This routine changed since you started';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.';
 
   @override
   String get gymDraftSave => 'Save as is';
@@ -19078,6 +19068,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get segmentCatalogueMap => 'Map';
+
+  @override
+  String get segmentCatalogueMapDescription => 'See segments on the map';
 
   @override
   String get segmentCatalogueBrowseAll => 'Browse all';
@@ -23582,6 +23575,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksBrowseLink => 'Park courses';
 
   @override
+  String get parksBrowseLinkDescription => 'Courses you can run any time';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -25456,18 +25452,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreWhichPark => 'Which park?';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view, change view';
-  }
-
-  @override
   String get exploreMapViewMine => 'My routes';
 
   @override
   String get exploreMapViewRoutes => 'Explore routes';
-
-  @override
-  String get exploreMapViewSegments => 'Explore segments';
 
   @override
   String get exploreMapBackToMap => 'Back to the map';
@@ -26981,6 +26969,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished';
 
   @override
+  String get connectedAppsCanRunNotes =>
+      'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity';
+
+  @override
   String get connectedAppsCanWeekly => 'Your weekly totals';
 
   @override
@@ -27013,27 +27009,51 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight';
 
   @override
+  String get connectedAppsCanMoreHealth =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan';
+
+  @override
   String get connectedAppsChangeHeading => 'It can change';
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.';
+      'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans stay as they are.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.';
+      'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created.';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Only once Threkir switches it on: log a gym workout you tell it you did, with its exercises, sets, reps, loads, effort and time, or a follow-along session you finished. It can remove one it logged if you haven\'t changed it since. What it logs is private unless you share it.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.';
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.';
 
   @override
   String get connectedAppsChangeTraining =>
       'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.';
 
   @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.';
+
+  @override
   String get connectedAppsChangeGoals =>
       'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Only once Threkir switches it on: add a shoe or a bike you tell it about.';
 
   @override
   String get connectedAppsCannotHeading => 'It cannot see or do';
@@ -27047,6 +27067,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get connectedAppsCannotHealth =>
       'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.';
 
   @override
   String get connectedAppsCannotChange =>
@@ -27113,4 +27137,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Courses starting here';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Deleted on another device';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Couldn\'t check this run\'s recording. Nothing has changed. Go online and tap Keep this run again.';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'The run will be saved again, but its map was deleted and can\'t be brought back.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'The run will be saved again, but its heart rate chart was deleted and can\'t be brought back.';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'The run is removed from this phone. If it was restored to your account, it is deleted there too, but only while you\'re online.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you\'re online.';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'This run has already been deleted, so it can\'t be kept.';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Keep this run';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.',
+      one:
+          '$count run was deleted on another device, but has a change you made here. Open it to keep or delete it.',
+    );
+    return '$_temp0';
+  }
 }

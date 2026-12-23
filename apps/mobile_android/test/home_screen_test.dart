@@ -149,9 +149,8 @@ ActivePlanOverview _planWithWorkoutToday() {
   );
 }
 
-/// A logged lift is what puts the fan back on the Log button's tap: with no
-/// gym and no food data the shell derives a one-tap run start instead
-/// (decisions § 63 self-hiding).
+/// A logged lift shows Gym: with no gym data the shell hides it (decisions
+/// § 63 self-hiding).
 Future<void> _seedLoggedLift(WidgetTester tester, dynamic s) async {
   await tester.runAsync(() async {
     await s.gymStore.createLocal(title: 'Push day', startedAt: DateTime.now());
@@ -688,7 +687,7 @@ void main() {
     testWidgets('uses Material 3 NavigationBar + a docked centre FAB',
         (tester) async {
       // Phase 4 reshape (multi_modal.md § Bottom nav): Run leaves the nav as
-      // a labelled destination; the centre slot is the raised Log button.
+      // a labelled destination; the centre slot is the raised button.
       // The bar itself is M3's NavigationBar under the app theme (#1374).
       final s = await makeShellStores();
       await pumpShell(tester, s);
@@ -700,7 +699,7 @@ void main() {
     });
 
     testWidgets(
-        'shows Home/Fitness/Social/You nav labels; Run/History/Settings are not nav labels',
+        'shows Home/Fitness/Social/You nav labels; History/Settings are not nav labels',
         (tester) async {
       final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
@@ -714,8 +713,8 @@ void main() {
         );
       }
       // History is absorbed into Fitness → All; Settings folds into You;
-      // Run is captured via the Log button — none are bottom-nav labels.
-      for (final gone in ['Run', 'History', 'Settings']) {
+      // "Run" is the centre button's caption, not a destination of its own.
+      for (final gone in ['History', 'Settings']) {
         expect(
           find.descendant(of: bar, matching: find.text(gone)),
           findsNothing,
@@ -771,29 +770,6 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('the centre Log action shows a visible text label (#256)',
-        (tester) async {
-      // Every nav tab carries a text label; the centre Log action used to be
-      // an unlabelled "+" FAB with a tooltip only. It now caption's "Log"
-      // inside the bar so the affordance is discoverable without a hover.
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await pumpShell(tester, s);
-      final bar = find.byType(NavigationBar);
-      expect(
-        find.descendant(of: bar, matching: find.text('Log')),
-        findsOneWidget,
-        reason: 'the centre Log action must carry a visible label in the bar',
-      );
-      expect(_semanticsLabelled('Log an activity'), findsOneWidget);
-      expect(
-        find.descendant(
-            of: find.byType(FloatingActionButton),
-            matching: find.byIcon(Icons.add)),
-        findsOneWidget,
-      );
-    });
-
     testWidgets(
         'when a tap opens the recorder, the centre button names it, never '
         'Start (#1374)', (tester) async {
@@ -809,7 +785,6 @@ void main() {
           findsOneWidget);
       expect(find.descendant(of: bar, matching: find.textContaining('Start')),
           findsNothing);
-      expect(find.descendant(of: bar, matching: find.text('Log')), findsNothing);
       expect(_semanticsLabelled('Open the recording screen (Run)'),
           findsOneWidget);
       // The activity's glyph, not play: play is the docked Start's, so a
@@ -856,23 +831,6 @@ void main() {
           findsOneWidget);
       expect(fabIcon(Icons.directions_run), findsOneWidget);
       expect(fabIcon(Icons.directions_bike), findsNothing);
-    });
-
-    testWidgets('the centre button turns back into Log once a lift exists',
-        (tester) async {
-      final s = await makeShellStores();
-      await pumpShell(tester, s);
-      final bar = find.byType(NavigationBar);
-      expect(find.descendant(of: bar, matching: find.text('Run')),
-          findsOneWidget);
-
-      await _seedLoggedLift(tester, s);
-      await tester.pump();
-
-      expect(find.descendant(of: bar, matching: find.text('Log')),
-          findsOneWidget);
-      expect(find.descendant(of: bar, matching: find.text('Run')),
-          findsNothing);
     });
 
     testWidgets('initial page is Home (welcome empty state)', (tester) async {
@@ -960,122 +918,6 @@ void main() {
       final s = await makeShellStores();
       await pumpShell(tester, s);
       expect(find.byType(PageView), findsOneWidget);
-    });
-
-    testWidgets('tapping the Log FAB fans the capture speed-dial (default mode)',
-        (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await s.prefs.setShowNutrition(true);
-      await pumpShell(tester, s);
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byTooltip('Log run'), findsOneWidget);
-      expect(find.byTooltip('Log lift'), findsOneWidget);
-      expect(find.byTooltip('Log food'), findsOneWidget);
-      // Each fan item carries its label as visible text, not only a tooltip.
-      expect(find.text('Log run'), findsOneWidget);
-    });
-
-    // IK-7: the bar is 64-96 dp tall with the text scale (56 past 1.6), and
-    // the fan used to assume 64, so it opened up to 32 dp below its button.
-    for (final scale in [1.0, 1.4, 2.0]) {
-      testWidgets('the fan opens centred over the docked button at text '
-          'scale $scale', (tester) async {
-        final s = await makeShellStores();
-        await _seedLoggedLift(tester, s);
-        await s.prefs.setShowNutrition(true);
-        await tester.pumpWidget(MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(scale),
-              padding: const EdgeInsets.only(bottom: 48),
-              viewPadding: const EdgeInsets.only(bottom: 48),
-            ),
-            child: child!,
-          ),
-          home: HomeScreen(
-            runStore: s.runStore,
-            routeStore: s.routeStore,
-            gearStore: s.gearStore,
-            gymStore: s.gymStore,
-            foodStore: s.foodStore,
-            preferences: s.prefs,
-            audioCues: s.audioCues,
-            social: s.social,
-            raceController: s.raceController,
-            training: s.training,
-            heartRate: s.heartRate,
-            treadmill: s.treadmill,
-          ),
-        ));
-        await tester.pump();
-        final fab = tester.getCenter(find.byType(FloatingActionButton));
-        await tester.tap(find.byType(FloatingActionButton));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-
-        Offset icon(String tooltip) => tester.getCenter(find.descendant(
-            of: find.byTooltip(tooltip), matching: find.byType(Icon)));
-        final items = [icon('Log run'), icon('Log lift'), icon('Log food')]
-          ..sort((a, b) => a.dy.compareTo(b.dy));
-        final top = items.first;
-        expect(top.dx, closeTo(fab.dx, 0.5));
-        expect(fab.dy - top.dy, closeTo(128, 0.5));
-        tester.takeException();
-      });
-    }
-
-    testWidgets('keepRunPrimary: tapping the Log FAB starts a run, no menu',
-        (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await s.prefs.setKeepRunPrimary(true);
-      await pumpShell(tester, s);
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump();
-      // No fan — the tap jumped straight to the Run page.
-      expect(find.byTooltip('Log lift'), findsNothing);
-    });
-
-    testWidgets('picking Log lift lands on the Gym dwell-in page', (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await pumpShell(tester, s);
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byTooltip('Log lift'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      // Not a modal composer — the Log action navigates the PageView to the
-      // Fitness hub's Gym tab (same dwell-in model as the run recorder), so
-      // the bottom nav stays visible. "Gym" once: the hub's tab label, with
-      // no title bar under it (issue #1374).
-      expect(find.text('Gym'), findsOneWidget);
-      expect(find.byType(GymScreen), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
-    });
-
-    testWidgets('picking Log food lands on the Nutrition dwell-in page',
-        (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await s.prefs.setShowNutrition(true);
-      await pumpShell(tester, s);
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byTooltip('Log food'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Nutrition'), findsOneWidget);
-      expect(find.byType(NutritionScreen), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
     });
 
     testWidgets(
@@ -1211,30 +1053,23 @@ void main() {
       expect(find.text('Training'), findsOneWidget);
     });
 
-    testWidgets('rail destinations navigate and the Log FAB fans the dial',
+    testWidgets('rail destinations navigate and its button opens the Run page',
         (tester) async {
       tester.view.physicalSize = const Size(2560, 1440);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
       final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await s.prefs.setShowNutrition(true);
       await pumpShell(tester, s);
       await tester.tap(find.text('Fitness'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Runs'), findsWidgets);
-      // The Fitness page contributes its own Add-run FAB, so scope to the
-      // rail's Log tooltip.
-      await tester.tap(find.byTooltip('Log'));
+      await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byTooltip('Log food'), findsOneWidget);
-      final fab = tester.getCenter(find.byTooltip('Log'));
-      final item = tester.getCenter(find.byTooltip('Log food'));
-      expect(item.dx, greaterThan(fab.dx));
-      await tester.tapAt(const Offset(1200, 700));
-      await tester.pump();
+      expect(shellPage(tester), 2);
+      tester.takeException();
     });
 
     testWidgets('medium width keeps the phone shell', (tester) async {
@@ -1347,7 +1182,7 @@ void main() {
           findsNothing);
     });
 
-    testWidgets('a tap returns to the recorder rather than fanning the menu',
+    testWidgets('a tap returns to the recorder',
         (tester) async {
       final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
@@ -1386,25 +1221,18 @@ void main() {
     Finder caption(String text) => find.descendant(
         of: find.byType(NavigationBar), matching: find.text(text));
 
-    for (final fanMode in [false, true]) {
-      final mode = fanMode ? 'the "+" fan' : 'run-primary';
+    for (final gym in [false, true]) {
+      final mode = gym ? 'with Gym shown' : 'runs only';
 
       testWidgets(
           '$mode: one tap starts the countdown, and a tap during it cancels',
           (tester) async {
         final starts = captureStartRequests();
         final s = await makeShellStores();
-        if (fanMode) await _seedLoggedLift(tester, s);
+        if (gym) await _seedLoggedLift(tester, s);
         await pumpShell(tester, s);
 
-        if (fanMode) {
-          await tester.tap(find.byTooltip('Log'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
-          await tester.tap(find.byTooltip('Log run'));
-        } else {
-          await tester.tap(find.byType(FloatingActionButton));
-        }
+        await tester.tap(find.byType(FloatingActionButton));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         tester.takeException();
@@ -1690,11 +1518,10 @@ void main() {
     Finder caption(String text) =>
         find.descendant(of: find.byType(NavigationBar), matching: find.text(text));
 
-    // Identical whether the Log button is run-primary (Gym and Nutrition
-    // hidden) or the "+" fan (a modality shown): mid-run the centre button is
+    // Identical with Gym hidden or shown: mid-run the centre button is
     // the way back to the run everywhere but the Run page, and the Stop there.
-    for (final fanMode in [false, true]) {
-      final mode = fanMode ? 'the "+" fan' : 'run-primary';
+    for (final gym in [false, true]) {
+      final mode = gym ? 'with Gym shown' : 'runs only';
 
       testWidgets(
           '$mode: elsewhere a tap returns to the run without stopping it; on '
@@ -1705,7 +1532,7 @@ void main() {
         runStopRequests.addListener(listener);
         addTearDown(() => runStopRequests.removeListener(listener));
         final s = await makeShellStores();
-        if (fanMode) await _seedLoggedLift(tester, s);
+        if (gym) await _seedLoggedLift(tester, s);
         await pumpShell(tester, s);
         runRecordingActive.value = true;
         await tester.pump();
@@ -1764,7 +1591,7 @@ void main() {
 
       testWidgets('$mode: once the run ends the button reverts', (tester) async {
         final s = await makeShellStores();
-        if (fanMode) await _seedLoggedLift(tester, s);
+        if (gym) await _seedLoggedLift(tester, s);
         await pumpShell(tester, s);
         runRecordingActive.value = true;
         await tester.pump();
@@ -1788,7 +1615,7 @@ void main() {
         expect(find.byType(HoldToStopButton), findsNothing);
         expect(find.byType(FloatingActionButton), findsOneWidget);
         expect(caption('Stop'), findsNothing);
-        expect(caption(fanMode ? 'Log' : 'Run'), findsOneWidget);
+        expect(caption('Run'), findsOneWidget);
         tester.takeException();
       });
     }
@@ -1828,6 +1655,25 @@ void main() {
       expect(tester.widget<RunStopDock>(find.byType(RunStopDock)).docked,
           isFalse,
           reason: 'the rail has no docked button, so the panel keeps Stop');
+    });
+
+    testWidgets('a second press of the rail button says the runner is on Run',
+        (tester) async {
+      tester.view.physicalSize = const Size(2560, 1440);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        tester.takeException();
+        expect(find.textContaining('already on'),
+            i == 0 ? findsNothing : findsOneWidget);
+      }
+      expect(shellPage(tester), 2);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('on the rail the leading button never becomes the Stop',
@@ -1963,7 +1809,6 @@ void main() {
     // Runs is not here: its past-run add waits in the hub's ⋮, so it has no
     // page FAB.
     const pages = <(String, String)>[
-      ('Fitness', 'Gym'),
       ('Social', 'Clubs'),
       ('Social', 'Challenges'),
     ];
@@ -2066,14 +1911,14 @@ void main() {
       addTearDown(tester.view.reset);
       final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await pumpShell(tester, s);
+      await pumpShell(tester, s, api: _OnboardedApi()..uid = 'u1');
       await tester.tap(find.descendant(
-          of: find.byType(NavigationRail), matching: find.text('Fitness')));
+          of: find.byType(NavigationRail), matching: find.text('Social')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await selectTab(tester, 'Gym');
+      await selectTab(tester, 'Clubs');
       await pumpUntil(tester, () => pageFab().evaluate().isNotEmpty,
-          describe: 'the Gym page FAB on the rail');
+          describe: 'the Clubs page FAB on the rail');
       expect(tester.widget<DockedFabInset>(find.byType(DockedFabInset)).height,
           0);
       final page = tester.widget<Scaffold>(find
@@ -2364,86 +2209,46 @@ void main() {
     });
   });
 
-  group('the centre Log button — one tap for the runner, one meaning for the '
+  group('the centre button — one tap to the Run page, one meaning for the '
       'long-press', () {
-    testWidgets('a runner with no lift or meal logged starts a run in one tap',
-        (tester) async {
-      // Every run used to cost FAB -> fan -> "Log run" -> Start unless the
-      // runner found a Settings switch. The fan is derived from data now, so
-      // a pure runner never sees one they have nothing to pick from.
-      final s = await makeShellStores();
-      await pumpShell(tester, s);
+    for (final both in [false, true]) {
+      testWidgets(
+          'a tap opens the Run page and never a picker, '
+          '${both ? 'with Gym and Nutrition shown' : 'runs only'}',
+          (tester) async {
+        final s = await makeShellStores();
+        if (both) {
+          await _seedLoggedLift(tester, s);
+          await s.prefs.setShowNutrition(true);
+        }
+        await pumpShell(tester, s);
 
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.byTooltip('Log lift'), findsNothing);
-      expect(shellPage(tester), 2, reason: 'the tap landed on the recorder');
-      tester.takeException();
-    });
+        expect(find.byTooltip('Log lift'), findsNothing);
+        expect(find.byTooltip('Log food'), findsNothing);
+        expect(shellPage(tester), 2, reason: 'the tap landed on the recorder');
+        tester.takeException();
+      });
+    }
 
-    testWidgets('one logged lift brings the fan back on tap', (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await pumpShell(tester, s);
-
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.byTooltip('Log lift'), findsOneWidget);
-      expect(shellPage(tester), 0, reason: 'the fan is a picker, not a jump');
-    });
-
-    testWidgets('the explicit preference still pins the run start',
+    testWidgets('the long-press offers runs only, with Gym and Nutrition shown',
         (tester) async {
       final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await s.prefs.setKeepRunPrimary(true);
+      await s.prefs.setShowNutrition(true);
       await pumpShell(tester, s);
 
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.byTooltip('Log lift'), findsNothing);
-      expect(shellPage(tester), 2);
-      tester.takeException();
-    });
-
-    testWidgets('a Log action for the page already showing says so',
-        (tester) async {
-      // Log -> Lift while the Gym page is already up navigated nowhere and
-      // showed nothing, so the fan just closed and the tap read as dropped.
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await pumpShell(tester, s);
-      // Scoped to the shell's centre Log FAB by its tooltip: the Gym page
-      // carries its own add FAB, so byType matches two here.
-      await tester.tap(find.byTooltip('Log'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byTooltip('Log lift'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      // Gym is the Fitness hub's tab, not a page of its own — there is exactly
-      // one of it in the shell (decisions § 1654).
-      expect(shellPage(tester), 1);
-
-      // Scoped to the shell's centre Log FAB by its tooltip: the Gym page
-      // carries its own add FAB, so byType matches two here.
-      await tester.tap(find.byTooltip('Log'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byTooltip('Log lift'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.text("You're already on Gym"), findsOneWidget);
-      expect(shellPage(tester), 1);
-      // showTopBanner arms an auto-dismiss timer; let it run out.
-      await tester.pump(const Duration(seconds: 8));
+      expect(_inMenu('Add past run'), findsOneWidget);
+      expect(_inMenu('Log lift'), findsNothing);
+      expect(_inMenu('Log food'), findsNothing);
+      expect(shellPage(tester), 0);
     });
 
     testWidgets(
@@ -2496,9 +2301,7 @@ void main() {
       // With Gym and Nutrition hidden the fan had one item, Log run, so the
       // long-press was the tap (decisions § 1739). It now opens what the tap
       // does not: here, with no plan and no saved route, the past-run entry.
-      // The last-logged type does not bring a hidden Nutrition back.
       final s = await makeShellStores();
-      await s.prefs.setLastLogType('food');
       await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
@@ -2653,23 +2456,6 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets('when the tap fans, the long-press does not repeat its items',
-        (tester) async {
-      final s = await makeShellStores();
-      await s.prefs.setShowNutrition(true);
-      await pumpShell(tester, s);
-
-      await tester.longPress(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(_inMenu('Add past run'), findsOneWidget);
-      expect(_inMenu('Log food'), findsNothing,
-          reason: 'a tap already fans Log food');
-      expect(find.byTooltip('Log food'), findsNothing, reason: 'not the fan');
-      expect(shellPage(tester), 0);
-    });
-
     testWidgets('a screen reader reaches the menu through a custom action, '
         'with the long-press announced', (tester) async {
       final s = await makeShellStores();
@@ -2690,78 +2476,6 @@ void main() {
       expect(_inMenu('Add past run'), findsOneWidget);
     });
 
-    testWidgets('switching Nutrition on with nothing logged brings the fan '
-        'back, with Log food and without Log lift', (tester) async {
-      final s = await makeShellStores();
-      await s.prefs.setShowNutrition(true);
-      await pumpShell(tester, s);
-
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.byTooltip('Log food'), findsOneWidget);
-      expect(find.byTooltip('Log lift'), findsNothing);
-      expect(shellPage(tester), 0);
-    });
-
-    testWidgets('switching Gym off restores the one-tap run start despite a '
-        'logged lift', (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await s.prefs.setShowGym(false);
-      await pumpShell(tester, s);
-
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.byTooltip('Log lift'), findsNothing);
-      expect(shellPage(tester), 2, reason: 'the tap landed on the recorder');
-      tester.takeException();
-    });
-
-    testWidgets('with the preference on, the long-press is the way to a '
-        'shown modality', (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await s.prefs.setKeepRunPrimary(true);
-      await pumpShell(tester, s);
-
-      await tester.longPress(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(_inMenu('Log lift'), findsOneWidget);
-      expect(_inMenu('Log food'), findsNothing, reason: 'Nutrition is hidden');
-
-      await tester.tap(_inMenu('Log lift'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(GymScreen), findsOneWidget);
-      expect(shellPage(tester), 1);
-    });
-
-    testWidgets('with the preference on, Log food in the long-press menu '
-        'lands on the Nutrition dwell-in page', (tester) async {
-      final s = await makeShellStores();
-      await _seedLoggedLift(tester, s);
-      await s.prefs.setShowNutrition(true);
-      await s.prefs.setKeepRunPrimary(true);
-      await pumpShell(tester, s);
-
-      await tester.longPress(find.byType(FloatingActionButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(_inMenu('Log food'), findsOneWidget);
-
-      await tester.tap(_inMenu('Log food'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Nutrition'), findsOneWidget);
-      expect(find.byType(NutritionScreen), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
-      expect(shellPage(tester), 1);
-    });
   });
 
   group('the guided-run handoff brings the Run tab forward', () {

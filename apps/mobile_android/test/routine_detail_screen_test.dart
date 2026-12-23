@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -6,9 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show PageHeading;
 
+import '../lib/auth_stream_error.dart' show appNavigatorKey;
+import '../lib/backend_timeout.dart' show kLocalSaveSyncWait;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
+import '../lib/routine_delete_refused.dart';
 import '../lib/screens/routine_detail_screen.dart';
 import '../lib/social_service.dart';
 import 'pump_until.dart';
@@ -62,6 +66,27 @@ class _HistoryApi extends ApiClient {
     lastRecentLimit = recentLimit;
     if (calls <= throwUntilCall) throw StateError('offline');
     return aggregate ?? _aggregate(const []);
+  }
+}
+
+/// Row security answers a refused delete with no rows; the client turns that
+/// into [GymRoutineDeleteRefused].
+class _DeleteApi extends _HistoryApi {
+  _DeleteApi({required this.refuse});
+
+  final bool refuse;
+  final deleted = <String>[];
+
+  /// Holds the answer back, for a server slower than the screen waits.
+  Completer<void>? hold;
+  bool asked = false;
+
+  @override
+  Future<void> deleteGymRoutine(String id) async {
+    asked = true;
+    await hold?.future;
+    if (refuse) throw GymRoutineDeleteRefused(id);
+    deleted.add(id);
   }
 }
 
@@ -276,6 +301,143 @@ void main() {
     } finally {
       f.dir.deleteSync(recursive: true);
     }
+  });
+
+  group('delete', () {
+    setUp(() => LocalRoutineStore.onDeleteRefused = showRoutineDeleteRefused);
+    tearDown(() => LocalRoutineStore.onDeleteRefused = null);
+
+    // The app's own navigator, under which the notice is shown.
+    Widget hosted(LocalRoutineStore store, LocalGymStore gym, ApiClient api) =>
+        MaterialApp(
+          navigatorKey: appNavigatorKey,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RoutineDetailScreen(
+                    api: api,
+                    store: store,
+                    gymStore: gym,
+                    routineId: 'r-1',
+                    viewerIdOverride: 'me',
+                  ),
+                ),
+              ),
+              child: const Text('open routine'),
+            ),
+          ),
+        );
+
+    Future<void> confirmDelete(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Delete')));
+    }
+
+    testWidgets('is offered to the author and for a routine not synced yet',
+        (tester) async {
+      final f = await _fixture('delete_offered');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      late String localId;
+      await tester.runAsync(() async {
+        await f.store.replaceFromServer(_seed(_row('r-1', 'Mine', authorId: 'me')));
+        localId = (await f.store.createLocal(title: 'Built here')).id;
+      });
+      for (final id in ['r-1', localId]) {
+        await tester.pumpWidget(
+            KeyedSubtree(key: ValueKey(id), child: _app(f.store, f.gym, id, viewerId: 'me')));
+        await tester.pump();
+        await tester.tap(find.byTooltip('More'));
+        await tester.pumpAndSettle();
+        expect(find.text('Delete'), findsOneWidget, reason: id);
+      }
+    });
+
+    testWidgets('is not offered for someone else\'s routine', (tester) async {
+      final f = await _fixture('delete_hidden');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Theirs', authorId: 'them'))));
+      await tester.pumpWidget(_app(f.store, f.gym, 'r-1', viewerId: 'me'));
+      await tester.pump();
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.byTooltip('More'), findsNothing,
+          reason: 'Delete is the only action the menu holds');
+    });
+
+    testWidgets('the server refuses is reported, and the routine stays',
+        (tester) async {
+      final f = await _fixture('delete_refused');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: 'me'))));
+      await tester.pumpWidget(
+          hosted(f.store, f.gym, _DeleteApi(refuse: true)));
+      await tester.tap(find.text('open routine'));
+      await tester.pumpAndSettle();
+      await confirmDelete(tester);
+      await pumpUntil(tester,
+          () => tester.any(find.textContaining('delete this routine.')),
+          describe: 'the failure banner');
+      expect(find.text('Routine deleted'), findsNothing);
+      expect(find.text('Squat'), findsOneWidget);
+      final kept = f.store.byId('r-1')!;
+      expect(kept.syncState, RoutineSyncState.synced);
+      expect(kept.lastModifiedAt, DateTime.utc(2026, 5, 1),
+          reason: 'a later stamp would shut out the server copy');
+    });
+
+    testWidgets('the server refuses after the screen has gone is still reported',
+        (tester) async {
+      final f = await _fixture('delete_refused_late');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: 'me'))));
+      final api = _DeleteApi(refuse: true)..hold = Completer<void>();
+      await tester.pumpWidget(hosted(f.store, f.gym, api));
+      await tester.tap(find.text('open routine'));
+      await tester.pumpAndSettle();
+      await confirmDelete(tester);
+      await pumpUntil(tester, () => api.asked,
+          describe: 'the delete to reach the server');
+      await tester.pump(kLocalSaveSyncWait);
+      await pumpUntil(tester,
+          () => tester.any(find.textContaining('Deleted on this phone.')),
+          describe: 'the screen to stop waiting for the server');
+      await tester.pumpAndSettle();
+      expect(find.text('open routine'), findsOneWidget);
+      expect(f.store.byId('r-1'), isNull);
+
+      api.hold!.complete();
+      await pumpUntil(
+          tester,
+          () => tester.any(
+              find.textContaining(RegExp('^Push day · .*delete this routine'))),
+          describe: 'the notice that the routine was kept');
+      expect(f.store.byId('r-1')?.syncState, RoutineSyncState.synced);
+    });
+
+    testWidgets('the server accepts removes it', (tester) async {
+      final f = await _fixture('delete_ok');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: 'me'))));
+      final api = _DeleteApi(refuse: false);
+      await tester.pumpWidget(
+          _app(f.store, f.gym, 'r-1', viewerId: 'me', api: api));
+      await tester.pump();
+      await confirmDelete(tester);
+      await pumpUntil(tester, () => tester.any(find.text('Routine deleted')),
+          describe: 'the deleted banner');
+      expect(api.deleted, ['r-1']);
+      expect(f.store.byId('r-1'), isNull);
+    });
   });
 
   testWidgets('a missing routine renders the not-found state', (tester) async {

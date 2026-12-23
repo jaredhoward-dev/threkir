@@ -53,14 +53,11 @@ PlanWorkoutRow _workout({
 
 void main() {
   group('runnerMenuActions', () {
-    test('a pure runner gets the shortcuts, never a modality', () {
+    test('the ways into a run, in order', () {
       expect(
         runnerMenuActions(
-          tapFans: false,
           hasTodaysWorkout: true,
           hasRoutes: true,
-          gymShown: false,
-          nutritionShown: false,
         ),
         [
           RunnerMenuAction.todaysWorkout,
@@ -73,63 +70,21 @@ void main() {
     test('no workout today and no saved route leaves only the past run', () {
       expect(
         runnerMenuActions(
-          tapFans: false,
           hasTodaysWorkout: false,
           hasRoutes: false,
-          gymShown: false,
-          nutritionShown: false,
         ),
         [RunnerMenuAction.pastRun],
       );
     });
 
-    test('when the tap starts a run, a shown modality is listed, since the '
-        'long-press is then its only way in from this button', () {
-      expect(
-        runnerMenuActions(
-          tapFans: false,
-          hasTodaysWorkout: true,
-          hasRoutes: true,
-          gymShown: true,
-          nutritionShown: true,
-        ),
-        [
-          RunnerMenuAction.todaysWorkout,
-          RunnerMenuAction.followRoute,
-          RunnerMenuAction.pastRun,
-          RunnerMenuAction.lift,
-          RunnerMenuAction.food,
-        ],
-      );
-    });
-
-    test('when the tap fans Run / Lift / Food, the menu does not repeat them',
-        () {
-      expect(
-        runnerMenuActions(
-          tapFans: true,
-          hasTodaysWorkout: false,
-          hasRoutes: true,
-          gymShown: true,
-          nutritionShown: true,
-        ),
-        [RunnerMenuAction.followRoute, RunnerMenuAction.pastRun],
-      );
-    });
-
-    test('never more than five items', () {
-      for (final tapFans in [true, false]) {
-        for (final flags in [
-          for (var i = 0; i < 16; i++) i,
-        ]) {
+    test('never more than three items', () {
+      for (final workout in [true, false]) {
+        for (final routes in [true, false]) {
           final n = runnerMenuActions(
-            tapFans: tapFans,
-            hasTodaysWorkout: flags & 1 != 0,
-            hasRoutes: flags & 2 != 0,
-            gymShown: flags & 4 != 0,
-            nutritionShown: flags & 8 != 0,
+            hasTodaysWorkout: workout,
+            hasRoutes: routes,
           ).length;
-          expect(n, inInclusiveRange(1, 5));
+          expect(n, inInclusiveRange(1, 3));
         }
       }
     });
@@ -285,8 +240,6 @@ void main() {
       expect(find.text('Follow a route'), findsOneWidget);
       expect(find.text('All routes…'), findsOneWidget);
       expect(find.text('Add past run'), findsOneWidget);
-      expect(find.text('Log lift'), findsOneWidget);
-      expect(find.text('Log food'), findsOneWidget);
       expect(find.bySemanticsLabel('More options'), findsWidgets);
       expect(find.bySemanticsLabel('Follow Route a, 5.00 km'), findsOneWidget,
           reason: 'a route chip is announced as what tapping it does');
@@ -391,7 +344,7 @@ void main() {
           textScale: 3.2);
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Log food'), 200,
+      await tester.scrollUntilVisible(find.text('Add past run'), 200,
           scrollable: find.byType(Scrollable).last);
       expect(tester.takeException(), isNull);
     });

@@ -11,10 +11,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show EmptyState;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
+import '../lib/screens/route_builder_screen.dart';
 import '../lib/screens/routes_screen.dart';
 import 'pump_until.dart';
 
@@ -64,14 +66,6 @@ Future<void> _pump(WidgetTester tester, Preferences prefs) {
   );
 }
 
-// Build is the one FAB, labelled; Import is in the page's menu.
-VoidCallback? _build(WidgetTester tester) => tester
-    .widget<FloatingActionButton>(find.ancestor(
-      of: find.text('Build'),
-      matching: find.byType(FloatingActionButton),
-    ))
-    .onPressed;
-
 Future<void> _pickImport(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('hub-menu')));
   await tester.pumpAndSettle();
@@ -104,22 +98,29 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Build is disabled while the Import picker is open',
+  testWidgets('Build does nothing while the Import picker is open',
       (tester) async {
     final prefs = await _makePrefs();
     await _pump(tester, prefs);
     await tester.pump();
 
-    expect(_build(tester), isNotNull);
-
     await _pickImport(tester);
-    expect(_build(tester), isNull,
+    final build = find.descendant(
+        of: find.byType(EmptyState), matching: find.text('Build'));
+    await tester.tap(build);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(RouteBuilderScreen), findsNothing,
         reason: 'the builder must not stack on top of an open picker');
 
     picker.completer.complete(null);
-    await pumpUntil(tester, () => _build(tester) != null,
-        describe: 'the released picker to re-arm Build');
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
+    await tester.tap(build);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(RouteBuilderScreen), findsOneWidget,
+        reason: 'closing the picker re-arms Build');
   });
 
   group('import failures say what happened', () {
@@ -139,11 +140,18 @@ void main() {
       await tester.pump();
 
       await _pickImport(tester);
-      await pumpUntil(tester, () => _build(tester) != null,
-          describe: 'the page to re-arm after the refused picker');
-      await tester.pump();
-      expect(find.textContaining('Import failed'), findsOneWidget);
+      await pumpUntil(tester,
+          () => find.textContaining('Import failed').evaluate().isNotEmpty,
+          describe: 'the refused-import banner');
       expect(tester.takeException(), isNull);
+      // The banner sits over the ⋮ until it times out.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      final retry = _HeldFilePicker()..install();
+      await _pickImport(tester);
+      expect(retry.calls, 1, reason: 'the refusal released the busy flag');
+      retry.completer.complete(null);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump(const Duration(seconds: 10));
     });
 

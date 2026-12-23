@@ -245,6 +245,22 @@ void main() {
       );
     });
 
+    for (final stopAt in const [1, 2]) {
+      test('a run started during read $stopAt: nothing is written', () async {
+        final store = LocalRunStore()
+          // ignore: invalid_use_of_visible_for_testing_member
+          ..debugSeed([_strava('ride', 'Ride')], dir: dir);
+        final api = _ServerApi([_run('new', DateTime.utc(2026, 2, 14))]);
+        var asked = 0;
+        final pulled = await pullMissingRuns(api, store,
+            mayApply: () => ++asked < stopAt);
+        expect(pulled, 0);
+        expect(store.knownIds, isNot(contains('new')));
+        expect(store.hasRun('ride'), stopAt == 1);
+        expect(api.fetched, hasLength(stopAt - 1));
+      });
+    }
+
     test('a device already in step makes no row read', () async {
       final held = _run('held', DateTime.utc(2026, 10, 9));
       final store = LocalRunStore()

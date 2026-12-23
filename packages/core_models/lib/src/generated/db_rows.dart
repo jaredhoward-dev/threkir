@@ -7383,6 +7383,47 @@ class RunCommentRow {
   );
 }
 
+/// Row shape for the `run_deletions` table. Mirrors the Supabase schema
+/// exactly — field names are snake_case to match the JSON wire format.
+class RunDeletionRow {
+  static const String table = 'run_deletions';
+  static const String colUserId = 'user_id';
+  static const String colRunId = 'run_id';
+  static const String colDeletedAt = 'deleted_at';
+
+  final String userId;
+  final String runId;
+  final DateTime deletedAt;
+
+  const RunDeletionRow({
+    required this.userId,
+    required this.runId,
+    required this.deletedAt,
+  });
+
+  factory RunDeletionRow.fromJson(Map<String, dynamic> json) => RunDeletionRow(
+    userId: json['user_id'] as String,
+    runId: json['run_id'] as String,
+    deletedAt: parseIsoStrictRequired(json['deleted_at'], 'deleted_at'),
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    colUserId: userId,
+    colRunId: runId,
+    colDeletedAt: deletedAt.toIso8601String(),
+  };
+
+  RunDeletionRow copyWith({
+    String? userId,
+    String? runId,
+    DateTime? deletedAt,
+  }) => RunDeletionRow(
+    userId: userId ?? this.userId,
+    runId: runId ?? this.runId,
+    deletedAt: deletedAt ?? this.deletedAt,
+  );
+}
+
 /// Row shape for the `run_gear` table. Mirrors the Supabase schema
 /// exactly — field names are snake_case to match the JSON wire format.
 class RunGearRow {

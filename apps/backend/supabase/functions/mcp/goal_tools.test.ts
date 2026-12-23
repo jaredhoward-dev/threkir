@@ -180,5 +180,5 @@ Deno.test('set_goals is a write that destroys nothing and is not idempotent; get
   const { handler } = setup();
   const tools: Array<{ name: string; annotations: Record<string, boolean> }> = (await rpc(handler, { method: 'tools/list' })).result.tools;
   const ann = (n: string) => tools.find((t) => t.name === n)!.annotations;
-  assertEquals([ann('get_goals').readOnlyHint, ann('set_goals').readOnlyHint, ann('set_goals').idempotentHint], [true, false, false]);
+  assertEquals([ann('get_goals').readOnlyHint, ann('set_goals').readOnlyHint, ann('set_goals').destructiveHint, ann('set_goals').idempotentHint], [true, false, true, true]);
 });
