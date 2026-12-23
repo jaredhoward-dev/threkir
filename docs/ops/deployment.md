@@ -1144,6 +1144,12 @@ Rollback: the same entry with `"enabled": false`; the tools disappear and nothin
 
 Rollback: the same entry with `"enabled": false`; the four functions refuse at once. The daily purge, its overdue alert, the data export and the consent erasure do not read the switch, so what is already there is still erased on time.
 
+**Runs in Recently deleted (issue #1684 P3.6, decisions § 3224) — off until the apps delete into it.** `move_to_trash('run', …)` (migration `20280501100000`) refuses until `recently_deleted_runs` is on as well as `recently_deleted`. Before it is on:
+
+1. Release `backend@*`, then `worker@*` (it erases the files, and reads trashed runs when health-data consent is withdrawn).
+2. Ship the web and phone deletes that call it, with what they need: the phone restores through `restore_deleted_item` when the runner keeps a run deleted elsewhere, and both importers treat a skipped insert as "in Recently deleted".
+3. Add runs, their photos and what others left on them to the 28-day line in Privacy Policy § 7.
+
 **Expired data export notice (issue #1638, decisions § 3212): off until most phones know the kind.** `expire_stale_export_jobs()` (migration `20280423100200`) sends `data_export_expired` only while the `data_export_expired_notice` row in `private.feature_flags` is on. Phone builds older than `704d9d7e43` show an unknown kind as "Someone interacted with your activity".
 
 1. **Ship first:** the Android and iOS releases that carry `profileNotifDataExportExpired`, and the web release.

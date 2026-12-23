@@ -786,6 +786,9 @@ and install from there.
 - **Recently deleted needs `backend@*` before `worker@*`**
   ([decisions § 3202](../architecture/decisions.md)): the data export reads
   `deleted_items` (migration `20280422110000`).
+  The same holds for runs (decisions § 3224): the worker calls
+  `trashed_runs_for_health_erase` in every `health_hr_erase` job (migration
+  `20280501100000`), so on an older database those jobs fail and retry.
 - **Web's deletes need `backend@*` before `web@*`**
   ([decisions § 3225](../architecture/decisions.md)): deleting a food entry,
   gym workout, gym routine or session plan calls `move_to_trash` or
