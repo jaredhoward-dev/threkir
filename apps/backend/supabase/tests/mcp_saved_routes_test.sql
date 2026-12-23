@@ -133,9 +133,11 @@ select is(array(select t from unnest(array[
 -- ── 3. The level ──
 set local role mcp_connector;
 select is(pg_temp.refusal($$ select pg_temp.rename('01', 'New name') $$),
-  'MCPF1 The runner has not allowed this app to make this kind of change.', 'no app may rename a route today');
+  'MCPF1 The runner has not allowed this app to make this kind of change. Only they can change that, in Threkir under Settings, Integrations, Connected apps.',
+  'an app the runner has not let edit may not rename a route');
 select is(pg_temp.refusal($$ select pg_temp.link('05', '01') $$),
-  'MCPF1 The runner has not allowed this app to make this kind of change.', 'or link a run');
+  'MCPF1 The runner has not allowed this app to make this kind of change. Only they can change that, in Threkir under Settings, Integrations, Connected apps.',
+  'or link a run');
 reset role;
 create or replace function private.mcp_app_level() returns text language sql stable security definer set search_path = '' as $$ select 'read'::text $$;
 set local role mcp_connector;
@@ -144,7 +146,7 @@ select lives_ok($$ select mcp_list_saved_routes() $$, 'though it can list');
 reset role;
 select is((select count(*) from rate_limits where bucket = 'mcp_saved_route_write_day'), 0::bigint, 'and a refusal spends nothing');
 
--- What the runner's choice of 'edit' will answer (issue #1684 P3.2).
+-- What the runner's choice of 'edit' answers (decisions § 3216).
 create or replace function private.mcp_app_level() returns text language sql stable security definer set search_path = '' as $$ select 'edit'::text $$;
 
 -- ── 4. Rename ──

@@ -224,6 +224,21 @@ export type AccessLine = {
 /// private.mcp_newest_consent_page().
 export const CONSENT_PAGE_VERSION = 3;
 
+/// How much one app may change (issue #1684 P3.2, decisions § 3216), narrowest
+/// first. An app nobody chose for is at 'add', what `change` below lists.
+export const CONNECTOR_LEVELS = ['read', 'add', 'edit'] as const;
+export type ConnectorLevel = (typeof CONNECTOR_LEVELS)[number];
+
+/// private.connector_edit_page(): the database refuses 'edit' to an app
+/// approved on an older page, which did not offer it.
+export const EDIT_LEVEL_PAGE = 3;
+
+export const LEVEL_COPY: Record<ConnectorLevel, { label: MessageKey; hint: MessageKey }> = {
+	read: { label: 'connectedApps.levelRead', hint: 'connectedApps.levelReadHint' },
+	add: { label: 'connectedApps.levelAdd', hint: 'connectedApps.levelAddHint' },
+	edit: { label: 'connectedApps.levelEdit', hint: 'connectedApps.levelEditHint' },
+};
+
 export const TRAINING_READ: AccessLine = {
 	heading: 'oauthConsent.readHeading',
 	can: [
@@ -284,7 +299,7 @@ export async function connectorAge(
 }
 
 export type ConsentRequest =
-	| { kind: 'ask'; authorizationId: string; clientName: string; host: string; scope: string; email: string }
+	| { kind: 'ask'; authorizationId: string; clientId: string; clientName: string; host: string; scope: string; email: string }
 	| { kind: 'confirm'; url: string; clientName: string | null; host: string; grants: string | null };
 
 const unsafeRedirect = () => Object.assign(new Error('unsafe redirect'), { consentFailure: 'unsafeRedirect' as const });
@@ -344,6 +359,7 @@ export async function loadConsentRequest(client: OAuthServerClient, authorizatio
 	return {
 		kind: 'ask',
 		authorizationId: data.authorization_id,
+		clientId: data.client.id,
 		clientName: clientDisplayName(data.client.name) ?? host,
 		host,
 		scope: data.scope,
@@ -384,6 +400,78 @@ export async function recordConsentPage(record: RecordConsentPage, authorization
 		}
 	}
 	return false;
+}
+
+export type ConnectorGrantLevel = {
+	clientId: string;
+	level: ConnectorLevel;
+	pageVersion: number;
+	pageIsCurrent: boolean;
+};
+
+const isLevel = (v: unknown): v is ConnectorLevel => (CONNECTOR_LEVELS as readonly unknown[]).includes(v);
+
+type LevelRow = { client_id: string; level: string; page_version: number; page_is_current: boolean };
+
+/// The level of each app the runner has connected, or null while levels are
+/// not switched on for them (or the backend does not have them yet), when the
+/// pages show no choice.
+export async function readConnectorLevels(
+	read: () => PromiseLike<{ data: LevelRow[] | null; error: unknown }>,
+): Promise<ConnectorGrantLevel[] | null> {
+	const { data, error } = await read();
+	if (error) {
+		const code = (error as { code?: unknown }).code;
+		if (code === '0A000' || code === 'PGRST202') return null;
+		throw dbError(error);
+	}
+	return (data ?? []).map((r) => {
+		if (!isLevel(r.level)) throw new Error('unknown connector level');
+		return { clientId: r.client_id, level: r.level, pageVersion: r.page_version, pageIsCurrent: r.page_is_current };
+	});
+}
+
+/// What the consent page selects before the runner touches it. 'edit' is never
+/// chosen for them, and an app they made read-only stays so.
+export function preselectedLevel(levels: readonly ConnectorGrantLevel[], clientId: string): ConnectorLevel {
+	return levels.find((l) => l.clientId === clientId)?.level === 'read' ? 'read' : 'add';
+}
+
+type SetConnectorLevel = (args: { p_client_id: string; p_level: ConnectorLevel }) => PromiseLike<{ data: unknown; error: unknown }>;
+
+/// True only when the database answers that every connection is now at `level`.
+export async function setConnectorLevels(
+	set: SetConnectorLevel,
+	clientIds: readonly string[],
+	level: ConnectorLevel,
+): Promise<boolean> {
+	try {
+		for (const id of clientIds) {
+			const { data, error } = await set({ p_client_id: id, p_level: level });
+			if (error || data !== level) {
+				console.error('connected apps: level not saved', error);
+				return false;
+			}
+		}
+		return true;
+	} catch (e) {
+		console.error('connected apps: level not saved', e);
+		return false;
+	}
+}
+
+/// One app row's level, over every connection behind it. `level` is null when
+/// they differ. A connection the list does not have yet is not guessed at.
+export type AppLevel = { level: ConnectorLevel | null; canEdit: boolean; olderPage: boolean };
+
+export function appLevel(levels: readonly ConnectorGrantLevel[], clientIds: readonly string[]): AppLevel | null {
+	const own = levels.filter((l) => clientIds.includes(l.clientId));
+	if (own.length === 0) return null;
+	return {
+		level: own.every((l) => l.level === own[0].level) ? own[0].level : null,
+		canEdit: own.length === clientIds.length && own.every((l) => l.pageVersion >= EDIT_LEVEL_PAGE),
+		olderPage: own.some((l) => !l.pageIsCurrent),
+	};
 }
 
 export function consentFailureOf(e: unknown): ConsentFailure {

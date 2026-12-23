@@ -3374,3 +3374,11 @@ insert into private.feature_flags (name, enabled) values ('mcp_training_load_rea
 -- suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_saved_routes', true), ('mcp_plan_upkeep', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Levels per connected app (20280426100000) ───────────────
+--
+-- list_connector_levels and set_connector_level are fail-closed behind a flag no
+-- migration writes, so prod stays off until its own sign-off (decisions
+-- § 3216). Local stacks and CI open it so the pages and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('connected_app_levels', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

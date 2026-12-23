@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { TRAINING_READ } from './oauth/consent.ts';
+import { LEVEL_COPY, TRAINING_READ } from './oauth/consent.ts';
 import { guide } from './help/guides/connect-claude.ts';
 import { translatableStrings } from './help/translate.ts';
 import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
@@ -36,7 +36,7 @@ const ABILITIES = {
 	nutrition: null,
 	planUpkeep: 'mcp_plan_upkeep',
 	gear: null,
-	levels: null,
+	levels: 'connected_app_levels',
 	editOwn: null,
 	trash: null,
 } as const satisfies Record<string, string | null>;
@@ -182,6 +182,13 @@ test('every consent line that is not on yet says so, in every language', async (
 			assert.ok(shown.includes(key), `${key} is not on the consent screen`);
 			if (isOff(ability)) assert.match(catalogue[key] ?? '', APP_CONDITION[locale], `${locale} ${key}`);
 		}
+	}
+});
+
+test('the choice of editing and deleting says it does nothing yet, in every language', async () => {
+	for (const locale of SUPPORTED_LOCALES) {
+		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
+		if (isOff('editOwn')) assert.match(catalogue[LEVEL_COPY.edit.hint] ?? '', APP_CONDITION[locale], locale);
 	}
 });
 

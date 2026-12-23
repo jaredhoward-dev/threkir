@@ -21,6 +21,7 @@
     "mcp_training_load_read": { "enabled": false },
     "mcp_saved_routes": { "enabled": false },
     "mcp_plan_upkeep": { "enabled": false },
+    "connected_app_levels": { "enabled": false },
     "recently_deleted": { "enabled": false }
   },
   "function_env": {
