@@ -3947,6 +3947,8 @@ export type Database = {
           id: number
           last_seen_at: string
           match: string
+          matched_text: string | null
+          matched_trail: string | null
           park_course_id: string
           review_status: string
           reviewed_at: string | null
@@ -3963,6 +3965,8 @@ export type Database = {
           id?: never
           last_seen_at?: string
           match: string
+          matched_text?: string | null
+          matched_trail?: string | null
           park_course_id: string
           review_status?: string
           reviewed_at?: string | null
@@ -3979,6 +3983,8 @@ export type Database = {
           id?: never
           last_seen_at?: string
           match?: string
+          matched_text?: string | null
+          matched_trail?: string | null
           park_course_id?: string
           review_status?: string
           reviewed_at?: string | null
@@ -4066,6 +4072,7 @@ export type Database = {
           status: string
           status_checked_at: string | null
           status_note: string | null
+          trail_names: string[]
           walk_in: Json | null
         }
         Insert: {
@@ -4093,6 +4100,7 @@ export type Database = {
           status?: string
           status_checked_at?: string | null
           status_note?: string | null
+          trail_names?: string[]
           walk_in?: Json | null
         }
         Update: {
@@ -4120,6 +4128,7 @@ export type Database = {
           status?: string
           status_checked_at?: string | null
           status_note?: string | null
+          trail_names?: string[]
           walk_in?: Json | null
         }
         Relationships: [
@@ -8300,6 +8309,8 @@ export type Database = {
           id: number
           last_seen_at: string
           match: string
+          matched_text: string
+          matched_trail: string
           park_course_id: string
           park_name: string
           park_slug: string
