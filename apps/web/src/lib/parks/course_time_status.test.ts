@@ -8,8 +8,11 @@ import {
 	type CourseTimeInput,
 } from './course_time_status.ts';
 
+const ok = { state: 'ok' };
+const unclaimed = { state: 'unclaimed' };
+
 function input(over: Partial<CourseTimeInput> = {}): CourseTimeInput {
-	return { timing: 'finished', read: true, scored: false, times: 0, attempts: 0, ...over };
+	return { timing: 'finished', read: true, scored: false, times: [], attempts: 0, ...over };
 }
 
 test('readCourseTiming reads the three known values', () => {
@@ -54,9 +57,18 @@ test('timing that never started says so, scored or not', () => {
 });
 
 test('a time on the run wins over every line', () => {
-	assert.equal(courseTimeStatus(input({ times: 1 })), 'none');
-	assert.equal(courseTimeStatus(input({ timing: 'started', times: 2 })), 'none');
-	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: 1 })), 'none');
+	assert.equal(courseTimeStatus(input({ times: [ok] })), 'none');
+	assert.equal(courseTimeStatus(input({ timing: 'started', times: [ok, { state: 'under_review' }] })), 'none');
+	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [{ state: 'excluded' }] })), 'none');
+});
+
+test('a time on a course the run did not choose leaves the line for the chosen one', () => {
+	assert.equal(courseTimeStatus(input({ times: [unclaimed] })), 'pending');
+	assert.equal(courseTimeStatus(input({ timing: 'started', times: [unclaimed, unclaimed] })), 'pending');
+	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [unclaimed] })), 'notStarted');
+	assert.equal(courseTimeStatus(input({ times: [unclaimed], scored: true })), 'none');
+	assert.equal(courseTimeStatus(input({ times: [unclaimed], attempts: 1 })), 'none');
+	assert.equal(courseTimeStatus(input({ times: [unclaimed, ok] })), 'none');
 });
 
 test('an attempt card wins over every line', () => {

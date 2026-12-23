@@ -1012,7 +1012,32 @@ export const PAIRS = [
 		// The admin exclude / restore panel on /admin/reports (decisions § 2630),
 		// and the runner's own Add to board on run detail (§ 3095).
 		tableColumn: 'global_segment_efforts.state',
-		clients: [{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' }],
+		clients: [
+			{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' },
+			{
+				// `catalogueEffortHeld`'s pill label. `ok` is not held: it shows its rank.
+				file: 'apps/mobile_android/lib/widgets/run_segment_efforts.dart',
+				decl: 'label',
+				shape: 'switch',
+				allowMissing: ['ok'],
+			},
+			{
+				// `parkCourseStandingNotes`' sentence. `ok` is handled above the
+				// switch, and an unclaimed time has the Add to board line instead.
+				file: 'apps/mobile_android/lib/widgets/run_park_course_attempts.dart',
+				decl: 'text',
+				shape: 'switch',
+				allowMissing: ['ok', 'unclaimed'],
+			},
+			{
+				// The banner over the state a claim answered: `ok` is the `_`
+				// branch, and a claim never leaves a time unclaimed.
+				file: 'apps/mobile_android/lib/widgets/run_park_course_chips.dart',
+				decl: 'courseClaimBanner',
+				shape: 'switch',
+				allowMissing: ['ok', 'unclaimed'],
+			},
+		],
 	},
 	{
 		tableColumn: 'global_segment_efforts.matched_by',

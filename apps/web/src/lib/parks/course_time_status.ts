@@ -1,5 +1,6 @@
 import type { MessageKey } from '../i18n/messages.ts';
 import { METADATA_KEYS } from '../core/schema.ts';
+import type { RunParkCourseTime } from './park_courses.ts';
 
 // The one line run detail shows the owner about a park course time that is
 // not there yet (issue #1584, decisions § 2922). Pure, and a parity pair with
@@ -24,15 +25,18 @@ export interface CourseTimeInput {
 	read: boolean;
 	/** The matcher has scored this run. */
 	scored: boolean;
-	/** How many park course times the run holds. */
-	times: number;
+	/**
+	 * The run's park course times. An `unclaimed` one is on a course the run
+	 * did not choose, so it never answers for the one it did (§ 3172).
+	 */
+	times: readonly Pick<RunParkCourseTime, 'state'>[];
 	/** How many park courses the run started and got no time on. */
 	attempts: number;
 }
 
 export function courseTimeStatus(input: CourseTimeInput): CourseTimeStatus {
 	if (input.timing == null || !input.read) return 'none';
-	if (input.times > 0 || input.attempts > 0) return 'none';
+	if (input.times.some((t) => t.state !== 'unclaimed') || input.attempts > 0) return 'none';
 	if (input.timing === 'not_started') return 'notStarted';
 	return input.scored ? 'none' : 'pending';
 }
