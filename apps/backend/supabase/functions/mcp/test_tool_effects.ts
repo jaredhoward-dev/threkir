@@ -31,6 +31,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   list_gym_workouts: read,
   list_personal_records: read,
   list_recent_runs: read,
+  list_saved_routes: read,
   list_session_plans: read,
   list_upcoming_races: read,
   list_workout_sessions: read,
@@ -55,6 +56,8 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   draft_plan_change: { does: 'change', repeatable: false },
   // Drops the whole-plan draft already waiting in the app.
   draft_training_plan: { does: 'change', repeatable: true },
+  link_run_to_route: { does: 'change', repeatable: true },
+  rename_route: { does: 'change', repeatable: true },
   save_plan_change: { does: 'change', repeatable: true },
   set_goals: { does: 'change', repeatable: true },
   undo_plan_change: { does: 'change', repeatable: true },
