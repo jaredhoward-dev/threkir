@@ -219,6 +219,12 @@ product logged since does not block the old rows.
   confirmation says so before it starts.
 - An id the destination already holds is never changed. A run whose
   `external_id` the account already has under another id is skipped and counted.
+  On the web so is a run the account has from another source, by start and
+  distance ([integrations.md](../features/integrations.md#cross-provider-near-duplicate-guard)).
+- A run the web restore brings back is stamped `metadata.restored_at`, so the
+  database treats it as an import: followers and safety contacts are not told
+  about it again and it takes no default shoe (decisions § 3209). The phone's
+  restore does neither of these yet.
 
 Routes are written before runs, because the database refuses a run whose route
 is not there. A route, race listing or event that is gone costs the run that

@@ -124,6 +124,7 @@ export const METADATA_KEYS = {
 	imported_from: 'imported_from',
 	imported_at: 'imported_at',
 	import_pending_photos: 'import_pending_photos',
+	restored_at: 'restored_at',
 	source_file: 'source_file',
 	strava_id: 'strava_id',
 	strava_track: 'strava_track',
