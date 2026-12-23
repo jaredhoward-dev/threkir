@@ -99,6 +99,7 @@ const GATED_TOOLS = [
   'create_gym_routine',
   'draft_training_plan',
   'list_gear',
+  'retire_gear',
 ];
 
 function jwt(payload: Record<string, unknown>): string {

@@ -37,10 +37,10 @@ insert into food_log (user_id, item_name, meal_slot, calories, started_at, is_pu
   ('3a580000-0000-4000-8000-0000000000b2', 'Oats', 'breakfast', 350, now(), false);
 
 delete from private.feature_flags
- where name in ('mcp_food_log', 'mcp_food_write', 'mcp_gear', 'mcp_goal_write', 'mcp_gym_write', 'mcp_plan_write', 'mcp_training_write');
+ where name in ('mcp_food_log', 'mcp_food_write', 'mcp_gear', 'mcp_gear_edit', 'mcp_goal_write', 'mcp_gym_write', 'mcp_plan_write', 'mcp_training_write');
 insert into private.feature_flags (name, enabled)
   select 'mcp_' || k, false
-    from unnest(array['food_log', 'food_write', 'gear', 'goal_write', 'gym_write', 'plan_write', 'training_write']) k;
+    from unnest(array['food_log', 'food_write', 'gear', 'gear_edit', 'goal_write', 'gym_write', 'plan_write', 'training_write']) k;
 
 create function pg_temp.act_as(p_who text) returns void language sql as $$
   select set_config('request.jwt.claims', case p_who
@@ -53,7 +53,7 @@ $$;
 -- the account in the claims, in the order mcp_tool_flags() keys them.
 create function pg_temp.gates() returns boolean[] language sql as $$
   select array[
-    private.mcp_food_log_enabled(), private.mcp_food_write_enabled(), private.mcp_gear_enabled(),
+    private.mcp_food_log_enabled(), private.mcp_food_write_enabled(), private.mcp_gear_enabled(), private.mcp_gear_edit_enabled(),
     private.mcp_goal_write_enabled(),
     private.mcp_gym_write_enabled(), private.mcp_plan_write_enabled(), private.mcp_training_write_enabled()];
 $$;
@@ -64,26 +64,26 @@ grant usage on schema extensions to mcp_connector;
 
 -- ── 1. Off ──
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array[false, false, false, false, false, false, false], 'off: every gate is shut for a tester');
+select is(pg_temp.gates(), array[false, false, false, false, false, false, false, false], 'off: every gate is shut for a tester');
 set local role mcp_connector;
 select is(mcp_tool_flags(),
-  '{"food_log": false, "food_write": false, "gear": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb,
+  '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb,
   'off: a tester sees no gated tool');
 select throws_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0001", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
   'MCPF1', 'Creating gym routines from a connected app is not switched on.', 'off: a tester''s write is refused');
 reset role;
 select pg_temp.act_as('other');
-select is(pg_temp.gates(), array[false, false, false, false, false, false, false], 'off: every gate is shut for a non-tester');
+select is(pg_temp.gates(), array[false, false, false, false, false, false, false, false], 'off: every gate is shut for a non-tester');
 
 -- ── 2. On for testers ──
 update private.feature_flags set testers = true where name like 'mcp\_%';
 
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array[true, true, true, true, true, true, true], 'testers: every gate is open for a tester');
+select is(pg_temp.gates(), array[true, true, true, true, true, true, true, true], 'testers: every gate is open for a tester');
 set local role mcp_connector;
 select is(mcp_tool_flags(),
-  '{"food_log": true, "food_write": true, "gear": true, "goal_write": true, "gym_write": true, "plan_write": true, "training_write": true}'::jsonb,
+  '{"food_log": true, "food_write": true, "gear": true, "gear_edit": true, "goal_write": true, "gym_write": true, "plan_write": true, "training_write": true}'::jsonb,
   'testers: a tester sees every gated tool');
 select lives_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0002", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
@@ -94,10 +94,10 @@ reset role;
 select is((select count(*)::int from gym_routines where author_id = '3a580000-0000-4000-8000-0000000000a1'), 1,
   'testers: the tester''s routine is stored');
 select pg_temp.act_as('other');
-select is(pg_temp.gates(), array[false, false, false, false, false, false, false], 'testers: every gate is shut for a non-tester');
+select is(pg_temp.gates(), array[false, false, false, false, false, false, false, false], 'testers: every gate is shut for a non-tester');
 set local role mcp_connector;
 select is(mcp_tool_flags(),
-  '{"food_log": false, "food_write": false, "gear": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb,
+  '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb,
   'testers: a non-tester sees no gated tool');
 select throws_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0003", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
@@ -109,7 +109,7 @@ select is((select count(*)::int from food_log), 0, 'testers: a non-tester reads 
 reset role;
 update private.feature_flags set testers = (name = 'mcp_gym_write') where name like 'mcp\_%';
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array[false, false, false, false, true, false, false], 'each switch has its own state');
+select is(pg_temp.gates(), array[false, false, false, false, false, true, false, false], 'each switch has its own state');
 
 -- ── 6. Nobody can read who the testers are ──
 set local role mcp_connector;
@@ -137,7 +137,7 @@ select is(
 -- ── 3. Taken off the list ──
 delete from app_admins where user_id = '3a580000-0000-4000-8000-0000000000a1';
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array[false, false, false, false, false, false, false], 'removed: every gate shuts at once');
+select is(pg_temp.gates(), array[false, false, false, false, false, false, false, false], 'removed: every gate shuts at once');
 set local role mcp_connector;
 select is(mcp_tool_flags() -> 'gym_write', 'false'::jsonb, 'removed: the tool is no longer listed on the same token');
 select throws_ok(
@@ -148,7 +148,7 @@ select throws_ok(
 reset role;
 update private.feature_flags set testers = false, enabled = true where name = 'mcp_gym_write';
 select pg_temp.act_as('other');
-select is(pg_temp.gates(), array[false, false, false, false, true, false, false], 'everyone: the gate is open for a non-tester');
+select is(pg_temp.gates(), array[false, false, false, false, false, true, false, false], 'everyone: the gate is open for a non-tester');
 set local role mcp_connector;
 select is(mcp_tool_flags() -> 'gym_write', 'true'::jsonb, 'everyone: a non-tester sees the tool');
 select lives_ok(

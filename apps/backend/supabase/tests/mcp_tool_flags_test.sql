@@ -11,7 +11,7 @@
 begin;
 select plan(9);
 
-delete from private.feature_flags where name in ('mcp_food_log', 'mcp_food_write', 'mcp_plan_write', 'mcp_training_write', 'mcp_gym_write', 'mcp_goal_write', 'mcp_gear');
+delete from private.feature_flags where name in ('mcp_food_log', 'mcp_food_write', 'mcp_plan_write', 'mcp_training_write', 'mcp_gym_write', 'mcp_goal_write', 'mcp_gear', 'mcp_gear_edit');
 
 -- pgTAP lives in `extensions`, which the role is (rightly) not granted;
 -- this grant lasts only for the test's own transaction.
@@ -20,19 +20,19 @@ grant usage on schema extensions to mcp_connector;
 -- ── 1. Missing rows ──
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","client_id":"c1"}';
-select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "gear": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb,
+select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb,
   'with no flag rows every key is present and false');
 
 -- ── 2. Each key its own row ──
 reset role;
 insert into private.feature_flags (name, enabled) values ('mcp_food_log', true), ('mcp_plan_write', false);
 set local role mcp_connector;
-select is(mcp_tool_flags(), '{"food_log": true, "food_write": false, "gear": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb, 'food_log on alone');
+select is(mcp_tool_flags(), '{"food_log": true, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_write": false, "plan_write": false, "training_write": false}'::jsonb, 'food_log on alone');
 
 reset role;
 update private.feature_flags set enabled = (name = 'mcp_plan_write') where name in ('mcp_food_log', 'mcp_plan_write');
 set local role mcp_connector;
-select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "gear": false, "goal_write": false, "gym_write": false, "plan_write": true, "training_write": false}'::jsonb, 'plan_write on alone');
+select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_write": false, "plan_write": true, "training_write": false}'::jsonb, 'plan_write on alone');
 
 -- ── 3. Shape ──
 reset role;
@@ -40,7 +40,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_unrelated_gate', 
 set local role mcp_connector;
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(mcp_tool_flags()) k),
-  array['food_log', 'food_write', 'gear', 'goal_write', 'gym_write', 'plan_write', 'training_write'],
+  array['food_log', 'food_write', 'gear', 'gear_edit', 'goal_write', 'gym_write', 'plan_write', 'training_write'],
   'only the connector flags it names, not every mcp_ row');
 select is(
   (select count(*)::int from jsonb_each(mcp_tool_flags()) e where jsonb_typeof(e.value) <> 'boolean'),

@@ -234,8 +234,9 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `gym_write` flag off, and the gym routine write tools are
   /// not registered at all; the functions read the same flag.
   gymWrites?: GymWriteDeps;
-  /// Absent, or the `gear` flag off for the request, and the four shoe and
-  /// bike tools are not registered at all (decisions § 3193).
+  /// Absent, or the `gear` flag off for the request, and no shoe or bike tool
+  /// is registered; retire_gear and tag_run_gear need `gear_edit` too
+  /// (decisions § 3193).
   gear?: GearDeps;
   /// Same flag: drafting a whole plan, which only the app starts (§ 3115).
   planDrafts?: PlanDraftDeps;
@@ -539,7 +540,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     registerGymWriteTools(server, deps.gymWrites, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   }
   if (flags.gear && deps.gear) {
-    registerGearTools(server, deps.gear, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerGearTools(server, deps.gear, flags.gear_edit, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.training_write && deps.planDrafts) {
     registerPlanTools(server, deps.planDrafts, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);

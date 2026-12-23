@@ -1,24 +1,27 @@
 -- Pins migration 20280412100000 (decisions § 3193): a connected app lists the
 -- runner's shoes and bikes, adds one, retires one and tags a run with one.
 --
---   1. mcp_list_gear returns the runner's own items with the distance and run
---      count gear_with_distance shows, notes never, another runner's never.
+--   1. mcp_list_gear returns the runner's own items, notes never, another
+--      runner's never. A run from another service is left out of the distance
+--      and the count, and the item says only that some runs are not included.
 --   2. mcp_add_gear inserts one item for the caller, never as the default; a
 --      repeated request_id answers the first reply and adds nothing.
 --   3. mcp_tag_run_gear moves the item's distance exactly as the app's view
---      does, a repeat changes nothing, and the undo puts it back.
+--      does when no run from another service is tagged, a repeat changes
+--      nothing, and the undo puts it back.
 --   4. Ownership is the database's: another runner's run or item, and a run
 --      from another service, are refused.
 --   5. mcp_retire_gear sets and clears retired_at, keeps the distance, and a
---      retired item is not put on a run.
+--      retired item is not put on a run; taking one off answers no undo.
 --   6. Each rule is refused under MCPV1: no runner yes, an unknown field, a
---      bad kind, name, date or target.
+--      bad kind, name, date or target; 10 items a run; 100 items held.
 --   7. Changes stop at 30 a UTC day.
---   8. The switch off, or the session gone, refuses all four; neither
+--   8. mcp_gear off refuses all four; mcp_gear_edit off refuses retire and
+--      tag and leaves list and add; a revoked session refuses; neither
 --      `authenticated` nor `anon` can call any of them, and the connector
 --      role still cannot touch the tables.
 begin;
-select plan(41);
+select plan(61);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -27,7 +30,7 @@ values
 
 select tests.confirm_consent();
 
-insert into private.feature_flags (name, enabled) values ('mcp_gear', true)
+insert into private.feature_flags (name, enabled) values ('mcp_gear', true), ('mcp_gear_edit', true)
   on conflict (name) do update set enabled = true;
 
 insert into auth.sessions (id, user_id, created_at, updated_at)
@@ -56,11 +59,12 @@ set local "request.jwt.claims" = '{"sub":"41200000-0000-4000-8000-0000000000a1",
 -- ── 1. Read ──
 insert into mcpgear values ('list', mcp_list_gear());
 select is((select jsonb_array_length(v) from mcpgear where k = 'list'), 1, 'only the caller''s items are listed');
-select is((select v -> 0 -> 'total_distance_m' from mcpgear where k = 'list'), '10000'::jsonb,
-  'the distance counts every tagged run, one from another service included');
+select is((select (v -> 0 -> 'total_distance_m', v -> 0 -> 'run_count', v -> 0 -> 'some_runs_not_included')::text from mcpgear where k = 'list'),
+  '(0,0,true)', 'a tagged run from another service is not counted, and the item says some runs are left out');
+select unlike((select v::text from mcpgear where k = 'list'), '%10000%', 'its distance is nowhere in the reply');
 select is((select array_agg(key order by key) from mcpgear, jsonb_object_keys(v -> 0) key where k = 'list'),
   array['brand', 'gear_id', 'is_default', 'kind', 'model', 'name', 'purchased_at', 'retired', 'retired_at',
-        'run_count', 'target_distance_m', 'total_distance_m'],
+        'run_count', 'some_runs_not_included', 'target_distance_m', 'total_distance_m'],
   'an item carries these fields and no notes');
 
 -- ── 2. Add ──
@@ -92,7 +96,8 @@ select is((select (v -> 'changed', v -> 'gear' -> 'total_distance_m', v -> 'gear
   '(true,12500,2)', 'two tagged runs: the distance is their sum');
 reset role;
 select is((select (total_distance_m, run_count)::text from gear_with_distance where name = 'Road pair'), '(12500,2)',
-  'the app''s own view shows the same figure');
+  'with no run from another service tagged, the app''s own view shows the same figure');
+select is((select v -> 'gear' -> 'some_runs_not_included' from mcpgear where k = 'tag2'), 'false'::jsonb, 'and nothing is said to be left out');
 set local role mcp_connector;
 select is((select mcp_tag_run_gear(jsonb_build_object(
   'runner_agreed', true, 'run_id', '41200000-0000-4000-8000-000000000002', 'gear_id', v)) -> 'changed' from mcpgear where k = 'id'),
@@ -102,6 +107,13 @@ select is((select (mcp_tag_run_gear((select v -> 'undo' from mcpgear where k = '
 select is(jsonb_array_length(mcp_tag_run_gear(
   '{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000001","gear_id":"41200000-0000-4000-8000-0000000000e1"}')
     -> 'run_gear_ids'), 2, 'a second item on the run leaves the first in place');
+select is((select (g ->> 'total_distance_m', g ->> 'run_count', g ->> 'some_runs_not_included')::text
+             from mcpgear, jsonb_array_elements(mcp_list_gear()) g where k = 'id' and g ->> 'name' = 'Old pair'),
+  '(5000,1,true)', 'an item with both kinds of run counts only the ones a connected app can read');
+reset role;
+select is((select (total_distance_m, run_count)::text from gear_with_distance where name = 'Old pair'), '(15000,2)',
+  'while the app counts both');
+set local role mcp_connector;
 
 -- ── 4. Ownership ──
 select throws_ok($$ select mcp_tag_run_gear('{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000004","gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
@@ -133,6 +145,19 @@ select throws_ok(
 select is((select mcp_retire_gear((select v -> 'undo' from mcpgear where k = 'retire') || '{"runner_agreed":true}') -> 'gear' -> 'retired_at'),
   'null'::jsonb, 'the undo brings it back');
 
+select lives_ok($$ select mcp_retire_gear('{"runner_agreed":true,"gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
+  'an item still on a run can be retired');
+insert into mcpgear values ('untag', mcp_tag_run_gear(
+  '{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000001","gear_id":"41200000-0000-4000-8000-0000000000e1","tagged":false}'));
+select is((select (v -> 'changed', v -> 'undo', v ->> 'undo_note' like '%bring it back with retire_gear%')::text from mcpgear where k = 'untag'),
+  '(true,null,t)', 'taking a retired item off a run answers no undo, and says how to put it back');
+select throws_ok($$ select mcp_tag_run_gear('{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000001","gear_id":"41200000-0000-4000-8000-0000000000e1","tagged":true}') $$,
+  'MCPV1', null, 'because putting it straight back is refused');
+select is((select mcp_tag_run_gear((select v -> 'undo' from mcpgear where k = 'tag1') || '{"runner_agreed":true}') -> 'undo_note'),
+  'null'::jsonb, 'an item in use that is taken off answers an undo and no note');
+select lives_ok($$ select mcp_retire_gear('{"runner_agreed":true,"gear_id":"41200000-0000-4000-8000-0000000000e1","retired":false}') $$,
+  'and the retired item comes back');
+
 -- ── 6. Refusals ──
 select throws_ok($$ select mcp_add_gear('{"request_id":"req-gear-0002","kind":"shoe","name":"X"}') $$,
   'MCPV1', null, 'no runner yes');
@@ -150,6 +175,40 @@ select throws_ok($$ select mcp_add_gear('{"request_id":"req-gear-0008","runner_a
   'MCPV1', null, 'a target under a kilometre');
 select throws_ok($$ select mcp_retire_gear('{"runner_agreed":true,"gear_id":"41200000-0000-4000-8000-0000000000e1","delete":true}') $$,
   'MCPV1', 'This change has no field "delete".', 'retire takes nothing but the item and the state');
+select throws_ok(
+  format($$ select mcp_add_gear('{"request_id":"req-gear-0010","runner_agreed":true,"kind":"shoe","name":"X","purchased_at":"%s"}') $$,
+         ((now() at time zone 'utc')::date + 3)::text),
+  'MCPV1', 'purchased_at is a past date.', 'a date still to come');
+select throws_ok($$ select mcp_add_gear('{"request_id":"req-gear-0011","runner_agreed":true,"kind":"shoe","name":"X","purchased_at":"1969-12-31"}') $$,
+  'MCPV1', 'purchased_at is a past date.', 'a date before 1970');
+
+reset role;
+insert into gear (id, owner_id, kind, name)
+  select ('41200000-0000-4000-8000-0000000100' || lpad(n::text, 2, '0'))::uuid, '41200000-0000-4000-8000-0000000000a1', 'shoe', 'Pair ' || n
+    from generate_series(1, 10) n;
+insert into run_gear (run_id, gear_id)
+  select '41200000-0000-4000-8000-000000000002', ('41200000-0000-4000-8000-0000000100' || lpad(n::text, 2, '0'))::uuid
+    from generate_series(1, 10) n;
+set local role mcp_connector;
+select throws_ok(
+  format($$ select mcp_tag_run_gear('{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000002","gear_id":%s}') $$,
+         (select v::text from mcpgear where k = 'id')),
+  'MCPV1', 'A run carries at most 10 shoes and bikes.', 'an eleventh item on one run');
+select lives_ok($$ select mcp_tag_run_gear('{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000002","gear_id":"41200000-0000-4000-8000-000000010001","tagged":false}') $$,
+  'a full run can still have one taken off');
+
+reset role;
+insert into gear (owner_id, kind, name)
+  select '41200000-0000-4000-8000-0000000000a1', 'bike', 'Bike ' || n
+    from generate_series(1, 100 - (select count(*)::int from gear where owner_id = '41200000-0000-4000-8000-0000000000a1')) n;
+set local role mcp_connector;
+select throws_ok($$ select mcp_add_gear('{"request_id":"req-gear-0012","runner_agreed":true,"kind":"shoe","name":"One too many"}') $$,
+  'MCPV1', 'A runner can hold at most 100 shoes and bikes; they can delete one in Threkir first.', 'a 101st item');
+reset role;
+delete from gear where owner_id = '41200000-0000-4000-8000-0000000000a1' and name = 'Bike 1';
+set local role mcp_connector;
+select is(mcp_add_gear('{"request_id":"req-gear-0013","runner_agreed":true,"kind":"shoe","name":"The hundredth"}') -> 'gear' ->> 'name',
+  'The hundredth', 'with 99 held, one more is added');
 
 -- ── 7. The daily cap ──
 reset role;
@@ -176,7 +235,24 @@ select throws_ok($$ select mcp_tag_run_gear('{"runner_agreed":true,"run_id":"412
 select throws_ok($$ select id from gear $$, '42501', null, 'the connector role holds no grant on the table itself');
 
 reset role;
-update private.feature_flags set enabled = true where name = 'mcp_gear';
+update private.feature_flags set enabled = (name = 'mcp_gear') where name in ('mcp_gear', 'mcp_gear_edit');
+set local role mcp_connector;
+select throws_ok($$ select mcp_retire_gear('{"runner_agreed":true,"gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
+  'MCPF1', 'Retiring a shoe or a bike, and setting which one a run used, are not switched on for connected apps.',
+  'with only the edit switch off, retire is refused');
+select throws_ok($$ select mcp_tag_run_gear('{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000001","gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
+  'MCPF1', null, 'and tag');
+select lives_ok($$ select mcp_list_gear() $$, 'while the list still answers');
+reset role;
+select is((select (retired_at is null, (select count(*) from run_gear where gear_id = g.id and run_id = '41200000-0000-4000-8000-000000000001'))::text
+             from gear g where id = '41200000-0000-4000-8000-0000000000e1'), '(t,0)', 'and neither refusal changed the item');
+update private.feature_flags set enabled = (name = 'mcp_gear_edit') where name in ('mcp_gear', 'mcp_gear_edit');
+set local role mcp_connector;
+select throws_ok($$ select mcp_retire_gear('{"runner_agreed":true,"gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
+  'MCPF1', 'Shoes and bikes are not switched on for connected apps.', 'the edit switch alone opens nothing');
+
+reset role;
+update private.feature_flags set enabled = true where name in ('mcp_gear', 'mcp_gear_edit');
 delete from auth.sessions where id = '41200000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok($$ select mcp_list_gear() $$, 'MCPF1', null, 'a revoked session reads nothing');

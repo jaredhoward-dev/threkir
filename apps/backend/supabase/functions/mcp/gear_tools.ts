@@ -1,10 +1,12 @@
 /// The runner's shoes and bikes (issue #1684 P5.4, decisions § 3193): list
 /// them with their mileage, add one, retire one or bring it back, and put one
-/// on or take it off one of the runner's own runs. All four tools sit behind
-/// the `mcp_gear` flag. The database does the work (migration
-/// 20280412100000): the connector role holds no grant on `gear` or
+/// on or take it off one of the runner's own runs. The list and the add sit
+/// behind the `mcp_gear` flag; retire and tag, which change what the runner
+/// entered, need `mcp_gear_edit` as well. The database does the work
+/// (migration 20280412100000): the connector role holds no grant on `gear` or
 /// `run_gear`, each function touches only the caller's rows, and the mileage
-/// is the app's own rollup, the sum of the tagged runs' distances.
+/// is the app's rollup, the sum of the tagged runs' distances, less the
+/// activities from other services, which a connected app never receives.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
@@ -30,8 +32,11 @@ export type GearRow = {
   retired_at: string | null;
   is_default: boolean;
   target_distance_m: number | null;
+  /// Both leave out activities from other services (decisions § 3035).
   total_distance_m: number;
   run_count: number;
+  /// True when the item carries such activities; never how many or how far.
+  some_runs_not_included: boolean;
 };
 
 export type GearAdd = {
@@ -60,8 +65,10 @@ export type GearTagReply = {
   tagged: boolean;
   gear: GearRow;
   run_gear_ids: string[];
-  /// What to send to tag_run_gear to put the old state back. Null when nothing changed.
+  /// What to send to tag_run_gear to put the old state back. Null when nothing
+  /// changed, and when a retired item was taken off: undo_note then says how.
   undo: { run_id: string; gear_id: string; tagged: boolean } | null;
+  undo_note: string | null;
 };
 
 export interface GearDeps {
@@ -75,13 +82,25 @@ export interface GearDeps {
 
 const km = (m: number) => Math.round(m / 10) / 100;
 
+export const GEAR_NOT_INCLUDED_NOTE =
+  'Some activities tagged with this item came from another service and are not included in its distance or run count, so the figure in Threkir is higher.';
+
 export function gearView(row: GearRow) {
   return {
     ...row,
+    ...(row.some_runs_not_included ? { not_included_note: GEAR_NOT_INCLUDED_NOTE } : {}),
     total_distance_km: km(row.total_distance_m),
     target_distance_km: row.target_distance_m === null ? null : km(row.target_distance_m),
     /// The app's nudge: the distance has reached the target the runner set.
-    past_target: row.target_distance_m !== null && row.total_distance_m >= row.target_distance_m,
+    /// Unknown, so null, when the distance leaves some activities out and is
+    /// still under the target.
+    past_target: row.target_distance_m === null
+      ? false
+      : row.total_distance_m >= row.target_distance_m
+      ? true
+      : row.some_runs_not_included
+      ? null
+      : false,
   };
 }
 
@@ -113,6 +132,7 @@ const HINTS = { openWorldHint: false } as const;
 export function registerGearTools(
   server: McpServer,
   deps: GearDeps,
+  edits: boolean,
   tokenOf: (authInfo: unknown) => string,
 ): void {
   const refused = (err: unknown) => {
@@ -126,7 +146,7 @@ export function registerGearTools(
     {
       title: 'Shoes and bikes',
       description:
-        'The runner\'s shoes and bikes, those in use first: gear_id, kind (shoe or bike), name, brand, model, the date they got it (purchased_at), whether it is retired and since when, whether it is the default that new runs are tagged with, the distance it has covered (total_distance_m, the sum of every run tagged with it, activities from other services included) over run_count runs, and target_distance_m, the distance the runner set to replace it at (null when none); past_target is true once the distance reaches it. A name that mentions heart rate is null.',
+        'The runner\'s shoes and bikes, those in use first: gear_id, kind (shoe or bike), name, brand, model, the date they got it (purchased_at), whether it is retired and since when, whether it is the default that new runs are tagged with, the distance it has covered (total_distance_m, the sum of the runs tagged with it) over run_count runs, and target_distance_m, the distance the runner set to replace it at (null when none); past_target is true once the distance reaches it. Activities that came from another service are never counted here: when an item carries any, some_runs_not_included is true, its distance and run count are lower than the ones Threkir shows the runner, and past_target is null while the counted distance is under the target; say so and do not guess the difference. A name that mentions heart rate is null.',
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: { ...HINTS, readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     },
@@ -142,7 +162,7 @@ export function registerGearTools(
     {
       title: 'Add a shoe or a bike',
       description:
-        'Adds one shoe or bike the runner told you about. Show the runner what will be added and ask; send runner_agreed true only after they say yes. Call list_gear first so the same item is not added twice. It starts with no runs: tag runs with tag_run_gear. It is not made the default for new runs; the runner sets that in Threkir. Send the same request_id again to retry: nothing is added twice. To undo, retire it with retire_gear; deleting an item is done in Threkir. At most 30 shoe and bike changes a day.',
+        'Adds one shoe or bike the runner told you about. Show the runner what will be added and ask; send runner_agreed true only after they say yes. Call list_gear first so the same item is not added twice. It starts with no runs, and it is not made the default for new runs; the runner sets that in Threkir. Send the same request_id again to retry: nothing is added twice. Retiring or deleting an item is done in Threkir unless retire_gear is offered here. At most 30 shoe and bike changes a day.',
       inputSchema: strictInput<GearAdd>({
         type: 'object',
         properties: {
@@ -178,6 +198,8 @@ export function registerGearTools(
       }
     },
   );
+
+  if (!edits) return;
 
   server.registerTool(
     'retire_gear',
@@ -216,7 +238,7 @@ export function registerGearTools(
     {
       title: 'Tag a run with a shoe or a bike',
       description:
-        'Puts one of the runner\'s shoes or bikes on one of their own runs, or takes it off with tagged false. Use the run id from list_recent_runs or get_run and the gear_id from list_gear, show the runner the run and the item, and ask; send runner_agreed true only after they say yes. The item\'s distance follows at once: the reply\'s "gear" carries the new total. One run and one item a call; other items on the run stay. A retired item cannot be put on a run, and an activity that came from another service cannot be tagged here. The reply\'s "undo" is what to send, with runner_agreed, to put the old state back. At most 30 shoe and bike changes a day.',
+        'Puts one of the runner\'s shoes or bikes on one of their own runs, or takes it off with tagged false. Use the run id from list_recent_runs or get_run and the gear_id from list_gear, show the runner the run and the item, and ask; send runner_agreed true only after they say yes. The item\'s distance follows at once: the reply\'s "gear" carries the new total. One run and one item a call; other items on the run stay. A retired item cannot be put on a run, and an activity that came from another service cannot be tagged here. The reply\'s "undo" is what to send, with runner_agreed, to put the old state back; when a retired item was taken off a run there is no undo, and "undo_note" says how to put it back. At most 30 shoe and bike changes a day.',
       inputSchema: strictInput<GearTag>({
         type: 'object',
         properties: {
@@ -234,9 +256,11 @@ export function registerGearTools(
       try {
         const reply = await deps.tagRun(tokenOf(ctx.http?.authInfo), args);
         const view = { ...reply, gear: gearView(reply.gear) };
-        const lead = reply.changed
+        const lead = !reply.changed
+          ? 'Nothing changed: the run was already in that state.'
+          : reply.undo
           ? 'Saved. To undo, send tag_run_gear the "undo" object after the runner agrees.'
-          : 'Nothing changed: the run was already in that state.';
+          : `Saved. ${reply.undo_note ?? ''}`.trim();
         return { content: [{ type: 'text' as const, text: `${lead} ${JSON.stringify(view)}` }], structuredContent: view };
       } catch (err) {
         return refused(err);

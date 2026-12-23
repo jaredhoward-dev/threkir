@@ -414,8 +414,9 @@ const handler = makeMcpHandler({
       return data as unknown as GoalChangeReply;
     },
   },
-  // All four only while `mcp_gear` is on (decisions § 3193). The connector
-  // role holds no grant on `gear` or `run_gear`: these functions are the way in.
+  // list and add only while `mcp_gear` is on, retire and tag only with
+  // `mcp_gear_edit` too (decisions § 3193). The connector role holds no grant
+  // on `gear` or `run_gear`: these functions are the way in.
   gear: {
     list: async (token) => {
       const { data, error } = await userClient(token).rpc('mcp_list_gear');

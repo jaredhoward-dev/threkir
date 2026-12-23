@@ -6,12 +6,15 @@
 -- direction is one SECURITY DEFINER function that reads `auth.uid()` and
 -- touches only that runner's rows:
 --
---   * public.mcp_list_gear() returns every item the runner owns with the
---     distance and run count `gear_with_distance` shows in the app: the sum
---     of `runs.distance_m` over `run_gear`. The figure is computed the same
---     way, so a tag made here moves it exactly as a tag made in the app. The
---     free-text notes stay out, and a name, brand or model that mentions
---     heart rate is withheld, as plan names are.
+--   * public.mcp_list_gear() returns every item the runner owns with a
+--     distance and a run count. The sum is `gear_with_distance`'s, the tagged
+--     runs' `distance_m`, less the runs a connected app may not read: an
+--     activity from Strava, Garmin or a health platform is never counted
+--     (decisions § 3035), and `some_runs_not_included` says, without a count
+--     or a distance, that the item carries such runs. With none of those
+--     tagged the figure is the app's own. The free-text notes stay out, and a
+--     name, brand or model that mentions heart rate is withheld, as plan names
+--     are.
 --
 --   * public.mcp_add_gear(payload) inserts one `gear` row: kind, name, brand,
 --     model, purchased_at, target_distance_m. Never the default flag, which
@@ -25,17 +28,26 @@
 --     its runs and its distance.
 --
 --   * public.mcp_tag_run_gear(payload) inserts or deletes one `run_gear` row.
---     The run must be the runner's own and one a connected app can read
---     (not from Strava, Garmin or a health platform, decisions § 3035); the
+--     The run must be the runner's own and one a connected app can read; the
 --     item must be the runner's own, and a retired item is not put on a run.
+--     Taking a retired item off a run therefore answers no undo, and says how
+--     to put it back.
 --
--- Every function checks a user and a live grant session, then the `mcp_gear`
--- switch (no migration writes the row: every environment starts closed,
--- seed.sql opens it locally and in CI, prod_config.json keeps it off). The
+-- Two switches, both fail-closed (no migration writes either row: every
+-- environment starts closed, seed.sql opens them locally and in CI,
+-- prod_config.json keeps them off). `mcp_gear` gates the list and the add.
+-- `mcp_gear_edit` gates retire and tag, which change what the runner entered:
+-- the published wording allows those only for an app the runner gave the
+-- editing level, and the per-app levels (issue #1684 P3.2) are not built, so
+-- this switch stays off for everyone until that check is in
+-- private.mcp_gear_edit_caller(). Both writes need `mcp_gear` too.
+--
+-- Every function checks a user and a live grant session, then its switch. The
 -- three writes also check the fields by name, `runner_agreed` true, and 30
 -- changes a UTC day on the shared rate_limits counter. A refusal raises and
 -- rolls its count back. Retire and tag set a state, so a repeat changes
--- nothing and each reply carries the call that puts the old state back.
+-- nothing, and each reply carries the call that puts the old state back when
+-- there is one.
 --
 -- SQLSTATEs as 20280221110000: MCPV1 invalid, MCPF1 off or the session gone,
 -- MCPL1 the daily cap.
@@ -58,7 +70,20 @@ $$;
 revoke execute on function private.mcp_gear_enabled() from public, anon, authenticated;
 grant execute on function private.mcp_gear_enabled() to service_role;
 
--- From 20280328100000_feature_flag_testers.sql, with `gear`.
+create or replace function private.mcp_gear_edit_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.feature_flag_on_for('mcp_gear_edit', auth.uid());
+$$;
+
+revoke execute on function private.mcp_gear_edit_enabled() from public, anon, authenticated;
+grant execute on function private.mcp_gear_edit_enabled() to service_role;
+
+-- From 20280328100000_feature_flag_testers.sql, with `gear` and `gear_edit`.
 create or replace function public.mcp_tool_flags()
 returns jsonb
 language sql
@@ -71,6 +96,7 @@ as $$
       ('food_log', 'mcp_food_log'),
       ('food_write', 'mcp_food_write'),
       ('gear', 'mcp_gear'),
+      ('gear_edit', 'mcp_gear_edit'),
       ('goal_write', 'mcp_goal_write'),
       ('gym_write', 'mcp_gym_write'),
       ('plan_write', 'mcp_plan_write'),
@@ -103,6 +129,28 @@ end;
 $$;
 
 revoke execute on function private.mcp_gear_caller() from public, anon, authenticated;
+
+-- The caller of a retire or a tag. The per-app level check (issue #1684 P3.2)
+-- belongs here, before `mcp_gear_edit` is switched on for anyone.
+create or replace function private.mcp_gear_edit_caller()
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := private.mcp_gear_caller();
+begin
+  if not private.mcp_gear_edit_enabled() then
+    raise exception 'Retiring a shoe or a bike, and setting which one a run used, are not switched on for connected apps.'
+      using errcode = 'MCPF1';
+  end if;
+  return v_uid;
+end;
+$$;
+
+revoke execute on function private.mcp_gear_edit_caller() from public, anon, authenticated;
 
 -- A write's payload: an object, only the fields named, and the runner's yes.
 create or replace function private.mcp_gear_check_payload(payload jsonb, p_fields text[])
@@ -171,7 +219,8 @@ $$;
 
 revoke execute on function private.mcp_gear_spend(uuid) from public, anon, authenticated;
 
--- One item as every reply shows it, with the app's own mileage rollup.
+-- One item as every reply shows it. The rollup is the app's, less the runs a
+-- connected app may not read, which it never counts and never numbers.
 create or replace function private.mcp_gear_item(p_gear_id uuid)
 returns jsonb
 language sql
@@ -190,8 +239,10 @@ as $$
            'retired_at', g.retired_at,
            'is_default', g.is_default and g.retired_at is null,
            'target_distance_m', g.target_distance_m,
-           'total_distance_m', coalesce(sum(r.distance_m), 0)::bigint,
-           'run_count', count(r.id))
+           'total_distance_m',
+             coalesce(sum(r.distance_m) filter (where not private.mcp_source_hidden(r.source)), 0)::bigint,
+           'run_count', count(r.id) filter (where not private.mcp_source_hidden(r.source)),
+           'some_runs_not_included', coalesce(bool_or(private.mcp_source_hidden(r.source)), false))
     from public.gear g
     left join public.run_gear rg on rg.gear_id = g.id
     left join public.runs r on r.id = rg.run_id
@@ -349,7 +400,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := private.mcp_gear_caller();
+  v_uid uuid := private.mcp_gear_edit_caller();
   v_gear uuid;
   v_retire boolean := true;
   v_held date;
@@ -409,7 +460,7 @@ set search_path = ''
 as $$
 declare
   c_items_a_run constant integer := 10;
-  v_uid uuid := private.mcp_gear_caller();
+  v_uid uuid := private.mcp_gear_edit_caller();
   v_run uuid;
   v_gear uuid;
   v_tag boolean := true;
@@ -467,8 +518,10 @@ begin
     'gear', private.mcp_gear_item(v_gear),
     'run_gear_ids', coalesce((select jsonb_agg(rg.gear_id order by rg.created_at, rg.gear_id)
                                 from public.run_gear rg where rg.run_id = v_run), '[]'::jsonb),
-    'undo', case when v_tag is distinct from v_had
-                 then jsonb_build_object('run_id', v_run, 'gear_id', v_gear, 'tagged', not v_tag) end);
+    'undo', case when v_tag is distinct from v_had and (v_tag or v_retired is null)
+                 then jsonb_build_object('run_id', v_run, 'gear_id', v_gear, 'tagged', not v_tag) end,
+    'undo_note', case when v_tag is distinct from v_had and not v_tag and v_retired is not null
+                      then 'The item is retired, so it cannot go straight back on the run: bring it back with retire_gear (retired false), then tag the run again.' end);
 end;
 $$;
 

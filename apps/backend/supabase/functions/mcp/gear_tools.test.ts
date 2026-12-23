@@ -4,6 +4,7 @@ import {
   GEAR_CHANGES_A_DAY,
   GEAR_KINDS,
   GEAR_MAX_TARGET_M,
+  GEAR_NOT_INCLUDED_NOTE,
   type GearAddReply,
   type GearDeps,
   gearErrorText,
@@ -40,10 +41,11 @@ const SHOE: GearRow = {
   target_distance_m: 800_000,
   total_distance_m: 812_345,
   run_count: 91,
+  some_runs_not_included: false,
 };
 
 type Call = { dep: string; token: string; args: unknown[] };
-type Opts = { flag?: boolean; gear?: 'absent'; fails?: Error; rows?: GearRow[] };
+type Opts = { flag?: boolean; edit?: boolean; gear?: 'absent'; fails?: Error; rows?: GearRow[]; tagReply?: GearTagReply };
 
 function setup(o: Opts = {}) {
   const calls: Call[] = [];
@@ -59,17 +61,18 @@ function setup(o: Opts = {}) {
       gear: { ...SHOE, retired: true, retired_at: '2031-03-05', is_default: false },
       undo: { gear_id: GEAR_ID, retired: false },
     }),
-    tagRun: answer<GearTagReply>('tagRun', {
+    tagRun: answer<GearTagReply>('tagRun', o.tagReply ?? {
       changed: true,
       run_id: RUN_ID,
       tagged: true,
       gear: { ...SHOE, total_distance_m: 822_345, run_count: 92 },
       run_gear_ids: [GEAR_ID],
       undo: { run_id: RUN_ID, gear_id: GEAR_ID, tagged: false },
+      undo_note: null,
     }),
   };
   const handler = makeMcpHandler(testDeps({
-    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, gear: o.flag ?? true }),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, gear: o.flag ?? true, gear_edit: o.edit ?? true }),
     ...(o.gear === 'absent' ? {} : { gear }),
   }));
   return { handler, calls };
@@ -103,9 +106,16 @@ async function served(o: Opts) {
   return tools.filter((t) => TOOLS.includes(t.name)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-Deno.test('the four tools are served only while the gear flag is on', async () => {
+Deno.test('list and add need the gear flag; retire and tag need the edit flag as well', async () => {
   assertEquals((await served({})).map((t) => t.name), TOOLS);
-  assertEquals(await served({ flag: false }), []);
+  assertEquals((await served({ edit: false })).map((t) => t.name), ['add_gear', 'list_gear']);
+  assertEquals(await served({ flag: false }), [], 'the edit flag alone serves nothing');
+  for (const name of ['retire_gear', 'tag_run_gear']) {
+    const off = setup({ edit: false });
+    const body = await call(off.handler, name, { runner_agreed: true, run_id: RUN_ID, gear_id: GEAR_ID });
+    assert(body.error !== undefined || body.result.isError === true, `${name} is not callable with the edit flag off`);
+    assertEquals(off.calls, []);
+  }
   assertEquals(await served({ gear: 'absent' }), []);
 });
 
@@ -131,6 +141,36 @@ Deno.test('an empty list says so in words', async () => {
   const result = (await call(setup({ rows: [] }).handler, 'list_gear', {})).result;
   assertEquals(result.structuredContent.gear, []);
   assertStringIncludes(result.content[0].text, 'no shoes or bikes');
+});
+
+Deno.test('an item with activities from another service says its figure leaves some out, and never how much', async () => {
+  const partial = { ...SHOE, total_distance_m: 500_000, run_count: 60, some_runs_not_included: true };
+  const body = (await call(setup({ rows: [partial, SHOE] }).handler, 'list_gear', {})).result.structuredContent;
+  assertEquals(body.gear[0].not_included_note, GEAR_NOT_INCLUDED_NOTE);
+  assertEquals(body.gear[0].past_target, null, 'under the target on a partial figure is unknown, not false');
+  assertEquals('not_included_note' in body.gear[1], false);
+  assert(!/\d/.test(GEAR_NOT_INCLUDED_NOTE), 'the note carries no figure');
+  assertEquals(gearView({ ...partial, total_distance_m: 800_000 }).past_target, true, 'a partial figure past the target is past it');
+});
+
+Deno.test('taking a retired item off a run answers how to put it back in place of an undo', async () => {
+  const note = 'The item is retired, so it cannot go straight back on the run: bring it back with retire_gear (retired false), then tag the run again.';
+  const { handler } = setup({
+    tagReply: {
+      changed: true,
+      run_id: RUN_ID,
+      tagged: false,
+      gear: { ...SHOE, retired: true, retired_at: '2031-03-05' },
+      run_gear_ids: [],
+      undo: null,
+      undo_note: note,
+    },
+  });
+  const result = (await call(handler, 'tag_run_gear', { runner_agreed: true, run_id: RUN_ID, gear_id: GEAR_ID, tagged: false })).result;
+  assertEquals(result.structuredContent.undo, null);
+  assertStringIncludes(result.content[0].text, note);
+  assert(!result.content[0].text.includes('To undo, send'));
+  assertStringIncludes(await Deno.readTextFile(MIGRATION), `'${note}'`);
 });
 
 Deno.test('gearView never reports a target passed when none is set', () => {
@@ -218,4 +258,5 @@ Deno.test('the bounds the tools state are the ones the migration enforces', asyn
     assertStringIncludes(sql, `revoke execute on function public.${fn} from public, anon, authenticated;`);
     assertStringIncludes(sql, `grant execute on function public.${fn} to mcp_connector, service_role;`);
   }
+  assertEquals(sql.match(/v_uid uuid := private\.mcp_gear_edit_caller\(\);/g)?.length, 2, 'retire and tag ask the edit switch');
 });
