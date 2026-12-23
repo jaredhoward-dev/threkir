@@ -9235,7 +9235,7 @@ export const messages = {
 	"oauthConsent.errorSignedOut": "Deine Anmeldung ist abgelaufen. Melde dich erneut an und starte die Verbindung dann neu in der App.",
 	"oauthConsent.errorNetwork": "Threkir ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
 	"oauthConsent.errorLevelNotSaved": "Threkir konnte nicht speichern, wie viel diese App ändern darf. Deshalb wurde sie nicht verbunden. Geh zurück zur App und starte die Verbindung erneut.",
-	"oauthConsent.errorLevelNotUndone": "Threkir konnte nicht speichern, wie viel diese App ändern darf, und deine Zustimmung nicht zurücknehmen. Die App hat keinen Zugriff bekommen. Wenn sie in den Einstellungen unter Integrationen steht, entferne sie dort. Geh dann zurück zur App und starte die Verbindung erneut.",
+	"oauthConsent.errorLevelNotUndone": "Threkir konnte nicht speichern, wie viel diese App ändern darf, und deine Erlaubnis nicht zurücknehmen. Die App hat keinen Zugriff bekommen. Wenn sie in den Einstellungen unter Integrationen steht, entferne sie dort. Geh dann zurück zur App und starte die Verbindung erneut.",
 	"oauthConsent.errorUnsafeRedirect": "Diese App wollte dich zu einer Adresse schicken, die Threkir nicht öffnet. Die Anfrage wurde gestoppt.",
 	"oauthConsent.errorUnknown": "Bei dieser Anfrage ist etwas schiefgelaufen. Bitte versuche es erneut.",
 	"oauthConsent.errorUnder18": "Threkir verbindet sich nur für Mitglieder ab 18 Jahren mit anderen Apps, und laut dem Geburtsdatum in deinem Konto bist du unter 18. Falls das nicht stimmt, korrigiere es in den Einstellungen und öffne diesen Link dann erneut.",
