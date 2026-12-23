@@ -115,6 +115,7 @@ export const EXCLUDED_JOBS = [
 	{ name: 'jobs-failed-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-backlog-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'mcp-tool-failures-alert', reason: 'Operational alert on the connector\'s tool-call audit; reads only.' },
+	{ name: 'deleted-items-overdue-alert', reason: 'Alerts when the trash holds anything past 29 days; purge-deleted-items is what deletes.' },
 	{
 		name: 'export-retention-overrun-alert',
 		reason: 'Alerts when the Art 20 window is overrun; the reap job is what deletes.',

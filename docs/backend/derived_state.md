@@ -688,6 +688,10 @@ TS route coverage measure over a stored track (issue #1636,
 
 Not a cache of another table: the runs it names are gone, so nothing can rebuild it. The contract is with `runs`: a runner's id is in `run_deletions` or in `runs`, never both. `runs_record_deletions` (AFTER DELETE) and `runs_clear_deletions` (AFTER INSERT), both statement triggers in the deleting or inserting transaction, keep it. A phone deletes its copies on it, so a row left behind for a live run would matter; the phone therefore checks `runs` too. Kept 365 days. Migration `20280329100000`, [decisions § 3160](../architecture/decisions.md); pgtap `run_deletions_test.sql`.
 
+## `deleted_items`
+
+Not a cache: the rows it holds are gone from their own tables, and nothing may derive a total, record or list from it. What it owes the caches is on restore. Rows go back through ordinary inserts, so `gym_workouts.set_count` / `volume_kg` are recomputed by `gym_sets_maintain_totals` and the exercise keys are stamped again, and the result equals what was deleted. `gym_routines.exercise_count` is client-stamped and comes back as stored. Runs (issue #1684 P3.6) will have more to recompute. Kept 28 days. Migration `20280410110000`, [decisions § 3202](../architecture/decisions.md); pgtap `deleted_items_test.sql`.
+
 ## Adding a new derived cache
 
 When you add a trigger-maintained denormalised column or a derived table:
