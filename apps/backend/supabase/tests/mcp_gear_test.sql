@@ -65,7 +65,7 @@ insert into mcpgear values ('list', mcp_list_gear());
 select is((select jsonb_array_length(v) from mcpgear where k = 'list'), 1, 'only the caller''s items are listed');
 select is((select (v -> 0 -> 'total_distance_m', v -> 0 -> 'run_count', v -> 0 -> 'some_runs_not_included')::text from mcpgear where k = 'list'),
   '(0,0,true)', 'a tagged run from another service is not counted, and the item says some runs are left out');
-select unlike((select v::text from mcpgear where k = 'list'), '%10000%', 'its distance is nowhere in the reply');
+select unalike((select v::text from mcpgear where k = 'list'), '%10000%', 'its distance is nowhere in the reply');
 select is((select array_agg(key order by key) from mcpgear, jsonb_object_keys(v -> 0) key where k = 'list'),
   array['brand', 'gear_id', 'is_default', 'kind', 'model', 'name', 'purchased_at', 'retired', 'retired_at',
         'run_count', 'some_runs_not_included', 'target_distance_m', 'total_distance_m'],

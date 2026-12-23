@@ -109,11 +109,15 @@ async function served(o: Opts) {
 }
 
 Deno.test('an app approved before page 3 named shoes and bikes is refused all four', async () => {
+  const args: Record<string, Record<string, unknown>> = {
+    list_gear: {},
+    add_gear: { request_id: 'req-gear-0001', runner_agreed: true, kind: 'shoe', name: 'X' },
+    retire_gear: { runner_agreed: true, gear_id: GEAR_ID },
+    tag_run_gear: { runner_agreed: true, run_id: RUN_ID, gear_id: GEAR_ID },
+  };
   for (const name of TOOLS) {
     const old = setup({ page: 2 });
-    const result = (await call(old.handler, name, {
-      request_id: 'req-gear-0001', runner_agreed: true, kind: 'shoe', name: 'X', run_id: RUN_ID, gear_id: GEAR_ID,
-    })).result;
+    const { result } = await call(old.handler, name, args[name]);
     assertEquals([name, result.isError, result.content[0].text, old.calls], [name, true, PAGE_REFUSAL, []]);
   }
 });
