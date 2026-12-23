@@ -14,7 +14,8 @@ const double kCrossSourceDistanceFraction = 0.05;
 
 /// Whether two runs are one effort: starts within [kCrossSourceTimeWindow] and
 /// distances within [kCrossSourceDistanceFraction] of the larger. A run with no
-/// distance matches nothing.
+/// distance matches nothing, unlike the web twin, which treats two runs with no
+/// distance as one.
 bool isSameEffort(
     DateTime startA, double metresA, DateTime startB, double metresB) {
   if (startA.difference(startB).abs() > kCrossSourceTimeWindow) return false;

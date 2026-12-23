@@ -10,7 +10,7 @@
 /// twice; the heatmap shows the day twice as deep.
 ///
 /// This helper is a pure fuzzy-match: a candidate import duplicates
-/// an existing run when their start times agree within ±5 minutes
+/// an existing run when their start times agree within ±180 seconds
 /// AND their distances agree within ±5%. The window is wide enough
 /// to absorb the small clock + GPS-distance variance you get
 /// between platforms (Garmin recorded the start at second 0; Strava
