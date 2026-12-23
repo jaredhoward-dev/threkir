@@ -62,13 +62,12 @@ export function parseChangeRequests(rows: unknown): ChangeRequest[] {
 	return rows.map(parseChangeRequest).filter((r) => r !== null);
 }
 
+const KIND_KEYS: Record<string, MessageKey> = {
+	gym_workout: 'recentlyDeleted.kindWorkout',
+};
+
 export function kindKey(kind: string): MessageKey {
-	switch (kind) {
-		case 'gym_workout':
-			return 'recentlyDeleted.kindWorkout';
-		default:
-			return 'waiting.kindOther';
-	}
+	return Object.hasOwn(KIND_KEYS, kind) ? KIND_KEYS[kind] : 'waiting.kindOther';
 }
 
 export interface Wording {

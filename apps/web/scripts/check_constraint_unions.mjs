@@ -210,7 +210,7 @@ export const PAIRS = [
 	},
 	{
 		tableColumn: 'change_requests.item_kind',
-		clients: [{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'kindKey', shape: 'switch' }],
+		clients: [{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'KIND_KEYS', shape: 'keys' }],
 		note: 'what a connected app asked to change; gym workouts are the only kind so far. The phone compares the text and declares no list.',
 	},
 	{
