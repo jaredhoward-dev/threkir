@@ -23,8 +23,10 @@ import { EVIDENCE_MAX, matchTrails, sentences, trailPhrases } from './trails.ts'
 
 const fixture = (name: string) => JSON.parse(Deno.readTextFileSync(new URL(`./fixtures/${name}.json`, import.meta.url)));
 const alertsOf = (name: string): NpsAlert[] => parseAlertsPage(fixture(name))!.alerts;
-const NOVEMBER = alertsOf('nps_alerts_2026-11-10');
-const DECEMBER = alertsOf('nps_site_alerts_2026-12-23');
+/// Read inside each test, never at load: the vacuity check empties lib.ts, and a
+/// throw here would leave every case in the file unmeasured.
+const november = () => alertsOf('nps_alerts_2026-11-10');
+const december = () => alertsOf('nps_site_alerts_2026-12-23');
 const NOTICES: Array<{ url: string; text: string }> = fixture('nps_page_notices_2026-12-23');
 const COURSES: Record<string, SweepCourse[]> = fixture('nps_live_courses_2026-12-23');
 
@@ -54,12 +56,12 @@ Deno.test('real alerts: each trail they name reads as a person reads it', () => 
     assertEquals(found.length, 1, key);
     return [found[0].title, found[0].description];
   };
-  assertReadings(find(NOVEMBER), [
+  assertReadings(find(november()), [
     ['shen | Active Closure', { 'Appalachian Trail': 'none' }],
     ['prwi | Parking Lot E Closed', { 'Quantico Cascades Trail': 'none', 'Mary Byrd Branch Trail': 'none' }],
     ['shen | Prescribed Fire', { 'Rapidan Road': 'closed' }],
   ]);
-  assertReadings(find(DECEMBER), [
+  assertReadings(find(december()), [
     ['acad | Eastern Section of Beech', {
       'Beech Mountain Loop Trail': 'unclear',
       'Beech South Ridge Trail': 'none',
@@ -139,8 +141,8 @@ Deno.test('real alerts against the live courses: every flag names a walked trail
         .filter((f) => f.match !== 'park_wide')
         .map((f) => `${f.match} | ${f.matched_trail} | ${f.course_id}`)
     );
-  assertEquals(flags(NOVEMBER), [], 'a camping closure and a trail still open flag nothing');
-  assertEquals(flags(DECEMBER), [
+  assertEquals(flags(november()), [], 'a camping closure and a trail still open flag nothing');
+  assertEquals(flags(december()), [
     'trail_unclear | Snake Creek Road | great-basin-snake-creek-5k',
     'trail_unclear | Snake Creek Road | great-basin-snake-creek-10k',
     'trail_unclear | Mount Vernon Trail | mvt-roosevelt-island-10k',
@@ -157,7 +159,7 @@ Deno.test('real alerts against the live courses: every flag names a walked trail
 });
 
 Deno.test('a flag carries the trail and the words that matched, and the other kinds carry neither', () => {
-  const at = DECEMBER.find((a) => a.title === 'Appalachian Trail Closure')!;
+  const at = december().find((a) => a.title === 'Appalachian Trail Closure')!;
   const course = { id: 'c', name: 'Elkwallow Half', trail_names: ['Loop Trail', 'Appalachian Trail'] };
   const [flag] = flagsForPark([at], [course]);
   assertEquals([flag.match, flag.matched_trail], ['trail_unclear', 'Appalachian Trail']);
@@ -295,6 +297,6 @@ Deno.test('the evidence is one sentence, cut to the column with the name still i
 /// The share of live courses the trail match can reach at all.
 Deno.test('almost every live course walks a trail with a name specific enough to match', () => {
   const live = Object.values(COURSES).flat();
-  const usable = live.filter((c) => c.trail_names.some((n) => trailPhrases(n) !== null));
+  const usable = live.filter((c) => c.trail_names.some((n) => (trailPhrases(n)?.phrases.length ?? 0) > 0));
   assertEquals([usable.length, live.length], [133, 136]);
 });
