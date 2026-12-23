@@ -9933,8 +9933,8 @@ export type Database = {
         Args: { p_from_version: string; p_run_id: string }
         Returns: undefined
       }
-      mcp_consent_page: { Args: never; Returns: number }
       mcp_add_gear: { Args: { payload: Json }; Returns: Json }
+      mcp_consent_page: { Args: never; Returns: number }
       mcp_create_gym_routine: {
         Args: { payload: Json }
         Returns: {
