@@ -7582,7 +7582,8 @@ export async function createTrainingPlan(input: {
 				notes: wo.notes ?? null,
 				race_name: wo.kind === 'race' ? wo.race_name?.trim() || null : null,
 				race_priority: wo.kind === 'race' ? (wo.race_priority ?? null) : null,
-				race_taper_applied_at: wo.race_taper_applied_at ?? null
+				race_taper_applied_at: wo.race_taper_applied_at ?? null,
+				advice: wo.advice ?? null
 			}))
 		})),
 		p_overlap: input.overlap ?? 'refuse',

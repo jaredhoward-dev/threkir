@@ -8106,6 +8106,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'イージーな強度で長時間動き続けよう。目標はペースではなく時間です。レース当日の補給を練習しましょう。';
 
   @override
+  String get workoutAdviceBackToBack =>
+      '明日もロング走です。今日は楽なペースで走り、余力を残して終えましょう。明日、疲れた脚で長く走ることがこの2日間の目的です。';
+
+  @override
   String get workoutAdviceUltraRace => '感覚で走り、早めに補給を。タイムは後からついてきます。';
 
   @override

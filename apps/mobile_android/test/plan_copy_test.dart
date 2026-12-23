@@ -71,6 +71,7 @@ final _sourceWorkout = PlanWorkoutRow(
   raceTaperAppliedAt: DateTime.utc(2026, 1, 2, 8),
   targetRpeMin: 7,
   targetRpeMax: 8,
+  advice: 'back_to_back',
   targetHrMinBpm: 160,
   targetHrMaxBpm: 172,
 );
@@ -102,6 +103,7 @@ void main() {
       'race_taper_applied_at': '2026-01-02T08:00:00.000Z',
       'target_rpe_min': 7,
       'target_rpe_max': 8,
+      'advice': 'back_to_back',
     });
   });
 

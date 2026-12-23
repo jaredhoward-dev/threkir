@@ -8791,6 +8791,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Temps sur les pieds en endurance facile : la durée est l\'objectif, pas l\'allure. Entraînez-vous au ravitaillement du jour J.';
 
   @override
+  String get workoutAdviceBackToBack =>
+      'Demain aussi, c\'est une sortie longue. Courez facile aujourd\'hui et gardez des réserves : le but de ces deux jours est de courir longtemps demain sur des jambes fatiguées.';
+
+  @override
   String get workoutAdviceUltraRace =>
       'Courez aux sensations et ravitaillez-vous tôt — le chrono suivra.';
 

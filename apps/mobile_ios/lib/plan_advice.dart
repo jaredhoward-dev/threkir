@@ -46,6 +46,13 @@ enum WorkoutAdviceKind {
   rest,
 }
 
+/// Whether a workout is the first of two long days: [advice] is its stored
+/// `plan_workouts.advice` key. The next day's workout is not loaded beside it,
+/// so the database clears the key once that day stops being a long run
+/// (decisions § 3210).
+bool startsBackToBack({required String kind, String? advice}) =>
+    kind == 'long' && advice == 'back_to_back';
+
 /// A long run set by time with no pace is a time-on-feet run (the ultra
 /// generator's shape); a race past the marathon is an ultra race.
 WorkoutAdviceKind workoutAdviceKind({

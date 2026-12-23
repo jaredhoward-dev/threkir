@@ -42,6 +42,7 @@ export const KINDS = /** @type {const} */ (['plans', 'gym_routines', 'park_colle
 export const GOAL_EVENTS = ['distance_5k', 'distance_10k', 'distance_half', 'distance_full', 'custom'];
 export const PLAN_PHASES = ['base', 'build', 'peak', 'taper', 'race', 'graduation'];
 export const PLAN_WEEK_ADVICE = ['step_back'];
+export const PLAN_WORKOUT_ADVICE = ['back_to_back'];
 export const WORKOUT_KINDS = ['easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'race', 'rest', 'walk_run'];
 export const PLAN_SOURCES = ['generated', 'imported', 'manual'];
 export const PERIODISATIONS = ['none', 'linear', 'block', 'conjugate'];
@@ -177,6 +178,9 @@ export function checkPlan(plan) {
 	if (!Array.isArray(plan.weeks) || plan.weeks.length === 0) fail(where, 'needs at least one week');
 	const weekIndexes = new Set();
 	const days = new Set();
+	const longDays = new Set();
+	/** @type {[string, any][]} */
+	const firstOfTwo = [];
 	for (const week of plan.weeks) {
 		const w = `${where} week ${week?.week_index ?? '?'}`;
 		keys(w, week, ['week_index', 'phase', 'workouts'], ['target_volume_m', 'advice']);
@@ -196,6 +200,7 @@ export function checkPlan(plan) {
 				'structure',
 				'target_rpe_min',
 				'target_rpe_max',
+				'advice',
 			]);
 			int(`${o} day`, wo.day, 0, plan.end_day);
 			if (days.has(wo.day)) fail(o, 'is a second workout on one day');
@@ -210,12 +215,20 @@ export function checkPlan(plan) {
 			optionalInt(`${o} target_rpe_min`, wo.target_rpe_min, 1, 10);
 			optionalInt(`${o} target_rpe_max`, wo.target_rpe_max, 1, 10);
 			ordered(`${o} rpe`, wo.target_rpe_min, wo.target_rpe_max);
+			if (wo.advice !== undefined) oneOf(`${o} advice`, wo.advice, PLAN_WORKOUT_ADVICE);
+			if (wo.kind === 'long') longDays.add(wo.day);
+			if (wo.advice === 'back_to_back') firstOfTwo.push([o, wo]);
 			if (wo.kind === 'rest' && (wo.target_rpe_min != null || wo.target_rpe_max != null)) {
 				fail(o, 'is a rest day with an effort target');
 			}
 			if (wo.structure != null && JSON.stringify(wo.structure).includes('"pace_sec_per_km"')) {
 				fail(o, 'carries an absolute pace in its structure, which the library drops');
 			}
+		}
+	}
+	for (const [o, wo] of firstOfTwo) {
+		if (wo.kind !== 'long' || !longDays.has(wo.day + 1)) {
+			fail(o, 'is marked back_to_back without a long run that day and the next, which the database clears');
 		}
 	}
 }

@@ -5486,6 +5486,7 @@ export const messages = {
 	"planDetail.weekAdvice.backToBack": "バック・トゥ・バックの週末。2日続けてロング走、2日目は疲れた脚で。",
 	"planDetail.weekAdvice.stepBack": "回復週。次の積み上げに備えて量を落とそう。",
 	"workoutDetail.adviceTimeOnFeet": "イージーな強度で長時間動き続けよう。目標はペースではなく時間です。レース当日の補給を練習しましょう。",
+	"workoutDetail.adviceBackToBack": "明日もロング走です。今日は楽なペースで走り、余力を残して終えましょう。明日、疲れた脚で長く走ることがこの2日間の目的です。",
 	"workoutDetail.adviceUltraRace": "感覚で走り、早めに補給を。タイムは後からついてきます。",
 	"workoutEditor.title": "ワークアウトを編集 · {date}",
 	"workoutEditor.kind": "種類",

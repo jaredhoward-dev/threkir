@@ -10,8 +10,8 @@
 //
 // The projection is the library copy's (decisions § 2340): no paces, notes,
 // race names or HR targets, a duration beside a distance dropped, on the
-// reference week of 2001-01-01. A week's structured advice key is kept, as
-// every copy keeps it (decisions § 2980). One deliberate difference: a timed walk-run
+// reference week of 2001-01-01. The structured advice keys of a week and a
+// workout are kept, as every copy keeps them (decisions § 2980, § 3210). One deliberate difference: a timed walk-run
 // session keeps its time and drops its distance, because the distance is an
 // estimate from the fallback pace while the timed intervals are the
 // prescription. The graduation 5K, whose run is a distance, keeps its
@@ -23,7 +23,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { Constants } from '../database.types';
-import { generatePlan, minDaysPerWeek, PLAN_WEEK_ADVICE, type GoalEvent } from './training';
+import { generatePlan, minDaysPerWeek, PLAN_WEEK_ADVICE, PLAN_WORKOUT_ADVICE, type GoalEvent } from './training';
 
 const DIR = resolve('../../scripts/official/catalogue/plans');
 const START = '2001-01-01';
@@ -82,6 +82,7 @@ function build(slug: string, name: string, preset: Preset) {
 				if (timed) out.target_duration_seconds = wo.target_duration_seconds;
 				else if (wo.target_distance_m != null) out.target_distance_m = Math.round(wo.target_distance_m * 100) / 100;
 				else if (wo.target_duration_seconds != null && wo.kind !== 'race') out.target_duration_seconds = wo.target_duration_seconds;
+				if (wo.advice) out.advice = wo.advice;
 				if (wo.structure) out.structure = redactStructure(wo.structure as unknown as Json);
 				return out;
 			}),
@@ -118,6 +119,7 @@ for (const file of files) {
 			for (const wo of w.workouts) {
 				assert.ok(Constants.public.Enums.workout_kind.includes(wo.kind), `kind ${wo.kind}`);
 				assert.ok(wo.day >= 0 && wo.day <= committed.end_day, `day ${wo.day} inside the plan`);
+				if ('advice' in wo) assert.ok(PLAN_WORKOUT_ADVICE.includes(wo.advice), `advice ${wo.advice}`);
 				assert.ok(!days.has(wo.day), `one workout per day in week ${w.week_index}`);
 				days.add(wo.day);
 				assert.ok(!('target_distance_m' in wo && 'target_duration_seconds' in wo), 'never a pace by the back door');

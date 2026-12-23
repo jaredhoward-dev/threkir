@@ -5491,6 +5491,7 @@ export const messages = {
 	"planDetail.weekAdvice.backToBack": "Fin de semana back-to-back: dos tiradas largas en días seguidos, la segunda con las piernas cansadas.",
 	"planDetail.weekAdvice.stepBack": "Semana de descarga: baja el volumen para que te recuperes antes del siguiente bloque.",
 	"workoutDetail.adviceTimeOnFeet": "Tiempo en pie a ritmo suave: el objetivo es la duración, no el ritmo. Practica la nutrición del día de carrera.",
+	"workoutDetail.adviceBackToBack": "Mañana también toca tirada larga. Ve suave hoy y termina con reservas: el objetivo de estos dos días es correr largo mañana con las piernas cansadas.",
 	"workoutDetail.adviceUltraRace": "Corre por sensaciones y aliméntate pronto: el reloj se ocupa del resto.",
 	"workoutEditor.title": "Editar entrenamiento · {date}",
 	"workoutEditor.kind": "Tipo",

@@ -470,6 +470,10 @@ class GeneratedWorkout {
   /// training.ts.
   final String? raceTaperAppliedAt;
 
+  /// Structured advice the row alone cannot show (decisions § 3210); the
+  /// ultra generator sets it, each surface localizes it.
+  final String? advice;
+
   const GeneratedWorkout({
     required this.scheduledDate,
     required this.kind,
@@ -482,6 +486,7 @@ class GeneratedWorkout {
     this.raceName,
     this.racePriority,
     this.raceTaperAppliedAt,
+    this.advice,
   });
 }
 
@@ -1063,13 +1068,43 @@ GeneratedPlan _generateUltraPlan(
     ));
   }
   return GeneratedPlan(
-    weeks: weeks,
+    weeks: _markBackToBackDays(weeks),
     paces: paces,
     vdot: vdot,
     endDate: addDays(input.startDate, totalWeeks * 7 - 1),
     goalDistanceM: goalDistanceM,
     pacesAreFallback: pacesAreFallback,
   );
+}
+
+/// Marks the first of two long runs on consecutive days. The pair straddles
+/// two plan weeks (the last day of one, the first of the next), so it is read
+/// off the finished plan: the last pair's second day is the taper's long run.
+/// Mirrors `markBackToBackDays` in training.ts.
+List<GeneratedWeek> _markBackToBackDays(List<GeneratedWeek> weeks) {
+  final days = [for (final w in weeks) ...w.workouts];
+  final first = <GeneratedWorkout>{
+    for (var i = 0; i + 1 < days.length; i++)
+      if (days[i].kind == WorkoutKind.long &&
+          days[i + 1].kind == WorkoutKind.long)
+        days[i],
+  };
+  return [
+    for (final w in weeks)
+      GeneratedWeek(
+        weekIndex: w.weekIndex,
+        phase: w.phase,
+        targetVolumeM: w.targetVolumeM,
+        notes: w.notes,
+        advice: w.advice,
+        workouts: [
+          for (final d in w.workouts)
+            first.contains(d)
+                ? d._withDate(d.scheduledDate, advice: 'back_to_back')
+                : d,
+        ],
+      ),
+  ];
 }
 
 /// Quality for an ultra week. Mirrors `allocateUltraQuality` in training.ts.
@@ -1222,6 +1257,9 @@ bool isStepBackWeek(int i, bool masters) {
 
 /// The `plan_weeks.advice` vocabulary (CHECK `plan_weeks_advice_check`).
 const planWeekAdvice = ['step_back'];
+
+/// The `plan_workouts.advice` vocabulary (CHECK `plan_workouts_advice_check`).
+const planWorkoutAdvice = ['back_to_back'];
 
 /// What the generator stores for a week the rows cannot tell apart: a
 /// step-back is set by the week index and the masters cadence, neither of
@@ -1538,7 +1576,8 @@ List<GeneratedWorkout> _limitToDays(List<GeneratedWorkout> ws, int days) {
 }
 
 extension on GeneratedWorkout {
-  GeneratedWorkout _withDate(DateTime date) => GeneratedWorkout(
+  GeneratedWorkout _withDate(DateTime date, {String? advice}) =>
+      GeneratedWorkout(
         scheduledDate: date,
         kind: kind,
         targetDistanceM: targetDistanceM,
@@ -1547,6 +1586,7 @@ extension on GeneratedWorkout {
         targetPaceToleranceSec: targetPaceToleranceSec,
         structure: structure,
         notes: notes,
+        advice: advice ?? this.advice,
       );
 }
 

@@ -105,6 +105,7 @@ export function planWorkoutCopyRows(
 	race_taper_applied_at: string | null;
 	target_rpe_min: number | null;
 	target_rpe_max: number | null;
+	advice: string | null;
 }[] {
 	const rows = [];
 	for (const w of workouts) {
@@ -127,6 +128,7 @@ export function planWorkoutCopyRows(
 			race_taper_applied_at: w.race_taper_applied_at,
 			target_rpe_min: w.target_rpe_min,
 			target_rpe_max: w.target_rpe_max,
+			advice: w.advice,
 		});
 	}
 	return rows;

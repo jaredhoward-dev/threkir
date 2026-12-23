@@ -452,5 +452,6 @@ GeneratedWorkout _scaleWorkout(
     raceName: wo.raceName,
     racePriority: wo.racePriority,
     raceTaperAppliedAt: wo.raceTaperAppliedAt,
+    advice: wo.advice,
   );
 }

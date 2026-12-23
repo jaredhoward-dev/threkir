@@ -81,6 +81,7 @@ const sourceWorkout = {
 	race_taper_applied_at: null,
 	target_rpe_min: 7,
 	target_rpe_max: 8,
+	advice: 'back_to_back',
 	target_hr_min_bpm: 160,
 	target_hr_max_bpm: 172,
 	completed_at: '2026-01-06T09:12:00Z',

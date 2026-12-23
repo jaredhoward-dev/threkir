@@ -13327,6 +13327,12 @@ abstract class AppLocalizations {
   /// **'Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.'**
   String get workoutAdviceTimeOnFeet;
 
+  /// Second advice line on the first of two long runs on consecutive days (an ultra back-to-back); shown under the time-on-feet line
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow is a long run too. Keep today easy and finish with something left: the point of these two days is running long tomorrow on tired legs.'**
+  String get workoutAdviceBackToBack;
+
   /// Advice text for an ultra-distance race day
   ///
   /// In en, this message translates to:

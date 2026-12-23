@@ -5491,6 +5491,7 @@ export const messages = {
 	"planDetail.weekAdvice.backToBack": "Week-end back-to-back — deux sorties longues sur deux jours consécutifs, la seconde sur des jambes fatiguées.",
 	"planDetail.weekAdvice.stepBack": "Semaine d'assimilation — le volume baisse pour récupérer avant le prochain bloc.",
 	"workoutDetail.adviceTimeOnFeet": "Temps sur les pieds en endurance facile : la durée est l'objectif, pas l'allure. Entraînez-vous au ravitaillement du jour J.",
+	"workoutDetail.adviceBackToBack": "Demain aussi, c'est une sortie longue. Courez facile aujourd'hui et gardez des réserves : le but de ces deux jours est de courir longtemps demain sur des jambes fatiguées.",
 	"workoutDetail.adviceUltraRace": "Courez aux sensations et ravitaillez-vous tôt — le chrono suivra.",
 	"workoutEditor.title": "Modifier la séance · {date}",
 	"workoutEditor.kind": "Type",

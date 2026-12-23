@@ -8764,6 +8764,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tiempo en pie a ritmo suave: el objetivo es la duración, no el ritmo. Practica la nutrición del día de carrera.';
 
   @override
+  String get workoutAdviceBackToBack =>
+      'Mañana también toca tirada larga. Ve suave hoy y termina con reservas: el objetivo de estos dos días es correr largo mañana con las piernas cansadas.';
+
+  @override
   String get workoutAdviceUltraRace =>
       'Corre por sensaciones y aliméntate pronto: el reloj se ocupa del resto.';
 

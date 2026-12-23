@@ -254,6 +254,11 @@ const WORKOUT_SCHEMA = {
     notes: { type: ['string', 'null'], maxLength: 2000 },
     race_name: { type: ['string', 'null'], maxLength: 120 },
     race_priority: { type: ['string', 'null'], enum: ['A', 'B', 'C', null] },
+    advice: {
+      type: ['string', 'null'],
+      enum: ['back_to_back', null],
+      description: 'back_to_back on a long run whose next day is a long run too; dropped when it is not.',
+    },
   },
   required: ['scheduled_date', 'kind'],
   additionalProperties: false,

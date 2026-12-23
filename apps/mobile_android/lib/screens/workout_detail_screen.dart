@@ -11,7 +11,7 @@ import '../l10n/list_format.dart';
 import '../l10n/date_format.dart';
 import '../l10n/locale_support.dart';
 import '../overrun_format.dart';
-import '../plan_advice.dart' show workoutAdviceKind;
+import '../plan_advice.dart' show startsBackToBack, workoutAdviceKind;
 import '../plan_nudges.dart' show workoutOverrunMetres;
 import '../plan_races.dart';
 import '../relink_candidates.dart';
@@ -320,17 +320,28 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
             _card(theme, l10n.workoutSectionStructure,
                 _freeForm(theme, l10n)),
           _card(theme, l10n.workoutSectionHowTo,
-              Text(
-                  workoutAdviceText(
-                      l10n,
-                      workoutAdviceKind(
-                        kind: w.kind,
-                        targetDistanceM: w.targetDistanceM,
-                        targetDurationSeconds: w.targetDurationSeconds,
-                        targetPaceSecPerKm: w.targetPaceSecPerKm,
-                      )),
-                  key: const Key('workoutDetailAdvice'),
-                  style: theme.textTheme.bodyMedium)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                      workoutAdviceText(
+                          l10n,
+                          workoutAdviceKind(
+                            kind: w.kind,
+                            targetDistanceM: w.targetDistanceM,
+                            targetDurationSeconds: w.targetDurationSeconds,
+                            targetPaceSecPerKm: w.targetPaceSecPerKm,
+                          )),
+                      key: const Key('workoutDetailAdvice'),
+                      style: theme.textTheme.bodyMedium),
+                  if (startsBackToBack(kind: w.kind, advice: w.advice)) ...[
+                    const SizedBox(height: 8),
+                    Text(l10n.workoutAdviceBackToBack,
+                        key: const Key('workoutDetailBackToBack'),
+                        style: theme.textTheme.bodyMedium),
+                  ],
+                ],
+              )),
         ],
       ),
     );

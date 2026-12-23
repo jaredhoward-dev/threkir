@@ -1,4 +1,7 @@
 // Mirrors apps/web/src/lib/training/plan_advice.test.ts — keep in lockstep.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/plan_advice.dart';
@@ -142,6 +145,47 @@ void main() {
           }
         }
         expect(plan.weeks.any((w) => w.advice == 'step_back'), isTrue);
+      }
+    }
+  });
+
+  test('startsBackToBack: only a long run holding the stored key', () {
+    expect(startsBackToBack(kind: 'long', advice: 'back_to_back'), isTrue);
+    expect(startsBackToBack(kind: 'easy', advice: 'back_to_back'), isFalse);
+    expect(startsBackToBack(kind: 'long', advice: null), isFalse);
+    expect(startsBackToBack(kind: 'long'), isFalse);
+    expect(startsBackToBack(kind: 'long', advice: 'unknown'), isFalse);
+  });
+
+  test(
+      'generatePlan: marks exactly the first of two consecutive long runs, and no other plan',
+      () {
+    final fixture = jsonDecode(
+        File('../../fixtures/plan_back_to_back_cases.json')
+            .readAsStringSync()) as Map<String, dynamic>;
+    for (final c in (fixture['cases'] as List).cast<Map<String, dynamic>>()) {
+      final input = c['input'] as Map<String, dynamic>;
+      final days = generatePlan(GeneratePlanInput(
+        goalEvent: goalEventFromDb(input['goal_event'] as String),
+        goalDistanceM: (input['goal_distance_m'] as num?)?.toDouble(),
+        startDate: DateTime.parse(fixture['start_date'] as String),
+        daysPerWeek: input['days_per_week'] as int,
+        recent5kSec: input['recent_5k_sec'] as int?,
+        age: input['age'] as int?,
+        beginnerWalkRun: input['beginner_walk_run'] as bool? ?? false,
+      )).weeks.expand((w) => w.workouts).toList();
+      final marked = [
+        for (var i = 0; i < days.length; i++)
+          if (days[i].advice != null) i,
+      ];
+      expect(marked, c['first_days'], reason: c['name'] as String);
+      for (final i in marked) {
+        expect(
+            startsBackToBack(
+                kind: workoutKindDbValue(days[i].kind),
+                advice: days[i].advice),
+            isTrue);
+        expect(days[i + 1].kind, WorkoutKind.long);
       }
     }
   });

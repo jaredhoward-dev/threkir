@@ -8682,6 +8682,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.';
 
   @override
+  String get workoutAdviceBackToBack =>
+      'Tomorrow is a long run too. Keep today easy and finish with something left: the point of these two days is running long tomorrow on tired legs.';
+
+  @override
   String get workoutAdviceUltraRace =>
       'Run by effort and fuel early — the clock looks after itself.';
 
