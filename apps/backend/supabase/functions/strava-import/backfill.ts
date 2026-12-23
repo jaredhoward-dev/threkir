@@ -7,6 +7,7 @@ import {
 	type RunIdentity,
 	type StravaActivity,
 	fetchAndStoreStravaTrack,
+	ActivityNotKept,
 	ingestActivity,
 	isCrossProviderDuplicate,
 	isStravaRunFamily,
@@ -347,8 +348,9 @@ export async function backfill(
 				if (gear && !throttled) {
 					throttled = (await gear.link(ingested.runId, act.gear_id)) === 'rate_limited';
 				}
-			} catch (_) {
-				failed++;
+			} catch (e) {
+				if (e instanceof ActivityNotKept) skipped++;
+				else failed++;
 			}
 		}
 

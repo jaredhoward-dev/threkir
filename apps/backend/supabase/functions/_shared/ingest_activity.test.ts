@@ -14,20 +14,20 @@
 
 import { assert, assertEquals, assertRejects, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from './database.ts';
-import { assertServiceWriteForCaller, ingestActivity, type StravaActivity } from './strava.ts';
+import { ActivityNotKept, assertServiceWriteForCaller, ingestActivity, type StravaActivity } from './strava.ts';
 
 interface Recorded {
   client: DbClient;
   inserted: Array<Record<string, unknown>>;
 }
 
-function dbStub(insertFails = false, consented: boolean | null = null): Recorded {
+function dbStub(insertFails = false, consented: boolean | null = null, kept = true): Recorded {
   const inserted: Array<Record<string, unknown>> = [];
   // deno-lint-ignore no-explicit-any
   const chain = (result: unknown): any => ({
     select: () => chain(result),
     eq: () => chain(result),
-    single: () => Promise.resolve(result),
+    maybeSingle: () => Promise.resolve(result),
     // deno-lint-ignore no-explicit-any
     then: (res: any, rej: any) => Promise.resolve(result).then(res, rej),
   });
@@ -44,7 +44,7 @@ function dbStub(insertFails = false, consented: boolean | null = null): Recorded
         return chain(
           insertFails
             ? { data: null, error: { code: '23505', message: 'duplicate key' } }
-            : { data: { id: 'run_1' }, error: null },
+            : { data: kept ? { id: 'run_1' } : null, error: null },
         );
       },
       update: () => chain({ data: null, error: null }),
@@ -422,6 +422,22 @@ Deno.test('ingestActivity — an unanswered consent lookup keeps no heart rate',
     await ingestActivity(db.client, 'user_1', 'token', act({ average_heartrate: 151.4 }));
     assertEquals((db.inserted[0].metadata as Record<string, unknown>).avg_bpm, undefined);
   });
+});
+
+Deno.test('an insert the database keeps no row of says so, and fetches no track', async () => {
+  const original = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = () => {
+    fetched++;
+    return Promise.resolve(new Response('', { status: 404 }));
+  };
+  try {
+    const db = dbStub(false, null, false);
+    await assertRejects(() => ingestActivity(db.client, 'u1', 'tok', act()), ActivityNotKept);
+    assertEquals([db.inserted.length, fetched], [1, 0]);
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 Deno.test('a service-role write for a caller other than the run owner throws before the insert', async () => {

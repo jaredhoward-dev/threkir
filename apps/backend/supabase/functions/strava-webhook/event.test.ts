@@ -32,6 +32,8 @@ class FakeDb {
 	/// Keyed `table.verb` or `rpc.name`.
 	failures: Record<string, Failure> = {};
 	token: Row = { access_token: 'tok', refresh_token: 'ref', token_expiry: null };
+	/// The database takes a run's insert and keeps no row: it is in the trash.
+	keepsNoRun = false;
 	/// What `disconnect_deauthorized_athlete` answers.
 	links: Row[] = [];
 	#nextId = 1;
@@ -56,6 +58,7 @@ class FakeDb {
 		if (unique && this.tables[table].some((r) => r[unique] === row[unique])) {
 			return { row: null, error: { code: '23505', message: 'duplicate key' } };
 		}
+		if (table === 'runs' && this.keepsNoRun) return { row: null, error: null };
 		const stored: Row = { id: this.#nextId++, ...(table === 'jobs' ? { status: 'queued' } : {}), ...row };
 		this.tables[table].push(stored);
 		return { row: stored, error: null };
@@ -364,4 +367,15 @@ Deno.test('a deauthorization that could be neither done nor queued is refused', 
 	await withStrava(() => new Response('', { status: 500 }), async () => {
 		assertEquals((await handleStravaDeauthorization(db.client(), 7, 1_790_000_000, () => {})).status, 500);
 	});
+});
+
+Deno.test('an activity the database keeps no run for is finished, not queued for another try', async () => {
+	const db = new FakeDb();
+	db.keepsNoRun = true;
+	await withStrava(() => activity(), async () => {
+		const res = await handleStravaActivityEvent(db.client(), CREATE);
+		assertEquals(res.status, 200);
+	});
+	assertEquals(db.tables.runs, []);
+	assertEquals(db.tables.jobs.filter((j) => j.status === 'queued'), []);
 });
