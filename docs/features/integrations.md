@@ -272,10 +272,10 @@ The update is acted on whatever its `updates` object carries. Strava's webhook d
   - It is the same or wider: the run is left alone and the audience recorded. A title or sport change costs the one request and, when the audience is unchanged, writes nothing.
   - Nothing is recorded (a run imported before the key existed, an archive import, or a run whose last update went unread): the run is capped to Strava's audience outright, as every update did before the key, and the audience is recorded. A runner who had published such a run here on purpose has it narrowed once, and their next choice here then holds.
   - The response has `private: false` and no `visibility`: that cannot tell Everyone from Followers, so against a recorded audience it is not a narrowing and the run is left alone (a recorded Only Me becomes Followers, the least it can now be). With nothing recorded it is read as Followers, as at import. A response with neither field is read as Only Me in every case.
-- Every write is pinned to the run as it was read: the `PATCH` names the audience and the `updated_at` the read returned (`updated_at` is stamped by a trigger on every write), so a run the runner made more private here while Strava was answering is not set back, and the metadata bag, which is written whole, cannot lose a key written in between. A run that changed is read again and the rule recomputed, up to three times; after that the Edge Function answers 500 and the worker retries the job.
-- Strava throttled the read (429) or failed (5xx, network): nothing is written. The Edge Function rolls back its dedupe row and answers 500, so Strava delivers the event again. The worker rolls back the dedupe row and puts the job back: an outage after 30 seconds, a throttle after 15 minutes, which is Strava's read-limit window, so the job's five attempts span more than an hour instead of two minutes.
+- Every write is pinned to the run as it was read: the `PATCH` names the audience and the `updated_at` the read returned (`updated_at` is stamped by a trigger on every write), so a run the runner made more private here while Strava was answering is not set back, and the metadata bag, which is written whole, cannot lose a key written in between. A run that changed is read again and the rule recomputed, up to three times; after that the Edge Function leaves the event to its queued job and the worker retries it.
+- Strava throttled the read (429) or failed (5xx, network): nothing is written. The Edge Function leaves the event to the `strava_event` job it queued before starting, and answers 200 ([decisions § 3171](../architecture/decisions.md)). The worker rolls back the dedupe row and puts the job back: an outage after 30 seconds, a throttle after 15 minutes, which is Strava's read-limit window, so the job's five attempts span more than an hour instead of two minutes.
 - Strava refused the read outright (404, 401, any other 4xx): a retry cannot change that, so both receivers acknowledge the event, leave the run's audience as it is and remove the recorded audience. The exception is a refusal that follows a token refresh which failed for now (a 429, a 5xx or no answer from the token endpoint, with the grant still alive): the refusal may be the expired token's, so both receivers roll back the dedupe row and retry, for an update and for a new activity alike, and the recorded audience is kept (`fetchStravaActivityWithGrant`; `stravaRefreshFailureForNow` in the worker, which waits 15 minutes after a throttled refresh).
-- No grant to read with (the runner disconnected): the event is acknowledged and the run stays as it is. A token read that failed is not that case: the Edge Function rolls back its dedupe row and answers 500, for an update and for a new activity alike, and the worker retries the job.
+- No grant to read with (the runner disconnected): the event is acknowledged and the run stays as it is. A token read that failed is not that case: the Edge Function leaves the event to its queued job, for an update and for a new activity alike, and the worker retries it.
 
 The documentation does not say whether Strava sends an update event at all for a move between Everyone and Followers. If it sends none, the run keeps its audience here until the next update event for that activity.
 
@@ -356,39 +356,46 @@ if (aspect_type !== 'create' && aspect_type !== 'update') return new Response('O
 // legacy service_role fallback — never read the key env vars directly.
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
 
-// 3. Look up the LIVE link WITHOUT joining secrets — tokens live in Vault.
+// 3. Queue the event BEFORE anything can acknowledge it (event.ts, § 3171):
+//    a `strava_event` job held for 10 minutes, then the dedupe row.
+const jobId = await queueStravaEvent(supabase, event, JOB_HOLD_MS);
+if (jobId === null) return Response.json({ error: 'queue_failed' }, { status: 500 });
+if (await isDuplicate(supabase, event)) return takeBackJobAnd200();
+
+// 4. Look up the LIVE link WITHOUT joining secrets — tokens live in Vault.
 //    Zero, one or several rows (several predate the unique index, § 2622).
 const owner = await resolveStravaAthleteOwner(supabase, String(owner_id));
-if (owner.status === 'lookup_failed') return rollBackDedupeAnd500();   // transient: let Strava retry
+if (owner.status === 'lookup_failed') return leaveToQueuedJob();       // transient: the worker retries
 if (owner.status === 'none') return new Response('OK');              // unknown athlete: ack and drop
 const userId = owner.userId;                                          // 'many': the most recently updated link
 
-// 4. Dedupe before refresh — repeated webhooks are common
+// 5. Dedupe before refresh — repeated webhooks are common
 if (await isAlreadyImported(supabase, userId, object_id)) return new Response('OK');
 
-// 5. Fetch tokens from Vault; refresh if within 5 min of expiry
+// 6. Fetch tokens from Vault; refresh if within 5 min of expiry
 let { accessToken, expiresAt } = await getTokens(supabase, userId);
 if (expiresAt - Date.now() < 5 * 60_000) ({accessToken} = await refreshStravaToken(supabase, userId));
 
-// 6. Fetch + filter + ingest via the same code path as backfill
+// 7. Fetch + filter + ingest via the same code path as backfill
 const activity = await fetchStravaActivity(accessToken, object_id);
 if (!isRunOrWalkOrHike(activity.sport_type)) return new Response('OK');
 await ingestActivity(supabase, userId, accessToken, activity);
 
-// 7. ALWAYS 200 — Strava retries on non-2xx and a retry storm would re-trigger ingest
+// 8. Done: take the job back. A throw, a throttle or an outage above brings it forward instead.
+await takeBackJob(supabase, jobId);
 return new Response('OK');
 ```
 
 Important properties of the real implementation:
 
-- **Always 200 on the success and the swallow paths.** Returning 5xx invites Strava's retry policy (~5 retries over an hour); since the function de-dupes on `metadata.strava_id`, a retry just costs us a token refresh + a fetch. We log to Sentry via `withSentry` instead.
+- **Nothing is acknowledged that could still be lost** ([decisions § 3171](../architecture/decisions.md)). Strava redelivers when it has no 200 within about two seconds, and the redelivery is acknowledged as a duplicate from the `webhook_events` row alone. So the Edge Function (`strava-webhook/event.ts`) first queues the event as a `strava_event` job, held for ten minutes (longer than a function may run), and only then reserves the row. Finished work, and a refusal a retry cannot change, takes the job back. A throttle, a 5xx, a dropped connection, a failed database read or write, or a track Strava would not give yet brings the job forward and answers 200; a request killed part-way leaves it to come due by itself. The Go worker then does the event, with the checks that keep it from importing a run twice or widening one. An event that could not be queued is answered 500 with nothing reserved, so Strava's redelivery is worked. This needs the worker running with its Strava credentials; without them the events that failed here fail in the queue too, and show in the failed-jobs alert.
 - **Tokens live in Vault** (decisions §41). The integration row exposes `user_id` + `external_id` + `scope`; the actual `access_token` / `refresh_token` go through `get_integration_tokens` / `set_integration_tokens` SECURITY DEFINER RPCs.
 - **One live account per Strava athlete** ([decisions § 2622](../architecture/decisions.md)). `integrations_live_external_id_uniq` is a partial unique index on `(provider, external_id)` over live rows (`disconnected_at is null`). `connect` looks up the athlete's live holders with the secret key before it writes and refuses `409 strava_already_linked` when another account holds it; the index's 23505 maps to the same code for two connects that race. A connect also clears `disconnected_at`, so a reconnected link is live again. Rows duplicated before the index existed are left alone by the migration, which builds the index only when there are none. An operator retires them with `private.resolve_duplicate_athlete_links()` (dry run by default; `true` disconnects all but the most recently updated link per athlete with reason `duplicate_athlete`, drops their Vault tokens and builds the index). Until then the webhook routes each event to that same most recent link and logs `strava_duplicate_athlete_link`.
 - **Grants are revoked only when nobody else depends on them.** A Strava deauthorize ends the athlete's whole grant to this app, every token included. So the `missing_scope` refusal revokes the grant it was just issued only when no live integration holds the athlete. A reconnect revokes the previous grant only when it belonged to a different athlete that no other live link holds, after the new tokens are stored, refreshing an expired access token for that one call; a failure there is logged and never fails the reconnect. `strava_already_linked` revokes nothing: the grant is the other account's too. Disconnect and account deletion check the same way (`ownStravaGrantRevocable` in `_shared/strava_disconnect.ts`): with another live link on the athlete they skip the Strava revoke and still drop this account's tokens and link; Disconnect answers `strava_deauth: 'skipped'` and the deletion audit records `strava_deauth: 'skipped'`. A failed holder lookup revokes nothing and reports `failed`.
 - **An activity is known by either key**: `external_id = 'strava:<id>'`, which every path writes and is all a phone archive import has, or `metadata.strava_id`, which is all an older web import has (`isAlreadyImported`).
 - **Neither receiver is configured in production** (checked 2026-12-17 without credentials: the Go endpoint answers 404, which it does when its secrets are unset, and the Edge Function answers `503 webhook_not_configured`). Until one is, a connected account is read only when the runner connects or syncs.
 - **Sport-type filter narrows to run / walk / hike.** A user's bike ride or swim is acknowledged but not ingested. The answer comes from the shared classifier (`_shared/strava_activity_kind.ts`, a byte copy of the web module, and the worker's `strava_activity_kind.go`), both held to `fixtures/strava_export_cases.json`.
-- **An athlete deauthorization disconnects the integration.** When an athlete revokes our access from their Strava settings, Strava pushes `object_type: "athlete"`, `aspect_type: "update"`, `updates: { authorized: "false" }`, and its API terms require acting on it. Both receivers do: the Edge Function calls `disconnectDeauthorizedAthlete` (`_shared/strava_disconnect.ts`), and the Go endpoint enqueues a `strava_event` job whose handler does the same work. Either way the Vault tokens are dropped (`delete_user_provider_secrets`) and the row is stamped `disconnected_at` with `disconnected_reason = 'athlete_deauthorized'` — the same teardown as the user-initiated Disconnect (`disconnectStravaLocally`, reason `user_initiated`), minus the `/oauth/deauthorize` call, since the grant is already dead at Strava. The event is freshness-gated but not deduped (disconnecting is idempotent), and every exit is a 200. The Go decoder now also declares `subscription_id` and `updates`, which Strava sends on every event and which its refuse-unknown-fields decoder used to answer with a 400.
+- **An athlete deauthorization disconnects the integration.** When an athlete revokes our access from their Strava settings, Strava pushes `object_type: "athlete"`, `aspect_type: "update"`, `updates: { authorized: "false" }`, and its API terms require acting on it. Both receivers do: the Edge Function calls `disconnectDeauthorizedAthlete` (`_shared/strava_disconnect.ts`), and the Go endpoint enqueues a `strava_event` job whose handler does the same work. Either way the Vault tokens are dropped (`delete_user_provider_secrets`) and the row is stamped `disconnected_at` with `disconnected_reason = 'athlete_deauthorized'` — the same teardown as the user-initiated Disconnect (`disconnectStravaLocally`, reason `user_initiated`), minus the `/oauth/deauthorize` call, since the grant is already dead at Strava. The event is freshness-gated but not deduped (disconnecting is idempotent). When the Edge Function's teardown fails it queues the same `strava_event` job, and answers 500 only if that fails too; every other exit is a 200. The Go decoder now also declares `subscription_id` and `updates`, which Strava sends on every event and which its refuse-unknown-fields decoder used to answer with a 400.
 
 ### Your Strava clubs (web)
 
