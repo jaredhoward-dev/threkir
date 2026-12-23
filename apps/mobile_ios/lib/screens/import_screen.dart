@@ -1040,10 +1040,18 @@ class _ImportScreenState extends State<ImportScreen> {
         const SizedBox(height: 4),
         ..._errors.take(10).map((w) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(restoreWarningText(l10n, w),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  )),
+              child: w.kind == RestoreWarningKind.healthDataNoConsent
+                  ? HeartRateNotKeptNote(
+                      message: restoreWarningText(l10n, w),
+                      onGiveConsent: () => openHealthConsent(context,
+                          api: widget.apiClient,
+                          settingsSync: widget.settingsSync,
+                          preferences: widget.preferences),
+                    )
+                  : Text(restoreWarningText(l10n, w),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
+                      )),
             )),
         if (_errors.length > 10)
           Text(l10n.importErrorsMore(_errors.length - 10),

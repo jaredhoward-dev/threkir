@@ -5,7 +5,7 @@
 --    (registered in apps/web/scripts/check_constraint_unions.mjs) holds the
 --    vocabulary, today 'back_to_back' only: a long run whose next day is a
 --    long run too. Nullable with no default, so the add is catalogue-only; the
---    CHECK lands NOT VALID and 20280410180100 validates it.
+--    CHECK lands NOT VALID and 20280422180100 validates it.
 --
 -- 2. The key is cleared once it stops being true. The runner, a coach, an AI
 --    edit, a connected app and nine RPCs all change workouts, so the rule sits

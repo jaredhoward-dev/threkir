@@ -79,7 +79,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Esto elimina permanentemente de nuestros servidores tu cuenta, tus carreras, rutas, trazas, membresías de clubes y preferencias. En un móvil, las carreras guardadas en el propio dispositivo se quedan ahí hasta que inicies sesión con otra cuenta o elimines la app.',
+					text: 'Esto elimina permanentemente de nuestros servidores tu cuenta, tus carreras, rutas, trazas, membresías de clubes y preferencias. Si la eliminas en la app del móvil, tus carreras y rutas también se borran de ese móvil, incluidas las que aún no se han subido. Las carreras que nunca formaron parte de esta cuenta se quedan ahí.',
 				},
 				{
 					type: 'note',
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 		's3.b0.i0': '1ff19ec591d3e32c',
 		's3.b0.i1': '4875a916b34863e4',
 		's3.b0.i2': '830592d994cabb71',
-		's3.b1': '28c0738abf26e30b',
+		's3.b1': '681b3186030b78d0',
 		's3.b2': '4abf7820527a0449',
 	},
 };

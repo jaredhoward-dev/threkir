@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'account_erasure.dart';
+import 'account_erasure_markers.dart';
 import 'active_plan_cache.dart';
 import 'apple_watch_route_bridge.dart';
 import 'audio_cues.dart';
@@ -24,6 +26,8 @@ import 'engagement_cache.dart';
 import 'firebase_push_messaging.dart';
 import 'follow_state.dart';
 import 'foreign_row_cleanup.dart';
+import 'full_backup_job.dart';
+import 'gym_compose_draft.dart';
 import 'health_consent_gate.dart' show rememberHealthConsentAnswers;
 import 'in_progress_recovery.dart';
 import 'l10n/gen/app_localizations.dart';
@@ -254,6 +258,7 @@ void main() async {
   // depends on anything else — the previous sequential-await chain was
   // just paying plugin-channel round-trip latency N times for no reason.
   final store = LocalRunStore();
+  LocalRunStore.app = store;
   final routeStore = LocalRouteStore();
   final gearStore = LocalGearStore();
   final gymStore = LocalGymStore();
@@ -274,6 +279,9 @@ void main() async {
   // channels (`getApplicationDocumentsDirectory`, `getApplicationCacheDirectory`,
   // `SharedPreferences.getInstance`, etc.) multiplex fine.
   launchTrace.mark('env');
+  // Before any store reads its folder: what a deleted account left in the
+  // folders that carry no owner, when the app was killed while erasing it.
+  final erasures = await AccountErasureMarkers.sweepAtLaunch();
   await Future.wait([
     launchTrace.time('tiles', () => TileCache.init()),
     launchTrace.time('runs', () => store.init()),
@@ -408,6 +416,27 @@ void main() async {
   // shared device's next account neither sees nor sync-pushes the prior
   // account's local route library.
   routeStore.currentUserIdProvider = () => api?.userId;
+  GymComposeDraftStore.shared.currentUserIdProvider = () => api?.userId;
+
+  // Before recovery and sync, neither of which may touch what is left of a
+  // deleted account. Does nothing unless an erasure was cut short.
+  if (erasures != null) {
+    final erasure = AccountErasure(
+      markers: erasures,
+      api: api,
+      runStore: store,
+      routeStore: routeStore,
+      watchQueue: watchQueue,
+      stravaImport: StravaImportService.of(store),
+      settings: settingsErasureSteps(api: api, settingsSync: settingsSync),
+      deviceWide: deviceWideErasureSteps(
+        runStore: store,
+        singletonStores: [gearStore, gymStore, foodStore],
+      ),
+    );
+    registerActiveAccountErasure(erasure);
+    await erasure.resume();
+  }
 
   // Recovery runs AFTER the owner-tag providers are wired, not before:
   // `store.save` only stamps `created_by_user_id` when the provider is
@@ -666,6 +695,10 @@ void main() async {
         // account keeps its own history), but the in-progress snapshot is
         // not tagged and would be adopted by whoever signs in next.
         wipeInProgressRecording(store);
+        unawaited(wipeMapPositions());
+        // A finished backup holds the account's whole history and waits in
+        // memory to be shared; its screen only drops it while it is open.
+        FullBackupJob.instance.clear();
         // Queued race finisher times are filed under whoever is signed in
         // when they replay; the departing account's go with it, as on Wear.
         clearPendingRaceResults();

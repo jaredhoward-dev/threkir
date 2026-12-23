@@ -19,6 +19,8 @@
     "mcp_gym_write": { "enabled": false },
     "mcp_gym_log_write": { "enabled": false },
     "mcp_training_load_read": { "enabled": false },
+    "mcp_saved_routes": { "enabled": false },
+    "mcp_plan_upkeep": { "enabled": false },
     "recently_deleted": { "enabled": false }
   },
   "function_env": {

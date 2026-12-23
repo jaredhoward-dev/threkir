@@ -195,6 +195,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   // picker and banner-flagged when the active one is cancelled, so a member
   // can't RSVP to an occurrence that was called off.
   Set<DateTime> _cancelled = const {};
+  bool _cancellationsKnown = true;
   /// The series as a platform recurrence rule, or null for a one-off event and
   /// for the rare recurring shape the rule grammar cannot state without
   /// diverging from the occurrences this screen lists.
@@ -792,7 +793,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         _results = bodyResults[1] as List<EventResultView>;
         _raceSession = bodyResults[2] as RaceSessionRow?;
         _meetPoint = bodyResults[3] as ({double lat, double lng})?;
-        _cancelled = bodyResults[4] as Set<DateTime>;
+        final cancelled = bodyResults[4] as Set<DateTime>?;
+        _cancelled = cancelled ?? const {};
+        _cancellationsKnown = cancelled != null;
         _instances = [
           for (final d in instances)
             if (!_cancelled.contains(d.toUtc())) d,
@@ -966,7 +969,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (picked == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await widget.social.rsvpEvent(e.row.id, 'going', inst, courseId: picked);
+      await _sendRsvp(e, inst, 'going', courseId: picked);
       await _load();
     } catch (err) {
       if (mounted) {
@@ -1336,6 +1339,38 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     await _load();
   }
 
+  /// Every answer this page writes goes through here. A called-off occurrence
+  /// is said to be so and nothing but a decline is sent (decisions § 3173).
+  /// The page's own cancellations answer, read at the send because a reload
+  /// can land while the course picker is open; when they could not be read it
+  /// asks again, and a check that fails throws like a failed write. The server
+  /// refuses it too, for a run called off since (decisions § 3176).
+  Future<void> _sendRsvp(EventView e, DateTime inst, String status,
+      {String? courseId}) async {
+    var calledOff = status != 'declined' &&
+        (_cancellationsKnown
+            ? _cancelled.contains(inst.toUtc())
+            : await widget.social
+                .isOccurrenceCalledOff(e.row.id, inst)
+                .timeout(kBackendLoadTimeout));
+    if (!calledOff) {
+      try {
+        await widget.social
+            .rsvpEvent(e.row.id, status, inst, courseId: courseId);
+      } catch (err) {
+        if (!isCalledOffRefusal(err)) rethrow;
+        calledOff = true;
+      }
+    }
+    if (calledOff && mounted) {
+      showTopBanner(
+        context,
+        AppLocalizations.of(context).eventOccurrenceCancelled,
+        duration: const Duration(seconds: 6),
+      );
+    }
+  }
+
   Future<void> _rsvp(String status) async {
     final e = _event;
     final inst = _activeInstance;
@@ -1364,8 +1399,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (isSameNext) {
         await widget.social.clearRsvp(e.row.id, inst);
       } else {
-        await widget.social
-            .rsvpEvent(e.row.id, status, inst, courseId: courseId);
+        await _sendRsvp(e, inst, status, courseId: courseId);
       }
     } catch (err) {
       // RSVP is the primary action, so its failure says why (offline, signed
@@ -1389,7 +1423,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
       return;
     }
-    // The RSVP landed; a failed reload after it is not a failed RSVP.
+    // The RSVP landed or was called off; a failed reload after it is not a
+    // failed RSVP.
     try {
       await _load();
     } finally {
@@ -1686,7 +1721,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 onOpen: () => _open
                     .openOnce(() => _openParkCourse(e.parkCourse!)),
                 onRun: eventCourseRunOffered(
-                  nextLive: e.hasLiveOccurrence ? e.nextInstanceStart : null,
+                  nextLive: e.confirmedNextStart,
                   goingNext: e.viewerRsvp == 'going',
                   started: _startedOccurrence,
                   goingStarted: _goingStarted,
@@ -1829,10 +1864,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   /// "Add to calendar" for the occurrence on screen, plus "Add whole series"
   /// when the series has an expressible recurrence rule. Withheld for a past or
-  /// called-off occurrence — a calendar entry for either is noise.
+  /// called-off occurrence — a calendar entry for either is noise — and when
+  /// the cancellations could not be read, since the entry outlives the page.
   List<Widget> _buildCalendarActions(ThemeData theme, EventView e) {
     final active = _activeInstance;
     if (active == null ||
+        !_cancellationsKnown ||
         active.isBefore(DateTime.now()) ||
         _cancelled.contains(active.toUtc())) {
       return const [];
@@ -2358,7 +2395,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _buildCourses(ThemeData theme) {
     final l10n = AppLocalizations.of(context);
     final mine = _myCourseId;
-    final canPick = _viewerGoing && _courses.length > 1;
+    final canPick = _canRsvp && _viewerGoing && _courses.length > 1;
     return Column(
       key: const Key('event-courses'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2626,7 +2663,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 _clock(_raceSession?.windowClosesAt)),
             style: theme.textTheme.bodyMedium,
           ),
-          if (!_viewerGoing) ...[
+          if (_canRsvp && !_viewerGoing) ...[
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const ValueKey('self-timed-join'),

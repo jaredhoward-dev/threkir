@@ -1,4 +1,4 @@
--- Pins 20280410110000 (issue #1684 P3.5, decisions § 3202): the trash behind
+-- Pins 20280422110000 (issue #1684 P3.5, decisions § 3202): the trash behind
 -- "Recently deleted".
 --
 --   1. The switch off refuses all four functions and changes nothing.

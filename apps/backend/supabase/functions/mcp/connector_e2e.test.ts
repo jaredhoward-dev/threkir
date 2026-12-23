@@ -228,15 +228,27 @@ async function startAuthorize(
   return res;
 }
 
+async function recordConsentPage(user: Session, authorizationId: string, page: number): Promise<void> {
+  const res = await fetch(`${BASE}/rest/v1/rpc/record_connector_consent`, {
+    method: 'POST',
+    headers: { apikey: ANON_KEY, authorization: `Bearer ${user.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_authorization_id: authorizationId, p_page_version: page }),
+  });
+  if (!res.ok) throw new Error(`consent page record: HTTP ${res.status} ${await errorOf(res)}`);
+  await res.body?.cancel();
+}
+
 /// Authorize, approve on the consent screen as the signed-in user, exchange
 /// the code with PKCE and `resource`, and prove the code is bound to its
-/// redirect address and verifier and cannot be replayed.
+/// redirect address and verifier and cannot be replayed. `page` is the consent
+/// page version recorded for it as the web page does, null for none.
 async function connect(
   as: AuthServer,
   clientId: string,
   clientName: string,
   user: Session,
   redirectUri = CLAUDE_CALLBACK,
+  page: number | null = 3,
 ): Promise<string> {
   const verifier = randomB64url(32);
   const state = randomB64url(16);
@@ -264,6 +276,7 @@ async function connect(
   });
   if (!consent.ok) throw new Error(`consent approve: HTTP ${consent.status} ${await errorOf(consent)}`);
   const redirectUrl: string = (await consent.json()).redirect_url;
+  if (page !== null) await recordConsentPage(user, authorizationId, page);
   const back = new URL(redirectUrl);
   assertEquals(`${back.origin}${back.pathname}`, redirectUri, 'approval redirects to the client callback');
   assertEquals(back.searchParams.get('state'), state, 'approval returns the same state');
@@ -933,6 +946,24 @@ Deno.test({
       assertEquals(grants.status, 200, 'the grant list');
       const listed: Array<{ client: { id: string } }> = await grants.json();
       assert(listed.some((g) => g.client.id === id), 'the approved client is on the grant list the page reads');
+      // Allowing it again records the page through the request Auth approved by itself.
+      await recordConsentPage(morgan, authorizationId, 3);
+    });
+
+    await t.step('an app with no consent page on record gets what the oldest one listed, with its token too', async () => {
+      const name = 'Connector e2e, no page on record';
+      const id = await registerClient(as, name);
+      const token = await connect(as, id, name, morgan, CLAUDE_CALLBACK, null);
+      const headers = { apikey: ANON_KEY, authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const rpc = (fn: string, body: unknown) =>
+        fetch(`${BASE}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(body) });
+      const page = await rpc('mcp_consent_page', {});
+      assertEquals([page.status, await page.json()], [200, 1], 'the version the database holds it to');
+      const goals = await rpc('mcp_get_goals', {});
+      assertEquals(await errorOf(goals), 'MCPF1', 'goals, which that page did not list, are refused');
+      const own = await rpc('record_connector_consent', { p_authorization_id: 'x', p_page_version: 3 });
+      assert(!own.ok, 'the app cannot record a page for itself');
+      await own.body?.cancel();
     });
 
     // Last: it spends the runner's minute.

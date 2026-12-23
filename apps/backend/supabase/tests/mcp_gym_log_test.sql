@@ -1,4 +1,4 @@
--- Pins migration 20280410105000 (issue #1684 P2.1, P2.2; decisions § 3201): a
+-- Pins migration 20280422105000 (issue #1684 P2.1, P2.2; decisions § 3201): a
 -- connected app logs a gym workout and takes back one it logged.
 --
 --   1. A logged workout gives the same totals, sets, lift records and
@@ -17,6 +17,8 @@
 --   8. Only mcp_connector and service_role may call the two functions.
 begin;
 select plan(61);
+-- What each consent page opens is mcp_consent_page_test.sql's subject.
+select tests.connector_on_newest_page();
 
 -- A: connected. B: types the same workout in the app.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)

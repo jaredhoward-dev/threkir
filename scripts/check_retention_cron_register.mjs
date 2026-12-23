@@ -111,6 +111,10 @@ export const EXCLUDED_JOBS = [
 		name: 'enqueue-course-line-surveys',
 		reason: 'Enqueues the weekly course line survey jobs behind a default-off flag; deletes nothing.',
 	},
+	{
+		name: 'requeue-lost-jobs',
+		reason: 'Puts a job whose worker died back in the queue, or fails it; updates and inserts jobs, deletes nothing.',
+	},
 	{ name: 'jobs-stuck-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-failed-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-backlog-alert', reason: 'Operational alert on the jobs queue; reads only.' },

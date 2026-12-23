@@ -4045,6 +4045,8 @@ export type Database = {
           id: number
           last_seen_at: string
           match: string
+          matched_text: string | null
+          matched_trail: string | null
           missing_reads: number
           missing_since: string | null
           park_course_id: string
@@ -4063,6 +4065,8 @@ export type Database = {
           id?: never
           last_seen_at?: string
           match: string
+          matched_text?: string | null
+          matched_trail?: string | null
           missing_reads?: number
           missing_since?: string | null
           park_course_id: string
@@ -4081,6 +4085,8 @@ export type Database = {
           id?: never
           last_seen_at?: string
           match?: string
+          matched_text?: string | null
+          matched_trail?: string | null
           missing_reads?: number
           missing_since?: string | null
           park_course_id?: string
@@ -4170,6 +4176,7 @@ export type Database = {
           status: string
           status_checked_at: string | null
           status_note: string | null
+          trail_names: string[]
           walk_in: Json | null
         }
         Insert: {
@@ -4197,6 +4204,7 @@ export type Database = {
           status?: string
           status_checked_at?: string | null
           status_note?: string | null
+          trail_names?: string[]
           walk_in?: Json | null
         }
         Update: {
@@ -4224,6 +4232,7 @@ export type Database = {
           status?: string
           status_checked_at?: string | null
           status_note?: string | null
+          trail_names?: string[]
           walk_in?: Json | null
         }
         Relationships: [
@@ -8415,6 +8424,8 @@ export type Database = {
           id: number
           last_seen_at: string
           match: string
+          matched_text: string
+          matched_trail: string
           park_course_id: string
           park_name: string
           park_slug: string
@@ -9082,6 +9093,20 @@ export type Database = {
         Args: { p_draft_id: string }
         Returns: undefined
       }
+      disconnect_deauthorized_athlete: {
+        Args: {
+          p_event_time: number
+          p_external_id: string
+          p_provider: string
+          p_refused_updated_at?: string
+          p_refused_user_id?: string
+        }
+        Returns: {
+          outcome: string
+          updated_at: string
+          user_id: string
+        }[]
+      }
       discoverable_routes_in_bbox: {
         Args: {
           p_dist_max?: number[]
@@ -9307,6 +9332,8 @@ export type Database = {
         Returns: {
           client_id: string
           client_name: string
+          consent_page_approved_at: string
+          consent_page_version: number
           granted_at: string
           id: string
           revoked_at: string
@@ -10056,6 +10083,7 @@ export type Database = {
       }
       mcp_badges_and_streaks: { Args: never; Returns: Json }
       mcp_challenges: { Args: never; Returns: Json }
+      mcp_consent_page: { Args: never; Returns: number }
       mcp_create_gym_routine: {
         Args: { payload: Json }
         Returns: {
@@ -10847,6 +10875,10 @@ export type Database = {
         Returns: string
       }
       record_coach_consent: { Args: never; Returns: string }
+      record_connector_consent: {
+        Args: { p_authorization_id: string; p_page_version: number }
+        Returns: undefined
+      }
       record_course_line_survey: {
         Args: {
           p_course_id: string

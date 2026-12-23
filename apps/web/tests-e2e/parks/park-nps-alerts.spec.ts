@@ -24,6 +24,7 @@ const COURSES = [
 ] as const;
 const CLOSE_NOTE = `Closed by the park for a prescribed fire ${TAG}.`;
 const SEASONAL = { slug: 'snow-loop', name: `Snow Loop ${TAG}` } as const;
+const RIDGE_EVIDENCE = 'The Snead Farm Trail is closed between the overlook and the farm.';
 const SEASONAL_NOTE = `The road to the trailhead is not plowed ${TAG}.`;
 // A one-off closure in force now: the hourly season sync derives the same
 // reopening day, so it never flips the course back to open mid-run.
@@ -109,20 +110,22 @@ test.beforeAll(async () => {
 		season_reopens_on: SEASON_REOPENS_ON,
 	});
 	if (seasonal.error) throw seasonal.error;
-	const flag = (courseId: string, alertId: string, title: string) => ({
+	const flag = (courseId: string, alertId: string, title: string, trail: string | null = null) => ({
 		course_id: courseId,
 		alert_id: alertId,
 		category: 'Park Closure',
 		title,
 		description: 'Closed until further notice.',
 		url: 'https://www.nps.gov/zzzz/planyourvisit/conditions.htm',
-		match: 'named',
+		match: trail ? 'trail_unclear' : 'named',
+		matched_trail: trail,
+		matched_text: trail ? RIDGE_EVIDENCE : null,
 	});
 	const { error } = await admin.rpc('record_park_nps_alerts', {
 		p_park_id: parkId,
 		p_flags: [
 			flag(courseIds[0], `FIRE-${TAG}`, `Prescribed fire at the meadow ${TAG}`),
-			flag(courseIds[1], `SLIDE-${TAG}`, `Rock slide on the ridge ${TAG}`),
+			flag(courseIds[1], `SLIDE-${TAG}`, `Rock slide on the ridge ${TAG}`, 'Snead Farm Trail'),
 		],
 		p_seen_alert_ids: [`FIRE-${TAG}`, `SLIDE-${TAG}`],
 	});
@@ -233,6 +236,11 @@ test.describe.serial('NPS park alerts review', () => {
 			await page.goto('/admin/park-alerts');
 			const row = page.getByTestId('park-alert-row').filter({ hasText: `Rock slide on the ridge ${TAG}` });
 			await expect(row).toBeVisible({ timeout: 15_000 });
+			const evidence = row.getByTestId('park-alert-evidence');
+			await expect(evidence).toHaveAttribute('data-match', 'trail_unclear');
+			await expect(evidence).toContainText('Snead Farm Trail');
+			await expect(evidence).toContainText(RIDGE_EVIDENCE);
+			await expect(row).not.toContainText('The alert names this course');
 			await row.getByTestId('park-alert-dismiss').click();
 			await expect(page.getByText('Alert filed.')).toBeVisible({ timeout: 10_000 });
 			await expect(row).toHaveCount(0);

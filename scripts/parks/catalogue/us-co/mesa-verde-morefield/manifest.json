@@ -56,6 +56,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/1054544115,way/1054544116,way/174958995",
+      "trail_names": [
+        "Prater Ridge Cutoff",
+        "Prater Ridge South Loop Trail",
+        "Prater Ridge Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "mesa-verde-morefield-5k.geojson",
       "elevation_m": 108,
@@ -164,6 +169,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/1054544115,way/1054544116,way/174959287",
+      "trail_names": [
+        "Prater Ridge North Loop Trail",
+        "Prater Ridge South Loop Trail",
+        "Prater Ridge Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "mesa-verde-morefield-10k.geojson",
       "elevation_m": 225,

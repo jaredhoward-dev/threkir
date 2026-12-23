@@ -704,6 +704,14 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'Die Gesundheitsdaten in diesem Backup, etwa die Herzfrequenz, wurden nicht wiederhergestellt: Threkir speichert sie nur mit deiner Einwilligung. Erteile sie und stelle dann dieselbe Datei noch einmal wieder her.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'Die Gesundheitsdaten in diesem Backup, etwa die Herzfrequenz, wurden nicht wiederhergestellt: Wir konnten deine Einwilligung zum Speichern nicht prüfen. Stelle dieselbe Datei noch einmal wieder her, um sie zurückzuholen.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'Lauf $id wurde nicht wiederhergestellt: $error';
   }
@@ -9251,7 +9259,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Dadurch werden deine Läufe, Routen und dein Profil dauerhaft vom Server entfernt. Lokale Gerätedaten bleiben erhalten, sofern du dich nicht als neuer Nutzer anmeldest. Dies kann nicht rückgängig gemacht werden.';
+      'Dadurch werden deine Läufe, Routen und dein Profil dauerhaft vom Server entfernt, und deine Läufe und Routen auch von diesem Gerät, einschließlich noch nicht hochgeladener. Läufe, die nie zu diesem Konto gehört haben, bleiben auf diesem Gerät. Dies kann nicht rückgängig gemacht werden.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'LÖSCHEN';

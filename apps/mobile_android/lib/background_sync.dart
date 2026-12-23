@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'account_erasure_markers.dart';
 import 'backend_timeout.dart';
 import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
@@ -43,6 +44,11 @@ void callbackDispatcher() {
         return true;
       }
 
+      // The app is erasing a deleted account's data, or was killed doing so
+      // and finishes at its next start. Nothing here may be read until then.
+      final erasures = await AccountErasureMarkers.open();
+      if (erasures.any) return true;
+
       await ApiClient.initialize(url: supabaseUrl, anonKey: anonKey);
       final api = ApiClient();
       if (api.userId == null) return true;
@@ -62,6 +68,7 @@ void callbackDispatcher() {
           runStore: store,
           routeStore: routeStore,
         ),
+        stopped: () => erasures.any,
       );
     } catch (e) {
       debugPrint('Background sync error: $e');
@@ -94,12 +101,18 @@ void callbackDispatcher() {
 /// [foreignRowCleanup] runs first, as it does at the head of a foreground
 /// cycle: until it has, a club route or athlete run an older build stored as
 /// owned is pushed here and refused on every wake (decisions § 1938).
+///
+/// [stopped] is asked before each step: true ends the cycle, because the app
+/// has started erasing a deleted account from this phone (decisions § 3177).
 Future<void> runBackgroundSyncCycle(
   ApiClient api,
   LocalRunStore store,
   LocalRouteStore routeStore, {
   ForeignRowCleanup? foreignRowCleanup,
+  bool Function()? stopped,
 }) async {
+  bool stop() => stopped?.call() ?? false;
+  if (stop()) return;
   if (foreignRowCleanup != null) {
     try {
       await foreignRowCleanup.runOnce(api);
@@ -107,11 +120,13 @@ Future<void> runBackgroundSyncCycle(
       debugPrint('Background sync foreign-row reconcile failed: $e');
     }
   }
+  if (stop()) return;
   try {
     await reconcileServerRoutes(api, routeStore).timeout(kBackendLoadTimeout);
   } catch (e) {
     debugPrint('Background sync route reconcile failed: $e');
   }
+  if (stop()) return;
   // Routes before runs: a run's route link is a foreign key.
   final routeLinks = RouteLinkKeeper(store, routeStore)..listen();
   try {
@@ -119,11 +134,13 @@ Future<void> runBackgroundSyncCycle(
   } catch (e) {
     debugPrint('Background sync route drain failed: $e');
   }
+  if (stop()) return;
   try {
     await pushPendingRouteEdits(api, routeStore);
   } catch (e) {
     debugPrint('Background sync route edit push failed: $e');
   }
+  if (stop()) return;
   try {
     await pushPendingRouteMarkers(api, routeStore);
   } catch (e) {
@@ -146,6 +163,7 @@ Future<void> runBackgroundSyncCycle(
   final unsynced = unsyncedForOwner
       .where((r) => !pendingDeleteIds.contains(r.id))
       .toList();
+  if (stop()) return;
   if (unsynced.isNotEmpty) {
     try {
       final outcome = await api.saveRunsBatch(unsynced);
@@ -168,32 +186,37 @@ Future<void> runBackgroundSyncCycle(
     }
   }
   await routeLinks.kept;
+  if (stop()) return;
   try {
     await pushPendingRunEdits(api, store, routeStore: routeStore);
   } catch (e) {
     debugPrint('Background sync edit push failed: $e');
   }
+  if (stop()) return;
   try {
     await drainPendingDeletes(api, store);
   } catch (e) {
     debugPrint('Background sync delete drain failed: $e');
   }
+  if (stop()) return;
   try {
     await sendWaitingWater(api);
   } catch (e) {
     debugPrint('Background sync water send failed: $e');
   }
+  if (stop()) return;
   // After the runner's own runs. Android ends the task at ten minutes; the
   // next wake carries on with what is left.
-  if (store.queuedImportCount > 0) {
+  if (store.queuedImportCount > 0 || store.hasImportedHeartRate) {
     final until = DateTime.now().add(const Duration(minutes: 7));
     try {
       await drainImportQueue(api, store,
-          stop: () => DateTime.now().isAfter(until));
+          stop: () => stop() || DateTime.now().isAfter(until));
     } catch (e) {
       debugPrint('Background sync import queue drain failed: $e');
     }
   }
+  if (stop()) return;
   try {
     await drainPendingRouteDeletes(api, routeStore);
   } catch (e) {

@@ -20,6 +20,7 @@ import '../lib/screens/import_screen.dart';
 import '../lib/fab_clearance.dart';
 import '../lib/screens/run_screen.dart';
 import 'pump_until.dart';
+import 'store_write_watch.dart';
 
 /// A signed-in fake whose delta pull returns [deltaRuns] (empty by default:
 /// the realistic "nothing changed since last visit" shape a returning user's
@@ -867,6 +868,7 @@ void main() {
         () => prefs.runsSyncCursor == serverCursor,
         describe: 'the delta to land and store its cursor',
       );
+      await pumpUntilStoreWritesSettle(tester);
       await tester.pump();
 
       expect(api.lastCursor, DateTime.utc(2026, 7, 1, 12));

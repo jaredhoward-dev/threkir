@@ -1,4 +1,4 @@
--- The policy change notice (migrations 20280410120000 - 20280410120200, issue
+-- The policy change notice (migrations 20280422120000 - 20280422120200, issue
 -- #1684 P0.2, decisions § 3204):
 --
 --   * nothing goes out until an operator tests and then starts it;

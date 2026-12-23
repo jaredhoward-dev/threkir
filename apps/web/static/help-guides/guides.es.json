@@ -607,7 +607,7 @@
           },
           {
             "type": "p",
-            "text": "Esto elimina permanentemente de nuestros servidores tu cuenta, tus carreras, rutas, trazas, membresías de clubes y preferencias. En un móvil, las carreras guardadas en el propio dispositivo se quedan ahí hasta que inicies sesión con otra cuenta o elimines la app."
+            "text": "Esto elimina permanentemente de nuestros servidores tu cuenta, tus carreras, rutas, trazas, membresías de clubes y preferencias. Si la eliminas en la app del móvil, tus carreras y rutas también se borran de ese móvil, incluidas las que aún no se han subido. Las carreras que nunca formaron parte de esta cuenta se quedan ahí."
           },
           {
             "type": "note",

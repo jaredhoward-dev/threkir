@@ -690,7 +690,7 @@ Not a cache of another table: the runs it names are gone, so nothing can rebuild
 
 ## `deleted_items`
 
-Not a cache: the rows it holds are gone from their own tables, and nothing may derive a total, record or list from it. What it owes the caches is on restore. Rows go back through ordinary inserts, so `gym_workouts.set_count` / `volume_kg` are recomputed by `gym_sets_maintain_totals` and the exercise keys are stamped again, and the result equals what was deleted. `gym_routines.exercise_count` is client-stamped and comes back as stored. Runs (issue #1684 P3.6) will have more to recompute. Kept 28 days. Migration `20280410110000`, [decisions § 3202](../architecture/decisions.md); pgtap `deleted_items_test.sql`.
+Not a cache: the rows it holds are gone from their own tables, and nothing may derive a total, record or list from it. What it owes the caches is on restore. Rows go back through ordinary inserts, so `gym_workouts.set_count` / `volume_kg` are recomputed by `gym_sets_maintain_totals` and the exercise keys are stamped again, and the result equals what was deleted. `gym_routines.exercise_count` is client-stamped and comes back as stored. Runs (issue #1684 P3.6) will have more to recompute. Kept 28 days. Migration `20280422110000`, [decisions § 3202](../architecture/decisions.md); pgtap `deleted_items_test.sql`.
 
 ## Adding a new derived cache
 

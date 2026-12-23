@@ -46,10 +46,9 @@ function silenceWarn(): () => void {
 }
 
 Deno.test('fetchStravaActivity — a throttle is reported as a throttle, so the delivery is retried', async () => {
-	// 429 and every 5xx mean "ask again later". The
-	// webhook maps this state to a 500 so Strava redelivers; collapsing it
-	// into `not_found` would answer 200 and Strava would drop the activity
-	// permanently, losing the run with no error anywhere.
+	// 429 and every 5xx mean "ask again later". The webhook leaves the event
+	// to its queued job; collapsing this into `not_found` would settle the
+	// event and lose the run with no error anywhere.
 	const unwarn = silenceWarn();
 	for (const status of [429, 500, 502, 503, 504]) {
 		const { restore } = stubFetch(() => new Response('slow down', { status }));
@@ -64,8 +63,7 @@ Deno.test('fetchStravaActivity — a throttle is reported as a throttle, so the 
 
 Deno.test('fetchStravaActivity — every other refusal is not_found, and never a throttle', async () => {
 	// The inverse of the case above: answering `rate_limited` for a 401 would
-	// make the webhook 500 forever on a revoked token, and Strava would retry
-	// a delivery that can never succeed for three days.
+	// keep a job retrying a read that can never succeed.
 	for (const status of [400, 401, 403, 404, 410]) {
 		const { restore } = stubFetch(() => new Response('nope', { status }));
 		try {
@@ -109,7 +107,7 @@ interface RecordedFilter {
 	args: unknown[];
 }
 
-function countingClient(count: number | null) {
+function countingClient(count: number | null, error: { code: string } | null = null) {
 	const filters: RecordedFilter[] = [];
 	let table = '';
 	// deno-lint-ignore no-explicit-any
@@ -121,7 +119,7 @@ function countingClient(count: number | null) {
 		};
 	}
 	builder.then = (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) =>
-		Promise.resolve({ count, error: null }).then(onF, onR);
+		Promise.resolve({ count, error }).then(onF, onR);
 	const client = {
 		from: (t: string) => {
 			table = t;
@@ -154,17 +152,12 @@ Deno.test('isAlreadyImported — the dedupe is scoped to this user, this source 
 	assertEquals(select?.args[1], { count: 'exact', head: true });
 });
 
-Deno.test('isAlreadyImported — an unknown count is read as not-imported, never as imported', async () => {
-	// A null count is what a failed or head-less read yields. Reading it as
-	// "already imported" would silently skip the activity and lose the run;
-	// reading it as "not imported" costs at worst a duplicate the per-provider
-	// unique key still catches.
-	for (const count of [null, 0]) {
-		const { client } = countingClient(count);
-		assertEquals(await isAlreadyImported(client, 'u-1', 1), false, String(count));
+Deno.test('isAlreadyImported — a failed or missing count throws, so the event is retried', async () => {
+	for (const [count, error] of [[null, null], [null, { code: '57014' }], [0, { code: '57014' }]] as const) {
+		await assertRejects(() => isAlreadyImported(countingClient(count, error).client, 'u-1', 1), Error, 'dedupe read');
 	}
-	const { client } = countingClient(2);
-	assertEquals(await isAlreadyImported(client, 'u-1', 1), true);
+	assertEquals(await isAlreadyImported(countingClient(0).client, 'u-1', 1), false);
+	assertEquals(await isAlreadyImported(countingClient(2).client, 'u-1', 1), true);
 });
 
 /// A `runs` table holding at most one Strava run. A write lands only when

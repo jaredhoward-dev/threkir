@@ -55,6 +55,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/8802702,way/114751760,way/114758261,way/114758263,way/114758264,way/114758266,way/118671342,way/118671343,way/266737417,way/266737419,way/370576434,way/496245986,way/507680454,way/507680456,way/892116187,way/892116188,way/1004388741,way/1004388742,way/1005629127,way/1005629128,way/1079606567",
+      "trail_names": [
+        "Matildaville Trail",
+        "Old Carriage Road",
+        "Ridge Trail",
+        "River Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "great-falls-5k.geojson",
       "elevation_m": 78,
@@ -245,6 +251,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/8802702,way/114751760,way/114758261,way/114758263,way/114758264,way/114758266,way/118671342,way/118671343,way/266737417,way/266737419,way/370576434,way/496245986,way/507680454,way/507680456,way/892116187,way/892116188,way/1004388741,way/1004388742,way/1005629127,way/1005629128,way/1079606567",
+      "trail_names": [
+        "Matildaville Trail",
+        "Old Carriage Road",
+        "Ridge Trail",
+        "River Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "great-falls-10k.geojson",
       "elevation_m": 155,
@@ -477,6 +489,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/8802702,way/114751757,way/114751760,way/114758261,way/114758263,way/114758264,way/114758267,way/114758268,way/118671342,way/118671343,way/266737417,way/266737419,way/284278888,way/370576434,way/496245986,way/507680454,way/507680455,way/507680456,way/892116187,way/892116188,way/892116192,way/892116193,way/960085091,way/960085092,way/960085093,way/960085094,way/1004388741,way/1004388742,way/1005629127,way/1005629128,way/1079606567,way/1486756681,way/1486756682,way/1486756684,way/1524971791,way/1524971792",
+      "trail_names": [
+        "Matildaville Trail",
+        "Old Carriage Road",
+        "Ridge Trail",
+        "River Trail",
+        "Swamp Ridge Connector Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "great-falls-half.geojson",
       "elevation_m": 439,

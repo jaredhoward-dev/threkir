@@ -12,15 +12,14 @@
 //     → upload track → insert row → ack 200. The 2-second Strava
 //     timeout fired regularly on a cold activity-detail fetch + slow
 //     stream upload, causing Strava-side retries.
-//   - Go is asynchronous: parse → freshness → dedupe → enqueue
-//     `kind='strava_event'` job → ack 200 immediately. The worker
+//   - Go is asynchronous: parse → freshness → enqueue a
+//     `kind='strava_event'` job → dedupe → ack 200 immediately. The worker
 //     drains the job and does the activity fetch + stream upload off
 //     the request path. Matches Strava's own recommendation: ack
 //     within 2s, ingest async.
 //
-// Roll-back: the Go handler rolls back the `webhook_events` dedupe
-// insert when the upstream Strava fetch returns 429 / 503 so the
-// next retry attempts reaches the activity-fetch stage cleanly.
+// The job is queued before the dedupe row is reserved, because a
+// redelivery is acknowledged from that row alone (decisions § 3171).
 package stravahook
 
 import (
@@ -44,7 +43,7 @@ import (
 //     `hub.challenge` + `hub.verify_token`; we echo the challenge
 //     after timing-safe-comparing the verify token).
 //   - POST /v1/strava/webhook  — activity event (we parse, gate by
-//     freshness + dedupe, enqueue a `strava_event` job, return 200).
+//     freshness, enqueue a `strava_event` job, dedupe, return 200).
 //
 // Both methods require the shared secret, timing-safe compared. It is
 // accepted from the `X-Webhook-Secret` header (preferred) or from the
@@ -97,14 +96,11 @@ type Server struct {
 
 	Log *slog.Logger
 
-	// ipLimiter throttles unauthenticated webhook requests per
-	// client IP before the secret-gate runs. Defense against an
-	// attacker grinding the URL secret at network speed — without
-	// it, `timingSafeEqual` only closes the per-byte side channel,
-	// not the offline guess rate. The EF version (`apps/backend/
-	// supabase/functions/strava-webhook/index.ts`) does the same
-	// via `checkRateLimit(ipBucketKey, 60, 3600, failClosed)`.
-	// /audit/strava May 2026 Critical #2.
+	// ipLimiter bounds the wrong guesses one client IP may send. A
+	// caller with the right secret is never counted: Strava's
+	// deliveries come from a few addresses, and a busy hour of them
+	// must not be answered 429 (decisions § 3179). The EF version is
+	// `strava-webhook/gate.ts`.
 	ipLimitOnce sync.Once
 	ipLimitImpl *ipRateLimiter
 }
@@ -114,6 +110,8 @@ type Server struct {
 // Production wires SupabaseClient.EnqueueStravaEvent.
 type JobEnqueuer interface {
 	EnqueueStravaEvent(ctx context.Context, payload StravaEventPayload) (int64, error)
+	// TakeBackJob deletes a job no worker has claimed yet.
+	TakeBackJob(ctx context.Context, jobID int64) error
 }
 
 // WebhookEventsStore is the dedupe surface bound to the
@@ -178,9 +176,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	// audit/strava May 2026 Low #2 — refuse to start with a short
-	// secret. 32 chars is the floor we enforce; below that a brute-
-	// force at 60 req/h (the IP rate-limit ceiling) would clear the
-	// space in < 1 day. Empty short-circuit kept first since a
+	// secret. 32 chars is the floor we enforce, and what keeps the
+	// secret out of reach of guessing. Empty short-circuit kept first since a
 	// missing secret needs the more specific log line.
 	if s.WebhookSecret == "" {
 		s.log().Error("strava webhook: secret not configured; refusing")
@@ -192,13 +189,6 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"webhook_not_configured"}`, http.StatusServiceUnavailable)
 		return
 	}
-	// Per-IP throttle BEFORE the secret-compare. Matches the EF
-	// pattern (60/hour fail-closed). /audit/strava Critical #2.
-	if !s.ipLimiter().allow(clientIP(r), s.now()) {
-		w.Header().Set("Retry-After", "60")
-		http.Error(w, `{"error":"rate_limited"}`, http.StatusTooManyRequests)
-		return
-	}
 	// Header first, and NOT as a preference among equals: when the
 	// caller supplies it, it is the value we judge, so a wrong header
 	// gets no second try at the query param. Both collapse to one
@@ -208,7 +198,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		supplied = r.URL.Query().Get("secret")
 	}
 	if !timingSafeEqual(supplied, s.WebhookSecret) {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+		s.refuseUncredentialed(w, r, supplied)
 		return
 	}
 
@@ -221,6 +211,17 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", "GET, POST")
 		http.Error(w, `{"error":"method_not_allowed"}`, http.StatusMethodNotAllowed)
 	}
+}
+
+// refuseUncredentialed answers a caller that failed a credential check: 403,
+// or 429 once its address has spent the hour's allowance of wrong guesses.
+func (s *Server) refuseUncredentialed(w http.ResponseWriter, r *http.Request, guess string) {
+	if guess != "" && !s.ipLimiter().allow(clientIP(r), s.now()) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, `{"error":"rate_limited"}`, http.StatusTooManyRequests)
+		return
+	}
+	http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
 }
 
 // handleHandshake responds to Strava's subscription verification
@@ -239,14 +240,14 @@ func (s *Server) handleHandshake(w http.ResponseWriter, r *http.Request) {
 	challenge := r.URL.Query().Get("hub.challenge")
 	verifyToken := r.URL.Query().Get("hub.verify_token")
 	if !timingSafeEqual(verifyToken, s.VerifyToken) {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+		s.refuseUncredentialed(w, r, verifyToken)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"hub.challenge": challenge})
 }
 
-// handlePost parses, validates, dedupes, and enqueues the event.
+// handlePost parses, validates, enqueues, and dedupes the event.
 // Returns 200 fast — actual ingest happens in the worker's
 // `handleStravaEvent` job dispatch.
 func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
@@ -273,8 +274,7 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 
 	// An athlete revoking our access. Strava API terms require acting on
 	// it, so it is enqueued for the worker to disconnect the integration.
-	// Every exit is a 200: Strava retries a non-200 and a retry cannot do
-	// what this attempt could not. Not deduped (disconnecting is
+	// Not deduped (disconnecting is
 	// idempotent) but freshness-gated, so a captured POST replayed later
 	// cannot cut a re-established connection.
 	if event.isAthleteDeauthorization() {
@@ -286,7 +286,7 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			s.log().Error("strava webhook: deauthorization enqueue failed",
 				"err", err, "owner_id", event.OwnerID)
-			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "enqueue_failed"})
+			http.Error(w, `{"error":"enqueue_failed"}`, http.StatusInternalServerError)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job_id": jobID})
@@ -334,35 +334,30 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Dedupe insert — first writer wins. Strava-side retry of the
-	// same event lands on the 23505 path and gets 200-ok-skipped.
+	// Queued before anything can acknowledge it: a redelivery is answered
+	// 200 from the dedupe row alone, so the row may exist only once the job
+	// does (decisions § 3171). Nothing is reserved when this fails, so
+	// Strava's redelivery is worked.
 	eventID := fmt.Sprintf("%d:%d:%s:%d",
 		event.OwnerID, event.ObjectID, event.AspectType, event.EventTime)
-	inserted, err := s.WebhookEvents.InsertWebhookEvent(r.Context(), "strava", eventID)
-	if err != nil {
-		s.log().Error("strava webhook: dedupe insert failed", "err", err, "event_id", eventID)
-		http.Error(w, `{"error":"dedupe_failed"}`, http.StatusInternalServerError)
-		return
-	}
-	if !inserted {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "skipped": "duplicate_event"})
-		return
-	}
-
-	// Enqueue the job. The worker's handleStravaEvent dispatch
-	// takes it from here.
 	jobID, err := s.Enqueuer.EnqueueStravaEvent(r.Context(), event)
 	if err != nil {
-		// If we enqueued the job after committing the dedupe row,
-		// a later retry would be silently swallowed. Return 500
-		// so Strava retries; the operator should see this in logs
-		// and investigate. (The dedupe row rollback isn't done
-		// here — it's done by the worker's rate-limit handling
-		// when the activity fetch fails. Enqueue failures are
-		// platform-level and warrant alerting.)
 		s.log().Error("strava webhook: enqueue failed",
 			"err", err, "event_id", eventID, "owner_id", event.OwnerID)
 		http.Error(w, `{"error":"enqueue_failed"}`, http.StatusInternalServerError)
+		return
+	}
+
+	inserted, err := s.WebhookEvents.InsertWebhookEvent(r.Context(), "strava", eventID)
+	if err != nil {
+		// The job stands on its own; a redelivery would only queue a second
+		// one, and the worker does an event's work once.
+		s.log().Warn("strava webhook: dedupe insert failed; event queued", "err", err, "event_id", eventID)
+	} else if !inserted {
+		if err := s.Enqueuer.TakeBackJob(r.Context(), jobID); err != nil {
+			s.log().Warn("strava webhook: duplicate's job not taken back", "err", err, "job_id", jobID)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "skipped": "duplicate_event"})
 		return
 	}
 
@@ -452,9 +447,7 @@ func clientIP(r *http.Request) string {
 }
 
 // ipLimiter returns the lazily-initialised per-IP token bucket. 60
-// requests / hour matches the EF rate-limit (`audit/strava` Critical
-// #2). A legitimate Strava callback IP set sees << 60/hour on this
-// endpoint; an attacker grinding the secret gets throttled fast.
+// wrong guesses / hour matches the EF (`strava-webhook/gate.ts`).
 func (s *Server) now() time.Time {
 	if s.Now != nil {
 		return s.Now()
@@ -470,8 +463,8 @@ func (s *Server) ipLimiter() *ipRateLimiter {
 }
 
 // maxIPBuckets bounds the limiter's table. The key comes from clientIP, which
-// trusts caller-supplied forwarding headers, and the throttle runs BEFORE the
-// shared-secret compare — so an unauthenticated caller mints one bucket per
+// trusts caller-supplied forwarding headers, and the throttle counts callers
+// without the secret — so an unauthenticated caller mints one bucket per
 // fabricated header value. Retained for the process lifetime that is an OOM,
 // and the process is the one the job-drain loop runs in (500k fabricated IPs
 // held ~88 MB and were never released).

@@ -1,4 +1,4 @@
--- Pins migration 20280410130000 (decisions § 3203): a connected app reads the
+-- Pins migration 20280422130000 (decisions § 3203): a connected app reads the
 -- runner's training load, badges, streaks and challenges.
 --
 --   1. mcp_training_load returns today's and 12 earlier weeks' figures, which
@@ -19,6 +19,8 @@
 -- training_load_vectors_test.sql.
 begin;
 select plan(35);
+-- What each consent page opens is mcp_consent_page_test.sql's subject.
+select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values

@@ -279,6 +279,49 @@ void main() {
   });
 
   testWidgets(
+    'an unclaimed time on another course shows, and the chosen one is still waited for',
+    (tester) async {
+      final api = _FakeApi();
+      await pumpDetail(tester, api);
+
+      final unclaimed = {
+        ..._time,
+        'effort_id': 'effort-2',
+        'course_name': 'Old Mill Loop',
+        'state': 'unclaimed',
+        'counts_on_boards': false,
+      };
+      api.times = [unclaimed];
+      await tester.pump(every);
+      await pumpUntil(
+        tester,
+        () => find.textContaining('Old Mill Loop').evaluate().isNotEmpty,
+        describe: 'the unclaimed time',
+      );
+      expect(find.text(_pending), findsOneWidget);
+
+      final reads = api.timeReads;
+      await tester.pump(every);
+      await tester.pump();
+      expect(
+        api.timeReads,
+        reads + 1,
+        reason: 'an unchanged list does not have the chips read again',
+      );
+      expect(find.text(_pending), findsOneWidget);
+
+      api.times = [unclaimed, _time];
+      await tester.pump(every);
+      await pumpUntil(
+        tester,
+        () => find.textContaining('Beaver Lake Trail').evaluate().isNotEmpty,
+        describe: 'the course time chip',
+      );
+      expect(find.byKey(_line), findsNothing);
+    },
+  );
+
+  testWidgets(
     'the pending line goes when the server says the run was scored, with no time',
     (tester) async {
       final api = _FakeApi();

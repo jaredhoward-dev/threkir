@@ -1,4 +1,4 @@
--- Pins 20280410140000 (issue #1647, decisions § 3207): a course closed for an
+-- Pins 20280422140000 (issue #1647, decisions § 3207): a course closed for an
 -- NPS alert reopens when the alert is over, and only then.
 --
 -- "Over" is three days and three complete reads off the feed, or the recorded

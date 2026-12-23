@@ -565,7 +565,7 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// year and when (migration 20280329100000).
 		{ entry: 'run_deletions.json', table: 'run_deletions', filter: uidEq, select: '*' },
 		// deleted_items — what is in Recently deleted, whole, for the 28 days it
-		// is kept (migration 20280410110000).
+		// is kept (migration 20280422110000).
 		{ entry: 'deleted_items.json', table: 'deleted_items', filter: uidEq, select: '*' },
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration

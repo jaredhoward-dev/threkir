@@ -12,11 +12,20 @@
 ///     Meadows Loop"). An `Information` alert must also say something is
 ///     closed, rerouted or hazardous, so "Ticket Required to Hike Old Rag"
 ///     flags nothing.
+///   * `trail`: the alert closes a trail the course walks (./trails.ts), with
+///     the trail and the words that matched as evidence.
+///   * `trail_unclear`: it closes a section of one, or words it so that only a
+///     person can tell whether the course is affected; same evidence.
 ///   * `park_wide`: the alert says the whole park, or every trail, is closed
 ///     ("The park is closed", "all trails are closed"); every course it does
 ///     not name. NPS files partial closures (a parking lot, a climbing area)
 ///     under the `Park Closure` category too, so the category alone is not
 ///     enough.
+///
+/// One alert flags a course once, by the first of `named`, `trail`,
+/// `park_wide` and `trail_unclear` that holds.
+
+import { matchTrails } from './trails.ts';
 
 export const NPS_ALERTS_URL = 'https://developer.nps.gov/api/v1/alerts';
 
@@ -40,7 +49,7 @@ export const TITLE_MAX = 300;
 export const DESCRIPTION_MAX = 2000;
 export const URL_MAX = 500;
 
-export type AlertMatch = 'named' | 'park_wide';
+export type AlertMatch = 'named' | 'trail' | 'trail_unclear' | 'park_wide';
 
 export interface NpsAlert {
   id: string;
@@ -54,6 +63,8 @@ export interface NpsAlert {
 export interface SweepCourse {
   id: string;
   name: string;
+  /// The OSM names of the ways the course walks (`park_courses.trail_names`).
+  trail_names: string[];
 }
 
 /// A type alias, not an interface, so it is assignable to the `Json` the
@@ -66,7 +77,17 @@ export type CourseFlag = {
   description: string;
   url: string | null;
   match: AlertMatch;
+  matched_trail: string | null;
+  matched_text: string | null;
 };
+
+export interface CourseMatch {
+  courseId: string;
+  match: AlertMatch;
+  /// The trail and the alert's words, for the two trail kinds.
+  trail?: string;
+  text?: string;
+}
 
 export interface AlertsPage {
   alerts: NpsAlert[];
@@ -172,16 +193,22 @@ const PARK_WIDE = [
 /// The courses one alert may affect, each with how it matched. A park-wide
 /// alert flags every course, the ones it also names as `named`: "the park is
 /// closed except the Beaver Lake Trail" is one the operator has to read.
-export function matchAlert(alert: NpsAlert, courses: readonly SweepCourse[]): Array<{ courseId: string; match: AlertMatch }> {
+export function matchAlert(alert: NpsAlert, courses: readonly SweepCourse[]): CourseMatch[] {
   const text = normalise(`${alert.title} ${alert.description}`);
   const information = alert.category.toLowerCase() === 'information';
-  if (information && !CLOSURE_WORDS.test(text)) return [];
-  const names = (c: SweepCourse) => courseNames(c.name).some((n) => text.includes(` ${n} `));
-  const parkWide = PARK_WIDE.some((re) => re.test(text));
-  const out: Array<{ courseId: string; match: AlertMatch }> = [];
+  const closureWords = !information || CLOSURE_WORDS.test(text);
+  const names = (c: SweepCourse) => closureWords && courseNames(c.name).some((n) => text.includes(` ${n} `));
+  const parkWide = closureWords && PARK_WIDE.some((re) => re.test(text));
+  const out: CourseMatch[] = [];
   for (const c of courses) {
-    if (names(c)) out.push({ courseId: c.id, match: 'named' });
-    else if (parkWide) out.push({ courseId: c.id, match: 'park_wide' });
+    if (names(c)) {
+      out.push({ courseId: c.id, match: 'named' });
+      continue;
+    }
+    const hit = matchTrails(alert.title, alert.description, c.trail_names);
+    if (hit && (!hit.unclear || !parkWide)) {
+      out.push({ courseId: c.id, match: hit.unclear ? 'trail_unclear' : 'trail', trail: hit.trail, text: hit.text });
+    } else if (parkWide) out.push({ courseId: c.id, match: 'park_wide' });
   }
   return out;
 }
@@ -191,7 +218,7 @@ export function matchAlert(alert: NpsAlert, courses: readonly SweepCourse[]): Ar
 export function flagsForPark(alerts: readonly NpsAlert[], courses: readonly SweepCourse[]): CourseFlag[] {
   const out: CourseFlag[] = [];
   for (const alert of alerts) {
-    for (const { courseId, match } of matchAlert(alert, courses)) {
+    for (const { courseId, match, trail, text } of matchAlert(alert, courses)) {
       out.push({
         course_id: courseId,
         alert_id: alert.id,
@@ -200,6 +227,8 @@ export function flagsForPark(alerts: readonly NpsAlert[], courses: readonly Swee
         description: alert.description.slice(0, DESCRIPTION_MAX),
         url: alert.url,
         match,
+        matched_trail: trail ?? null,
+        matched_text: text ?? null,
       });
     }
   }

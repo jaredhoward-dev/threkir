@@ -904,6 +904,10 @@ export type EventWithMeta = Event & {
 	 * to `starts_at`: a caller that reads a stale date as "the next one" is
 	 * exactly how a cancelled occurrence kept being advertised. */
 	next_instance_start: string | null;
+	/** False when the called-off occurrences could not be read, so
+	 * `next_instance_start` may name one. Keep showing the event, but do not
+	 * act on it as being on (decisions § 3176). */
+	cancellations_known: boolean;
 };
 
 export type ClubPostWithAuthor = ClubPost & {

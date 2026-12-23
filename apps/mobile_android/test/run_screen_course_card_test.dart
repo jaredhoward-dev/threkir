@@ -78,6 +78,7 @@ ParkCourseListing _listing({
         checkpoints: const [],
         seasonalClosures: const [],
         seasonOpenEnded: false,
+        trailNames: const [],
         laps: laps,
         walkIn: walkIn,
         createdAt: DateTime.parse('2026-01-01T00:00:00Z'),

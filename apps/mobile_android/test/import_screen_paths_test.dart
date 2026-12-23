@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:api_client/api_client.dart';
 import 'package:archive/archive.dart';
 import 'package:core_models/core_models.dart' show Run, RunSource;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/health_connect_importer.dart';
 import '../lib/import_failures.dart';
@@ -16,6 +18,7 @@ import '../lib/local_run_store.dart';
 import '../lib/screens/import_screen.dart';
 import '../lib/strava_import_service.dart';
 import 'pump_until.dart';
+import 'supabase_test_init.dart';
 
 /// Behavioural cover for the three file-picked import paths — Strava export
 /// ZIP, CSV summary, full-backup ZIP.
@@ -82,8 +85,31 @@ void _addJson(Archive archive, String path, Object body) {
   archive.addFile(ArchiveFile(path, bytes.length, bytes));
 }
 
-Uint8List _backupZip({Map<String, dynamic>? manifest}) {
+/// An account a backup restores into, whose health-data consent is [consent],
+/// or cannot be read when that is null.
+class _Account extends ApiClient {
+  _Account(this.consent);
+  final bool? consent;
+
+  @override
+  String? get userId => 'user-1';
+  @override
+  Future<bool> fetchHealthDataConsented() async =>
+      consent ?? (throw const SocketException('offline'));
+  @override
+  Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
+  @override
+  Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {}
+  @override
+  Future<void> uploadHrSeriesBytes(
+      {required String userId,
+      required String runId,
+      required Uint8List gzippedBytes}) async {}
+}
+
+Uint8List _backupZip({Map<String, dynamic>? manifest, bool heartRate = false}) {
   final archive = Archive();
+  if (heartRate) _addJson(archive, 'hr/backup-run-1.hr.json.gz', const []);
   _addJson(
       archive,
       'manifest.json',
@@ -111,6 +137,7 @@ Future<void> _pump(
   LocalRunStore store,
   File? picked, {
   bool withoutPath = false,
+  ApiClient? api,
 }) async {
   await tester.binding.setSurfaceSize(const Size(800, 2400));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -120,6 +147,7 @@ Future<void> _pump(
       supportedLocales: AppLocalizations.supportedLocales,
       home: ImportScreen(
           runStore: store,
+          apiClient: api,
           pickFilesFn: _picks(picked, withoutPath: withoutPath)),
     ),
   );
@@ -490,6 +518,28 @@ void main() {
       expect(
           find.text(l10n.importStatusBackupRestored(1, 0, 0)), findsOneWidget);
       expect(find.text(l10n.importErrorsHeader), findsOneWidget);
+    });
+
+    testWidgets('a restore that left health data out says why, and offers '
+        'consent only when it was not given', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(initializeTestSupabase);
+      final store = await _makeStore();
+      final zip = _write('hr.zip', _backupZip(heartRate: true));
+      final notAgreed = find.text(l10n.importRestoreWarnHealthNoConsent);
+      final unchecked = find.text(l10n.importRestoreWarnHealthUnchecked);
+      final review = find.text(l10n.healthConsentGiveAction);
+      for (final consent in [false, null, true]) {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(tester, store, zip, api: _Account(consent));
+        await _tapUntil(tester, _backupButton,
+            until: () => tester
+                .any(find.text(l10n.importStatusBackupRestored(1, 0, 0))),
+            describe: 'the backup to report its restore');
+        expect(notAgreed, consent == false ? findsOneWidget : findsNothing);
+        expect(review, consent == false ? findsOneWidget : findsNothing);
+        expect(unchecked, consent == null ? findsOneWidget : findsNothing);
+      }
     });
 
     testWidgets('an archive that is not a backup says so', (tester) async {

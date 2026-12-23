@@ -85,6 +85,7 @@ begin
     raise exception 'Logging gym workouts from a connected app is not switched on.'
       using errcode = 'MCPF1';
   end if;
+  perform private.mcp_require_page('gym_log_write');
   return v_uid;
 end;
 $$;

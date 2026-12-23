@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -98,7 +99,7 @@ func TestPolicyNotice_FailedSendIsRecordedNotRetriedByTheJob(t *testing.T) {
 	}{
 		{"refused by the server", fmt.Errorf("smtp send: %w", &textproto.Error{Code: 451, Msg: "u1@example.test later"}), "refused|smtp_451"},
 		{"never connected", &net.OpError{Op: "dial", Err: errors.New("refused")}, "refused|not_connected"},
-		{"no answer after the message", fmt.Errorf("smtp send: %w", errMaybeSent), "unconfirmed|no_answer"},
+		{"no answer after the message", fmt.Errorf("smtp send: %w", &unansweredSendError{io.EOF}), "unconfirmed|no_answer"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

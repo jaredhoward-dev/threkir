@@ -55,6 +55,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19805343,way/19806517,way/19835463,way/19836157,way/19836943,way/186242267,way/186242270,way/186242272,way/186242274,way/186242277,way/187339989,way/187339995,way/187339996,way/751689240,way/751689241,way/752839038,way/809725343,way/1007397549",
+      "trail_names": [
+        "Back Lane",
+        "Bocock Lane",
+        "Old Richmond-Lynchburg Stage Road",
+        "Prince Edward Court House Road",
+        "Stage Road Trail",
+        "Sweeney Trail",
+        "Tibbs Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "appomattox-court-house-5k.geojson",
       "elevation_m": 64,
@@ -254,6 +263,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19805343,way/19806517,way/19835463,way/19836157,way/19836943,way/186242267,way/186242270,way/186242272,way/186242274,way/186242277,way/187339989,way/187339995,way/187339996,way/751689240,way/751689241,way/752839038,way/809725343,way/1007397549",
+      "trail_names": [
+        "Back Lane",
+        "Bocock Lane",
+        "Old Richmond-Lynchburg Stage Road",
+        "Prince Edward Court House Road",
+        "Stage Road Trail",
+        "Sweeney Trail",
+        "Tibbs Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "appomattox-court-house-10k.geojson",
       "elevation_m": 129,

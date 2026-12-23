@@ -56,6 +56,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/294213042,way/294213043,way/1503199025,way/1503199028,way/1503199029",
+      "trail_names": [
+        "Buffalo Creek Trail",
+        "Sal Hollow Trail",
+        "Turnhole Bend Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "mammoth-cave-maple-springs-10k.geojson",
       "elevation_m": 112,
@@ -195,6 +200,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/54202626,way/294213042,way/294213043,way/1152902918,way/1503199025,way/1503199029",
+      "trail_names": [
+        "Buffalo Creek Trail",
+        "Dry Prong Trail",
+        "Sal Hollow Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "mammoth-cave-maple-springs-half.geojson",
       "elevation_m": 307,
@@ -356,6 +366,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/54202626,way/294213042,way/294213043,way/1152902918,way/1503199025,way/1503199029",
+      "trail_names": [
+        "Buffalo Creek Trail",
+        "Dry Prong Trail",
+        "Sal Hollow Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "mammoth-cave-maple-springs-marathon.geojson",
       "elevation_m": 608,

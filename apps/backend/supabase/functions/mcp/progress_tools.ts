@@ -1,7 +1,7 @@
 /// The runner's readiness and training load, badges, streaks and challenges
 /// (issue #1684 P5.1 and P5.10, issue #1672 B6, decisions § 3203), behind the
 /// `mcp_training_load_read` flag. The database does the work (migration
-/// 20280410130000): each function checks the session and the flag, mcp_training_load
+/// 20280422130000): each function checks the session and the flag, mcp_training_load
 /// also health-data consent, and leaves out activities from the sources a
 /// connected app may not read, saying whether there were any. This file words
 /// the replies.

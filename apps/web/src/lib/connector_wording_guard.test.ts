@@ -33,7 +33,7 @@ const ABILITIES = {
 	moreReads: null,
 	moreHealthReads: null,
 	nutrition: null,
-	planUpkeep: null,
+	planUpkeep: 'mcp_plan_upkeep',
 	gear: null,
 	levels: null,
 	editOwn: null,
@@ -120,7 +120,7 @@ type Block = { testid: string | null; text: string };
 function blocksOf(page: string): Block[] {
 	return [...page.matchAll(/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map(([, , attrs, body]) => ({
 		testid: /data-testid="([^"]+)"/.exec(attrs!)?.[1] ?? null,
-		text: body!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
+		text: body!.split(/<[^>]+>/).join('').replace(/\s+/g, ' ').trim(),
 	}));
 }
 

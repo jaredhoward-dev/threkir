@@ -230,13 +230,6 @@ typedef _Owed = ({String file, int rule, String needle, String what});
 
 const _owed = <_Owed>[
   (
-    file: 'lib/screens/run_screen.dart',
-    rule: 7,
-    needle: 'controlStackLift: stackLift',
-    what: 'the recording page places six bottom controls by hand, and lifts '
-        'the stack over them (map_first_page_guard_test.dart, _handPlaced)',
-  ),
-  (
     file: 'lib/widgets/course_lines_map.dart',
     rule: 3,
     needle: "ValueKey('course-lines-look-around')",
@@ -666,6 +659,8 @@ void main() {
     const viaLiveRunMap = [
       ('lib/screens/live_spectator_screen.dart', 'controlStack: true'),
       ('lib/screens/run_screen.dart', 'controlStack: !isCountdown'),
+      ('lib/screens/run_screen.dart', 'return MapUnderPanel('),
+      ('lib/screens/run_screen.dart', 'controlStackLift: layout.lift'),
       ('lib/screens/run_glance_map_screen.dart', 'controlStack: true'),
       (
         'lib/screens/run_screen.dart',

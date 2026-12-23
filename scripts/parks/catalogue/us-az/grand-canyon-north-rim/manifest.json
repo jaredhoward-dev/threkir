@@ -66,6 +66,11 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/128193727,way/128193730,way/175610715",
+      "trail_names": [
+        "Bridle Trail",
+        "Nature Trail",
+        "Transept Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "grand-canyon-north-rim-5k.geojson",
       "elevation_m": 102,
@@ -218,6 +223,11 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/128193727,way/128193730,way/175610715",
+      "trail_names": [
+        "Bridle Trail",
+        "Nature Trail",
+        "Transept Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "grand-canyon-north-rim-10k.geojson",
       "elevation_m": 205,
@@ -428,6 +438,11 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/128193727,way/128193730,way/175610715",
+      "trail_names": [
+        "Bridle Trail",
+        "Nature Trail",
+        "Transept Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "grand-canyon-north-rim-half.geojson",
       "elevation_m": 485,

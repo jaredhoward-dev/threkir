@@ -16,9 +16,17 @@ import (
 // fakeEnqueuer records every enqueue call. The default `id` is 1;
 // scripted errors return without recording.
 type fakeEnqueuer struct {
-	mu    sync.Mutex
-	calls []StravaEventPayload
-	err   error
+	mu        sync.Mutex
+	calls     []StravaEventPayload
+	takenBack []int64
+	err       error
+}
+
+func (f *fakeEnqueuer) TakeBackJob(_ context.Context, jobID int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.takenBack = append(f.takenBack, jobID)
+	return nil
 }
 
 func (f *fakeEnqueuer) EnqueueStravaEvent(_ context.Context, p StravaEventPayload) (int64, error) {
@@ -346,8 +354,9 @@ func TestServer_PostDedupesOnSecondInsert(t *testing.T) {
 	if resp2.StatusCode != 200 {
 		t.Fatalf("dedupe second post should still 200; got %d", resp2.StatusCode)
 	}
-	if len(enqueuer.calls) != 1 {
-		t.Fatalf("dedupe should keep enqueue count at 1; got %d", len(enqueuer.calls))
+	if len(enqueuer.calls) != 2 || len(enqueuer.takenBack) != 1 || enqueuer.takenBack[0] != 2 {
+		t.Fatalf("the duplicate must take back its own job and leave the first; enqueued=%d taken back=%v",
+			len(enqueuer.calls), enqueuer.takenBack)
 	}
 	respBody, _ := io.ReadAll(resp2.Body)
 	if !strings.Contains(string(respBody), "duplicate_event") {
@@ -438,6 +447,35 @@ func TestServer_PostEnqueueErrorReturns500(t *testing.T) {
 	if resp.StatusCode != 500 {
 		t.Fatalf("status=%d, want 500 (Strava retries)", resp.StatusCode)
 	}
+	if len(events.seen) != 0 {
+		t.Fatalf("an event that was not queued must reserve nothing; got %v", events.seen)
+	}
+
+	enqueuer.err = nil
+	if status, _ := postStrava(t, base, body); status != 200 {
+		t.Fatalf("redelivery status=%d, want 200", status)
+	}
+	if len(enqueuer.calls) != 1 || len(enqueuer.takenBack) != 0 {
+		t.Fatalf("the redelivery must be queued, not skipped as a duplicate; enqueued=%d taken back=%v",
+			len(enqueuer.calls), enqueuer.takenBack)
+	}
+}
+
+func TestServer_PostQueuedEventIsAcknowledgedWhenItsDedupeRowCannotBeWritten(t *testing.T) {
+	enqueuer := &fakeEnqueuer{}
+	events := newFakeWebhookEvents()
+	events.err = errFake
+	srv := &Server{
+		WebhookSecret: "url-secret-32-chars-long-deadbeef", VerifyToken: "verify-tok",
+		Enqueuer: enqueuer, WebhookEvents: events,
+	}
+	base, teardown := newTestServer(t, srv)
+	defer teardown()
+	status, _ := postStrava(t, base, `{"object_type":"activity","object_id":1,"aspect_type":"update","owner_id":1,"event_time":`+
+		jsonInt(time.Now().Unix())+`}`)
+	if status != 200 || len(enqueuer.calls) != 1 || len(enqueuer.takenBack) != 0 {
+		t.Fatalf("status=%d enqueued=%d taken back=%v, want 200 with the job kept", status, len(enqueuer.calls), enqueuer.takenBack)
+	}
 }
 
 // errFake is a sentinel used by the enqueue-error test.
@@ -453,90 +491,58 @@ func jsonInt(n int64) string {
 	return string(b)
 }
 
-// audit/strava Critical #2 — per-IP throttle BEFORE the secret-gate.
-func TestServer_IPRateLimitFiresBeforeSecretCompare(t *testing.T) {
+// Strava's deliveries come from a few addresses: only a caller that fails a
+// credential check may spend its address's allowance (decisions § 3179).
+func TestServer_IPRateLimitCountsOnlyRefusedCallers(t *testing.T) {
+	const secret = "right-secret-32-chars-long-deadbf"
 	srv := &Server{
-		WebhookSecret: "right-secret-32-chars-long-deadbf",
+		WebhookSecret: secret,
 		VerifyToken:   "verify",
 		Enqueuer:      &fakeEnqueuer{},
 		WebhookEvents: &fakeWebhookEvents{},
 	}
-	// Force the limiter into "no tokens left" by pre-allocating a
-	// custom one at rate=1/h and burning the first slot. The next
-	// call (from the SAME IP) must 429 — and crucially it must NOT
-	// fall through to the secret compare (which would 403 with a
-	// wrong secret).
-	srv.ipLimitImpl = newIPRateLimiter(1, time.Hour)
+	srv.ipLimitImpl = newIPRateLimiter(2, time.Hour)
 	srv.ipLimitOnce.Do(func() {})
-
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
-	ts := httptest.NewServer(mux)
-	t.Cleanup(ts.Close)
 
-	// First request burns the token.
-	r1, _ := http.NewRequest("GET", ts.URL+"/v1/strava/webhook?secret=right-secret-32-chars-long-deadbf&hub.mode=subscribe&hub.verify_token=verify&hub.challenge=x", nil)
-	r1.Header.Set("cf-connecting-ip", "1.2.3.4")
-	resp, err := http.DefaultClient.Do(r1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("first call should pass, got %d", resp.StatusCode)
-	}
-
-	// Second from same IP with the WRONG secret. A bypass of the
-	// limiter would land at the secret-compare → 403; correct
-	// behaviour is 429 (limiter fires first).
-	r2, _ := http.NewRequest("POST", ts.URL+"/v1/strava/webhook?secret=WRONG-still-32-chars-long-deadbeef", nil)
-	r2.Header.Set("cf-connecting-ip", "1.2.3.4")
-	resp2, err := http.DefaultClient.Do(r2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp2.Body.Close()
-	if resp2.StatusCode != http.StatusTooManyRequests {
-		t.Fatalf("expected 429 (rate-limit before secret), got %d", resp2.StatusCode)
-	}
-	if ra := resp2.Header.Get("Retry-After"); ra == "" {
-		t.Fatal("Retry-After header should be set on 429")
-	}
-}
-
-func TestServer_IPRateLimitPerKey(t *testing.T) {
-	// Different IPs maintain independent buckets.
-	srv := &Server{
-		WebhookSecret: "secret-32-chars-long-deadbeef-yyyy",
-		VerifyToken:   "v",
-		Enqueuer:      &fakeEnqueuer{},
-		WebhookEvents: &fakeWebhookEvents{},
-	}
-	srv.ipLimitImpl = newIPRateLimiter(1, time.Hour)
-	srv.ipLimitOnce.Do(func() {})
-
-	mux := http.NewServeMux()
-	srv.RegisterRoutes(mux)
-	ts := httptest.NewServer(mux)
-	t.Cleanup(ts.Close)
-
-	for _, ip := range []string{"1.1.1.1", "2.2.2.2", "3.3.3.3"} {
-		r, _ := http.NewRequest("GET", ts.URL+"/v1/strava/webhook?secret=secret-32-chars-long-deadbeef-yyyy&hub.mode=subscribe&hub.verify_token=v&hub.challenge=c", nil)
+	send := func(ip, query string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/v1/strava/webhook?"+query, nil)
 		r.Header.Set("cf-connecting-ip", ip)
-		resp, err := http.DefaultClient.Do(r)
-		if err != nil {
-			t.Fatal(err)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	good := "secret=" + secret + "&hub.verify_token=verify&hub.challenge=x"
+	for i := 0; i < 100; i++ {
+		if w := send("1.2.3.4", good); w.Code != http.StatusOK {
+			t.Fatalf("delivery %d with the secret answered %d", i, w.Code)
 		}
-		resp.Body.Close()
-		if resp.StatusCode != 200 {
-			t.Fatalf("ip %s first call should pass, got %d", ip, resp.StatusCode)
+	}
+	for i, c := range []struct {
+		ip, query string
+		want      int
+	}{
+		{"1.2.3.4", "", http.StatusForbidden},
+		{"1.2.3.4", "secret=wrong", http.StatusForbidden},
+		{"1.2.3.4", "secret=" + secret + "&hub.verify_token=wrong", http.StatusForbidden},
+		{"1.2.3.4", "secret=wrong", http.StatusTooManyRequests},
+		{"5.6.7.8", "secret=wrong", http.StatusForbidden},
+		{"1.2.3.4", good, http.StatusOK},
+	} {
+		w := send(c.ip, c.query)
+		if w.Code != c.want {
+			t.Errorf("step %d answered %d, want %d", i, w.Code, c.want)
+		}
+		if c.want == http.StatusTooManyRequests && w.Header().Get("Retry-After") == "" {
+			t.Error("a 429 needs Retry-After")
 		}
 	}
 }
 
 // TestIPRateLimiterTableStaysBounded pins the limiter table's size. clientIP
-// keys on caller-supplied forwarding headers and the throttle runs before the
-// shared-secret compare, so an unauthenticated caller could mint one permanent
+// keys on caller-supplied forwarding headers and the throttle counts callers
+// without the secret, so an unauthenticated caller could mint one permanent
 // bucket per fabricated header value — 500k of them retained ~88 MB for the
 // process lifetime, in the process the job-drain loop runs in.
 func TestIPRateLimiterTableStaysBounded(t *testing.T) {
@@ -645,19 +651,20 @@ func TestServer_PostEnqueuesAthleteDeauthorization(t *testing.T) {
 	}
 }
 
-func TestServer_PostDeauthorizationAlways200s(t *testing.T) {
+func TestServer_PostDeauthorizationIsRefusedOnlyWhenItCannotBeQueued(t *testing.T) {
 	stale := time.Now().Add(-30 * 24 * time.Hour).Unix()
 	cases := []struct {
 		name     string
 		body     string
 		enqueErr error
+		want     int
 	}{
 		{"stale", `{"aspect_type":"update","event_time":` + jsonInt(stale) +
-			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, nil},
+			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, nil, 200},
 		{"no owner", `{"aspect_type":"update","event_time":` + jsonInt(time.Now().Unix()) +
-			`,"object_id":1,"object_type":"athlete","updates":{"authorized":"false"}}`, nil},
+			`,"object_id":1,"object_type":"athlete","updates":{"authorized":"false"}}`, nil, 200},
 		{"enqueue fails", `{"aspect_type":"update","event_time":` + jsonInt(time.Now().Unix()) +
-			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, fmt.Errorf("db down")},
+			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, fmt.Errorf("db down"), 500},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -669,8 +676,8 @@ func TestServer_PostDeauthorizationAlways200s(t *testing.T) {
 			base, teardown := newTestServer(t, srv)
 			defer teardown()
 			status, _ := postStrava(t, base, tc.body)
-			if status != 200 {
-				t.Fatalf("status=%d, want 200", status)
+			if status != tc.want {
+				t.Fatalf("status=%d, want %d", status, tc.want)
 			}
 			if len(enqueuer.calls) != 0 {
 				t.Errorf("nothing should have been enqueued; got %d", len(enqueuer.calls))

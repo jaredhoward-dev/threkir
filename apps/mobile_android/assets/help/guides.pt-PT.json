@@ -607,7 +607,7 @@
           },
           {
             "type": "p",
-            "text": "Isto remove permanentemente a sua conta, corridas, rotas, trajetos, participações em clubes e preferências dos nossos servidores. Num telemóvel, as corridas guardadas no próprio dispositivo ficam lá até iniciar sessão como outra pessoa ou remover a app."
+            "text": "Isto remove permanentemente a sua conta, corridas, rotas, trajetos, participações em clubes e preferências dos nossos servidores. Se eliminar a conta na app do telemóvel, as suas corridas e rotas também são removidas desse telemóvel, incluindo as que ainda não foram carregadas. As corridas que nunca fizeram parte desta conta ficam lá."
           },
           {
             "type": "note",

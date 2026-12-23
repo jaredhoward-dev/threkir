@@ -295,8 +295,8 @@ export async function recordStravaAudienceAtSync(
 
 /// The stored grant from a `get_integration_tokens` read, or null when there
 /// is none. A read that failed says nothing about the grant, so it throws and
-/// the caller asks for the event again; read as "no grant" it acknowledged the
-/// event and left the run open. The error is not attached: it can carry row
+/// the caller has the event retried; read as "no grant" it dropped the event and
+/// left the run open. The error is not attached: it can carry row
 /// values.
 export function stravaGrantFromRead<T extends { access_token?: string | null }>(
 	rows: T[] | null | undefined,
@@ -398,8 +398,8 @@ export async function refreshStravaToken(
 /// Three-state return so callers can distinguish:
 ///   - { status: 'ok', activity } — successful fetch
 ///   - { status: 'rate_limited' } — Strava returned 429 or any 5xx; the
-///     caller should propagate this so a webhook returns 500 (Strava
-///     retries) rather than 200 (Strava drops the event).
+///     webhook leaves the event to the queued `strava_event` job
+///     (decisions § 3171).
 ///   - { status: 'not_found' } — a refusal a retry cannot change (404,
 ///     auth fail, any other 4xx).
 export type StravaFetchResult =
@@ -463,20 +463,24 @@ export async function fetchStravaActivityWithGrant(
 const stravaRunFilter = (stravaId: number): string =>
 	`external_id.eq.strava:${stravaId},metadata->>strava_id.eq.${stravaId}`;
 
-/// Has this user already imported this Strava activity? Both EFs use this so a
-/// webhook fired during a backfill doesn't double-insert.
+/// Has this user already imported this Strava activity? Throws when the count
+/// could not be read: "no" would import a run again that has only the older
+/// key, which no unique index covers (decisions § 3179).
 export async function isAlreadyImported(
 	supabase: DbClient,
 	userId: string,
 	stravaId: number,
 ): Promise<boolean> {
-	const { count } = await supabase
+	const { count, error } = await supabase
 		.from('runs')
 		.select('id', { count: 'exact', head: true })
 		.eq('user_id', userId)
 		.eq('source', 'strava')
 		.or(stravaRunFilter(stravaId));
-	return (count ?? 0) > 0;
+	if (error || count === null) {
+		throw new Error(`strava dedupe read failed: ${error?.code ?? 'no count'}`);
+	}
+	return count > 0;
 }
 
 /// What Strava calls an activity: the newer `sport_type`, or the older `type`.

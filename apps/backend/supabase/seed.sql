@@ -80,6 +80,29 @@ COMMENT ON FUNCTION tests.confirm_consent() IS
   'production. Call it after a pgtap fixture creates its synthetic users '
   '(and after any user_profiles insert of its own).';
 
+-- A connector test's token names a made-up client, so no consent page is on
+-- record for it and it would read only what the oldest page listed. This swaps
+-- the lookup for the newest page until the test's own ROLLBACK.
+-- mcp_consent_page_test.sql runs the real one and never calls this.
+CREATE OR REPLACE FUNCTION tests.connector_on_newest_page()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  EXECUTE $fn$
+    create or replace function private.mcp_consent_page()
+    returns integer
+    language sql
+    stable
+    security definer
+    set search_path = ''
+    as 'select private.mcp_newest_consent_page()'
+  $fn$;
+END;
+$$;
+
 -- 1. Create test user in auth.users
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -3326,7 +3349,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_goal_write', true
 insert into private.feature_flags (name, enabled) values ('mcp_gym_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
--- ─────────────── Connector gym log (20280410105000) ───────────────
+-- ─────────────── Connector gym log (20280422105000) ───────────────
 --
 -- log_gym_workout and undo_gym_workout, and the RPCs behind them, are
 -- fail-closed behind a flag no migration writes, so prod stays off until its
@@ -3335,11 +3358,19 @@ insert into private.feature_flags (name, enabled) values ('mcp_gym_write', true)
 insert into private.feature_flags (name, enabled) values ('mcp_gym_log_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
--- ─────────────── Connector training load, badges and challenges (20280410130000) ───────────────
+-- ─────────────── Connector training load, badges and challenges (20280422130000) ───────────────
 --
 -- get_training_load, list_badges_and_streaks and list_challenges, and the RPCs
 -- behind them, are fail-closed behind a flag no migration writes, so prod stays
 -- off until its own sign-off (decisions § 3203). Local stacks and CI open it so
 -- the tools and the pgtap suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_training_load_read', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Connector saved routes and plan upkeep (20280422190000) ───────────────
+--
+-- Both fail-closed behind a flag no migration writes, so prod stays off until
+-- its own sign-off. Local stacks and CI open them so the tools and the pgtap
+-- suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_saved_routes', true), ('mcp_plan_upkeep', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

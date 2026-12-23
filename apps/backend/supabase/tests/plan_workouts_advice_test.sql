@@ -1,4 +1,4 @@
--- Pins migration 20280410180000 (decisions § 3210): plan_workouts.advice holds
+-- Pins migration 20280422180000 (decisions § 3210): plan_workouts.advice holds
 -- the generator's key for the first of two long days, its CHECK refuses an
 -- unknown key, every function that copies or creates workouts carries it, and
 -- the database clears it at commit once the next day is not a long run. The

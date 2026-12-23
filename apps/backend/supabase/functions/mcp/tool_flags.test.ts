@@ -5,18 +5,18 @@ import { NO_TOOL_FLAGS, parseToolFlags, TOOL_FLAGS, toolFlagsKey } from './tool_
 
 Deno.test('every known flag is off when the body is not an object', () => {
   for (const body of [null, undefined, 'true', true, 1, [], [true]]) {
-    assertEquals(parseToolFlags(body), { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_write: false, training_load_read: false, training_write: false });
+    assertEquals(parseToolFlags(body), { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_upkeep: false, plan_write: false, saved_routes: false, training_load_read: false, training_write: false });
   }
-  assertEquals(NO_TOOL_FLAGS, { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_write: false, training_load_read: false, training_write: false });
+  assertEquals(NO_TOOL_FLAGS, { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_upkeep: false, plan_write: false, saved_routes: false, training_load_read: false, training_write: false });
 });
 
 Deno.test('only a literal true under a known key turns a flag on, and unknown keys are dropped', () => {
   assertEquals(
     parseToolFlags({ food_log: true, plan_write: 'true', other_gate: true }),
-    { food_log: true, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_write: false, training_load_read: false, training_write: false },
+    { food_log: true, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_upkeep: false, plan_write: false, saved_routes: false, training_load_read: false, training_write: false },
   );
-  assertEquals(parseToolFlags({ plan_write: true }), { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_write: true, training_load_read: false, training_write: false });
-  assertEquals(parseToolFlags({ food_log: 1, plan_write: null }), { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_write: false, training_load_read: false, training_write: false });
+  assertEquals(parseToolFlags({ plan_write: true }), { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_upkeep: false, plan_write: true, saved_routes: false, training_load_read: false, training_write: false });
+  assertEquals(parseToolFlags({ food_log: 1, plan_write: null }), { food_log: false, food_write: false, goal_write: false, gym_log_write: false, gym_write: false, plan_upkeep: false, plan_write: false, saved_routes: false, training_load_read: false, training_write: false });
 });
 
 Deno.test('the variant key tells every combination apart', () => {

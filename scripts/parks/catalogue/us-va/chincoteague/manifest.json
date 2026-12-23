@@ -54,6 +54,9 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/415336977,way/52276225,way/75009342",
+      "trail_names": [
+        "Wildlife Drive"
+      ],
       "source_checked_at": "2026-12-01",
       "geojson": "chincoteague-wildlife-loop-5k.geojson",
       "elevation_m": 0,

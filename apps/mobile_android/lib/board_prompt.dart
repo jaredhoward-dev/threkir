@@ -10,10 +10,12 @@ const int kBoardPromptDismissedMax = 200;
 
 /// The course time the prompt names, or null for no prompt. Only the owner of
 /// a private run is asked, once per run, and only when every time the run
-/// holds counts on a board: a time that is excluded, under review or blocked
+/// claimed counts on a board: a time that is excluded, under review or blocked
 /// by the run-level rule has its own note, and making the run public would
-/// not put it on a board. [isPrivate] is false for any audience wider than
-/// Only me, and while the audience is unknown.
+/// not put it on a board. An `unclaimed` time is ignored: it stays private
+/// until the runner adds it, so it neither blocks the question nor is named by
+/// it (§ 3172). [isPrivate] is false for any audience wider than Only me, and
+/// while the audience is unknown.
 RunParkCourseTime? boardPromptTime({
   required bool owner,
   required bool isPrivate,
@@ -21,9 +23,10 @@ RunParkCourseTime? boardPromptTime({
   required List<RunParkCourseTime> times,
 }) {
   if (!owner || !isPrivate || dismissed) return null;
-  if (times.isEmpty) return null;
-  if (!times.every((t) => t.state == 'ok' && t.countsOnBoards)) return null;
-  return times.first;
+  final claimed = [for (final t in times) if (!t.unclaimed) t];
+  if (claimed.isEmpty) return null;
+  if (!claimed.every((t) => t.state == 'ok' && t.countsOnBoards)) return null;
+  return claimed.first;
 }
 
 /// The stored list read back: run ids only, each once, nothing else trusted.

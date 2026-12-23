@@ -47,7 +47,7 @@ $$;
 
 revoke execute on function private.mcp_training_load_read_enabled() from public, anon, authenticated;
 
--- As 20280410105000, plus training_load_read.
+-- As 20280422105000, plus training_load_read.
 create or replace function public.mcp_tool_flags()
 returns jsonb
 language sql
@@ -84,6 +84,7 @@ begin
     raise exception 'Reading training load, badges, streaks and challenges from a connected app is not switched on.'
       using errcode = 'MCPF1';
   end if;
+  perform private.mcp_require_page('training_load');
   return auth.uid();
 end;
 $$;

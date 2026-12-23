@@ -607,7 +607,7 @@
           },
           {
             "type": "p",
-            "text": "Cela supprime définitivement votre compte, vos courses, vos itinéraires, vos traces, vos adhésions à des clubs et vos préférences de nos serveurs. Sur un téléphone, les courses stockées sur l'appareil lui-même y restent jusqu'à ce que vous vous connectiez avec un autre compte ou que vous supprimiez l'app."
+            "text": "Cela supprime définitivement votre compte, vos courses, vos itinéraires, vos traces, vos adhésions à des clubs et vos préférences de nos serveurs. Si vous le supprimez dans l'app du téléphone, vos courses et itinéraires sont aussi supprimés de ce téléphone, y compris ceux qui ne sont pas encore envoyés. Les courses qui n'ont jamais fait partie de ce compte y restent."
           },
           {
             "type": "note",

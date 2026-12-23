@@ -80,7 +80,7 @@ function renderPgtap(): string {
 		'-- apps/web/src/lib/training/training_load_cases.test.ts — never hand-edit.',
 		'-- Regenerate: cd apps/web && TRAINING_LOAD_CASES_WRITE=1 npx tsx --test src/lib/training/training_load_cases.test.ts',
 		'--',
-		'-- private.training_load_series (migration 20280410130000, decisions § 3203)',
+		'-- private.training_load_series (migration 20280422130000, decisions § 3203)',
 		"-- on the cases the web suite holds the dashboard's own helpers to.",
 		'',
 		'begin;',

@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import { en } from '../i18n/locales/en';
 import {
 	CONNECTOR_AGE_COPY,
 	CONSENT_FAILURE_COPY,
+	CONSENT_PAGE_VERSION,
 	TRAINING_READ,
 	answerConsentRequest,
 	checkBeforeLeaving,
@@ -18,6 +20,7 @@ import {
 	hostNotice,
 	revokeConnectedAppGroup,
 	loadConsentRequest,
+	recordConsentPage,
 	redirectHost,
 	retryable,
 	revokeConnectedApp,
@@ -375,7 +378,9 @@ test('the page leaves only from the answer the runner gives', () => {
 	const answer = page.slice(page.indexOf('async function answerAgain('), page.indexOf('</script>'));
 	assert.ok(load.length > 0 && answer.length > 0);
 	assert.doesNotMatch(load, /leave\(|location/);
-	assert.match(answer, /if \(check === 'leave'\) leave\(request\.url\);/);
+	assert.match(answer, /if \(check === 'leave'\) \{\s*await recordPage\(\);\s*leave\(request\.url\);\s*\} else if/);
+	assert.match(answer, /if \(approve\) await recordPage\(\);\s*leave\(url\);/, 'recorded on Allow alone, before the code leaves');
+	assert.equal(page.match(/recordPage\(\)/g)?.length, 2);
 	assert.equal(answer.match(/leave\(/g)?.length, 2, 'the repeat answer and the first one');
 	assert.match(load, /await connectorAge\([\s\S]*age === 'ok' \? \{ kind: 'ask', request \}/, 'no question before the age check');
 	assert.equal(page.match(/window\.location\.assign/g)?.length, 1);
@@ -586,4 +591,45 @@ test('the screen names the rest of the plan: scores, gear, routes, water, saved 
 	assert.match(en['oauthConsent.changePlanUpkeep'], /pause, resume, rename or end a plan/);
 	assert.match(en['oauthConsent.changePlanUpkeep'], /cannot delete a plan/);
 	assert.match(en['oauthConsent.cannotEditOwn'], /or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings/);
+});
+
+test('the page version is recorded for the approved request, and tried twice', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const sent: unknown[] = [];
+	const answers: ({ error: unknown } | Error)[] = [{ error: { code: '500' } }, { error: null }];
+	const record = async (args: unknown) => {
+		sent.push(args);
+		const a = answers.shift()!;
+		if (a instanceof Error) throw a;
+		return a;
+	};
+	const args = { p_authorization_id: 'a1', p_page_version: CONSENT_PAGE_VERSION };
+	assert.equal(await recordConsentPage(record, 'a1'), true);
+	assert.deepEqual(sent, [args, args]);
+	answers.push(new Error('timed out'), { error: { code: '42501' } });
+	assert.equal(await recordConsentPage(record, 'a1'), false, 'two failures are reported, never thrown');
+	assert.equal(sent.length, 4);
+});
+
+test('the lines the page shows are the ones its version stands for', () => {
+	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot].map((k) => `${k}=${en[k]}`);
+	assert.deepEqual(
+		[CONSENT_PAGE_VERSION, createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)],
+		[3, '6221296391dd7c6c'],
+		'What the page lists changed. If a web release has shown the old lines, raise CONSENT_PAGE_VERSION and private.mcp_newest_consent_page() together, and give anything newly listed that version in private.mcp_first_page_listing(). Then update the digest.',
+	);
+});
+
+test('the database knows the version the page records', () => {
+	const dir = new URL('../../../../backend/supabase/migrations/', import.meta.url);
+	const newest = readdirSync(dir)
+		.filter((f) => f.endsWith('.sql'))
+		.sort()
+		.flatMap((f) => [
+			...readFileSync(new URL(f, dir), 'utf-8').matchAll(
+				/create or replace function private\.mcp_newest_consent_page\(\)[\s\S]*?as \$\$\s*select (\d+);/g,
+			),
+		])
+		.at(-1);
+	assert.equal(Number(newest?.[1]), CONSENT_PAGE_VERSION);
 });

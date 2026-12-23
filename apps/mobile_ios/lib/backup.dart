@@ -98,15 +98,30 @@ Map<String, dynamic> restorablePrefs(
 }) =>
     consented ? prefs : (withoutHealthConsentPrefs(prefs) ?? prefs);
 
-/// Whether the account a restore writes into has health-data consent. An
-/// unreadable answer is treated as none, so the gated values are left out
-/// rather than failing the bag.
-Future<bool> _restoreTargetConsented(ApiClient api) async {
+/// Whether an archive carries anything a restore leaves out without
+/// health-data consent.
+@visibleForTesting
+bool holdsHealthData(
+    Archive archive, Object? profile, List<Object?> food) {
+  final row = profile is Map ? profile['profile'] : null;
+  final prefs = profile is Map ? profile['settings_prefs'] : null;
+  return food.isNotEmpty ||
+      archive.files.any((f) => f.name.startsWith('hr/') && f.isFile) ||
+      (row is Map &&
+          kHealthConsentProfileColumns.any((c) => row[c] != null)) ||
+      (prefs is Map &&
+          withoutHealthConsentPrefs(Map<String, dynamic>.from(prefs)) != null);
+}
+
+/// Whether the account a restore writes into has health-data consent. Null
+/// when it could not be read: the gated values are left out as for a no,
+/// rather than failing the bag, and the runner is told which it was.
+Future<bool?> _restoreTargetConsented(ApiClient api) async {
   try {
     return await api.fetchHealthDataConsented();
   } catch (e) {
     debugPrint('restore: health consent read failed: ${loggableMessage('$e')}');
-    return false;
+    return null;
   }
 }
 
@@ -265,6 +280,14 @@ class BackupService {
             (r['hr_series_url'] as String).isNotEmpty)
         .toList();
 
+    final waitingHr = await waitingHeartRate(
+      runStore,
+      consented: mayArchiveHeartRate(
+          profile: profile, userId: userId, signedInAs: api.userId),
+      archived: {for (final r in runsOut) r['id'] as String},
+      onServer: {for (final r in runsWithHrSeries) r['id'] as String},
+    );
+
     final prefsRow = userSettings;
     final settingsPrefs =
         (prefsRow != null && prefsRow['prefs'] is Map)
@@ -300,6 +323,7 @@ class BackupService {
       runsWithHrSeries: runsWithHrSeries,
       localTracks: localTracks,
       queuedTracks: queuedTracks,
+      waitingHrSeries: waitingHr,
       gymWorkoutsOut: gym,
       gymSetsOut: gymSets,
       foodLogOut: food,
@@ -309,6 +333,37 @@ class BackupService {
       onProgress: onProgress,
     );
     return BackupOutcome(written.file, local: written);
+  }
+
+  /// Whether [userId]'s backup may carry the heart rate waiting on this phone:
+  /// [profile], the row read for it, records consent, and that account is
+  /// still the one signed in.
+  @visibleForTesting
+  static bool mayArchiveHeartRate({
+    required Map<String, dynamic>? profile,
+    required String userId,
+    required String? signedInAs,
+  }) =>
+      signedInAs == userId && profile?['health_data_consent_at'] != null;
+
+  /// The heart-rate series still waiting on this phone (decisions § 3174) for
+  /// the runs in the archive, each read when it is written. The server holds a
+  /// series only with health-data consent, and so does the archive: on a
+  /// recorded no these are left out, as the next upload deletes them.
+  /// [onServer] are the runs whose series comes down from Storage.
+  @visibleForTesting
+  static Future<Map<String, Future<Uint8List?> Function()>> waitingHeartRate(
+    LocalRunStore? store, {
+    required bool consented,
+    required Set<String> archived,
+    required Set<String> onServer,
+  }) async {
+    if (store == null || !consented) return const {};
+    return {
+      for (final id in store.waitingHeartRateIds)
+        if (archived.contains(id) && !onServer.contains(id))
+          id: () => store.readImportedHeartRate(id),
+    };
   }
 
   /// The runs that are on this phone and not on the server: waiting to sync,
@@ -394,6 +449,9 @@ class BackupService {
     /// Tracks of runs only on this device that are read one at a time as they
     /// are written. Null means the run's track could not be read.
     Map<String, Future<Uint8List?> Function()> queuedTracks = const {},
+    /// Heart-rate series that are only on this device, read as
+    /// [queuedTracks] are.
+    Map<String, Future<Uint8List?> Function()> waitingHrSeries = const {},
     List<Map<String, dynamic>> gymWorkoutsOut = const [],
     List<Map<String, dynamic>> gymSetsOut = const [],
     List<Map<String, dynamic>> foodLogOut = const [],
@@ -517,6 +575,21 @@ class BackupService {
         }
       }
 
+      for (final entry in waitingHrSeries.entries) {
+        final Uint8List? bytes;
+        try {
+          bytes = await entry.value();
+        } catch (e) {
+          debugPrint(
+              'waiting hr-series unread ${entry.key}: ${loggableMessage('$e')}');
+          continue;
+        }
+        if (bytes == null) continue;
+        encoder.addArchiveFile(
+            ArchiveFile.bytes('hr/${entry.key}.hr.json.gz', bytes));
+        hrAdded++;
+      }
+
       // Every blob the caller asked for versus what actually landed. The
       // per-blob catch above keeps one dead download from sinking the
       // archive, which is the right trade — but it is also the only way a
@@ -524,13 +597,14 @@ class BackupService {
       // this function rather than stop at a `debugPrint`.
       final tracksWanted =
           runsWithTracks.length + localTracks.length + queuedTracks.length;
-      final blobsWanted = tracksWanted + runsWithHrSeries.length;
+      final hrWanted = runsWithHrSeries.length + waitingHrSeries.length;
+      final blobsWanted = tracksWanted + hrWanted;
       final blobsWritten = tracksAdded + hrAdded;
       // Section identifiers, sorted, matching the Go writer's manifest
       // vocabulary (`BuildBackupZip` in dataexport/server.go) so one reader
       // understands an archive from any writer.
       final incomplete = <String>[
-        if (hrAdded < runsWithHrSeries.length) 'hr_series',
+        if (hrAdded < hrWanted) 'hr_series',
         if (tracksAdded < tracksWanted) 'tracks',
         ...incompleteSections,
       ]..sort();
@@ -672,7 +746,8 @@ class BackupService {
     final profile = _readJson(archive, 'profile.json');
     // The consent-gated values are restored only into an account that has
     // consent (decisions § 2542); consent itself never comes from the archive.
-    final consented = await _restoreTargetConsented(apiNonNull);
+    final consent = await _restoreTargetConsented(apiNonNull);
+    final consented = consent ?? false;
     if (profile != null) {
       onProgress?.call(const RestoreProgress.stage('profile'));
       try {
@@ -710,6 +785,16 @@ class BackupService {
     final food = archivedFoodLog(archive);
     final routes = _readJson(archive, 'routes.json') as List?;
     final runs = _readJson(archive, 'runs.json') as List?;
+
+    if (!consented && holdsHealthData(archive, profile, food)) {
+      // First: the screen shows only the start of a long list.
+      result.warn(
+        RestoreWarning(consent == null
+            ? RestoreWarningKind.healthDataUnchecked
+            : RestoreWarningKind.healthDataNoConsent),
+        first: true,
+      );
+    }
 
     // An id in the archive belongs to the account it was taken from. Into that
     // account it is the same row; into any other the database refuses it, so
@@ -1214,10 +1299,22 @@ class BackupService {
               }(),
               createdAt: cm.parseIsoStrictValue(r['created_at']),
             );
+            // Before the run, as an import does: a restore stopped in between
+            // reads this row again. The upload asks for consent.
+            final hrFile = archive.findFile('hr/$origId.hr.json.gz');
+            if (hrFile != null) {
+              final kept = await runStore.keepImportedHeartRate(
+                  newId, Uint8List.fromList(hrFile.content as List<int>));
+              if (!kept) {
+                result.warn(RestoreWarning(RestoreWarningKind.heartRate,
+                    itemId: origId));
+              }
+            }
             await runStore.save(run);
             result.runsImported++;
             if (track.isNotEmpty) result.tracksUploaded++;
           } catch (e) {
+            await runStore.dropImportedHeartRate(newId);
             result.warn(
               RestoreWarning(RestoreWarningKind.run, itemId: origId, error: e));
           }

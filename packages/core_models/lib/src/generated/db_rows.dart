@@ -5304,6 +5304,7 @@ class ParkCourseRow {
   static const String colSeasonOpenEnded = 'season_open_ended';
   static const String colWalkIn = 'walk_in';
   static const String colShortName = 'short_name';
+  static const String colTrailNames = 'trail_names';
 
   final String id;
   final String parkId;
@@ -5330,6 +5331,7 @@ class ParkCourseRow {
   final bool seasonOpenEnded;
   final dynamic walkIn;
   final String? shortName;
+  final List<String> trailNames;
 
   const ParkCourseRow({
     required this.id,
@@ -5357,6 +5359,7 @@ class ParkCourseRow {
     required this.seasonOpenEnded,
     this.walkIn,
     this.shortName,
+    required this.trailNames,
   });
 
   factory ParkCourseRow.fromJson(Map<String, dynamic> json) => ParkCourseRow(
@@ -5380,11 +5383,12 @@ class ParkCourseRow {
     routeGuide: json['route_guide'],
     routeGuideCheckedAt: parseIsoStrictValue(json['route_guide_checked_at']),
     sharedUse: json['shared_use'] as String?,
-    seasonalClosures: (json['seasonal_closures'] as List<dynamic>).cast<dynamic>(),
+    seasonalClosures: (json['seasonal_closures'] as List<dynamic>? ?? const []).cast<dynamic>(),
     seasonReopensOn: parseIsoStrictValue(json['season_reopens_on']),
     seasonOpenEnded: (json['season_open_ended'] as bool?) ?? false,
     walkIn: json['walk_in'],
     shortName: json['short_name'] as String?,
+    trailNames: (json['trail_names'] as List<dynamic>? ?? const []).cast<String>(),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5413,6 +5417,7 @@ class ParkCourseRow {
     colSeasonOpenEnded: seasonOpenEnded,
     colWalkIn: walkIn,
     colShortName: shortName,
+    colTrailNames: trailNames,
   };
 
   ParkCourseRow copyWith({
@@ -5441,6 +5446,7 @@ class ParkCourseRow {
     bool? seasonOpenEnded,
     dynamic walkIn,
     String? shortName,
+    List<String>? trailNames,
   }) => ParkCourseRow(
     id: id ?? this.id,
     parkId: parkId ?? this.parkId,
@@ -5467,6 +5473,7 @@ class ParkCourseRow {
     seasonOpenEnded: seasonOpenEnded ?? this.seasonOpenEnded,
     walkIn: walkIn ?? this.walkIn,
     shortName: shortName ?? this.shortName,
+    trailNames: trailNames ?? this.trailNames,
   );
 }
 
@@ -5827,8 +5834,8 @@ class PlanChangeRequestRow {
     coachId: json['coach_id'] as String,
     status: json['status'] as String,
     includeFollowing: (json['include_following'] as bool?) ?? false,
-    workouts: (json['workouts'] as List<dynamic>).cast<dynamic>(),
-    weeks: (json['weeks'] as List<dynamic>).cast<dynamic>(),
+    workouts: (json['workouts'] as List<dynamic>? ?? const []).cast<dynamic>(),
+    weeks: (json['weeks'] as List<dynamic>? ?? const []).cast<dynamic>(),
     editedByCoach: (json['edited_by_coach'] as bool?) ?? false,
     coachNote: json['coach_note'] as String?,
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
@@ -7186,7 +7193,7 @@ class RouteRow {
     createdAt: parseIsoStrictValue(json['created_at']),
     updatedAt: parseIsoStrictValue(json['updated_at']),
     startPoint: json['start_point'],
-    tags: (json['tags'] as List<dynamic>).cast<String>(),
+    tags: (json['tags'] as List<dynamic>? ?? const []).cast<String>(),
     featuredAt: parseIsoStrictValue(json['featured_at']),
     runCount: (json['run_count'] as num).toInt(),
     clubId: json['club_id'] as String?,

@@ -242,7 +242,6 @@ test.describe('/sessions/[id] — follow-along player', () => {
 			.single();
 
 		const runner = await start(page, planId, data!.title as string);
-		const band = runner.getByTestId('session-execution-band');
 
 		await runner.getByTestId('session-abandon').click();
 		const dialog = page.getByTestId('session-abandon-dialog');

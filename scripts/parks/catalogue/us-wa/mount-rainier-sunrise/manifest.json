@@ -55,6 +55,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/30072703,way/30072704,way/179221513,way/179370595,way/348483021,way/435325450,way/441869580,way/453142596,way/1162685964,way/1313943032,way/1429137724,way/1429137725",
+      "trail_names": [
+        "Sourdough Ridge Access Trail",
+        "Sourdough Ridge Trail",
+        "Sunrise Campground Trail",
+        "Wonderland Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "mount-rainier-sunrise-5k.geojson",
       "elevation_m": 186,
@@ -197,6 +203,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/30072703,way/30072704,way/179221513,way/179370595,way/348483021,way/435325450,way/441869580,way/453142596,way/1162685964,way/1313943032,way/1429137724,way/1429137725",
+      "trail_names": [
+        "Sourdough Ridge Access Trail",
+        "Sourdough Ridge Trail",
+        "Sunrise Campground Trail",
+        "Wonderland Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "mount-rainier-sunrise-10k.geojson",
       "elevation_m": 379,

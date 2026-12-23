@@ -1,10 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:core_models/core_models.dart';
 
+import '../lib/gym_compose_draft.dart';
+import '../lib/last_browse_fix.dart';
 import '../lib/local_run_store.dart';
+import '../lib/map_view_memory.dart';
 import '../lib/offline_store_wipe.dart';
 import '../lib/orphaned_recording.dart';
 import 'source_scan.dart';
@@ -110,6 +114,53 @@ void main() {
           reason: 'nothing of ${store.debugLabel} may survive sign-out');
     }
   });
+
+  test('the unfinished gym form goes, with a write still in flight', () async {
+    final root = Directory.systemTemp.createTempSync('wipe_gym_form');
+    addTearDown(() => root.deleteSync(recursive: true));
+    Directory dirFor(String subdir) => Directory('${root.path}/$subdir');
+    final drafts = GymComposeDraftStore();
+    await drafts.init(overrideDirectory: dirFor(GymComposeDraftStore.subdir));
+    GymComposeDraft draft(String title) => GymComposeDraft(
+          title: title,
+          isPublic: false,
+          exercises: const [],
+          savedAt: DateTime.utc(2026, 12, 22),
+        );
+    await drafts.write(draft('Leg day'));
+
+    final inFlight = drafts.write(draft('Leg day two'));
+    await wipeScreenOwnedOfflineStores(dirFor: dirFor, gymDrafts: drafts);
+    await inFlight;
+
+    expect(dirFor(GymComposeDraftStore.subdir).listSync(), isEmpty);
+  });
+
+  test('the last map positions are forgotten, and nothing else', () async {
+    SharedPreferences.setMockInitialValues({
+      kLastBrowseFixKey: '{"lat":37.5}',
+      kExploreViewKey: '37.5,-77.5,14',
+      'theme_mode': 'dark',
+    });
+    await wipeMapPositions();
+    expect((await SharedPreferences.getInstance()).getKeys(), {'theme_mode'});
+  });
+
+  test('sign-out reaches the gym form, the map positions and the backup', () {
+    final code = blankNonCode(File('lib/main.dart').readAsStringSync());
+    final start = code.indexOf('event.event == AuthChangeEvent.signedOut');
+    expect(start, greaterThan(0));
+    final branch = code.substring(start, code.indexOf('onError:', start));
+    expect(branch, contains('wipeScreenOwnedOfflineStores()'));
+    expect(branch, contains('wipeMapPositions()'));
+    expect(branch, contains('FullBackupJob.instance.clear()'));
+    expect(
+      code,
+      contains('GymComposeDraftStore.shared.currentUserIdProvider ='),
+      reason: 'without it a form left open cannot tell its account has gone',
+    );
+  });
+
   group('the in-progress recording snapshot', () {
     // `in_progress.json` is the only file in the run store with no owner tag.
     // Recovery runs at cold start and stamps whatever it finds with whoever is

@@ -44,6 +44,7 @@ ParkCourseListing _course({Object? walkIn, String status = 'open'}) =>
         checkpoints: const [],
         seasonalClosures: const [],
         seasonOpenEnded: false,
+        trailNames: const [],
         walkIn: walkIn,
         createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
       ),

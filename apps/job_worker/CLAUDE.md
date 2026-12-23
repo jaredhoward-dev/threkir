@@ -418,7 +418,7 @@ apps/job_worker/
 │   │   ├── server.go        # per-stream verify → flip that stream's pref off + insert suppression; fail-closed on bad/missing/cross-stream token
 │   │   └── server_test.go   # 13 tests: valid GET/POST / drip / cross-stream / RegisterRoutes / bad / missing / cross-user / no-secret 503 / no-address / 500
 │   ├── bouncehook/          # provider bounce/complaint webhook (POST /v1/email/bounce → email_suppressions)
-│   │   ├── server.go        # shared-secret + rate-limited; classify Resend/SES event → suppress hard bounce + complaint (soft bounce no-op)
+│   │   ├── server.go        # shared secret, only wrong guesses rate-limited; classify Resend/SES event → suppress hard bounce + complaint (soft bounce no-op)
 │   │   └── server_test.go   # 16 tests: resend/ses bounce+complaint / soft-bounce no-op / dedupe / 503 / 403 / 405 / 400 / 500 / classify branches
 │   ├── handler_strava_event.go   # kind='strava_event' fetch + insert + upload
 │   ├── handler_strava_event_test.go # 10 tests on the ingest dispatch
@@ -446,7 +446,7 @@ apps/job_worker/
 │   │   ├── redis_hub.go     # Redis-backed pub/sub variant (multi-replica fan-out + 24h TTL); RunGC/StartGC reap the process-local zone + run-meta room cache, which the per-run key TTL does NOT cover
 │   │   └── redis_hub_test.go # 16 miniredis-backed tests on the Redis path
 │   ├── stravahook/          # Strava webhook HTTP endpoint (POST → enqueue strava_event)
-│   │   ├── server.go        # GET handshake + POST validate / freshness / dedupe / enqueue
+│   │   ├── server.go        # GET handshake + POST validate / freshness / enqueue / dedupe
 │   │   └── server_test.go   # 13 httptest cases on every gate + the handshake
 │   ├── dataexport/          # GDPR data-export queue endpoints (POST /v1/export/jobs, GET /v1/export/jobs/latest)
 │   │   ├── server.go        # JWT auth + tiered rate limit + streaming CSV/GPX/backup writers + signed URL; no run cap, no row ceiling (decisions § 708)
@@ -495,6 +495,11 @@ The worker reports back to the queue on every job:
   arbitrary text, and one that happens to say `i/o timeout` would otherwise
   read as a network blip worth retrying.
 
+`strava_event` is the exception in timing and in what it retries: its attempts
+wait 1 minute to 6 hours, about 32 hours in all, and any request without a
+complete answer, or missing Strava credentials, counts as transient
+(`handleStravaEvent`, decisions § 3171).
+
 The classifier lives in `isTransient` in `worker.go`. It branches on
 `HTTPError.StatusCode` first (typed error from `supabase.go`), then
 falls back to substring sniffing the message for network-layer
@@ -506,10 +511,27 @@ goroutine, and `startHealthServer` mounts the live-spectator hub, the
 data-export endpoints, the Strava webhook, the unsubscribe endpoint and the
 bounce webhook on the SAME process. An escaping panic therefore ends live
 tracking for every spectator watching every runner, not just the one job. And
-the job itself would be unreachable afterwards: `claim_next_job` selects only
-`status = 'queued'`, nothing moves a row back out of `running`, and
-`find_stuck_jobs` (migration `20260731_001`) deliberately only alerts. Pinned
-by `worker_panic_test.go`.
+the job would be taken back by the lost-job sweep and kill the next process
+too, once per attempt it has. Pinned by `worker_panic_test.go`.
+
+## A job whose worker stops or dies
+
+- **Stopping (SIGINT / SIGTERM, every deploy).** Both claim loops and the
+  export loop stop claiming, a job in hand gets `DefaultShutdownGrace` (10 s),
+  then its context ends with the cause `errWorkerStopping` and `handBack`
+  defers it with no delay. A handler that treats a cancelled context as an
+  answer (records a failure, skips a row) must check `cutOff` first, as
+  `handleDataExport` does. `fly.toml`'s `kill_timeout` covers the sequence.
+- **Dying, or unable to report.** `private.requeue_lost_jobs` (migration
+  `20280331110000`) puts the job back after 10 minutes, 20 for an export, in a
+  new row with a new id. A handler must therefore end when its context does:
+  one that ran past the wait would share the work with the next attempt.
+  `net/smtp.SendMail` ignores contexts, which is why `SMTPSender.deliver`
+  exists.
+- **A new kind needs an answer** to "may it run again after dying half way?"
+  in `private.job_repeatable`, `unrepeatableKinds` and the table in
+  [deployment.md](deployment.md#a-job-whose-worker-dies).
+  `lost_jobs_test.go` fails without it, and when a timeout outgrows its wait.
 
 ## Re-upload race
 

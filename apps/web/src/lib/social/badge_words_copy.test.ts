@@ -5,7 +5,7 @@ import { BADGE_CATALOGUE, englishBadge } from './badges';
 import { BADGE_WORDS } from '../../../../backend/supabase/functions/mcp/badge_words';
 
 const MIGRATION = new URL(
-	'../../../../backend/supabase/migrations/20280410130000_mcp_training_load_reads.sql',
+	'../../../../backend/supabase/migrations/20280422130000_mcp_training_load_reads.sql',
 	import.meta.url,
 );
 

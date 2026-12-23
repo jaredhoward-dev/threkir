@@ -54,6 +54,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/419600721,way/419600722",
+      "trail_names": [
+        "Equestrian Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "chippokes-half.geojson",
       "elevation_m": 31,

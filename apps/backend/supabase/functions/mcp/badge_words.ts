@@ -1,7 +1,7 @@
 /// The app's English name and description of each badge (web social/badges.ts
 /// over the en catalogue, distances in km), by badge and level. Edge Functions
 /// cannot import from apps/web; apps/web/src/lib/social/badge_words_copy.test.ts
-/// holds this copy, and the thresholds in migration 20280410130000, to them
+/// holds this copy, and the thresholds in migration 20280422130000, to them
 /// (decisions § 3203).
 
 export const BADGE_WORDS: Readonly<Record<string, Readonly<Record<string, readonly [label: string, description: string]>>>> = {

@@ -13,6 +13,8 @@ import {
 } from './backfill.ts';
 
 interface DbStubOptions {
+	/// The read of the runner's history fails.
+	historyDown?: boolean;
 	stravaIds?: string[];
 	syncCursor?: string | null;
 	onIntegrationsUpdate?: (patch: Record<string, unknown>) => void;
@@ -42,7 +44,7 @@ function dbStub(opts: DbStubOptions = {}): DbClient {
 							data: cols.includes('strava_id')
 								? (opts.stravaIds ?? []).map((id) => ({ id: `run-${id}`, started_at: '', strava_id: id }))
 								: [],
-							error: null,
+							error: opts.historyDown && cols.includes('strava_id') ? { code: '57014' } : null,
 						}),
 				};
 			}
@@ -450,4 +452,14 @@ Deno.test('a second sync gets past the 20-page cap', async () => {
 	// one that ends the window.
 	assertEquals(secondUrls.length, 6);
 	assertEquals(cursor, null);
+});
+
+Deno.test('a history read that failed imports nothing and is not a finished sync', async () => {
+	let patched = 0;
+	const db = dbStub({ historyDown: true, onIntegrationsUpdate: () => patched++ });
+	await withFetch(() => json(page(0, 1, 'Run')), async (urls) => {
+		const result = await backfill(db, 'u1', 'tok', 90);
+		assertEquals([result.imported, result.failed, result.complete], [0, 0, false]);
+		assertEquals([urls.length, patched], [0, 0], 'nothing is asked of Strava, and last_sync_at stays');
+	});
 });

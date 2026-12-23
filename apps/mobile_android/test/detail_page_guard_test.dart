@@ -62,7 +62,7 @@ const _barsLeft = <String, ({int count, String why})>{
   ),
   'lib/screens/route_builder_screen.dart': (
     count: 1,
-    why: 'a full-screen map whose place search is the bar title',
+    why: 'a MapFirstPage, which takes its bar as a slot over the map',
   ),
   'lib/screens/run_glance_map_screen.dart': (
     count: 1,

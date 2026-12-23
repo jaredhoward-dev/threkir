@@ -40,15 +40,15 @@ const alert = (over: Partial<NpsAlert>): NpsAlert => ({
 });
 
 const SHEN: SweepCourse[] = [
-  { id: 'big-meadows', name: 'Big Meadows Loop' },
-  { id: 'old-rag', name: 'Old Rag Loop' },
-  { id: 'dark-hollow', name: 'Dark Hollow Falls Trail' },
+  { id: 'big-meadows', name: 'Big Meadows Loop', trail_names: [] },
+  { id: 'old-rag', name: 'Old Rag Loop', trail_names: [] },
+  { id: 'dark-hollow', name: 'Dark Hollow Falls Trail', trail_names: [] },
 ];
 const PRWI: SweepCourse[] = [
-  { id: 'mary-byrd', name: 'Mary Byrd Branch Trail' },
-  { id: 'scenic', name: 'Scenic Drive Loop' },
+  { id: 'mary-byrd', name: 'Mary Byrd Branch Trail', trail_names: [] },
+  { id: 'scenic', name: 'Scenic Drive Loop', trail_names: [] },
 ];
-const GRFA: SweepCourse[] = [{ id: 'river', name: 'River Trail' }];
+const GRFA: SweepCourse[] = [{ id: 'river', name: 'River Trail', trail_names: [] }];
 
 Deno.test('the recorded answer reads as one page of eleven alerts, numbers as strings and all', () => {
   const page = parseAlertsPage(RECORDED)!;
@@ -138,7 +138,7 @@ Deno.test('a course name is matched on word boundaries, accents and case aside',
   const near = alert({ title: 'Big Meadowsweet Lane closed' });
   assertEquals(matchAlert(near, SHEN), [], 'a longer word is not the name');
   const accented = alert({ title: 'CAÑON RIM CLOSED' });
-  assertEquals(matchAlert(accented, [{ id: 'c', name: 'Canon Rim Route' }]), [{ courseId: 'c', match: 'named' }]);
+  assertEquals(matchAlert(accented, [{ id: 'c', name: 'Canon Rim Route', trail_names: [] }]), [{ courseId: 'c', match: 'named' }]);
 });
 
 Deno.test('a flag is clipped to the columns it lands in', () => {

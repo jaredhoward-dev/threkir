@@ -48,8 +48,8 @@ class RunParkCourseAttempts extends StatefulWidget {
   /// How often the reads are made again while the course time is pending.
   final Duration recheckInterval;
 
-  /// Called when a later read finds the time or the attempt the line was
-  /// waiting for, so the chips beside this widget can read again.
+  /// Called when a later read finds a changed list of times, an unclaimed one
+  /// on another course included, or an attempt, so the chips can read again.
   final VoidCallback? onCourseTimeLanded;
 
   /// Bumped by run detail when Add to board moved a time, so the standing
@@ -164,7 +164,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
           endedAt: widget.endedAt,
           now: widget.now(),
         ),
-        times: _times.length,
+        times: _times,
         attempts: _attempts.length,
       );
 
@@ -183,14 +183,20 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     }
   }
 
+  /// What the last read listed. An unclaimed time leaves the line pending, so
+  /// a later read reports only a change, not that there is a time at all.
+  String get _timesShown =>
+      [for (final t in _times) '${t.effortId}:${t.state}'].join(',');
+
   Future<void> _recheck() async {
     _recheckTimer = null;
     if (!mounted) return;
     _rechecks++;
+    final before = _timesShown;
     try {
       await _readAll();
       if (!mounted) return;
-      if (_times.isNotEmpty || _attempts.isNotEmpty) {
+      if (_timesShown != before || _attempts.isNotEmpty) {
         widget.onCourseTimeLanded?.call();
       }
     } catch (e) {

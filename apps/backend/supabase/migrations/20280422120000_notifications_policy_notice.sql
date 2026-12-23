@@ -1,10 +1,10 @@
 -- The in-app half of a policy change notice (issue #1684 P0.2, decisions
 -- § 3204): one `policy_notice` inbox row per account. The email half and the
--- send itself are 20280410120200; nothing in these files sends anything.
+-- send itself are 20280422120200; nothing in these files sends anything.
 --
 -- notifications_kind_check is the full list from 20280224100000 plus one kind.
 -- notifications is a high-volume table (docs/backend/migration_locks.md), so
--- the widened CHECK is added NOT VALID and validated alone in 20280410120100.
+-- the widened CHECK is added NOT VALID and validated alone in 20280422120100.
 
 alter table notifications drop constraint notifications_kind_check;
 alter table notifications

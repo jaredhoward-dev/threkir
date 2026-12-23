@@ -8,9 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
+import '../lib/local_run_store.dart';
 import '../lib/session_pacing.dart';
 import '../lib/session_resume.dart';
 import '../lib/session_resume_store.dart';
@@ -36,8 +38,11 @@ class _ThrowingSync extends SettingsSyncService {
 class _ConsentedApi extends ApiClient {
   bool withdrawCalled = false;
 
+  /// Who is signed in once the withdrawal returns.
+  String userAfterWithdrawal = 'u1';
+
   @override
-  String? get userId => 'u1';
+  String? get userId => withdrawCalled ? userAfterWithdrawal : 'u1';
   @override
   Future<UserProfileRow?> fetchMyProfile() async => UserProfileRow(profilePrivate: false, shadowHidden: false, 
         id: 'u1',
@@ -515,6 +520,107 @@ void main() {
       expect((gym.workouts.single.row['metadata'] as Map)['session_plan_id'],
           'p1');
       await tester.runAsync(gym.debugWritesSettled);
+    });
+
+    /// Withdraw on the screen with one run's heart rate waiting. [passStore]
+    /// false leaves the screen to find the app's store, as every caller does.
+    Future<LocalRunStore> withdrawWithHeartRateWaiting(
+      WidgetTester tester,
+      _ConsentedApi api, {
+      required bool passStore,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final dir = Directory.systemTemp.createTempSync('body_metrics_hr');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final runs = LocalRunStore();
+      if (!passStore) {
+        LocalRunStore.app = runs;
+        addTearDown(() => LocalRunStore.app = null);
+      }
+      await tester.runAsync(() async {
+        await runs.init(overrideDirectory: dir);
+        await runs.saveImportedRuns([
+          Run(
+            id: 'belt-1',
+            startedAt: DateTime.utc(2025, 1, 1),
+            duration: const Duration(minutes: 30),
+            distanceMetres: 5000,
+            source: RunSource.strava,
+            externalId: 'strava:1',
+          ),
+        ], heartRate: {
+          'belt-1': Uint8List.fromList([1, 2, 3]),
+        });
+      });
+      expect(runs.hasImportedHeartRate, isTrue);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsBodyMetricsScreen(
+            api: api,
+            settingsSync: null,
+            preferences: prefs,
+            runStore: passStore ? runs : null,
+            resumeStore: _MemoryResumeStore(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.enterText(find.widgetWithText(TextField, 'Height'), '');
+      await tester.enterText(find.widgetWithText(TextField, 'Weight'), '');
+      await tester.pump();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pump();
+      await tester.runAsync(
+          () => tester.tap(find.widgetWithText(FilledButton, 'Save')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() =>
+          tester.tap(find.widgetWithText(TextButton, 'Withdraw & erase')));
+      return runs;
+    }
+
+    for (final passStore in [true, false]) {
+      testWidgets(
+          'withdrawal deletes the heart rate waiting to upload, '
+          '${passStore ? 'in the store it is given' : 'in the app\'s store'}',
+          (tester) async {
+        final api = _ConsentedApi();
+        final runs = await withdrawWithHeartRateWaiting(tester, api,
+            passStore: passStore);
+        await pumpUntil(
+          tester,
+          () => !runs.hasImportedHeartRate,
+          describe: 'the waiting heart rate to be deleted',
+        );
+        expect(api.withdrawCalled, isTrue);
+        expect(runs.summaries.single.id, 'belt-1', reason: 'the run stays');
+        await tester.runAsync(runs.debugWritesSettled);
+      });
+    }
+
+    testWidgets('a withdrawal that ends with another account signed in leaves '
+        'the waiting heart rate', (tester) async {
+      final api = _ConsentedApi()..userAfterWithdrawal = 'u2';
+      final runs =
+          await withdrawWithHeartRateWaiting(tester, api, passStore: true);
+      await pumpUntil(
+        tester,
+        () => find.text('Saved').evaluate().isNotEmpty,
+        describe: 'the save to finish',
+      );
+      expect(api.withdrawCalled, isTrue);
+      await tester.runAsync(runs.debugWritesSettled);
+      expect(runs.hasImportedHeartRate, isTrue);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    test('main.dart registers the store a withdrawal clears', () {
+      expect(File('lib/main.dart').readAsStringSync(),
+          contains('LocalRunStore.app = store;'));
     });
 
     testWidgets(

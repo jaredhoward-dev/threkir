@@ -17,6 +17,7 @@ export function testDeps(over: Partial<McpDeps> = {}): McpDeps {
     readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     spendToolCall: () => Promise.resolve({ allowed: true }),
     recordToolCall: () => Promise.resolve(),
+    readConsentPage: () => Promise.resolve(3),
     listRecentRuns: () => Promise.resolve([]),
     hiddenRunCounts: () => Promise.resolve([]),
     markedDoneWorkouts: () => Promise.resolve([]),

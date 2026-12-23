@@ -75,7 +75,7 @@ select plan(12);
 -- park_course_nps_alerts (20271214131303) is the NPS closures review queue;
 -- it names the reviewing site admin and is read only through the admin-gated
 -- admin_park_nps_alerts (park_course_nps_alerts_test.sql pins that side).
--- park_course_alert_closures (20280410140000) ties a course closure to its NPS
+-- park_course_alert_closures (20280422140000) ties a course closure to its NPS
 -- alert; admins read it through admin_park_alert_activity
 -- (park_course_alert_reopen_test.sql pins that side).
 -- park_course_line_surveys (20280131120000) holds per-station aggregates of
@@ -88,7 +88,7 @@ select plan(12);
 -- run covered, written by segment-match as the service role; it is
 -- location-derived and the owner reads their own through route_attempts, so
 -- no client role holds a grant (route_coverage_test.sql pins that side).
--- deleted_items (20280410110000) is the trash behind Recently deleted; it
+-- deleted_items (20280422110000) is the trash behind Recently deleted; it
 -- holds whole deleted rows and is reached only through definer functions that
 -- never return them (deleted_items_test.sql pins that side).
 select is(

@@ -56,6 +56,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/171849793,way/171850254,way/298019153,way/315956046,way/315956140,way/315956144,way/435079590,way/435079592,way/919313877,way/1307176924,way/1307176925,way/1307176926",
+      "trail_names": [
+        "Lake Creek Trail",
+        "Phelps Lake Loop Trail",
+        "Woodland Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-rockefeller-preserve-5k.geojson",
       "elevation_m": 100,
@@ -196,6 +201,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/171849793,way/171850254,way/298019153,way/315956046,way/315956140,way/315956144,way/435079590,way/435079591,way/778366534,way/917588680,way/917588681,way/919313876,way/1076119931,way/1307176924,way/1307176925,way/1307176926",
+      "trail_names": [
+        "Lake Creek Trail",
+        "Phelps Lake Loop Trail",
+        "Valley Trail",
+        "Woodland Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-rockefeller-preserve-10k.geojson",
       "elevation_m": 177,
@@ -366,6 +377,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/171849793,way/171850254,way/298019153,way/315955700,way/315955701,way/315956046,way/315956140,way/315956144,way/435079591,way/757215891,way/778366534,way/917588680,way/917588681,way/919313876,way/1076119931,way/1307176924,way/1307176925,way/1307176926,way/1307176927",
+      "trail_names": [
+        "Boulder Ridge Trail",
+        "Lake Creek Trail",
+        "Phelps Lake Loop Trail",
+        "Valley Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-rockefeller-preserve-half.geojson",
       "elevation_m": 405,

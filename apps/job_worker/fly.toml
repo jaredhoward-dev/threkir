@@ -20,6 +20,13 @@ app = "threkir-worker"
 # latency is unaffected — that terminates at Fly's edge.
 primary_region = "ord"
 
+# Time between Fly's stop signal and the kill; Fly's default is 5 s. A deploy
+# stops the machine with jobs in hand. The worker lets each finish for 10 s,
+# then cuts it off and hands it back to the queue (decisions § 3178). At worst
+# that is a 5 s claim, the 10 s, a handler's 10 s last write, a 5 s report and
+# 5 s to close the HTTP server.
+kill_timeout = "40s"
+
 [build]
 # The Dockerfile in this directory is multi-stage; the final image is
 # distroless and ~9 MB. Fly's remote-only build runs the same path the
@@ -164,8 +171,9 @@ cpus = 1
 #                                   apps/backend/supabase/functions/
 #                                   refresh-tokens + strava-webhook.
 #                                   When unset the worker still drains
-#                                   map_match jobs but the Strava
-#                                   kinds fail permanent.
+#                                   map_match jobs, token_refresh jobs
+#                                   fail and strava_event jobs wait
+#                                   about 32 h, then fail.
 #   STRAVA_WEBHOOK_SECRET         — URL-query secret that guards the
 #                                   /v1/strava/webhook endpoint.
 #                                   When unset the endpoint returns

@@ -75,10 +75,11 @@ var policyNoticeFinishBackoff = 500 * time.Millisecond
 
 func policyNoticeOutcome(err error) (outcome, code string) {
 	var refused *textproto.Error
+	var unanswered *unansweredSendError
 	switch {
 	case err == nil:
 		return policyNoticeSent, ""
-	case errors.Is(err, errMaybeSent):
+	case errors.As(err, &unanswered):
 		return policyNoticeUnconfirmed, "no_answer"
 	case errors.As(err, &refused):
 		return policyNoticeRefused, fmt.Sprintf("smtp_%d", refused.Code)

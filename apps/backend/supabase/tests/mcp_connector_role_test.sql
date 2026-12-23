@@ -21,6 +21,8 @@
 --      PUBLIC, and it holds no write privilege on any table.
 begin;
 select plan(61);
+-- What each consent page opens is mcp_consent_page_test.sql's subject.
+select tests.connector_on_newest_page();
 
 -- A: the connector's user. B: an athlete A coaches.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -291,7 +293,7 @@ select is_empty(
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
                               'mcp_log_gym_workout', 'mcp_undo_gym_workout',
                               'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion',
-                              'mcp_training_load', 'mcp_badges_and_streaks', 'mcp_challenges')
+                              'mcp_training_load', 'mcp_badges_and_streaks', 'mcp_challenges', 'mcp_consent_page')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
 

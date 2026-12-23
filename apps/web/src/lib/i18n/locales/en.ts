@@ -7496,6 +7496,8 @@ export const en = {
 	"admin.parkAlerts.loadFailed": "Couldn't load the alerts: {error}",
 	"admin.parkAlerts.matchNamed": "The alert names this course",
 	"admin.parkAlerts.matchParkWide": "The alert says the whole park or every trail is closed",
+	"admin.parkAlerts.matchTrail": "The alert closes {trail}, which this course walks",
+	"admin.parkAlerts.matchTrailUnclear": "The alert may close part of {trail}, which this course walks. Check where",
 	"admin.parkAlerts.firstSeen": "First seen {date}",
 	"admin.parkAlerts.gone": "NPS no longer lists this alert",
 	"admin.parkAlerts.courseClosed": "This course is already closed.",
