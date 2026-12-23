@@ -321,7 +321,7 @@ Pure-Dart coverage of `CsvRunImporter.parse` — the lossy summary path that rou
 
 **Adversarial input (8 tests):** 1000-row CSV parses in under a second (O(n²) regression guard); Unicode + emoji + accents in title round-trip intact through quoted cells; RFC-4180 quoted-comma + escaped-double-quote (`""`) survives; mixed valid + invalid rows produce a partial result (good rows + per-row errors with 1-based row numbers, not all-or-nothing); CRLF line endings (Excel / Windows tools) parse cleanly; negative numerics pass through to the upsert layer (DB CHECK is source of truth, not the parser); trailing whitespace round-trips leniently; deeply-nested 17-column `metadata` (laps array, hr zones) round-trips JSON-equivalent.
 
-### `apps/mobile_android/test/strava_importer_zip_test.dart` — 39 tests
+### `apps/mobile_android/test/strava_importer_zip_test.dart` — 41 tests
 
 Since the #1387 review a FIT or TCX member stores the CSV's distance, and without one the device stream's un-rebased total (3714 m for the TCX fixture whose stream starts at 12 m), decisions § 2541.
 
@@ -680,7 +680,7 @@ The group error sentences (issue #1365 slice 3, decisions § 2468): each `GroupR
 
 "Flag this time" on a park course board entry (issue #1455, decisions § 2634): `canFlagEntry` offers the action to a signed-in runner on another runner's time only; `trimFlagNote` / `flagNoteValid` hold the server's 1-500 character rule after trimming, counted in code points; the dialog keeps Flag time disabled until a note is written, sends it trimmed and closes reporting a send; Cancel sends nothing; one looped declaration runs each refusal (23505 already flagged, P0002 no longer on the board, anything else) and requires its own sentence with the dialog still up. Nine declarations, 11 cases at run time. A flag in flight keeps the dialog up against the scrim and back, and shows the failure that lands after.
 
-### `apps/mobile_android/test/board_prompt_test.dart` — 9 tests
+### `apps/mobile_android/test/board_prompt_test.dart` — 10 tests
 
 The Dart half of the `board_prompt` parity pair (decisions § 2973), case for case with `parks/board_prompt.test.ts` less its web-only storage key case.
 
@@ -740,7 +740,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1100 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1101 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -808,7 +808,7 @@ The tests run under `flutter test` because `api_client` transitively depends on 
 
 The per-package runner table in [`testing.md` § Which runner a package takes](testing.md), checked rather than read (§ 1592). Three claims, each catching a drift the other two miss: every package holding a `test/` directory is named exactly once, so a new one cannot arrive with no documented runner; a package that declares `flutter: sdk: flutter` in its own pubspec is not offered to `dart test`, DERIVED from the pubspec rather than copied from the table; and the packages the table says CI runs are exactly the `--scope=` list of the `test-packages` job, which is the drift that once left `ui_kit` and `core_models` running nowhere. A fourth names this package outright, because the derivation cannot reach it — nothing in this repo says `supabase_flutter` pulls in the Flutter SDK, which is exactly why `api_client` is the package that costs a session a run.
 
-### `packages/gpx_parser/test/route_parser_test.dart` — 82 tests
+### `packages/gpx_parser/test/route_parser_test.dart` — 86 tests
 
 Pure-parser coverage for `RouteParser` (GPX/KML/TCX/GeoJSON) and `FitParser`. GPX block (9 tests): `<trkpt>` happy path with elevation gain summed correctly, `<rtept>` and `<wpt>` fallbacks when no track points, malformed `lat="bad"` skipped, `name` defaults to "Imported route", elevation gain ignores descents, `<time>` parsed onto `Waypoint.timestamp`, missing `<time>` leaves it null, empty document returns an empty waypoint list. KML block (4 tests): LineString with elevation, missing `<coordinates>` element, non-numeric triples dropped, 2D coordinates leave elevation null. TCX block (3 tests): `<Trackpoint><Position>` with altitude + timestamps, missing `<Position>` skipped, `<Notes>` fallback when `<Name>` is absent. GeoJSON block (5 tests): `[lng, lat, ele]` order, 2D coordinates, missing geometry, missing `properties.name`, malformed coordinate entries skipped. FIT block (4 tests): too-short bytes throw, `.FIT` signature mismatch throws, header size other than 12/14 throws, valid empty header parses to an empty route. Noise band (2 tests, issue #1297): an imported climb goes through the 3 m band (a wobbly 40 m climb reads 42 m, not its 120 m raw sum) and a rise inside the band is not climb; mirrored by `import_elevation.test.ts`. `RouteParser.tcxWithDistances` (3 tests): each Trackpoint's own `<DistanceMeters>` index-aligned with the waypoints (a Lap total ignored), null for a point with none or an unreadable one, a null list when no point carries one.
 
@@ -1252,7 +1252,7 @@ Who listed a race and where its course came from. `race_source.ts` takes the cat
 
 The signed-in runner's `show_mascot` outside the settings page. The reading rules live in the rune-free `mascot_pref_read.ts` with the user id and the settings cache passed in; `mascot_pref.ts` wires `auth.user?.id`, `peekCachedSettings` and `loadSettings` (pinned by a source-read case). Covers signed out and a cold cache as unknown, a stored true / false and the device override, the server answer winning, a failed read falling back to the cache, peek and load agreeing on one stored value, and storage that throws (a private window) reading as unknown rather than crashing the empty state or rejecting the load.
 
-### `apps/web/src/lib/parks/board_prompt.test.ts` — 10 tests
+### `apps/web/src/lib/parks/board_prompt.test.ts` — 11 tests
 
 Run detail's "Show this run on the board?" decision (issue #1588, decisions § 2973), a parity pair with `test/board_prompt_test.dart`: the owner of a private run with counted times is asked about the first one; nobody else, no run with a wider or unknown audience, no run answered Not now, no run without a time, and no run holding a time that is excluded, under review, blocked by the run-level rule or in a state this build does not know; the stored list keeps run ids once each, a dismissed run goes last and the oldest drop past 200. One web-only case pins the per-account storage key.
 
@@ -1539,7 +1539,7 @@ Pins the degrade-don't-throw contract on the two `SocialService` methods whose `
 
 Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pair, issue #1623): the same sixteen cases in the same order, `groupRunRefusal` taking the code and message where web takes the error object.
 
-### `apps/mobile_android/test/group_run_screens_test.dart` — 20 tests
+### `apps/mobile_android/test/group_run_screens_test.dart` — 22 tests
 
 A group run posted without a club on the phone (issue #1623, decisions § 2982, § 2990). The form: Post stays disabled until the public-place tick and then sends the day, time, cadence and zone; the posting-limit refusal reads as its sentence; a park course picked in the form goes with the post and a course that is not live is refused beside the field (issue #1627); a missing pin is named once Post is pressed; the host's edit needs no tick and keeps the start when the day and time did not move. The run's page: a stranger sees Unverified, posted by a runner, Hosted by, the public meeting point note, I'm going and Report; the host gets Edit and Delete and no Report; a run the reader cannot see says so. Near you: a posted run's row carries the Unverified tag and Hosted by, a club event's does not; the fallback offers Post a group run only while the flag read is true. The pin page: Use this pin waits for a pin and a tap drops it, and at 320 dp, 2x text and a 3-button bar the button clears the bar.
 
@@ -1652,7 +1652,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2045 deno tests across 148 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2056 deno tests across 149 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
