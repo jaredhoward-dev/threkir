@@ -340,7 +340,8 @@ test('a long report is cut at a line, within what a pull request body takes', ()
 	assert.match(one, /and 6 more in/);
 	const md = reportMarkdown({ checked: Array.from({ length: 200 }, () => row), notReached: [], fresh: 0, undated: 0 });
 	assert.ok(md.length < MAX_REPORT_CHARS + 200);
-	assert.match(md, /`\n\nCut short here/);
+	assert.ok(md.includes('\n\nCut short here'));
+	assert.ok(md.split('\n').every((line) => line.split('`').length % 2 === 1));
 });
 
 test('the command line refuses anything it does not know', () => {
