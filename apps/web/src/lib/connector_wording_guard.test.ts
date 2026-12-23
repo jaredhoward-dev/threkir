@@ -17,6 +17,10 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  * `null` is an ability with no switch yet. When it gets one, name it here; the
  * condition may go once `prod_config.json` has that switch on for everyone.
  *
+ * A list is one sentence that needs several switches: it is off until all of
+ * them are on. `planUpkeep` names races and goal times as well, which need
+ * `mcp_race_write` to draft and `mcp_training_write` to save (decisions § 3229).
+ *
  * `mcp_training_load_read`, `mcp_saved_routes` and `mcp_saved_meals` are built
  * and named nowhere here: `moreReads`, `moreHealthReads` and `nutrition` each
  * promise something else in the same sentence (shoes and settings; the
@@ -39,12 +43,12 @@ const ABILITIES = {
 	moreReads: null,
 	moreHealthReads: null,
 	nutrition: null,
-	planUpkeep: 'mcp_plan_upkeep',
+	planUpkeep: ['mcp_plan_upkeep', 'mcp_race_write', 'mcp_training_write'],
 	gear: null,
 	levels: 'connected_app_levels',
 	editOwn: null,
 	trash: 'recently_deleted',
-} as const satisfies Record<string, string | null>;
+} as const satisfies Record<string, string | readonly string[] | null>;
 type Ability = keyof typeof ABILITIES;
 
 const APP_CONDITION: Record<Locale, RegExp> = {
@@ -115,11 +119,12 @@ const { feature_flags: flags } = JSON.parse(read('apps/backend/ops/prod_config.j
 	feature_flags: Record<string, { enabled: boolean }>;
 };
 
-function isOff(ability: Ability): boolean {
-	const flag = ABILITIES[ability];
-	if (flag === null) return true;
-	assert.ok(flags[flag], `prod_config.json has no ${flag}; re-anchor this guard`);
-	return flags[flag].enabled !== true;
+function isOff(ability: Ability, switches = flags): boolean {
+	const needs: string | readonly string[] | null = ABILITIES[ability];
+	if (needs === null) return true;
+	const names = typeof needs === 'string' ? [needs] : needs;
+	for (const name of names) assert.ok(switches[name], `prod_config.json has no ${name}; re-anchor this guard`);
+	return names.some((name) => switches[name]!.enabled !== true);
 }
 
 type Block = { testid: string | null; text: string };
@@ -144,6 +149,13 @@ function foldEditsList(page: string): string {
 
 const privacy = blocksOf(foldEditsList(read('apps/web/src/routes/privacy/+page.svelte')));
 const notice = blocksOf(read('apps/web/src/routes/health-data-notice/+page.svelte'));
+
+test('an ability with several switches is off until every one is on', () => {
+	const names = ABILITIES.planUpkeep;
+	const on = Object.fromEntries(names.map((name) => [name, { enabled: true }]));
+	assert.equal(isOff('planUpkeep', on), false);
+	for (const name of names) assert.equal(isOff('planUpkeep', { ...on, [name]: { enabled: false } }), true, name);
+});
 
 test('the Privacy Policy and health-data notice put each unreleased ability behind its switch', () => {
 	for (const [testid, ability] of Object.entries(PRIVACY_BLOCKS)) {

@@ -25383,6 +25383,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal => '元に戻せません：プランの目標タイムはその後再び変更されています。';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       '元に戻せません：含まれるワークアウトがその後削除されています。';
 
@@ -25405,6 +25408,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planAppChangeLoadFailed => '連携アプリがこのプランに行った変更を読み込めませんでした。';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return '目標タイム：$from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces => '今後のワークアウトのペースもこれに合わせて変わります。';
+
+  @override
+  String get planAppChangeGoalNone => 'なし';
 
   @override
   String planAppChangeLineAdded(String line) {

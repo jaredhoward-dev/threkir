@@ -37,6 +37,7 @@ import { savedMealLogRow, type SavedMealsRow } from './saved_meal_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
+import type { RaceSearchReply } from './race_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
 import type { AskedChange, WaitingChange } from './own_data_tools.ts';
@@ -585,6 +586,29 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_undo_plan_change', { p_change_id: changeId });
       if (error) throw trainingWriteFailure(error, 'plan_change_undo_failed');
       return data as unknown as UndoReply;
+    },
+  },
+  // Off unless the `mcp_race_write` feature flag is on (decisions § 3229).
+  races: {
+    search: async (token, search) => {
+      const { data, error } = await userClient(token).rpc('mcp_search_races', {
+        p_name: search.name,
+        p_place: search.place,
+        p_distance: search.distance,
+        p_from: search.from,
+        p_to: search.to,
+        p_limit: search.limit,
+      });
+      if (error) throw trainingWriteFailure(error, 'race_search_failed');
+      return data as unknown as RaceSearchReply;
+    },
+    draft: async (token, change, planId) => {
+      const { data, error } = await userClient(token).rpc('mcp_draft_race_change', {
+        p_change: change as unknown as Json,
+        ...(planId === null ? {} : { p_plan_id: planId }),
+      });
+      if (error) throw trainingWriteFailure(error, 'race_change_draft_failed');
+      return data as unknown as DraftReply;
     },
   },
   // Same flag (decisions § 3115): a whole plan is drafted here and started

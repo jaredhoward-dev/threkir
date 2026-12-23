@@ -133,6 +133,7 @@ import {
   trainingWriteErrorText,
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
+import { type RaceDeps, registerRaceTools } from './race_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
 import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
@@ -236,6 +237,10 @@ export interface McpDeps extends RunDetailDeps {
   trainingWrites?: TrainingWriteDeps;
   /// Same flag: the draft, save and undo tools (decisions § 3113).
   planChanges?: PlanChangeDeps;
+  /// Absent, or the `race_write` flag off, and search_race_calendar is not
+  /// registered; draft_race_change needs `planChanges` too, which saves what it
+  /// drafts (decisions § 3229).
+  races?: RaceDeps;
   /// get_goals, and set_goals while the `goal_write` flag is on (decisions § 3119).
   goals?: GoalDeps;
   /// Absent, or the `training_load_read` flag off, and get_training_load,
@@ -559,7 +564,20 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.training_write && deps.trainingWrites) registerTrainingWriteTools(server, deps.trainingWrites);
   if (flags.training_write && deps.planChanges) {
-    registerPlanChangeTools(server, deps.planChanges, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerPlanChangeTools(
+      server,
+      deps.planChanges,
+      (auth) => connectorAuth(auth as AuthInfo | undefined).token,
+      flags.race_write && deps.races !== undefined,
+    );
+  }
+  if (flags.race_write && deps.races) {
+    registerRaceTools(
+      server,
+      deps.races,
+      flags.training_write && deps.planChanges !== undefined,
+      (auth) => connectorAuth(auth as AuthInfo | undefined).token,
+    );
   }
   if (deps.goals) {
     registerGoalTools(server, deps.goals, flags.goal_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);

@@ -217,7 +217,7 @@ $$;
 -- app works out on the device. It is here as well because a connected app can
 -- call the function below directly and must not choose its own shift;
 -- mcp_plan_upkeep_test.sql runs that module's cases against it.
-create or replace function private.plan_resume_shift(p_start date, p_paused_on date, p_today date, p_week_count integer)
+create or replace function private.plan_resume_shift(p_start date, p_paused_on date, p_today date, p_last_week integer)
 returns table (from_week_index integer, weeks integer)
 language sql
 immutable
@@ -228,7 +228,7 @@ as $$
                  floor((p_today - p_start) / 7.0)::integer as today_week) k
    where k.paused_week >= 0
      and k.today_week - k.paused_week >= 1
-     and k.paused_week + 1 < p_week_count;
+     and k.paused_week + 1 <= p_last_week;
 $$;
 
 revoke execute on function private.plan_resume_shift(date, date, date, integer) from public, anon, authenticated;
@@ -258,7 +258,7 @@ begin
            v_plan.start_date,
            private.athlete_local_date(v_zone, v_plan.paused_at),
            private.athlete_local_date(v_zone, now()),
-           (select count(*)::integer from public.plan_weeks w where w.plan_id = v_plan.id)) s;
+           (select max(w.week_index) from public.plan_weeks w where w.plan_id = v_plan.id)) s;
   v_weeks := coalesce(v_weeks, 0);
   v_end := v_plan.end_date + 7 * v_weeks;
 

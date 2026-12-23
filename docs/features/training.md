@@ -297,7 +297,15 @@ Behind `mcp_plan_upkeep` (issue #1684 P5.2, decisions § 3219; `mcp/plan_upkeep_
 - **Rename:** the caller sends the current name, so a name changed on the phone is not overwritten. A name that mentions heart rate is neither set nor replaced. Undo: rename it back.
 - **End:** `completed` as Finish plan (active, last day passed) or `abandoned` as Abandon plan. No undo; the runner restarts it as a new copy.
 
-A coach's plan follows the same rule as in the app: the runner does all of this without the coach, and the coach is not notified. Changing the workouts themselves goes to the coach (`draft_plan_change`). A coach's connected app cannot reach an athlete's plan.
+**Races and the goal time** (issue #1684 P5.3, decisions § 3229; `mcp/race_tools.ts`, migration `20280504100000`) go through the drafts of § 3113, never a direct write. `draft_race_change` takes one change: `add_race`, `change_race` or `set_goal_time`. `save_plan_change` and `undo_plan_change` save it and take it back, so it needs `mcp_race_write` and `mcp_training_write` both on.
+
+- **Goal time:** what the plan editor writes: the goal time, the VDOT and the paces of `goalTimeRepacePatches`. `private.repace_plan_workout` is its SQL copy; `fixtures/plan_goal_repace_cases.json` holds both to the same answers. A plan built from a recent 5K keeps its paces, and the draft says so. A coach's or runner's hand-set pace is scaled too, as in the editor.
+- **The race the plan is built for** (`planRaces`) keeps its day and distance: another needs the plan built again, which is refused in words and left to the runner. Its time changes only through `set_goal_time`.
+- **Load:** a race that makes its week heavy needs the runner's yes instead of being refused, since the app adds one without asking.
+- **Coach's plan:** a request to a coach has no way to say a race or a goal time, so the runner either talks to the coach or applies it, and the coach is told.
+- **Undo** is refused once a workout it changed is done or changed, or the goal time moved again. After a new goal time that comes soon; drafting the old goal time does the same job.
+
+A coach's plan otherwise follows the same rule as in the app: the runner does all of this without the coach, and the coach is not notified. Changing the workouts themselves goes to the coach (`draft_plan_change`). A coach's connected app cannot reach an athlete's plan.
 
 ## Picking a plan back up after a break
 

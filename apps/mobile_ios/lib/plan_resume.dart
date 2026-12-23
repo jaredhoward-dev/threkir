@@ -36,15 +36,17 @@ class ResumeShift {
 }
 
 /// The shift a resume on [todayIso] should offer for a plan that started on
-/// [startIso], has [weekCount] weeks and was paused on [pausedOnIso] (all the
-/// runner's local dates), or null when there is nothing to push back: paused
+/// [startIso], whose highest `week_index` is [lastWeekIndex], and which was
+/// paused on [pausedOnIso] (all the runner's local dates), or null when there is nothing to push back: paused
 /// and resumed in the same plan week, paused before the plan started, paused
 /// in its last week, or a pause date we do not know or cannot read.
+/// Not the number of weeks: an earlier resume leaves a gap in the indexes, so a
+/// plan can have later weeks than it has weeks.
 ResumeShift? resumeShift({
   required String startIso,
   required String? pausedOnIso,
   required String todayIso,
-  required int weekCount,
+  required int lastWeekIndex,
 }) {
   if (pausedOnIso == null || pausedOnIso.isEmpty) return null;
   final toPause = daysBetweenIso(startIso, pausedOnIso);
@@ -56,6 +58,6 @@ ResumeShift? resumeShift({
   final fromWeekIndex = pausedWeek + 1;
   final elapsed = todayWeek - pausedWeek;
   final weeks = elapsed > kResumeMaxShiftWeeks ? kResumeMaxShiftWeeks : elapsed;
-  if (weeks < 1 || fromWeekIndex >= weekCount) return null;
+  if (weeks < 1 || fromWeekIndex > lastWeekIndex) return null;
   return ResumeShift(fromWeekIndex: fromWeekIndex, weeks: weeks);
 }

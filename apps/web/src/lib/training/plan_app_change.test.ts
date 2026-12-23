@@ -18,7 +18,7 @@ test('an added workout has no before', () => {
 	assert.deepEqual(lines, [
 		{
 			kind: 'added',
-			after: { scheduledDate: '2028-03-14', kind: 'tempo', distanceM: 8000, durationS: null, skipped: false },
+			after: { scheduledDate: '2028-03-14', kind: 'tempo', distanceM: 8000, durationS: null, skipped: false, raceName: null },
 		},
 	]);
 });
@@ -52,7 +52,7 @@ test('a malformed entry is counted, not guessed at', () => {
 	]);
 	assert.equal(unreadable, 3);
 	assert.equal(lines.length, 1);
-	assert.deepEqual(planAppChangeLines('nope'), { lines: [], unreadable: 0 });
+	assert.deepEqual(planAppChangeLines('nope'), { goal: null, lines: [], unreadable: 0 });
 });
 
 test('a non-positive or non-numeric size is no size', () => {
@@ -105,4 +105,35 @@ test('the app name falls back to another change from the same client', () => {
 	assert.equal(appNameFor('client-1', '  ', known), 'Claude');
 	assert.equal(appNameFor('client-2', null, known), null);
 	assert.equal(appNameFor(null, null, known), null);
+});
+
+test('a goal time change is one entry with the paces that follow it, not a line a workout', () => {
+	const goal = {
+		distance_m: 10000,
+		recent_5k: false,
+		before: { goal_time_seconds: 3000, vdot: 40 },
+		after: { goal_time_seconds: 2700, vdot: 45.4 },
+	};
+	const repaced = [{ id: 'w1', before: img(), after: img() }];
+	assert.deepEqual(planAppChangeLines(repaced, goal), {
+		goal: { beforeS: 3000, afterS: 2700, pacesFollow: true },
+		lines: [],
+		unreadable: 0,
+	});
+	assert.equal(planAppChangeLines([], goal).goal?.pacesFollow, false);
+	assert.equal(planAppChangeLines(repaced, { ...goal, recent_5k: true }).goal?.pacesFollow, false);
+	assert.equal(planAppChangeLines([], { ...goal, before: { goal_time_seconds: null } }).goal?.beforeS, null);
+	assert.equal(planAppChangeLines(repaced).goal, null);
+	assert.equal(planAppChangeLines(repaced).lines.length, 1);
+});
+
+test('an undo refused for the goal time is told from one for a workout', () => {
+	assert.deepEqual(undoRefusal("The plan's goal time was changed again since, so this change cannot be undone."), {
+		reason: 'goalChanged',
+	});
+});
+
+test('a race carries its name', () => {
+	const { lines } = planAppChangeLines([{ id: 'w1', before: null, after: img({ kind: 'race', race_name: ' Harbour 5K ' }) }]);
+	assert.equal(lines[0]!.after.raceName, 'Harbour 5K');
 });

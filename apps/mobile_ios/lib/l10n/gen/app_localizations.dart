@@ -42059,6 +42059,12 @@ abstract class AppLocalizations {
   /// **'This can\'t be undone: the workout on {date} was changed again since.'**
   String planAppChangeUndoRefusedChanged(String date);
 
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): undoRefusedGoal. Same text as web planAppChange.undoRefusedGoal
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone: the plan\'s goal time was changed again since.'**
+  String get planAppChangeUndoRefusedGoal;
+
   /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedRemoved. Same text as web planAppChange.undoRefusedRemoved
   ///
   /// In en, this message translates to:
@@ -42100,6 +42106,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the changes connected apps made to this plan.'**
   String get planAppChangeLoadFailed;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoal. Same text as web planAppChange.lineGoal
+  ///
+  /// In en, this message translates to:
+  /// **'Goal time: {from} → {to}'**
+  String planAppChangeLineGoal(String from, String to);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoalPaces. Same text as web planAppChange.lineGoalPaces
+  ///
+  /// In en, this message translates to:
+  /// **'The paces of coming workouts follow it.'**
+  String get planAppChangeLineGoalPaces;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): goalNone. Same text as web planAppChange.goalNone
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get planAppChangeGoalNone;
 
   /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineAdded. Same text as web planAppChange.lineAdded
   ///

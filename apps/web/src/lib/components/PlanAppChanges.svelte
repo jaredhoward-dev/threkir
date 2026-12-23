@@ -24,9 +24,10 @@
 		planAppChangeLines,
 		type PlanAppChangeLine,
 		type PlanAppChangeLines,
+		type PlanAppGoalChange,
 		type PlanAppWorkoutState,
 	} from '#lib/training/plan_app_change.ts';
-	import { parseISO } from '#lib/training/training.ts';
+	import { fmtHms, parseISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 
 	interface Props {
@@ -53,14 +54,14 @@
 				appNameFor(clientId, clientName, appNames) ?? m('planAppChange.unknownApp');
 			cards = [
 				...drafts.map(
-					(row): Card => ({ kind: 'plan-draft', row, app: name(row.client_id, null), lines: planAppChangeLines(row.changes) }),
+					(row): Card => ({ kind: 'plan-draft', row, app: name(row.client_id, null), lines: planAppChangeLines(row.changes, row.goal) }),
 				),
 				...changes.map(
 					(row): Card => ({
 						kind: 'saved',
 						row,
 						app: name(row.client_id, row.client_name),
-						lines: planAppChangeLines(row.changes),
+						lines: planAppChangeLines(row.changes, row.goal),
 					}),
 				),
 			];
@@ -104,7 +105,13 @@
 				: s.durationS != null
 					? ` · ${m('planChange.minutes', { n: Math.round(s.durationS / 60) })}`
 					: '';
-		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
+		const race = s.kind === 'race' && s.raceName ? ` · ${s.raceName}` : '';
+		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${race}${size}`;
+	}
+
+	function goalText(g: PlanAppGoalChange): string {
+		const time = (s: number | null) => (s === null ? m('planAppChange.goalNone') : fmtHms(s));
+		return m('planAppChange.lineGoal', { from: time(g.beforeS), to: time(g.afterS) });
 	}
 
 	function lineText(l: PlanAppChangeLine): string {
@@ -192,6 +199,12 @@
 					<time datetime={card.row.created_at}>{when(card.row.created_at)}</time>
 				</p>
 				<ul class="diff">
+					{#if card.lines.goal}
+						<li data-testid="plan-app-change-goal">{goalText(card.lines.goal)}</li>
+						{#if card.lines.goal.pacesFollow}
+							<li>{m('planAppChange.lineGoalPaces')}</li>
+						{/if}
+					{/if}
 					{#each card.lines.lines as l, i (i)}
 						<li>{lineText(l)}</li>
 					{/each}

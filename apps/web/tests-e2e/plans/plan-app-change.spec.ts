@@ -119,6 +119,36 @@ test.describe('connected app changes on the plan page', () => {
 		expect(change.undone_at).not.toBeNull();
 	});
 
+	test('a goal time change shows both times, and Undo brings the old one back', async ({ page }) => {
+		const { error } = await admin.from('training_plans').update({ goal_time_seconds: 2700, vdot: 45.4 }).eq('id', planId);
+		expect(error).toBeNull();
+		const { error: goalErr } = await admin
+			.from('plan_changes')
+			.update({
+				changes: [],
+				goal: {
+					distance_m: 10_000,
+					recent_5k: false,
+					before: { goal_time_seconds: 3000, vdot: 40 },
+					after: { goal_time_seconds: 2700, vdot: 45.4 },
+				},
+			})
+			.eq('id', changeId);
+		expect(goalErr).toBeNull();
+
+		await page.goto(`/plans/${planId}`);
+		const card = page.getByTestId('plan-app-change');
+		await expect(card.getByTestId('plan-app-change-goal')).toHaveText('Goal time: 50:00 → 45:00', { timeout: 10_000 });
+		await card.getByTestId('plan-app-change-undo').click();
+		await page.getByTestId('plan-app-change-confirm').getByRole('button', { name: 'Undo' }).click();
+		await expect(card.getByTestId('plan-app-change-undone')).toBeVisible({ timeout: 10_000 });
+		const plan = await readRow(
+			'training plan',
+			admin.from('training_plans').select('goal_time_seconds').eq('id', planId).single(),
+		);
+		expect(plan.goal_time_seconds).toBe(3000);
+	});
+
 	test('Undo says why when the workout was changed since', async ({ page }) => {
 		const { error } = await admin.from('plan_workouts').update({ target_distance_m: 9_000 }).eq('id', easyId);
 		expect(error).toBeNull();

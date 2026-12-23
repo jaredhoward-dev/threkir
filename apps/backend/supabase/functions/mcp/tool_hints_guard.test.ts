@@ -56,6 +56,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
     request_id: REQUEST,
     generate: { goal_event: 'distance_10k', race_date: '2027-03-21', days_per_week: 4, recent_5k_s: 1500 },
   },
+  draft_race_change: { change: { op: 'set_goal_time', goal_time_s: 2700 } },
   save_plan_change: { draft_id: ID },
   log_saved_meal: { saved_meal_id: ID, request_id: REQUEST },
   rename_route: { runner_agreed: true, route_id: ID, name: 'River loop' },
@@ -155,6 +156,7 @@ const READS: Readonly<Record<string, unknown>> = {
   'progress.challenges': { time_zone: null, challenges: [] },
   'ownData.waitingChanges': [],
   'savedMeals.list': { saved_meals: [], truncated: false },
+  'races.search': { races: [], more_exist: false },
   'savedRoutes.list': { routes: [], truncated: false },
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };

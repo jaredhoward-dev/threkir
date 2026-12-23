@@ -43,6 +43,7 @@ const view = (o: Partial<WorkoutView> = {}): WorkoutView => ({
   pace_zone: null,
   race_name: null,
   race_name_withheld: false,
+  race_priority: null,
   notes: null,
   notes_withheld: false,
   steps: null,

@@ -42,6 +42,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   list_upcoming_races: read,
   list_waiting_changes: read,
   list_workout_sessions: read,
+  search_race_calendar: read,
 
   // A repeat carries the same request_id, which answers with the first result.
   create_gym_routine: { does: 'add', repeatable: true },
@@ -65,6 +66,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
 
   // Each call makes a new draft and drops the open one, whose id then stops working.
   draft_plan_change: { does: 'change', repeatable: false },
+  draft_race_change: { does: 'change', repeatable: false },
   // Drops the whole-plan draft already waiting in the app.
   draft_training_plan: { does: 'change', repeatable: true },
   end_training_plan: { does: 'change', repeatable: true },
