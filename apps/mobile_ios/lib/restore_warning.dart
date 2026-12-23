@@ -39,6 +39,12 @@ enum RestoreWarningKind {
   /// The run's heart-rate sidecar failed to upload.
   heartRate,
 
+  /// The account has not agreed to health data, so the archive's was left out.
+  healthDataNoConsent,
+
+  /// Whether it has could not be read, so the archive's was left out.
+  healthDataUnchecked,
+
   /// The run row failed to save.
   run,
 
@@ -139,6 +145,10 @@ String restoreWarningText(AppLocalizations l10n, RestoreWarning w) {
       return l10n.importRestoreWarnTrack(w.itemLabel, reason);
     case RestoreWarningKind.heartRate:
       return l10n.importRestoreWarnHeartRate(w.itemLabel, reason);
+    case RestoreWarningKind.healthDataNoConsent:
+      return l10n.importRestoreWarnHealthNoConsent;
+    case RestoreWarningKind.healthDataUnchecked:
+      return l10n.importRestoreWarnHealthUnchecked;
     case RestoreWarningKind.run:
       return l10n.importRestoreWarnRun(w.itemLabel, reason);
     case RestoreWarningKind.route:

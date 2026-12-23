@@ -98,15 +98,30 @@ Map<String, dynamic> restorablePrefs(
 }) =>
     consented ? prefs : (withoutHealthConsentPrefs(prefs) ?? prefs);
 
-/// Whether the account a restore writes into has health-data consent. An
-/// unreadable answer is treated as none, so the gated values are left out
-/// rather than failing the bag.
-Future<bool> _restoreTargetConsented(ApiClient api) async {
+/// Whether an archive carries anything a restore leaves out without
+/// health-data consent.
+@visibleForTesting
+bool holdsHealthData(
+    Archive archive, Object? profile, List<Object?> food) {
+  final row = profile is Map ? profile['profile'] : null;
+  final prefs = profile is Map ? profile['settings_prefs'] : null;
+  return food.isNotEmpty ||
+      archive.files.any((f) => f.name.startsWith('hr/') && f.isFile) ||
+      (row is Map &&
+          kHealthConsentProfileColumns.any((c) => row[c] != null)) ||
+      (prefs is Map &&
+          withoutHealthConsentPrefs(Map<String, dynamic>.from(prefs)) != null);
+}
+
+/// Whether the account a restore writes into has health-data consent. Null
+/// when it could not be read: the gated values are left out as for a no,
+/// rather than failing the bag, and the runner is told which it was.
+Future<bool?> _restoreTargetConsented(ApiClient api) async {
   try {
     return await api.fetchHealthDataConsented();
   } catch (e) {
     debugPrint('restore: health consent read failed: ${loggableMessage('$e')}');
-    return false;
+    return null;
   }
 }
 
@@ -731,7 +746,8 @@ class BackupService {
     final profile = _readJson(archive, 'profile.json');
     // The consent-gated values are restored only into an account that has
     // consent (decisions § 2542); consent itself never comes from the archive.
-    final consented = await _restoreTargetConsented(apiNonNull);
+    final consent = await _restoreTargetConsented(apiNonNull);
+    final consented = consent ?? false;
     if (profile != null) {
       onProgress?.call(const RestoreProgress.stage('profile'));
       try {
@@ -769,6 +785,16 @@ class BackupService {
     final food = archivedFoodLog(archive);
     final routes = _readJson(archive, 'routes.json') as List?;
     final runs = _readJson(archive, 'runs.json') as List?;
+
+    if (!consented && holdsHealthData(archive, profile, food)) {
+      // First: the screen shows only the start of a long list.
+      result.warn(
+        RestoreWarning(consent == null
+            ? RestoreWarningKind.healthDataUnchecked
+            : RestoreWarningKind.healthDataNoConsent),
+        first: true,
+      );
+    }
 
     // An id in the archive belongs to the account it was taken from. Into that
     // account it is the same row; into any other the database refuses it, so

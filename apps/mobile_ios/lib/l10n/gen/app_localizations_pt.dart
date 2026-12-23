@@ -713,6 +713,14 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'Os dados de saúde da cópia de segurança, como a frequência cardíaca, não foram restaurados: a Threkir só os guarda com o seu consentimento. Dê-o e restaure novamente o mesmo ficheiro.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'Os dados de saúde da cópia de segurança, como a frequência cardíaca, não foram restaurados: não foi possível verificar o seu consentimento para os guardar. Restaure novamente o mesmo ficheiro para os recuperar.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'A corrida $id não foi restaurada: $error';
   }
@@ -28220,6 +28228,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String importRestoreWarnHeartRate(String id, String error) {
     return 'Os dados de frequência cardíaca da corrida $id não foram restaurados: $error';
   }
+
+  @override
+  String get importRestoreWarnHealthNoConsent =>
+      'Os dados de saúde deste backup, como a frequência cardíaca, não foram restaurados: a Threkir só os salva com seu consentimento. Dê o consentimento e restaure o mesmo arquivo novamente.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'Os dados de saúde deste backup, como a frequência cardíaca, não foram restaurados: não foi possível verificar seu consentimento para salvá-los. Restaure o mesmo arquivo novamente para recuperá-los.';
 
   @override
   String importRestoreWarnRun(String id, String error) {

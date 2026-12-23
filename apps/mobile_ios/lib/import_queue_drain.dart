@@ -81,7 +81,8 @@ Future<ImportDrain> _drain(
 /// the series only once the server has confirmed it: this session may be
 /// repeating an old answer, and consent been given on the web since. One that
 /// cannot be read leaves it on the phone for a later drain (decisions § 2514,
-/// § 3174). One that fails is kept too, and never holds up a run.
+/// § 3174). One that fails is kept too, and never holds up a run. One the
+/// server refuses is parked after a few tries, never dropped (§ 3185).
 ///
 /// The list, the answer and the drop belong to the account signed in at the
 /// start. Once that changes nothing more is sent or dropped: the next
@@ -106,13 +107,30 @@ Future<void> _sendHeartRate(ApiClient api, LocalRunStore store,
           if (bytes == null) continue;
           final outcome =
               await api.attachImportedHrSeries(runId: id, gzippedBytes: bytes);
+          if (api.userId != user) return;
           // Kept: a run deleted elsewhere takes its file with it once this
           // phone hears of the delete, and any other reason may pass.
-          if (outcome == HrSeriesAttach.noRun) continue;
+          if (outcome == HrSeriesAttach.noRun) {
+            await store.noteHeartRateRefused(
+                id, LocalRunStore.heartRateRunMissing);
+            continue;
+          }
           refused = outcome == HrSeriesAttach.noConsent;
         } catch (e) {
           debugPrint('import queue: heart rate of $id not sent: $e');
-          continue;
+          final reason = ApiClient.hrSeriesRefusal(e);
+          if (reason == null) continue;
+          // Storage answers a withdrawn consent and an expired session with a
+          // refusal too, so it counts only beside a fresh yes.
+          api.forgetHealthDataConsent();
+          final still = await healthDataConsented(api);
+          if (still == null) continue;
+          if (api.userId != user) return;
+          if (still) {
+            await store.noteHeartRateRefused(id, reason);
+            continue;
+          }
+          refused = true;
         }
       }
       if (refused && !await api.confirmNoHealthDataConsent()) return;

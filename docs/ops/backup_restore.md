@@ -201,7 +201,8 @@ the phone (decisions § 3174). The phone writer adds it as
 backed up and only when that account has health-data consent on record; one
 that cannot be read leaves `hr_series` in `incomplete`. A signed-in restore
 uploads it (with consent) and a signed-out one puts it back to wait for the
-run, as it does every `hr/` entry in the archive.
+run, as it does every `hr/` entry in the archive. One the server keeps refusing
+is parked, not deleted, and is still in the backup (decisions § 3185).
 
 ## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
 
@@ -232,7 +233,10 @@ Routes are written before runs, because the database refuses a run whose route
 is not there. A route, race listing or event that is gone costs the run that
 link, not the run. Gym and food rows already in the account are left alone.
 Heart-rate files and the food log are restored only into an account with
-health-data consent.
+health-data consent. When an archive holds health data that is left out, the
+phone says so at the top of the result, says whether consent was not given or
+could not be read, and that restoring the same file again brings it back
+(decisions § 3185).
 
 Before signing in, the phone restores into its own stores under the archive's
 ids, because there is no account to derive new ones from yet.
