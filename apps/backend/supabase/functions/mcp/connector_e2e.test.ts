@@ -68,6 +68,7 @@ const READ_TOOLS = [
   'get_weekly_totals',
   'get_workout_session',
   'list_food_log',
+  'list_gear',
   'list_gym_routines',
   'list_gym_workouts',
   'list_personal_records',
@@ -77,6 +78,7 @@ const READ_TOOLS = [
   'list_workout_sessions',
 ];
 const WRITE_TOOLS = [
+  'add_gear',
   'create_gym_routine',
   'create_session_plan',
   'delete_food_entry',
@@ -87,8 +89,10 @@ const WRITE_TOOLS = [
   'draft_training_plan',
   'log_food',
   'log_manual_run',
+  'retire_gear',
   'save_plan_change',
   'set_goals',
+  'tag_run_gear',
   'undo_plan_change',
   'update_food_entry',
   'update_session_plan',
@@ -693,6 +697,37 @@ Deno.test({
       );
       ok(await morganMcp.call('set_goals', { ...set.undo, request_id: crypto.randomUUID(), runner_agreed: true }), 'set_goals undo');
       assertEquals(await read(), before, 'the undo puts the goal back');
+    });
+
+    await t.step('a shoe is added once, a tagged run moves its distance, and it is retired and brought back', async () => {
+      const item = { request_id: crypto.randomUUID(), runner_agreed: true, kind: 'shoe', name: 'Connector e2e pair' };
+      const added = ok(await morganMcp.call('add_gear', item), 'add_gear');
+      const gearId: string = added.gear.gear_id;
+      assertEquals([added.gear.total_distance_m, added.gear.run_count], [0, 0], 'a new item has no runs');
+      const again = ok(await morganMcp.call('add_gear', item), 'add_gear repeated');
+      assertEquals([again.repeated, again.gear.gear_id], [true, gearId], 'a retry adds nothing twice');
+
+      const startedAt = new Date(Date.now() - 12 * 86_400_000).toISOString();
+      const run = ok(
+        await morganMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 6400, duration_s: 2100 }),
+        'log_manual_run for the shoe',
+      );
+      const tag = { runner_agreed: true, run_id: run.run_id, gear_id: gearId };
+      const tagged = ok(await morganMcp.call('tag_run_gear', tag), 'tag_run_gear');
+      assertEquals([tagged.changed, tagged.gear.total_distance_m, tagged.gear.run_count], [true, 6400, 1], 'the distance is the tagged run\'s');
+      const app = await rest(morgan.token, `/rest/v1/gear_with_distance?select=total_distance_m,run_count&id=eq.${gearId}`);
+      assertEquals(await app.json(), [{ total_distance_m: 6400, run_count: 1 }], 'the app shows the same figure');
+
+      refused(await runnerMcp.call('tag_run_gear', tag), "tag_run_gear on another runner's run and item");
+
+      const retired = ok(await morganMcp.call('retire_gear', { runner_agreed: true, gear_id: gearId }), 'retire_gear');
+      assertEquals([retired.gear.retired, retired.gear.total_distance_m], [true, 6400], 'retiring keeps the distance');
+      ok(await morganMcp.call('retire_gear', { ...retired.undo, runner_agreed: true }), 'retire_gear undo');
+      const untagged = ok(await morganMcp.call('tag_run_gear', { ...tagged.undo, runner_agreed: true }), 'tag_run_gear undo');
+      assertEquals([untagged.gear.total_distance_m, untagged.gear.run_count], [0, 0], 'the distance follows the tag off again');
+      // deno-lint-ignore no-explicit-any
+      const listed = ok(await morganMcp.call('list_gear', {}), 'list_gear').gear.find((g: any) => g.gear_id === gearId);
+      assertEquals([listed.retired, listed.total_distance_m], [false, 0]);
     });
 
     await t.step('a whole plan is drafted once, starts nothing, and only the runner may discard it', async () => {

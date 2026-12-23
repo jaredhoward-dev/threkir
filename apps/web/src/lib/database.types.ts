@@ -9906,6 +9906,7 @@ export type Database = {
         Args: { p_from_version: string; p_run_id: string }
         Returns: undefined
       }
+      mcp_add_gear: { Args: { payload: Json }; Returns: Json }
       mcp_create_gym_routine: {
         Args: { payload: Json }
         Returns: {
@@ -10000,6 +10001,7 @@ export type Database = {
           week_start: string
         }[]
       }
+      mcp_list_gear: { Args: never; Returns: Json }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
@@ -10077,6 +10079,7 @@ export type Database = {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
       }
+      mcp_retire_gear: { Args: { payload: Json }; Returns: Json }
       mcp_run_laps: {
         Args: { p_run_id: string }
         Returns: {
@@ -10135,6 +10138,7 @@ export type Database = {
           retry_after_seconds: number
         }[]
       }
+      mcp_tag_run_gear: { Args: { payload: Json }; Returns: Json }
       mcp_tool_failures_summary: { Args: { p_within?: string }; Returns: Json }
       mcp_tool_flags: { Args: never; Returns: Json }
       mcp_training_plans: {
