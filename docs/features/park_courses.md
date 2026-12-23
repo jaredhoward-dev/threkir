@@ -2831,7 +2831,8 @@ changes a course: alerts are free text written for visitors.
 Which other land managers publish closures a job could read, and what share
 of the catalogue each covers, is researched in
 [park_closure_feeds.md](park_closure_feeds.md) (issue #1647; a proposal,
-decisions § 3144).
+decisions § 3144, with the order of work and the terms of each source in
+decisions § 3194).
 
 - **The match** (`park-closures-sweep/lib.ts`): an alert *names* a course when
   its title or description holds the course name, or the name without a
