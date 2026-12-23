@@ -29,7 +29,7 @@ const ABILITIES = {
 	moreHealthReads: null,
 	nutrition: null,
 	planUpkeep: null,
-	gear: null,
+	gear: 'mcp_gear',
 	levels: null,
 	editOwn: null,
 	trash: null,

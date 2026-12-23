@@ -206,6 +206,14 @@ need a notarised log of changes prior to a specific date, email
 * **Gate**: the owner approved reading notes and steps on 2026-12-20. The consent screen, the Privacy Policy and the Consumer Health Data notice name them in the same change. A runner who connected before it approved narrower wording: **owner + counsel to decide** whether they must approve again before the release.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 
+## Planned — AI assistants a runner connects — shoes and bikes (no new sub-processor)
+
+* **What changes** (issue #1684 P5.4, decisions § 3193): with the `mcp_gear` flag on, a connected assistant reads the runner's shoes and bikes (kind, name, brand, model, the date they got it, whether it is retired, the target distance, and the distance and run count each has covered) through `list_gear`, and, after the runner says yes in the chat, adds one (`add_gear`), retires one or brings it back (`retire_gear`), and puts one on or takes it off one of the runner's own runs (`tag_run_gear`); each reply says how to undo it. It cannot delete an item, read or write its notes, or set the default for new runs. No health data is involved.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: all four are built and off; `mcp_gear` is off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The published consent line (`oauthConsent.changeGear`), Privacy Policy item and Consumer Health Data notice name only adding a shoe or a bike: **the wording must also name reading the list, retiring and tagging a run before the flag is on.**
+* **Activation date**: not set. Publish the wider wording at least 30 days before turning the flag on, per the policy's notice period for material changes.
+* **Opt-out path**: don't ask the assistant to change shoes or bikes; disconnect it under Settings → Integrations → Connected apps, which ends its access at once.
+
 ## Planned — AI assistants a runner connects — goals (no new sub-processor)
 
 * **What changes** (issue #1672 B5 and C5, decisions § 3119): a connected assistant reads the runner's goals: the weekly distance goal, the other run goals (period, title, targets) and each active or paused plan's goal race and target time (`get_goals`). With the `mcp_goal_write` flag on, and after the runner says yes in the chat, it can set, change or remove the weekly distance goal and the other run goals (`set_goals`); each reply says how to undo it. It cannot change a plan's goal race or target time, or any other setting. No new data category leaves Threkir beyond the goals themselves, and nothing goes to a new recipient.
