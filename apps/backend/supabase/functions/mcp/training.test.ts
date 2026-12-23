@@ -311,7 +311,7 @@ Deno.test('planWeeks counts from the plan\'s own start day, which may be a Thurs
 
 Deno.test('a workout whose completion is not shared is never missed, done or upcoming once its day has come', () => {
   const plans = [plan('p', '2026-12-07', '2027-01-31')];
-  const status = (row: PlanWorkoutRow) => workoutStatus(row, plans[0], FRI);
+  const status = (row: PlanWorkoutRow) => summarizeWorkout(row, plans, FRI).status;
   assertEquals(status(workout('2026-12-15', { completed: null })), 'not_shared');
   assertEquals(status(workout(FRI.todayIso, { completed: null })), 'not_shared');
   assertEquals(status(workout('2026-12-24', { completed: null })), 'upcoming');
