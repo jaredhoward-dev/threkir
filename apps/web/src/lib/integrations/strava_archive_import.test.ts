@@ -7,6 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { gzipSync } from 'node:zlib';
+
 import JSZip from 'jszip';
 
 import { asImportRefusal } from './import_refusal';
@@ -288,6 +290,10 @@ function treadmillFit(subSport = 1): Uint8Array {
 	session.writeUInt32LE(1800 * 1000, 7);
 	session.writeUInt32LE(5000 * 100, 11);
 	chunks.push(session);
+	return fitFile(chunks);
+}
+
+function fitFile(chunks: Buffer[]): Uint8Array {
 	const body = Buffer.concat(chunks);
 	const header = Buffer.alloc(12);
 	header[0] = 12;
@@ -468,17 +474,19 @@ test('a row that names a file the archive does not hold fails and is named', asy
 	]);
 });
 
-test('a track that cannot be unpacked still brings the run, and says its map is missing', async () => {
+test('a track that cannot be unpacked still brings the run, and says its map cannot be read', async () => {
 	const account = new Account();
-	const out = await importStravaZip(
-		await zipOf({
-			'activities.csv': csv([{ id: '1', file: 'activities/1.fit.gz' }]),
-			'activities/1.fit.gz': 'not gzip',
-		}),
-		account,
-	);
-	assert.deepEqual([out.imported, out.failed, out.missingMaps.items.length], [1, 0, 1]);
-	assert.equal(out.missingMaps.items[0].reason, 'unparseable');
+	const file = await zipOf({
+		'activities.csv': csv([{ id: '1', file: 'activities/1.fit.gz' }]),
+		'activities/1.fit.gz': 'not gzip',
+	});
+	const out = await importStravaZip(file, account);
+	assert.deepEqual([out.imported, out.failed, out.missingMaps.items.length], [1, 0, 0]);
+	assert.deepEqual(out.unreadableMaps.items.map((f) => f.reason), ['unparseable']);
+
+	const again = await importStravaZip(file, account);
+	assert.deepEqual([again.skipped, again.filledMaps, again.missingMaps.items.length], [1, 0, 0]);
+	assert.equal(again.unreadableMaps.items.length, 1, 'a second pass still says so');
 });
 
 test('a file that is no export, an empty one and one missing columns are refused whole', async () => {
@@ -512,4 +520,355 @@ test('signing out part-way stops the import', async () => {
 	const refusal = await refusalOf(importStravaZip(await zipOf({ 'activities.csv': csv(rows) }), account));
 	assert.equal(refusal?.reason, 'not_signed_in');
 	assert.equal(account.runs.length, 1);
+});
+
+// --- A whole archive, as Strava writes one (issue #1638) ---
+//
+// Invented data in the real column set. GPX and TCX members are read through
+// DOMParser, which node does not have, so the tracks here are FIT and the
+// other two formats stay with tests-e2e/settings/strava-archive-import.spec.ts.
+
+const FULL_HEADER =
+	'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Commute,Activity Private Note,Activity Gear,Filename,Athlete Weight,Bike Weight,Elapsed Time,Moving Time,Distance,Max Speed,Average Speed,Elevation Gain,Elevation Loss,Elevation Low,Elevation High,Max Grade,Average Grade,Average Positive Grade,Average Negative Grade,Max Cadence,Average Cadence,Max Heart Rate,Average Heart Rate,Max Watts,Average Watts,Calories,Max Temperature,Average Temperature,Relative Effort,Total Work,Number of Runs,Uphill Time,Downhill Time,Other Time,Perceived Exertion,Type,Start Time,Weighted Average Power,Power Count,Prefer Perceived Exertion,Perceived Relative Effort,Commute,Total Weight Lifted,From Upload,Grade Adjusted Distance,Weather Observation Time,Weather Condition,Weather Temperature,Apparent Temperature,Dewpoint,Humidity,Weather Pressure,Wind Speed,Wind Gust,Wind Bearing,Precipitation Intensity,Sunrise Time,Sunset Time,Moon Phase,Bike,Gear,Precipitation Probability,Precipitation Type,Cloud Cover,Weather Visibility,UV Index,Weather Ozone,Jump Count,Total Grit,Average Flow,Flagged,Average Elapsed Speed,Dirt Distance,Newly Explored Distance,Newly Explored Dirt Distance,Activity Count,Total Steps,Carbon Saved,Pool Length,Training Load,Intensity,Average Grade Adjusted Pace,Timer Time,Total Cycles,Recovery,With Pet,Competition,Long Run,For a Cause,Media';
+
+const FULL_WIDTH = FULL_HEADER.split(',').length;
+
+/// The same columns under names in a language the reader has no names for.
+const SPANISH_HEADER = [
+	'ID de actividad,Fecha de la actividad,Nombre de la actividad,Tipo de actividad,Descripción de la actividad,Tiempo transcurrido,Distancia,Ritmo cardiaco máx.,Esfuerzo Relativo,Desplazamiento,Nota privada de la actividad,Equipamiento de la actividad,Nombre del archivo,Peso del deportista,Peso de la bicicleta,Tiempo transcurrido,Tiempo en movimiento,Distancia,Velocidad máx.,Velocidad promedio,Desnivel positivo,Desnivel negativo,Altura mínima,Altura máxima,Pendiente máx.,Pendiente promedio,Pendiente positiva promedio,Pendiente negativa promedio,Cadencia máx.,Cadencia promedio,Ritmo cardiaco máx.,Ritmo cardiaco promedio',
+	...Array.from({ length: FULL_WIDTH - 33 }, (_, i) => `Columna ${i + 33}`),
+	'Multimedia',
+].join(',');
+
+interface FullRow {
+	id: string;
+	date: string;
+	name: string;
+	type: string;
+	description?: string;
+	privateNote?: string;
+	gear?: string;
+	file?: string;
+	elapsedS?: number;
+	movingS?: number;
+	metres?: number;
+	/// The first block's distance, in the account's own unit and decimals.
+	shown?: string;
+	gainM?: number;
+	cadence?: number;
+	maxHr?: number;
+	avgHr?: number;
+	media?: string;
+}
+
+function fullCsv(rows: FullRow[], header = FULL_HEADER): string {
+	const lines = rows.map((r) => {
+		const cells = new Array<string>(FULL_WIDTH).fill('');
+		const metres = r.metres ?? 5000;
+		const moving = r.movingS ?? 1800;
+		const elapsed = r.elapsedS ?? moving + 100;
+		cells[0] = r.id;
+		cells[1] = q(r.date);
+		cells[2] = q(r.name);
+		cells[3] = r.type;
+		cells[4] = q(r.description ?? '');
+		cells[5] = String(elapsed);
+		cells[6] = q(r.shown ?? (metres / 1000).toFixed(2));
+		cells[7] = r.maxHr === undefined ? '' : r.maxHr.toFixed(1);
+		cells[9] = 'false';
+		cells[10] = q(r.privateNote ?? '');
+		cells[11] = q(r.gear ?? '');
+		cells[12] = r.file ?? '';
+		cells[15] = elapsed.toFixed(1);
+		cells[16] = moving.toFixed(1);
+		cells[17] = metres.toFixed(1);
+		cells[20] = r.gainM === undefined ? '' : r.gainM.toFixed(1);
+		cells[29] = r.cadence === undefined ? '' : r.cadence.toFixed(1);
+		cells[30] = r.maxHr === undefined ? '' : r.maxHr.toFixed(1);
+		cells[31] = r.avgHr === undefined ? '' : r.avgHr.toFixed(1);
+		cells[FULL_WIDTH - 1] = q(r.media ?? '');
+		return cells.join(',');
+	});
+	return ['\ufeff' + header, ...lines, ''].join('\r\n');
+}
+
+/// A FIT recorded outdoors: five positions a second apart with the watch's
+/// own distance and heart rate, and a generic running session.
+function gpsFit({ session: withSession = true } = {}): Uint8Array {
+	const chunks: Buffer[] = [];
+	const t0 = 1000000000;
+	const semicircles = (deg: number) => Math.round((deg * 2 ** 31) / 180);
+	const fields = [[253, 4, 0x86], [0, 4, 0x85], [1, 4, 0x85], [5, 4, 0x86], [3, 1, 0x02]];
+	const def = Buffer.alloc(6 + fields.length * 3);
+	def[0] = 0x40;
+	def.writeUInt16LE(20, 3);
+	def[5] = fields.length;
+	fields.forEach((f, i) => def.set(f, 6 + i * 3));
+	chunks.push(def);
+	for (let i = 0; i < 5; i++) {
+		const d = Buffer.alloc(18);
+		d.writeUInt32LE(t0 + i, 1);
+		d.writeInt32LE(semicircles(51.5 + i * 0.0001), 5);
+		d.writeInt32LE(semicircles(-0.1278), 9);
+		d.writeUInt32LE(i * 1100, 13);
+		d[17] = 140 + i;
+		chunks.push(d);
+	}
+	if (!withSession) return fitFile(chunks);
+	const sessionFields = [[2, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00], [7, 4, 0x86], [9, 4, 0x86]];
+	const sdef = Buffer.alloc(6 + sessionFields.length * 3);
+	sdef[0] = 0x41;
+	sdef.writeUInt16LE(18, 3);
+	sdef[5] = sessionFields.length;
+	sessionFields.forEach((f, i) => sdef.set(f, 6 + i * 3));
+	chunks.push(sdef);
+	const session = Buffer.alloc(15);
+	session[0] = 1;
+	session.writeUInt32LE(t0, 1);
+	session[5] = 1;
+	session.writeUInt32LE(4 * 1000, 7);
+	session.writeUInt32LE(44 * 100, 11);
+	chunks.push(session);
+	return fitFile(chunks);
+}
+
+const RIDE_ID = '9000000005';
+
+async function englishArchive(): Promise<Blob> {
+	const run = (n: number, extra: Partial<FullRow> = {}): FullRow => ({
+		id: `90000000${String(n).padStart(2, '0')}`,
+		date: `Mar ${n}, 2024, 6:30:00 AM`,
+		name: `Activity ${n}`,
+		type: 'Run',
+		...extra,
+	});
+	return zipOf({
+		'activities.csv': fullCsv([
+			run(1, {
+				name: 'Morning Run',
+				file: 'activities/9000000001.fit.gz',
+				description: 'Felt strong, "negative" split.\nWindy on the way back',
+				privateNote: 'left knee again',
+				gear: 'Aurora Glide 4',
+				elapsedS: 1900,
+				movingS: 1800,
+				metres: 5012.3,
+				gainM: 42.4,
+				cadence: 86,
+				maxHr: 172,
+				avgHr: 151.4,
+				media: 'media/a1.jpg',
+			}),
+			run(2, { file: 'activities/9000000002.fit' }),
+			run(3, { name: 'Treadmill', file: 'activities/9000000003.fit', metres: 4800 }),
+			run(4, { name: 'Typed in by hand' }),
+			run(5, { type: 'Ride', file: 'activities/9000000005.fit.gz', metres: 40000 }),
+			run(6, { type: 'Virtual Ride' }),
+			run(7, { type: 'Swim', metres: 1500 }),
+			run(8, { type: 'Yoga', metres: 0 }),
+			run(9, { type: 'Weight Training', metres: 0 }),
+			run(10, { type: 'Workout', metres: 0 }),
+			run(11, { type: 'Walk', metres: 3000 }),
+			run(12, { type: 'Hike', metres: 12000 }),
+			run(13, { name: 'Also on the watch', metres: 10000 }),
+			run(14, { name: 'Synced before', file: 'activities/9000000014.fit' }),
+			run(15, { name: 'File missing', file: 'activities/9000000015.gpx.gz' }),
+			run(16, { name: 'File corrupt', file: 'activities/9000000016.fit' }),
+			run(17, { name: 'Gzip corrupt', file: 'activities/9000000017.fit.gz' }),
+			run(18, { name: 'No date', date: '' }),
+			run(20, { name: 'Watch died', file: 'activities/9000000020.fit' }),
+			run(19, { type: 'Virtual Run' }),
+		]),
+		'activities/9000000001.fit.gz': gzipSync(gpsFit()),
+		'activities/9000000002.fit': gpsFit(),
+		'activities/9000000003.fit': treadmillFit(),
+		[`activities/${RIDE_ID}.fit.gz`]: gzipSync(gpsFit()),
+		'activities/9000000014.fit': gpsFit(),
+		'activities/9000000016.fit': 'this is not a FIT file',
+		'activities/9000000017.fit.gz': 'this is not gzip',
+		'activities/9000000020.fit': gpsFit({ session: false }),
+		'media/a1.jpg': 'a',
+	});
+}
+
+function accountWithHistory(): Account {
+	const account = new Account();
+	account.gear = [
+		{ id: 'shoe-1', kind: 'shoe', name: 'Glide 4', brand: 'Aurora', model: null, retired_at: null },
+	];
+	account.others = [
+		{
+			id: 'watch-1',
+			source: 'garmin',
+			started_at: '2024-03-13T06:30:40+00:00',
+			distance_m: 10120,
+			stravaId: null,
+			hasTrack: true,
+			pendingPhotos: [],
+		},
+		{
+			id: 'linked-1',
+			source: 'strava',
+			started_at: '2024-03-14T06:30:00+00:00',
+			distance_m: 5000,
+			stravaId: '9000000014',
+			hasTrack: false,
+			pendingPhotos: [],
+		},
+	];
+	return account;
+}
+
+test('a whole English archive: what is added, left out, already here and failed', async () => {
+	const account = accountWithHistory();
+	let filled = 0;
+	account.attachTrack = async () => {
+		filled++;
+	};
+	const out = await importStravaZip(await englishArchive(), account);
+
+	assert.deepEqual(
+		{ total: out.total, imported: out.imported, skipped: out.skipped, failed: out.failed },
+		{ total: 20, imported: 9, skipped: 2, failed: 3 },
+	);
+	assert.deepEqual(out.leftOut, { ride: 2, swim: 1, yoga: 1, gym: 2 });
+	assert.deepEqual(
+		out.failures.items.map((f) => [f.name, f.reason]),
+		[
+			['File missing', 'unparseable'],
+			['File corrupt', 'unparseable'],
+			['No date', 'unparseable'],
+		],
+	);
+	assert.equal(out.missingMaps.items.length, 0);
+	assert.deepEqual(
+		out.unreadableMaps.items.map((f) => [f.name, f.reason]),
+		[
+			['Gzip corrupt', 'unparseable'],
+			['Watch died', 'unparseable'],
+		],
+	);
+	assert.deepEqual([out.filledMaps, filled], [1, 1]);
+	assert.deepEqual([out.firstStart, out.lastStart], ['2024-03-01T06:30:00.000Z', '2024-03-20T06:30:00.000Z']);
+
+	const saved = Object.fromEntries(account.runs.map((r) => [r.input.metadata.strava_id as string, r]));
+	assert.deepEqual(Object.keys(saved).sort(), [
+		'9000000001', '9000000002', '9000000003', '9000000004', '9000000011', '9000000012',
+		'9000000017', '9000000019', '9000000020',
+	]);
+	for (const { input } of account.runs) {
+		assert.deepEqual([input.isPublic, input.followersOnly], [false, false], input.title ?? '');
+	}
+	assert.deepEqual(
+		['9000000001', '9000000011', '9000000012'].map((id) => saved[id].input.activity_type),
+		['run', 'walk', 'hike'],
+	);
+	assert.deepEqual(
+		['9000000001', '9000000002', '9000000003', '9000000004', '9000000017'].map((id) => saved[id].track),
+		[true, true, false, false, false],
+	);
+	assert.equal(saved['9000000003'].input.metadata.indoor, true);
+	assert.equal(saved['9000000019'].input.metadata.indoor, true);
+	assert.equal('indoor' in saved['9000000004'].input.metadata, false);
+});
+
+test('a run keeps what its csv row says: times, climb, heart rate, cadence, notes, shoe, photo', async () => {
+	const account = accountWithHistory();
+	await importStravaZip(await englishArchive(), account);
+	const run = account.runs[0];
+	const { input } = run;
+	assert.deepEqual(
+		{
+			title: input.title,
+			started_at: input.started_at,
+			duration_s: input.duration_s,
+			distance_m: input.distance_m,
+			elevation_m: input.elevation_m,
+			external_id: input.external_id,
+		},
+		{
+			title: 'Morning Run',
+			started_at: '2024-03-01T06:30:00.000Z',
+			duration_s: 1800,
+			distance_m: 5012,
+			elevation_m: 42,
+			external_id: 'strava:9000000001',
+		},
+	);
+	const { imported_at: _at, ...metadata } = input.metadata;
+	assert.deepEqual(metadata, {
+		strava_id: '9000000001',
+		imported_from: 'strava',
+		avg_bpm: 151,
+		max_bpm: 172,
+		cadence_spm: 172,
+		strava_activity_type: 'Run',
+		notes: 'Felt strong, "negative" split.\nWindy on the way back',
+		import_pending_photos: ['media/a1.jpg'],
+	});
+	assert.equal(input.track?.length, 5);
+	assert.deepEqual(account.worn, [['run-1', 'shoe-1']]);
+	assert.deepEqual(run.photos, ['media/a1.jpg']);
+	assert.equal(JSON.stringify(input).includes('left knee'), false, 'the private note is not kept');
+});
+
+test('the whole archive a second time adds nothing and reports the same rows', async () => {
+	const account = accountWithHistory();
+	const file = await englishArchive();
+	const first = await importStravaZip(file, account);
+	const second = await importStravaZip(file, account);
+	assert.deepEqual(
+		{ imported: second.imported, skipped: second.skipped, failed: second.failed },
+		{ imported: 0, skipped: first.imported + first.skipped, failed: first.failed },
+	);
+	assert.deepEqual(second.leftOut, first.leftOut);
+	assert.deepEqual(
+		second.unreadableMaps.items.map((f) => f.name),
+		first.unreadableMaps.items.map((f) => f.name),
+	);
+	assert.equal(account.runs.length, first.imported);
+});
+
+test('an account in a language read by position, in miles, with day-first dates', async () => {
+	const account = new Account();
+	const row = (id: string, date: string, type: string, extra: Partial<FullRow> = {}): FullRow => ({
+		id,
+		date,
+		name: `Actividad ${id}`,
+		type,
+		shown: '3,11',
+		metres: 5005,
+		...extra,
+	});
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': fullCsv(
+				[
+					row('1', '10 mar 2024 6:30:00', 'Carrera', { gainM: 30, avgHr: 150, maxHr: 170, cadence: 85 }),
+					row('2', '11/03/2024 06:30:00', 'Carrera de montaña'),
+					row('3', '12.03.2024, 06:30:00', 'Caminata'),
+					row('4', '13 mar 2024 6:30:00', 'Vuelta ciclística', { shown: '24,85', metres: 40000 }),
+					row('5', '14 mar 2024 6:30:00', 'Natación'),
+					row('6', '15 mar 2024 6:30:00', 'Yoga'),
+				],
+				SPANISH_HEADER,
+			),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed], [3, 0]);
+	assert.deepEqual(out.leftOut, { ride: 1, swim: 1, yoga: 1 });
+	assert.deepEqual(
+		account.runs.map((r) => [r.input.started_at, r.input.activity_type, r.input.distance_m]),
+		[
+			['2024-03-10T06:30:00.000Z', 'run', 5005],
+			['2024-03-11T06:30:00.000Z', 'run', 5005],
+			['2024-03-12T06:30:00.000Z', 'walk', 5005],
+		],
+	);
+	const { input } = account.runs[0];
+	assert.deepEqual(
+		[input.duration_s, input.elevation_m, input.metadata.avg_bpm, input.metadata.max_bpm, input.metadata.cadence_spm],
+		[1800, 30, 150, 170, 170],
+	);
 });

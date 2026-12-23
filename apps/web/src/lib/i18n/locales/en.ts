@@ -2502,6 +2502,7 @@ export const en = {
 	"settingsIntegrations.stravaKind.other": "Other activities",
 	"settingsIntegrations.stravaResultDates": "Runs from {from} to {to}",
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, one {# run is here without its map. Choose the same file again to add it.} other {# runs are here without their maps. Choose the same file again to add them.}}",
+	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, one {# run is here without its map, because its file in the archive could not be read.} other {# runs are here without their maps, because their files in the archive could not be read.}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {# run is missing photos. Choose the same file again to add them.} other {# runs are missing photos. Choose the same file again to add them.}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, one {Map added to # run that was missing it} other {Maps added to # runs that were missing them}}",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# missing photo added} other {# missing photos added}}",
