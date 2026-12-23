@@ -53,7 +53,9 @@ export type GenerateInput = {
 };
 
 export type ReplacedPlan = {
-  name: string;
+  /// Null, with name_withheld, when the name mentions heart rate.
+  name: string | null;
+  name_withheld?: boolean;
   start_date: string;
   end_date: string;
   action: 'replace' | 'trim';
@@ -65,7 +67,7 @@ export type WholePlanDraftReply = {
   draft_id: string | null;
   expires_at: string | null;
   verdict: WholePlanVerdict;
-  reasons: (PlanChangeReason & { name?: string; ends_on?: string | null; coach?: boolean })[];
+  reasons: (PlanChangeReason & { name?: string | null; name_withheld?: boolean; ends_on?: string | null; coach?: boolean })[];
   replaces: ReplacedPlan[];
   hidden_activities: number;
   weeks: { week: number; starts: string; phase: string; planned_m: number }[];
@@ -172,7 +174,12 @@ export function generateForRace(input: GenerateInput, nowMs: number): { plan: Pl
 }
 
 export function wholePlanReasonText(r: WholePlanDraftReply['reasons'][number]): string {
+  if (r.name_withheld) r = { ...r, name: '(name withheld: it mentions heart rate)' };
   switch (r.code) {
+    case 'week_over_cap':
+      return `Week ${r.week} (from ${r.week_start}) would be more than 250 km without its race, which no plan here may ask for.`;
+    case 'untargeted_workout':
+      return `${r.date}: this session has no distance, duration or steps, so its load cannot be checked. Give it one.`;
     case 'replaces_plan':
       return `Starting it ends the runner's plan "${r.name}" (${r.from} to ${r.to}).${r.coach ? ' Their coach set that plan, so it goes to the coach first.' : ''}`;
     case 'trims_plan':

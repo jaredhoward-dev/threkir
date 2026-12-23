@@ -5834,6 +5834,7 @@ export const messages = {
 	"planAppChange.discardConfirmMessage": "Sie kann dann nicht mehr gespeichert werden. Um sie zurückzubekommen, bitte erneut um die Änderung.",
 	"planAppChange.discardedToast": "Änderung verworfen",
 	"planAppChange.discardFailed": "Die Änderung konnte nicht verworfen werden: {error}",
+	"planAppChange.discardRefusedGone": "Diese Änderung wurde bereits gespeichert oder ersetzt, daher gab es nichts zu verwerfen. Dein Plan wird so angezeigt, wie er jetzt ist.",
 	"planAppChange.undo": "Rückgängig",
 	"planAppChange.undoConfirmTitle": "Die mit {app} erstellte Änderung rückgängig machen?",
 	"planAppChange.undoConfirmMessage": "Die geänderten Einheiten werden wieder so, wie sie vorher waren.",

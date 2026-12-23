@@ -5834,6 +5834,7 @@ export const messages = {
 	"planAppChange.discardConfirmMessage": "Ya no se podrá guardar. Para recuperarlo, vuelve a pedir el cambio.",
 	"planAppChange.discardedToast": "Cambio descartado",
 	"planAppChange.discardFailed": "No se pudo descartar el cambio: {error}",
+	"planAppChange.discardRefusedGone": "Este cambio ya se guardó o se sustituyó, así que no había nada que descartar. Tu plan se muestra tal como está ahora.",
 	"planAppChange.undo": "Deshacer",
 	"planAppChange.undoConfirmTitle": "¿Deshacer el cambio hecho con {app}?",
 	"planAppChange.undoConfirmMessage": "Los entrenamientos que cambió vuelven a estar como antes.",

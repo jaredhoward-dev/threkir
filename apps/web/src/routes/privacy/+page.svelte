@@ -418,6 +418,7 @@
 		<li data-testid="ai-connector-goals">
 			<strong>Your goals</strong>: your weekly distance goal, your other run goals (their period,
 			title and targets), and the goal race and target time of each active or paused training plan.
+			A goal title that mentions heart rate is held back whole.
 		</li>
 		<li><strong>Personal records</strong>.</li>
 		<li>
