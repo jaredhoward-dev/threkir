@@ -16,7 +16,7 @@
 --   7. The switch, an older consent page and a revoked connection refuse.
 --   8. Only mcp_connector and service_role may call the five functions.
 begin;
-select plan(76);
+select plan(77);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 set local timezone = 'UTC';
@@ -258,10 +258,18 @@ select results_eq(
        from (values (1, '2026-06-17'::date, '2026-07-08'::date), (2, '2026-06-15', '2026-06-20'), (3, '2026-06-20', '2026-06-22'),
                     (4, '2026-05-20', '2026-06-22'), (5, null, '2026-06-22'), (6, '2026-08-18', '2026-09-15'),
                     (7, '2026-06-02', '2028-06-02')) v(n, paused, today)
-       left join lateral private.plan_resume_shift('2026-06-01', v.paused, v.today, 12) s on true
+       left join lateral private.plan_resume_shift('2026-06-01', v.paused, v.today, 11) s on true
       order by v.n $$,
   $$ values (1, 3, 3), (2, null, null), (3, 3, 1), (4, null, null), (5, null, null), (6, null, null), (7, 1, 52) $$,
   'plan_resume.test.ts''s cases give the same weeks');
+select results_eq(
+  $$ select v.n, s.from_week_index, s.weeks
+       from (values (1, '2026-08-26'::date, '2026-09-09'::date, 14), (2, '2026-09-02', '2026-09-09', 14),
+                    (3, '2026-09-09', '2026-09-23', 14), (4, '2026-06-02', '2026-06-22', null)) v(n, paused, today, last)
+       left join lateral private.plan_resume_shift('2026-06-01', v.paused, v.today, v.last) s on true
+      order by v.n $$,
+  $$ values (1, 13, 2), (2, 14, 1), (3, null, null), (4, null, null) $$,
+  'and so do its cases for a plan whose weeks an earlier resume moved, or that has none');
 
 -- ── End ──
 select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''abandoned'')') $$,
