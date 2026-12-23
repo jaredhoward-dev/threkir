@@ -2225,6 +2225,28 @@ void _serverWaterTests() {
     ]);
   }));
 
+  testWidgets(
+      'water added elsewhere shows on coming back to the app, and on a '
+      'pull down', _diary((tester, store) async {
+    final api = _WaterApi(serverMl: 500);
+    await tester.pumpWidget(_app(api, store));
+    await showsWater(tester, '0.5');
+    // The day's food has loaded too, so only the water has to be read again.
+    await tester.pump(const Duration(seconds: 1));
+
+    api.serverMl = 1000;
+    resume(tester);
+    await showsWater(tester, '1');
+
+    api.serverMl = 1500;
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator).first)
+        .onRefresh();
+    await showsWater(tester, '1.5');
+    await refresh;
+    expect(api.adjusts, isEmpty);
+  }));
+
   testWidgets('a refused tap puts the count back and says so',
       _diary((tester, store) async {
     final api = _WaterApi(serverMl: 500)

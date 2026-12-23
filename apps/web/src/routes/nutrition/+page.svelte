@@ -324,6 +324,8 @@
 			if (document.visibilityState === 'visible') {
 				syncDay();
 				sendWater();
+				// A connected app or another device may have added some since.
+				void loadWater(viewDate);
 			}
 		};
 		document.addEventListener('visibilitychange', onVisibility);
