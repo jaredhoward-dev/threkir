@@ -5803,6 +5803,9 @@ void main() {
       // An agreement, not a confirm: accepting joins the club and declining
       // leaves the caller where it was, so neither button can lose data.
       'widgets/activity_waiver_dialog.dart::l10n.clubWaiverTitle': 1,
+      // Lets a connected app edit and delete: allowing it changes nothing by
+      // itself, and the same row lowers it again without asking.
+      'widgets/connected_app_level.dart::l10n.connectedAppsLevelEditConfirmTitle(appName)': 1,
       'widgets/nutrition_log_sheet.dart::widget.result.name': 1,
       // Submits a rating; Cancel files nothing and a review can be re-rated.
       'widgets/route_review_dialog.dart::l10n.routeDetailRateDialogTitle': 1,

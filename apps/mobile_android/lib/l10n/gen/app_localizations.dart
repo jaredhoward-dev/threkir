@@ -42113,6 +42113,108 @@ abstract class AppLocalizations {
   /// **'Plan discarded.'**
   String get planDraftDiscarded;
 
+  /// Connected apps: the row under an app and the title of its level choice; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'How much {name} may change'**
+  String connectedAppsLevelTitle(String name);
+
+  /// Connected apps level: the app may only read
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get connectedAppsLevelRead;
+
+  /// Connected apps level choice: what Read only allows
+  ///
+  /// In en, this message translates to:
+  /// **'It can look at your training, but change nothing.'**
+  String get connectedAppsLevelReadHint;
+
+  /// Connected apps level: the app may add
+  ///
+  /// In en, this message translates to:
+  /// **'Add new things'**
+  String get connectedAppsLevelAdd;
+
+  /// Connected apps level choice: what Add new things allows
+  ///
+  /// In en, this message translates to:
+  /// **'It can do what is listed under “It can change”, and undo what it added.'**
+  String get connectedAppsLevelAddHint;
+
+  /// Connected apps level: the app may add, edit and delete
+  ///
+  /// In en, this message translates to:
+  /// **'Add, edit and delete'**
+  String get connectedAppsLevelEdit;
+
+  /// Connected apps level choice: what Add, edit and delete allows
+  ///
+  /// In en, this message translates to:
+  /// **'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change.'**
+  String get connectedAppsLevelEditHint;
+
+  /// Confirm dialog title before raising an app to Add, edit and delete; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name} edit and delete?'**
+  String connectedAppsLevelEditConfirmTitle(String name);
+
+  /// Confirm dialog body before raising an app to Add, edit and delete; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.'**
+  String connectedAppsLevelEditConfirmBody(String name);
+
+  /// Confirm dialog button: let the app edit and delete
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get connectedAppsLevelEditConfirm;
+
+  /// Banner after a level change; {name} is the app, {level} the level now in force
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is now set to “{level}”.'**
+  String connectedAppsLevelSaved(String name, String level);
+
+  /// Connected apps: a level change failed; the same text as web connectedApps.levelSaveFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save this. Please try again.'**
+  String get connectedAppsLevelFailed;
+
+  /// Why Add, edit and delete can't be chosen for an app approved on an earlier consent screen; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'To choose “Add, edit and delete”, first connect it again from {name}.'**
+  String connectedAppsLevelReconnect(String name);
+
+  /// Connected apps row: shown in place of the level while a change saves
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get connectedAppsLevelSaving;
+
+  /// Connected apps row: the app's level is missing or not one this app version knows
+  ///
+  /// In en, this message translates to:
+  /// **'Not known. Tap to choose.'**
+  String get connectedAppsLevelUnknown;
+
+  /// Connected apps: the levels could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load how much each app may change.'**
+  String get connectedAppsLevelsLoadFailed;
+
+  /// Connected apps: the app was approved on an earlier consent page; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from {name}.'**
+  String connectedAppsOlderPage(String name);
+
   /// Settings, Integrations, Connected apps access list, heading; the same text as web connectedApps.accessHeading
   ///
   /// In en, this message translates to:

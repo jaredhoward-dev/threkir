@@ -27028,6 +27028,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planDraftDiscarded => 'Plan discarded.';
 
   @override
+  String connectedAppsLevelTitle(String name) {
+    return 'How much $name may change';
+  }
+
+  @override
+  String get connectedAppsLevelRead => 'Read only';
+
+  @override
+  String get connectedAppsLevelReadHint =>
+      'It can look at your training, but change nothing.';
+
+  @override
+  String get connectedAppsLevelAdd => 'Add new things';
+
+  @override
+  String get connectedAppsLevelAddHint =>
+      'It can do what is listed under “It can change”, and undo what it added.';
+
+  @override
+  String get connectedAppsLevelEdit => 'Add, edit and delete';
+
+  @override
+  String get connectedAppsLevelEditHint =>
+      'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change.';
+
+  @override
+  String connectedAppsLevelEditConfirmTitle(String name) {
+    return 'Let $name edit and delete?';
+  }
+
+  @override
+  String connectedAppsLevelEditConfirmBody(String name) {
+    return '$name will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.';
+  }
+
+  @override
+  String get connectedAppsLevelEditConfirm => 'Allow';
+
+  @override
+  String connectedAppsLevelSaved(String name, String level) {
+    return '$name is now set to “$level”.';
+  }
+
+  @override
+  String get connectedAppsLevelFailed =>
+      'Couldn\'t save this. Please try again.';
+
+  @override
+  String connectedAppsLevelReconnect(String name) {
+    return 'To choose “Add, edit and delete”, first connect it again from $name.';
+  }
+
+  @override
+  String get connectedAppsLevelSaving => 'Saving…';
+
+  @override
+  String get connectedAppsLevelUnknown => 'Not known. Tap to choose.';
+
+  @override
+  String get connectedAppsLevelsLoadFailed =>
+      'Couldn\'t load how much each app may change.';
+
+  @override
+  String connectedAppsOlderPage(String name) {
+    return 'This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from $name.';
+  }
+
+  @override
   String get connectedAppsAccessHeading =>
       'What connected apps can see and change';
 

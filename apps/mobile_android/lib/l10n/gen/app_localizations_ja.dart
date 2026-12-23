@@ -25411,6 +25411,71 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planDraftDiscarded => 'プランを破棄しました。';
 
   @override
+  String connectedAppsLevelTitle(String name) {
+    return '$nameが変更できる範囲';
+  }
+
+  @override
+  String get connectedAppsLevelRead => '閲覧のみ';
+
+  @override
+  String get connectedAppsLevelReadHint => 'トレーニングを閲覧できますが、何も変更できません。';
+
+  @override
+  String get connectedAppsLevelAdd => '新しい記録の追加';
+
+  @override
+  String get connectedAppsLevelAddHint =>
+      '「変更できるもの」に挙げた操作と、アプリ自身が追加したものの取り消しができます。';
+
+  @override
+  String get connectedAppsLevelEdit => '追加・編集・削除';
+
+  @override
+  String get connectedAppsLevelEditHint =>
+      '上記のすべてに加えて、あなた自身が記録したものの編集と削除ができます。ただし、Threkirが有効にした場合のみです。その場合は、変更のたびにThrekirがあなたに確認します。';
+
+  @override
+  String connectedAppsLevelEditConfirmTitle(String name) {
+    return '$nameに編集と削除を許可しますか？';
+  }
+
+  @override
+  String connectedAppsLevelEditConfirmBody(String name) {
+    return '$nameは、あなた自身が記録したラン、ワークアウト、食事などを編集、削除できるようになります。ただし、Threkirが有効にした場合のみです。その場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは28日間復元できます。';
+  }
+
+  @override
+  String get connectedAppsLevelEditConfirm => '許可';
+
+  @override
+  String connectedAppsLevelSaved(String name, String level) {
+    return '$nameを「$level」に設定しました。';
+  }
+
+  @override
+  String get connectedAppsLevelFailed => '保存できませんでした。もう一度お試しください。';
+
+  @override
+  String connectedAppsLevelReconnect(String name) {
+    return '「追加・編集・削除」を選ぶには、先に$nameからもう一度接続してください。';
+  }
+
+  @override
+  String get connectedAppsLevelSaving => '保存中…';
+
+  @override
+  String get connectedAppsLevelUnknown => '不明です。タップして選択してください。';
+
+  @override
+  String get connectedAppsLevelsLoadFailed => '各アプリが変更できる範囲を読み込めませんでした。';
+
+  @override
+  String connectedAppsOlderPage(String name) {
+    return 'このアプリは、下記の項目の一部がThrekirに追加される前に接続されたため、閲覧・変更できるものが少なくなっています。残りも許可するには、$nameからもう一度接続してください。';
+  }
+
+  @override
   String get connectedAppsAccessHeading => '接続済みのアプリが閲覧・変更できるもの';
 
   @override

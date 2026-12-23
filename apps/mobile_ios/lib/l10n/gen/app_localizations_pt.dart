@@ -27359,6 +27359,74 @@ class AppLocalizationsPt extends AppLocalizations {
   String get planDraftDiscarded => 'Plano descartado.';
 
   @override
+  String connectedAppsLevelTitle(String name) {
+    return 'Quanto $name pode alterar';
+  }
+
+  @override
+  String get connectedAppsLevelRead => 'Só leitura';
+
+  @override
+  String get connectedAppsLevelReadHint =>
+      'Pode ver o seu treino, mas não alterar nada.';
+
+  @override
+  String get connectedAppsLevelAdd => 'Adicionar coisas novas';
+
+  @override
+  String get connectedAppsLevelAddHint =>
+      'Pode fazer o que aparece em “Pode alterar” e anular o que adicionou.';
+
+  @override
+  String get connectedAppsLevelEdit => 'Adicionar, editar e eliminar';
+
+  @override
+  String get connectedAppsLevelEditHint =>
+      'Tudo o que está acima. Também pode editar e eliminar o que foi registado por si, mas só quando o Threkir o ativar. O Threkir pergunta-lhe então antes de cada alteração.';
+
+  @override
+  String connectedAppsLevelEditConfirmTitle(String name) {
+    return 'Permitir que $name edite e elimine?';
+  }
+
+  @override
+  String connectedAppsLevelEditConfirmBody(String name) {
+    return '$name vai poder editar e eliminar as corridas, treinos, refeições e outras coisas registadas por si, mas só quando o Threkir o ativar. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 28 dias.';
+  }
+
+  @override
+  String get connectedAppsLevelEditConfirm => 'Permitir';
+
+  @override
+  String connectedAppsLevelSaved(String name, String level) {
+    return '$name está agora em “$level”.';
+  }
+
+  @override
+  String get connectedAppsLevelFailed =>
+      'Não foi possível guardar. Tente novamente.';
+
+  @override
+  String connectedAppsLevelReconnect(String name) {
+    return 'Para escolher “Adicionar, editar e eliminar”, ligue-a primeiro de novo a partir de $name.';
+  }
+
+  @override
+  String get connectedAppsLevelSaving => 'A guardar…';
+
+  @override
+  String get connectedAppsLevelUnknown => 'Desconhecido. Toque para escolher.';
+
+  @override
+  String get connectedAppsLevelsLoadFailed =>
+      'Não foi possível carregar quanto cada app pode alterar.';
+
+  @override
+  String connectedAppsOlderPage(String name) {
+    return 'Esta app foi ligada antes de o Threkir acrescentar parte do que aparece abaixo, por isso pode ver e alterar menos coisas. Para lhe dar o resto, ligue-a de novo a partir de $name.';
+  }
+
+  @override
   String get connectedAppsAccessHeading =>
       'O que as apps ligadas podem ver e alterar';
 
@@ -55145,6 +55213,74 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planDraftDiscarded => 'Plano descartado.';
+
+  @override
+  String connectedAppsLevelTitle(String name) {
+    return 'Quanto $name pode alterar';
+  }
+
+  @override
+  String get connectedAppsLevelRead => 'Somente leitura';
+
+  @override
+  String get connectedAppsLevelReadHint =>
+      'Ele pode ver seu treino, mas não alterar nada.';
+
+  @override
+  String get connectedAppsLevelAdd => 'Adicionar coisas novas';
+
+  @override
+  String get connectedAppsLevelAddHint =>
+      'Ele pode fazer o que aparece em “Pode alterar” e desfazer o que adicionou.';
+
+  @override
+  String get connectedAppsLevelEdit => 'Adicionar, editar e excluir';
+
+  @override
+  String get connectedAppsLevelEditHint =>
+      'Tudo o que está acima. Ele também pode editar e excluir o que você registrou por conta própria, mas só quando o Threkir ativar. O Threkir então pergunta a você antes de cada alteração.';
+
+  @override
+  String connectedAppsLevelEditConfirmTitle(String name) {
+    return 'Permitir que $name edite e exclua?';
+  }
+
+  @override
+  String connectedAppsLevelEditConfirmBody(String name) {
+    return '$name vai poder editar e excluir as corridas, treinos, refeições e outras coisas que você registrou por conta própria, mas só quando o Threkir ativar. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 28 dias.';
+  }
+
+  @override
+  String get connectedAppsLevelEditConfirm => 'Permitir';
+
+  @override
+  String connectedAppsLevelSaved(String name, String level) {
+    return '$name agora está em “$level”.';
+  }
+
+  @override
+  String get connectedAppsLevelFailed =>
+      'Não foi possível salvar. Tente de novo.';
+
+  @override
+  String connectedAppsLevelReconnect(String name) {
+    return 'Para escolher “Adicionar, editar e excluir”, primeiro conecte outra vez pelo $name.';
+  }
+
+  @override
+  String get connectedAppsLevelSaving => 'Salvando…';
+
+  @override
+  String get connectedAppsLevelUnknown => 'Desconhecido. Toque para escolher.';
+
+  @override
+  String get connectedAppsLevelsLoadFailed =>
+      'Não foi possível carregar quanto cada app pode alterar.';
+
+  @override
+  String connectedAppsOlderPage(String name) {
+    return 'Este app foi conectado antes de o Threkir acrescentar parte do que aparece abaixo, por isso pode ver e alterar menos coisas. Para liberar o resto, conecte outra vez pelo $name.';
+  }
 
   @override
   String get connectedAppsAccessHeading =>

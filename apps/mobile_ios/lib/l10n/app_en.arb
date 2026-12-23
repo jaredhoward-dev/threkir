@@ -35163,6 +35163,108 @@
   "@planDraftDiscarded": {
     "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): banner after discarding"
   },
+  "connectedAppsLevelTitle": "How much {name} may change",
+  "@connectedAppsLevelTitle": {
+    "description": "Connected apps: the row under an app and the title of its level choice; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelRead": "Read only",
+  "@connectedAppsLevelRead": {
+    "description": "Connected apps level: the app may only read"
+  },
+  "connectedAppsLevelReadHint": "It can look at your training, but change nothing.",
+  "@connectedAppsLevelReadHint": {
+    "description": "Connected apps level choice: what Read only allows"
+  },
+  "connectedAppsLevelAdd": "Add new things",
+  "@connectedAppsLevelAdd": {
+    "description": "Connected apps level: the app may add"
+  },
+  "connectedAppsLevelAddHint": "It can do what is listed under “It can change”, and undo what it added.",
+  "@connectedAppsLevelAddHint": {
+    "description": "Connected apps level choice: what Add new things allows"
+  },
+  "connectedAppsLevelEdit": "Add, edit and delete",
+  "@connectedAppsLevelEdit": {
+    "description": "Connected apps level: the app may add, edit and delete"
+  },
+  "connectedAppsLevelEditHint": "Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change.",
+  "@connectedAppsLevelEditHint": {
+    "description": "Connected apps level choice: what Add, edit and delete allows"
+  },
+  "connectedAppsLevelEditConfirmTitle": "Let {name} edit and delete?",
+  "@connectedAppsLevelEditConfirmTitle": {
+    "description": "Confirm dialog title before raising an app to Add, edit and delete; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelEditConfirmBody": "{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.",
+  "@connectedAppsLevelEditConfirmBody": {
+    "description": "Confirm dialog body before raising an app to Add, edit and delete; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelEditConfirm": "Allow",
+  "@connectedAppsLevelEditConfirm": {
+    "description": "Confirm dialog button: let the app edit and delete"
+  },
+  "connectedAppsLevelSaved": "{name} is now set to “{level}”.",
+  "@connectedAppsLevelSaved": {
+    "description": "Banner after a level change; {name} is the app, {level} the level now in force",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelFailed": "Couldn't save this. Please try again.",
+  "@connectedAppsLevelFailed": {
+    "description": "Connected apps: a level change failed; the same text as web connectedApps.levelSaveFailed"
+  },
+
+  "connectedAppsLevelReconnect": "To choose “Add, edit and delete”, first connect it again from {name}.",
+  "@connectedAppsLevelReconnect": {
+    "description": "Why Add, edit and delete can't be chosen for an app approved on an earlier consent screen; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelSaving": "Saving…",
+  "@connectedAppsLevelSaving": {
+    "description": "Connected apps row: shown in place of the level while a change saves"
+  },
+  "connectedAppsLevelUnknown": "Not known. Tap to choose.",
+  "@connectedAppsLevelUnknown": {
+    "description": "Connected apps row: the app's level is missing or not one this app version knows"
+  },
+  "connectedAppsLevelsLoadFailed": "Couldn't load how much each app may change.",
+  "@connectedAppsLevelsLoadFailed": {
+    "description": "Connected apps: the levels could not be loaded"
+  },
+  "connectedAppsOlderPage": "This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from {name}.",
+  "@connectedAppsOlderPage": {
+    "description": "Connected apps: the app was approved on an earlier consent page; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "connectedAppsAccessHeading": "What connected apps can see and change",
   "@connectedAppsAccessHeading": {
     "description": "Settings, Integrations, Connected apps access list, heading; the same text as web connectedApps.accessHeading"
