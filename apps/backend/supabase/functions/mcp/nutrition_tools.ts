@@ -140,13 +140,9 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
   );
 }
 
-export function registerFoodWriteTools(
-  server: McpServer,
-  deps: McpDeps,
-  nutrition: NutritionDeps,
-  writes: FoodWriteDeps,
-  now: () => number,
-): void {
+/// What a food write reads around itself: the runner's zone before it and the
+/// day's totals after it.
+export function foodDayReads(deps: McpDeps, nutrition: NutritionDeps, now: () => number) {
   /// Read before the write: without it the reply could name the wrong day, and
   /// failing here leaves nothing written.
   const zoneOf = async (token: string, userId: string): Promise<DayContext> =>
@@ -170,6 +166,18 @@ export function registerFoodWriteTools(
       return null;
     }
   };
+
+  return { zoneOf, dayAfter };
+}
+
+export function registerFoodWriteTools(
+  server: McpServer,
+  deps: McpDeps,
+  nutrition: NutritionDeps,
+  writes: FoodWriteDeps,
+  now: () => number,
+): void {
+  const { zoneOf, dayAfter } = foodDayReads(deps, nutrition, now);
 
   server.registerTool(
     'log_food',
@@ -254,9 +262,9 @@ export function registerFoodWriteTools(
   );
 }
 
-const BAD_TIME = '"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.';
+export const BAD_TIME = '"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.';
 
-async function foodWriteCall<T>(
+export async function foodWriteCall<T>(
   verb: 'logged' | 'changed' | 'deleted',
   run: () => Promise<T>,
 ): Promise<{ ok: true; value: T } | { ok: false; refusal: string }> {

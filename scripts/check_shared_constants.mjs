@@ -698,7 +698,7 @@ export const SERVER_ONLY_BUCKETS = new Map([
 	['mcp_tool_call_burst', 'mcp_spend_tool_call() answers the Claude connector, which words the refusal for Claude (decisions § 3043)'],
 	['mcp_tool_call_day', 'mcp_spend_tool_call() answers the Claude connector, which words the refusal for Claude (decisions § 3043)'],
 	['mcp_session_plan_create_day', 'mcp_create_session_plan() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client creates through it (decisions § 3042)'],
-	['mcp_food_log_create_day', 'mcp_log_food() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client logs food through it (decisions § 3044)'],
+	['mcp_food_log_create_day', 'mcp_log_food() and mcp_log_saved_meal() refuse a connected app with their own MCPL1 message; no app client logs food through either (decisions § 3044, § 3228)'],
 	['mcp_manual_run_create_day', 'mcp_log_manual_run() refuses the Claude connector with its own MCPL1 message, worded for Claude; the app\'s own Add run never spends it (decisions § 3045)'],
 	['mcp_plan_draft_day', 'mcp_draft_plan_change() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client drafts through it (decisions § 3113)'],
 	['mcp_gym_routine_create_day', 'mcp_create_gym_routine() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client creates through it (decisions § 3118)'],

@@ -75,6 +75,7 @@ const READ_TOOLS = [
   'list_gym_workouts',
   'list_personal_records',
   'list_recent_runs',
+  'list_saved_meals',
   'list_saved_routes',
   'list_session_plans',
   'list_upcoming_races',
@@ -95,6 +96,7 @@ const WRITE_TOOLS = [
   'log_food',
   'log_gym_workout',
   'log_manual_run',
+  'log_saved_meal',
   'mark_planned_workout',
   'pause_training_plan',
   'rename_route',
@@ -980,6 +982,42 @@ Deno.test({
       const raw = await rest(alexMcp.token, '/rest/v1/routes?select=waypoints&limit=1');
       await raw.body?.cancel();
       assert(raw.status === 401 || raw.status === 403, `a connector token cannot read routes itself (got ${raw.status})`);
+    });
+
+    await t.step('a saved meal is listed and logged once, and its tables stay out of reach', async () => {
+      const add = async (table: string, row: Record<string, unknown>) => {
+        const res = await rest(runner.token, `/rest/v1/${table}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+          body: JSON.stringify(row),
+        });
+        assertEquals(res.status, 201, `first-party ${table}`);
+        return (await res.json())[0];
+      };
+      const name = `E2E oats ${crypto.randomUUID().slice(0, 8)}`;
+      const meal = await add('meal_templates', { user_id: runner.userId, name, meal_slot: 'breakfast', item_count: 1 });
+      try {
+        await add('meal_template_items', { template_id: meal.id, position: 0, item_name: name, calories: 303.5, protein_g: 10.6, external_id: 'off:5000000000001' });
+        const listed = ok(await runnerMcp.call('list_saved_meals', {}), 'list_saved_meals');
+        // deno-lint-ignore no-explicit-any
+        const mine = listed.saved_meals.find((m: any) => m.saved_meal_id === meal.id);
+        assertEquals([mine?.name, mine?.per_serving], [name, { calories: 303.5, protein_g: 10.6, carbs_g: null, fat_g: null }]);
+        const args = { saved_meal_id: meal.id, servings: 0.5, request_id: crypto.randomUUID() };
+        const first = ok(await runnerMcp.call('log_saved_meal', args), 'log_saved_meal');
+        const again = ok(await runnerMcp.call('log_saved_meal', args), 'log_saved_meal sent twice');
+        assertEquals([again.repeated, again.logged], [true, first.logged], 'a retry answers the first entries');
+        const rows = await rest(runner.token, `/rest/v1/food_log?select=meal_slot,calories,protein_g,carbs_g,product_ref&item_name=eq.${encodeURIComponent(name)}`);
+        assertEquals(await rows.json(), [{ meal_slot: 'breakfast', calories: 151.8, protein_g: 5.3, carbs_g: null, product_ref: 'off:5000000000001' }]);
+        refused(await alexMcp.call('log_saved_meal', { ...args, request_id: crypto.randomUUID() }), "log_saved_meal on another runner's meal");
+        ok(await runnerMcp.call('delete_food_entry', { entry_id: first.logged[0].entry_id }), 'delete_food_entry takes it out');
+        for (const table of ['meal_templates', 'meal_template_items', 'recipes', 'recipe_ingredients']) {
+          const raw = await rest(runnerToken, `/rest/v1/${table}?select=id&limit=1`);
+          await raw.body?.cancel();
+          assert(raw.status === 401 || raw.status === 403, `a connector token cannot read ${table} itself (got ${raw.status})`);
+        }
+      } finally {
+        await (await rest(runner.token, `/rest/v1/meal_templates?id=eq.${meal.id}`, { method: 'DELETE' })).body?.cancel();
+      }
     });
 
     await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {

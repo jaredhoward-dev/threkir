@@ -33,6 +33,7 @@ import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type Pl
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
 import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_route_tools.ts';
+import { savedMealLogRow, type SavedMealsRow } from './saved_meal_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
@@ -530,6 +531,20 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_link_run_to_route', { payload: change as unknown as Json });
       if (error) throw trainingWriteFailure(error, 'saved_route_link_failed');
       return data as unknown as RouteLinkReply;
+    },
+  },
+  // Off unless the `mcp_saved_meals` feature flag is on (decisions § 3228).
+  savedMeals: {
+    list: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_saved_meals');
+      if (error) throw foodWriteFailure(error);
+      return data as unknown as SavedMealsRow;
+    },
+    log: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_log_saved_meal', { payload });
+      if (error) throw foodWriteFailure(error);
+      const rows = data ?? [];
+      return { logged: rows.map((r) => savedMealLogRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions

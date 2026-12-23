@@ -36,6 +36,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   list_gym_workouts: read,
   list_personal_records: read,
   list_recent_runs: read,
+  list_saved_meals: read,
   list_saved_routes: read,
   list_session_plans: read,
   list_upcoming_races: read,
@@ -51,6 +52,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   },
   log_food: { does: 'add', repeatable: true },
   log_gym_workout: { does: 'add', repeatable: true },
+  log_saved_meal: { does: 'add', repeatable: true },
   // Its request_id is optional; without one a repeat overlaps the first run and is refused.
   log_manual_run: {
     does: 'add',
