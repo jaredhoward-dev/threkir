@@ -396,6 +396,7 @@
 	<details class="card other-formats" data-testid="other-formats">
 		<summary>{m('dataDownload.otherFormats')}</summary>
 		<p class="desc">{m('settingsAccount.backupDesc')}</p>
+		<p class="desc" data-testid="other-formats-restore">{m('dataDownload.otherFormatsRestore')}</p>
 		<div class="btn-row">
 			<button class="btn btn-outline" onclick={handleBackup} disabled={busy}>
 				<span class="material-symbols">archive</span>
