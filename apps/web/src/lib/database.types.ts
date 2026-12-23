@@ -10289,6 +10289,7 @@ export type Database = {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
       }
+      mcp_rename_saved_route: { Args: { payload: Json }; Returns: Json }
       mcp_rename_training_plan: {
         Args: { p_current_name: string; p_new_name: string; p_plan_id: string }
         Returns: Json
@@ -10297,7 +10298,6 @@ export type Database = {
         Args: { p_new_end_date?: string; p_plan_id: string }
         Returns: Json
       }
-      mcp_rename_saved_route: { Args: { payload: Json }; Returns: Json }
       mcp_run_laps: {
         Args: { p_run_id: string }
         Returns: {
