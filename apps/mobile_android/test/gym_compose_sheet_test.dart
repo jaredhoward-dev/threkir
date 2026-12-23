@@ -1291,6 +1291,33 @@ void main() {
       }
     });
 
+    testWidgets('a form opened with nobody signed in leaves an owned draft',
+        (tester) async {
+      final f = await _store('held_');
+      final d = await drafts('held_');
+      try {
+        d.store.currentUserIdProvider = () => null;
+        d.file.writeAsStringSync(jsonEncode({
+          '_v': 1,
+          'title': 'Leg day',
+          'is_public': false,
+          'saved_at': '2026-09-17T10:30:00.000Z',
+          'owner_id': 'a',
+          'exercises': <Object>[],
+        }));
+        await pumpComposer(tester, f.store, d.store);
+        await tester.enterText(find.byType(TextField).at(0), 'Mine');
+        await tester.pump(const Duration(seconds: 11));
+        await pumpUntilStoreWritesSettle(tester);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpUntilStoreWritesSettle(tester);
+        expect(jsonDecode(d.file.readAsStringSync())['title'], 'Leg day');
+      } finally {
+        f.dir.deleteSync(recursive: true);
+        d.dir.deleteSync(recursive: true);
+      }
+    });
+
     testWidgets('the next composer offers the draft back and restores it',
         (tester) async {
       final f = await _store('recover_');

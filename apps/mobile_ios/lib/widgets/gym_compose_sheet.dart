@@ -514,9 +514,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
     // DiscardGuard. So the only thing that must survive is the one path that
     // never reaches dispose at all — the process being killed while the
     // composer is open, which is the case this whole mechanism exists for.
-    if (_draftable && _drafts.accepts(_draftOwner)) {
-      unawaited(_drafts.clear());
-    }
+    if (_draftable) unawaited(_drafts.discard(_draftOwner));
     widget.catalogueSource?.removeListener(_onHostCatalogue);
     _pickerCatalogue.dispose();
     _titleCtl.dispose();

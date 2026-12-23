@@ -327,6 +327,21 @@ void main() {
       expect(runsLeft(), isEmpty);
     });
 
+    test('is dropped unasked after a day, when nothing can prove it', () async {
+      await askedThenClosed();
+      Directory('${root.path}/documents/account_erasure_unconfirmed')
+          .listSync()
+          .whereType<File>()
+          .single
+          .setLastModifiedSync(
+              DateTime.now().subtract(const Duration(hours: 25)));
+      api.gone = true;
+      await erasure().resume();
+      expect(api.goneAsked, 0);
+      expect(markers.unconfirmed, isEmpty);
+      expect(runsLeft(), isNotEmpty);
+    });
+
     test('is dropped unasked when the account is no longer signed in',
         () async {
       for (final now in [null, _other]) {

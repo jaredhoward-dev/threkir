@@ -31,6 +31,7 @@ import '../preferences.dart';
 import '../settings_sync.dart';
 import '../sign_out.dart';
 import '../web_base_url.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/password_field.dart';
 import '../widgets/top_banner.dart';
@@ -621,26 +622,14 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       debugPrint('SettingsAccountScreen delete account failed: $e');
       if (!mounted) return;
       // Safe to repeat: the account may be gone and only the answer lost.
-      final again = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.settingsAccountDeleteTitle),
-          content: Text(
-            l10n.settingsAccountDeleteFailed(friendlyError(l10n, e)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.settingsAccountCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.errorStateRetry),
-            ),
-          ],
-        ),
+      final again = await confirmDestructive(
+        context,
+        title: l10n.settingsAccountDeleteTitle,
+        body: l10n.settingsAccountDeleteFailed(friendlyError(l10n, e)),
+        confirmLabel: l10n.errorStateRetry,
+        cancelLabel: l10n.settingsAccountCancel,
       );
-      if (again == true) await _requestDeletion();
+      if (again) await _requestDeletion();
     }
   }
 

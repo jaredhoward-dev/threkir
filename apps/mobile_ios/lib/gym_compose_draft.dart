@@ -258,12 +258,38 @@ class GymComposeDraftStore {
     final d = _dir;
     if (d == null) return;
     await serialiseStoreWrite(d.path, () async {
-      if (!accepts(draft.ownerId)) return;
+      if (!accepts(draft.ownerId) || await _heldFor(draft.ownerId)) return;
       try {
         await writeStringAtomic(_file, jsonEncode(draft.toJson()));
       } catch (e) {
         debugPrint('gym_compose_draft: write failed: $e');
       }
+    });
+  }
+
+  /// Whether the stored draft is held back for an account that is not signed
+  /// in, so a form opened under [ownerId] may neither replace nor drop it.
+  Future<bool> _heldFor(String? ownerId) async {
+    if (ownerId != null || currentUserId != null) return false;
+    try {
+      if (!_file.existsSync()) return false;
+      final json = jsonDecode(await _file.readAsString());
+      return json is Map &&
+          GymComposeDraft.fromJson(Map<String, dynamic>.from(json))?.ownerId !=
+              null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// [clear], for a form opened under [ownerId] that is done with its draft.
+  Future<void> discard(String? ownerId) async {
+    await init();
+    final d = _dir;
+    if (d == null) return;
+    await serialiseStoreWrite(d.path, () async {
+      if (!accepts(ownerId) || await _heldFor(ownerId)) return;
+      await clear();
     });
   }
 

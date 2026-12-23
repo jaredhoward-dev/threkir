@@ -130,6 +130,18 @@ void main() {
       expect(await store.read(), isNotNull);
     });
 
+    test('with nobody signed in a form neither replaces nor drops it',
+        () async {
+      await store.write(_draft(ownerId: 'a'));
+      user = null;
+      await store.write(_draft());
+      await store.discard(null);
+      user = 'a';
+      expect((await store.read())?.ownerId, 'a');
+      await store.discard('a');
+      expect(file().existsSync(), isFalse);
+    });
+
     test('a write that reaches the disk after the sign-out is refused',
         () async {
       final late = store.write(_draft(ownerId: 'a'));

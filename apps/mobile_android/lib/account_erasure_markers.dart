@@ -84,8 +84,11 @@ class AccountErasureMarkers {
   /// next start ask (decisions § 3186).
   void writeUnconfirmed(String userId) {
     _unconfirmedDir.createSync(recursive: true);
-    _unconfirmedFile(userId).createSync();
+    _unconfirmedFile(userId).writeAsStringSync('');
   }
+
+  DateTime askedAt(String userId) =>
+      _unconfirmedFile(userId).lastModifiedSync();
 
   void clearUnconfirmed(String userId) {
     final file = _unconfirmedFile(userId);

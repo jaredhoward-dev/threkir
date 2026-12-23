@@ -69,7 +69,10 @@ class AccountErasure {
 
   static const Duration _ownedRunsTimeout = Duration(seconds: 20);
   static const Duration _signOutTimeout = Duration(seconds: 10);
-  static const Duration _goneTimeout = Duration(seconds: 5);
+  static const Duration _goneTimeout = Duration(seconds: 2);
+
+  /// Past this the access token that could prove a deletion has long expired.
+  static const Duration _goneProvable = Duration(days: 1);
 
   final Map<String, Set<String>> _ownedRuns = {};
 
@@ -127,6 +130,7 @@ class AccountErasure {
     if (api == null) return;
     try {
       if (api.userId == userId &&
+          DateTime.now().difference(markers.askedAt(userId)) < _goneProvable &&
           await api.accountIsGone(userId).timeout(_goneTimeout)) {
         await eraseConfirmed(userId);
         return;
