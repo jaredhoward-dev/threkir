@@ -106,6 +106,39 @@ Not here, because a backend release cannot reach them:
 transaction, and is recorded in `private.ops_task_runs` with its sha256 and
 result. See [tasks/README.md](tasks/README.md).
 
+## Sending a policy change notice
+
+Merging or releasing the code sends nothing. Each step below is a task file, so
+each is reviewed and runs once. Read
+[email.md § Policy change notice](../../../docs/features/email.md#policy-change-notice)
+first: it has the order of releases and who gets what.
+
+A test, to the only `app_admins` account (with none or several it refuses):
+
+```sql
+select private.set_ops_task_result(private.send_policy_notice_test('connector_changes'));
+```
+
+The send, once that email has arrived and been read:
+
+```sql
+select private.set_ops_task_result(
+  private.start_policy_notice('connector_changes', '<GitHub link to the sign-off>')
+);
+```
+
+A dry-run dispatch rolls both back and sends nothing. The rest, when needed:
+
+| Call | What it does |
+|---|---|
+| `private.policy_notice_status('connector_changes')` | Read-only progress: `state` (`not_started`, `sending`, `paused`, `needs_attention`, `sent`), `accounts_left`, `counts`, and `sent_on`, null until everyone has been dealt with. Safe to run by hand. |
+| `private.set_policy_notice_paused('connector_changes', true)` | Holds it; `false` goes on from where it stopped. In an emergency run it by hand, as under Emergency fallback. |
+| `private.retry_policy_notice_failures('connector_changes')` | Tries the `failed` emails again, after five refusals each. |
+| `private.give_up_policy_notice_failures('connector_changes')` | Counts them as not reached, so the notice can finish. |
+
+`sent_on` is the notice date. The 30 days count from it, never from the day the
+task ran.
+
 ## Checks
 
 `node scripts/prod_sync/check_prod_config.mjs` (in CI beside the parks checks,

@@ -185,7 +185,9 @@ Shared pieces:
   The inbox row still carries the notice, so nothing is withheld. This is
   enforced in `shouldEmail` + `shouldPush`, **not** by omission from
   `importantKinds`: absence there only suppresses the default `important` mode,
-  and a recipient on `all` would still be reached.
+  and a recipient on `all` would still be reached. `policy_notice` is in it for
+  another reason: that notice has its own email, sent whatever the preference, so
+  one through the preference would be a second copy.
 - **Preference** — `user_settings.prefs.email_notifications` (`all | important
   | off`, default `important`) gates the **notification** channel only;
   transactional/lifecycle mail ignores it (you can't opt out of a receipt).
@@ -250,7 +252,63 @@ Shared pieces:
   enqueue trigger's transition guard is the dedupe. The **account-deletion
   receipt** can't use `lifecycle_email_log` (it FK-cascades away with the
   deleted user), so it dedups on the non-cascading `account_deletion_receipts`
-  table keyed by a hash of the address. Delivery is at-least-once.
+  table keyed by a hash of the address. Delivery is at-least-once, except the
+  policy change notice, which is at-most-once (§ Policy change notice).
+
+## Policy change notice
+
+The Privacy Policy promises a notice in the app and by email at least 30 days
+before a material change. `private.policy_notices` holds one row per notice;
+today only `connector_changes`, for what a connected AI assistant may do (issue
+#1684, decisions § 3204). Migration `20280410120200`.
+
+**Who gets what**
+
+| Account | Inbox row | Email |
+|---|---|---|
+| Existed when the send started, confirmed address | yes | yes, whatever `email_notifications` or a marketing unsubscribe says |
+| No address, or one nobody confirmed (it may be a stranger's) | yes | no, counted `no_address` / `unverified` |
+| Address that bounced, complained or was blocked by hand | yes | no, counted `suppressed` |
+| Created after the send started | no | no: the new text is what they see at sign-up |
+| Deleted | no | no; a deletion later removes the delivery row |
+
+No push is sent, so quiet hours do not come into it. The email has no
+unsubscribe or preferences link, because neither would stop it.
+
+**Once each.** The primary key of `private.policy_notice_deliveries` allows one
+row per account, and the inbox row and the email job are written with it. The
+worker claims the email before sending it. If it never hears whether the server
+took the message, or dies first, the row becomes `unconfirmed` and is not sent
+again. A send the server refused, or that never connected, is queued again up to
+five times, then `failed`. `failed` rows hold the notice open until the operator
+retries them or gives them up.
+
+**The send date** is `sent_at`: the later of the last inbox row and the last
+email, set once every account has been dealt with. `sent_on` is the same as a UTC
+day. Count the 30 days from it.
+
+**Sending it.** Each step is an ops task in its own backend release
+([ops README](../../apps/backend/ops/README.md#sending-a-policy-change-notice)):
+
+1. Release the backend, then the job worker, then the web, then both phone
+   apps. A phone build older than the notice shows "Someone interacted with your
+   activity" and the tap opens nothing, so wait until most phones have updated or
+   raise `app_versions`.
+2. Publish the final Privacy Policy wording. The notice links to it.
+3. Send the test to the one admin account, and read it in the inbox and the
+   mailbox.
+4. Start it with the link to the sign-off. It is refused before a test email has
+   been sent.
+5. Read the progress until `state` is `sent`, then record `sent_on`.
+
+A 200-account batch goes in each minute, and no new batch is added while a full
+one waits, so check the mail provider's daily limit before starting. To hold it,
+`private.set_policy_notice_paused('connector_changes', true)`: at most the email
+being sent at that moment still goes.
+
+Code: `handler_policy_notice.go` and `policy_notice_connector` in
+`email_i18n.go`. Tests: `handler_policy_notice_test.go` and
+`apps/backend/supabase/tests/policy_notice_test.sql`.
 
 ## Shipped
 
@@ -264,6 +322,7 @@ Shared pieces:
 | **Welcome** ("thanks for signing up") | `lifecycle_email` (`welcome`) | `user_profiles` AFTER INSERT | ✓ | §119 |
 | **Pro-purchase receipt** | `lifecycle_email` (`pro_welcome`) | `user_profiles` AFTER UPDATE, `subscription_tier` → paid | ✓ | §121 |
 | **Payment-failed dunning** | `lifecycle_email` (`payment_failed`) | `user_profiles` AFTER UPDATE, `billing_issue_at` null→non-null | ✓ | §121 |
+| **Policy change notice** (once per account, not optional) | `lifecycle_email` (`policy_notice`) | an operator's ops task starts it; `private.advance_policy_notices()` pg_cron (1 min) queues it in batches. Nothing is sent by a merge or a release alone (§ Policy change notice) | ✓ | §3204 |
 | **Safety-contact confirm** (opt-in request) | `safety_email` (`confirm`) | `safety_contacts` AFTER INSERT | ✓ | §131 |
 | **Safety-contact finish alert** (any recorded finish, incl. private) | `safety_email` (`finish`) | `runs` INSERT or live-stub→saved UPDATE (never the stub INSERT — `20270401_001`; never an import or a run typed in by hand, `20280217110000` / `20280310100000`), per confirmed contact, 24h recency, **no `is_public` gate, no preference gate** | ✓ | §131 |
 | **Safety-contact overdue escalation** (live run gone silent) | `safety_email` (`overdue`) | `enqueue_safety_overdue_emails()` pg_cron (5 min) — in-progress live run silent past the owner's `safety_overdue_minutes` pref, once per run (`metadata.safety_escalated_at` stamp), per confirmed contact | ✓ | safety.md |
