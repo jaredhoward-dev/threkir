@@ -77,7 +77,7 @@ class WatchIngestQueue {
       if (_lastOwnerFile.existsSync()) {
         final txt = (await _lastOwnerFile.readAsString()).trim();
         if (txt.startsWith(_erasedPrefix)) {
-          _erasedAt = DateTime.tryParse(txt.substring(_erasedPrefix.length));
+          _erasedAt = cm.parseIsoStrict(txt.substring(_erasedPrefix.length));
         } else if (txt.isNotEmpty) {
           _lastKnownOwnerCache = txt;
         }
