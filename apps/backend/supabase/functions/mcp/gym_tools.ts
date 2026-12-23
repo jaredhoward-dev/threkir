@@ -10,6 +10,7 @@ import { DATE_PATTERN, isUuid, sessionWindow, UUID_PATTERN } from './sessions.ts
 import { localDateTime } from './local_time.ts';
 import { dayContext, type TrainingPrefs, zoneFields } from './training.ts';
 import { REQUEST_ID_SCHEMA } from './training_writes.ts';
+import { RESTORE_NOTICE, type Restorable, restoreText } from './trash.ts';
 
 export const GYM_DEFAULT_LIMIT = 20;
 export const GYM_MAX_LIMIT = 50;
@@ -100,7 +101,7 @@ export interface GymReadDeps {
 export interface GymWriteDeps {
   /// Each throws a GymWriteError for a refusal its function raised.
   createRoutine: (token: string, payload: GymRoutinePayload) => Promise<{ routine_id: string; repeated: boolean }>;
-  deleteRoutine: (token: string, routineId: string) => Promise<{ routine_id: string; title: string; workouts_kept: number }>;
+  deleteRoutine: (token: string, routineId: string) => Promise<{ routine_id: string; title: string; workouts_kept: number } & Restorable>;
 }
 
 export class GymWriteError extends Error {
@@ -298,7 +299,8 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
     {
       title: 'Delete a gym routine a connected app made',
       description:
-        'Deletes a gym routine a connected app created (made_by_connected_app in list_gym_routines), when the runner asks to undo it or no longer wants it. Workouts already logged from it keep their sets. Routines the runner made or has edited since, ones shared in the public library and ones a club class follows cannot be deleted here.',
+        'Deletes a gym routine a connected app created (made_by_connected_app in list_gym_routines), when the runner asks to undo it or no longer wants it. Workouts already logged from it keep their sets. Routines the runner made or has edited since, ones shared in the public library and ones a club class follows cannot be deleted here. Name the routine to the runner and delete it only after they say yes in this conversation. ' +
+        RESTORE_NOTICE,
       inputSchema: fromJsonSchema<{ routine_id: string }>({
         type: 'object',
         properties: { routine_id: { type: 'string', pattern: UUID_PATTERN, description: 'From list_gym_routines or create_gym_routine.' } },
@@ -311,8 +313,8 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
       if (!isUuid(args.routine_id)) return refusal('"routine_id" is not a routine id.');
       try {
         const r = await deps.deleteRoutine(authOf(ctx).token, args.routine_id);
-        const body = { routine_id: r.routine_id, title: r.title, workouts_kept: r.workouts_kept };
-        return reply(`Deleted routine "${r.title}". ${r.workouts_kept} logged workout(s) from it keep their sets.`, body);
+        const body = { routine_id: r.routine_id, title: r.title, workouts_kept: r.workouts_kept, restorable_until: r.restorable_until };
+        return reply(`Deleted routine "${r.title}". ${r.workouts_kept} logged workout(s) from it keep their sets. ${restoreText(r)}`, body);
       } catch (err) {
         const text = gymWriteErrorText(err);
         if (text === null) throw err;

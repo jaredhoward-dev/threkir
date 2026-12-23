@@ -71,6 +71,8 @@ export type PlanDeleteResult = {
   plan_id: string;
   title: string;
   sessions_kept: number;
+  /// trash.ts: null when the plan is gone for good.
+  restorable_until: string | null;
 };
 
 /// An error the write functions raised on purpose; `code` is its SQLSTATE.

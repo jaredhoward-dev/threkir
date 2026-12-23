@@ -150,6 +150,7 @@ type Tool = {
   name: string;
   title?: string;
   annotations?: Record<string, unknown>;
+  description?: string;
   inputSchema: { properties?: Record<string, unknown> };
 };
 
@@ -319,6 +320,12 @@ Deno.test('what each tool is entered as doing is what the SQL functions it reach
     const reached = connectorFunctions(live, functions, { prefix: false });
     for (const fn of functions) if (!reached.has(`public.${fn}`)) problems.push(`no migration defines ${fn}`);
     problems.push(...effectProblems(tool.name, effect, reached, functions.map((f) => `public.${f}`)));
+    if (reached.has('private.put_in_trash') !== (effect.restorable === true)) {
+      problems.push(`${tool.name} is entered as ${effect.restorable ? '' : 'not '}restorable, but its function says otherwise`);
+    }
+    if (/restorable_until/.test(tool.description ?? '') !== (effect.restorable === true)) {
+      problems.push(`${tool.name} must tell the runner whether it can be restored only when it is entered as restorable`);
+    }
     if (effect.does === 'add' && effect.repeatable) {
       const sql = functions.flatMap((f) => reached.get(`public.${f}`) ?? []).some(({ text }) => /'request_id'/.test(text));
       if (!tool.inputSchema.properties?.request_id || !sql) {

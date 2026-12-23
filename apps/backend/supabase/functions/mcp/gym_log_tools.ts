@@ -9,6 +9,7 @@ import { GymWriteError, SET_TYPES } from './gym_tools.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
 import { isTimestampWithOffset, REQUEST_ID_SCHEMA, TIMESTAMP_WITH_OFFSET_PATTERN } from './training_writes.ts';
+import { RESTORE_NOTICE, type Restorable, restoreText } from './trash.ts';
 
 export const GYM_LOG_MAX_EXERCISES = 30;
 export const GYM_LOG_MAX_SETS = 20;
@@ -44,7 +45,7 @@ export type GymLogResult = {
 export interface GymLogDeps {
   /// Each throws a GymWriteError for a refusal its function raised.
   logWorkout: (token: string, payload: GymLogPayload) => Promise<GymLogResult>;
-  undoWorkout: (token: string, workoutId: string) => Promise<{ workout_id: string; started_at: string }>;
+  undoWorkout: (token: string, workoutId: string) => Promise<{ workout_id: string; started_at: string } & Restorable>;
 }
 
 export function gymLogErrorText(err: unknown): string | null {
@@ -160,7 +161,8 @@ export function registerGymLogTools(server: McpServer, deps: GymLogDeps, tokenOf
     {
       title: 'Undo a gym workout a connected app logged',
       description:
-        'Removes for good a gym workout that a connected app logged with log_gym_workout, when the runner says it was wrong or did not happen. Tell the runner which one (its date and exercises) and remove it only after they say yes in this conversation. Its sets leave their gym totals, lift records and training load. A workout the runner logged, or has edited or shared since, cannot be removed here; they can delete it in Threkir.',
+        'Removes a gym workout that a connected app logged with log_gym_workout, when the runner says it was wrong or did not happen. Tell the runner which one (its date and exercises) and remove it only after they say yes in this conversation. Its sets leave their gym totals, lift records and training load. A workout the runner logged, or has edited or shared since, cannot be removed here; they can delete it in Threkir. ' +
+        RESTORE_NOTICE,
       inputSchema: strictInput<{ workout_id: string }>({
         type: 'object',
         properties: { workout_id: { type: 'string', pattern: UUID_PATTERN, description: 'From log_gym_workout or list_gym_workouts.' } },
@@ -173,7 +175,7 @@ export function registerGymLogTools(server: McpServer, deps: GymLogDeps, tokenOf
       if (!isUuid(args.workout_id)) return refusal('"workout_id" is not a workout id.');
       return await answer(
         () => deps.undoWorkout(tokenOf(ctx.http?.authInfo), args.workout_id),
-        (r) => `Removed workout ${r.workout_id}, which started at ${r.started_at}.`,
+        (r) => `Removed workout ${r.workout_id}, which started at ${r.started_at}. ${restoreText(r)}`,
       );
     },
   );

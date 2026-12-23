@@ -99,7 +99,7 @@ function setup(o: Opts = {}) {
     },
     deleteFoodEntry: (token, entryId) => {
       calls.push({ dep: 'delete', token, args: [entryId] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false, restorable_until: null });
     },
   };
   const deps = testDeps({
