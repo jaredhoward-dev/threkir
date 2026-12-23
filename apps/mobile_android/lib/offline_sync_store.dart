@@ -662,6 +662,19 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     });
   }
 
+  /// Drop row [id] from every open store over these files, because the server
+  /// no longer has it. A row with unsent work is kept: that work exists nowhere
+  /// else.
+  Future<void> dropGone(String id) async {
+    requireInitialised('dropGone');
+    await _serialised(() async {
+      for (final store in [..._peers, this]) {
+        if (store.rowsById[id]?.syncState != SyncState.synced) continue;
+        await store._dropRow(id);
+      }
+    });
+  }
+
   /// Delete row [id]: at once when the server cannot have it, otherwise as the
   /// tombstone [tombstoneOf] builds, so the next drain issues the DELETE.
   @protected

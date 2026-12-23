@@ -14718,6 +14718,366 @@ abstract class AppLocalizations {
   /// **'Recently deleted isn\'t available right now.'**
   String get recentlyDeletedOff;
 
+  /// Waiting for you: page title, the Settings, Account row that opens it, and the name of the Today card
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get waitingTitle;
+
+  /// Waiting for you: line under the title
+  ///
+  /// In en, this message translates to:
+  /// **'When a connected app wants to change something you logged, you decide here.'**
+  String get waitingIntro;
+
+  /// Waiting for you: Settings, Account row: what the page is for while nothing waits
+  ///
+  /// In en, this message translates to:
+  /// **'Approve or undo what connected apps change'**
+  String get waitingSubtitle;
+
+  /// Waiting for you: how many requests wait: the card on Today, and the Settings, Account row
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} change is waiting for your answer} other{{count} changes are waiting for your answer}}'**
+  String waitingCount(num count);
+
+  /// Waiting for you: card on Today, second line
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changes until you approve it.'**
+  String get waitingHomeHint;
+
+  /// Waiting for you: heading when nothing waits
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is waiting for you'**
+  String get waitingEmptyTitle;
+
+  /// Waiting for you: text when nothing waits
+  ///
+  /// In en, this message translates to:
+  /// **'If a connected app wants to change or delete something you logged, it shows here first.'**
+  String get waitingEmptyBody;
+
+  /// Waiting for you: section of requests that wait
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your answer'**
+  String get waitingAskedHeading;
+
+  /// Waiting for you: section of changes already made, which can be undone
+  ///
+  /// In en, this message translates to:
+  /// **'Already changed'**
+  String get waitingDoneHeading;
+
+  /// Waiting for you: kind of item this version of the app has no name for
+  ///
+  /// In en, this message translates to:
+  /// **'Something you logged'**
+  String get waitingKindOther;
+
+  /// Waiting for you: the kind of item and its date, in one line
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}, {date}'**
+  String waitingKindDate(String kind, String date);
+
+  /// Waiting for you: a request to edit; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'{app} wants to change this.'**
+  String waitingAsksEdit(String app);
+
+  /// Waiting for you: a request to edit, from an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'An app you removed wants to change this.'**
+  String get waitingAsksEditRemoved;
+
+  /// Waiting for you: a request to delete; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'{app} wants to delete this.'**
+  String waitingAsksDelete(String app);
+
+  /// Waiting for you: a request to delete, from an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'An app you removed wants to delete this.'**
+  String get waitingAsksDeleteRemoved;
+
+  /// Waiting for you: a change already made; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by {app}'**
+  String waitingChangedBy(String app);
+
+  /// Waiting for you: a change already made, by an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by an app you removed'**
+  String get waitingChangedByRemoved;
+
+  /// Waiting for you: a delete already made; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by {app}'**
+  String waitingDeletedBy(String app);
+
+  /// Waiting for you: a delete already made, by an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by an app you removed'**
+  String get waitingDeletedByRemoved;
+
+  /// Waiting for you: label of the current value, in a waiting change and in one already made
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get waitingNow;
+
+  /// Waiting for you: label of the value a field gets if the runner approves
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get waitingNew;
+
+  /// Waiting for you: label of the value a field had before a change already made
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get waitingBefore;
+
+  /// Waiting for you: the field had no value before
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get waitingNone;
+
+  /// Waiting for you: the field has no value after the change
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get waitingRemoved;
+
+  /// Waiting for you: a gym set with no reps, weight or time
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing entered'**
+  String get waitingEmptySet;
+
+  /// Waiting for you: repetitions in one gym set
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} rep} other{{count} reps}}'**
+  String waitingReps(num count);
+
+  /// Waiting for you: field: the title of the item
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get waitingFieldName;
+
+  /// Waiting for you: field: when it started
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time'**
+  String get waitingFieldStart;
+
+  /// Waiting for you: field: how long it took
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get waitingFieldLength;
+
+  /// Waiting for you: field: notes
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get waitingFieldNotes;
+
+  /// Waiting for you: field of an item to delete: how many exercises
+  ///
+  /// In en, this message translates to:
+  /// **'Exercises'**
+  String get waitingFieldExercises;
+
+  /// Waiting for you: field of an item to delete: how many sets
+  ///
+  /// In en, this message translates to:
+  /// **'Sets'**
+  String get waitingFieldSets;
+
+  /// Waiting for you: field: one set of an exercise; n is its number within the exercise
+  ///
+  /// In en, this message translates to:
+  /// **'{exercise}, set {n}'**
+  String waitingFieldSet(String exercise, int n);
+
+  /// Waiting for you: field: the order the exercises are done in
+  ///
+  /// In en, this message translates to:
+  /// **'Order of exercises'**
+  String get waitingFieldOrder;
+
+  /// Waiting for you: field this version of the app has no name for
+  ///
+  /// In en, this message translates to:
+  /// **'Another detail'**
+  String get waitingFieldOther;
+
+  /// Waiting for you: shown when something about the change cannot be shown
+  ///
+  /// In en, this message translates to:
+  /// **'Part of this change can\'t be shown here.'**
+  String get waitingPartial;
+
+  /// Waiting for you: under a request to delete: where the item goes
+  ///
+  /// In en, this message translates to:
+  /// **'If you approve, it goes to Recently deleted, where you can restore it for 28 days.'**
+  String get waitingTrashNote;
+
+  /// Waiting for you: when a waiting request runs out; when is a date and time
+  ///
+  /// In en, this message translates to:
+  /// **'If you don\'t answer by {when}, nothing changes.'**
+  String waitingAnswerBy(String when);
+
+  /// Waiting for you: until when a change can be undone; when is a date and time
+  ///
+  /// In en, this message translates to:
+  /// **'You can undo this until {when}.'**
+  String waitingUndoUntil(String when);
+
+  /// Waiting for you: button that lets the change happen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get waitingApprove;
+
+  /// Waiting for you: button that turns the change down
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse'**
+  String get waitingRefuse;
+
+  /// Waiting for you: button that takes a change back
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get waitingUndo;
+
+  /// Waiting for you: the pressed button while it works
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get waitingSending;
+
+  /// Waiting for you: result of Approve on a request to edit
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is changed. You can undo it here.'**
+  String waitingApplied(String name);
+
+  /// Waiting for you: result of Approve on a request to delete
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is deleted. You can undo it here.'**
+  String waitingAppliedDelete(String name);
+
+  /// Waiting for you: result of Refuse
+  ///
+  /// In en, this message translates to:
+  /// **'{name} stays as it is.'**
+  String waitingRefused(String name);
+
+  /// Waiting for you: result of Approve or Refuse, the item was edited meanwhile
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was edited after the app asked, so nothing was changed.'**
+  String waitingStale(String name);
+
+  /// Waiting for you: result of Approve or Refuse, the request had run out
+  ///
+  /// In en, this message translates to:
+  /// **'The time to answer ran out, so {name} was not changed.'**
+  String waitingExpired(String name);
+
+  /// Waiting for you: result of Approve or Refuse, it was already answered
+  ///
+  /// In en, this message translates to:
+  /// **'This request is no longer waiting. You may have answered it on another device.'**
+  String get waitingGone;
+
+  /// Waiting for you: Approve or Undo held back: this phone has an edit of the same item that is not in the account yet
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has a change on this phone that isn\'t in your account yet. Try again once it has synced.'**
+  String waitingUnsent(String name);
+
+  /// Waiting for you: Approve or Refuse failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm your answer. Please try again.'**
+  String get waitingAnswerFailed;
+
+  /// Waiting for you: result of Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is back to how it was.'**
+  String waitingUndone(String name);
+
+  /// Waiting for you: result of Undo, the item was edited since
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was edited again since, so it can\'t be undone.'**
+  String waitingUndoStale(String name);
+
+  /// Waiting for you: result of Undo, it came too late
+  ///
+  /// In en, this message translates to:
+  /// **'The time to undo this ran out, so {name} was not changed.'**
+  String waitingUndoExpired(String name);
+
+  /// Waiting for you: result of Undo, nothing was left to undo
+  ///
+  /// In en, this message translates to:
+  /// **'This can no longer be undone. You may have undone it on another device.'**
+  String get waitingUndoGone;
+
+  /// Waiting for you: Undo failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm the undo. Please try again.'**
+  String get waitingUndoFailed;
+
+  /// Waiting for you: the answer failed but the list has changed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm that. This list shows how things stand now.'**
+  String get waitingUnsure;
+
+  /// Waiting for you: result, the change is made but this phone could not read it
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is up to date in your account, but this phone couldn\'t load it. Pull down on Today to refresh.'**
+  String waitingNotOnPhone(String name);
+
+  /// Waiting for you: the list could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load what is waiting for you.'**
+  String get waitingLoadFailed;
+
+  /// Waiting for you: shown when the feature is switched off while the page is open
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you isn\'t available right now.'**
+  String get waitingOff;
+
   /// Download my data screen title
   ///
   /// In en, this message translates to:

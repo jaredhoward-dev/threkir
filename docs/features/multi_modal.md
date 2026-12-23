@@ -345,7 +345,9 @@ becomes an **action button**, not a tab.
 > the groups unchanged, under the same keys (`dashboard_trends`,
 > `dashboard_hidden_cards`, `dashboard_training_load_expanded`), so a fold or
 > a hide made on Home before the move is still what the runner sees. Today
-> is one reading column on a tablet. Today and Progress read the same
+> is one reading column on a tablet. While a connected app's change waits for
+> the runner's answer, a quiet card under the hero opens Waiting for you
+> (issue #1684, decisions § 3223). Today and Progress read the same
 > load series and HR prefs through `training_load_inputs.dart`. The idle Run
 > page no longer repeats today's workout, the next event or the last run.
 > **Web matches (#1374 round 3):** one component, `routes/dashboard/DashboardView.svelte`

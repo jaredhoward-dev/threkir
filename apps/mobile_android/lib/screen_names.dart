@@ -130,6 +130,7 @@ final class ScreenName {
   static const recentlyDeleted = ScreenName._('settings/recently_deleted');
   static const settingsSafety = ScreenName._('settings/safety');
   static const yourShares = ScreenName._('settings/shares');
+  static const changeRequests = ScreenName._('settings/waiting_for_you');
   static const watchLive = ScreenName._('settings/watch_live');
   static const setupWizard = ScreenName._('setup_wizard');
   static const simWatch = ScreenName._('sim_watch');

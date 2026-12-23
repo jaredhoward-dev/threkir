@@ -8977,6 +8977,236 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recentlyDeletedOff => '「最近削除した項目」は現在利用できません。';
 
   @override
+  String get waitingTitle => 'あなたの確認待ち';
+
+  @override
+  String get waitingIntro => '連携アプリがあなたの記録を変更しようとしたとき、ここで決められます。';
+
+  @override
+  String get waitingSubtitle => '連携アプリによる変更を承認、または取り消し';
+
+  @override
+  String waitingCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件の変更が回答を待っています',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingHomeHint => '承認するまで何も変わりません。';
+
+  @override
+  String get waitingEmptyTitle => '確認待ちはありません';
+
+  @override
+  String get waitingEmptyBody => '連携アプリがあなたの記録を変更または削除しようとすると、まずここに表示されます。';
+
+  @override
+  String get waitingAskedHeading => '回答が必要';
+
+  @override
+  String get waitingDoneHeading => '変更済み';
+
+  @override
+  String get waitingKindOther => 'あなたの記録';
+
+  @override
+  String waitingKindDate(String kind, String date) {
+    return '$kind、$date';
+  }
+
+  @override
+  String waitingAsksEdit(String app) {
+    return '$app がこれを変更しようとしています。';
+  }
+
+  @override
+  String get waitingAsksEditRemoved => '連携を解除したアプリがこれを変更しようとしています。';
+
+  @override
+  String waitingAsksDelete(String app) {
+    return '$app がこれを削除しようとしています。';
+  }
+
+  @override
+  String get waitingAsksDeleteRemoved => '連携を解除したアプリがこれを削除しようとしています。';
+
+  @override
+  String waitingChangedBy(String app) {
+    return '$app が変更';
+  }
+
+  @override
+  String get waitingChangedByRemoved => '連携を解除したアプリが変更';
+
+  @override
+  String waitingDeletedBy(String app) {
+    return '$app が削除';
+  }
+
+  @override
+  String get waitingDeletedByRemoved => '連携を解除したアプリが削除';
+
+  @override
+  String get waitingNow => '現在';
+
+  @override
+  String get waitingNew => '変更後';
+
+  @override
+  String get waitingBefore => '変更前';
+
+  @override
+  String get waitingNone => 'なし';
+
+  @override
+  String get waitingRemoved => '削除';
+
+  @override
+  String get waitingEmptySet => '入力なし';
+
+  @override
+  String waitingReps(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countレップ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingFieldName => '名前';
+
+  @override
+  String get waitingFieldStart => '日時';
+
+  @override
+  String get waitingFieldLength => '時間';
+
+  @override
+  String get waitingFieldNotes => 'メモ';
+
+  @override
+  String get waitingFieldExercises => '種目';
+
+  @override
+  String get waitingFieldSets => 'セット';
+
+  @override
+  String waitingFieldSet(String exercise, int n) {
+    return '$exercise、セット$n';
+  }
+
+  @override
+  String get waitingFieldOrder => '種目の順番';
+
+  @override
+  String get waitingFieldOther => 'その他の項目';
+
+  @override
+  String get waitingPartial => 'この変更の一部はここに表示できません。';
+
+  @override
+  String get waitingTrashNote => '承認すると「最近削除した項目」に移り、28日間は元に戻せます。';
+
+  @override
+  String waitingAnswerBy(String when) {
+    return '$when までに回答しない場合、何も変わりません。';
+  }
+
+  @override
+  String waitingUndoUntil(String when) {
+    return '$when まで取り消せます。';
+  }
+
+  @override
+  String get waitingApprove => '承認';
+
+  @override
+  String get waitingRefuse => '拒否';
+
+  @override
+  String get waitingUndo => '取り消す';
+
+  @override
+  String get waitingSending => '送信中…';
+
+  @override
+  String waitingApplied(String name) {
+    return '$name を変更しました。ここで取り消せます。';
+  }
+
+  @override
+  String waitingAppliedDelete(String name) {
+    return '$name を削除しました。ここで取り消せます。';
+  }
+
+  @override
+  String waitingRefused(String name) {
+    return '$name はそのままです。';
+  }
+
+  @override
+  String waitingStale(String name) {
+    return 'アプリの依頼後に $name が編集されたため、何も変更していません。';
+  }
+
+  @override
+  String waitingExpired(String name) {
+    return '回答の期限が切れたため、$name は変更していません。';
+  }
+
+  @override
+  String get waitingGone => 'この依頼はもう確認待ちではありません。別の端末で回答した可能性があります。';
+
+  @override
+  String waitingUnsent(String name) {
+    return '$name には、まだアカウントに反映されていない変更がこのスマートフォンにあります。同期後にもう一度お試しください。';
+  }
+
+  @override
+  String get waitingAnswerFailed => '回答を確認できませんでした。もう一度お試しください。';
+
+  @override
+  String waitingUndone(String name) {
+    return '$name を前の状態に戻しました。';
+  }
+
+  @override
+  String waitingUndoStale(String name) {
+    return '$name はその後また編集されたため、取り消せません。';
+  }
+
+  @override
+  String waitingUndoExpired(String name) {
+    return '取り消しの期限が切れたため、$name は変更していません。';
+  }
+
+  @override
+  String get waitingUndoGone => 'もう取り消せません。別の端末で取り消した可能性があります。';
+
+  @override
+  String get waitingUndoFailed => '取り消しを確認できませんでした。もう一度お試しください。';
+
+  @override
+  String get waitingUnsure => '確認できませんでした。この一覧は現在の状態を示しています。';
+
+  @override
+  String waitingNotOnPhone(String name) {
+    return '$name はアカウントでは最新ですが、このスマートフォンに読み込めませんでした。「今日」を下に引いて更新してください。';
+  }
+
+  @override
+  String get waitingLoadFailed => '確認待ちの項目を読み込めませんでした。';
+
+  @override
+  String get waitingOff => 'このページは現在利用できません。';
+
+  @override
   String get dataDownloadTitle => 'データをダウンロード';
 
   @override
