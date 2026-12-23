@@ -27383,6 +27383,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal =>
+      'Impossible d\'annuler : le temps visé du plan a été modifié de nouveau depuis.';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       'Impossible d\'annuler : une de ses séances a été supprimée depuis.';
 
@@ -27408,6 +27412,18 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get planAppChangeLoadFailed =>
       'Impossible de charger les modifications faites à ce plan par des apps connectées.';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return 'Temps visé : $from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces =>
+      'Les allures des séances à venir s\'y adaptent.';
+
+  @override
+  String get planAppChangeGoalNone => 'aucun';
 
   @override
   String planAppChangeLineAdded(String line) {

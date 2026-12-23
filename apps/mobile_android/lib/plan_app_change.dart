@@ -18,6 +18,7 @@ class PlanAppWorkoutState {
     required this.distanceM,
     required this.durationS,
     required this.skipped,
+    this.raceName,
   });
 
   final String scheduledDate;
@@ -25,6 +26,7 @@ class PlanAppWorkoutState {
   final num? distanceM;
   final num? durationS;
   final bool skipped;
+  final String? raceName;
 }
 
 enum PlanAppChangeKind { added, skipped, unskipped, moved, changed }
@@ -39,8 +41,22 @@ class PlanAppChangeLine {
   final PlanAppWorkoutState? before;
 }
 
+/// The plan's goal time before and after, when the change moved it.
+class PlanAppGoalChange {
+  const PlanAppGoalChange(this.beforeS, this.afterS, {required this.pacesFollow});
+
+  final int? beforeS;
+  final int? afterS;
+
+  /// Coming workouts took new paces from it (a plan built from a recent 5K
+  /// keeps its own).
+  final bool pacesFollow;
+}
+
 class PlanAppChangeLines {
-  const PlanAppChangeLines(this.lines, this.unreadable);
+  const PlanAppChangeLines(this.lines, this.unreadable, [this.goal]);
+
+  final PlanAppGoalChange? goal;
 
   final List<PlanAppChangeLine> lines;
 
@@ -65,13 +81,36 @@ PlanAppWorkoutState? _workoutState(Object? raw) {
     distanceM: _positive(raw['target_distance_m']),
     durationS: _positive(raw['target_duration_seconds']),
     skipped: raw['skipped_at'] != null,
+    raceName: switch (raw['race_name']) {
+      final String s when s.trim().isNotEmpty => s.trim(),
+      _ => null,
+    },
   );
 }
 
-PlanAppChangeLines planAppChangeLines(Object? changes) {
+PlanAppGoalChange? _goalChange(Object? raw, {required bool repaced}) {
+  if (raw is! Map) return null;
+  final before = raw['before'];
+  final after = raw['after'];
+  if (before is! Map || after is! Map) return null;
+  return PlanAppGoalChange(
+    _positive(before['goal_time_seconds'])?.toInt(),
+    _positive(after['goal_time_seconds'])?.toInt(),
+    pacesFollow: repaced && raw['recent_5k'] == false,
+  );
+}
+
+/// [goal] is the row's goal column. A goal time change only re-paces workouts,
+/// which a line cannot show, so those are one `pacesFollow` and not a line each.
+PlanAppChangeLines planAppChangeLines(Object? changes, [Object? goal]) {
+  final movesGoal = _goalChange(goal, repaced: false) != null;
+  var repaced = false;
   final lines = <PlanAppChangeLine>[];
   var unreadable = 0;
-  if (changes is! List) return PlanAppChangeLines(lines, unreadable);
+  if (changes is! List) {
+    return PlanAppChangeLines(
+        lines, unreadable, _goalChange(goal, repaced: false));
+  }
   for (final entry in changes) {
     if (entry is! Map) {
       unreadable++;
@@ -97,16 +136,20 @@ PlanAppChangeLines planAppChangeLines(Object? changes) {
       lines.add(PlanAppChangeLine(PlanAppChangeKind.unskipped, after));
     } else if (after.scheduledDate != before.scheduledDate) {
       lines.add(PlanAppChangeLine(PlanAppChangeKind.moved, after, before));
+    } else if (movesGoal) {
+      repaced = true;
     } else {
       lines.add(PlanAppChangeLine(PlanAppChangeKind.changed, after, before));
     }
   }
-  return PlanAppChangeLines(lines, unreadable);
+  return PlanAppChangeLines(
+      lines, unreadable, _goalChange(goal, repaced: repaced));
 }
 
 enum UndoRefusalReason {
   done,
   changed,
+  goalChanged,
   removed,
   dayTaken,
   steps,
@@ -130,6 +173,9 @@ UndoRefusal? undoRefusal(String message) {
   final date = RegExp(r'(\d{4}-\d{2}-\d{2})').firstMatch(message)?.group(1);
   if (message.contains('was done since')) {
     return UndoRefusal(UndoRefusalReason.done, date);
+  }
+  if (message.contains('goal time was changed again since')) {
+    return const UndoRefusal(UndoRefusalReason.goalChanged);
   }
   if (message.contains('was changed again since')) {
     return UndoRefusal(UndoRefusalReason.changed, date);

@@ -26993,6 +26993,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal =>
+      'This can\'t be undone: the plan\'s goal time was changed again since.';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       'This can\'t be undone: a workout in it was removed since.';
 
@@ -27018,6 +27022,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get planAppChangeLoadFailed =>
       'Couldn\'t load the changes connected apps made to this plan.';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return 'Goal time: $from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces =>
+      'The paces of coming workouts follow it.';
+
+  @override
+  String get planAppChangeGoalNone => 'none';
 
   @override
   String planAppChangeLineAdded(String line) {

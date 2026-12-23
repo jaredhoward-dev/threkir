@@ -16,6 +16,7 @@ export interface PlanAppChangeRow {
 	plan_id: string;
 	client_name: string | null;
 	changes: unknown;
+	goal?: unknown;
 	created_at: string;
 	undone_at: string | null;
 }
@@ -39,19 +40,23 @@ function state(s: PlanAppWorkoutState): CoachWorkoutState {
 }
 
 /// One entry per saved change: which app, when, whether the runner undid it,
-/// and what moved. `app` is null when the app's name was not recorded.
+/// what moved and any new goal time. `app` is null when the app's name was not recorded.
 export function coachPlanAppChanges(rows: readonly PlanAppChangeRow[]): Record<string, unknown>[] {
-	return rows.map((r) => ({
-		plan_id: r.plan_id,
-		app: clientDisplayName(r.client_name),
-		made_at: r.created_at,
-		undone_at: r.undone_at,
-		changes: planAppChangeLines(r.changes).lines.map((l) =>
-			'before' in l
-				? { change: l.kind, before: state(l.before), after: state(l.after) }
-				: { change: l.kind, after: state(l.after) },
-		),
-	}));
+	return rows.map((r) => {
+		const { goal, lines } = planAppChangeLines(r.changes, r.goal);
+		return {
+			plan_id: r.plan_id,
+			app: clientDisplayName(r.client_name),
+			made_at: r.created_at,
+			undone_at: r.undone_at,
+			...(goal && { goal_time: { before_s: goal.beforeS, after_s: goal.afterS, paces_follow: goal.pacesFollow } }),
+			changes: lines.map((l) =>
+				'before' in l
+					? { change: l.kind, before: state(l.before), after: state(l.after) }
+					: { change: l.kind, after: state(l.after) },
+			),
+		};
+	});
 }
 
 export async function loadPlanAppChanges(
@@ -64,7 +69,7 @@ export async function loadPlanAppChanges(
 	const since = new Date(now - COACH_PLAN_APP_CHANGES_DAYS * 86_400_000).toISOString();
 	const { data, error } = await supabase
 		.from(TABLES.plan_changes)
-		.select('plan_id, client_name, changes, created_at, undone_at')
+		.select('plan_id, client_name, changes, goal, created_at, undone_at')
 		.eq('user_id', userId)
 		.in('plan_id', [...planIds])
 		.gte('created_at', since)

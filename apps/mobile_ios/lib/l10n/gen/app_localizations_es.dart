@@ -27300,6 +27300,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal =>
+      'No se puede deshacer: el tiempo objetivo del plan se ha vuelto a cambiar desde entonces.';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       'No se puede deshacer: un entrenamiento del cambio se ha eliminado desde entonces.';
 
@@ -27323,6 +27327,18 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get planAppChangeLoadFailed =>
       'No se pudieron cargar los cambios que las apps conectadas hicieron en este plan.';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return 'Tiempo objetivo: $from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces =>
+      'Los ritmos de los próximos entrenamientos se ajustan a él.';
+
+  @override
+  String get planAppChangeGoalNone => 'ninguno';
 
   @override
   String planAppChangeLineAdded(String line) {

@@ -27325,6 +27325,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal =>
+      'Não é possível desfazer: o tempo-alvo do plano foi alterado novamente entretanto.';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       'Não é possível desfazer: um treino desta alteração foi removido entretanto.';
 
@@ -27350,6 +27354,18 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get planAppChangeLoadFailed =>
       'Não foi possível carregar as alterações que apps ligadas fizeram a este plano.';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return 'Tempo-alvo: $from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces =>
+      'Os ritmos dos próximos treinos acompanham essa alteração.';
+
+  @override
+  String get planAppChangeGoalNone => 'nenhum';
 
   @override
   String planAppChangeLineAdded(String line) {
@@ -55348,6 +55364,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal =>
+      'Não é possível desfazer: o tempo-alvo do plano foi alterado de novo desde então.';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       'Não é possível desfazer: um treino dela foi removido desde então.';
 
@@ -55373,6 +55393,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get planAppChangeLoadFailed =>
       'Não foi possível carregar as alterações que apps conectados fizeram neste plano.';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return 'Tempo-alvo: $from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces =>
+      'Os ritmos dos próximos treinos acompanham essa mudança.';
+
+  @override
+  String get planAppChangeGoalNone => 'nenhum';
 
   @override
   String planAppChangeLineAdded(String line) {

@@ -27310,6 +27310,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal =>
+      'Das lässt sich nicht rückgängig machen: Die Zielzeit des Plans wurde inzwischen erneut geändert.';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       'Das lässt sich nicht rückgängig machen: Eine Einheit darin wurde inzwischen entfernt.';
 
@@ -27335,6 +27339,18 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get planAppChangeLoadFailed =>
       'Die Änderungen verbundener Apps an diesem Plan konnten nicht geladen werden.';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return 'Zielzeit: $from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces =>
+      'Die Tempovorgaben der kommenden Einheiten richten sich danach.';
+
+  @override
+  String get planAppChangeGoalNone => 'keine';
 
   @override
   String planAppChangeLineAdded(String line) {

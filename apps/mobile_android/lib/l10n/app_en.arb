@@ -35112,6 +35112,10 @@
       }
     }
   },
+  "planAppChangeUndoRefusedGoal": "This can't be undone: the plan's goal time was changed again since.",
+  "@planAppChangeUndoRefusedGoal": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): undoRefusedGoal. Same text as web planAppChange.undoRefusedGoal"
+  },
   "planAppChangeUndoRefusedRemoved": "This can't be undone: a workout in it was removed since.",
   "@planAppChangeUndoRefusedRemoved": {
     "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedRemoved. Same text as web planAppChange.undoRefusedRemoved"
@@ -35139,6 +35143,26 @@
   "planAppChangeLoadFailed": "Couldn't load the changes connected apps made to this plan.",
   "@planAppChangeLoadFailed": {
     "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): loadFailed. Same text as web planAppChange.loadFailed"
+  },
+  "planAppChangeLineGoal": "Goal time: {from} → {to}",
+  "@planAppChangeLineGoal": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoal. Same text as web planAppChange.lineGoal",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeLineGoalPaces": "The paces of coming workouts follow it.",
+  "@planAppChangeLineGoalPaces": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoalPaces. Same text as web planAppChange.lineGoalPaces"
+  },
+  "planAppChangeGoalNone": "none",
+  "@planAppChangeGoalNone": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): goalNone. Same text as web planAppChange.goalNone"
   },
   "planAppChangeLineAdded": "Added: {line}",
   "@planAppChangeLineAdded": {
