@@ -4553,6 +4553,7 @@ export type Database = {
           decided_at: string | null
           expires_at: string
           fingerprint: string
+          goal: Json | null
           id: string
           operations: Json
           plan_id: string
@@ -4568,6 +4569,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint: string
+          goal?: Json | null
           id?: string
           operations: Json
           plan_id: string
@@ -4583,6 +4585,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint?: string
+          goal?: Json | null
           id?: string
           operations?: Json
           plan_id?: string
@@ -4660,6 +4663,7 @@ export type Database = {
           client_id: string | null
           client_name: string | null
           created_at: string
+          goal: Json | null
           id: string
           plan_id: string
           reasons: Json
@@ -4672,6 +4676,7 @@ export type Database = {
           client_id?: string | null
           client_name?: string | null
           created_at?: string
+          goal?: Json | null
           id: string
           plan_id: string
           reasons?: Json
@@ -4684,6 +4689,7 @@ export type Database = {
           client_id?: string | null
           client_name?: string | null
           created_at?: string
+          goal?: Json | null
           id?: string
           plan_id?: string
           reasons?: Json
@@ -10137,6 +10143,10 @@ export type Database = {
         Args: { p_operations: Json; p_plan_id?: string }
         Returns: Json
       }
+      mcp_draft_race_change: {
+        Args: { p_change: Json; p_plan_id?: string }
+        Returns: Json
+      }
       mcp_draft_training_plan: {
         Args: {
           p_overlap?: string
@@ -10318,6 +10328,17 @@ export type Database = {
           p_apply_without_coach?: boolean
           p_confirmed?: boolean
           p_draft_id: string
+        }
+        Returns: Json
+      }
+      mcp_search_races: {
+        Args: {
+          p_distance?: string
+          p_from?: string
+          p_limit?: number
+          p_name?: string
+          p_place?: string
+          p_to?: string
         }
         Returns: Json
       }

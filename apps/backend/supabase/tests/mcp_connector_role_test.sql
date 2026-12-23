@@ -296,6 +296,7 @@ select is_empty(
                               'mcp_rename_training_plan', 'mcp_end_training_plan',
                               'mcp_list_saved_routes', 'mcp_rename_saved_route', 'mcp_link_run_to_route',
                               'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion',
+                              'mcp_search_races', 'mcp_draft_race_change',
                               'mcp_training_load', 'mcp_badges_and_streaks', 'mcp_challenges', 'mcp_consent_page')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
