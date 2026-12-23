@@ -9179,6 +9179,8 @@ export type Database = {
         Returns: {
           client_id: string
           client_name: string
+          consent_page_approved_at: string
+          consent_page_version: number
           granted_at: string
           id: string
           revoked_at: string
@@ -9906,6 +9908,7 @@ export type Database = {
         Args: { p_from_version: string; p_run_id: string }
         Returns: undefined
       }
+      mcp_consent_page: { Args: never; Returns: number }
       mcp_create_gym_routine: {
         Args: { payload: Json }
         Returns: {
@@ -10670,6 +10673,10 @@ export type Database = {
         Returns: string
       }
       record_coach_consent: { Args: never; Returns: string }
+      record_connector_consent: {
+        Args: { p_authorization_id: string; p_page_version: number }
+        Returns: undefined
+      }
       record_course_line_survey: {
         Args: {
           p_course_id: string
