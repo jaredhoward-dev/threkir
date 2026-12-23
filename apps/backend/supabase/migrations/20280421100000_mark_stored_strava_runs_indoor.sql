@@ -101,7 +101,6 @@ begin
        )
      order by r.id
      limit greatest(coalesce(p_limit, 0), 0)
-       for update of r skip locked
   ), marked as (
     update runs r
        set metadata = r.metadata || '{"indoor": true}'::jsonb
