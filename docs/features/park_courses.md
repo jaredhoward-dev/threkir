@@ -3178,9 +3178,9 @@ says it. Everything else is in the run summary and the `parks-closure-dates`
 artifact, and is not raised anywhere else. The run is red when every source
 failed or no proposed date could be written.
 
-It sends one request at a time, 2 seconds apart per host or the host's own
-crawl delay, under a user agent that names no person, obeys robots.txt on
-every host a redirect reaches, and stops at 30 seconds or 3 MB. Page text is
+It reads the pages through the client it shares with the closure page check
+(see *Reading park websites* below). A cited page that now redirects to
+another page is not checked: put the new address in the spec. Page text is
 only matched, never run: it reaches the pull request shortened, inside code
 spans, and never a command.
 
@@ -3231,10 +3231,7 @@ notice changed.
   run's report still lists them under **Still not checked**. A moved or
   missing page needs its new address in the spec. A timeout, HTTP 429 or a
   5xx is only listed, and the next run tries again.
-- **Manners.** One request at a time, 5 seconds between two to one site (or
-  its `Crawl-delay`, up to a minute), robots.txt obeyed, a 30-second and a
-  3 MB limit, no retries, and a user agent that names the check and nobody. A
-  redirect to any other page is reported, not followed.
+- **Manners.** See *Reading park websites* below.
 - **Safety.** Page text is data: it is reduced to plain text, quoted in code
   spans, and passed to `gh` only as a file. The job that reads the sites has a
   read-only token.
@@ -3244,6 +3241,31 @@ By hand, on one park, writing nothing to the catalogue:
 ```sh
 node scripts/parks/watch_closure_pages.mjs --dry-run --report-json "$TMPDIR/pages.json" --report-md "$TMPDIR/pages.md" --park us-va/douthat
 ```
+
+### Reading park websites
+
+The closure page check and the weekly closure dates check read other people's
+websites through one client, `scripts/parks/lib/page_client.mjs`, and turn a
+page into text with one scanner, `lib/page_text.mjs` (decisions § 3205 and
+§ 3206). A new job that reads a park website uses them too.
+
+- One request at a time, 5 seconds between two to one host, or the host's own
+  `Crawl-delay`. A host that asks for more than 30 seconds is not read.
+- robots.txt is read first. A page it disallows is not requested, and no page
+  is when the file itself answers 429 or 5xx, or is over 500 KB.
+- One 30-second deadline covers the answer and its body, and a body stops at
+  3 MB. Nothing is retried within a run.
+- Only public https hosts are asked, with no port and no login, checked at
+  every hop. A redirect is followed only to the same page (http to https,
+  `www.`, a trailing slash, letter case); any other means the page moved.
+- Each job has its own user agent (`park-closure-page-check`,
+  `park-closure-dates`), which names no project, person or address, so a site
+  can refuse one by name.
+
+The two jobs read the text differently on purpose. The closure page check
+compares a page with itself, so menus, footers and controls are left out. The
+closure dates check looks for one sentence wherever it is, so it takes them
+all, the title included, and ends a line at a line break.
 
 ### Land-manager connectors
 
@@ -3933,8 +3955,11 @@ These gate going live, not the code:
   Portland's closures page): unchanged, a changed alert, a moved date, noise
   only, an alert taken down, a missing alert box, a refused, moved and removed
   page, page text that tries to be markup, the baseline's checked parse, and
-  the pages each live park is read from. `page_client.test.mjs` covers the
-  requests over an injected `fetch`. Nothing in them reaches a network.
+  the pages each live park is read from. Nothing in them reaches a network.
+- Reading park websites, for both closure jobs: `page_client.test.mjs`
+  (robots.txt, spacing, redirects, refused addresses, caps, and the deadline
+  against a loopback server that stalls mid-body) and `page_text.test.mjs`
+  (broken and hostile markup, and what each job's text keeps).
 - The waits record (issue #1648, decisions § 3098): `scripts/parks/lib/course_waits.test.mjs`
   (19 tests): the checked parse of a park's `waits.json` and of
   `unbuilt_parks.json`, the reconcile against a manifest (a held course with
@@ -4316,9 +4341,8 @@ These gate going live, not the code:
   `park_course_reads_test.dart`.
 
 - The weekly closure dates check: `scripts/parks/lib/closure_dates.test.mjs`
-  (priority order, date phrasings, the park's day, the four answers, the edit)
-  and `closure_sources.test.mjs` (robots.txt, redirects, caps), in CI's globbed
-  parks suites.
+  (priority order, date phrasings, the park's day, the four answers, the edit,
+  a source read once a run), in CI's globbed parks suites.
 - NPS closures: Deno `supabase/functions/park-closures-sweep/lib.test.ts`
   (the match against a recorded NPS answer, `fixtures/nps_alerts_2026-11-10.json`,
   and written alerts: named and short names, Information without a closure,

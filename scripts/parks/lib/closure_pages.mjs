@@ -10,14 +10,12 @@
 
 import { createHash } from 'node:crypto';
 
-import { plainLine, textBlocks } from './page_text.mjs';
+import { MIN_PAGE_TEXT, plainLine, textBlocks } from './page_text.mjs';
 
 /** A park's baseline, beside its `park.json`. */
 export const CLOSURE_PAGES_FILE = 'closure_pages.json';
 export const MAX_NOTICES = 400;
 export const QUOTE_LENGTH = 160;
-/** Less text than this on a whole page is a script-drawn page or a block page. */
-const MIN_PAGE_TEXT = 200;
 const REPORT_QUOTES = 3;
 /** Under GitHub's 65,536 characters for a pull request body or a comment. */
 const MAX_REPORT = 60_000;

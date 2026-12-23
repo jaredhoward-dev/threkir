@@ -7,8 +7,8 @@
 // workflow turns the change into a draft pull request. It never opens or
 // closes a course: that takes a merge and a backend release.
 //
-// The rules are in lib/closure_dates.mjs and the fetching in
-// lib/closure_sources.mjs. THIS SCRIPT CALLS THE CITED WEBSITES unless
+// The rules are in lib/closure_dates.mjs, the requests in lib/page_client.mjs
+// and the page's text in lib/page_text.mjs. THIS SCRIPT CALLS THE CITED WEBSITES unless
 // `--list` is given; `--dry-run` reads them and writes nothing.
 //
 // Run: node scripts/parks/closure_dates.mjs --list
@@ -22,9 +22,39 @@ import { fileURLToPath } from 'node:url';
 
 import { buildPark } from './build.mjs';
 import { DEFAULT_MAX_CLOSURES, assertOnlyClosuresChanged, editClosureDates, judgeClosure, listClosures, readStatements, reportMarkdown } from './lib/closure_dates.mjs';
-import { pageReader } from './lib/closure_sources.mjs';
+import { createPageClient } from './lib/page_client.mjs';
+import { MIN_PAGE_TEXT, plainLine, textBlocks } from './lib/page_text.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { CATALOGUE } from './list_waits.mjs';
+
+export const USER_AGENT = 'park-closure-dates/1.0';
+
+/**
+ * Reads a cited source as text, each address once per run. It never throws: a
+ * source it could not read is an `error`.
+ *
+ * @typedef {{ blocks: string[], error: null } | { blocks: null, error: string }} SourceText
+ * @param {Pick<ReturnType<typeof createPageClient>, 'getPage'>} client
+ * @returns {(url: string) => Promise<SourceText>}
+ */
+export function sourceReader(client) {
+	/** @type {Map<string, SourceText>} */
+	const sources = new Map();
+	return async (url) => {
+		const known = sources.get(url);
+		if (known !== undefined) return known;
+		const page = await client.getPage(url);
+		/** @type {SourceText} */
+		let source;
+		if (page.status !== 'ok') source = { blocks: null, error: page.status === 'not_checked' ? page.detail : 'answered "not modified" to a request that did not ask' };
+		else {
+			const blocks = page.type === 'text' ? page.body.split(/\n\s*\n/).map(plainLine) : (textBlocks(page.body, { everything: true }) ?? []);
+			source = blocks.join('').length < MIN_PAGE_TEXT ? { blocks: null, error: 'almost no text on the page' } : { blocks, error: null };
+		}
+		sources.set(url, source);
+		return source;
+	};
+}
 
 /** @param {string} root @param {string | null} only `<region>/<slug>` */
 export function readParks(root, only = null) {
@@ -112,7 +142,7 @@ async function main(argv) {
 		return;
 	}
 
-	const read = pageReader();
+	const read = sourceReader(createPageClient({ userAgent: USER_AGENT, plainText: true }));
 	/** @type {import('./lib/closure_dates.mjs').CheckedClosure[]} */
 	const checked = [];
 	for (const closure of due.slice(0, opts.maxClosures)) {

@@ -4,10 +4,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkParks, readWatchedParks } from '../watch_closure_pages.mjs';
+import { USER_AGENT, checkParks, readWatchedParks } from '../watch_closure_pages.mjs';
 import { closurePagesText, closureReport, comparePage, isWatched, noticeKey, pagesToWatch, parseClosurePages, quoted, readNotices, reviewDigest, toReview } from './closure_pages.mjs';
 import { createPageClient } from './page_client.mjs';
-import { textBlocks } from './page_text.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** Pages fetched 2026-12-23 and trimmed: the parts a reader looks at, a menu, a script and a footer. @param {string} name */
@@ -162,14 +161,6 @@ test('noticeKey drops save dates and opening-hours widgets and keeps a closure d
 	assert.notEqual(noticeKey('Closed until 3/3/2027'), noticeKey('Closed until 4/3/2027'));
 });
 
-test('textBlocks survives broken markup and ends at the element asked for', () => {
-	assert.deepEqual(textBlocks('<div id=alert>Trail <b>closed</b><div>Use 5 < 6</div></div><p>after'), ['Trail closed', 'Use 5 < 6', 'after']);
-	assert.deepEqual(textBlocks('<div id=alert>Trail <b>closed</b><div>inner</div></div><p>after', { id: 'alert' }), ['Trail closed', 'inner']);
-	assert.equal(textBlocks('<p>x</p>', { id: 'alert' }), null);
-	assert.deepEqual(textBlocks('<p title="a > b">one</p><!-- <p>two</p> --><p>three<br>four&#8203;&amp;lt;</p><script>never closed'), ['one', 'three four&lt;']);
-	assert.deepEqual(textBlocks(`<p>x</p>${'<a "'.repeat(50_000)}`), ['x']);
-});
-
 test('pagesToWatch keeps the pages a manager writes, and adds the forest alerts page', () => {
 	const pages = pagesToWatch({
 		park: { website_url: 'https://www.dcr.virginia.gov/state-parks/caledon' },
@@ -268,7 +259,7 @@ test('a run asks for a shared page once, sends back its validators, and writes o
 		/** @param {string} url @param {object} [validators] @returns {Promise<import('./page_client.mjs').Fetched>} */
 		getPage: async (url, validators = {}) => {
 			asked.push([url, validators]);
-			return url === DCR_PAGE.url ? { status: 'ok', html: changedHtml, etag: '"b2"', lastModified: null } : { status: 'not_modified' };
+			return url === DCR_PAGE.url ? { status: 'ok', type: 'html', body: changedHtml, etag: '"b2"', lastModified: null } : { status: 'not_modified' };
 		},
 	};
 	const { findings, writes } = await checkParks(parks, client, '2026-12-23');
@@ -287,7 +278,7 @@ test('a shared page with one park still to read it sends no validators, so "not 
 		/** @param {string} _url @param {object} [validators] @returns {Promise<import('./page_client.mjs').Fetched>} */
 		getPage: async (_url, validators = {}) => {
 			assert.deepEqual(validators, {});
-			return { status: 'ok', html: PORTLAND, etag: null, lastModified: null };
+			return { status: 'ok', type: 'html', body: PORTLAND, etag: null, lastModified: null };
 		},
 	};
 	const { findings } = await checkParks(parks, client, '2026-12-23');
@@ -303,7 +294,7 @@ test('a refusal, a moved page and a removed page reach the report through the re
 	};
 	const fetch = /** @type {typeof globalThis.fetch} */ (async (input) => answers[String(input)]?.() ?? new Response('', { status: 404 }));
 	const parks = Object.keys(answers).map((url, i) => ({ region: 'us-va', park: `p${i}`, file: `${i}.json`, pages: [/** @type {const} */ ({ url, reader: 'closure_lines/1' })], stored: [] }));
-	const { findings, writes } = await checkParks(parks, createPageClient({ fetch, sleep: async () => {} }), '2026-12-23');
+	const { findings, writes } = await checkParks(parks, createPageClient({ userAgent: USER_AGENT, fetch, sleep: async () => {} }), '2026-12-23');
 	assert.deepEqual(findings.map((f) => (f.verdict.kind === 'not_checked' ? f.verdict.reason : f.verdict.kind)), ['refused', 'moved', 'gone']);
 	assert.equal(writes.size, 3);
 	const report = closureReport(findings, []);

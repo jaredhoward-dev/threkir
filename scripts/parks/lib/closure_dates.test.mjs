@@ -11,7 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { buildPark } from '../build.mjs';
-import { parseArgs, proposePark, readParks } from '../closure_dates.mjs';
+import { parseArgs, proposePark, readParks, sourceReader } from '../closure_dates.mjs';
 import { CATALOGUE } from '../list_waits.mjs';
 import {
 	MAX_REPORT_CHARS,
@@ -266,6 +266,40 @@ test('unreadable is not checked, and is named beside any other verdict', () => {
 	const moved = judgeClosure(c, [down, { url: URL_A, error: null, statements: readStatements(['The North Rim Trail will reopen on June 1, 2027.'], c.trails) }]);
 	assert.equal(moved.status, 'moved');
 	assert.deepEqual(moved.unread, [{ url: down.url, error: 'HTTP 503' }]);
+});
+
+/** @param {import('./page_client.mjs').Fetched} answer */
+function readerOver(answer) {
+	/** @type {string[]} */
+	const asked = [];
+	const read = sourceReader({
+		getPage: async (url) => {
+			asked.push(url);
+			return answer;
+		},
+	});
+	return { read, asked };
+}
+
+test('a source is read once a run, title and line breaks included', async () => {
+	const body = `<title>Closures</title><p>${'The trail is closed for repairs. '.repeat(10)}<br>Reopens soon.</p>`;
+	const { read, asked } = readerOver({ status: 'ok', type: 'html', body, etag: null, lastModified: null });
+	const source = await read(URL_A);
+	assert.equal(source.blocks?.[0], 'Closures');
+	assert.equal(source.blocks?.at(-1), 'Reopens soon.');
+	assert.equal(await read(URL_A), source);
+	assert.deepEqual(asked, [URL_A]);
+});
+
+test('a plain text source is read by paragraph', async () => {
+	const { read } = readerOver({ status: 'ok', type: 'text', body: `${'The trail is\nclosed. '.repeat(20)}\n\nReopens May 1, 2027.`, etag: null, lastModified: null });
+	assert.equal((await read(URL_A)).blocks?.[1], 'Reopens May 1, 2027.');
+});
+
+test('a source that was refused, moved or is empty is an error, never text', async () => {
+	assert.deepEqual(await readerOver({ status: 'not_checked', reason: 'failed', detail: 'HTTP 500' }).read(URL_A), { blocks: null, error: 'HTTP 500' });
+	assert.deepEqual(await readerOver({ status: 'not_checked', reason: 'moved', detail: 'redirects to https://b.example/y' }).read(URL_A), { blocks: null, error: 'redirects to https://b.example/y' });
+	assert.deepEqual(await readerOver({ status: 'ok', type: 'html', body: '<p>Loading</p>', etag: null, lastModified: null }).read(URL_A), { blocks: null, error: 'almost no text on the page' });
 });
 
 test('an edit replaces one reopens_on and no other byte', () => {

@@ -42,12 +42,11 @@ scripts/parks/
   lib/course_recheck.mjs         pure: the weekly re-check: which parks a run takes, what a fresh rebuild means for each course, what is written, the report
   recheck.mjs                    scheduled step (calls the map services): re-fetch and rebuild a window of the parks with a held course, then a window of the parks with none, in a temporary copy -> rebuilt parks and cleared waits where a course now passes, live courses that would now fail, and a report
   lib/closure_dates.mjs          pure: which dated closures need a fresh look, what a cited page's sentences state, the verdict, the edit and the report
-  lib/closure_sources.mjs        reads a cited page: robots.txt, one request at a time, a deadline and a size cap, HTML to text
   closure_dates.mjs              scheduled step (calls the cited websites): do the specs' closure dates still match their sources -> a new `reopens_on` where a source clearly states one, and a report
   recheck_live_failures.json     live courses that fail the gate on fresh map data, written by recheck.mjs (only while there is one)
   lib/page_text.mjs              pure: an untrusted web page -> its visible text, block by block
   lib/closure_pages.mjs          pure: which pages a park's closures are read from, the notices on one, the comparison with the baseline, the report
-  lib/page_client.mjs            the closure page check's requests: robots.txt, spacing, limits, redirects
+  lib/page_client.mjs            the requests of the two jobs that read park websites (closure_dates.mjs, watch_closure_pages.mjs): robots.txt, spacing, a deadline, a size cap, redirects
   watch_closure_pages.mjs        scheduled step (reads park websites): each live park with no closure feed -> its closure_pages.json when a notice changed, and a report
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
