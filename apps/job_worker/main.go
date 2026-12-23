@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -45,6 +46,10 @@ func (e *stravaJobEnqueuer) EnqueueStravaEvent(ctx context.Context, p stravahook
 		"event_time":  p.EventTime,
 		"updates":     p.Updates,
 	})
+}
+
+func (e *stravaJobEnqueuer) TakeBackJob(ctx context.Context, jobID int64) error {
+	return e.client.TakeBackJob(ctx, jobID)
 }
 
 // dataexportBackend adapts SupabaseClient to dataexport.Backend.
@@ -362,7 +367,8 @@ func main() {
 	// Strava OAuth client for the token_refresh dispatch path.
 	// Optional — when either env var is missing the worker still
 	// drains map_match jobs, but any token_refresh row fails permanent
-	// with a clear "Strava client not configured" message. The Edge
+	// with a clear "Strava client not configured" message. A strava_event
+	// job waits for the credentials instead. The Edge
 	// Function path remains the fallback during cutover.
 	stravaID := os.Getenv("STRAVA_CLIENT_ID")
 	stravaSecret := os.Getenv("STRAVA_CLIENT_SECRET")
@@ -375,7 +381,7 @@ func main() {
 		}
 		logger.Info("strava: enabled (token_refresh + strava_event dispatch armed)")
 	} else {
-		logger.Warn("strava: DISABLED — STRAVA_CLIENT_ID/SECRET unset; token_refresh + strava_event jobs will fail permanent")
+		logger.Warn("strava: DISABLED — STRAVA_CLIENT_ID/SECRET unset; token_refresh jobs fail and strava_event jobs wait, then fail")
 	}
 
 	// Email sender for kind='notification_email' jobs. Optional — when
@@ -545,6 +551,8 @@ func main() {
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
+	// Once stopping, a second Ctrl-C ends the process at once.
+	context.AfterFunc(ctx, cancel)
 
 	// Start a tiny health server on :8080. Fly.io's tcp_check probes
 	// the port; the /health endpoint surfaces a JSON body with the
@@ -826,14 +834,21 @@ func main() {
 		_ = healthSrv.Shutdown(shutdownCtx)
 	}()
 
+	var exports sync.WaitGroup
 	if worker.DataExport != nil {
-		go worker.RunExports(ctx)
+		exports.Add(1)
+		go func() {
+			defer exports.Done()
+			worker.RunExports(ctx)
+		}()
 	}
 
 	if err := worker.Run(ctx); err != nil {
 		logger.Error("worker exited", "err", err)
 		os.Exit(1)
 	}
+	// An export cut off by the shutdown is handed back before the process ends.
+	exports.Wait()
 }
 
 // startHealthServer mounts a /health endpoint on the configured port

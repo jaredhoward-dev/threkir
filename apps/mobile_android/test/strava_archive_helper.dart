@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:core_models/core_models.dart';
 
@@ -9,6 +10,7 @@ import '../lib/strava_importer.dart';
 /// all; a test that looks at one small archive can.
 class WholeArchive {
   final List<Run> runs = [];
+  final Map<String, Uint8List> heartRate = {};
   final Map<StravaLeftOutKind, int> leftOut = {};
   final ImportFailureLog failures = newImportFailureLog();
   int alreadyHere = 0;
@@ -31,6 +33,7 @@ Future<WholeArchive> readWholeArchive(
       if (batch == null) return out;
       out.batches++;
       out.runs.addAll(batch.runs);
+      out.heartRate.addAll(batch.heartRate);
       batch.leftOut
           .forEach((k, n) => out.leftOut[k] = (out.leftOut[k] ?? 0) + n);
       out.failures.items.addAll(batch.failures);

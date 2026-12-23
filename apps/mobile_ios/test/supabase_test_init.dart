@@ -18,8 +18,11 @@ const appLinksChannels = [
 /// Every suite boots the client through here so the stub cannot be skipped;
 /// `supabase_test_init_guard_test.dart` fails a direct `Supabase.initialize`.
 ///
-/// Points at the local stack's port with a dummy key; nothing is reached.
-Future<void> initializeTestSupabase() async {
+/// Points at the local stack's port with a dummy key; nothing is reached. A
+/// suite that serves its own answers passes that server's [url].
+Future<void> initializeTestSupabase({
+  String url = 'http://127.0.0.1:24321',
+}) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final name in appLinksChannels) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -28,7 +31,7 @@ Future<void> initializeTestSupabase() async {
             (call) async => null);
   }
   await Supabase.initialize(
-    url: 'http://127.0.0.1:24321',
+    url: url,
     anonKey: 'eyJ.local.test',
   );
 }

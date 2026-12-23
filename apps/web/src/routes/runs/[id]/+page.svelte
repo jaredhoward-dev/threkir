@@ -1104,7 +1104,7 @@
 			: [],
 	);
 	/// "Show this run on the board?" (issue #1588, decisions § 2973): asked of
-	/// the owner of an Only me run whose course times all count, until they
+	/// the owner of an Only me run whose claimed course times all count, until they
 	/// answer Not now for it. Make public goes through `requestMakePublic`, so
 	/// the privacy-zone confirm is the only way the run becomes public.
 	let boardPromptDismissed = $state<string[]>([]);
@@ -1146,7 +1146,7 @@
 						courseRunEndedAtMs(run.started_at, run.duration_s, run.track?.at(-1)?.ts),
 						Date.now(),
 					),
-					times: parkCourseTimes.length,
+					times: parkCourseTimes,
 					attempts: parkCourseAttempts.length,
 				})
 			: 'none',

@@ -524,7 +524,8 @@ unchanged, and `dijkstra` is untouched.
   `distanceBand` (±15%) of the length asked for, with `preferenceShare` 1.
 - **An off-length strict loop is not served.** Barring the busy roads leaves far
   fewer loops, so the nearest one to a 4 km ask may be 800 m. When the best
-  strict loop is outside the band, the search repeats with no preference, as it
+  strict loop is outside the band and dead-end spurs cannot bring one into it
+  (§ spur padding below), the search repeats with no preference, as it
   does when there is no strict loop at all; `preferenceApplied` is omitted and
   `strictFallbackReason` says why (next section).
   That holds even where the plain search is off length too. The soft modes
@@ -533,8 +534,8 @@ unchanged, and `dijkstra` is untouched.
   a street over it passes two busy nodes. Over and back is four, so with a cap
   of 2 a loop never spans one. The map does not say the two are one road;
   merging them is not built.
-- **Still open on the issue**: the via-point search, spur padding, the
-  reachable quiet-network length, a caller-set cap, an allow-this-street
+- **Still open on the issue**: the via-point search, a
+  caller-set cap, an allow-this-street
   exception, the web page's control and wording, and the phone. The far-point generator picks one
   outbound label per far point (the cheapest), so from that far point it can
   miss a strict loop a different split of the budget would allow. Another far
@@ -618,12 +619,11 @@ tell those two apart. The second search runs only when the cap turned the first
 one back, after the plain loop is in hand, and stops 5 s into the request: the
 server route gives up at 8 s, and a reason must not cost the runner the loop. On a synthetic 400 x 400 lattice it took about
 0.8 times as long as the plain search before it (0.4 s against 0.5 s at
-21 km), so a fallback costs a little under two plain searches.
+21 km). A fallback also runs the searches for a shorter loop, described in the
+next section, so what bounds it is the 5 s and not a multiple of the plain
+search.
 
-**Left out.** `quietNetworkM`: the search's tree stops at a radius set by the
-target and at the crossing cap, so summing it would report how far this search
-looked, not how much quiet street there is. It needs its own flood fill, which
-belongs to the "reachable quiet-network length" line. `runOnceShare` works on
+**Left out.** `runOnceShare` works on
 map segments, so a street and its separately mapped sidewalk count as two.
 
 **Server route.** `POST /api/routes/generate` accepts `quiet_strict`
@@ -636,6 +636,120 @@ plain and is never called strict. Every 200 to an unserved strict ask carries
 `strictFallbackReason`: the sidecar's, or `unavailable` when the sidecar was not
 configured, not reachable, did not answer within 8 s, or was too old to give
 one.
+
+### Strict quiet mode, the quiet network and the shorter loop — BUILT (2026-12-22, sidecar + server route)
+
+The "Reachable quiet-network length" line of issue #1646,
+[decisions § 3175](../architecture/decisions.md). Synthetic graphs only, not yet
+a real extract. No page or phone shows any of it yet.
+
+| Field | When | Meaning |
+|---|---|---|
+| `quietNetworkM` | strict asked for, served or not | metres of quiet street and path a strict run from the start can use and come home from, each map segment once. Includes dead ends. **Not a possible loop length.** `0` when no quiet street touches the start. Absent when there was no time to measure it. |
+| `quietNetworkCapped` | with it, when true | the measurement stopped at 200 km: the network is **at least** that long |
+| `largestQuietLoop` | strict not served, and a shorter strict loop was found | its own `coordinates`, `distanceM`, `areaEfficiency`, `crossings[]`, `runOnceShare`, `turnArounds`, `padding` when it has any, and `shortfallM`, how far it falls short of the ask |
+
+- **What "reachable" means under the cap.** A street counts when some run from
+  the start can use it and come home inside the cap of 2, so it is at most one
+  crossing from the start: over and back is two. A street two crossings out can
+  be reached, but not returned from, unless another way round makes it one
+  crossing from the other side, in which case it counts. While the
+  200 km cap is not hit, every street a strict loop runs is in the measured set;
+  past it the set is only the nearest 200 km.
+- **It is not a possible loop length, and a page must not present it as one.** A
+  dead end counts, though only an out-and-back can use it, so a neighbourhood of
+  cul-de-sacs measures long and loops short. A sidewalk mapped separately from
+  its street counts as well as the street. `largestQuietLoop.distanceM` is the
+  length to show as a loop.
+- **It does not depend on the distance asked for.** It is a flood outward from
+  the start, nearest streets first, that stops at 200 km of street, twice the
+  longest loop the sidecar accepts. Memory follows the length measured, not the
+  size of the map. On a synthetic 1.4 M node lattice with 25 m blocks, reaching
+  the cap took 3 ms and 1.5 MB.
+- **An out-of-time measurement is left out**, not sent part-done, because it
+  would read as a small network.
+- **The shorter loop is an offer, not the answer.** The top-level loop is still
+  the unpreferenced one, and `strictFallbackReason` still says which rule it
+  relaxes. `largestQuietLoop` keeps every strict rule and sits in its own object
+  so that nothing can take it for the distance asked for.
+- **"Largest" means the longest found.** The search that missed samples only the
+  far edge of a small neighbourhood, mostly dead ends, so up to eight more
+  strict searches aim at 0.7 of the length before, starting from the smaller of
+  the ask and the network, and stop once a loop as long as the next aim is in
+  hand. A finer pass then starts again from the top at 0.9 of the length before,
+  down to the best loop in hand, inside half of the time left. Measured on 500
+  random synthetic towns (464 asks), against what the same mode serves when asked
+  for less in steps of 3%, mid-street turn-arounds cut from both: offers more
+  than 5% short went from 38 of 261 to 12 of 199 with the finer pass and padding.
+  Against the served length as reported, turn-arounds left in, it is 65 of 199.
+  The far-point search can still miss longer loops, and the via-point search on
+  the issue is what would improve that.
+- **A quiet loop longer than the ask is not offered.** When the only one is
+  longer, the field is absent.
+- **Budget.** The measurement, the shorter searches, the padding and the search
+  for the reason share the 5 s limit above, in that order, so `undetermined` can be
+  a little more common than it was. If a shorter search turns up a loop within
+  15% of the ask, that loop is served as strict.
+
+**Server route.** The fields pass through for a `quiet_strict` ask only.
+`largestQuietLoop` is dropped unless every coordinate is readable, the line ends
+within 5 m of where it starts, and `distanceM + shortfallM` is the distance asked
+for, to a metre; its crossing list follows the same rule as a served loop's. A
+`quietNetworkM` above 200 km is dropped, and a cap flag that cannot be read counts
+as set. The fields come through beside a `round_trip` loop too, and on a 422,
+where there is no loop of the asked length to serve: its `error` and status are
+unchanged, and `strictFallbackReason`, the network fields and `largestQuietLoop`
+sit beside them. A 422 to any other ask is as it was.
+
+### Strict quiet mode, spur padding — BUILT (2026-12-22, sidecar + server route)
+
+The "Strict padding" line of issue #1646,
+[decisions § 3180](../architecture/decisions.md), `internal/graph/padding.go`.
+Synthetic graphs only.
+
+When no strict loop is within 15% of the ask, the shorter ones are lengthened with
+dead-end spurs: out to the end of a street and back. One that lands in the band is
+served as strict. A loop the search finds in the band is never padded.
+
+- **A turn-around is only ever at a street's end**: a node with one public way in
+  or out. A private or service road carrying on from it does not make it a
+  through street. A busy road does: the runner would be turning at its kerb. An
+  out-and-back that the search itself left turning mid-street is cut off before
+  padding, and from every loop offered in `largestQuietLoop`. **A loop the search
+  finds in the band is served as found and can still have one**: 31 of 123 did on
+  the same random towns. `turnArounds` counts it.
+- **Every strict rule holds.** Spurs use quiet streets the loop does not touch,
+  one per branch off it, so no street is run more than out and back. A busy road
+  on the way to the end is crossed twice, and leaving the loop at a junction on a
+  busy road costs one crossing more. The padded loop is recounted from its path.
+- **Which spurs**: a bounded subset sum. Nearest the target in steps of 50 m
+  (the closeness the hand-built routes were padded to), then fewest spurs, so
+  longest, then nearest outright. At most 12, what the longest hand-built route
+  took. Any length of spur is allowed.
+- **At least half the distance is run once.** The issue sets no limit; its
+  hand-built half marathon kept 58%, and under half it is more out-and-back than
+  loop. Up to eight shorter loops are padded, and the one served has the highest
+  run-once share less 0.01 a turn-around.
+- **When padding cannot reach the band**, the offer in `largestQuietLoop` is
+  padded instead, if that makes it more than 5% longer.
+- **`areaEfficiency` is of the loop as run**, so padding lowers it. The 0.12 floor
+  is applied to the loop before padding.
+
+| Field | When | Meaning |
+|---|---|---|
+| `padding` | on a padded loop, beside `turnArounds`: at the top level when it is served, inside `largestQuietLoop` when it is offered | `{ "spurs", "runTwiceM" }` for the whole loop: dead ends run to and back (equal to `turnArounds`), and metres of street run twice, a shared way out and home included |
+
+The server route passes `padding` on when it agrees with `turnArounds` and, to a
+metre, with `runOnceShare`. Otherwise it is `null`: padded, by an unknown amount.
+A page must say a loop is padded in either case.
+
+A street that ends in a loop (a mapped turning circle) is not a dead end here, as
+nobody turns round on it, so padding does not use it.
+
+**For the page.** The three-way choice for a loop-poor start is the intended UI:
+"the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
+from its own `coordinates`, with no second request. `largestLoopM` is not a
+substitute: it comes from the unpreferenced search and may run along busy roads.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
 engine has terrain: GraphHopper is booted with no `graph.elevation.provider`

@@ -8965,6 +8965,20 @@ export type Database = {
         Args: { p_draft_id: string }
         Returns: undefined
       }
+      disconnect_deauthorized_athlete: {
+        Args: {
+          p_event_time: number
+          p_external_id: string
+          p_provider: string
+          p_refused_updated_at?: string
+          p_refused_user_id?: string
+        }
+        Returns: {
+          outcome: string
+          updated_at: string
+          user_id: string
+        }[]
+      }
       discoverable_routes_in_bbox: {
         Args: {
           p_dist_max?: number[]

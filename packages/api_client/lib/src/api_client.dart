@@ -120,6 +120,10 @@ class TrackTooLargeException implements Exception {
 /// [notAuthorized] never says which.
 enum DistanceRecomputeRefusal { notAuthorized, noTrack }
 
+/// What [ApiClient.attachImportedHrSeries] found. [noRun] is not final: the
+/// row may belong to an account that is no longer signed in.
+enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
+
 /// A typed refusal from [ApiClient.requestDistanceRecompute], so a caller can
 /// tell "not yours" and "no track" apart from a transport failure.
 class DistanceRecomputeRefused implements Exception {
@@ -1000,13 +1004,31 @@ class ApiClient {
   /// keeps every auth / account flow on the same surface.
   Future<void> deleteAccount() async {
     final res = await _client.functions.invoke('delete-account');
-    // The EF returns 2xx on success and embeds an `error` field on
-    // failure paths. Surface that as a typed exception so the
-    // caller can show a friendly message — matches how web reads
-    // `body.error` off a non-2xx response.
     final body = res.data;
     if (body is Map && body['error'] is String) {
       throw Exception(body['error'] as String);
+    }
+    // `{ok: true}` is sent last, once the auth user is gone. The caller erases
+    // the phone's copy on a normal return, so any other 2xx is not a yes.
+    if (body is! Map || body['ok'] != true) {
+      throw Exception('delete-account did not confirm the deletion');
+    }
+  }
+
+  /// Whether [userId], signed in here, no longer exists on the server. Deletes
+  /// nothing, so it can be asked without the runner (decisions § 3186).
+  ///
+  /// Auth checks the token's signature and expiry before it looks the user up,
+  /// so its `user_not_found` is proof; any other refusal is false. Throws when
+  /// Auth gave no answer.
+  Future<bool> accountIsGone(String userId) async {
+    final session = _client.auth.currentSession;
+    if (session == null || session.user.id != userId) return false;
+    try {
+      await _client.auth.getUser(session.accessToken);
+      return false;
+    } on AuthApiException catch (e) {
+      return e.statusCode == '403' && e.code == 'user_not_found';
     }
   }
 
@@ -2562,6 +2584,69 @@ class ApiClient {
           ),
         );
   }
+
+  /// Give an imported run already on the server the heart-rate series of its
+  /// file, gzipped as [fetchHrSeries] reads it. A run that has a series, or
+  /// that is not the caller's, is left alone, so a repeat writes nothing.
+  /// Nothing is sent without health-data consent, and an answer that cannot
+  /// be read throws, as a change of account part-way does (decisions § 2514,
+  /// § 3174).
+  Future<HrSeriesAttach> attachImportedHrSeries({
+    required String runId,
+    required Uint8List gzippedBytes,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    void sameUser() {
+      if (_client.auth.currentUser?.id != userId) {
+        throw StateError('the account changed');
+      }
+    }
+
+    if (!await fetchHealthDataConsented()) return HrSeriesAttach.noConsent;
+    sameUser();
+    final row = await _client
+        .from(RunRow.table)
+        .select(RunRow.colHrSeriesUrl)
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .maybeSingle();
+    sameUser();
+    if (row == null) return HrSeriesAttach.noRun;
+    if (row[RunRow.colHrSeriesUrl] != null) return HrSeriesAttach.alreadyThere;
+    await uploadHrSeriesBytes(
+        userId: userId, runId: runId, gzippedBytes: gzippedBytes);
+    sameUser();
+    final path = '$userId/$runId.hr.json.gz';
+    final linked = await _client
+        .from(RunRow.table)
+        .update({RunRow.colHrSeriesUrl: path})
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .select(RunRow.colHrSeriesUrl);
+    sameUser();
+    if (linked.isNotEmpty && linked.first[RunRow.colHrSeriesUrl] == path) {
+      return HrSeriesAttach.stored;
+    }
+    // The run was deleted, or consent withdrawn (`runs_health_hr_gate` clears
+    // the column), while the object went up: nothing names it now.
+    await _client.storage.from(StorageBuckets.runs).remove([path]);
+    return linked.isEmpty ? HrSeriesAttach.noRun : HrSeriesAttach.noConsent;
+  }
+
+  /// What refused a series in [attachImportedHrSeries], when [e] is the
+  /// server's answer about that series: its size, its type, its path or its
+  /// row. Null for anything a later try may pass: a lost connection, a
+  /// timeout, a rate limit, a server fault. A 400 or 403 from Storage can also
+  /// be the session or consent, so the caller checks those before counting it.
+  static String? hrSeriesRefusal(Object e) => switch (e) {
+        StorageException(:final statusCode?)
+            when const {'400', '403', '413', '415', '422'}
+                .contains(statusCode) =>
+          'storage $statusCode',
+        PostgrestException() when _isRunRowRefusal(e) => _refusalReason(e),
+        _ => null,
+      };
 
   /// Raw-row read of the `runs` table. Returns the underlying row
   /// `Map<String, dynamic>` rather than a `Run` domain object — the
@@ -8793,6 +8878,7 @@ class ApiClient {
         .from(IntegrationRow.table)
         .select()
         .eq(IntegrationRow.colUserId, viewerId)
+        .isFilter(IntegrationRow.colDisconnectedAt, null)
         .order(IntegrationRow.colCreatedAt, ascending: true);
     return data.map<IntegrationRow>((r) => IntegrationRow.fromJson(r)).toList();
   }
@@ -10683,12 +10769,47 @@ class ApiClient {
       if (memo != null && memo.userId == uid) return memo.consented;
       rethrow;
     }
+    // A sign-out or a switch during the read makes this nobody's answer, or
+    // the next account's.
+    if (_client.auth.currentUser?.id != uid) {
+      throw StateError('the account changed');
+    }
     if (epoch == _healthConsentEpoch) {
       _healthConsentMemo =
           (userId: uid, consented: consented, at: DateTime.now());
     }
     return consented;
   }
+
+  /// What the server says, now, about the signed-in runner's health-data
+  /// consent, past anything [fetchHealthDataConsented] remembers. Null for
+  /// anything but a profile read for this account that no grant, withdrawal
+  /// or account switch overtook (decisions § 3174).
+  Future<bool?> healthDataConsentNow() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return null;
+    final epoch = _healthConsentEpoch;
+    try {
+      final profile = await fetchMyProfile();
+      if (profile == null ||
+          _client.auth.currentUser?.id != uid ||
+          epoch != _healthConsentEpoch) {
+        return null;
+      }
+      final consented = profile.healthDataConsentAt != null;
+      _healthConsentMemo =
+          (userId: uid, consented: consented, at: DateTime.now());
+      return consented;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether the server says, now, that there is no consent. For deleting
+  /// heart rate held on this device only: a remembered no would come too late
+  /// for a grant made elsewhere since.
+  Future<bool> confirmNoHealthDataConsent() async =>
+      await healthDataConsentNow() == false;
 
   /// Drop the remembered answer of [fetchHealthDataConsented], here and in
   /// [onHealthDataConsentAnswer]'s listener.

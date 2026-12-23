@@ -312,7 +312,7 @@ class SyncService with WidgetsBindingObserver {
     }
     // The same for a bulk import's runs: thousands of them can take an hour,
     // and a run just finished must not wait behind them.
-    if (runStore.queuedImportCount > 0) {
+    if (runStore.queuedImportCount > 0 || runStore.hasImportedHeartRate) {
       unawaited(drainImportQueue(api, runStore).then<void>((_) {},
           onError: (Object e) =>
               debugPrint('SyncService: import queue drain failed: $e')));

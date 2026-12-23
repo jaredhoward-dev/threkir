@@ -107,7 +107,7 @@ func (c *SupabaseClient) doWithHeaders(ctx context.Context, req *http.Request) (
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, &cutAnswerError{err}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, resp.Header, &HTTPError{
@@ -337,7 +337,7 @@ func (c *SupabaseClient) downloadFromBucket(ctx context.Context, bucket, path st
 	defer resp.Body.Close()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, "", err
+		return nil, "", &cutAnswerError{err}
 	}
 	if resp.StatusCode >= 400 {
 		return nil, "", &HTTPError{
@@ -949,12 +949,29 @@ func (c *SupabaseClient) SetIntegrationTokens(ctx context.Context, userID, provi
 	return c.rpc(ctx, "set_integration_tokens", params, nil)
 }
 
-// DeleteUserProviderSecrets calls the `delete_user_provider_secrets` RPC
-// (migration 20261005_001): drops the Vault token rows for the user +
-// provider and clears the integration's token references. Idempotent.
-func (c *SupabaseClient) DeleteUserProviderSecrets(ctx context.Context, userID, provider string) error {
-	return c.rpc(ctx, "delete_user_provider_secrets",
-		map[string]string{"p_user_id": userID, "p_provider": provider}, nil)
+// DisconnectDeauthorizedAthlete calls the `disconnect_deauthorized_athlete`
+// RPC (migration 20280401100000, decisions § 3183). A worker released before
+// that migration is applied gets a 404, which is made retryable: the job
+// outlasts the gap between two releases.
+func (c *SupabaseClient) DisconnectDeauthorizedAthlete(ctx context.Context, provider string, athleteID, eventTime int64, refused *DeauthorizedLink) ([]DeauthorizedLink, error) {
+	params := map[string]any{
+		"p_provider":    provider,
+		"p_external_id": strconv.FormatInt(athleteID, 10),
+		"p_event_time":  eventTime,
+	}
+	if refused != nil {
+		params["p_refused_user_id"] = refused.UserID
+		params["p_refused_updated_at"] = refused.UpdatedAt
+	}
+	var links []DeauthorizedLink
+	err := c.rpc(ctx, "disconnect_deauthorized_athlete", params, &links)
+	var hErr *HTTPError
+	if errors.As(err, &hErr) && hErr.StatusCode == http.StatusNotFound {
+		return nil, &HTTPError{
+			StatusCode: http.StatusServiceUnavailable, Method: hErr.Method, Endpoint: hErr.Endpoint, Body: hErr.Body,
+		}
+	}
+	return links, err
 }
 
 // FindIntegrationUserByAthlete maps a Strava athlete id (the external
@@ -1441,7 +1458,7 @@ func (c *SupabaseClient) DeleteWebhookEvent(ctx context.Context, provider, event
 
 // EnqueueStravaEvent inserts a `kind='strava_event'` job row with
 // the webhook payload. Called by the stravahook HTTP endpoint after
-// validation + dedupe. The CHECK constraint on `jobs.kind`
+// validation and before the dedupe row (decisions § 3171). The CHECK constraint on `jobs.kind`
 // (`20260823_001_jobs_kind_allowlist_strava_event.sql`) gates the
 // insert; an out-of-allowlist kind would 23514 here.
 //
@@ -1452,8 +1469,9 @@ func (c *SupabaseClient) DeleteWebhookEvent(ctx context.Context, provider, event
 // across them.
 func (c *SupabaseClient) EnqueueStravaEvent(ctx context.Context, payload map[string]any) (int64, error) {
 	body, err := json.Marshal(map[string]any{
-		"kind":    "strava_event",
-		"payload": payload,
+		"kind":         "strava_event",
+		"payload":      payload,
+		"max_attempts": StravaEventMaxAttempts,
 	})
 	if err != nil {
 		return 0, err
@@ -1479,6 +1497,42 @@ func (c *SupabaseClient) EnqueueStravaEvent(ctx context.Context, payload map[str
 		return 0, errors.New("enqueue strava_event: no row returned")
 	}
 	return rows[0].ID, nil
+}
+
+// TakeBackJob deletes a job no worker has claimed yet. One already claimed is
+// left to run.
+func (c *SupabaseClient) TakeBackJob(ctx context.Context, jobID int64) error {
+	q := url.Values{}
+	q.Set("id", "eq."+strconv.FormatInt(jobID, 10))
+	q.Set("status", "eq.queued")
+	u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Prefer", "return=minimal")
+	_, err = c.do(ctx, req)
+	return err
+}
+
+// SetJobPayload replaces the payload of a job this worker is running.
+func (c *SupabaseClient) SetJobPayload(ctx context.Context, jobID int64, payload json.RawMessage) error {
+	q := url.Values{}
+	q.Set("id", "eq."+strconv.FormatInt(jobID, 10))
+	q.Set("status", "eq.running")
+	body, err := json.Marshal(map[string]json.RawMessage{"payload": payload})
+	if err != nil {
+		return err
+	}
+	u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Prefer", "return=minimal")
+	_, err = c.do(ctx, req)
+	return err
 }
 
 // CheckRateLimitTiered consults the `check_rate_limit_tiered`

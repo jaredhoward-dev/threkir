@@ -713,6 +713,14 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'Os dados de saúde da cópia de segurança, como a frequência cardíaca, não foram restaurados: a Threkir só os guarda com o seu consentimento. Dê-o e restaure novamente o mesmo ficheiro.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'Os dados de saúde da cópia de segurança, como a frequência cardíaca, não foram restaurados: não foi possível verificar o seu consentimento para os guardar. Restaure novamente o mesmo ficheiro para os recuperar.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'A corrida $id não foi restaurada: $error';
   }
@@ -9234,7 +9242,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Isto remove permanentemente as suas corridas, rotas e perfil do servidor. Os dados locais do dispositivo são mantidos, a menos que entre como um novo utilizador. Isto não pode ser desfeito.';
+      'Isto remove permanentemente as suas corridas, rotas e perfil do servidor, e também as suas corridas e rotas deste dispositivo, incluindo as que ainda não foram carregadas. As corridas que nunca fizeram parte desta conta permanecem neste dispositivo. Isto não pode ser desfeito.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'ELIMINAR';
@@ -28505,6 +28513,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'Os dados de saúde deste backup, como a frequência cardíaca, não foram restaurados: a Threkir só os salva com seu consentimento. Dê o consentimento e restaure o mesmo arquivo novamente.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'Os dados de saúde deste backup, como a frequência cardíaca, não foram restaurados: não foi possível verificar seu consentimento para salvá-los. Restaure o mesmo arquivo novamente para recuperá-los.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'A corrida $id não foi restaurada: $error';
   }
@@ -37020,7 +37036,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Isso remove permanentemente suas corridas, rotas e perfil do servidor. Os dados locais do dispositivo são mantidos, a menos que você entre como um novo usuário. Isso não pode ser desfeito.';
+      'Isso remove permanentemente suas corridas, rotas e perfil do servidor, e também suas corridas e rotas deste dispositivo, incluindo as que ainda não foram enviadas. As corridas que nunca fizeram parte desta conta permanecem neste dispositivo. Isso não pode ser desfeito.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'EXCLUIR';

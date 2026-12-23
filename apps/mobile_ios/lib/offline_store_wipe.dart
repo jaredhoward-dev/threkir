@@ -1,12 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'gym_compose_draft.dart';
+import 'last_browse_fix.dart';
 import 'local_crossings_store.dart';
 import 'local_run_store.dart';
 import 'local_meal_template_store.dart';
 import 'local_recipe_store.dart';
 import 'local_routine_store.dart';
+import 'map_view_memory.dart';
 import 'offline_sync_store.dart';
 import 'orphaned_recording.dart';
 
@@ -30,9 +34,21 @@ List<OfflineSyncStore> buildScreenOwnedOfflineStores() => [
 /// carry bibs + WEIGH_IN_GATE medical fields — it must not survive a
 /// failure in an unrelated store's wipe). [dirFor] is a test seam
 /// standing in for the app documents directory.
+///
+/// The unfinished gym form goes with them, through the instance the composer
+/// writes with, so the wipe lands after a write already in flight.
 Future<void> wipeScreenOwnedOfflineStores({
   Directory Function(String storeSubdir)? dirFor,
+  GymComposeDraftStore? gymDrafts,
 }) async {
+  try {
+    final drafts = gymDrafts ?? GymComposeDraftStore.shared;
+    await drafts.init(
+        overrideDirectory: dirFor?.call(GymComposeDraftStore.subdir));
+    await drafts.clear();
+  } catch (e) {
+    debugPrint('Gym form wipe on signedOut failed: $e');
+  }
   for (final store in buildScreenOwnedOfflineStores()) {
     try {
       await store.init(overrideDirectory: dirFor?.call(store.storeSubdir));
@@ -68,5 +84,17 @@ Future<void> wipeInProgressRecording(LocalRunStore store) async {
     await store.clearInProgress();
   } catch (e) {
     debugPrint('In-progress recording wipe on signedOut failed: $e');
+  }
+}
+
+/// Forget where the maps last stood: on a shared phone that is usually the
+/// departing runner's home, and the next account's Explore would open on it.
+Future<void> wipeMapPositions() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(kLastBrowseFixKey);
+    await prefs.remove(kExploreViewKey);
+  } catch (e) {
+    debugPrint('Map position wipe on signedOut failed: $e');
   }
 }

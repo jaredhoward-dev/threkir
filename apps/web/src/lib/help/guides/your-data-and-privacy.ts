@@ -84,7 +84,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'This permanently removes your account, runs, routes, tracks, club memberships and preferences from our servers. On a phone, runs stored on the device itself stay there until you sign in as someone else or remove the app.',
+					text: 'This permanently removes your account, runs, routes, tracks, club memberships and preferences from our servers. If you delete it in the phone app, your runs and routes are also removed from that phone, including any not uploaded yet. Runs that were never part of this account stay there.',
 				},
 				{
 					type: 'note',

@@ -19,13 +19,27 @@ import 'imported_run_id.dart';
 /// and the total the file itself states (a FIT session's, a trackless TCX's
 /// laps), which is the run's distance only when there is no track, and
 /// whether the file itself says the session was indoors (a FIT session's
-/// `sub_sport`; a file that merely has no positions does not).
+/// `sub_sport`; a file that merely has no positions does not), and the heart
+/// rate of a file that has no positions to carry it.
 typedef _ActivityFile = ({
   Route route,
   List<double?>? distancesMetres,
   double? totalMetres,
   bool indoor,
+  List<HeartRateSample> heartRate,
 });
+
+/// The heart-rate series as the server holds it: gzipped JSON, one
+/// `{bpm, ts?}` per reading, the shape web's `saveRun` writes and
+/// `ApiClient.fetchHrSeries` reads (decisions § 116).
+Uint8List _encodeHeartRate(List<HeartRateSample> samples) =>
+    Uint8List.fromList(gzip.encode(utf8.encode(jsonEncode([
+      for (final s in samples)
+        {
+          'bpm': s.bpm,
+          if (s.timestamp case final at?) 'ts': at.toUtc().toIso8601String(),
+        },
+    ]))));
 
 /// Start and distance of a run already here, for the duplicate check.
 typedef RunEffort = ({DateTime startedAt, double distanceMetres});
@@ -105,6 +119,11 @@ class StravaArchiveBatch {
   /// Gear and photos of [runs], for the ones that have any.
   final List<StravaRunExtras> extras;
 
+  /// The heart-rate series of the [runs] whose file has no positions, by run
+  /// id, gzipped as the server keeps it. Health data: the caller stores it
+  /// only as it may store the runs' own heart rate (decisions § 2514).
+  final Map<String, Uint8List> heartRate;
+
   /// Rows that are not a run, walk or hike, by kind.
   final Map<StravaLeftOutKind, int> leftOut;
 
@@ -123,6 +142,7 @@ class StravaArchiveBatch {
   const StravaArchiveBatch({
     required this.runs,
     this.extras = const [],
+    this.heartRate = const {},
     required this.leftOut,
     required this.alreadyHere,
     required this.photos,
@@ -334,6 +354,7 @@ class StravaArchiveReader {
     if (_nextRow >= _rows.length) return null;
     final runs = <Run>[];
     final extras = <StravaRunExtras>[];
+    final heartRate = <String, Uint8List>{};
     final leftOut = <StravaLeftOutKind, int>{};
     final failures = newImportFailureLog();
     var alreadyHere = 0;
@@ -368,9 +389,16 @@ class StravaArchiveReader {
           alreadyHere++;
           continue;
         }
-        final run = _runFrom(row, startedAt, externalId, kind.activityType!);
+        final file = _parseTrack(row.filename);
+        final run =
+            _runFrom(row, file, startedAt, externalId, kind.activityType!);
         runs.add(run);
         points += run.track.length;
+        final series = file?.heartRate ?? const <HeartRateSample>[];
+        if (run.track.length < 2 && series.isNotEmpty) {
+          heartRate[run.id] = _encodeHeartRate(series);
+          points += series.length;
+        }
         final present = [
           for (final p in stravaMediaPaths(row.media))
             if (_members.containsKey('$_prefix$p')) p,
@@ -396,6 +424,7 @@ class StravaArchiveReader {
     return StravaArchiveBatch(
       runs: runs,
       extras: extras,
+      heartRate: heartRate,
       leftOut: leftOut,
       alreadyHere: alreadyHere,
       photos: photos,
@@ -411,9 +440,8 @@ class StravaArchiveReader {
       .where((p) => _photo.hasMatch(p.trim()))
       .length;
 
-  Run _runFrom(StravaExportRow row, DateTime startedAt, String externalId,
-      String activityType) {
-    final file = _parseTrack(row.filename);
+  Run _runFrom(StravaExportRow row, _ActivityFile? file, DateTime startedAt,
+      String externalId, String activityType) {
     final points = file?.route.waypoints ?? const <Waypoint>[];
     final stream = file?.distancesMetres;
     // The file's own distance stream, when clean, is what the watch measured
@@ -513,6 +541,7 @@ class StravaArchiveReader {
             distancesMetres: null,
             totalMetres: null,
             indoor: false,
+            heartRate: const [],
           );
         case 'tcx':
           final xml = utf8.decode(bytes);
@@ -524,6 +553,9 @@ class StravaArchiveReader {
                 ? RouteParser.tcxLapDistanceMetres(xml)
                 : null,
             indoor: false,
+            heartRate: tcx.route.waypoints.isEmpty
+                ? RouteParser.tcxHeartRateSeries(xml)
+                : const [],
           );
         default:
           final fit = FitParser.parseActivity(bytes);
@@ -532,6 +564,7 @@ class StravaArchiveReader {
             distancesMetres: fit.distancesMetres,
             totalMetres: fit.sessionDistanceMetres,
             indoor: fit.indoor,
+            heartRate: fit.heartRateSeries,
           );
       }
     } catch (e) {

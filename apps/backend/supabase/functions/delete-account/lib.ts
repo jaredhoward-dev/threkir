@@ -287,3 +287,19 @@ export function accountDeletionReceiptJobPayload(
 export function refundsDeleteAttempt(status: number): boolean {
   return status >= 500 && status <= 599;
 }
+
+// ─── a repeated request, after the account is gone ───
+
+/// Whether `auth.getUser()` failed because the token is good and its user no
+/// longer exists. Auth's `/user` checks the signature (whichever key signed
+/// it) and the expiry first and answers `bad_jwt` to a forged or expired
+/// token, so `user_not_found` proves both halves. A live account whose session
+/// was revoked is `session_not_found` and a banned one `user_banned`.
+///
+/// The phone erases its only copy on a yes, so this names the one answer that
+/// is a yes; every other error, an unreachable Auth included, is a no.
+export function isDeletedAccountToken(error: unknown): boolean {
+	if (!error || typeof error !== 'object') return false;
+	const { name, status, code } = error as { name?: unknown; status?: unknown; code?: unknown };
+	return name === 'AuthApiError' && status === 403 && code === 'user_not_found';
+}

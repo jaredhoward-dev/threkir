@@ -57,6 +57,7 @@
 		decideEventResultClaim,
 		type EventResultClaimWithUser,
 		fetchEventExceptions,
+		isOccurrenceCalledOff,
 		cancelEventInstance,
 		cancelEventSeries,
 		cancelPaidEventInstance,
@@ -134,6 +135,7 @@
 		type OccurrenceRefundSummary
 	} from '#lib/social/paid_registration.ts';
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
+	import { sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { buildEventIcs, buildEventSeriesIcs, icsFilename } from '#lib/social/event_ics.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildFinisherCertificateSvg, CERT_WIDTH, CERT_HEIGHT } from '#lib/runs/finisher_certificate.ts';
@@ -291,6 +293,9 @@
 	let showEditEvent = $state(false);
 	let showRemoveResultConfirm = $state(false);
 	let exceptions = $state<EventException[]>([]);
+	// False when they could not be read. The page still shows, but nothing on
+	// it acts on the occurrence as being on (decisions § 3176).
+	let cancellationsKnown = $state(true);
 	let showCancelInstance = $state(false);
 	let cancelReason = $state('');
 	let showCancelSeries = $state(false);
@@ -730,7 +735,9 @@
 			}
 			club = clubRead.club;
 			event = ev;
-			exceptions = exc;
+			// A failed re-read keeps the cancellations already on screen.
+			exceptions = exc ?? exceptions.filter((x) => x.event_id === eventId);
+			cancellationsKnown = exc !== null;
 			if (clubRead.error) {
 				loadError = errorCopy(clubRead.error, m, 'clubs/[slug]/events/[id]: loadError');
 				return;
@@ -1785,6 +1792,28 @@
 			});
 	}
 
+	/// Every answer this page writes goes through here. False when the
+	/// occurrence was called off: nothing was sent, and the reader is told.
+	async function sendAnswer(
+		eventId: string,
+		instance: string,
+		status: RsvpStatus,
+		courseId: string | undefined
+	): Promise<boolean> {
+		const sent = await sendRsvp({
+			status,
+			calledOff: activeException ? true : cancellationsKnown ? false : null,
+			check: () => isOccurrenceCalledOff(eventId, instance),
+			send: () => rsvpEvent(eventId, status, instance, courseId)
+		});
+		if (sent === 'sent') return true;
+		showToast(
+			m(event?.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'),
+			'error'
+		);
+		return false;
+	}
+
 	async function rsvp(status: RsvpStatus) {
 		if (!event || !activeInstance || busy) return;
 		busy = true;
@@ -1803,7 +1832,7 @@
 					return;
 				}
 				courseError = null;
-				await rsvpEvent(event.id, status, activeInstance, rsvpCourseId());
+				await sendAnswer(event.id, activeInstance, status, rsvpCourseId());
 			}
 			await load();
 		} catch (e: unknown) {
@@ -1829,8 +1858,11 @@
 		if (!event || !activeInstance || !viewerRsvpForActive || viewerRsvpForActive === 'declined') return;
 		busy = true;
 		try {
-			await rsvpEvent(event.id, viewerRsvpForActive, activeInstance, id);
-			showToast(m('clubEvent.courseChanged'), 'success');
+			if (await sendAnswer(event.id, activeInstance, viewerRsvpForActive, id)) {
+				showToast(m('clubEvent.courseChanged'), 'success');
+			} else {
+				await load();
+			}
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
 		} finally {
@@ -1908,8 +1940,9 @@
 				return;
 			}
 			courseError = null;
-			await rsvpEvent(event.id, 'waitlisted', activeInstance, rsvpCourseId());
-			showToast(m('clubEvent.waitlistJoined'), 'success');
+			if (await sendAnswer(event.id, activeInstance, 'waitlisted', rsvpCourseId())) {
+				showToast(m('clubEvent.waitlistJoined'), 'success');
+			}
 			await load();
 		} catch (e: unknown) {
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
@@ -2638,7 +2671,7 @@
 						</button>
 					</div>
 				{/if}
-				{#if !isPast && !activeException}
+				{#if !isPast && !activeException && cancellationsKnown}
 					<button
 						type="button"
 						class="btn btn-secondary add-to-calendar"
@@ -2891,6 +2924,7 @@
 				session={raceSession}
 				isDirector={isRaceDirector}
 				going={viewerRsvpForActive === 'going'}
+				calledOff={activeException !== null || !cancellationsKnown}
 				courseCount={courses.length}
 				courseChosen={!!courseChoice}
 				busy={raceBusy || busy}

@@ -166,7 +166,7 @@ export const MUTATIONS = [
   },
   {
     id: 'strava-secret-gate-open',
-    file: 'strava-webhook/index.ts',
+    file: 'strava-webhook/gate.ts',
     from: 'if (!suppliedSecret || !timingSafeEqual(suppliedSecret, webhookSecret)) {',
     to: 'if (false) {',
     probe: { fn: 'strava-webhook', method: 'POST', query: '?secret=wrong', body: '{}' },
@@ -239,7 +239,7 @@ export const MUTATIONS = [
   {
     id: 'strava-missing-ids-accepted',
     file: 'strava-webhook/index.ts',
-    from: 'if (!activityId || !ownerId) {',
+    from: 'if (!isStravaId(activityId) || !isStravaId(ownerId)) {',
     to: 'if (false) {',
     probe: {
       fn: 'strava-webhook',

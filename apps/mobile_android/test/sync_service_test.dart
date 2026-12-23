@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -59,6 +60,20 @@ class _FakeApiClient extends ApiClient {
     savedBatchIds.add(runs.map((r) => r.id).toList());
     return RunPushOutcome(
         retryable: saveBatchFailedIds, blocked: saveBatchBlockedIds);
+  }
+
+  final List<String> attachedSeries = [];
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => true;
+
+  @override
+  Future<HrSeriesAttach> attachImportedHrSeries({
+    required String runId,
+    required Uint8List gzippedBytes,
+  }) async {
+    attachedSeries.add(runId);
+    return HrSeriesAttach.stored;
   }
 
   @override
@@ -225,6 +240,24 @@ void main() {
   });
 
   group('SyncService._trySync — push path', () {
+    test('sends an imported heart rate still waiting, with no run left to '
+        'upload', () async {
+      await store.saveImportedRuns([makeRun('belt-1')], heartRate: {
+        'belt-1': Uint8List.fromList([1, 2, 3]),
+      });
+      await store.settleImports(['belt-1']);
+      expect(store.queuedImportCount, 0);
+      final api = _FakeApiClient();
+      await SyncService(apiClient: api, runStore: store).debugTrySync('test');
+      // The cycle does not wait for the import drain.
+      for (var i = 0; i < 500 && store.hasImportedHeartRate; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(api.saveBatchCallCount, 0);
+      expect(api.attachedSeries, ['belt-1']);
+      expect(store.hasImportedHeartRate, isFalse);
+    });
+
     test('pushes every unsynced run via saveRunsBatch and marks them synced',
         () async {
       await store.save(makeRun('r-1'));

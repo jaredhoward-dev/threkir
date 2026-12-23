@@ -38,9 +38,10 @@ const (
 	StrictUndetermined
 )
 
-// strictDiagnosisBudget is how far into a request the search for the reason may
-// run. The web route gives up on the sidecar at 8 s and would then lose the loop
-// already found, so the reason is what gives way.
+// strictDiagnosisBudget is how far into a request the quiet-network measurement
+// and the searches for a shorter loop and for the reason may run. The web route
+// gives up on the sidecar at 8 s and would then lose the loop already found, so
+// these are what give way.
 const strictDiagnosisBudget = 5 * time.Second
 
 // String is the wire token.
@@ -310,54 +311,105 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 }
 
 // searchStrict answers a strict ask: a strict loop with its report, or the
-// unpreferenced search's loop with the reason strict could not be served.
+// unpreferenced search's loop with the reason strict could not be served and, as
+// a separate offer, the longest strict loop found below the length asked for.
 //
 // A strict loop outside distanceBand is not served. A hard mode has far fewer
 // loops to choose from than a soft one, so its nearest can be a fraction of the
 // length asked for, and a loop that misses the length has not honoured the ask.
 //
-// The reason is worked out last, and only until diagnosisBudget has passed since
-// the request began, so it can never cost the runner the loop.
+// Everything beyond the two searches runs only until diagnosisBudget has passed
+// since the request began, so it can never cost the runner the loop. A search
+// for a shorter loop that turns up one in the band after all serves it, and so
+// does a shorter loop that dead-end spurs bring into the band (padding.go).
 func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64, diagnosisBudget time.Duration) CycleResult {
 	diagnosis, cancel := context.WithTimeout(ctx, diagnosisBudget)
 	defer cancel()
 
-	why := StrictStartNotQuiet
-	diagnose := func() StrictFallback { return why }
-	if src, ok := g.NearestNode(startLat, startLng); ok && g.touchesQuiet(src) {
-		outRadius, returnRadius := searchRadii(targetM)
-		candidates, capped := g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
-		for _, c := range candidates {
-			c.share = g.preferredShare(c, PrefQuietStrict)
-		}
-		res := selectLoops(candidates, targetM, PrefQuietStrict)
-		if res.Best != nil && inDistanceBand(res.Best.DistanceM, targetM) {
-			res.Applied = PrefQuietStrict
-			res.PreferredShare = res.Best.share
-			res.Strict = g.strictReport(res.Best.path)
+	src, snapped := g.NearestNode(startLat, startLng)
+	if !snapped {
+		return CycleResult{StrictFallback: StrictStartNotQuiet}
+	}
+	network := g.quietNetwork(diagnosis, src, strictMaxCrossings, quietNetworkCapM)
+	quiet := g.touchesQuiet(src)
+	outRadius, returnRadius := searchRadii(targetM)
+	var candidates []*Loop
+	capped := false
+	if quiet {
+		candidates, capped = g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
+		if res, ok := g.serveStrict(candidates, targetM); ok {
+			res.QuietNetwork = network
 			return res
-		}
-		why = StrictDistance
-		if capped {
-			diagnose = func() StrictFallback {
-				switch {
-				case g.loopsWithoutCap(diagnosis, src, targetM, outRadius, returnRadius):
-					return StrictCrossingCap
-				case diagnosis.Err() != nil:
-					return StrictUndetermined
-				}
-				return StrictDistance
-			}
 		}
 	}
 	if ctx.Err() != nil {
 		return CycleResult{}
 	}
 	res := g.searchCycle(ctx, startLat, startLng, targetM, PrefNone)
-	if ctx.Err() == nil {
-		res.StrictFallback = diagnose()
+	if ctx.Err() != nil {
+		return res
+	}
+	res.QuietNetwork = network
+	if !quiet {
+		res.StrictFallback = StrictStartNotQuiet
+		return res
+	}
+
+	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
+	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
+	// A loop too long only by its mid-street turn-around fits once that is cut.
+	trimmed := g.withoutUTurns(candidates)
+	for _, found := range [][]*Loop{candidates, trimmed} {
+		if strict, ok := g.serveStrict(found, targetM); ok {
+			strict.QuietNetwork = network
+			return strict
+		}
+	}
+	fits, short := g.padLoops(diagnosis, trimmed, targetM)
+	if fits != nil {
+		fits.Loop.share = g.preferredShare(fits.Loop, PrefQuietStrict)
+		return CycleResult{
+			Best:           fits.Loop,
+			LargestClean:   selectLoops(candidates, targetM, PrefQuietStrict).LargestClean,
+			Applied:        PrefQuietStrict,
+			PreferredShare: fits.Loop.share,
+			Strict:         fits.Report,
+			QuietNetwork:   network,
+		}
+	}
+	if l := largestCleanUnder(trimmed, targetM); l != nil {
+		res.QuietOffer = &QuietOffer{Loop: l, Report: g.strictReport(l.path)}
+		if short != nil && short.Loop.DistanceM > padOfferGain*l.DistanceM {
+			res.QuietOffer = short
+		}
+	}
+	switch {
+	case !capped:
+		res.StrictFallback = StrictDistance
+	case g.loopsWithoutCap(diagnosis, src, targetM, outRadius, returnRadius):
+		res.StrictFallback = StrictCrossingCap
+	case diagnosis.Err() != nil:
+		res.StrictFallback = StrictUndetermined
+	default:
+		res.StrictFallback = StrictDistance
 	}
 	return res
+}
+
+// serveStrict picks the loop to serve from strict candidates; ok is false when
+// none is within distanceBand of the length asked for.
+func (g *Graph) serveStrict(candidates []*Loop, targetM float64) (res CycleResult, ok bool) {
+	for _, c := range candidates {
+		c.share = g.preferredShare(c, PrefQuietStrict)
+	}
+	res = selectLoops(candidates, targetM, PrefQuietStrict)
+	if res.Best == nil || !inDistanceBand(res.Best.DistanceM, targetM) {
+		return CycleResult{}, false
+	}
+	res.Applied = PrefQuietStrict
+	res.PreferredShare = res.Best.share
+	res.Strict = g.strictReport(res.Best.path)
+	return res, true
 }
 
 // loopsWithoutCap is whether the same search finds a clean quiet loop near the

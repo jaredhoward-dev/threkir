@@ -16,6 +16,7 @@ import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { isExactRedirectAllowed, parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
 import { backfill } from './backfill.ts';
 import { connectRefusal } from './connect_errors.ts';
+import { readLiveStravaTokens, storeStravaLink } from './connect_store.ts';
 import {
 	connectLinkDecision,
 	deauthorizePreviousGrant,
@@ -369,54 +370,16 @@ async function handleConnect(
 		? await liveStravaAthleteHolders(admin, previous.externalId)
 		: { status: 'ok' as const, userIds: [] };
 
-	// Upsert non-secret fields (external_id, scope) directly; the
-	// access / refresh tokens go to Vault via set_integration_tokens.
 	// Persist the *granted* scope, not the client-claimed value.
-	//
-	// `sync_cursor` is cleared because a connect starts a fresh 90-day walk:
-	// a resume point left by the previous connection describes a window of a
-	// possibly different athlete's list, and honouring it would skip the
-	// backfill this connect exists to run.
-	const { error: upsertErr } = await supabase.from('integrations').upsert(
-		{
-			user_id: userId,
-			provider: 'strava',
-			external_id: athleteId,
-			scope: tokens.scope ?? '',
-			sync_cursor: null,
-			disconnected_at: null,
-			disconnected_reason: null,
-		},
-		{ onConflict: 'user_id,provider' },
-	);
-	if (upsertErr) {
-		// integrations_live_external_id_uniq: another connect of the same
-		// athlete committed between the holder lookup and this write.
-		if (upsertErr.code === '23505') return connectRefusal('strava_already_linked', 409);
-		console.error('strava-import: integrations upsert failed:', upsertErr?.message ?? String(upsertErr));
-		return connectRefusal('store_integration_failed', 500);
-	}
-
-	const { error: tokErr } = await supabase.rpc('set_integration_tokens', {
-		p_user_id: userId,
-		p_provider: 'strava',
-		p_access_token: tokens.access_token,
-		p_refresh_token: tokens.refresh_token,
-		p_token_expiry: new Date(tokens.expires_at * 1000).toISOString(),
-	});
-	if (tokErr) {
-		// audit/strava May 2026 Medium #5 — the vault.update_secret
-		// upstream message can embed the secret's label
-		// (`integration_access_<uuid>_<provider>`), leaking the user
-		// UUID into the log aggregator. Strip the label pattern.
-		const msg = (tokErr?.message ?? String(tokErr))
-			.replace(/integration_(access|refresh)_[0-9a-f-]{8,}_[a-z_]+/gi, 'integration_<provider>_<redacted>');
-		console.error('strava-import: set_integration_tokens RPC failed', {
-			rpc: 'set_integration_tokens',
-			error_class: 'vault_write',
-			error: msg,
-		});
-		return connectRefusal('store_tokens_failed', 500);
+	switch (await storeStravaLink(supabase, admin, userId, athleteId, tokens)) {
+		case 'already_linked':
+			return connectRefusal('strava_already_linked', 409);
+		case 'store_failed':
+			return connectRefusal('store_integration_failed', 500);
+		case 'tokens_failed':
+			return connectRefusal('store_tokens_failed', 500);
+		case 'ok':
+			break;
 	}
 
 	if (mayDeauthorizePreviousGrant(userId, previous, athleteId, previousHolders)) {
@@ -478,12 +441,8 @@ async function handleSync(
 	userId: string,
 	lookbackDays: number,
 ): Promise<Response> {
-	const { data: tokenRows, error: tokenErr } = await supabase.rpc(
-		'get_integration_tokens',
-		{ p_user_id: userId, p_provider: 'strava' },
-	);
-	const tokenRow = tokenRows?.[0];
-	if (tokenErr || !tokenRow?.access_token) {
+	const tokenRow = await readLiveStravaTokens(supabase, userId);
+	if (!tokenRow) {
 		return Response.json({ error: 'strava_not_connected' }, { status: 400 });
 	}
 

@@ -8,7 +8,9 @@ import {
 	MAX_CROSSINGS,
 	parseGraphCycle,
 	parseLargestCleanM,
+	parseLargestQuietLoop,
 	parsePreferenceApplied,
+	parseQuietNetwork,
 	parseStrictFallbackReason,
 	parseStrictLoop,
 } from './graph_cycle';
@@ -336,8 +338,167 @@ test('handleGenerate names why strict was not served, whichever engine served in
 	}
 });
 
+const SHORT_LOOP = {
+	coordinates: squareLoop(0, 0, 0.0013),
+	distanceM: 1200,
+	shortfallM: 3800,
+	crossings: [CROSSING],
+	runOnceShare: 0.9,
+	turnArounds: 1,
+};
+
+test('parseQuietNetwork keeps a readable length and errs towards "at least"', () => {
+	assert.deepEqual(parseQuietNetwork({ quietNetworkM: 2400 }), { quietNetworkM: 2400 });
+	// No quiet street at the start is a measured fact, not a missing one.
+	assert.deepEqual(parseQuietNetwork({ quietNetworkM: 0, quietNetworkCapped: false }), { quietNetworkM: 0 });
+	for (const flag of [true, 'yes', 1]) {
+		assert.deepEqual(parseQuietNetwork({ quietNetworkM: 200000, quietNetworkCapped: flag }), {
+			quietNetworkM: 200000,
+			quietNetworkCapped: true,
+		});
+	}
+	for (const bad of [null, {}, { quietNetworkM: '2400' }, { quietNetworkM: -1 }, { quietNetworkM: NaN }, { quietNetworkM: Infinity }, { quietNetworkM: 200002, quietNetworkCapped: true }, { quietNetworkCapped: true }]) {
+		assert.deepEqual(parseQuietNetwork(bad), {}, JSON.stringify(bad));
+	}
+});
+
+test('parseStrictLoop keeps padding that agrees with the loop, and never hides it', () => {
+	const loop = { distanceM: 2400, runOnceShare: 0.5, turnArounds: 2, crossings: [] };
+	const padding = { spurs: 2, runTwiceM: 600 };
+	assert.deepEqual(parseStrictLoop({ ...loop, padding }).padding, padding);
+	for (const none of [undefined, null]) {
+		assert.equal('padding' in parseStrictLoop({ ...loop, padding: none }), false);
+	}
+	for (const bad of [{}, 3, true, { spurs: 1, runTwiceM: 600 }, { spurs: 2 }, { spurs: '2', runTwiceM: 600 }, { spurs: 2, runTwiceM: 300 }, { spurs: 2, runTwiceM: 1200 }, { spurs: 2, runTwiceM: NaN }]) {
+		assert.equal(parseStrictLoop({ ...loop, padding: bad }).padding, null, JSON.stringify(bad));
+	}
+	for (const missing of ['distanceM', 'runOnceShare', 'turnArounds']) {
+		assert.equal(parseStrictLoop({ ...loop, padding, [missing]: undefined }).padding, null, missing);
+	}
+	assert.equal(parseStrictLoop({ ...loop, runOnceShare: 1, turnArounds: 0, padding: { spurs: 0, runTwiceM: 0 } }).padding, null);
+});
+
+test('handleGenerate says when the served or the offered loop is padded', async () => {
+	const padding = { spurs: 1, runTwiceM: 1000 };
+	const served = await askStrict(async () => strictServed({ runOnceShare: 0.6, turnArounds: 1, padding }), {});
+	assert.equal(served.status, 200);
+	if (served.status === 200) assert.deepEqual(served.body.padding, padding);
+
+	const offer = { ...SHORT_LOOP, padding: { spurs: 1, runTwiceM: 60 } };
+	const missed = await askStrict(
+		async () => new Response(JSON.stringify({ found: false, strictFallbackReason: 'distance', largestQuietLoop: offer }), { status: 200 }),
+		{ graphhopperUrl: undefined },
+	);
+	assert.deepEqual(missed, {
+		status: 422,
+		body: { error: 'no usable route', strictFallbackReason: 'distance', largestQuietLoop: offer },
+	});
+});
+
+test('parseLargestQuietLoop takes only a whole loop that says how short it is', () => {
+	assert.deepEqual(parseLargestQuietLoop({ largestQuietLoop: { ...SHORT_LOOP, areaEfficiency: 0.7 } }, 5000), SHORT_LOOP);
+	const unreadableCrossing = parseLargestQuietLoop({ largestQuietLoop: { ...SHORT_LOOP, crossings: [null] } }, 5000);
+	assert.equal(unreadableCrossing?.distanceM, 1200);
+	assert.equal(unreadableCrossing?.crossings, undefined);
+
+	const bad: Record<string, unknown>[] = [
+		{ shortfallM: undefined },
+		{ shortfallM: 0 },
+		{ shortfallM: 100 },
+		{ distanceM: 5000, shortfallM: 0 },
+		{ distanceM: 6000, shortfallM: -1000 },
+		{ distanceM: '1200' },
+		{ coordinates: undefined },
+		{ coordinates: SHORT_LOOP.coordinates.slice(0, 3) },
+		{ coordinates: [SHORT_LOOP.coordinates[0], [0, null], ...SHORT_LOOP.coordinates.slice(1)] },
+		{ coordinates: [[0, 91], ...SHORT_LOOP.coordinates.slice(1, 4), [0, 91]] },
+		// Four readable corners that never come home, then one 11 m from home.
+		{ coordinates: SHORT_LOOP.coordinates.slice(0, 4) },
+		{ coordinates: [...SHORT_LOOP.coordinates.slice(0, 4), [-0.0013, -0.0012]] },
+	];
+	for (const b of bad) {
+		assert.equal(parseLargestQuietLoop({ largestQuietLoop: { ...SHORT_LOOP, ...b } }, 5000), null, JSON.stringify(b));
+	}
+	for (const none of [null, {}, { largestQuietLoop: null }, { largestQuietLoop: 3 }]) {
+		assert.equal(parseLargestQuietLoop(none, 5000), null);
+	}
+});
+
+test('handleGenerate offers the shorter quiet loop beside the served one, never as it', async () => {
+	const missed = { strictFallbackReason: 'distance', quietNetworkM: 2400, largestQuietLoop: SHORT_LOOP };
+	const plain = { coordinates: squareLoop(0, 0, 0.0056), distanceM: 5000 };
+	for (const sidecar of [{ found: true, ...plain, ...missed }, { found: false, ...missed }]) {
+		const res = await askStrict(
+			byEngine(
+				async () => new Response(JSON.stringify(sidecar), { status: 200 }),
+				async () => ghResponse(plain.coordinates, plain.distanceM),
+			),
+			{},
+		);
+		assert.deepEqual(res, { status: 200, body: { ...plain, ...missed } }, `found: ${sidecar.found}`);
+	}
+});
+
+test('a 422 to a strict ask still explains itself and offers the shorter loop', async () => {
+	const missed = { strictFallbackReason: 'distance', quietNetworkM: 2400, largestQuietLoop: SHORT_LOOP };
+	const noRoute: Fetcher = async () => new Response(JSON.stringify({ paths: [] }), { status: 200 });
+	// Geometry with no reported distance parses, and pickBestLoop then rejects it.
+	const unusable: Fetcher = async () =>
+		new Response(JSON.stringify({ paths: [{ points: { coordinates: squareLoop(0, 0, 0.0056) } }] }), { status: 200 });
+	const routes: [string, Fetcher, Record<string, unknown>][] = [
+		['no GraphHopper', noRoute, { graphhopperUrl: undefined }],
+		['GraphHopper answers no_route', noRoute, {}],
+		['no GraphHopper loop is usable', unusable, {}],
+	];
+	const ask = (label: string, extra: Record<string, unknown>, preference?: string) => {
+		const [, onRoundTrip, cfg] = routes.find(([l]) => l === label)!;
+		const sidecar: Fetcher = async () => new Response(JSON.stringify({ found: false, ...extra }), { status: 200 });
+		return askStrict(byEngine(sidecar, onRoundTrip), cfg, preference);
+	};
+	for (const [label] of routes) {
+		assert.deepEqual(await ask(label, missed), { status: 422, body: { error: 'no usable route', ...missed } }, label);
+		// The offer is validated here as it is beside a served loop.
+		const lying = { ...missed, largestQuietLoop: { ...SHORT_LOOP, shortfallM: 0 } };
+		assert.deepEqual(
+			await ask(label, lying),
+			{ status: 422, body: { error: 'no usable route', strictFallbackReason: 'distance', quietNetworkM: 2400 } },
+			label,
+		);
+		for (const pref of ['quiet', 'scenic', 'cul_de_sac', '']) {
+			const res = await ask(label, missed, pref);
+			assert.equal(JSON.stringify(res), '{"status":422,"body":{"error":"no usable route"}}', `${label}, ${pref || 'none'}`);
+		}
+	}
+});
+
+test('handleGenerate reports the network of a served strict loop, and no offer', async () => {
+	const res = await askStrict(
+		async () => strictServed({ quietNetworkM: 200000, quietNetworkCapped: true, largestQuietLoop: SHORT_LOOP }),
+		{},
+	);
+	assert.deepEqual(res, {
+		status: 200,
+		body: {
+			coordinates: squareLoop(0, 0, 0.0056),
+			distanceM: 5000,
+			preferenceApplied: 'quiet_strict',
+			quietNetworkM: 200000,
+			quietNetworkCapped: true,
+		},
+	});
+});
+
 test('no other request gains a strict field, whatever the sidecar volunteers', async () => {
-	const noisy = { crossings: [CROSSING], runOnceShare: 1, turnArounds: 0, strictFallbackReason: 'distance' };
+	const noisy = {
+		crossings: [CROSSING],
+		runOnceShare: 1,
+		turnArounds: 0,
+		padding: { spurs: 1, runTwiceM: 100 },
+		strictFallbackReason: 'distance',
+		quietNetworkM: 2400,
+		quietNetworkCapped: true,
+		largestQuietLoop: SHORT_LOOP,
+	};
 	for (const pref of ['quiet', 'scenic', 'cul_de_sac', '']) {
 		const served = await askStrict(async () => strictServed({ ...noisy, preferenceApplied: pref }), {}, pref);
 		const fellBack = await askStrict(

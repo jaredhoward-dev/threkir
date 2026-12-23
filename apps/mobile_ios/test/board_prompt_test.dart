@@ -76,6 +76,15 @@ void main() {
     }
   });
 
+  test('an unclaimed time neither blocks the prompt nor is named by it', () {
+    final unclaimed = _time(id: 'u', state: 'unclaimed', counts: false);
+    final held = _time(id: 'x', state: 'under_review', counts: false);
+    expect(_ask(times: [unclaimed, counted]), same(counted));
+    expect(_ask(times: [counted, unclaimed]), same(counted));
+    expect(_ask(times: [unclaimed]), isNull);
+    expect(_ask(times: [unclaimed, counted, held]), isNull);
+  });
+
   test('the stored list keeps run ids only, each once', () {
     expect(parseDismissedRuns(['a', 'b', 'a', '', 7, null]), ['a', 'b']);
     for (final junk in [null, 'a', {'a': true}, 3]) {

@@ -10,7 +10,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { forgetDeviceWater } from '#lib/nutrition/water_move.ts';
+	import { forgetAccount } from '#lib/core/forget_account.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { undoStore } from '#lib/stores/undo.svelte.ts';
@@ -873,14 +873,14 @@
 					},
 				},
 			);
-			if (!resp.ok) {
-				const body = await resp.json().catch(() => ({}));
+			const body = await resp.json().catch(() => ({}));
+			if (!resp.ok || body.ok !== true) {
 				throw new Error(body.error ?? `HTTP ${resp.status}`);
 			}
 			try {
-				forgetDeviceWater(localStorage, session.user.id);
+				forgetAccount(localStorage, session.user.id);
 			} catch (e) {
-				console.warn('water left in this browser', e);
+				console.warn('account data left in this browser', e);
 			}
 			await auth.logout();
 			goto('/login');

@@ -647,6 +647,76 @@ void main() {
     });
   });
 
+  group('heart rate of a file with no positions', () {
+    List<int> u32(int v) =>
+        [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+    // FIT seconds of 2021-09-08T01:46:40Z.
+    const t0 = 1000000000;
+    final start = DateTime.utc(2021, 9, 8, 1, 46, 40);
+
+    test('FIT: every plausible reading, with its time, in file order', () {
+      final file = FitParser.parseActivity(_fitFile([
+        // Record definition, local type 0: timestamp, heart_rate.
+        0x40, 0, 0, 20, 0, 2, 253, 4, 0x86, 3, 1, 0x02,
+        0x00, ...u32(t0), 140,
+        0x00, ...u32(t0 + 1), 0xFF,
+        0x00, ...u32(t0 + 2), 29,
+        0x00, ...u32(t0 + 3), 231,
+        0x00, ...u32(t0 + 4), 230,
+        0x00, ...u32(0xFFFFFFFF), 150,
+      ]));
+      expect(file.route.waypoints, isEmpty);
+      expect(file.heartRateSeries, [
+        (bpm: 140, timestamp: start),
+        (bpm: 230, timestamp: start.add(const Duration(seconds: 4))),
+        (bpm: 150, timestamp: null),
+      ]);
+    });
+
+    test('FIT: a record with a position keeps its reading on the waypoint', () {
+      final file = FitParser.parseActivity(_fitFile([
+        // Record definition, local type 0: lat, lng, heart_rate.
+        0x40, 0, 0, 20, 0, 3, 0, 4, 0x85, 1, 4, 0x85, 3, 1, 0x02,
+        0x00, ...u32(0x10000000), ...u32(0x10000000), 152,
+        0x00, ...u32(0x7FFFFFFF), ...u32(0x7FFFFFFF), 148,
+        0x00, ...u32(0x10000000), ...u32(0x10000000), 153,
+      ]));
+      expect(file.route.waypoints.map((w) => w.bpm), [152, 153]);
+      expect(file.heartRateSeries, [(bpm: 148, timestamp: null)]);
+    });
+
+    String tcx(String points) => '<TrainingCenterDatabase><Activities>'
+        '<Activity Sport="Running"><Lap><Track>$points</Track></Lap>'
+        '</Activity></Activities></TrainingCenterDatabase>';
+    String point(String? time, String? bpm, {bool position = false}) =>
+        '<Trackpoint>${time == null ? '' : '<Time>$time</Time>'}'
+        '${position ? '<Position><LatitudeDegrees>1</LatitudeDegrees><LongitudeDegrees>2</LongitudeDegrees></Position>' : ''}'
+        '${bpm == null ? '' : '<HeartRateBpm><Value>$bpm</Value></HeartRateBpm>'}'
+        '</Trackpoint>';
+
+    test('TCX: every plausible reading, with its time, in file order', () {
+      final series = RouteParser.tcxHeartRateSeries(tcx([
+        point('2026-04-09T07:30:00Z', '140'),
+        point('2026-04-09T07:30:01Z', null),
+        point('2026-04-09T07:30:02Z', '0'),
+        point(null, '150'),
+      ].join()));
+      expect(series, [
+        (bpm: 140, timestamp: DateTime.utc(2026, 4, 9, 7, 30)),
+        (bpm: 150, timestamp: null),
+      ]);
+    });
+
+    test('TCX: a file with a position has no separate series', () {
+      final xml = tcx(point('2026-04-09T07:30:00Z', '140', position: true) +
+          point('2026-04-09T07:30:01Z', '141'));
+      expect(RouteParser.tcxHeartRateSeries(xml), isEmpty);
+      final track = RouteParser.tcxWithDistances(xml).route.waypoints;
+      expect(track.single.bpm, 140);
+      expect(track.single.timestamp, DateTime.utc(2026, 4, 9, 7, 30));
+    });
+  });
+
   group('RouteParser.fromGeoJson', () {
     test('parses LineString with [lng, lat, ele] coordinate order', () {
       final geojson = {
