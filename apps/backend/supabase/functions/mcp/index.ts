@@ -39,6 +39,7 @@ import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
+import type { AddedWater, CorrectedWater, WaterTotal } from './water_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -509,6 +510,35 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_link_run_to_route', { payload: change as unknown as Json });
       if (error) throw trainingWriteFailure(error, 'saved_route_link_failed');
       return data as unknown as RouteLinkReply;
+    },
+  },
+  // Off unless the `mcp_water_write` feature flag is on (decisions § 3227).
+  water: {
+    add: async (token, water) => {
+      const { data, error } = await userClient(token).rpc('mcp_add_water', { payload: water });
+      if (error) throw trainingWriteFailure(error, 'water_add_failed');
+      return data as unknown as AddedWater;
+    },
+    correct: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_correct_added_water', {
+        p_addition_id: change.addition_id,
+        p_amount: change.amount,
+        p_unit: change.unit,
+      });
+      if (error) throw trainingWriteFailure(error, 'water_correct_failed');
+      return data as unknown as CorrectedWater;
+    },
+    setTotal: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_set_water_total', {
+        p_runner_agreed: change.runner_agreed,
+        p_day: change.date,
+        // The generated type leaves out that an argument can be null.
+        p_current_ml: change.current_ml as number,
+        p_amount: change.amount,
+        p_unit: change.unit,
+      });
+      if (error) throw trainingWriteFailure(error, 'water_total_failed');
+      return data as unknown as WaterTotal;
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions

@@ -53,6 +53,9 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   list_saved_routes: 3,
   rename_route: 3,
   link_run_to_route: 3,
+  add_water: 3,
+  correct_added_water: 3,
+  set_water_total: 3,
 };
 
 const APPROVE_AGAIN =

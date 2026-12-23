@@ -40,6 +40,11 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   list_workout_sessions: read,
 
   // A repeat carries the same request_id, which answers with the first result.
+  add_water: {
+    does: 'add',
+    repeatable: true,
+    adds_only_because: "a day's water is one row, and here its count only goes up",
+  },
   create_gym_routine: { does: 'add', repeatable: true },
   create_session_plan: {
     does: 'add',
@@ -59,6 +64,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   draft_plan_change: { does: 'change', repeatable: false },
   // Drops the whole-plan draft already waiting in the app.
   draft_training_plan: { does: 'change', repeatable: true },
+  correct_added_water: { does: 'change', repeatable: true },
   end_training_plan: { does: 'change', repeatable: true },
   mark_planned_workout: { does: 'change', repeatable: true },
   pause_training_plan: { does: 'change', repeatable: true },
@@ -68,6 +74,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   rename_route: { does: 'change', repeatable: true },
   save_plan_change: { does: 'change', repeatable: true },
   set_goals: { does: 'change', repeatable: true },
+  set_water_total: { does: 'change', repeatable: true },
   undo_plan_change: { does: 'change', repeatable: true },
   update_food_entry: { does: 'change', repeatable: true },
   update_session_plan: { does: 'change', repeatable: true },

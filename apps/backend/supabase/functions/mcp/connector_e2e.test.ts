@@ -81,6 +81,8 @@ const READ_TOOLS = [
   'list_workout_sessions',
 ];
 const WRITE_TOOLS = [
+  'add_water',
+  'correct_added_water',
   'create_gym_routine',
   'create_session_plan',
   'delete_food_entry',
@@ -101,6 +103,7 @@ const WRITE_TOOLS = [
   'resume_training_plan',
   'save_plan_change',
   'set_goals',
+  'set_water_total',
   'undo_gym_workout',
   'undo_plan_change',
   'update_food_entry',
@@ -928,6 +931,26 @@ Deno.test({
       const raw = await rest(alexMcp.token, '/rest/v1/routes?select=waypoints&limit=1');
       await raw.body?.cancel();
       assert(raw.status === 401 || raw.status === 403, `a connector token cannot read routes itself (got ${raw.status})`);
+    });
+
+    await t.step('water is added once, shown as the app has it, and taken back', async () => {
+      const drink = { request_id: crypto.randomUUID(), amount: 500, unit: 'ml' };
+      const added = ok(await alexMcp.call('add_water', drink), 'add_water');
+      const inApp = async () => {
+        const res = await rest(alex.token, `/rest/v1/water_intake?select=ml&user_id=eq.${alex.userId}&day=eq.${added.date}`);
+        assertEquals(res.status, 200, 'first-party water_intake');
+        return (await res.json())[0].ml;
+      };
+      assertEquals(added.day_total_ml, await inApp(), 'the reply is the total the app shows');
+      assertEquals(ok(await alexMcp.call('add_water', drink), 'add_water again').day_total_ml, added.day_total_ml, 'a retry adds nothing');
+      const total = { runner_agreed: true, date: added.date, current_ml: added.day_total_ml, amount: 1, unit: 'ml' };
+      refused(await alexMcp.call('set_water_total', total), 'set_water_total without the edit level');
+      const back = ok(await alexMcp.call('correct_added_water', { addition_id: added.addition_id, amount: 0, unit: 'ml' }), 'correct_added_water');
+      assertEquals(back.day_total_ml, added.day_total_ml - 500, 'what it added is gone');
+      assertEquals(await inApp(), back.day_total_ml, 'in the app too');
+      const raw = await rest(alexMcp.token, '/rest/v1/water_app_additions?select=ml&limit=1');
+      await raw.body?.cancel();
+      assert(raw.status === 401 || raw.status === 403, `a connector token cannot read the additions (got ${raw.status})`);
     });
 
     await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {
