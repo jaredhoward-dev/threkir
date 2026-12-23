@@ -510,8 +510,12 @@ void main() {
     expect(waiting().single.containsKey('intended_owner_user_id'), isFalse);
 
     await watch.setLastKnownOwner(_other);
-    await watch.enqueue(recorded('of-other', before));
-    expect(waiting(), hasLength(2));
+    expect(await watch.enqueue(recorded('late-too', before), owner: _other),
+        isTrue,
+        reason: 'still the deleted account\'s, whoever is signed in now');
+    await watch.enqueue(recorded('of-other', after), owner: _other);
+    expect([for (final f in waiting()) (f['payload'] as Map)['id']],
+        unorderedEquals(['since', 'of-other']));
     for (final f in Directory('${root.path}/documents').listSync(recursive: true)) {
       if (f is File) expect(f.readAsStringSync(), isNot(contains(_gone)));
     }

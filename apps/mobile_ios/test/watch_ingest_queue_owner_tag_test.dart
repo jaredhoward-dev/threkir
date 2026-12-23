@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
+import '../lib/watch_ingest.dart';
 import '../lib/watch_ingest_queue.dart';
 
 class _FakePathProvider extends PathProviderPlatform with MockPlatformInterfaceMixin {
@@ -52,14 +53,21 @@ class _FakeApiClient extends ApiClient {
   }
 }
 
-Map<String, dynamic> _payload({String id = 'watch-1'}) => {
+Map<String, dynamic> _payload({
+  String id = 'watch-1',
+  String startedAt = '2026-04-10T08:00:00.000Z',
+}) => {
       'id': id,
-      'started_at': '2026-04-10T08:00:00.000Z',
+      'started_at': startedAt,
       'duration_s': 1500,
       'distance_m': 5000.0,
       'source': 'watch',
       'track': const <dynamic>[],
     };
+
+/// After every sign-in a test has made.
+String _soon() =>
+    DateTime.now().toUtc().add(const Duration(minutes: 1)).toIso8601String();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,7 +90,11 @@ void main() {
 
   // ── Overlapping owner stamps (§ 828) ────────────────────────────────
   group('setLastKnownOwner — overlapping calls', () {
-    File ownerFile() => File('${tempDir.path}/watch_ingest_queue/last_owner.txt');
+    Future<String?> afterRestart() async {
+      final reloaded = WatchIngestQueue();
+      await reloaded.init();
+      return reloaded.debugLastKnownOwner;
+    }
 
     test('a clear fired against an in-flight stamp is not undone', () async {
       // Both call sites in main.dart fire this unawaited, so a sign-out
@@ -97,7 +109,7 @@ void main() {
       await Future.wait([stamp, clear]);
 
       expect(queue.debugLastKnownOwner, isNull);
-      expect(ownerFile().existsSync(), isFalse,
+      expect(await afterRestart(), isNull,
           reason: 'a cold start must not hydrate a stamp the store was told '
               'to clear — an adopted watch run lands in the wrong account');
     });
@@ -108,7 +120,7 @@ void main() {
       await Future.wait([a, b]);
 
       expect(queue.debugLastKnownOwner, 'user-b');
-      expect(ownerFile().readAsStringSync(), 'user-b');
+      expect(await afterRestart(), 'user-b');
     });
   });
 
@@ -178,7 +190,7 @@ void main() {
       await queue.enqueue(_payload(id: 'a-run-1'));
       await queue.enqueue(_payload(id: 'a-run-2'));
       await queue.setLastKnownOwner('user-b');
-      await queue.enqueue(_payload(id: 'b-run-1'));
+      await queue.enqueue(_payload(id: 'b-run-1', startedAt: _soon()));
 
       final api = _FakeApiClient()..fakeUserId = 'user-a';
       await queue.drain(api);
@@ -233,6 +245,81 @@ void main() {
     });
   });
 
+  // ── Whose run: the account the phone had when it started (§ 3181) ───
+  group('a run the watch delivers late', () {
+    Future<Set<String>> drainedBy(String user) async {
+      final api = _FakeApiClient()..fakeUserId = user;
+      await queue.drain(api);
+      return api.saved.map((r) => r.id).toSet();
+    }
+
+    test('goes to the account it was recorded for, not the one signed in now',
+        () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.setLastKnownOwner('user-b');
+      await queue.enqueue(_payload(id: 'late'), owner: 'user-b');
+      await queue.enqueue(_payload(id: 'new', startedAt: _soon()),
+          owner: 'user-b');
+
+      expect(await drainedBy('user-b'), {'new'});
+      expect(queue.pendingCount, 1, reason: 'kept for user-a');
+      expect(await drainedBy('user-a'), {'late'});
+    });
+
+    test('the history survives a restart', () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.setLastKnownOwner('user-b');
+      queue = WatchIngestQueue();
+      await queue.init();
+      await queue.setLastKnownOwner('user-b');
+      await queue.enqueue(_payload(id: 'late'), owner: 'user-b');
+      expect(await drainedBy('user-b'), isEmpty);
+    });
+
+    test('an account that came back has both of its own spells', () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.setLastKnownOwner('user-b');
+      await queue.setLastKnownOwner('user-a');
+      await queue.enqueue(_payload(id: 'first'), owner: 'user-a');
+      await queue.enqueue(_payload(id: 'second', startedAt: _soon()),
+          owner: 'user-a');
+      expect(await drainedBy('user-a'), {'first', 'second'});
+    });
+
+    test('the one owner an older build kept is carried over', () async {
+      final dir = '${tempDir.path}/watch_ingest_queue';
+      File('$dir/last_owner.txt').writeAsStringSync('user-a');
+      queue = WatchIngestQueue();
+      await queue.init();
+      await queue.setLastKnownOwner('user-b');
+      expect(File('$dir/last_owner.txt').existsSync(), isFalse);
+      await queue.enqueue(_payload(id: 'late'), owner: 'user-b');
+      expect(await drainedBy('user-b'), isEmpty);
+    });
+
+    test('a sign-in that was never reported still wins over a stale owner',
+        () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.enqueue(_payload(id: 'r'), owner: 'user-b');
+      expect(await drainedBy('user-b'), {'r'});
+    });
+
+    test('is not uploaded directly as the wrong account when the disk is full',
+        () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.setLastKnownOwner('user-b');
+      Directory('${tempDir.path}/watch_ingest_queue')
+          .deleteSync(recursive: true);
+      final api = _FakeApiClient()..fakeUserId = 'user-b';
+      expect(
+          await WatchIngest.handle(_payload(id: 'late'),
+              queue: queue, api: api),
+          isFalse,
+          reason: 'the bridge keeps it');
+      expect(api.saved, isEmpty);
+    });
+  });
+
   // ── Legacy + backwards compat ───────────────────────────────────────
   group('legacy unwrapped payloads', () {
     test('files written before the envelope shipped drain as untagged',
@@ -257,7 +344,7 @@ void main() {
 
   // ── pendingCount excludes sidecar ───────────────────────────────────
   group('pendingCount', () {
-    test('does not count last_owner.txt', () async {
+    test('does not count the account history', () async {
       await queue.setLastKnownOwner('user-a');
       // No enqueues — count should be 0 even though the sidecar exists.
       expect(queue.pendingCount, 0);
@@ -333,7 +420,7 @@ void main() {
           .whereType<File>()
           .map((f) => f.uri.pathSegments.last)
           .toList();
-      expect(names, contains('last_owner.txt'));
+      expect(names, contains('account_history.txt'));
       expect(names.where((n) => n.endsWith('.tmp')), isEmpty,
           reason: 'the atomic write renames its temp sibling away');
 
