@@ -3326,7 +3326,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_goal_write', true
 insert into private.feature_flags (name, enabled) values ('mcp_gym_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
--- ─────────────── Connector gym log (20280410100000) ───────────────
+-- ─────────────── Connector gym log (20280410105000) ───────────────
 --
 -- log_gym_workout and undo_gym_workout, and the RPCs behind them, are
 -- fail-closed behind a flag no migration writes, so prod stays off until its

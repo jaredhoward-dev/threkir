@@ -728,7 +728,7 @@ and install from there.
   [decisions § 3203](../architecture/decisions.md)). Migration
   `20280410130000` adds `mcp_training_load`, `mcp_badges_and_streaks` and
   `mcp_challenges` and a `training_load_read` key in `mcp_tool_flags()`; it
-  goes after `20280410100000`, whose `gym_log_write` key it keeps. The
+  goes after `20280410105000`, whose `gym_log_write` key it keeps. The
   previous `mcp` function never calls them and ignores the new key.
 - **Plan copies and the park alerts page need `backend@*` before `web@*` and
   the phone builds** ([decisions § 3207](../architecture/decisions.md),

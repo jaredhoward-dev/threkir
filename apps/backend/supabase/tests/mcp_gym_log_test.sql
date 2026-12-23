@@ -1,4 +1,4 @@
--- Pins migration 20280410100000 (issue #1684 P2.1, P2.2; decisions § 3201): a
+-- Pins migration 20280410105000 (issue #1684 P2.1, P2.2; decisions § 3201): a
 -- connected app logs a gym workout and takes back one it logged.
 --
 --   1. A logged workout gives the same totals, sets, lift records and

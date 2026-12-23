@@ -1,6 +1,6 @@
 /// The connector's gym log writes (issue #1684 P2.1, P2.2; decisions § 3201):
 /// log_gym_workout and undo_gym_workout, each one SECURITY DEFINER function
-/// behind the `mcp_gym_log_write` flag (migration 20280410100000). The
+/// behind the `mcp_gym_log_write` flag (migration 20280410105000). The
 /// functions check the session, the flag, ownership and every payload rule;
 /// this file shapes what goes in and words what comes back.
 
