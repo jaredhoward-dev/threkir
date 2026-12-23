@@ -1643,6 +1643,14 @@
     "description": "Inbox line when an account export could not be made."
   },
   "profileNotifRefundFailed": "開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。",
+  "profileNotifPolicyNotice": "接続するAIアシスタントについて、プライバシーポリシーを変更します。開いて変更内容をお読みください。",
+  "@profileNotifPolicyNotice": {
+    "description": "Inbox line for a coming Privacy Policy change. A tap opens the policy section on the web."
+  },
+  "profileNotifUnknown": "新しい通知があります",
+  "@profileNotifUnknown": {
+    "description": "Inbox line for a notification kind this version of the app does not know, with nobody behind it."
+  },
   "profileNotifGeneric": "{name}があなたのアクティビティに反応しました",
   "socialTabFeed": "フィード",
   "socialTabPeople": "ユーザー",

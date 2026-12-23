@@ -6368,6 +6368,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Un remboursement que nous avions lancé n\'a pas pu aboutir. L\'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.';
 
   @override
+  String get profileNotifPolicyNotice =>
+      'Nous modifions notre politique de confidentialité concernant les assistants IA que vous connectez. Ouvrez cette notification pour lire ce qui change.';
+
+  @override
+  String get profileNotifUnknown => 'Vous avez une nouvelle notification';
+
+  @override
   String profileNotifGeneric(String name) {
     return '$name a interagi avec votre activité';
   }

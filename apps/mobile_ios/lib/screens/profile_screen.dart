@@ -1672,6 +1672,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else if (kind == 'park_course_report') {
       // App admins review park course reports in the web queue (§ 2449).
       await _openOnWeb('/admin/reports');
+    } else if (kind == 'policy_notice') {
+      await _openOnWeb('/privacy#ai-connectors');
     } else if (kind == 'course_alert' && item.row.courseAlertId != null) {
       await _openCourseAlert(item.row.courseAlertId!);
     } else if (kind == 'park_course_month_closed' &&
@@ -1932,6 +1934,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifDataExportReady;
       case 'data_export_failed':
         return l10n.profileNotifDataExportFailed;
+      case 'policy_notice':
+        return l10n.profileNotifPolicyNotice;
       case 'refund_failed':
         return l10n.profileNotifRefundFailed;
       case 'message':
@@ -1952,7 +1956,11 @@ class _ProfileScreenState extends State<ProfileScreen>
               )
             : l10n.profileNotifRunCompleted(name);
       default:
-        return l10n.profileNotifGeneric(name);
+        // A kind newer than this build. With nobody behind it, "Someone
+        // interacted with your activity" would be untrue.
+        return item.actor == null
+            ? l10n.profileNotifUnknown
+            : l10n.profileNotifGeneric(name);
     }
   }
 }

@@ -8161,6 +8161,14 @@
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"
   },
+  "profileNotifPolicyNotice": "We're changing our Privacy Policy on AI assistants you connect. Open this to read what changes.",
+  "@profileNotifPolicyNotice": {
+    "description": "Inbox line for a coming Privacy Policy change. A tap opens the policy section on the web."
+  },
+  "profileNotifUnknown": "You have a new notification",
+  "@profileNotifUnknown": {
+    "description": "Inbox line for a notification kind this version of the app does not know, with nobody behind it."
+  },
   "profileNotifGeneric": "{name} interacted with your activity",
   "@profileNotifGeneric": {
     "description": "Fallback notification text for unknown kinds",

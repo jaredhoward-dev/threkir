@@ -6341,6 +6341,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Un reembolso que iniciamos no se pudo completar. El dinero sigue con nosotros y buscaremos otra forma de devolvértelo.';
 
   @override
+  String get profileNotifPolicyNotice =>
+      'Vamos a cambiar nuestra Política de privacidad sobre los asistentes de IA que conectas. Abre esta notificación para leer qué cambia.';
+
+  @override
+  String get profileNotifUnknown => 'Tienes una nueva notificación';
+
+  @override
   String profileNotifGeneric(String name) {
     return '$name interactuó con tu actividad';
   }

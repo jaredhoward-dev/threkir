@@ -6351,6 +6351,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.';
 
   @override
+  String get profileNotifPolicyNotice =>
+      'Vamos alterar a nossa Política de Privacidade sobre os assistentes de IA que liga. Abra para ler o que muda.';
+
+  @override
+  String get profileNotifUnknown => 'Tem uma nova notificação';
+
+  @override
   String profileNotifGeneric(String name) {
     return '$name interagiu com a sua atividade';
   }
@@ -34139,6 +34146,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get profileNotifRefundFailed =>
       'Um reembolso que iniciamos não pôde ser concluído. O dinheiro ainda está conosco e vamos combinar outra forma de devolver.';
+
+  @override
+  String get profileNotifPolicyNotice =>
+      'Vamos mudar nossa Política de Privacidade sobre os assistentes de IA que você conecta. Abra para ler o que muda.';
+
+  @override
+  String get profileNotifUnknown => 'Você tem uma nova notificação';
 
   @override
   String profileNotifGeneric(String name) {

@@ -1643,6 +1643,14 @@
     "description": "Inbox line when an account export could not be made."
   },
   "profileNotifRefundFailed": "Um reembolso que iniciamos não pôde ser concluído. O dinheiro ainda está conosco e vamos combinar outra forma de devolver.",
+  "profileNotifPolicyNotice": "Vamos mudar nossa Política de Privacidade sobre os assistentes de IA que você conecta. Abra para ler o que muda.",
+  "@profileNotifPolicyNotice": {
+    "description": "Inbox line for a coming Privacy Policy change. A tap opens the policy section on the web."
+  },
+  "profileNotifUnknown": "Você tem uma nova notificação",
+  "@profileNotifUnknown": {
+    "description": "Inbox line for a notification kind this version of the app does not know, with nobody behind it."
+  },
   "profileNotifGeneric": "{name} interagiu com sua atividade",
   "socialTabFeed": "Feed",
   "socialTabPeople": "Pessoas",

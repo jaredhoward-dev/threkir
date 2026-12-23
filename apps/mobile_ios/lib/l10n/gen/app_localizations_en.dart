@@ -6286,6 +6286,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'A refund we started couldn\'t be completed. The money is still with us and we\'ll arrange another way to return it.';
 
   @override
+  String get profileNotifPolicyNotice =>
+      'We\'re changing our Privacy Policy on AI assistants you connect. Open this to read what changes.';
+
+  @override
+  String get profileNotifUnknown => 'You have a new notification';
+
+  @override
   String profileNotifGeneric(String name) {
     return '$name interacted with your activity';
   }
