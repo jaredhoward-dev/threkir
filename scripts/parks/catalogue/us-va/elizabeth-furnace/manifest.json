@@ -53,6 +53,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/91596707,way/107768686,way/374939320,way/377518805",
+      "trail_names": [
+        "Bear Wallow Spur Trail",
+        "Mudhole Gap Trail",
+        "Sidewinder Trail",
+        "Tuscarora-Bear Wallow Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "elizabeth-furnace-5k.geojson",
       "elevation_m": 172,
@@ -183,6 +189,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/91596707,way/107768686,way/374939320,way/377518805",
+      "trail_names": [
+        "Bear Wallow Spur Trail",
+        "Mudhole Gap Trail",
+        "Sidewinder Trail",
+        "Tuscarora-Bear Wallow Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "elizabeth-furnace-10k.geojson",
       "elevation_m": 347,
@@ -369,6 +381,13 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/20479674,way/91596707,way/91596813,way/91759292,way/91896583,way/107768686,way/374939320,way/376991470,way/377518805,way/394164770,way/539449745,way/973871540,way/1443542466",
+      "trail_names": [
+        "Bear Wallow Spur Trail",
+        "Massanutten Trail",
+        "Mudhole Gap Trail",
+        "Sidewinder Trail",
+        "Tuscarora-Bear Wallow Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "elizabeth-furnace-half.geojson",
       "elevation_m": 840,
@@ -617,6 +636,13 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/20479674,way/91596707,way/91596813,way/91759292,way/91896583,way/107768686,way/374939320,way/376991470,way/377518805,way/394164770,way/539449745,way/973871540,way/1443542466",
+      "trail_names": [
+        "Bear Wallow Spur Trail",
+        "Massanutten Trail",
+        "Mudhole Gap Trail",
+        "Sidewinder Trail",
+        "Tuscarora-Bear Wallow Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "elizabeth-furnace-marathon.geojson",
       "elevation_m": 1681,

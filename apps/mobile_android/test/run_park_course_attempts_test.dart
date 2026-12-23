@@ -117,6 +117,7 @@ class _FakeApi extends ApiClient {
           checkpoints: const [],
           seasonalClosures: const [],
           seasonOpenEnded: false,
+          trailNames: const [],
           createdAt: created,
         ),
         segment: GlobalSegmentRow(

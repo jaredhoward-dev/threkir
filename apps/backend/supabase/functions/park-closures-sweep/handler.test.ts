@@ -12,7 +12,7 @@ import { assert, assertEquals, assertMatch } from 'https://deno.land/std@0.224.0
 import type { DbClient } from '../_shared/database.ts';
 import { CRON_SECRET_MIN_CHARS } from '../events-refund-sweep/lib.ts';
 import { makeParkClosuresSweepHandler } from './handler.ts';
-import { NPS_ALERTS_URL, REQUEST_GAP_MS } from './lib.ts';
+import { NPS_ALERTS_URL, REQUEST_GAP_MS, type SweepCourse } from './lib.ts';
 
 const SECRET = 's'.repeat(CRON_SECRET_MIN_CHARS);
 const KEY = 'nps-test-key';
@@ -25,11 +25,11 @@ const CONFIG = Deno.readTextFileSync(new URL('../../config.toml', import.meta.ur
 interface Target {
   park_id: string;
   nps_park_code: string;
-  courses: Array<{ id: string; name: string }>;
+  courses: SweepCourse[];
 }
 
-const SHEN: Target = { park_id: 'park-shen', nps_park_code: 'shen', courses: [{ id: 'big-meadows', name: 'Big Meadows Loop' }] };
-const PRWI: Target = { park_id: 'park-prwi', nps_park_code: 'prwi', courses: [{ id: 'mary-byrd', name: 'Mary Byrd Branch Trail' }] };
+const SHEN: Target = { park_id: 'park-shen', nps_park_code: 'shen', courses: [{ id: 'big-meadows', name: 'Big Meadows Loop', trail_names: [] }] };
+const PRWI: Target = { park_id: 'park-prwi', nps_park_code: 'prwi', courses: [{ id: 'mary-byrd', name: 'Mary Byrd Branch Trail', trail_names: [] }] };
 
 function harness(opts: {
   targets?: Target[];
@@ -141,7 +141,7 @@ Deno.test('ten parks a request, with a pause before each later one', async () =>
   const targets = Array.from({ length: 23 }, (_, i): Target => ({
     park_id: `p${i}`,
     nps_park_code: `pk${String(i).padStart(2, '0')}`,
-    courses: [{ id: `c${i}`, name: 'Loop' }],
+    courses: [{ id: `c${i}`, name: 'Loop', trail_names: [] }],
   }));
   const h = harness({ targets, npsAnswer: () => Response.json({ total: '0', start: '0', data: [] }) });
   assertEquals((await h.handler(cron())).status, 200);

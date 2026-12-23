@@ -58,6 +58,10 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/21448017,way/24934034,way/27222678,way/27431160,way/28354234,way/28354237,way/40797523,way/137999553,way/137999604,way/137999606,way/274709117,way/547768633,way/802316222,way/986746189,way/1340623542,way/1340623543,way/1340623548,way/1340623549,way/1378973010,way/1381706463,way/1381706464",
+      "trail_names": [
+        "Pinehurst Branch Trail",
+        "Western Ridge Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "rock-creek-park-5k.geojson",
       "elevation_m": 113,
@@ -296,6 +300,12 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/21448017,way/22942291,way/23113745,way/23113750,way/23113751,way/24934034,way/25856529,way/27222678,way/27222680,way/27222684,way/27222686,way/27431160,way/28354234,way/28354237,way/40797523,way/137999553,way/137999593,way/137999604,way/137999606,way/274709117,way/802311441,way/802316222,way/986741082,way/986741084,way/986741085,way/986746189,way/986763944,way/986763945,way/986763948,way/986763951,way/986776975,way/1177950227,way/1177950228,way/1177950229,way/1340623542,way/1340623543,way/1340623548,way/1340623549,way/1381706463,way/1381706464,way/1431748139,way/1431748140,way/1431748142,way/1431748143,way/1544868894",
+      "trail_names": [
+        "Pinehurst Branch Trail",
+        "Riley Spring Bridge",
+        "Valley Trail",
+        "Western Ridge Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "rock-creek-park-10k.geojson",
       "elevation_m": 203,
@@ -600,6 +610,11 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/21448017,way/22942291,way/23113745,way/23113746,way/23113750,way/23113751,way/24934034,way/25856527,way/25856529,way/27222678,way/27222680,way/27222684,way/27222686,way/27431149,way/27431152,way/27431160,way/28354229,way/28354234,way/28354237,way/40797523,way/40797524,way/137999601,way/137999604,way/137999606,way/274709117,way/547768630,way/802311441,way/802316222,way/802330528,way/802330529,way/915597060,way/986741084,way/986741085,way/986746189,way/986763948,way/986763951,way/986776975,way/1340623542,way/1340623543,way/1340623548,way/1340623549,way/1381706461,way/1381706462,way/1381706463,way/1381706464,way/1431748139,way/1431748140,way/1431748142,way/1431748143,way/1544868894",
+      "trail_names": [
+        "Riley Spring Bridge",
+        "Valley Trail",
+        "Western Ridge Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "rock-creek-park-half.geojson",
       "elevation_m": 403,

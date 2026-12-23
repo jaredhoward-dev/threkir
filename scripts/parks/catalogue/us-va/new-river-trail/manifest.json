@@ -54,6 +54,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20576597,way/206757921,way/206757926,way/206757928,way/206757937,way/1436092214,way/1436092215",
+      "trail_names": [
+        "New River Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "foster-falls-to-hiwassee-half.geojson",
       "elevation_m": 3,
@@ -198,6 +201,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20576579,way/20576597,way/34715288,way/34874995,way/206757899,way/206757905,way/206757920,way/206757921,way/206757922,way/206757923,way/206757926,way/206757928,way/206757931,way/206757933,way/206757934,way/206757935,way/206757936,way/206757937,way/206757938,way/206766787,way/206766814,way/925792221,way/1318480260,way/1318480261,way/1436092214,way/1436092215",
+      "trail_names": [
+        "New River Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "austinville-to-pulaski-marathon.geojson",
       "elevation_m": 143,
@@ -484,6 +490,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20576579,way/20576597,way/34854501,way/34874995,way/206757899,way/206757905,way/206757920,way/206757921,way/206757922,way/206757923,way/206757925,way/206757926,way/206757928,way/206757929,way/206757930,way/206757931,way/206757933,way/206757934,way/206757935,way/206757936,way/206757937,way/206757938,way/206766787,way/206766814,way/383491109,way/383491110,way/925792221,way/1313136473,way/1318480260,way/1318480261,way/1436092214,way/1436092215",
+      "trail_names": [
+        "Dora Trail",
+        "New River Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "ivanhoe-to-pulaski-50k.geojson",
       "elevation_m": 171,
@@ -828,6 +838,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19937173,way/19937636,way/20576579,way/20576597,way/34854501,way/34874995,way/169790066,way/206757899,way/206757905,way/206757920,way/206757921,way/206757922,way/206757923,way/206757925,way/206757926,way/206757927,way/206757928,way/206757929,way/206757930,way/206757931,way/206757932,way/206757933,way/206757934,way/206757935,way/206757936,way/206757937,way/206757938,way/206766783,way/206766787,way/206766796,way/206766800,way/206766804,way/206766805,way/206766806,way/206766807,way/206766808,way/206766809,way/206766810,way/206766811,way/206766813,way/206766814,way/206766816,way/263295760,way/263295761,way/383491109,way/383491110,way/772240836,way/806097951,way/925792220,way/925792221,way/1108371680,way/1108371681,way/1303196264,way/1313136473,way/1318480260,way/1318480261,way/1436092214,way/1436092215",
+      "trail_names": [
+        "Dora Trail",
+        "New River Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "galax-to-pulaski-50mi.geojson",
       "elevation_m": 243,

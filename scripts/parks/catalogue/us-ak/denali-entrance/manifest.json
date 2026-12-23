@@ -55,6 +55,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/262782306,way/262975057,way/263393958,way/263393959,way/274893736,way/274893738,way/274893748,way/367207506,way/444582927,way/444582928,way/444582929,way/444582935,way/444582940,way/444582948,way/444582950,way/444582953,way/1080332428",
+      "trail_names": [
+        "Horseshoe Lake Trail",
+        "McKinley Station Trail",
+        "Spruce Loop",
+        "Taiga Loop"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "denali-entrance-5k.geojson",
       "elevation_m": 69,
@@ -257,6 +263,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/262782306,way/262975057,way/263379226,way/263381789,way/263393958,way/263393959,way/268230666,way/274893736,way/274893738,way/274893748,way/367018415,way/367018417,way/367207506,way/444582923,way/444582924,way/444582925,way/444582927,way/444582928,way/444582929,way/444582935,way/444582940,way/444582944,way/444582948,way/444582950,way/444582953,way/1080332428",
+      "trail_names": [
+        "Horseshoe Lake Trail",
+        "McKinley Station Trail",
+        "Meadowview Trail",
+        "Roadside Trail",
+        "Rock Creek Trail",
+        "Spruce Loop",
+        "Taiga Loop"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "denali-entrance-10k.geojson",
       "elevation_m": 250,
@@ -527,6 +542,16 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/262782306,way/262975057,way/263379226,way/263381789,way/263393958,way/263393959,way/263393961,way/268230666,way/274893736,way/274893738,way/274893748,way/367018415,way/367018417,way/444582923,way/444582924,way/444582925,way/444582927,way/444582928,way/444582929,way/444582930,way/444582935,way/444582940,way/444582944,way/444582948,way/444582950,way/1080332428",
+      "trail_names": [
+        "Horseshoe Lake Trail",
+        "McKinley Station Trail",
+        "Meadowview Trail",
+        "Morino Loop",
+        "Roadside Trail",
+        "Rock Creek Trail",
+        "Spruce Loop",
+        "Taiga Loop"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "denali-entrance-half.geojson",
       "elevation_m": 509,

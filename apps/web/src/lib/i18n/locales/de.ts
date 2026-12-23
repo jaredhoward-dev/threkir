@@ -7474,6 +7474,8 @@ export const messages = {
 	"admin.parkAlerts.loadFailed": "Die Warnungen konnten nicht geladen werden: {error}",
 	"admin.parkAlerts.matchNamed": "Die Warnung nennt diese Strecke",
 	"admin.parkAlerts.matchParkWide": "Die Warnung meldet den ganzen Park oder alle Wege als gesperrt",
+	"admin.parkAlerts.matchTrail": "Die Warnung sperrt {trail}; diese Strecke verläuft darauf",
+	"admin.parkAlerts.matchTrailUnclear": "Die Warnung sperrt möglicherweise einen Teil von {trail}; diese Strecke verläuft darauf. Prüfe, wo",
 	"admin.parkAlerts.firstSeen": "Erstmals gesehen am {date}",
 	"admin.parkAlerts.gone": "Der NPS führt diese Warnung nicht mehr",
 	"admin.parkAlerts.courseClosed": "Diese Strecke ist bereits gesperrt.",

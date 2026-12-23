@@ -54,6 +54,9 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/9117231,way/9152678,way/44190819,way/44190820,way/54252717,way/54252737,way/54252738,way/54252747,way/54252761,way/54252762,way/54252778,way/54252793,way/54252797,way/157326789,way/313842837,way/368369510,way/958674572,way/1101198929,way/1101198930",
+      "trail_names": [
+        "Cochran Shoals"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "chattahoochee-river-cochran-shoals-5k.geojson",
       "elevation_m": 61,

@@ -38,7 +38,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _handPlaced = <String, int>{
-  'lib/screens/run_screen.dart': 6,
+  // None is over the recording map, whose panel and cards MapUnderPanel
+  // places: the idle page's Start area and the button in it (a scrolling page
+  // with no map under Start), the countdown scrim's Tap to cancel, and the
+  // hold-to-stop caption, which hangs on its own button.
+  'lib/screens/run_screen.dart': 4,
 };
 
 /// Labelled buttons floating over a map (rule 3) per screen, still owed.
@@ -46,9 +50,7 @@ const _handPlaced = <String, int>{
 const _labelledOverMap = <String, int>{};
 
 /// Map pages whose app bar holds something other than the page's name.
-const _barWithoutTitle = <String, String>{
-  'lib/screens/route_builder_screen.dart': 'the place search field',
-};
+const _barWithoutTitle = <String, String>{};
 
 /// System-inset reads left in a file that builds the template (rule 1),
 /// still owed. May only shrink.
@@ -60,12 +62,7 @@ const _readsInset = <String, int>{
 
 /// `MapRoundButton`s seated by hand rather than in the template's `controls`
 /// or by `MapControlSeat` (rule 7), per file. May only shrink.
-const _unseated = <String, int>{
-  // The draw toggle, in the row of drawing tools under the search field beside
-  // the Trail / Road / Straight switch it belongs with. It was an IconButton
-  // this guard could not see.
-  'lib/screens/route_builder_screen.dart': 1,
-};
+const _unseated = <String, int>{};
 
 const _migrated = <String>{
   'lib/screens/explore_screen.dart',

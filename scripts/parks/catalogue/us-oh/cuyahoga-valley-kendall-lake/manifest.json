@@ -57,6 +57,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/281212394,way/399248511,way/539542353,way/545849863,way/545849864,way/593465405,way/593465406,way/593465407,way/593465408,way/594286597,way/779128861,way/779128862,way/982352422,way/982352424,way/1151052970,way/1151052971,way/1151052975,way/1151052976,way/1151061178,way/1151094317,way/1151094318",
+      "trail_names": [
+        "Cross Country Trail",
+        "Lake / Cross Country Trail",
+        "Lake Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "cuyahoga-valley-kendall-lake-5k.geojson",
       "elevation_m": 99,
@@ -251,6 +256,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/281212394,way/399248511,way/539542353,way/545849863,way/545849864,way/593465405,way/593465406,way/593465407,way/593465408,way/593465410,way/594286597,way/779128861,way/779128862,way/982352422,way/982352424,way/1151052971,way/1151052972,way/1151052974,way/1151052975,way/1151061178,way/1151094317,way/1152477084",
+      "trail_names": [
+        "Cross Country Trail",
+        "Lake / Cross Country Trail",
+        "Lake Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "cuyahoga-valley-kendall-lake-10k.geojson",
       "elevation_m": 197,
@@ -504,6 +514,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/281212394,way/399248511,way/539542352,way/539542353,way/545849863,way/545849864,way/593465405,way/593465406,way/593465407,way/593465408,way/593465410,way/594286597,way/779128861,way/779128862,way/982352421,way/982352422,way/982352424,way/1151052970,way/1151052971,way/1151052974,way/1151052975,way/1151052976,way/1151061178,way/1151094317,way/1151094318,way/1152477084",
+      "trail_names": [
+        "Cross Country Trail",
+        "Lake / Cross Country Trail",
+        "Lake Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "cuyahoga-valley-kendall-lake-half.geojson",
       "elevation_m": 417,

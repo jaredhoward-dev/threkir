@@ -54,6 +54,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/43026638,way/43026640,way/895276124,way/906684083",
+      "trail_names": [
+        "Bald Cypress Trail",
+        "Cape Henry Trail",
+        "Osmanthus Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "first-landing-5k.geojson",
       "elevation_m": 0,
@@ -168,6 +173,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/43026638,way/43026640,way/43026643,way/305177455,way/305178439,way/895276124,way/906683775,way/906684083",
+      "trail_names": [
+        "Bald Cypress Trail",
+        "Cape Henry Trail",
+        "Fox Run Trail",
+        "High Dune Trail",
+        "Kingfisher Trail",
+        "Long Creek Trail",
+        "Osmanthus Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "first-landing-10k.geojson",
       "elevation_m": 37,
@@ -338,6 +352,16 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/43026638,way/43026640,way/43026643,way/152752600,way/305176721,way/305177455,way/310898949,way/895276124,way/895543105,way/906683773,way/906683774,way/906683775,way/906683776,way/906684083,way/1322714186,way/1322714187",
+      "trail_names": [
+        "Bald Cypress Trail",
+        "Cape Henry Trail",
+        "Fox Run Trail",
+        "High Dune Trail",
+        "Long Creek Trail",
+        "Osmanthus Trail",
+        "Osprey Trail",
+        "White Hill Lake Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "first-landing-half.geojson",
       "elevation_m": 111,
@@ -579,6 +603,16 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/43026638,way/43026640,way/43026643,way/152752600,way/305176721,way/305177455,way/310898949,way/895276124,way/895543105,way/906683773,way/906683774,way/906683775,way/906683776,way/906684083,way/1322714186,way/1322714187",
+      "trail_names": [
+        "Bald Cypress Trail",
+        "Cape Henry Trail",
+        "Fox Run Trail",
+        "High Dune Trail",
+        "Long Creek Trail",
+        "Osmanthus Trail",
+        "Osprey Trail",
+        "White Hill Lake Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "first-landing-marathon.geojson",
       "elevation_m": 224,

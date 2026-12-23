@@ -55,6 +55,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/249514461,way/328309633,way/328487257,way/328487261,way/328487267,way/328487274,way/1264691893",
+      "trail_names": [
+        "Black Rock Canyon Trail",
+        "Burnt Hill Trail",
+        "California Riding and Hiking Trail",
+        "Canyon View Trail",
+        "Eureka Peak Trail",
+        "Short Loop Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "joshua-tree-black-rock-10k.geojson",
       "elevation_m": 380,
@@ -209,6 +217,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/249514461,way/328309633,way/328487257,way/328487261,way/328487267,way/328487274,way/1264691893",
+      "trail_names": [
+        "Black Rock Canyon Trail",
+        "Burnt Hill Trail",
+        "California Riding and Hiking Trail",
+        "Canyon View Trail",
+        "Eureka Peak Trail",
+        "Short Loop Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "joshua-tree-black-rock-half.geojson",
       "elevation_m": 782,

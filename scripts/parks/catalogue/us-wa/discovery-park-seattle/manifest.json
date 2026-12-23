@@ -45,6 +45,10 @@
       "difficulty": "moderate",
       "geometry_source": "osm",
       "source_ref": "way/170013780,way/1314061021,way/384172551,way/384172550,way/1314061022,way/1314064525,way/1314064526,way/270260673,way/1314061024,way/1314064534,way/159547043,way/1415499540,way/1415499539,way/43033817,way/1314061020",
+      "trail_names": [
+        "Loop Trail",
+        "Utah Street"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "discovery-park-loop-trail.geojson",
       "distance_m": 4541,

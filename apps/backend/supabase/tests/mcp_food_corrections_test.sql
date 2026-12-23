@@ -17,6 +17,8 @@
 --   6. Neither `authenticated` nor `anon` can call any of it.
 begin;
 select plan(62);
+-- What each consent page opens is mcp_consent_page_test.sql's subject.
+select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values

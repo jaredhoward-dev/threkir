@@ -66,6 +66,7 @@ import { connectorSpecs, connectorWays, gateParkConnectors, gateParkRealignments
 import { buildRouteGuide } from './lib/route_guide.mjs';
 import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
 import { parkShortNames } from './lib/short_name.mjs';
+import { walkedTrailNames } from './lib/trail_names.mjs';
 import { assertNoThirdPartyMarks } from './lib/third_party_marks.mjs';
 import { walkIn, walkInFeature } from './lib/walk_in.mjs';
 
@@ -275,6 +276,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			...adjusted,
 			geometry_source: 'osm',
 			source_ref: sourceRef(course.osm_ways, sequence, ways),
+			trail_names: walkedTrailNames(sequence, ways),
 			source_checked_at: snapshot.fetched_at,
 			geojson: `${course.slug}.geojson`,
 			distance_m: Math.round(distanceM),
@@ -429,6 +431,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			...adjusted,
 			geometry_source: 'osm',
 			source_ref: sourceRef(race.osm_ways, sequence, ways),
+			trail_names: walkedTrailNames(sequence, ways),
 			source_checked_at: snapshot.fetched_at,
 			geojson: `${race.slug}.geojson`,
 			elevation_m: gainM,
@@ -621,6 +624,7 @@ function buildLinearRace(spec, snapshot, race, listed, targetM, warn) {
 			...adjusted,
 			geometry_source: 'osm',
 			source_ref: sourceRef(race.osm_ways, cut.sequence, cut.ways),
+			trail_names: walkedTrailNames(cut.sequence, cut.ways),
 			source_checked_at: snapshot.fetched_at,
 			geojson: `${race.slug}.geojson`,
 			elevation_m: gainM,

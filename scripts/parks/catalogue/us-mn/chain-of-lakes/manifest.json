@@ -45,6 +45,9 @@
       "difficulty": "easy",
       "geometry_source": "osm",
       "source_ref": "way/967606898,way/967606899,way/148018528,way/1386637273,way/1386637276,way/1386637275,way/1386637277,way/1386637274",
+      "trail_names": [
+        "Lake Harriet Walking Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "lake-harriet-walking-loop.geojson",
       "distance_m": 4514,
@@ -144,6 +147,10 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/967606898,way/967606899,way/148018528,way/1386637273,way/1386637276,way/1386637275,way/1386637277,way/1386637274,way/103424438,way/1504768514,way/1504768513,way/103424437,way/1504768511,way/1504768512,way/103424436",
+      "trail_names": [
+        "Lake Harriet Walking Trail",
+        "William Berry Parkway Walking Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "chain-of-lakes-5k.geojson",
       "elevation_m": 4,
@@ -251,6 +258,10 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/967606898,way/967606899,way/148018528,way/1386637273,way/1386637276,way/1386637275,way/1386637277,way/1386637274,way/103424438,way/1504768514,way/1504768513,way/103424437,way/1504768511,way/1504768512,way/103424436",
+      "trail_names": [
+        "Lake Harriet Walking Trail",
+        "William Berry Parkway Walking Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "chain-of-lakes-10k.geojson",
       "elevation_m": 10,

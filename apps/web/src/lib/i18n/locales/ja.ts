@@ -7469,6 +7469,8 @@ export const messages = {
 	"admin.parkAlerts.loadFailed": "アラートを読み込めませんでした：{error}",
 	"admin.parkAlerts.matchNamed": "アラートにこのコース名が含まれています",
 	"admin.parkAlerts.matchParkWide": "アラートによると公園全体またはすべてのトレイルが閉鎖されています",
+	"admin.parkAlerts.matchTrail": "アラートによると、このコースが通る{trail}が閉鎖されています",
+	"admin.parkAlerts.matchTrailUnclear": "アラートによると、このコースが通る{trail}の一部が閉鎖されている可能性があります。場所を確認してください",
 	"admin.parkAlerts.firstSeen": "初回検出 {date}",
 	"admin.parkAlerts.gone": "NPSはこのアラートの掲載を終了しました",
 	"admin.parkAlerts.courseClosed": "このコースはすでに閉鎖されています。",

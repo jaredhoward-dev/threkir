@@ -115,6 +115,7 @@ function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data =
       calls.session.push(token);
       return Promise.resolve('live');
     },
+    readConsentPage: () => Promise.resolve(2),
     listRecentRuns: (token, userId, opts) => {
       calls.runs.push({ token, userId, ...opts });
       return Promise.resolve(rows);

@@ -54,6 +54,9 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/8647027,way/8647120,way/8649915,way/127441120,way/127441122,way/127441126,way/127441602,way/485257987,way/494970975,way/505210791,way/505210792,way/647064950,way/647064953,way/647064956,way/647064966,way/802067327,way/802067329,way/802067331,way/802067335,way/802067336,way/942668936,way/1046991058,way/1070099604,way/1070099605,way/1070099609,way/1083635635,way/1113468251,way/1113468257,way/1113468259,way/1134059958,way/1134059959,way/1271412882,way/1290332344,way/1290332345,way/1426524541,way/1522725652",
+      "trail_names": [
+        "Franklin Park Service Road"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "franklin-park-5k.geojson",
       "elevation_m": 62,
@@ -317,6 +320,9 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/8647027,way/8647120,way/8649915,way/127441120,way/127441122,way/127441126,way/127441602,way/485257987,way/494970975,way/505210791,way/505210792,way/647064950,way/647064953,way/647064956,way/647064966,way/802067327,way/802067329,way/802067331,way/802067335,way/802067336,way/942668936,way/1046991058,way/1070099604,way/1070099605,way/1070099609,way/1083635635,way/1113468251,way/1113468257,way/1113468259,way/1134059958,way/1134059959,way/1271412882,way/1290332344,way/1290332345,way/1426524541,way/1522725652",
+      "trail_names": [
+        "Franklin Park Service Road"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "franklin-park-10k.geojson",
       "elevation_m": 130,

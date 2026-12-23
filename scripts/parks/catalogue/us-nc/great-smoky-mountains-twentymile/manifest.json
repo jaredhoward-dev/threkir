@@ -56,6 +56,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/167434423,way/167434429,way/167434465,way/437075646,way/437075654",
+      "trail_names": [
+        "Twentymile Loop Trail",
+        "Twentymile Trail",
+        "Wolf Ridge Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "great-smoky-mountains-twentymile-half.geojson",
       "elevation_m": 787,

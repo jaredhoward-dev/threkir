@@ -697,8 +697,12 @@ String _fromJsonExpr(_Column c, Set<String> enums) {
     // Postgres array — PostgREST returns a JSON array. Cast the whole value
     // to List first, then narrow each element to the scalar Dart type.
     final scalar = _pgToDart[c.pgType] ?? 'dynamic';
-    final body = '($key as List<dynamic>).cast<$scalar>()';
-    return c.nullable ? '$key == null ? null : $body' : body;
+    // A NOT NULL array reads as empty when the key is absent, for the reason
+    // the booleans below read as false: a copy the phone saved before the
+    // column existed must still open.
+    return c.nullable
+        ? '$key == null ? null : ($key as List<dynamic>).cast<$scalar>()'
+        : '($key as List<dynamic>? ?? const []).cast<$scalar>()';
   }
   switch (dart) {
     case 'String':

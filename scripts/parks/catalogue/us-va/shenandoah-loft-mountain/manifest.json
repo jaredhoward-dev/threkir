@@ -57,6 +57,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20501463,way/603515404,way/603515405,way/819966310,way/846246104,way/1112412195,way/1415498127,way/1415498129",
+      "trail_names": [
+        "Appalachian Trail",
+        "Frazier Discovery Trail",
+        "Loft Mountain Campground Trail 1"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "shenandoah-loft-mountain-5k.geojson",
       "elevation_m": 199,
@@ -209,6 +214,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20501463,way/603515404,way/603515405,way/819966310,way/846246104,way/1112412195,way/1415498127,way/1415498129",
+      "trail_names": [
+        "Appalachian Trail",
+        "Frazier Discovery Trail",
+        "Loft Mountain Campground Trail 1"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "shenandoah-loft-mountain-10k.geojson",
       "elevation_m": 398,
@@ -415,6 +425,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/286498119,way/603526911,way/603526912,way/603526913,way/603526914,way/603526915,way/603526927,way/603526932,way/880005076,way/908200349,way/1418119576",
+      "trail_names": [
+        "Appalachian Trail",
+        "Big Run Loop Trail",
+        "Big Run Loop Trail North",
+        "Big Run Portal Trail",
+        "Rockytop Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "shenandoah-loft-mountain-half.geojson",
       "elevation_m": 735,
@@ -628,6 +645,20 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20480571,way/213842147,way/286498099,way/286498119,way/286526611,way/286526612,way/286526613,way/319751620,way/319751621,way/319751622,way/603526911,way/603526912,way/603526913,way/603526914,way/603526915,way/603526930,way/603526931,way/603526932,way/879396941,way/880005076,way/908200349,way/1040977372,way/1418119576",
+      "trail_names": [
+        "Appalachian Trail",
+        "Austin Mountain Trail",
+        "Big Run Loop Trail",
+        "Big Run Loop Trail North",
+        "Big Run Portal Trail",
+        "Blackrock Spur Trail",
+        "Doyles River Trail",
+        "Furnace Mountain Trail",
+        "Jones Run Trail",
+        "Madison Run Fire Road",
+        "Rockytop Trail",
+        "Trayfoot Mountain Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "shenandoah-loft-mountain-marathon.geojson",
       "elevation_m": 1820,

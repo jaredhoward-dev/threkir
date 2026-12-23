@@ -257,6 +257,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_spend_tool_call', true),
   ('mcp_tool_failures_summary', true),
   ('mcp_tool_flags', true),
+  ('mcp_consent_page', true),
   ('mcp_training_plans', true),
   ('mcp_training_prefs', true),
   ('mcp_undo_plan_change', true),

@@ -17228,7 +17228,8 @@ export async function adminDecideSegmentEffortAppeal(
 }
 
 /** `park_course_nps_alerts.match`, a rail in check_constraint_unions.mjs. */
-export type ParkNpsAlertMatch = 'named' | 'park_wide';
+export type ParkNpsAlertMatch = 'named' | 'trail' | 'trail_unclear' | 'park_wide';
+const PARK_NPS_ALERT_MATCHES: readonly ParkNpsAlertMatch[] = ['named', 'trail', 'trail_unclear', 'park_wide'];
 /** `park_course_nps_alerts.review_status`, a rail in check_constraint_unions.mjs. */
 export type ParkNpsAlertStatus = 'pending' | 'reviewed' | 'dismissed';
 
@@ -17249,6 +17250,10 @@ export interface ParkNpsAlert {
 	description: string;
 	url: string | null;
 	match: ParkNpsAlertMatch;
+	/** For `trail` and `trail_unclear`: the trail of the course the alert names,
+	 *  and the alert's words that matched it. */
+	matched_trail: string | null;
+	matched_text: string | null;
 	review_status: ParkNpsAlertStatus;
 	reviewed_at: string | null;
 	first_seen_at: string;
@@ -17277,7 +17282,9 @@ export async function fetchParkNpsAlerts(status: ParkNpsAlertStatus = 'pending')
 		url: r.url ?? null,
 		reviewed_at: r.reviewed_at ?? null,
 		gone_at: r.gone_at ?? null,
-		match: r.match === 'park_wide' ? 'park_wide' : 'named',
+		match: PARK_NPS_ALERT_MATCHES.find((m) => m === r.match) ?? 'named',
+		matched_trail: r.matched_trail ?? null,
+		matched_text: r.matched_text ?? null,
 		review_status: r.review_status === 'reviewed' || r.review_status === 'dismissed' ? r.review_status : 'pending',
 	}));
 }
