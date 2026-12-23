@@ -27,6 +27,7 @@ import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type Se
 import type { FoodLogRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
+import { restorableOf } from './trash.ts';
 import { parseConsentPage } from './consent_page.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
@@ -330,7 +331,7 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_delete_gym_routine', { p_id: routineId }).single();
       if (error) throw gymWriteFailure(error, 'gym_routine_delete_failed');
       const row = data as { id: string; title: string; workouts_kept: number };
-      return { routine_id: row.id, title: row.title, workouts_kept: row.workouts_kept };
+      return { routine_id: row.id, title: row.title, workouts_kept: row.workouts_kept, ...restorableOf(data) };
     },
   },
   // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3201).
@@ -353,7 +354,7 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_undo_gym_workout', { p_id: workoutId }).single();
       if (error) throw gymWriteFailure(error, 'gym_workout_undo_failed');
       const row = data as { id: string; started_at: string };
-      return { workout_id: row.id, started_at: row.started_at };
+      return { workout_id: row.id, started_at: row.started_at, ...restorableOf(data) };
     },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
@@ -379,7 +380,7 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_delete_session_plan', { p_id: planId }).single();
       if (error) throw planWriteFailure(error, 'session_plan_delete_failed');
       const row = data as { id: string; title: string; sessions_kept: number };
-      return { plan_id: row.id, title: row.title, sessions_kept: row.sessions_kept } satisfies PlanDeleteResult;
+      return { plan_id: row.id, title: row.title, sessions_kept: row.sessions_kept, ...restorableOf(data) } satisfies PlanDeleteResult;
     },
   },
   // Off unless both `mcp_food_write` and `mcp_food_log` are on (decisions
@@ -401,7 +402,11 @@ const handler = makeMcpHandler({
     deleteFoodEntry: async (token, entryId) => {
       const { data, error } = await userClient(token).rpc('mcp_delete_food_entry', { p_id: entryId });
       if (error) throw foodWriteFailure(error);
-      return { deleted: foodRow(data), repeated: (data as { repeated?: unknown } | null)?.repeated === true };
+      return {
+        deleted: foodRow(data),
+        repeated: (data as { repeated?: unknown } | null)?.repeated === true,
+        ...restorableOf(data),
+      };
     },
   },
   // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):

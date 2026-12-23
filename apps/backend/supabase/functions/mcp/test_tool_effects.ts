@@ -11,6 +11,9 @@ export type ToolEffect = {
   repeatable: boolean;
   /// Why an `add` tool may reach a function that updates or deletes rows.
   adds_only_because?: string;
+  /// Set on a `delete` whose item goes to Recently deleted while that switch is
+  /// on for the runner (decisions § 3215).
+  restorable?: true;
 };
 
 const read: ToolEffect = { does: 'read', repeatable: true };
@@ -61,11 +64,11 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   update_food_entry: { does: 'change', repeatable: true },
   update_session_plan: { does: 'change', repeatable: true },
 
-  delete_food_entry: { does: 'delete', repeatable: true },
-  delete_gym_routine: { does: 'delete', repeatable: true },
-  delete_session_plan: { does: 'delete', repeatable: true },
+  delete_food_entry: { does: 'delete', repeatable: true, restorable: true },
+  delete_gym_routine: { does: 'delete', repeatable: true, restorable: true },
+  delete_session_plan: { does: 'delete', repeatable: true, restorable: true },
   discard_training_plan_draft: { does: 'delete', repeatable: true },
-  undo_gym_workout: { does: 'delete', repeatable: true },
+  undo_gym_workout: { does: 'delete', repeatable: true, restorable: true },
 };
 
 /// The four hints an effect calls for. destructiveHint is true for a change as

@@ -138,6 +138,7 @@ import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
+import { type Restorable, RESTORE_NOTICE, restoreText } from './trash.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -260,7 +261,7 @@ export interface FoodWriteDeps {
   updateFoodEntry: (token: string, entryId: string, changes: FoodChanges) => Promise<{ entry: FoodLogRow; previous: FoodLogRow }>;
   /// Resolves to the row as it was; `repeated` when an earlier call within the
   /// day deleted it and this one changed nothing.
-  deleteFoodEntry: (token: string, entryId: string) => Promise<{ deleted: FoodLogRow; repeated: boolean }>;
+  deleteFoodEntry: (token: string, entryId: string) => Promise<{ deleted: FoodLogRow; repeated: boolean } & Restorable>;
 }
 
 export interface TrainingWriteDeps {
@@ -837,7 +838,8 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
     {
       title: 'Delete a session plan',
       description:
-        'Deletes one of your own personal session plans for good: there is no undo. First name the plan to the runner (its title, and when it was last followed) and delete it only after they say yes in this conversation. Follow-along sessions already done with it stay in your history. Club plans, plans shared publicly and plans a club class follows cannot be deleted.',
+        'Deletes one of your own personal session plans. First name the plan to the runner (its title, and when it was last followed) and delete it only after they say yes in this conversation. Follow-along sessions already done with it stay in your history. Club plans, plans shared publicly and plans a club class follows cannot be deleted. ' +
+        RESTORE_NOTICE,
       inputSchema: fromJsonSchema<{ plan_id: string }>({
         type: 'object',
         properties: {
@@ -853,7 +855,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       if (!isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
       return await planWriteCall(
         () => writes.deletePlan(auth.token, args.plan_id),
-        (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : ''),
+        (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : '') + ` ${restoreText(r)}`,
       );
     },
   );

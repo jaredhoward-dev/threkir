@@ -39,7 +39,7 @@ function setup(o: { flags?: Partial<ToolFlags>; repeated?: boolean; fail?: Error
     },
     undoWorkout: (token, id) => {
       calls.push({ dep: 'undo', token, args: id });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ workout_id: id, started_at: '2026-12-18T23:00:00+00:00' });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ workout_id: id, started_at: '2026-12-18T23:00:00+00:00', restorable_until: null });
     },
   };
   const flags = { ...NO_TOOL_FLAGS, ...(o.flags ?? { gym_log_write: true }) };
@@ -127,7 +127,7 @@ Deno.test('a workout without its id, length, unit or a real start is refused bef
 Deno.test('undo_gym_workout names what it removed', async () => {
   const { handler, calls } = setup();
   const res = await call(handler, 'undo_gym_workout', { workout_id: WORKOUT_ID });
-  assertEquals(res.result.structuredContent, { workout_id: WORKOUT_ID, started_at: '2026-12-18T23:00:00+00:00' });
+  assertEquals(res.result.structuredContent, { workout_id: WORKOUT_ID, started_at: '2026-12-18T23:00:00+00:00', restorable_until: null });
   assertEquals(calls, [{ dep: 'undo', token: TOKEN, args: WORKOUT_ID }]);
 });
 

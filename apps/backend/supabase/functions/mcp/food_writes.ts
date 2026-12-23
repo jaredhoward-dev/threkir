@@ -23,6 +23,7 @@ import {
 import { addDays, localDate, localDayStart } from './training.ts';
 import { UUID_PATTERN } from './sessions.ts';
 import { REQUEST_ID_SCHEMA, TIMESTAMP_WITH_OFFSET_PATTERN } from './training_writes.ts';
+import { type Restorable, restoreText } from './trash.ts';
 
 export const FOOD_WRITE_MAX_ENTRIES = 20;
 export const FOOD_WRITE_MAX_CALORIES = 10000;
@@ -84,7 +85,7 @@ export type DeleteFoodResult = {
   /// The log_food arguments that log the entry again, with a new entry id.
   undo: { started_at: string; request_id: string; entries: FoodWriteEntry[] };
   day: FoodDay | null;
-};
+} & Restorable;
 
 /// An error a food write function raised on purpose; `code` is its SQLSTATE.
 export class FoodWriteError extends Error {
@@ -227,8 +228,14 @@ export function logFoodText(r: LogFoodResult): string {
 export const updateFoodText = (r: UpdateFoodResult): string =>
   `Changed ${named(r.entry)}. To undo, call update_food_entry with "undo". ${dayText(r.day)}`;
 
+/// Logging the entry again and restoring it would count the meal twice.
+const deleteUndoText = (r: DeleteFoodResult): string =>
+  r.restorable_until === null
+    ? 'To undo, call log_food with "undo" exactly as it is.'
+    : `${restoreText(r)} Or, to undo it here, call log_food with "undo" exactly as it is. Do one of the two, not both, or the meal counts twice.`;
+
 export const deleteFoodText = (r: DeleteFoodResult): string =>
-  `${r.repeated ? 'Already deleted' : 'Deleted'} ${named(r.deleted)}. To undo, call log_food with "undo" exactly as it is. ${dayText(r.day)}`;
+  `${r.repeated ? 'Already deleted' : 'Deleted'} ${named(r.deleted)}. ${deleteUndoText(r)} ${dayText(r.day)}`;
 
 const SLOT = { type: ['string', 'null'], enum: [...MEAL_SLOTS, null] } as const;
 const amount = (maximum: number, description: string) =>
