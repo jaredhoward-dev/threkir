@@ -2,19 +2,21 @@
 /// of `data.ts` so it is unit-testable (data.ts pulls in the supabase
 /// singleton + `$app/env`, which the tsx test runner can't load).
 ///
-/// The dashboard reasons only about *recent* training — the 90-day load
-/// curve, the last-12-weeks consistency card, the race predictor's
-/// recency-weighted anchor, this-week / goal roll-ups, the current streak
-/// and the recent-runs list. A generous 2-year window covers all of them
-/// while sparing the highest-traffic page the unbounded `select('*')`
-/// history scan. Lifetime headline stats (total runs, longest run) are
-/// served by a separate cheap aggregate, not this window.
+/// Most cards reason about recent training: the 90-day load curve and its
+/// warm-up, the last-12-weeks consistency card, this-week / goal roll-ups and
+/// the recent-runs list. Some use the whole window: the monthly and yearly
+/// mileage bars, the streak, the race predictor (old efforts count for less,
+/// not for nothing), and the period summary, which takes `coveredFrom` as a
+/// promise that no run since then is missing. So the read walks every page of
+/// the window rather than stopping at PostgREST's row cap. Two years spares the
+/// highest-traffic page the unbounded `select('*')` history scan. Lifetime
+/// headline stats (total runs, longest run) are served by a separate cheap
+/// aggregate, not this window.
 
 export const DASHBOARD_RUNS_WINDOW_DAYS = 730;
 
 /// The ISO-less Date cutoff `fetchRunsForDashboard` filters `started_at`
-/// against: `now` minus the window. Callers pass the query's
-/// `.gte('started_at', dashboardRunsWindowStart(new Date()).toISOString())`.
+/// from: `now` minus the window.
 export function dashboardRunsWindowStart(now: Date): Date {
 	const start = new Date(now);
 	start.setDate(start.getDate() - DASHBOARD_RUNS_WINDOW_DAYS);

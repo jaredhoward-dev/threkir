@@ -184,6 +184,7 @@
 			const rows = await fetchRuns({
 				columns: ['started_at', 'distance_m', 'duration_s', 'activity_type', 'metadata', 'source'] as const,
 				startedAtFrom: new Date(now - EFFORT_WINDOW_DAYS * 86_400_000).toISOString(),
+				throwOnError: true,
 			});
 			const prediction = predictRaceLadder(
 				qualifyingRuns(rows).map((r) => ({

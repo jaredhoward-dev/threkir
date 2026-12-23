@@ -1271,7 +1271,11 @@
 		const startedAt = new Date(run.started_at);
 		const dayAfter = new Date(startedAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
 		try {
-			const starts = await fetchRuns({ columns: ['started_at'] as const, startedAtBefore: dayAfter });
+			const starts = await fetchRuns({
+				columns: ['started_at'] as const,
+				startedAtBefore: dayAfter,
+				throwOnError: true,
+			});
 			shareStreakDays = computeRunStreaks(
 				starts.map((r) => new Date(r.started_at)),
 				startedAt,

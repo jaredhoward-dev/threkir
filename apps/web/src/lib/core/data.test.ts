@@ -40,23 +40,17 @@ test('fetchRunsForDashboard is bounded + column-narrowed, not the unbounded sele
 	);
 	assert.match(
 		body,
-		/\.gte\('started_at',\s*windowStart\.toISOString\(\)\)/,
+		/startedAtFrom: windowStart\.toISOString\(\)/,
 		'fetchRunsForDashboard must filter started_at against the window cutoff.',
 	);
-	assert.doesNotMatch(
-		body,
-		/\.select\('\*'\)/,
-		'fetchRunsForDashboard must column-narrow — select(*) ships the metadata jsonb bag per row.',
-	);
+	// `fetchRuns` without `columns` is the select('*') scan, and without
+	// `throwOnError` a page that fails comes back as a shorter history.
 	assert.match(
 		body,
-		// Whitespace-tolerant: the select is a multi-line expression since the
-		// join's result gained the `Join<>` restatement that keeps supabase-js
-		// from inferring `string`. What the guard is about is which tuple is
-		// projected, not how the call is wrapped.
-		/\.select\(\s*DASHBOARD_RUN_COLUMNS\.join\(/,
-		'fetchRunsForDashboard must project the declared tuple, not a second column list.',
+		/fetchRuns\(\{\s*columns: DASHBOARD_RUN_COLUMNS,/,
+		'fetchRunsForDashboard must project the declared tuple — select(*) ships the metadata jsonb bag per row.',
 	);
+	assert.match(body, /throwOnError: true/, 'a page that failed must reach the load-error banner.');
 	// Anchored on the tuple's CONTENTS, not on the identifier: since § 1330 the
 	// select string is joined from `DASHBOARD_RUN_COLUMNS`, so naming it proves
 	// nothing about which columns it holds.
@@ -2179,7 +2173,10 @@ test('every gym / meal-template / recipe read and the row type it is read as nam
 			type: 'GymSetWithDate',
 			table: 'gym_sets',
 			embedded: { started_at: "the joined workout's start, the point of the !inner embed" },
-			extra: { user_id: 'embedded so the RLS-scope filter can name it, never read' },
+			extra: {
+				id: 'the key the walk pages by, never read off a set',
+				user_id: 'embedded so the RLS-scope filter can name it, never read',
+			},
 		},
 		{ fn: 'fetchGymRoutinesWithError', type: 'GymRoutineSummary', table: 'gym_routines' },
 		{

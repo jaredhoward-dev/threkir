@@ -1,0 +1,289 @@
+// The reads a total, a load or a streak is computed from, run for real against
+// a PostgREST that caps every response at 1,000 rows. Invocation:
+//   npx tsx --test src/lib/core/capped_reads.test.ts
+//
+// PostgREST cuts a response at `db.max-rows` with a 200 and no flag, so a read
+// that asks once and trusts the answer computes its figures on a shorter list
+// and says nothing. The functions, supabase-js and the keyset walk below are
+// the shipped ones; only the HTTP boundary is a stand-in. `data.ts` imports
+// the browser client, `$app` and rune stores, which node cannot load, so those
+// modules are replaced as they are resolved.
+
+import { registerHooks } from 'node:module';
+import { afterEach, test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { createClient } from '@supabase/supabase-js';
+
+import { POSTGREST_MAX_ROWS } from './keyset_page.ts';
+import { bucketWeeklyMileage } from './weekly_mileage.ts';
+import { computeRunStreaks } from '../runs/streaks.ts';
+import { liftsFromSetHistory } from '../gym/lift_load.ts';
+
+type Row = Record<string, unknown> & { id: string };
+
+const tables: Record<string, Row[]> = {};
+let requests: URL[] = [];
+/// The 0-based request to answer with a 500, or null for none.
+let failAt: number | null = null;
+
+afterEach(() => {
+	for (const name of Object.keys(tables)) delete tables[name];
+	requests = [];
+	failAt = null;
+});
+
+/// `gym_workouts.started_at` reads through the embedded row, as PostgREST does.
+function valueAt(row: Row, path: string): unknown {
+	return path.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)?.[k], row);
+}
+
+/// Timestamps compare as instants, everything else as text.
+function compare(a: unknown, b: unknown): number {
+	const [x, y] = [String(a), String(b)];
+	const [dx, dy] = [Date.parse(x), Date.parse(y)];
+	if (/^\d{4}-\d\d-\d\dT/.test(x) && !Number.isNaN(dx) && !Number.isNaN(dy)) return dx - dy;
+	return x < y ? -1 : x > y ? 1 : 0;
+}
+
+function passes(row: Row, column: string, op: string, value: string): boolean {
+	const v = valueAt(row, column);
+	switch (op) {
+		case 'eq':
+			return String(v) === value;
+		case 'gte':
+			return compare(v, value) >= 0;
+		case 'gt':
+			return compare(v, value) > 0;
+		case 'lt':
+			return compare(v, value) < 0;
+		default:
+			throw new Error(`the fake does not speak ${op}`);
+	}
+}
+
+/// The terms of a filter tree's body, split on its top-level commas; values
+/// are double-quoted, so a comma or a bracket inside one is not a delimiter.
+function terms(body: string): string[] {
+	const out: string[] = [];
+	let [from, depth, quoted] = [0, 0, false];
+	for (let i = 0; i < body.length; i++) {
+		const c = body[i];
+		if (c === '"') quoted = !quoted;
+		else if (quoted) continue;
+		else if (c === '(') depth++;
+		else if (c === ')') depth--;
+		else if (c === ',' && depth === 0) {
+			out.push(body.slice(from, i));
+			from = i + 1;
+		}
+	}
+	return [...out, body.slice(from)];
+}
+
+/// One term of the `or=` tree `keysetAfter` writes.
+function passesTerm(row: Row, term: string): boolean {
+	const group = /^(and|or)\((.*)\)$/.exec(term);
+	if (group) {
+		const parts = terms(group[2]);
+		return group[1] === 'and' ? parts.every((t) => passesTerm(row, t)) : parts.some((t) => passesTerm(row, t));
+	}
+	const m = /^([a-z_]+)\.(eq|gt|lt|is)\."?([^"]*)"?$/.exec(term);
+	assert.ok(m, `unexpected keyset term: ${term}`);
+	return m[2] === 'is' ? valueAt(row, m[1]) === null : passes(row, m[1], m[2], m[3]);
+}
+
+function answer(url: URL): Response {
+	const at = requests.push(url) - 1;
+	if (at === failAt) {
+		return Response.json({ message: 'canceling statement due to statement timeout', code: '57014' }, { status: 500 });
+	}
+	const table = url.pathname.split('/').pop() ?? '';
+	let rows = [...(tables[table] ?? [])];
+	const order = url.searchParams.get('order')?.split(',') ?? [];
+	for (const [key, raw] of url.searchParams) {
+		if (['select', 'order', 'limit'].includes(key)) continue;
+		if (key === 'or') {
+			rows = rows.filter((r) => passesTerm(r, `or${raw}`));
+			continue;
+		}
+		const dot = raw.indexOf('.');
+		rows = rows.filter((r) => passes(r, key, raw.slice(0, dot), raw.slice(dot + 1)));
+	}
+	rows.sort((a, b) => {
+		for (const term of order) {
+			const [column, direction] = term.split('.');
+			const c = compare(a[column], b[column]);
+			if (c !== 0) return direction === 'desc' ? -c : c;
+		}
+		return 0;
+	});
+	const limit = Number(url.searchParams.get('limit') ?? Infinity);
+	return Response.json(rows.slice(0, Math.min(limit, POSTGREST_MAX_ROWS)));
+}
+
+const globals = globalThis as unknown as { __cappedReads: unknown };
+globals.__cappedReads = createClient('http://postgrest.test', 'anon-key', {
+	auth: { persistSession: false, autoRefreshToken: false },
+	global: {
+		fetch: async (input) => answer(new URL(input instanceof Request ? input.url : String(input))),
+	},
+});
+
+registerHooks({
+	resolve(specifier, context, next) {
+		const stubbed =
+			specifier.startsWith('$app/') || /(^|\/)supabase(\.ts)?$/.test(specifier) || /\.svelte(\.ts)?$/.test(specifier);
+		return stubbed ? { url: 'stub:capped-reads', format: 'module', shortCircuit: true } : next(specifier, context);
+	},
+	load(url, context, next) {
+		if (url !== 'stub:capped-reads') return next(url, context);
+		return {
+			format: 'module',
+			shortCircuit: true,
+			source: `
+				export const supabase = globalThis.__cappedReads;
+				export const auth = { user: { id: 'user-1' } };
+				export const browser = false;
+				export const m = (key) => key;
+			`,
+		};
+	},
+});
+
+const data = await import('./data.ts');
+
+const DAY_MS = 86_400_000;
+const pad = (n: number) => String(n).padStart(5, '0');
+
+/// `count` runs of 5 km, `perDay` to a day, newest first from today, at UTC
+/// noon in Postgres' own spelling. Runs of a day share one `started_at`, so
+/// ties land on the page boundary.
+function runs(count: number, perDay: number): Row[] {
+	const noon = Math.floor(Date.now() / DAY_MS) * DAY_MS - DAY_MS / 2;
+	return Array.from({ length: count }, (_, i) => ({
+		id: `run-${pad(i)}`,
+		user_id: 'user-1',
+		started_at: new Date(noon - Math.floor(i / perDay) * DAY_MS).toISOString().replace('.000Z', '+00:00'),
+		distance_m: 5000,
+		duration_s: 1500,
+		source: 'app',
+		activity_type: 'run',
+		is_dnf: false,
+		elevation_gain_m: null,
+		metadata: null,
+		fastest_5k_s: null,
+	}));
+}
+
+const unique = (rows: readonly { id: string }[]) => new Set(rows.map((r) => r.id)).size;
+
+test('fetchRunsForDashboard: every run in the window arrives past the cap, once', async () => {
+	tables.runs = runs(2100, 3);
+	const { runs: read, error } = await data.fetchRunsForDashboard();
+	assert.equal(error, null);
+	assert.equal(read.length, 2100);
+	assert.equal(unique(read), 2100);
+	assert.equal(requests.length, 3);
+
+	// What the cards make of it: 700 days in a row, and every metre.
+	const now = new Date();
+	assert.equal(computeRunStreaks(read.map((r) => new Date(r.started_at)), now).best, 700);
+	assert.equal(read.reduce((m, r) => m + r.distance_m, 0), 2100 * 5000);
+	assert.ok(bucketWeeklyMileage(read, 12, 'en', 'monday', now).every((w) => w.distance_m > 0));
+});
+
+test('fetchRunsForDashboard: an ordinary history is still one request, windowed and narrowed', async () => {
+	tables.runs = [...runs(400, 1), { ...runs(1, 1)[0], id: 'old', started_at: '2015-01-01T12:00:00+00:00' }];
+	const { runs: read, error } = await data.fetchRunsForDashboard();
+	assert.equal(error, null);
+	assert.equal(read.length, 400);
+	assert.equal(read[0].id, 'run-00000', 'newest first: the recent list and the ran-today lookup take the head');
+	assert.equal(requests.length, 1);
+	assert.equal(requests[0].searchParams.get('user_id'), 'eq.user-1');
+	assert.equal(requests[0].searchParams.get('select'), data.DASHBOARD_RUN_COLUMNS.join(','));
+});
+
+test('fetchRunsForDashboard: a later page that fails is an error, not a shorter history', async () => {
+	tables.runs = runs(2100, 3);
+	failAt = 1;
+	const { runs: read, error } = await data.fetchRunsForDashboard();
+	assert.ok(error);
+	assert.deepEqual(read, []);
+});
+
+function gymSets(count: number, perWorkout: number): Row[] {
+	return Array.from({ length: count }, (_, i) => {
+		const workout = Math.floor(i / perWorkout);
+		return {
+			// Ids in no relation to age, as uuids are.
+			id: `set-${pad((i * 7919) % count)}`,
+			workout_id: `w-${pad(workout)}`,
+			exercise_name: 'Squat',
+			reps: 5,
+			weight_kg: 100,
+			rpe: 8,
+			duration_s: null,
+			set_type: 'working',
+			gym_workouts: {
+				started_at: new Date(Date.now() - (workout + 1) * DAY_MS).toISOString(),
+				user_id: 'user-1',
+			},
+		};
+	});
+}
+
+test('fetchGymSetHistoryWithError: a busy half-year of sets reaches the load curve whole', async () => {
+	tables.gym_sets = gymSets(2520, 21);
+	const { sets, error } = await data.fetchGymSetHistoryWithError({ sinceDays: 180 });
+	assert.equal(error, null);
+	assert.equal(sets.length, 2520);
+	const lifts = liftsFromSetHistory(sets);
+	assert.equal(lifts.length, 120);
+	assert.ok(lifts.every((l) => l.sets.length === 21), 'a cut read leaves sessions part-counted');
+	assert.equal(requests.length, 3);
+});
+
+test('fetchGymSetHistoryWithError: one request when it fits, and a failed page is an error', async () => {
+	tables.gym_sets = gymSets(300, 20);
+	assert.equal((await data.fetchGymSetHistoryWithError({ sinceDays: 180 })).sets.length, 300);
+	assert.equal(requests.length, 1);
+
+	tables.gym_sets = gymSets(2520, 21);
+	requests = [];
+	failAt = 2;
+	const cut = await data.fetchGymSetHistoryWithError({ sinceDays: 180 });
+	assert.ok(cut.error);
+	assert.deepEqual(cut.sets, []);
+});
+
+test('fetchFoodLogWithError: a window past the cap is read whole, oldest first', async () => {
+	const start = Date.UTC(2026, 5, 1);
+	tables.food_log = Array.from({ length: 1400 }, (_, i) => ({
+		id: `food-${pad(i)}`,
+		user_id: 'user-1',
+		started_at: new Date(start + Math.floor(i / 4) * 1_200_000).toISOString(),
+		calories: 100,
+	}));
+	const from = new Date(start).toISOString();
+	const to = new Date(start + 7 * DAY_MS).toISOString();
+	const { entries, error } = await data.fetchFoodLogWithError(from, to);
+	assert.equal(error, null);
+	assert.equal(entries.length, 1400);
+	assert.equal(unique(entries), 1400);
+	assert.equal(entries[0].id, 'food-00000');
+
+	requests = [];
+	failAt = 1;
+	const cut = await data.fetchFoodLogWithError(from, to);
+	assert.ok(cut.error);
+	assert.deepEqual(cut.entries, []);
+});
+
+test('fetchRunsForRecap: a history that ends short fails the recap, not its totals', async () => {
+	tables.runs = runs(2100, 3);
+	const year = new Date().getUTCFullYear();
+	assert.equal((await data.fetchRunsForRecap(year)).length, 2100);
+	requests = [];
+	failAt = 3;
+	await assert.rejects(data.fetchRunsForRecap(year));
+});

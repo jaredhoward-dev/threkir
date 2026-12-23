@@ -506,6 +506,32 @@ class TrainingService extends ChangeNotifier {
   Future<void> setExtraRecovery(bool on) =>
       updateActiveUniversal({SettingsKeys.extraRecovery: on});
 
+  static const List<KeysetKey> _runOrder = [
+    KeysetKey('started_at', ascending: false, nullsFirst: true),
+    KeysetKey('id', ascending: false, nullsFirst: true),
+  ];
+
+  /// Every run [query] selects, newest first, walked by keyset cursor: a
+  /// plan's window of a runner who logs commutes and doubles passes
+  /// PostgREST's `db.max-rows`, which cuts the answer with a 200 and no flag.
+  /// Throws when any page fails.
+  Future<List<Map<String, dynamic>>> _walkRuns(
+    PostgrestFilterBuilder<PostgrestList> Function() query,
+  ) =>
+      walkKeyset(_runOrder, (after, limit) async {
+        var q = query();
+        if (after != null) q = q.or(after);
+        PostgrestTransformBuilder<PostgrestList> sorted = q;
+        for (final k in _runOrder) {
+          sorted = sorted.order(
+            k.column,
+            ascending: k.ascending,
+            nullsFirst: k.nullsFirst,
+          );
+        }
+        return await sorted.limit(limit);
+      });
+
   /// The viewer's running history as the plan wizard reads it: far enough
   /// back ([kLayoffMaxDays] plus the four-week base before it) to see the
   /// break a returning runner is coming back from as well as the four weeks
@@ -523,14 +549,13 @@ class TrainingService extends ChangeNotifier {
         nowMs - (kLayoffMaxDays + kChronicWindowWeeks * 7 + 1) * 86400000,
         isUtc: true,
       );
-      final rows = await _c
+      final rows = await _walkRuns(() => _c
           .from('runs')
           .select(
               'id, started_at, distance_m, duration_s, activity_type, source, metadata')
           .eq('user_id', uid)
-          .gte('started_at', from.toIso8601String());
-      return planRunHistoryFromRows(
-          (rows as List).cast<Map<String, dynamic>>(), nowMs);
+          .gte('started_at', from.toIso8601String()));
+      return planRunHistoryFromRows(rows, nowMs);
     } catch (e) {
       debugPrint('fetchPlanRunHistory failed: $e');
     }
@@ -1094,19 +1119,19 @@ class TrainingService extends ChangeNotifier {
     final from = parseIsoDate(shiftIsoDate(startIso, -2)).toUtc();
     final before = parseIsoDate(shiftIsoDate(endIso, 3)).toUtc();
     final results = await Future.wait([
-      _c
+      _walkRuns(() => _c
           .from('runs')
           .select('id, started_at, distance_m, duration_s, activity_type, is_dnf')
           .eq('user_id', uid)
           .gte('started_at', from.toIso8601String())
-          .lt('started_at', before.toIso8601String()),
+          .lt('started_at', before.toIso8601String())),
       _c
           .from('personal_records')
           .select('distance, best_time_s, achieved_at, run_id')
           .eq('user_id', uid),
     ]);
     final runs = <PlanRecapRun>[];
-    for (final r in (results[0] as List).cast<Map<String, dynamic>>()) {
+    for (final r in results[0]) {
       final started = parseServerTimestamp(r['started_at']);
       if (started == null) continue;
       runs.add(PlanRecapRun(
