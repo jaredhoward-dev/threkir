@@ -30,6 +30,7 @@ import { parseToolFlags } from './tool_flags.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
+import type { GearAddReply, GearRetireReply, GearRow, GearTagReply } from './gear_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
@@ -411,6 +412,30 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_set_goals', { payload: change as unknown as Json });
       if (error) throw trainingWriteFailure(error, 'goals_write_failed');
       return data as unknown as GoalChangeReply;
+    },
+  },
+  // All four only while `mcp_gear` is on (decisions § 3193). The connector
+  // role holds no grant on `gear` or `run_gear`: these functions are the way in.
+  gear: {
+    list: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_gear');
+      if (error) throw trainingWriteFailure(error, 'gear_list_failed');
+      return data as unknown as GearRow[];
+    },
+    add: async (token, item) => {
+      const { data, error } = await userClient(token).rpc('mcp_add_gear', { payload: item as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'gear_add_failed');
+      return data as unknown as GearAddReply;
+    },
+    retire: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_retire_gear', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'gear_retire_failed');
+      return data as unknown as GearRetireReply;
+    },
+    tagRun: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_tag_run_gear', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'gear_tag_failed');
+      return data as unknown as GearTagReply;
     },
   },
   // Same flag (decisions § 3113). The three functions answer jsonb, shaped

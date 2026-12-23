@@ -134,6 +134,7 @@ import {
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
+import { type GearDeps, registerGearTools } from './gear_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
 
@@ -233,6 +234,9 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `gym_write` flag off, and the gym routine write tools are
   /// not registered at all; the functions read the same flag.
   gymWrites?: GymWriteDeps;
+  /// Absent, or the `gear` flag off for the request, and the four shoe and
+  /// bike tools are not registered at all (decisions § 3193).
+  gear?: GearDeps;
   /// Same flag: drafting a whole plan, which only the app starts (§ 3115).
   planDrafts?: PlanDraftDeps;
   now?: () => number;
@@ -533,6 +537,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.gym_write && deps.gymWrites) {
     registerGymWriteTools(server, deps.gymWrites, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
+  }
+  if (flags.gear && deps.gear) {
+    registerGearTools(server, deps.gear, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.training_write && deps.planDrafts) {
     registerPlanTools(server, deps.planDrafts, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);

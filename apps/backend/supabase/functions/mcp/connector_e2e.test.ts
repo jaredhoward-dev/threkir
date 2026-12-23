@@ -68,6 +68,7 @@ const READ_TOOLS = [
   'get_weekly_totals',
   'get_workout_session',
   'list_food_log',
+  'list_gear',
   'list_gym_routines',
   'list_gym_workouts',
   'list_personal_records',
@@ -77,6 +78,7 @@ const READ_TOOLS = [
   'list_workout_sessions',
 ];
 const WRITE_TOOLS = [
+  'add_gear',
   'create_gym_routine',
   'create_session_plan',
   'delete_food_entry',
@@ -87,8 +89,10 @@ const WRITE_TOOLS = [
   'draft_training_plan',
   'log_food',
   'log_manual_run',
+  'retire_gear',
   'save_plan_change',
   'set_goals',
+  'tag_run_gear',
   'undo_plan_change',
   'update_food_entry',
   'update_session_plan',
@@ -693,6 +697,40 @@ Deno.test({
       );
       ok(await morganMcp.call('set_goals', { ...set.undo, request_id: crypto.randomUUID(), runner_agreed: true }), 'set_goals undo');
       assertEquals(await read(), before, 'the undo puts the goal back');
+    });
+
+    await t.step('a shoe is added once, a tagged run moves its distance, and it is retired and brought back', async () => {
+      const item = { request_id: crypto.randomUUID(), runner_agreed: true, kind: 'shoe', name: 'Connector e2e pair' };
+      const added = ok(await runnerMcp.call('add_gear', item), 'add_gear');
+      const gearId: string = added.gear.gear_id;
+      assertEquals([added.gear.total_distance_m, added.gear.run_count], [0, 0], 'a new item has no runs');
+      const again = ok(await runnerMcp.call('add_gear', item), 'add_gear repeated');
+      assertEquals([again.repeated, again.gear.gear_id], [true, gearId], 'a retry adds nothing twice');
+
+      const recent = ok(await runnerMcp.call('list_recent_runs', { days: 90, limit: 50 }), 'list_recent_runs');
+      // deno-lint-ignore no-explicit-any
+      const run = recent.runs.find((r: any) => r.distance_m > 0);
+      assert(run, 'the runner has a recent run with a distance');
+      const tag = { runner_agreed: true, run_id: run.run_id, gear_id: gearId };
+      const tagged = ok(await runnerMcp.call('tag_run_gear', tag), 'tag_run_gear');
+      assertEquals([tagged.changed, tagged.gear.run_count], [true, 1]);
+      assertEquals(tagged.gear.total_distance_m, Math.round(run.distance_m), 'the distance is the tagged run\'s');
+      const app = await rest(runner.token, `/rest/v1/gear_with_distance?select=total_distance_m,run_count&id=eq.${gearId}`);
+      assertEquals(await app.json(), [{ total_distance_m: tagged.gear.total_distance_m, run_count: 1 }], 'the app shows the same figure');
+      assertEquals(ok(await runnerMcp.call('tag_run_gear', tag), 'tag_run_gear repeated').changed, false);
+
+      refused(await morganMcp.call('tag_run_gear', tag), "tag_run_gear on another runner's run and item");
+      refused(await morganMcp.call('retire_gear', { runner_agreed: true, gear_id: gearId }), "retire_gear on another runner's item");
+      refused(await runnerMcp.call('tag_run_gear', { ...tag, runner_agreed: false }), 'tag_run_gear without the runner\'s yes');
+
+      const retired = ok(await runnerMcp.call('retire_gear', { runner_agreed: true, gear_id: gearId }), 'retire_gear');
+      assertEquals([retired.gear.retired, retired.gear.total_distance_m], [true, tagged.gear.total_distance_m], 'retiring keeps the distance');
+      ok(await runnerMcp.call('retire_gear', { ...retired.undo, runner_agreed: true }), 'retire_gear undo');
+      const untagged = ok(await runnerMcp.call('tag_run_gear', { ...tagged.undo, runner_agreed: true }), 'tag_run_gear undo');
+      assertEquals([untagged.gear.total_distance_m, untagged.gear.run_count], [0, 0], 'the distance follows the tag off again');
+      // deno-lint-ignore no-explicit-any
+      const listed = ok(await runnerMcp.call('list_gear', {}), 'list_gear').gear.find((g: any) => g.gear_id === gearId);
+      assertEquals([listed.retired, listed.total_distance_m], [false, 0]);
     });
 
     await t.step('a whole plan is drafted once, starts nothing, and only the runner may discard it', async () => {
