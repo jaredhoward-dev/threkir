@@ -17,6 +17,7 @@ import {
 	cronFunctionsFromMigrations,
 	featureFlagState,
 	flagNamesFromMigrations,
+	HELD_OFF,
 	functionEnvReads,
 	overlayDotenv,
 	parseProdConfig,
@@ -120,6 +121,15 @@ test('only a flag whose newest gate asks the shared check can be on for testers'
 	assert.deepEqual([...flagNamesFromMigrations([shared])], ['a_gate'], 'a gate written only on the shared check still defines its flag');
 	const withGrants = `${shared}\nrevoke execute on function private.a_gate_enabled() from public, anon;\ngrant execute on function private.a_gate_enabled() to service_role;\ncreate function public.other() returns boolean as $$\n  select true;\n$$;`;
 	assert.deepEqual([...testerFlagNamesFromMigrations([withGrants])], ['a_gate'], 'a revoke or grant naming the gate is not a new definition of it');
+});
+
+test('a held switch cannot be turned on for anyone, sign-off or not', () => {
+	const repo = { ...REPO, flagNames: new Set([...REPO.flagNames, 'mcp_gear_edit']), testerFlagNames: new Set(['mcp_gear_edit']) };
+	assert.ok(HELD_OFF.mcp_gear_edit);
+	assert.deepEqual(repoCheck({ feature_flags: { mcp_gear_edit: { enabled: false } } }, repo).problems, []);
+	for (const on of [{ enabled: true, signoff: ISSUE }, { enabled: false, testers: true, signoff: ISSUE }]) {
+		assert.match(repoCheck({ feature_flags: { mcp_gear_edit: on } }, repo).problems[0], /mcp_gear_edit must stay off, for testers too/);
+	}
 });
 
 test('enabling needs a sign-off that links the approval', () => {

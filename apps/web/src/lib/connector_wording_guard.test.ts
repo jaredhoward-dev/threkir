@@ -29,12 +29,18 @@ const ABILITIES = {
 	moreHealthReads: null,
 	nutrition: null,
 	planUpkeep: null,
+	// One switch for the list and the add; retiring an item and tagging a run
+	// are edits, with a switch of their own (decisions § 3193).
+	gearList: 'mcp_gear',
 	gear: 'mcp_gear',
+	gearEdit: 'mcp_gear_edit',
 	levels: null,
 	editOwn: null,
 	trash: null,
 } as const satisfies Record<string, string | null>;
 type Ability = keyof typeof ABILITIES;
+/** A line or block that names several abilities keeps its condition while any of them is off. */
+type Abilities = Ability | readonly Ability[];
 
 const APP_CONDITION: Record<Locale, RegExp> = {
 	en: /once Threkir switches it on/,
@@ -47,9 +53,9 @@ const APP_CONDITION: Record<Locale, RegExp> = {
 };
 const LEGAL_CONDITION = /(once|unless|until) we switch ((it|each|that|editing and deleting|the levels) on|on (editing and deleting|the scores))/i;
 
-const CONSENT_LINES: Record<string, Ability> = {
+const CONSENT_LINES: Record<string, Abilities> = {
 	'oauthConsent.canRunNotes': 'runNotes',
-	'oauthConsent.canMore': 'moreReads',
+	'oauthConsent.canMore': ['moreReads', 'gearList'],
 	'oauthConsent.canMoreHealth': 'moreHealthReads',
 	'oauthConsent.changeSessionPlans': 'sessionPlans',
 	'oauthConsent.changeGymRoutines': 'gymRoutines',
@@ -61,10 +67,10 @@ const CONSENT_LINES: Record<string, Ability> = {
 	'oauthConsent.changeGear': 'gear',
 	'oauthConsent.changeTraining': 'training',
 	'oauthConsent.changeGoals': 'goals',
-	'oauthConsent.cannotEditOwn': 'editOwn',
+	'oauthConsent.cannotEditOwn': ['editOwn', 'gearEdit'],
 };
 
-const HELP_LINES: Record<string, Ability> = {
+const HELP_LINES: Record<string, Abilities> = {
 	's1.b0.i5': 'runNotes',
 	's1.b0.i6': 'moreReads',
 	's1.b0.i7': 'moreHealthReads',
@@ -76,10 +82,10 @@ const HELP_LINES: Record<string, Ability> = {
 	's3.b1.i0': 'levels',
 };
 
-const PRIVACY_BLOCKS: Record<string, Ability> = {
+const PRIVACY_BLOCKS: Record<string, Abilities> = {
 	'ai-connector-run-notes': 'runNotes',
 	'ai-connector-writes-gym-workouts': 'gymWorkouts',
-	'ai-connector-more-reads': 'moreReads',
+	'ai-connector-more-reads': ['moreReads', 'gearList'],
 	'ai-connector-more-health-reads': 'moreHealthReads',
 	'ai-connector-writes-weight': 'bodyWeight',
 	'ai-connector-writes-nutrition': 'nutrition',
@@ -87,7 +93,7 @@ const PRIVACY_BLOCKS: Record<string, Ability> = {
 	'ai-connector-writes-gear': 'gear',
 	'ai-connector-levels': 'levels',
 	'ai-connector-earlier': 'levels',
-	'ai-connector-edits': 'editOwn',
+	'ai-connector-edits': ['editOwn', 'gearEdit'],
 	'ai-connector-approval': 'editOwn',
 	'ai-connector-trash': 'trash',
 	'ai-connector-trash-retention': 'trash',
@@ -102,11 +108,13 @@ const { feature_flags: flags } = JSON.parse(read('apps/backend/ops/prod_config.j
 	feature_flags: Record<string, { enabled: boolean }>;
 };
 
-function isOff(ability: Ability): boolean {
-	const flag = ABILITIES[ability];
-	if (flag === null) return true;
-	assert.ok(flags[flag], `prod_config.json has no ${flag}; re-anchor this guard`);
-	return flags[flag].enabled !== true;
+function isOff(abilities: Abilities): boolean {
+	return (typeof abilities === 'string' ? [abilities] : abilities).some((ability) => {
+		const flag = ABILITIES[ability];
+		if (flag === null) return true;
+		assert.ok(flags[flag], `prod_config.json has no ${flag}; re-anchor this guard`);
+		return flags[flag].enabled !== true;
+	});
 }
 
 type Block = { testid: string | null; text: string };
@@ -140,9 +148,9 @@ test('the Privacy Policy and health-data notice put each unreleased ability behi
 	}
 	const edits = notice.find((b) => b.testid === 'ai-connector-edits');
 	assert.ok(edits, '/health-data-notice has no editing and deleting paragraph');
-	if (isOff('editOwn')) assert.match(edits.text, LEGAL_CONDITION);
+	if (isOff(['editOwn', 'gearEdit'])) assert.match(edits.text, LEGAL_CONDITION);
 	const all = notice.map((b) => b.text).join(' ');
-	if (isOff('runNotes') || isOff('moreReads') || isOff('moreHealthReads')) {
+	if (isOff(['runNotes', 'moreReads', 'moreHealthReads', 'gearList'])) {
 		assert.match(all, /Only once we switch each on, it can also read the titles and notes of your runs[^.]*badges, streaks and challenges[^.]*only with your health-data consent, your readiness and training load scores/);
 	}
 	if (isOff('levels')) assert.match(all, /Once we switch that choice on, anything new we switch on after it/);
