@@ -367,7 +367,7 @@ it.
 
 ### What runs on a pull request and does not block it
 
-Eight workflows trigger on a pull request and reach nothing the gate waits for.
+Ten workflows trigger on a pull request and reach nothing the gate waits for.
 Each is a decision rather than a backlog item, and the decisions live in code:
 `PR_ADVISORY` in
 [`scripts/check_ci_diagnostics.mjs`](../../scripts/check_ci_diagnostics.mjs)
@@ -395,6 +395,10 @@ dropped, or an entry there this list never mentions, fails `workflow-lint`.
   comment, tick its checklist on merge) and asserts nothing about the change,
   so there is no verdict for a gate to wait on; it also runs on `closed`, after
   any gate could matter.
+- `look-check.yml` -- it reads the PR description, so it has to run on
+  `edited`, which `ci.yml` leaves out; and it judges a look from source, which
+  is a good guess and not a proof. See
+  [the section below](#look-check-a-pr-that-changes-a-pages-look-shows-it).
 - `dependabot-auto-merge.yml` -- it ACTS on a pull request (approve + enable
   auto-merge) rather than checking one, and a required check that merges the PR
   it is required by is a cycle.
@@ -449,6 +453,41 @@ one of them invisible to every guard in the tree. A bad PR title is caught by a
 red row and fixed with a retitle; that is the trade
 ([§ 1585](../architecture/decisions.md)).
 
+
+### `look-check`: a PR that changes a page's look shows it
+
+`look-check.yml` puts a row named `before and after screenshots` on every PR.
+It is red when the PR changes how a web or phone page looks and the
+description's `## Screenshots` section holds neither a before and an after
+image nor a line starting `No screenshots because:`
+([§ 3208](../architecture/decisions.md), issue #1686). The message names the
+files and the text to add. Saving the description runs it again.
+
+**What counts.** `.github/scripts/look_check.mjs` reduces each changed
+`.svelte` and `.css` file under `apps/web/src`, and each Dart file under
+`apps/mobile_android/lib` and `packages/ui_kit/lib`, to what it draws: elements,
+classes, styles, icons, widgets, sizes and colours. It compares that before and
+after the PR. Script, handlers, comments, formatting, wording, translations,
+tests and generated files are not in it. Over the 45 PRs merged from 2026-12-11
+to 2026-12-23 it would have asked 23 of the 34 written by people, and none of
+the 11 from Dependabot.
+
+**What it cannot see.** A look changed from a `.ts` file (chart or map
+colours), an image asset, a condition that shows or hides something already
+there, a widget whose name does not end like one (the list is in the script),
+the watch apps, and whether the images show the right page.
+
+**Drafts and Dependabot** are skipped. A run that says it did not finish is
+GitHub failing to answer, not a missing screenshot: re-run it.
+
+**It is advisory unless the owner makes it required.** Only the owner changes
+required checks. The setting is Settings > Branches > the `main` rule > Edit >
+"Require status checks to pass before merging": search for
+`before and after screenshots`, select it with GitHub Actions as the source,
+and save. A skipped run counts as a pass there, so drafts and Dependabot are not
+blocked. The cost is a second required context, which the paragraph above on
+`lint title` argues against; this section and the opening of § Merge gates
+would then need to say two.
 
 ### `dependency-advisories`: a PR fails only on vulnerable packages it introduces
 
