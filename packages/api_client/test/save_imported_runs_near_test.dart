@@ -113,8 +113,9 @@ void main() {
 
   test('a restore is told when each run held started and how far it went',
       () async {
-    final owned = (await _OwnedServer.ask()).runEfforts;
-    expect(owned, [
+    final owned = await _OwnedServer.ask();
+    expect(owned.restoredAtByRunId, {'strava-row': '2026-12-01T00:00:00Z'});
+    expect(owned.runEfforts, [
       (startedAt: DateTime.utc(2026, 4, 9, 7, 1, 30), distanceMetres: 5060.0),
     ]);
   });
@@ -150,12 +151,16 @@ class _OwnedServer extends http.BaseClient {
       'external_id': 'strava:1',
       'started_at': '2026-04-09T07:01:30+00:00',
       'distance_m': 5060,
+      'restored_at:metadata->>restored_at': '2026-12-01T00:00:00Z',
     };
     final asked = request.url.queryParameters['select']!.split(',');
     final first = !request.url.queryParameters.containsKey('or');
     return _FakeServer._json([
       if (request.url.path.endsWith('/runs') && first)
-        {for (final c in asked) c.trim(): row[c.trim()]},
+        {
+          for (final c in asked)
+            c.trim().split(':').first: row[c.trim()],
+        },
     ], request);
   }
 }

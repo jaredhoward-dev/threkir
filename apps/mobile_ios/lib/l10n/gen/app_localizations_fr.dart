@@ -28033,6 +28033,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser une app à la fois, au moment de la connecter ou plus tard dans les Réglages ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 28 jours.';
 
   @override
+  String get runDetailAlreadyInAccountTitle => 'Déjà dans votre compte';
+
+  @override
+  String get runDetailAlreadyInAccountBody =>
+      'Votre compte a déjà cette course depuis une autre source. La copie sur ce téléphone contient une carte, un itinéraire, des notes ou des modifications que l\'autre n\'a peut-être pas : elle a donc été gardée ici sans être téléversée. Supprimez cette copie, ou supprimez l\'autre course et touchez Réessayer pour téléverser celle-ci.';
+
+  @override
   String get runDetailDeletedElsewhereTitle =>
       'Supprimée sur un autre appareil';
 

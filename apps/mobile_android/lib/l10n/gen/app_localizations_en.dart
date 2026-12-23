@@ -27637,6 +27637,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.';
 
   @override
+  String get runDetailAlreadyInAccountTitle => 'Already in your account';
+
+  @override
+  String get runDetailAlreadyInAccountBody =>
+      'Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.';
+
+  @override
   String get runDetailDeletedElsewhereTitle => 'Deleted on another device';
 
   @override

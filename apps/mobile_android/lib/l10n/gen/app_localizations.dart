@@ -42946,6 +42946,18 @@ abstract class AppLocalizations {
   /// **'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.'**
   String get connectedAppsCannotEditOwn;
 
+  /// Title of the card on an imported or restored run that was kept on this phone because the account already has the same run from another source.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your account'**
+  String get runDetailAlreadyInAccountTitle;
+
+  /// Body of that card. Its buttons are Delete (runDetailDelete), Retry (errorStateRetry) and an export of the GPS trace. Name the retry button with the words errorStateRetry uses.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.'**
+  String get runDetailAlreadyInAccountBody;
+
   /// Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row.
   ///
   /// In en, this message translates to:

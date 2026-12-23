@@ -55,6 +55,7 @@ class _FakeApiClient extends ApiClient {
   }
 
   final Map<String, String> alreadyStored = {};
+  Set<String> holdsMore = const {};
 
   @override
   Future<RunPushOutcome> saveRunsBatch(
@@ -69,7 +70,8 @@ class _FakeApiClient extends ApiClient {
     return RunPushOutcome(
         retryable: saveBatchFailedIds,
         blocked: saveBatchBlockedIds,
-        alreadyStored: alreadyStored);
+        alreadyStored: alreadyStored,
+        holdsMore: holdsMore);
   }
 
   @override
@@ -178,6 +180,19 @@ void main() {
     expect(store.isSynced('own'), isTrue);
     expect(store.unsyncedCount, 0);
     expect(api.attachedSeries, ['server-id']);
+  });
+
+  test('keeps a copy that holds more than the server\'s, unsent', () async {
+    await store.save(_untaggedRun('late-import'));
+    final api = _FakeApiClient()
+      ..alreadyStored['late-import'] = 'server-id'
+      ..holdsMore = {'late-import'};
+    await runBackgroundSyncCycle(api, store, routeStore);
+    expect(store.hasRun('late-import'), isTrue);
+    expect(store.isSynced('late-import'), isFalse);
+    expect(store.blockedReason('late-import'),
+        RunPushBlockReason.alreadyInAccount);
+    expect(store.unsyncedCount, 0);
   });
 
   // ────────────────────────────────────────────────────────────────

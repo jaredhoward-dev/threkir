@@ -38,6 +38,7 @@ class _FakeApi extends ApiClient {
   /// Runs the server already holds under another id, per call, as
   /// `saveImportedRuns` reports them: local id to the server's.
   List<Map<String, String>> alreadyStoredByCall = const [];
+  Set<String> holdsMore = const {};
   final List<List<String>> batches = [];
 
   /// Which push each batch went through: an import adds only, and the route
@@ -73,6 +74,7 @@ class _FakeApi extends ApiClient {
       blocked: call < blockedByCall.length ? blockedByCall[call] : const {},
       alreadyStored:
           call < alreadyStoredByCall.length ? alreadyStoredByCall[call] : const {},
+      holdsMore: holdsMore,
     );
   }
 }
@@ -251,6 +253,30 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets('keeps a copy that holds more than the server\'s, and says so',
+        (tester) async {
+      final store = await _makeStore();
+      final api = _FakeApi()
+        ..alreadyStoredByCall = [
+          {'run-b': 'server-b'}
+        ]
+        ..holdsMore = {'run-b'};
+      await _pump(
+        tester,
+        store,
+        api,
+        workouts: _import([_hcRun('a', 0), _hcRun('b', 1)]),
+      );
+
+      await _tapAndDrain(tester, _importButton);
+
+      expect(store.blockedReason('run-b'), RunPushBlockReason.alreadyInAccount);
+      expect(store.unsyncedRuns, isEmpty);
+      expect(find.textContaining(l10n.historySyncBlocked(1)), findsOneWidget);
+      expect(
+          find.textContaining(l10n.importStatusAlreadyHere(1)), findsNothing);
+    });
+
     testWidgets('a fully landed push discloses nothing', (tester) async {
       final store = await _makeStore();
       final api = _FakeApi();
@@ -414,6 +440,21 @@ void main() {
       expect(store.hasRun('run-s1'), isFalse);
       expect(find.text(l10n.importHealthRoutesAdded(1)), findsNothing);
       expect(find.textContaining('saved on this device'), findsNothing);
+    });
+
+    testWidgets('a map the account\'s copy lacks is kept here', (tester) async {
+      final store = await _makeStore();
+      final api = _FakeApi()
+        ..alreadyStoredByCall = [
+          const {},
+          {'run-s1': 'server-id'},
+        ]
+        ..holdsMore = {'run-s1'};
+      await importThenAllow(tester, store, api);
+
+      expect((await store.runById('run-s1'))!.track, hasLength(2));
+      expect(
+          store.blockedReason('run-s1'), RunPushBlockReason.alreadyInAccount);
     });
 
     testWidgets('a partial backfill push says so in the import vocabulary',

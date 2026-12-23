@@ -54,13 +54,14 @@ Run _run(
   RunSource source = RunSource.healthconnect,
   String? externalId,
   Map<String, dynamic>? metadata,
+  List<Waypoint> track = const [],
 }) =>
     Run(
       id: id,
       startedAt: _seven,
       duration: const Duration(minutes: 30),
       distanceMetres: 5000,
-      track: const [],
+      track: track,
       source: source,
       externalId: externalId,
       metadata: metadata,
@@ -136,6 +137,40 @@ void main() {
         await api.saveRunsBatch([_run('here', externalId: 'healthconnect:1')]);
     expect(outcome.alreadyStored, {'here': 'there'});
     expect(fake.sent, isEmpty);
+  });
+
+  group('a copy that holds more than the account\'s row', () {
+    const trace = [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.1, lng: 2.1)];
+    final notes = _run('here', metadata: const {'notes': 'Windy'});
+    for (final (what, run, row, more) in [
+      ('a trace it lacks', _run('here', track: trace), const {}, true),
+      (
+        'a trace it has too',
+        _run('here', track: trace),
+        const {'track_url': 'user-1/there.json.gz'},
+        false
+      ),
+      ('notes it lacks', notes, const {}, true),
+      ('notes where it has some', notes, const {'notes': 'Hot'}, false),
+      ('nothing it lacks', _run('here'), const {}, false),
+    ]) {
+      test('$what: ${more ? 'said' : 'not said'}', () async {
+        fake.held.add({..._row('there'), ...row});
+        final outcome = await api.saveRunsBatch([run]);
+        expect(outcome.alreadyStored, {'here': 'there'});
+        expect(outcome.holdsMore, more ? {'here'} : isEmpty);
+        expect(fake.sent, isEmpty);
+        expect((await api.saveImportedRuns([run])).holdsMore,
+            outcome.holdsMore);
+      });
+    }
+
+    test('is said of one matched by its external id too', () async {
+      fake.held.add(_row('there', externalId: 'healthconnect:1'));
+      final outcome = await api.saveRunsBatch(
+          [_run('here', externalId: 'healthconnect:1', track: trace)]);
+      expect(outcome.holdsMore, {'here'});
+    });
   });
 
   test('a run recorded here is never compared', () async {

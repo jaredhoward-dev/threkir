@@ -1431,6 +1431,7 @@ class ApiClient {
       blocked: outcome.blocked,
       refused: outcome.refused,
       alreadyStored: check.storedAs,
+      holdsMore: check.holdsMore,
     );
   }
 
@@ -1458,11 +1459,13 @@ class ApiClient {
     final near = await _storedEffortsOf(userId, [
       for (final r in fresh) if (byExternalId[r.externalId] == null) r,
     ]);
+    final stored = {
+      for (final r in fresh) r.id: ?byExternalId[r.externalId],
+      ...near,
+    };
     return _ImportCheck(
-      storedAs: {
-        for (final r in fresh) r.id: ?byExternalId[r.externalId],
-        ...near,
-      },
+      storedAs: {for (final e in stored.entries) e.key: e.value.id},
+      holdsMore: _holdingMore(imports, stored),
       neverRestored: {
         for (final r in imports)
           if (held.containsKey(r.id) &&
@@ -1486,8 +1489,54 @@ class ApiClient {
         createdAt: run.createdAt,
       );
 
-  /// The server's run id for each external id of [runs] the account holds.
-  Future<Map<String, String>> _storedExternalIds(
+  /// Which of [runs] hold a trace, a route or the runner's own words that the
+  /// account's row for the same run, in [stored], does not.
+  static Set<String> _holdingMore(
+          List<Run> runs, Map<String, _StoredRun> stored) =>
+      {
+        for (final r in runs)
+          if (stored[r.id] case final row?
+              when _heldBy(r).difference(row.has).isNotEmpty)
+            r.id,
+      };
+
+  static const _ownWordsKeys = [
+    MetadataKeys.title,
+    MetadataKeys.notes,
+    MetadataKeys.perceivedEffort,
+  ];
+
+  static final _storedRunColumns = [
+    RunRow.colId,
+    RunRow.colTrackUrl,
+    RunRow.colRouteId,
+    for (final key in _ownWordsKeys) '$key:${RunRow.colMetadata}->>$key',
+  ].join(', ');
+
+  static bool _present(Object? value) =>
+      value != null && '$value'.trim().isNotEmpty;
+
+  static Set<String> _heldBy(Run run) => {
+        if (run.track.isNotEmpty) RunRow.colTrackUrl,
+        if (_present(run.routeId)) RunRow.colRouteId,
+        for (final key in _ownWordsKeys)
+          if (_present(run.metadata?[key])) key,
+      };
+
+  static _StoredRun _storedRunFrom(Map<String, dynamic> row) => (
+        id: row[RunRow.colId] as String,
+        has: {
+          for (final key in [
+            RunRow.colTrackUrl,
+            RunRow.colRouteId,
+            ..._ownWordsKeys,
+          ])
+            if (_present(row[key])) key,
+        },
+      );
+
+  /// The account's row for each external id of [runs] it holds.
+  Future<Map<String, _StoredRun>> _storedExternalIds(
       String userId, List<Run> runs) async {
     final rows = await readChunked<Map<String, dynamic>>(
       [
@@ -1496,13 +1545,13 @@ class ApiClient {
       ],
       (chunk) async => _client
           .from(RunRow.table)
-          .select('${RunRow.colId}, ${RunRow.colExternalId}')
+          .select('$_storedRunColumns, ${RunRow.colExternalId}')
           .eq(RunRow.colUserId, userId)
           .inFilter(RunRow.colExternalId, chunk),
     );
     return {
       for (final row in rows)
-        row[RunRow.colExternalId] as String: row[RunRow.colId] as String,
+        row[RunRow.colExternalId] as String: _storedRunFrom(row),
     };
   }
 
@@ -1527,6 +1576,12 @@ class ApiClient {
     final storedAs = await _storedExternalIds(userId, runs);
     final fresh = [for (final r in runs) if (storedAs[r.externalId] == null) r];
     final near = await _storedEffortsOf(userId, fresh);
+    final stored = {
+      for (final r in runs)
+        if (storedAs[r.externalId] case final row? when row.id != r.id)
+          r.id: row,
+      ...near,
+    };
     // One with our own id is a push whose answer was lost: it has landed.
     final outcome = await _saveRuns(
         [for (final r in fresh) if (near[r.id] == null) r],
@@ -1536,17 +1591,14 @@ class ApiClient {
       retryable: outcome.retryable,
       blocked: outcome.blocked,
       refused: outcome.refused,
-      alreadyStored: {
-        for (final r in runs)
-          if (storedAs[r.externalId] case final id? when id != r.id) r.id: id,
-        ...near,
-      },
+      alreadyStored: {for (final e in stored.entries) e.key: e.value.id},
+      holdsMore: _holdingMore(runs, stored),
     );
   }
 
-  /// For each of [runs] the server already holds as another row, that row's
-  /// id. Reads only the stretch of history [runs] cover.
-  Future<Map<String, String>> _storedEffortsOf(
+  /// For each of [runs] the server already holds as another row, that row.
+  /// Reads only the stretch of history [runs] cover.
+  Future<Map<String, _StoredRun>> _storedEffortsOf(
       String userId, List<Run> runs) async {
     if (runs.isEmpty) return const {};
     final starts = [for (final r in runs) r.startedAt.toUtc()]..sort();
@@ -1554,7 +1606,7 @@ class ApiClient {
       _runRowsOrder,
       () => _client
           .from(RunRow.table)
-          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+          .select('$_storedRunColumns, ${RunRow.colStartedAt}, '
               '${RunRow.colDistanceM}')
           .eq(RunRow.colUserId, userId)
           .gte(RunRow.colStartedAt,
@@ -1565,20 +1617,20 @@ class ApiClient {
     final held = [
       for (final row in rows)
         (
-          id: row[RunRow.colId] as String,
+          run: _storedRunFrom(row),
           startedAt: parseIsoStrictRequired(
               row[RunRow.colStartedAt], RunRow.colStartedAt),
           distanceMetres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
         ),
     ];
-    final ownIds = {for (final h in held) h.id};
+    final ownIds = {for (final h in held) h.run.id};
     return {
       for (final r in runs)
         if (!ownIds.contains(r.id))
           for (final h in held)
             if (isSameEffort(
                 r.startedAt, r.distanceMetres, h.startedAt, h.distanceMetres))
-              r.id: h.id,
+              r.id: h.run,
     };
   }
 
@@ -3060,7 +3112,9 @@ class ApiClient {
       () => _client
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colExternalId}, '
-              '${RunRow.colStartedAt}, ${RunRow.colDistanceM}')
+              '${RunRow.colStartedAt}, ${RunRow.colDistanceM}, '
+              '${MetadataKeys.restoredAt}:'
+              '${RunRow.colMetadata}->>${MetadataKeys.restoredAt}')
           .eq(RunRow.colUserId, userId),
     );
     Future<Set<String>> idsOf(String table) async {
@@ -3086,6 +3140,11 @@ class ApiClient {
             distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
           ),
       ],
+      restoredAtByRunId: {
+        for (final r in runs)
+          if (r[MetadataKeys.restoredAt] case final String at)
+            r[RunRow.colId] as String: at,
+      },
       routeIds: await idsOf(RouteRow.table),
       gymWorkoutIds: await idsOf(GymWorkoutRow.table),
       foodIds: await idsOf(FoodLogRow.table),
@@ -12976,6 +13035,7 @@ class OwnedRows {
     this.runIds = const {},
     this.runIdByExternalId = const {},
     this.runEfforts = const [],
+    this.restoredAtByRunId = const {},
     this.routeIds = const {},
     this.gymWorkoutIds = const {},
     this.foodIds = const {},
@@ -12989,6 +13049,9 @@ class OwnedRows {
   /// When each run started and how far it went, to tell the same run held from
   /// another source.
   final List<({DateTime startedAt, double distanceMetres})> runEfforts;
+
+  /// When a backup brought each run back, for the runs one did.
+  final Map<String, String> restoredAtByRunId;
   final Set<String> routeIds;
   final Set<String> gymWorkoutIds;
   final Set<String> foodIds;
@@ -13207,15 +13270,22 @@ Map<String, dynamic> _runUpsertBody(Map<String, dynamic> json) {
 /// fourteen each; without a bound, a hundred bad rows cost two hundred.
 const int kMaxRefusalProbes = 64;
 
+/// A run the account holds, and which of the things a copy could add it has.
+typedef _StoredRun = ({String id, Set<String> has});
+
 /// What [ApiClient.saveRunsBatch] learnt about the imports in a push.
 class _ImportCheck {
   const _ImportCheck({
     this.storedAs = const {},
+    this.holdsMore = const {},
     this.neverRestored = const {},
   });
 
   /// Runs the account holds as another row: the id here to the id there.
   final Map<String, String> storedAs;
+
+  /// Those of them whose copy here holds something that row does not.
+  final Set<String> holdsMore;
 
   /// Runs restored on this phone that the account had all along, so the stamp
   /// that says a backup brought them back is not theirs to carry.

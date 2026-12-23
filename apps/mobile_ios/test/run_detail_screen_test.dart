@@ -2116,6 +2116,36 @@ void main() {
           .setMockStreamHandler(connectivityChannel, null);
     });
 
+    testWidgets('a run the account already has says why it is here, and Retry '
+        'queues it', (tester) async {
+      final run = _run();
+      await _pump(tester, run,
+          blocked: RunPushBlockReason.alreadyInAccount, textScale: 1.5);
+
+      expect(find.text('Already in your account'), findsOneWidget);
+      expect(find.textContaining('kept here and not uploaded'), findsOneWidget);
+      expect(find.text("This run can't be uploaded"), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      final retry = find.widgetWithText(OutlinedButton, 'Retry');
+      await tester.ensureVisible(retry);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.tap(retry);
+        await store.debugWritesSettled();
+      });
+      await pumpUntil(tester, () => store.blockedRuns.isEmpty,
+          describe: 'the run to leave the parked set');
+      await tester.pump();
+
+      expect(store.unsyncedRuns.single.id, run.id);
+      expect(find.text('Already in your account'), findsNothing);
+    });
+
     testWidgets('a run deleted elsewhere says why it is here, and Keep queues it',
         (tester) async {
       final run = _run();

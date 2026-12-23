@@ -1206,6 +1206,19 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  /// The run leaving the parked set starts the sync that compares it.
+  Future<void> _retryAlreadyInAccount() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await widget.runStore.retryAlreadyInAccount(run.id);
+    } catch (e) {
+      debugPrint('retry failed for ${run.id}: $e');
+      if (mounted) showTopBanner(context, l10n.runDetailEditFailed);
+      return;
+    }
+    if (mounted) setState(() {});
+  }
+
   /// [LocalRunStore.update] writes nothing for a run it no longer holds, which
   /// happens when this page stayed open while the run was deleted elsewhere. The
   /// runner is told the edit was not saved rather than shown it as if it was.
@@ -1670,6 +1683,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             onExport: _exportBeforeDrop,
             onDropTrack: _confirmDropTrack,
             onKeep: _keepDeletedElsewhere,
+            onRetry: _retryAlreadyInAccount,
             onDelete: () => _confirmDelete(context),
             onEdit: run.track.isEmpty ? _editDetails : null,
           ),
@@ -4293,6 +4307,9 @@ class _BlockedPushCard extends StatelessWidget {
   final Future<void> Function() onKeep;
   final Future<void> Function() onDelete;
 
+  /// Compare with the account again, for a run it has from another source.
+  final Future<void> Function() onRetry;
+
   /// Null when the run's duration is not editable here (it has a GPS track,
   /// which the duration is derived from).
   final Future<void> Function()? onEdit;
@@ -4305,6 +4322,7 @@ class _BlockedPushCard extends StatelessWidget {
     required this.onDropTrack,
     required this.onKeep,
     required this.onDelete,
+    required this.onRetry,
     required this.onEdit,
   });
 
@@ -4318,6 +4336,16 @@ class _BlockedPushCard extends StatelessWidget {
       RunPushBlockReason.durationOutOfRange =>
         l10n.runDetailBlockedDurationTooLong(kMaxRunDurationS ~/ 3600),
       RunPushBlockReason.deletedElsewhere => l10n.runDetailDeletedElsewhereBody,
+      RunPushBlockReason.alreadyInAccount => l10n.runDetailAlreadyInAccountBody,
+    };
+    final title = switch (reason) {
+      RunPushBlockReason.trackTooLarge ||
+      RunPushBlockReason.durationOutOfRange =>
+        l10n.runDetailBlockedTitle,
+      RunPushBlockReason.deletedElsewhere =>
+        l10n.runDetailDeletedElsewhereTitle,
+      RunPushBlockReason.alreadyInAccount =>
+        l10n.runDetailAlreadyInAccountTitle,
     };
     final deletedElsewhere = reason == RunPushBlockReason.deletedElsewhere;
     final edit = onEdit;
@@ -4333,9 +4361,7 @@ class _BlockedPushCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  deletedElsewhere
-                      ? l10n.runDetailDeletedElsewhereTitle
-                      : l10n.runDetailBlockedTitle,
+                  title,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onErrorContainer,
                     fontWeight: FontWeight.w700,
@@ -4363,6 +4389,16 @@ class _BlockedPushCard extends StatelessWidget {
                 OutlinedButton(
                   onPressed: busy ? null : () => onDelete(),
                   child: Text(l10n.runDetailDelete),
+                ),
+              ],
+              if (reason == RunPushBlockReason.alreadyInAccount) ...[
+                OutlinedButton(
+                  onPressed: busy ? null : () => onDelete(),
+                  child: Text(l10n.runDetailDelete),
+                ),
+                OutlinedButton(
+                  onPressed: busy ? null : () => onRetry(),
+                  child: Text(l10n.errorStateRetry),
                 ),
               ],
               if (waypoints > 0 && !deletedElsewhere)

@@ -47,6 +47,7 @@ class _FakeApiClient extends ApiClient {
       const <String, RunPushBlockReason>{};
 
   final Map<String, String> alreadyStored = {};
+  Set<String> holdsMore = const {};
 
   @override
   Future<RunPushOutcome> saveRunsBatch(
@@ -63,7 +64,8 @@ class _FakeApiClient extends ApiClient {
     return RunPushOutcome(
         retryable: saveBatchFailedIds,
         blocked: saveBatchBlockedIds,
-        alreadyStored: alreadyStored);
+        alreadyStored: alreadyStored,
+        holdsMore: holdsMore);
   }
 
   final List<String> attachedSeries = [];
@@ -292,6 +294,24 @@ void main() {
       expect(store.unsyncedCount, 0);
       expect(store.pendingRemoteDeleteIds, isEmpty);
       expect(social.recomputeCalls.single, hasLength(1));
+    });
+
+    test('keeps a copy that holds more than the server\'s, and sends it once',
+        () async {
+      await store.save(makeRun('late-import'));
+      final api = _FakeApiClient()
+        ..alreadyStored['late-import'] = 'server-id'
+        ..holdsMore = {'late-import'};
+      final svc = SyncService(apiClient: api, runStore: store);
+
+      await svc.debugTrySync('test');
+      await svc.debugTrySync('test');
+
+      expect(store.hasRun('late-import'), isTrue);
+      expect(store.isSynced('late-import'), isFalse);
+      expect(store.blockedReason('late-import'),
+          RunPushBlockReason.alreadyInAccount);
+      expect(api.saveBatchCallCount, 1);
     });
 
     test('an import whose comparison failed stays on the phone to wait',

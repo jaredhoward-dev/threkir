@@ -24,6 +24,12 @@ enum RunPushBlockReason {
   /// was refused: sending it would bring a deleted run back, so the runner
   /// says whether to keep it or delete it here too.
   deletedElsewhere,
+
+  /// The account has this run from another source, and the copy here holds
+  /// something that row does not: a GPS trace, a name, notes, an edit
+  /// (decisions § 3211). Sending it would count the run twice and dropping it
+  /// would lose that, so the runner says.
+  alreadyInAccount,
 }
 
 /// The per-run verdict of a batch push.
@@ -48,11 +54,16 @@ class RunPushOutcome {
   /// another id, mapped to that id. Only an imported run is ever reported here.
   final Map<String, String> alreadyStored;
 
+  /// The members of [alreadyStored] whose copy here holds something the
+  /// account's row does not. Such a copy is never dropped unasked.
+  final Set<String> holdsMore;
+
   const RunPushOutcome({
     this.retryable = const <String>{},
     this.blocked = const <String, RunPushBlockReason>{},
     this.refused = const <String, String>{},
     this.alreadyStored = const <String, String>{},
+    this.holdsMore = const <String>{},
   });
 
   /// Every run that did NOT land, whichever way it failed. The set a caller

@@ -27944,6 +27944,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas terminadas y comidas que registraste tú, ni cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición o ajustes. Solo cuando Threkir lo active, podrás permitirlo app por app, al conectarla o más tarde en Ajustes; ninguna app lo obtiene por sí sola. Threkir te pregunta entonces antes de cada cambio, y lo que la app elimine se puede restaurar durante 28 días.';
 
   @override
+  String get runDetailAlreadyInAccountTitle => 'Ya está en tu cuenta';
+
+  @override
+  String get runDetailAlreadyInAccountBody =>
+      'Tu cuenta ya tiene esta carrera de otra fuente. La copia de este teléfono tiene un mapa, una ruta, notas o cambios que quizá le falten a la otra, así que se conservó aquí y no se subió. Elimina esta copia, o elimina la otra carrera y toca Reintentar para subir esta.';
+
+  @override
   String get runDetailDeletedElsewhereTitle => 'Eliminada en otro dispositivo';
 
   @override

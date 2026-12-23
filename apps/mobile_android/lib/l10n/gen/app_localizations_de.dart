@@ -27958,6 +27958,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 28 Tage lang wiederherstellen.';
 
   @override
+  String get runDetailAlreadyInAccountTitle => 'Schon in deinem Konto';
+
+  @override
+  String get runDetailAlreadyInAccountBody =>
+      'Dein Konto hat diesen Lauf schon aus einer anderen Quelle. Die Kopie auf diesem Handy hat eine Karte, eine Strecke, Notizen oder Änderungen, die dem anderen Lauf vielleicht fehlen. Deshalb wurde sie hier behalten und nicht hochgeladen. Lösche diese Kopie, oder lösche den anderen Lauf und tippe auf „Erneut versuchen“, um diese hochzuladen.';
+
+  @override
   String get runDetailDeletedElsewhereTitle =>
       'Auf einem anderen Gerät gelöscht';
 

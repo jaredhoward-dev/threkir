@@ -70,7 +70,8 @@ Future<ImportDrain> _drain(
     // The server's copy is the one to keep; the next refresh brings it here.
     if (outcome.alreadyStored.isNotEmpty) {
       held.addAll(
-          await store.yieldToStored(outcome.alreadyStored, owner: user));
+          await store.yieldToStored(outcome.alreadyStored,
+              owner: user, holdsMore: outcome.holdsMore));
     }
   }
 }

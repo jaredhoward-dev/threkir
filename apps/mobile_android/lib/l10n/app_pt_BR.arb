@@ -7405,6 +7405,8 @@
   "connectedAppsChangePlanUpkeep": "Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar, renomear ou encerrar um plano; e adicionar ou alterar uma prova e seu tempo-alvo. Ele não pode excluir um plano.",
   "connectedAppsChangeGear": "Só quando o Threkir ativar: adicionar um tênis ou uma bicicleta que você contar a ele.",
   "connectedAppsCannotEditOwn": "Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 28 dias.",
+  "runDetailAlreadyInAccountTitle": "Já está na sua conta",
+  "runDetailAlreadyInAccountBody": "Sua conta já tem esta corrida de outra origem. A cópia neste celular tem um mapa, uma rota, notas ou alterações que a outra pode não ter, por isso foi mantida aqui e não foi enviada. Exclua esta cópia, ou exclua a outra corrida e toque em Tentar novamente para enviar esta.",
   "runDetailDeletedElsewhereTitle": "Excluída em outro dispositivo",
   "runDetailDeletedElsewhereUnread": "Não foi possível verificar a gravação desta corrida. Nada mudou. Conecte-se à internet e toque de novo em “Manter esta corrida”.",
   "runDetailDeletedElsewhereMapGone": "A corrida será salva de novo, mas o mapa foi excluído e não pode ser recuperado.",

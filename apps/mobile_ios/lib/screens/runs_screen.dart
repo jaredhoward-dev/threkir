@@ -868,6 +868,7 @@ class _RunsScreenState extends State<RunsScreen>
     setState(() => _syncing = true);
     int synced = 0;
     int alreadyHere = 0;
+    int parked = 0;
     String? lastError;
 
     try {
@@ -876,8 +877,12 @@ class _RunsScreenState extends State<RunsScreen>
         await widget.runStore.markBlocked(outcome.blocked);
       }
       final stored = outcome.alreadyStored;
-      await widget.runStore.yieldToStored(stored, owner: userId);
-      alreadyHere = stored.length;
+      await widget.runStore.yieldToStored(stored,
+          owner: userId, holdsMore: outcome.holdsMore);
+      parked = stored.keys
+          .where((id) => widget.runStore.blockedReason(id) != null)
+          .length;
+      alreadyHere = stored.length - parked;
       final failed = outcome.failedIds;
       // Same partial-success contract as SyncService — only mark
       // the runs whose track upload succeeded.
@@ -891,8 +896,8 @@ class _RunsScreenState extends State<RunsScreen>
       // on its own, the other needs the runner to decide something.
       if (outcome.retryable.isNotEmpty) {
         lastError = l10n.historySyncTrackFailed(outcome.retryable.length);
-      } else if (outcome.blocked.isNotEmpty) {
-        lastError = l10n.historySyncBlocked(outcome.blocked.length);
+      } else if (outcome.blocked.isNotEmpty || parked > 0) {
+        lastError = l10n.historySyncBlocked(outcome.blocked.length + parked);
       }
     } catch (e) {
       debugPrint('RunsScreen sync failed: $e');
