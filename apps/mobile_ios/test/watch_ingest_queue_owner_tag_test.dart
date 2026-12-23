@@ -297,6 +297,44 @@ void main() {
       expect(await drainedBy('user-b'), isEmpty);
     });
 
+    test('a sign-in stamped by a clock running fast does not withhold runs',
+        () async {
+      final dir = '${tempDir.path}/watch_ingest_queue';
+      final tomorrow = DateTime.now().toUtc().add(const Duration(days: 1));
+      File('$dir/account_history.txt').writeAsStringSync(jsonEncode([
+        {'from': '1970-01-01T00:00:00.000Z', 'user': 'user-a'},
+        {'from': tomorrow.toIso8601String(), 'user': 'user-b'},
+      ]));
+      queue = WatchIngestQueue();
+      await queue.init();
+      await queue.setLastKnownOwner('user-b');
+      await queue.enqueue(_payload(id: 'b-run', startedAt: _soon()),
+          owner: 'user-b');
+      expect(await drainedBy('user-b'), {'b-run'});
+    });
+
+    test('a history write that failed is made again, and an erasure waits for it',
+        () async {
+      final dir = '${tempDir.path}/watch_ingest_queue';
+      await queue.setLastKnownOwner('user-a');
+      File('$dir/account_history.txt').deleteSync();
+      final blocker = Directory('$dir/account_history.txt')..createSync();
+      File('${blocker.path}/x').createSync();
+
+      await queue.setLastKnownOwner('user-b');
+      expect(await queue.eraseOwner('user-a'), isFalse,
+          reason: 'the id is still on disk, so the erasure is not done');
+
+      blocker.deleteSync(recursive: true);
+      await queue.setLastKnownOwner('user-b');
+      queue = WatchIngestQueue();
+      await queue.init();
+      expect(queue.debugLastKnownOwner, 'user-b');
+      expect(File('$dir/account_history.txt').readAsStringSync(),
+          isNot(contains('user-a')));
+      expect(await queue.eraseOwner('user-a'), isTrue);
+    });
+
     test('a sign-in that was never reported still wins over a stale owner',
         () async {
       await queue.setLastKnownOwner('user-a');

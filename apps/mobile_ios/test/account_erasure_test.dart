@@ -521,6 +521,38 @@ void main() {
     }
   });
 
+  test('a watch run recorded between the deletion and a resumed erasure is kept',
+      () async {
+    Map<String, dynamic> recorded(String id, Duration ago) => {
+          'id': id,
+          'started_at':
+              DateTime.now().subtract(ago).toUtc().toIso8601String(),
+        };
+    await watch.setLastKnownOwner(_gone);
+    markers.write(_gone);
+    Directory('${root.path}/documents/account_erasure')
+        .listSync()
+        .whereType<File>()
+        .single
+        .setLastModifiedSync(
+            DateTime.now().subtract(const Duration(hours: 2)));
+    await erasure().resume();
+    await watch.setLastKnownOwner(_other);
+
+    await watch.enqueue(recorded('theirs', const Duration(hours: 3)),
+        owner: _other);
+    await watch.enqueue(recorded('since', const Duration(hours: 1)),
+        owner: _other);
+    final waiting = [
+      for (final f in Directory('${root.path}/documents/watch_ingest_queue')
+          .listSync()
+          .whereType<File>())
+        if (f.path.endsWith('.json')) jsonDecode(f.readAsStringSync()) as Map,
+    ];
+    expect((waiting.single['payload'] as Map)['id'], 'since');
+    expect(waiting.single['intended_owner_user_id'], _other);
+  });
+
   test('killed after the sign-out, the settings still go', () async {
     SharedPreferences.setMockInitialValues({
       'last_browse_fix': 'x',

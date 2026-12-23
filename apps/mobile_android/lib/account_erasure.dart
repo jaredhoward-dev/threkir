@@ -142,7 +142,10 @@ class AccountErasure {
         'runs',
         () => runStore.eraseOwner(userId,
             alsoOwned: _ownedRuns[userId] ?? const {}));
-    await step('watch runs', () => watchQueue.eraseOwner(userId));
+    await step(
+        'watch runs',
+        () => watchQueue.eraseOwner(userId,
+            confirmedAt: markers.confirmedAt(userId)));
     await step('preferences', () => eraseAccountPrefs(userId));
     if (!complete) return false;
     try {

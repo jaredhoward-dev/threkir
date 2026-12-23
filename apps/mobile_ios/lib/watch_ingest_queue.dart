@@ -60,6 +60,10 @@ class WatchIngestQueue {
   /// Which account the phone had, oldest first.
   List<_AccountSpan> _history = [];
 
+  /// Whether [_history] holds something the disk does not: a write that failed
+  /// is made again by the next report, as nothing else would.
+  bool _historyUnsaved = false;
+
   String? get _lastKnownOwner => _history.isEmpty ? null : _history.last.user;
 
   File get _historyFile => File('${_queueDir.path}/$_historyFilename');
@@ -85,7 +89,10 @@ class WatchIngestQueue {
         ];
       } else if (_legacyOwnerFile.existsSync()) {
         final user = (await _legacyOwnerFile.readAsString()).trim();
-        if (user.isNotEmpty) _history = [_AccountSpan(_always, user)];
+        if (user.isNotEmpty) {
+          _history = [_AccountSpan(_always, user)];
+          _historyUnsaved = true;
+        }
       }
     } catch (e) {
       debugPrint('WatchIngestQueue.init account history read failed: $e');
@@ -117,31 +124,50 @@ class WatchIngestQueue {
   /// thing this must not do.
   Future<void> setLastKnownOwner(String? userId) async {
     final user = userId == null || userId.isEmpty ? null : userId;
+    _pullBackToNow();
     if (user != _lastKnownOwner) {
-      _history = [
+      _setHistory([
         ..._history,
         _AccountSpan(_history.isEmpty ? _always : DateTime.now().toUtc(), user),
-      ];
-    } else if (_historyFile.existsSync()) {
-      return;
+      ]);
     }
-    await _writeHistory();
+    if (_historyUnsaved) await _writeHistory();
   }
 
   static final DateTime _always = DateTime.utc(1970);
 
-  Future<void> _writeHistory() async {
+  void _setHistory(List<_AccountSpan> history) {
+    _history = history;
+    _historyUnsaved = true;
+  }
+
+  /// A span that starts in the future was written while the clock ran fast.
+  /// Left there it would give the runs until then to the account before.
+  void _pullBackToNow() {
+    final now = DateTime.now().toUtc();
+    if (!_history.any((span) => span.from.isAfter(now))) return;
+    _setHistory([
+      for (final span in _history)
+        span.from.isAfter(now) ? span.startingAt(now) : span,
+    ]);
+  }
+
+  /// False when the disk does not hold the history as it is now.
+  Future<bool> _writeHistory() async {
     await cm.serialiseStoreWrite(_queueDir.path, () async {
+      final writing = _history;
       try {
         // Atomic like the envelope write: a file truncated by a kill reads as
         // no history, and the next account would adopt the last one's runs.
         await cm.writeStringAtomic(_historyFile,
-            jsonEncode([for (final span in _history) span.toJson()]));
+            jsonEncode([for (final span in writing) span.toJson()]));
         if (_legacyOwnerFile.existsSync()) await _legacyOwnerFile.delete();
+        if (identical(writing, _history)) _historyUnsaved = false;
       } catch (e) {
         debugPrint('WatchIngestQueue: account history write failed: $e');
       }
     });
+    return !_historyUnsaved;
   }
 
   /// The account the phone had at [startedAt], or null before the first.
@@ -156,6 +182,7 @@ class WatchIngestQueue {
   /// was recorded for an account that has since been deleted.
   ({String? owner, bool erased}) _ownerOf(
       Map<String, dynamic> payload, String? signedIn) {
+    _pullBackToNow();
     final fallback = signedIn ?? _lastKnownOwner;
     final DateTime startedAt;
     try {
@@ -340,9 +367,25 @@ class WatchIngestQueue {
   /// Remove every payload, waiting or rejected, stamped for [userId], whose
   /// account the server has confirmed deleted, and from here drop the runs of
   /// it that the watch has still to deliver. An entry with another stamp, none,
-  /// or nothing readable stays. False when one could not be removed.
-  Future<bool> eraseOwner(String userId) async {
-    var complete = true;
+  /// or nothing readable stays. [confirmedAt] is when the server confirmed: a
+  /// run started after it is not the account's, however late this is called.
+  /// False when something could not be removed.
+  Future<bool> eraseOwner(String userId, {DateTime? confirmedAt}) async {
+    // First, so a run arriving meanwhile is not stamped with the account.
+    if (_history.any((span) => span.user == userId)) {
+      final end = (confirmedAt ?? DateTime.now()).toUtc();
+      _setHistory([
+        for (final (i, span) in _history.indexed)
+          if (span.user != userId)
+            span
+          else ...[
+            _AccountSpan.erased(span.from),
+            if (i + 1 == _history.length || _history[i + 1].from.isAfter(end))
+              _AccountSpan(end.isAfter(span.from) ? end : span.from, null),
+          ],
+      ]);
+    }
+    var complete = !_historyUnsaved || await _writeHistory();
     for (final file in _queueDir.listSync().whereType<File>()) {
       if (!file.path.endsWith('.json') &&
           !file.path.endsWith(_rejectedSuffix)) {
@@ -363,15 +406,6 @@ class WatchIngestQueue {
         debugPrint('Account erasure: watch run not removed: $e');
         complete = false;
       }
-    }
-    if (_history.any((span) => span.user == userId)) {
-      final now = DateTime.now().toUtc();
-      _history = [
-        for (final span in _history)
-          span.user == userId ? _AccountSpan.erased(span.from) : span,
-        if (_lastKnownOwner == userId) _AccountSpan(now, null),
-      ];
-      await _writeHistory();
     }
     return complete;
   }
@@ -453,6 +487,9 @@ class _AccountSpan {
   final DateTime from;
   final String? user;
   final bool erased;
+
+  _AccountSpan startingAt(DateTime from) =>
+      erased ? _AccountSpan.erased(from) : _AccountSpan(from, user);
 
   Map<String, dynamic> toJson() => {
         'from': from.toUtc().toIso8601String(),
