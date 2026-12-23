@@ -170,6 +170,38 @@ sweep for nine migrations ([decisions § 1507](../architecture/decisions.md)).
 The ten exclusions are declared **by name** in the guard, so a new schedule
 cannot join them by being forgotten — an unclassified job fails.
 
+## On the runner's own devices
+
+Sign-out and account deletion are different promises. Sign-out keeps an account's runs and routes on the phone, hidden behind their owner tag, for when it signs in again. After a deletion nobody ever can, so once the server has confirmed it the app removes them too ([decisions § 3177](../architecture/decisions.md); `apps/mobile_android/lib/account_erasure.dart`).
+
+Confirmed means the `delete-account` function answered `{ok: true}`, which it sends last, after the auth user is gone. An error, a timeout or no connection removes nothing. A marker (`account_erasure/<user id>`, an empty file) is written first and removed last, so an erasure the app was killed in is finished at the next start, before recovery or any sync.
+
+| On the phone | At sign-out | At a confirmed deletion |
+|---|---|---|
+| Runs with their tracks, edits waiting to be sent, blocked and refused lists, import queue | Kept, hidden from other accounts | Those tagged with the account, and untagged ones the server lists as its own, are removed |
+| Runs recorded signed out that never reached an account | Kept; whoever signs in next takes them on | Kept, the same |
+| Heart rate waiting to be sent (`runs/import_heart_rate`, and the folder per account inside it) | Kept | Removed with its run; the account's folder is removed |
+| Run deletes waiting to be sent (`runs/deletes`) | Kept | Removed. Each erased run leaves its id, with no owner, for 30 days, so the background task cannot upload it |
+| Crash recovery (`runs/in_progress*.json`) | Removed | Removed |
+| Routes, their owner tags, markers and edits, waiting route deletes | Kept, hidden | Those the account saved or owns are removed |
+| Offline map packs and race-plan settings of those routes | Kept | Removed |
+| Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One that cannot be read says no owner and stays until its 30-day sweep |
+| A Strava archive import: its position and the copy of the archive | Kept | Stopped and removed |
+| Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
+| The unfinished gym form (`gym_compose_draft`) | Kept | Removed |
+| Settings bags, saved plan, unsent water, message drafts, the home-screen widget, park courses on the watch | Removed | Removed |
+| Every other preference that names the account (race entries, parkrun barcode, stride calibration, closed panels) | Mostly kept, read by its owner only | Removed |
+| The last map positions | Kept | Removed |
+| The app's own temporary folder (backups and exports being shared) | Kept until the system clears it | Files from before the deletion are removed |
+| Map tiles seen on any map, language, theme | Kept, they belong to the phone | Kept |
+| Backups and exports the runner saved or shared elsewhere | Kept, they are the runner's | Kept |
+
+Nothing is scheduled with the phone's notification service, so there is nothing to cancel there; push tokens are removed on the server.
+
+On the web the browser keeps no runs. After a confirmed deletion every `localStorage` key holding the account's id is removed (`apps/web/src/lib/core/forget_account.ts`).
+
+A phone that is not the one the account was deleted from still holds its copy: it is signed out when its session fails, which is a sign-out like any other.
+
 ## Backups
 
 | Backup | What's in it | Retention | Restore path |
