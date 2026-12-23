@@ -185,12 +185,14 @@ Deno.test('validateFreshness — the future edge is exclusive, like the past one
 
 // ── insert-first dedupe: the row has to come back ────────────────────────────
 //
-// Every webhook here reserves `webhook_events` BEFORE the side effect, so two
+// These webhooks reserve `webhook_events` BEFORE the side effect, so two
 // concurrent deliveries of one event cannot both act. The price is that a
 // handler which fails owes the row back — the provider retries on a non-2xx
 // and the retry hits the 23505 path, answers 200 `duplicate_event`, and closes
-// the delivery for good. Stripe and Strava released it; RevenueCat did not,
-// and RevenueCat is the one that grants a paid tier.
+// the delivery for good. Stripe released it; RevenueCat did not, and RevenueCat
+// is the one that grants a paid tier. strava-webhook is not in this set: it
+// queues the event before it reserves the row, so the row never has to come
+// back (decisions § 3171, pinned by strava-webhook/event.test.ts).
 
 Deno.test('shouldReleaseDedupe — every 5xx, and the boundary is 500 exactly', () => {
   for (const status of [500, 502, 503, 504, 599]) {
@@ -228,7 +230,7 @@ Deno.test('every insert-first deduper gives the row back on a 5xx', async () => 
   // the loop above by iterating zero times.
   assertEquals(
     reserving.sort(),
-    ['revenuecat-webhook', 'strava-webhook', 'stripe-events-webhook'],
+    ['revenuecat-webhook', 'stripe-events-webhook'],
     'the set of insert-first dedupers changed — check the new one releases too',
   );
 });

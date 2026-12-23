@@ -8,6 +8,7 @@ import { assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { WEBHOOK_SECRET_HEADER } from '../_shared/webhook_security.ts';
 
 const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+const EVENT = await Deno.readTextFile(new URL('./event.ts', import.meta.url));
 
 /// The region before the request body is consumed. Everything that
 /// returns from here has to cancel the body on the way out.
@@ -91,7 +92,7 @@ Deno.test('both secret paths are compared in constant time', () => {
 	);
 });
 
-Deno.test('an athlete deauthorization is acted on before the activity-only filter, and always 200s', () => {
+Deno.test('an athlete deauthorization is acted on before the activity-only filter, and a failed teardown is queued', () => {
 	// Strava API terms require acting on `athlete` / `update` with
 	// `updates.authorized: "false"`. The activity filter returns 'OK' for
 	// every non-activity event, so the deauthorization branch has to sit
@@ -104,10 +105,13 @@ Deno.test('an athlete deauthorization is acted on before the activity-only filte
 	const region = SRC.slice(branch, filter);
 	assert(region.includes('disconnectDeauthorizedAthlete('), 'the branch must disconnect the athlete');
 	const returns = [...region.matchAll(/return\s+([^;]+);/g)].map((m) => m[1].trim());
-	assert(returns.length >= 2, 'expected the stale-event and the acted-on returns');
-	for (const r of returns) {
-		assert(r === "new Response('OK')", `every deauthorization exit must 200, found: ${r}`);
-	}
+	const notAcknowledged = returns.filter((r) => r !== "new Response('OK')");
+	assert(returns.length >= 3, 'expected the stale-event, the not-queued and the acted-on returns');
+	assert(
+		notAcknowledged.length === 1 && notAcknowledged[0].includes('queue_failed') &&
+			/if \(failed > 0\) \{[\s\S]*queueStravaEvent\(adminClient[\s\S]*if \(jobId === null\) return/.test(region),
+		'a teardown that failed goes to the queue, and only an event that could not be queued is refused',
+	);
 });
 
 Deno.test('the user-initiated Disconnect and the deauthorization share one teardown', async () => {
@@ -125,60 +129,29 @@ Deno.test('the user-initiated Disconnect and the deauthorization share one teard
 Deno.test('the event owner is resolved for zero, one or many live links, never with .single()', () => {
 	// Two accounts linked to one athlete made `.single()` error, and every
 	// activity event for that athlete was dropped for both (decisions § 2622).
-	const lookup = SRC.indexOf('resolveStravaAthleteOwner(supabase, String(ownerId))');
+	const body = EVENT.slice(EVENT.indexOf('async function processEvent('));
+	const lookup = body.indexOf('resolveStravaAthleteOwner(supabase, String(event.owner_id))');
 	assert(lookup !== -1, 'the owner lookup must go through resolveStravaAthleteOwner');
-	const ingest = SRC.indexOf('await ingestActivity(');
-	assert(ingest !== -1 && lookup < ingest, 'the owner is resolved before the ingest');
-	assert(!SRC.includes('.single()'), 'no lookup in the webhook may error on two rows');
-	const region = SRC.slice(lookup, SRC.indexOf('isAlreadyImported(', lookup));
-	for (const status of ["'lookup_failed'", "'none'", "'many'"]) {
-		assert(region.includes(`owner.status === ${status}`), `the ${status} case must be handled`);
-	}
-	const failed = region.slice(region.indexOf("'lookup_failed'"), region.indexOf("'none'"));
-	assert(failed.includes(".from('webhook_events')") && failed.includes('.delete()'),
-		'a failed lookup must roll back the dedupe row so the retry is not skipped');
-	assert(failed.includes('status: 500'), 'a failed lookup asks Strava to retry');
+	assert(lookup < body.indexOf('await ingestActivity('), 'the owner is resolved before the ingest');
+	assert(!body.includes('.single()'), 'no lookup in the webhook may error on two rows');
 });
 
-Deno.test('any activity update re-reads the activity, and a failure asks Strava to retry', () => {
-	// Strava sends `updates.private` only for a move to or from Only You, so
-	// the branch must not depend on which keys `updates` carries (decisions
-	// § 3130), and it must not fall through into an import.
+Deno.test('any activity update is acted on, whatever keys it carries, and only by the shared path', () => {
+	// Strava sends `updates.private` only for a move to or from Only You
+	// (decisions § 3130).
 	assert(/const updated = event\.object_type === 'activity' && event\.aspect_type === 'update';/.test(SRC));
-	assert(!SRC.includes('updates?.private'), 'the update branch must not be gated on updates.private');
-	const start = SRC.indexOf('if (updated) {');
-	const ingest = SRC.indexOf('await ingestActivity(');
-	assert(start !== -1 && start < ingest, 'the update branch must come before the import');
-	const region = SRC.slice(start, SRC.indexOf('isAlreadyImported(', start));
-	assert(region.includes('narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity)'));
-	assert(region.includes("if (outcome !== 'retry') return new Response('OK');"));
-	assert(region.trimEnd().includes("return await askStravaAgain('privacy_update_failed');"),
-		'an unread activity or a failed narrowing leaves the run too open, so the event must come again');
-	const again = SRC.slice(SRC.indexOf('const askStravaAgain ='), start);
-	assert(again.includes(".from('webhook_events')") && again.includes('.delete()') && again.includes('status: 500'),
-		'the retry must roll back the dedupe row, or the redelivery is skipped as a duplicate');
+	assert(!SRC.includes('updates?.private') && !EVENT.includes('updates?.private'));
+	assert(SRC.includes('return await handleStravaActivityEvent('));
+	assert(!SRC.includes(".from('webhook_events')"), 'the dedupe row is reserved in event.ts, after the job');
 });
 
 Deno.test('a webhook import takes the runner\'s default audience, capped by Strava', () => {
-	assert(/const audience = await resolveImportAudience\(supabase, userId\);/.test(SRC));
-	assert(/activity,\s*audience\.isPublic,\s*audience\.followersOnly,\s*\);/.test(SRC));
+	assert(/const audience = await resolveImportAudience\(supabase, userId\);/.test(EVENT));
+	assert(/activity,\s*audience\.isPublic,\s*audience\.followersOnly,\s*\);/.test(EVENT));
 });
 
-Deno.test('a failed token read asks Strava to retry on both paths, and is never read as no grant', () => {
-	const fetcher = SRC.slice(SRC.indexOf('const fetchActivity = async'), SRC.indexOf('if (updated) {'));
-	assert(fetcher.includes('stravaGrantFromRead(tokenRows, tokenErr)'),
-		'the token read must go through stravaGrantFromRead, which throws on a read error');
-	assert(!/tokenErr\s*\|\|/.test(fetcher), 'a read error must not share a branch with a missing token');
-	assert(fetcher.includes('fetchStravaActivityWithGrant(supabase, userId, tokenRow, activityId)') &&
-		!SRC.includes('refreshStravaToken(') && !SRC.includes('fetchStravaActivity('),
-		'the refresh and the read go through fetchStravaActivityWithGrant, which retries a read refused after a refresh that failed for now');
-	assert(/fetchResult\.status === 'rate_limited'\) \{[^}]*askStravaAgain\('upstream_rate_limited'\)/.test(SRC),
-		'a new activity that could not be read for now must be asked for again');
-	const update = SRC.slice(SRC.indexOf('if (updated) {'), SRC.indexOf('isAlreadyImported('));
-	assert(/try \{\s*const outcome = await narrowRunOnStravaUpdate\(/.test(update),
-		'the update path must catch the throw so it reaches askStravaAgain');
-	const create = SRC.slice(SRC.indexOf('isAlreadyImported('), SRC.indexOf('fetchResult === null'));
-	assert(/try \{\s*fetchResult = await fetchActivity\(\);\s*\} catch/.test(create) &&
-		create.includes("return await askStravaAgain('token_read_failed');"),
-		'the create path must roll back the dedupe row and answer 500, or the redelivery is skipped as a duplicate');
+Deno.test('the refresh and the read go through fetchStravaActivityWithGrant', () => {
+	// It has a read refused after a refresh that failed for now retried.
+	assert(EVENT.includes('stravaGrantFromRead(tokenRows, tokenErr)'));
+	assert(!EVENT.includes('refreshStravaToken(') && !EVENT.includes('fetchStravaActivity('));
 });
