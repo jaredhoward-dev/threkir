@@ -1,0 +1,1655 @@
+{
+ "total": "206",
+ "limit": "500",
+ "start": "0",
+ "data": [
+  {
+   "id": "F8AFCEAD-7E34-4C99-8AF6-C0B7C376C8FB",
+   "parkCode": "acad",
+   "title": "Eastern Section of Beech Mountain Loop Trail Closed for Repairs",
+   "description": "Starting Sept 21, the eastern section of the Beech Mountain Loop Trail will be closed for repairs from a junction just beyond the parking lot to just below the summit at the fire tower. Three alternate routes to the summit are available: the outer loop of the Beech Mountain Loop Trail, Beech South Ridge Trail and Beech West Ridge Trail.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "B420FC93-9CD7-4A30-B4A3-4CBACDAE0868",
+   "parkCode": "acad",
+   "title": " Follow Posted Detour Signs to Access Seawall Campground and Picnic Area",
+   "description": "Seawall Road (Route 102A) in Southwest Harbor will be closed to all users for construction starting Monday, October 5, until further notice. Motorists should follow the posted detour signs to access the Seawall Campground and picnic area. Island Explorer service will operate on the detour route.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "768A062E-B105-44FC-8F59-3605699FC4AA",
+   "parkCode": "badl",
+   "title": "Navigation",
+   "description": "Do not rely on GPS digital navigation systems to find your way to Badlands National Park. Please note that the Visitor Center at 25216 Ben Reifel Road, Interior SD 57750 is located just off I-90.",
+   "category": "Caution",
+   "url": "https://www.nps.gov/badl/planyourvisit/directions.htm"
+  },
+  {
+   "id": "3CC3108C-18CA-4A9C-95E3-5DB264900C28",
+   "parkCode": "badl",
+   "title": "White River Visitor Center Cosed on July 26, 2026 Due to Heat",
+   "description": "White River Visitor Center will be closed on July 26, 2026 due to dangerous heat conditions.\nBen Reifel Visitor Center will remain open for visitor needs.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "60ACB26C-E132-4CD7-8B2E-E75F3CB27A31",
+   "parkCode": "bibe",
+   "title": "Bringing a Pet to Big Bend?",
+   "description": "Bringing your pet to Big Bend National Park will limit some of your park explorations and opportunities. Pets are not allowed on park trails, in the backcountry, or on the river. Pets are allowed only where vehicles can go. Pets may not be left unattended",
+   "category": "Information",
+   "url": "https://www.nps.gov/bibe/planyourvisit/pets.htm"
+  },
+  {
+   "id": "03B953FC-7E30-415D-A65D-42147D28452E",
+   "parkCode": "bibe",
+   "title": "Big Bend is a NO DRONE Zone",
+   "description": "The use of drones is prohibited in Big Bend National Park. Thank you for preserving the peace and tranquility of Big Bend. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "E83D9B51-782E-44F4-A004-DDF0936CBF6D",
+   "parkCode": "bibe",
+   "title": "Boil Water Notice for Chisos Basin",
+   "description": "Due to low water pressure as a result of a water main break, park visitors and residents in the Chisos Basin must boil water prior to consumption. We will remove this Alert once the water situation is back to normal.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "B575709F-CD78-4373-BAF5-F5408960B18B",
+   "parkCode": "bibe",
+   "title": "Park Telephone System Problems",
+   "description": "Big Bend National Park’s telephone system has had a malfunction in the voice mail system.  Effective Monday, April 20, the park’s automated answering system and voicemail recording system will become inoperable.  If you have an emergency, dial 911.  If you know your party’s phone number, you should be able to dial directly, but you will not be able to leave a message.  We apologize for the inconvenience and are working to resolve the problem.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "A82B3055-CD7C-40E3-9314-DE1DAD47F095",
+   "parkCode": "bibe",
+   "title": "Road Closures & Road Conditions",
+   "description": "Black Gap Road is closed. Old Ore Road is closed until further notice due to unsafe conditions from recent thunderstorms. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "2FA3ED8C-963E-420D-9C4F-929DA8348D79",
+   "parkCode": "bibe",
+   "title": "Boquillas Port of Entry Station Closed Due to Unsafe Conditions",
+   "description": "The Boquillas Port of Entry and river crossing is temporarily closed due to excessive rain and unsafe conditions.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "3DEED75F-AA5F-4497-9D14-C4BC5235F772",
+   "parkCode": "brca",
+   "title": "Main Road Status",
+   "description": "The main park road from mile post 3 to Rainbow Point is open.",
+   "category": "Information",
+   "url": "https://www.nps.gov/brca/planyourvisit/conditions.htm"
+  },
+  {
+   "id": "FC27643B-95B4-4158-9028-BEB8E235FF66",
+   "parkCode": "brca",
+   "title": "Trail Closure Due to Recent Weather",
+   "description": "The Bryce Connector Trail (Bryce Point to Peekaboo Loop Trail) is closed until further notice. Other park trails are open, but hikers are urged to use caution. Freezing temperatures overnight can make rockfall more likely during the day.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "02F6DDD2-25FD-4D13-85F5-941F0CD23FAE",
+   "parkCode": "brca",
+   "title": "Dump Station Closed for Season",
+   "description": "The dump station has closed due to early freezing temperatures. Please make other arrangements. \nDrinking fountains are also in the process of being winterized for the same reason. Please plan appropriately. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "FF75C4CD-6CA2-4DEE-BC97-15AC5250568C",
+   "parkCode": "care",
+   "title": "Gifford House Closed for the Season",
+   "description": "The Gifford House is closed for the season. It will open for the 2027 season on Pi Day, March 14, 2027.",
+   "category": "Information",
+   "url": "https://www.nps.gov/care/learn/historyculture/giffordhomestead.htm"
+  },
+  {
+   "id": "4B1BC2B9-6B0F-4BDC-AB26-2E84CA86A612",
+   "parkCode": "care",
+   "title": "Visitor Center Holiday Closures",
+   "description": "The Capitol Reef visitor center will be closed on December 24 and 25 and on January 1. The visitor center will close early, at 1pm, on December 31. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "E3399C63-736C-4261-95F8-DB559A6AEF79",
+   "parkCode": "care",
+   "title": "Special Event: September 19 and 25, 2027 Scenic Drive Temporary Closure ",
+   "description": "Reef Ride Bike Days: For this special event the Scenic Drive will be open to bicycles and pedestrians only for part of the day on Saturday, September 18 and Saturday, September 25, 2027. The road will be closed to vehicles from sunrise to 3pm to allow for bicycles and pedestrians to enjoy the road at a more leisurely pace. The Fruita area and main road through the park (UT highway 24) - will remain open and unaffected by this closure.",
+   "category": "Information",
+   "url": "https://www.nps.gov/care/planyourvisit/reef-ride-bike-days.htm"
+  },
+  {
+   "id": "760C1209-1E2D-4FAB-A92E-EB73978F8FEA",
+   "parkCode": "chat",
+   "title": "Restrooms and Water Fountains Unavailable at Akers Mill",
+   "description": "Restrooms and water fountain at Sandy Point (Akers Mill, West Palisades) will be closed for the winter beginning November 16, 2026, until March 14, 2027.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "2F3BA924-3FB9-42FD-80A0-53678AF08640",
+   "parkCode": "chat",
+   "title": "Restrooms and Water Fountains Unavailable at Abbots Bridge",
+   "description": "Due to a water main break, restrooms and water fountains are currently unavailable at the Abbots Bridge unit. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "E37C6C33-5927-4A06-B043-6A1E3607E80A",
+   "parkCode": "chat",
+   "title": "Parking Lot at Interstate North Temporarily Closed Due to Tree Removal",
+   "description": "Starting on the morning of December 7, 2026, a portion of the parking lot at the Interstate North unit of the Chattahoochee River will be temporarily closed due to hazardous tree removal. Access will remain open, and the fitness loop, Powers Island, and Columns Drive parking lot will not be impacted. Parking will return to normal once tree has been removed. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "F0DB9548-4A6F-4D8A-A12F-443FABB37F2F",
+   "parkCode": "cong",
+   "title": "Paddling Conditions",
+   "description": "Trees down across Cedar Creek between Bannister's Bridge and South Cedar Creek may require significant portages depending on water levels & paddlers should plan accordingly. All paddlers should have necessary equipment, including the 10 Essentials.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "0B19E1AF-B1D5-4318-A25A-49AAEBD15301",
+   "parkCode": "cong",
+   "title": "Planning Ahead for Transportation",
+   "description": "If being dropped off at the park, please ensure you will have a return ride. Taxis and rideshares do not often come out to Congaree, and the bus may be unavailable. Please plan ahead.",
+   "category": "Information",
+   "url": "https://www.nps.gov/cong/planyourvisit/directions.htm"
+  },
+  {
+   "id": "E343EE45-583C-42B1-8CB5-2628CECEE4DC",
+   "parkCode": "cong",
+   "title": "Backcountry Trail Conditions",
+   "description": "GPS is necessary on backcountry trails: Oakridge, Boggy Gut (formerly River), and Kingsnake. These trails may be difficult to follow.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "D4A5D5E6-4D5B-4950-BCC4-0B0B707A46E3",
+   "parkCode": "cong",
+   "title": "Oversized Vehicle Parking Limited",
+   "description": "The main parking area at the Harry Hampton Visitor Center has limited parking for larger vehicles. The lot can fill quickly, especially on weekends. If traveling in an RV or larger vehicle, we recommend arriving early in the day. Please be aware, turning around may be challenging when the oversized vehicle parking lot is full. We apologize for any inconvenience.",
+   "category": "Information",
+   "url": "https://www.nps.gov/cong/planyourvisit/directions.htm"
+  },
+  {
+   "id": "5969810E-2852-4807-B2CA-552720BB7967",
+   "parkCode": "cong",
+   "title": "Holiday Closures",
+   "description": "The Harry Hampton Visitor Center will be closed Thanksgiving Day, Christmas Day, and New Years Day. The park itself will remain open 24 hours. Maps and water are available outside the visitor center. While the visitor center is closed, the single/family restroom remains open. This restroom is also located just outside the visitor center, near the water fountains and filling station. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "8DF8B523-E5C6-4E4C-AF5B-F641F8C3B6EE",
+   "parkCode": "cuva",
+   "title": "Current East Rim Trail Status: Closed",
+   "description": "As of Saturday, November 28, 2026, the East Rim Trail System is closed. For more information, visit the website linked below. In good conditions the mountain bike trails are open 6 am-11 pm for bikers and as posted for other trail users. In wet or hazardous conditions, the trail will close to all users to prevent damage. Be flexible; conditions may change throughout the day.",
+   "category": "Information",
+   "url": "https://dualrates.com/a/r/szz/camba/trail?p6_id=103"
+  },
+  {
+   "id": "A96CEF27-D8F3-49F7-9BC4-CE2C81B78FA5",
+   "parkCode": "cuva",
+   "title": "Expect Crowding ",
+   "description": "Parking lots and popular destinations are crowded especially on weekends and days with warm weather between 10 am and 3 pm.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "E63B3C9F-D8D2-4242-8FC3-278ACC475C0D",
+   "parkCode": "cuva",
+   "title": "Vehicle Break-in and Theft Warning",
+   "description": "Do not leave valuables in your car. As a last resort, lock items in your trunk before arriving. Thieves target parking lots and break-ins can occur. ",
+   "category": "Caution",
+   "url": "https://www.nps.gov/cuva/planyourvisit/safety.htm"
+  },
+  {
+   "id": "9B677849-F0F1-43FB-9A71-384E23A34144",
+   "parkCode": "cuva",
+   "title": "Towpath Trail between Boston and Peninsula",
+   "description": "Closed from Boston Trailhead to Lock 29, August 24, 2026–January 22, 2027 and March 29–April 21, 2027.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/cuva/planyourvisit/conditions.htm#onthisPage-0"
+  },
+  {
+   "id": "9DA6A3CA-0E6C-46C8-8A78-880F53EE2998",
+   "parkCode": "cuva",
+   "title": "Haskell Run Restoration",
+   "description": "A 20-acre area along Haskell Run, east of Akron Peninsula Road, is temporarily closed Tuesday, November 17, 2026 through Sunday, January 31, 2027. Trails in the area will remain open during restoration work.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "23AEB018-3C24-4978-82D7-46F9947DFF25",
+   "parkCode": "cuva",
+   "title": "Ira Trailhead ",
+   "description": "Closed until further notice. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "246FF559-AA9B-4F13-9F5F-C7715E5F1DD4",
+   "parkCode": "dena",
+   "title": "Road Open To: Mile 3 (Park Headquarters)",
+   "description": "The Denali Park Road is currently open to Mile 3, Park Headquarters. Snowy conditions beyond that point prevent vehicle travel, though pedestrian travel is permitted.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "6F071547-536C-40ED-AC6A-B6A50F08F333",
+   "parkCode": "dena",
+   "title": "Limited Parking at Bus Depot and Backcountry Information Center",
+   "description": "Limited parking is expected at the Denali Bus Depot and Backcountry Information Center in 2027 due to a planned paving project. Visitors with departures from the Denali Bus Depot should allow extra time to arrive before scheduled bus departures.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "F92E251A-EFE7-4148-9DED-FFE083BB6A9C",
+   "parkCode": "dena",
+   "title": "Paving in Riley Creek Campground",
+   "description": "Riley Creek Campground will have limited availability throughout the summer of 2027 due to a planned paving project. Campers should expect daytime activity, including noise. Check back in this space for more details as summer approaches.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "7F92E1B6-D4AC-4D02-A2EA-719F34061870",
+   "parkCode": "deva",
+   "title": "Gas Pumps at Panamint Springs Resort are Closed at Night",
+   "description": "Gasoline is available at Panamint Springs Resort from 7am-9:30pm, daily. Gas is available at Furnace Creek and Stovepipe Wells 24hrs.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "25E0C587-1FF5-404F-86A2-92B8BB5B841F",
+   "parkCode": "deva",
+   "title": "No Boating on Lake Manly (Badwater Basin)",
+   "description": "Launching or recovering any type of watercraft is prohibited. No flotation devices, including kayaks, paddleboards, or similar equipment, are permitted anywhere in the park.",
+   "category": "Information",
+   "url": "https://www.govinfo.gov/content/pkg/CFR-2011-title36-vol1/xml/CFR-2011-title36-vol1-chapI.xml#seqnum3.8"
+  },
+  {
+   "id": "57A4F4CF-02A1-49E6-83E1-FE5FB911CFC7",
+   "parkCode": "deva",
+   "title": "Some roads closed; use caution on open roads",
+   "description": "Some roads are closed for safety. Use caution on open roads in the park due to damage caused by flash flooding on December 1, 2026:\nPark only in parking lots; road shoulders are soft and vehicles can get stuck.\nDrive carefully to stay on road surface; holes exist in the shoulders at the edge of pavement.\nDebris such as dried mud and rocks are present on roads.",
+   "category": "Caution",
+   "url": "https://www.nps.gov/deva/planyourvisit/conditions.htm"
+  },
+  {
+   "id": "F9F383F2-FE5D-4711-8120-3D3F2E1A028C",
+   "parkCode": "frsp",
+   "title": "Fredericksburg Battlefield Visitor Center Closed, Store and Grounds Open",
+   "description": "Starting November 20, 2025 the Fredericksburg Battlefield Visitor Center will be closed while updates are made to building systems. Front Desk operations including visitor orientation will move to the adjacent Fredericksburg Battlefield Bookstore. The Chancellorsville Visitor Center remains open to visitors 9am - 5pm all week.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "AAC0DA31-CB18-4880-AA56-A0BF37FC4A2E",
+   "parkCode": "frsp",
+   "title": "Hazardous tree removals",
+   "description": "Hazardous trees will be removed along roadsides parkwide starting December 1 through December 18. No road closures expected but there may be delays. Flagman and safety signage will be present at all work areas. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "B373475F-77AD-4880-8DB5-8E14C11B7ABA",
+   "parkCode": "frsp",
+   "title": "Parking lot striping beginning November 9, 2026",
+   "description": "Parking lots throughout the park will be re-painted during the week of November 9. Workers will close parking lots on a rotation as they complete the striping. Each location is estimated to take no more than a few hours. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "B6833CE1-DC78-4892-80F7-0657E2594E15",
+   "parkCode": "frsp",
+   "title": "Phone Line ",
+   "description": "The park phone line is experiencing technical difficulties. To contact the park, please call 540-693-3241 or email frsp_info@nps.gov.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "D0D8383C-4AF2-49A5-AC1F-9423036335B5",
+   "parkCode": "grba",
+   "title": "No Potable Water in Park Campgrounds",
+   "description": "There is no water available in any campground in Great Basin National Park.   \n\nWater is available at the Great Basin Visitor Center and the Lehman Caves Visitor Center.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "9E20F6D6-A4D8-4705-BF04-7A2F0F933144",
+   "parkCode": "grba",
+   "title": "Winter Season Road Closures",
+   "description": "The following roads have been closed for the winter season: Wheeler Peak Scenic Drive (at Upper Lehman Creek Campground), Snake Creek Road, Strawberry Creek Road",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "2CF15EBC-0800-4DF3-8179-B1579B6D4F57",
+   "parkCode": "grca",
+   "title": "Critical Backcountry Updates/Closures",
+   "description": "Visit this link for the inner canyon weather forecast, current trail closures, today's heat risk, and drinking water availability.",
+   "category": "Caution",
+   "url": "https://www.nps.gov/grca/planyourvisit/key-messages.htm"
+  },
+  {
+   "id": "4CC2EC5B-2CAD-44DC-90C1-86856D021228",
+   "parkCode": "grca",
+   "title": "Overnight Lodging Resumes and Parkwide Stage 3 Water Restrictions",
+   "description": "Overnight lodging has resumed as of Friday, Nov. 20. Visitors should anticipate portable toilets and water shutoffs in key areas. ",
+   "category": "Caution",
+   "url": "https://www.nps.gov/grca/learn/news/grand-canyon-national-park-to-close-overnight-hotel-accommodations-beginning-august-31.htm"
+  },
+  {
+   "id": "BD6EC75E-89ED-4345-BE71-4A2EA5FF186E",
+   "parkCode": "grca",
+   "title": "INNER CANYON TRAIL CLOSURES",
+   "description": "Current trail closures: the entire North Kaibab Trail (including Cottonwood Campground), Phantom Ranch, Bright Angel Campground, Silver Bridge, and the Black Bridge. Please do not attempt to access the closed areas. Beginning Nov. 18, intermittent trail delays will occur just above 3-Mile Resthouse on the Bright Angel Trail as trail crew continues rockfall mitigation work. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "608538F9-D5D1-4AD4-BD95-6BB351146EDC",
+   "parkCode": "grca",
+   "title": "INNER CANYON WATER SHUTOFFS",
+   "description": "Beginning Sep. 6, no potable water will be available in the inner canyon, including along the Bright Angel Trail (1.5 Mile Resthouse, 3-Mile Resthouse, Havasupai Gardens day use and campground). All backpackers and hikers should carry water filtration and treatment OR carry all water with them. ",
+   "category": "Danger",
+   "url": "https://www.nps.gov/grca/planyourvisit/key-messages.htm"
+  },
+  {
+   "id": "2D29B6CC-8C04-424A-802B-1312CA14B682",
+   "parkCode": "grfa",
+   "title": "Temporary Closures of Park Entrance Possible if Parking Lots Become Full",
+   "description": "If parking lots become full, there will be a temporary closure of the park entrance at Georgetown Pike & Old Dominion Drive. \nThe park entrance will re-open as soon as space becomes available. \nFor updated information about parking, call Visitor Center at 703-757-3101",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "BCAC8B26-7ADE-40F6-8D05-36D666064F3D",
+   "parkCode": "grfa",
+   "title": "Aid Box Rock Climbing Area Closed",
+   "description": "The Aid Box rock climbing area is temporarily closed due to a recent rock topple. ",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/gwmp/learn/management/record-of-determination-for-temporary-closure-of-the-aid-box-climbing-area-at-great-falls-park-closure-is-required-due-to-a-geological-event-making-most-climbing-routes-no-longer-accessible.htm"
+  },
+  {
+   "id": "9DC90668-39A8-454B-8688-8F0B533C71EC",
+   "parkCode": "grsm",
+   "title": "Most visitors need a parking tag",
+   "description": "All vehicles parking for longer than 15 minutes require a parking tag. Three tag durations are available for purchase for all vehicle sizes and types: Daily ($5), Weekly ($15), or Annual ($40).",
+   "category": "Information",
+   "url": "https://www.nps.gov/grsm/planyourvisit/fees.htm"
+  },
+  {
+   "id": "8BFDECEA-1900-4FB5-BED6-90A603B42CDB",
+   "parkCode": "grsm",
+   "title": "Straight Fork and the one-way section of Balsam Mountain Road closed.",
+   "description": "Straight Fork and the one-way section of Balsam Mountain Road (Heintooga Round-Bottom Road) are closed. ",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/grsm/planyourvisit/seasonalroads.htm"
+  },
+  {
+   "id": "A199A455-8045-4391-9CD8-20B24218CF81",
+   "parkCode": "grsm",
+   "title": "Park Headquarters Road is closed",
+   "description": "Park Headquarters Road is closed due to rehabilitation work on the Sugarlands water and wastewater systems.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "A3F9B63A-B7B6-46BA-91C5-1F381D30D921",
+   "parkCode": "grsm",
+   "title": "U.S. 441/Newfound Gap Road is Closed Due to Hazardous Weather Conditions. ",
+   "description": "US-Highway 441/Newfound Gap Road from Gatlinburg, TN to Cherokee, NC is closed due to hazardous weather conditions.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/grsm/planyourvisit/conditions.htm"
+  },
+  {
+   "id": "4BC384F9-01CD-4503-B397-C3BB9CD0A4B5",
+   "parkCode": "grsm",
+   "title": "Seasonal road closures",
+   "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/grsm/planyourvisit/seasonalroads.htm"
+  },
+  {
+   "id": "907E400B-1B5B-4B9E-AEA4-F51FE4B07B06",
+   "parkCode": "grsm",
+   "title": "Kuwohi Road Closed Due to Snow & Ice ",
+   "description": "Kuwohi Road is closed due to snow and ice. ",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/grsm/planyourvisit/conditions.htm"
+  },
+  {
+   "id": "24E3727F-900F-4F51-A9D5-B153E684B7EA",
+   "parkCode": "grte",
+   "title": "Winter Seasonal Road Closures",
+   "description": "Portions of the Teton Park Road (Taggart Lake TH to Signal Mt.), Moose-Wilson Road (Granite Canyon TH to Death Canyon Road), and other roads are closed to vehicles. Check the Grand Teton Roads page for the latest seasonal and weather related closures.\n\nWhen free of snow, Teton Park and Moose-Wilson Roads are available for pedestrian use, including walking and biking. After they are snow-covered: skiing, snowshoeing, and walking are allowed. ",
+   "category": "Information",
+   "url": "https://www.nps.gov/grte/planyourvisit/roads.htm"
+  },
+  {
+   "id": "1A848111-A539-458F-A9FE-E56F1FA8FE89",
+   "parkCode": "grte",
+   "title": "Antler Collection Not Permitted Inside Park Boundaries",
+   "description": "Elk are shedding their antlers in and around Grand Teton. People visiting or passing through the park must note that it's illegal to take, collect, retrieve, possess, or transport any natural product, including shed antlers, from the park at any time.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "8E55AEEE-C63F-44F9-AA7F-3B027CB4210F",
+   "parkCode": "grte",
+   "title": "Death Canyon Trailhead Construction Closure",
+   "description": "Death Canyon Road and Trailhead are closed to all use. Start hikes at alternative trailheads such as Granite Canyon, LSR Preserve, and Taggart Lake. ",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/grte/planyourvisit/road-construction.htm"
+  },
+  {
+   "id": "D180D78B-29C6-491D-9FC0-52E385201765",
+   "parkCode": "grte",
+   "title": "Plan Ahead for 2027 Construction",
+   "description": "Plan ahead for construction in 2027. Check road construction and park construction pages for more information.",
+   "category": "Information",
+   "url": "https://www.nps.gov/grte/planyourvisit/road-construction.htm"
+  },
+  {
+   "id": "47DE8668-AC81-4E9E-BFFE-0CACDB453FA4",
+   "parkCode": "grte",
+   "title": "Construction in the South End of the Park",
+   "description": "Cottonwood Creek Picnic Area closed due to construction. Taggart Lake Trailhead parking lot is open.",
+   "category": "Caution",
+   "url": "https://www.nps.gov/grte/planyourvisit/park-construction.htm"
+  },
+  {
+   "id": "A1BDABE7-A32D-4C27-9361-7D536D913379",
+   "parkCode": "gumo",
+   "title": "Devil's Hall is a Strenuous Hike",
+   "description": "The hike to Devil's Hall is rated as strenuous. The portion of the route in the wash requires rock scrambling and is dangerous when wet or if water is present. The wash surface is loose gravel and rocks and may be unstable. ",
+   "category": "Caution",
+   "url": "https://www.nps.gov/thingstodo/gumo_hike_devils_hall_trail.htm"
+  },
+  {
+   "id": "16CF7F46-FF9F-4B9C-90E1-C4F004B85A2F",
+   "parkCode": "gumo",
+   "title": "Park Store To Go Cashless",
+   "description": "Starting August 14th, 2025 the park store will go cashless. All major credit cards, debit cards and mobile electronic payments will be accepted. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "2F4E4CF2-E457-4F55-91F6-67D88754F788",
+   "parkCode": "gwmp",
+   "title": "Intermittent Lane Closures at GW Parkway for Bridge/Pavement Preservation",
+   "description": "Beginning on Monday, November 17, 2025, expect intermittent traffic impacts at GWMP. This Bridge and pavement preservation work is expected to extend into the Fall of 2026 and will make repairs to 24 GWMP bridges and over 30 paved roads and parking assets. To minimize traffic impacts, weekday lane closures on George Washington Memorial Parkway, Clara Barton Parkway, and Spout Run Parkway will NOT be allowed inbound to DC from 5:30am to 9:30am and outbound from DC from 2:30pm to 7:30pm Monday through Friday.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "CED9C865-01ED-4226-AFC1-10718B63A2A6",
+   "parkCode": "gwmp",
+   "title": "Temporary Closure of the Clara Barton Parkway 3500 ft of right travel lane",
+   "description": "Temporary Closure of the Clara Barton Parkway 3500 feet of right travel lane at Site 17, managed land areas between Clara Barton Parkway and C&O Canal, and between Lock 10 parking lot north to Lock 14 required to address the ongoing safety concerns from DC Water emergency sanitary sewer bypass and pipe repair.\nClick on \"More\" below for specific details on the closure.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/gwmp/learn/management/record-of-determination-for-temporary-closure-of-the-clara-barton-parkway-gwmp-closure-order-26-04-9-24-26.htm"
+  },
+  {
+   "id": "C2558EB4-18B3-4EFF-B4BF-E8DD32036CA5",
+   "parkCode": "gwmp",
+   "title": "Detour along Mount Vernon Trail at Gravelly Point",
+   "description": "Due to constriction for the Long Bridge Project, the Mount Vernon Trail will be temporarily detoured around the construction zone beginning on July 15, 2026. Trail users should expect periodic crossings of equipment and materials where the trail meets the construction access road. Detour will be in place through 2030.",
+   "category": "Information",
+   "url": "https://vapassengerrailauthority.org/wp-content/uploads/2026/05/LBP-Fact-Sheet-Mount-Vernon-Trail-Detour-May-2026-V2.pdf"
+  },
+  {
+   "id": "9F23E21C-AE75-4B66-A983-027C6A1B9D28",
+   "parkCode": "gwmp",
+   "title": "Northbound GWMP Lane Closures Between Spout Run and Route 123",
+   "description": "GW Parkway northbound closures: Spout Run to Route 123, Monday through Thursday, 9:30 a.m. to 2:30 p.m.; for tree maintenance work continues. Follow posted detours and allow extra travel time.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/gwmp/learn/news/george-washington-memorial-parkway-announces-extended-northbound-and-upcoming-southbound-closures-for-tree-maintenance-between-spout-run-parkway-and-route-123.htm"
+  },
+  {
+   "id": "97F2144C-94D5-4C11-9B65-6319E0013B01",
+   "parkCode": "gwmp",
+   "title": "Night Work on Carderock Access Bridge over the Clara Barton Parkway",
+   "description": "Work will be on the nights of November 11 - 13 and November 16 - 20 and will occur from 7 p.m. - 6 a.m. with flaggers present.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "AD2DA1FB-E0A4-4990-8DC6-BC98A974930C",
+   "parkCode": "hale",
+   "title": "Drive Cautiously - Endangered Birds on Roadway",
+   "description": "Nēnē (Hawaiian geese) and ʻuaʻu (Hawaiian petrel) are nesting in the park and may land on or frequent park roads, parking lots, and road leading up to the park. Drivers are reminded to drive at the posted speed limits and exercise caution.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "78A456EF-EFDE-4FD0-BD8B-9BB365E30DCC",
+   "parkCode": "hale",
+   "title": "Haleakalā Visitor Center at 9,740 ft. closed on Tuesday, December 22",
+   "description": "The visitor center at 9,740 ft. will be closed for an exhibit improvement project. While that visitor center will be closed. The Headquarters Visitor Center located 1 mile past the entrance station will be open. The Summit visitor center (9,740ft) will reopen on Wednesday, December 23, 2026",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "72638ED6-CF7E-4D2A-B26C-081741FF6DA2",
+   "parkCode": "hale",
+   "title": "No Water at Hosmer Campground",
+   "description": "Water at Hosmer Campground in the Summit District is shutoff due to a waterline break. Water is available 24-hours at Headquarters Visitor Center one mile up the road. At this point we don't have an estimate for when repairs will be complete.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "478F35AB-327C-4904-8C74-77FC15A841B7",
+   "parkCode": "hale",
+   "title": "Expect Long Waits at the Summit Entrance Station Before Sunset",
+   "description": "Due to a high volume of traffic, cars may be temporarily turned around at the gate when capacity is reached. Purchasing a pass online does not guarantee entry at sunset. To ensure timely access, arrive 3 hours before sunset. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "C130D47E-9C94-46BF-902C-3C57A6827B3D",
+   "parkCode": "hale",
+   "title": "Haleakalā Phones Not Working",
+   "description": "The park’s phones are currently unable to accept incoming calls. For questions, please email HALE_INTERPRETATION@NPS.GOV or call 808-490-9870. This temporary cell phone is available to reach the park, but service may be intermittent.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "00A32968-7A5C-400F-8162-90E492A629B6",
+   "parkCode": "hosp",
+   "title": "Hot Springs Mountain Tower Closure",
+   "description": "The Hot Springs Mountain Tower will be closed Monday, September 9, and Tuesday, September 10, for parking lot repairs.\n\nThe Mountain Tower will re-open on Wednesday, September 11, at 11 am.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "D0D9F13B-877E-4F04-9524-5CAB378E9D4F",
+   "parkCode": "hosp",
+   "title": "Fordyce Bathhouse Closed Thanksgiving Day",
+   "description": "The Fordyce Bathhouse Visitor Center and Museum will be closed on Thursday, November 26, 2026. Outdoor areas of the park, including trails, springs, and fountains, will remain open to the public from 5:00am to 10:00pm\nCheck local businesses for similar closures.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "8C8294E4-F2E1-4FD8-8C30-191D5441E9D5",
+   "parkCode": "hosp",
+   "title": "Temporary Winter Weather Closures",
+   "description": "Roads and public facilities in Hot Springs National Park may be closed due to affects from Feb. 18 winter storm.\n\nMountain Roads, scenic by-ways, and public facilities may be closed by public safety personnel.\n\nCheck local businesses for similar closures.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "A6EA8318-ABBA-4A1B-9D3B-8B5B52A749F4",
+   "parkCode": "hosp",
+   "title": "Change to Fordyce Visitor Center Operational Schedule",
+   "description": "Hot Springs National Park Visitor Center located in the Fordyce Bathhouse will be closing Tuesdays and Wednesdays beginning March 4, 2025.\nThe updated visitor center hours will be 9a to 5p, Thursday-Monday, until further notice.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "35EB930D-E8BE-4E1D-9B11-D838E1EB55DF",
+   "parkCode": "hosp",
+   "title": "Flood Impacts in Park",
+   "description": "Infrastructure in and around Hot Springs National Park may have damage from recent weather events.\nPark crews are actively assessing roads, buildings, and spring water systems.\nThe park received heavy rainfall through the first week of April.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "FEF0954A-8215-4583-91D8-DC9C2519F385",
+   "parkCode": "hosp",
+   "title": "Temporary Road Closure-Gorge Road",
+   "description": "A portion of Gorge Road--from Gulpha Gorge Campground to Sleepy Valley Rd- will be closed daily for regular maintenance.\nClosures are scheduled from Monday, July 21 to Thursday, July 24.\nGulpha Gorge Campground will remain accessible from south.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "953D56CB-825C-4F87-B2C4-7ED8801F4312",
+   "parkCode": "hosp",
+   "title": "Visitor Center Closed",
+   "description": "The Fordyce Bathhouse Museum and Visitor Center will be closed on Thursday, January 1, 2026, and reopen Friday, January 2, 2026. Comfort stations may also be closed.\nPark roads and trails will remain open.\nPlease check with local businesses for their holiday hours.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "769B1E73-5868-4900-A29C-33E8A0DFBFF8",
+   "parkCode": "hosp",
+   "title": "Ice on Forested Trails",
+   "description": "Ice and snow may be present on some forested trails in the park. Please exercise caution when evaluating whether you are prepared to hike in the park.\n\nWe apologize for any inconvenience.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "196F35A2-5001-44FB-9922-4563E9807977",
+   "parkCode": "hosp",
+   "title": "Temporary Closure of West Mountain Summit Drive",
+   "description": "West Mountain Summit will be closed for maintenance on Wednesday, February 18, 2026.\n\nThe drive may be closed through the end of the day.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "8C499F6F-7F4F-4CC7-95BB-5E852B1FB836",
+   "parkCode": "indu",
+   "title": "Partial Trail Closure at Portage Lakefront and Riverwalk",
+   "description": "Closed portion of Portage Lakefront and Riverwalk Trail along Burns Waterway due to unsafe conditions from erosional damage. This trail portion will remain closed while funding is sought for repair work. Pier access remains open on either side of closure.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "3FA2F888-3536-4563-9736-899FC6AE0AF3",
+   "parkCode": "indu",
+   "title": "Closure - Hobart Woodland Trail",
+   "description": "Closed. The Woodland Trail is closed indefinitely, and no reopening date is available. However, the paved Oak Savannah Trail remains open.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "DEB1C85B-4376-4596-AB05-26FDE5D2ABE9",
+   "parkCode": "indu",
+   "title": "Partial Trail Closure - Dunewood Trace",
+   "description": "Partially open. Persistent flooding west of the campground currently can limit access to the entire trail. Hikers may not always be able to traverse the full length.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "B6937245-8264-4E11-90C3-9FC102EA6850",
+   "parkCode": "indu",
+   "title": "Other Park Conditions and Updates",
+   "description": "For more information on storm related repairs and other park conditions like beach and hiking safety visit our park status page.",
+   "category": "Information",
+   "url": "https://www.nps.gov/indu/status.htm"
+  },
+  {
+   "id": "7B6E628D-9E79-4EB2-BA40-0FF2F62AD0A1",
+   "parkCode": "indu",
+   "title": "Partial Closure - Upland Trail",
+   "description": "The middle boardwalk was lost due to a tree strike, making the full loop inaccessible. At this time, there is no timeline for replacement.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "9FDBCC12-8FC8-4944-A94F-DA7E5154E0BC",
+   "parkCode": "indu",
+   "title": "Closure - Heron Rookery Trail",
+   "description": "Closed. The trail is undergoing tree removal and rerouting due to riverbank collapse. It is expected to reopen in the fall, after mosquito activity decreases.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "7EF77FAD-22F2-4656-B915-C4661CF7DAD1",
+   "parkCode": "jotr",
+   "title": "Geology Tour Road Temporarily Closed ",
+   "description": "The park received a significant amount of rain. Due to flooding, Geology Tour Road is temporarily closed. Please use caution while traveling on all other roads in the park.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "5B4D4734-2C5C-4782-8DBD-0CFB38C8A14B",
+   "parkCode": "jotr",
+   "title": "Inaccurate Third-Party Apps",
+   "description": "Some third-party hiking apps are providing inaccurate trail and safety information to users. Please use the official NPS app for accurate information. ",
+   "category": "Caution",
+   "url": "https://www.nps.gov/subjects/digital/nps-apps.htm"
+  },
+  {
+   "id": "B28BDD5D-BBC4-454C-A34B-BE47D64A1C3A",
+   "parkCode": "jotr",
+   "title": "Oasis of Mara Trail Partial Closure",
+   "description": "Due to a heavy flooding event, the Oasis of Mara Trail is closed past the Oasis. ",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "FFA5927E-AD2A-441D-AE2F-2ECF76B18D85",
+   "parkCode": "jotr",
+   "title": "Cholla Cactus Garden Closure",
+   "description": "The Cholla Cactus Garden will be fully closed to public access beginning November 30 through late April while construction and accessibility improvements are completed. This project will create a new Architectural Barriers Act (ABA) accessible loop trail, improving access and accommodating visitors who use wheelchairs and other mobility devices. Visitors will not be able to enter the Cholla Cactus Garden or access trails within the closure area during construction.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "DA05F274-2C1C-4A7E-919F-CF50DFE0271B",
+   "parkCode": "jotr",
+   "title": "Skull Rock Trail Partial Closure",
+   "description": "A portion of the Skull Rock Nature Trail will be temporarily closed Monday through Friday from November 30 through late April for trail rehabilitation work. Approximately 1/4 mile of the trail will be closed at a time, and the closure location will shift as construction progresses around the loop. Visitors may access open sections of the trail but may not travel through active work areas. This project will repair eroded trail sections and add new steps to improve safety and accessibility.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "90416B70-FEBA-4F14-9089-5674D4DD02D3",
+   "parkCode": "jotr",
+   "title": "Barker Dam Trail Partial Closure",
+   "description": "The Barker Dam Trail will be partially closed from November 30 through late April during trail improvement work. Visitors will still be able to hike the trail to reach and view Barker Dam; however, access beyond the dam will be closed, and the trail cannot be completed as a loop. The petroglyph site will remain accessible from both the Barker Dam Connector Trail and the Barker Dam Trail. Both Barker Dam and the petroglyphs will remain available to visitors throughout the project.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "7624377B-9B6F-44F0-BE7A-5CC934817D7F",
+   "parkCode": "lavo",
+   "title": "Visitor Phone Line Intermittent",
+   "description": "You may experience problems reaching park staff via the main visitor phone line which functions intermittently. You may email the park at lavo_information@nps.gov with general park questions. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "5C320303-369F-42C5-B441-CED863E56495",
+   "parkCode": "lavo",
+   "title": "Juniper Lake Campground Closed",
+   "description": "The Juniper Lake Campground and day use area is currently closed for maintenance and campground improvement projects. Potable water is not available in the campground. The Juniper Lake Road (access to lake and trailheads) is open. Please drive with caution as road crews and contractors may be actively working along the roadway. ",
+   "category": "Information",
+   "url": "https://www.nps.gov/lavo/planyourvisit/weather.htm"
+  },
+  {
+   "id": "080E2253-8FF4-494E-8581-56526A0BBAF6",
+   "parkCode": "lavo",
+   "title": "EV charging station unavailable",
+   "description": "The Electric Vehicle charging station is non-functional. There is no timeline for when it may become available. Please plan accordingly. ",
+   "category": "Information",
+   "url": "https://www.nps.gov/lavo/planyourvisit/ev.htm"
+  },
+  {
+   "id": "140753D9-4B40-4646-AEB8-9E78C8197902",
+   "parkCode": "lavo",
+   "title": "Lassen National Park Highway Closed to Vehicle Traffic",
+   "description": "The park road (Hwy 89), is closed to through travel for the snow season. Visitors can enter the park at the northwest entrance and travel 1-mile to the road closure at Loomis Plaza. Or enter the southwest entrance and travel to the road closure at Kohm Yah-mah-nee Visitor Center.\nWarner Valley, Juniper Lake, and Butte Lake Roads are closed at the park boundaries for the snow season. The roads leading to the boundaries are not winter maintained. Vehicle travel is not advised.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "3FDA6968-C4B7-4A28-8169-B0E4B1272765",
+   "parkCode": "maca",
+   "title": "Tickets are required to enter Mammoth Cave",
+   "description": "Reservations are strongly recommended. Reservations are the only way to ensure a spot is available for your party. Please plan accordingly by visiting Recreation.gov to secure your tickets in advance. Availability of walk-up tickets is not guaranteed.",
+   "category": "Information",
+   "url": "https://www.nps.gov/maca/planyourvisit/cave-tours.htm"
+  },
+  {
+   "id": "F322E0B6-54E5-4887-A604-7F59C4F08765",
+   "parkCode": "maca",
+   "title": "Elevator for Accessible Tour Out of Service",
+   "description": "Due to mechanical issues with the cave elevator, the Accessible Tour is currently unavailable. Please check back for updates or call the visitor center at (270) 758-2180.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "B489F041-FD1B-40F2-992D-9D36C841B7E5",
+   "parkCode": "maca",
+   "title": "Green River Ferry Temporarily Out of Service",
+   "description": "The Green River Ferry is temporarily out of service due to rising water levels and debris. Ferry service will resume once conditions are safe. A river forecast is available at: water.noaa.gov/gauges/03309000",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "5D4A6C5C-BF61-4BA8-AAE9-E7947E049CCA",
+   "parkCode": "meve",
+   "title": "Limited Drinking Water Filling",
+   "description": "Limited drinking water filling is available during the winter season. Bring enough water with you for your visit.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "E5F3836C-7B40-4550-9650-4F50BF4CE491",
+   "parkCode": "mora",
+   "title": "SR 165 Carbon River/Fairfax Bridge is closed: no access to Carbon River or Mowich Lake.",
+   "description": "There is NO public access to Carbon River & Mowich Lake from SR 165. The bridge is closed to pedestrians, bicycles and vehicles and there is no alternate route.",
+   "category": "Information",
+   "url": "https://www.nps.gov/mora/planyourvisit/carbon-river-and-mowich.htm"
+  },
+  {
+   "id": "EAB6278E-32F7-4DF0-B6D2-C3EFAAB3B897",
+   "parkCode": "mora",
+   "title": "Ohanapecosh Campground area closed for construction in 2026. ",
+   "description": "The entire Ohanapecosh Campground area is CLOSED for the duration of the construction project, including all campsites, visitor center, restrooms, picnic area, & Ohanapecosh river access. ",
+   "category": "Information",
+   "url": "https://www.nps.gov/mora/planyourvisit/park-construction.htm"
+  },
+  {
+   "id": "6E34CD95-476A-4DAB-9377-3DE4542F53A4",
+   "parkCode": "mora",
+   "title": "Winter Season Closures",
+   "description": "The following regular winter season road closures are in place: SR410, SR123, Westside, Paradise Valley, Ricksecker Point, Stevens Canyon, White River, & Sunrise Roads. Closed roads may be open to recreation when work is not underway on the road. Always check signs on closed road gates before proceeding.",
+   "category": "Information",
+   "url": "https://www.nps.gov/mora/planyourvisit/road-status.htm"
+  },
+  {
+   "id": "AFB38F1B-9833-4206-9DC8-DB7A76A609DE",
+   "parkCode": "mora",
+   "title": "All vehicles are required to carry tire chains. ",
+   "description": "All vehicles, including AWD & 4WD, are required to carry tire chains when traveling in the park during the winter season (November 1 - May 1). Choose the \"more\" link for tire chain requirement FAQs.",
+   "category": "Information",
+   "url": "https://www.nps.gov/mora/planyourvisit/tire-chain-faq.htm"
+  },
+  {
+   "id": "73CE219E-D823-4452-A8C1-67869DC3CD1A",
+   "parkCode": "mora",
+   "title": "WILDFIRE CLOSURES: Sunrise & northern trails. ",
+   "description": "Due to several active fires on the north side of the park, the following closures are in effect until further notice: Grand Park area & trails, Northern Loop Trail, Wonderland Trail from Carbon River Suspension Bridge to Frozen Lake, & associated backcountry campgrounds. White River & Sunrise Roads have closed for the winter season.",
+   "category": "Caution",
+   "url": "https://www.nps.gov/mora/learn/news/fire.htm"
+  },
+  {
+   "id": "CB5AE302-9DA5-48D9-81D9-4998F5807010",
+   "parkCode": "mora",
+   "title": "Fryingpan Creek Bridge Replacement Project: Trail Impacts",
+   "description": "Summerland Trailhead is closed at Fryingpan Creek Bridge due to construction through 2029. No pedestrians are allowed on White River Road through the closure zone past Fryingpan Creek Bridge. Bicyclists may travel the closed road but must follow all signage & instructions from construction crews.",
+   "category": "Information",
+   "url": "https://www.nps.gov/mora/planyourvisit/park-construction.htm/#fryingpan-creek-bridge"
+  },
+  {
+   "id": "8B02938E-D0B2-4BF7-9025-E04E4D6327B3",
+   "parkCode": "mora",
+   "title": "Paradise Road Status: Gate closed at Longmire, projected to open tomorrow",
+   "description": "The road is open to Longmire. All vehicles, including 4WD and AWD, must carry tire chains and be ready to use them. The gate at Longmire to Paradise is closed for the night to support public safety and is projected to open, conditions permitting, tomorrow, Sunday, 12/13/2026 at 10:00 AM.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/mora/planyourvisit/winter-travel.htm"
+  },
+  {
+   "id": "B2EF770C-1E4C-4178-9BBE-ED9E1B027012",
+   "parkCode": "mora",
+   "title": "Skyline Trail in Winter: Are you prepared? ",
+   "description": "The popular Skyline Trail at Paradise is not a standard hike in winter from November to June. Instead of an easy-to-follow trail, Skyline becomes a snow-covered route. Conditions become dangerous, with ice and deep snow. The route is unmarked, with expert level winter navigation skills needed in places. The full Skyline Loop past Panorama Point is not recommended in the winter without expert level winter navigation and proper gear. Be prepared to ensure a safe hike or consider another trail. ",
+   "category": "Caution",
+   "url": "https://www.nps.gov/mora/planyourvisit/winter-recreation.htm"
+  },
+  {
+   "id": "22883896-50D9-496D-8AF5-6184DE3BA8F7",
+   "parkCode": "neri",
+   "title": "Cunard and Glade Creek Roads Closed November thru March",
+   "description": "Cunard Road/Launch/Restroom, Anglers Access Road/Trail and Brooklyn Campground/Launch will be closing in early November (Temporarily delayed - date to be announced). Also, Glade Creek Road beyond Grandview Sandbar will be closed starting November 16 to all traffic, along with Mill Creek launch, Glade Creek Campground/Launch/Restrooms. Both are closed for Federal Highway Road Projects and could be closed through March 2027.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "1973ED64-C2FA-4989-A5BF-9E1F7965FA4F",
+   "parkCode": "neri",
+   "title": "Church Loop Trail Closure",
+   "description": "The Church Loop Trail in the Thurmond area of the park is temporarily closed due to downed trees. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "95337116-5117-4A84-9CBE-400EC5C3D436",
+   "parkCode": "neri",
+   "title": "Rend Trail Closed through December 2027",
+   "description": "The Rend Trail is closed for trail Improvements that will include a new parking area, restroom, and a small picnic area overlooking Arbuckle Creek at the Minden trailhead, structural improvements to five historic railroad trestles along the trail, and full trail surface rehabilitation. Additionally, construction of a large accessible ramp over the ‘big rock’ will replace a stairway, resulting in the only fully accessible earthen surface trail located within the park.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "283CC19C-9466-49F0-ADB0-DECDA5634A27",
+   "parkCode": "pinn",
+   "title": "Fire Danger LOW",
+   "description": "Fires are permitted in the campground and designated picnic areas. Please ensure that all fires are not left unattended and are completely extinguished. Fireworks are always prohibited. No roadside parking.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "76963DF5-FF4B-4C00-8F86-2ECA0AED7446",
+   "parkCode": "pinn",
+   "title": "Heavy Traffic and High Visitation Alert",
+   "description": "Pinnacles experiences extremely high visitation on weekends, holidays, and during favorable weather, especially in the spring. Expect long lines and delays between 10:00 am and 3:00 pm. If you're planning to hike the High Peaks, Condor Gulch, Balconies, or Moses Spring Trail, it’s recommended to arrive before 8:00 am (parking may fill earlier). Additionally, campground access may be temporarily delayed during peak periods of visitation when ALL incoming traffic is held.",
+   "category": "Information",
+   "url": "https://www.nps.gov/pinn/planyourvisit/hours.htm"
+  },
+  {
+   "id": "7E35E864-2B1B-468B-9839-A9A1C94F5D34",
+   "parkCode": "pinn",
+   "title": "Potentially Deadly Poisoning Linked to the Consumption of Wild Mushrooms",
+   "description": "An outbreak of serious illness associated with eating foraged wild mushrooms has been reported. CDPH is urging individuals to avoid foraging for and eating wild mushrooms while risk of amatoxin poisoning is high.",
+   "category": "Danger",
+   "url": "https://www.cdph.ca.gov/Programs/OPA/Pages/NR25-023.aspx"
+  },
+  {
+   "id": "03A0F84F-95B4-4A45-A65D-171CA1519426",
+   "parkCode": "pinn",
+   "title": "No Shuttle Service",
+   "description": "Shuttle Service has concluded for the season. Please plan accordingly and expect longer wait times. We appreciate your patience. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "49099D32-98D8-4D44-B680-8EA136F1CCF4",
+   "parkCode": "pinn",
+   "title": "Water Service Interruption Monday August 10, 2026 ",
+   "description": "Drinking water will be unavailable at the Moses Spring Parking Area and Bear Gulch Day Use Area on Monday, August 10, 2026 from 9 AM - 3PM due to scheduled maintenance. Water access will remain available at existing water facilities in other areas of the park. Please plan accordingly and bring sufficient water for your visit.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "945557F5-5C8E-4606-8331-DA7793F266BF",
+   "parkCode": "prwi",
+   "title": "Visitor Center Closed on Tuesdays, Wednesdays, and Thursdays",
+   "description": "The Visitor Center will only be open Friday, Saturday, Sunday, and Monday from 8:00 a.m. - 4:00 p.m. The Visitor Center will also be closed on the following holidays: Thanksgiving Day, Christmas Day, and New Year's Day.  ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "B121D53F-8943-4A71-8311-9877B0C4A0E5",
+   "parkCode": "rich",
+   "title": "Richmond National Battlefield Park No Longer Sells Senior or Annual National Park Passes",
+   "description": "Richmond National Battlefield Park does not sell the Senior or Annual National Park Service passes.  For a list of sites that do sell passes, please visit https://store.usgs.gov/pass/annual.html",
+   "category": "Information",
+   "url": "https://store.usgs.gov/pass/annual.html"
+  },
+  {
+   "id": "244423D7-392F-48F2-80CC-DBFF8F3BD4F1",
+   "parkCode": "rich",
+   "title": "Visitor Centers Closed on Wednesday, January 17.",
+   "description": "All park visitor centers and contact stations will be closed on Wednesday, January 17, including Chimborazo Medical Museum, Cold Harbor Battlefield, and Tredegar Iron Works. Trails and grounds will remain accessible. Please plan your visit accordingly. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "351CEE15-92CE-4166-8967-11429E6B08C2",
+   "parkCode": "rich",
+   "title": "Parking Unavailable at Tredegar on August 27",
+   "description": "Due to a special event, public parking at the Tredegar Contact Station will be unavailable on Saturday, August 27. Follow Facebook link below for information about nearby paid parking alternatives.",
+   "category": "Park Closure",
+   "url": "https://www.facebook.com/RichmondNPS/"
+  },
+  {
+   "id": "7C619E1D-EFD2-4AE6-90BF-D6BA42A07032",
+   "parkCode": "rich",
+   "title": "Road Closed - No Access to Gaines' Mill Battlefield on Saturday, September 17.",
+   "description": "Due to road paving, Watt House Road will be closed to visitor traffic on Saturday, September 17. There will be no access to the Gaines' Mill Battlefield unit of the park on that date. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "4D0968CF-7969-4FD7-BF6A-EDDB49A8AB3E",
+   "parkCode": "rich",
+   "title": "Road Closed - No Access to Cold Harbor Visitor Center and Battlefield on September 19 and 20.",
+   "description": "Due to road paving, the Cold Harbor Battlefield parking lot and tour road be closed to visitor traffic on Monday, September 19 and Tuesday, September 20. There will be no access to the Cold Harbor Battlefield unit of the park on those dates.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "E7DD3E50-D019-4FEF-A94F-D9C21DE2BC5E",
+   "parkCode": "rich",
+   "title": "Road Closed - No Access to Garthright House on Tuesday, September 20.",
+   "description": "Due to road paving, Garthright House Road will be closed to visitor traffic on Tuesday, September 20. The Garthright House will be alternatively accessible by nearby parking at 6005 Cold Harbor Rd. Mechanicsville, VA 23111 on that date. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "50E54438-8BF0-4ECE-8E88-13D4669E4E8E",
+   "parkCode": "rich",
+   "title": "Tredegar Contact Station Parking Unavailable today, Thursday, September 29",
+   "description": "Due to a private event, the parking at the contact station at Tredegar Iron Works will be unavailable today, Thursday, September 29. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "EEDC6660-7641-4B30-8821-8682CDA58484",
+   "parkCode": "rich",
+   "title": "Tredegar Contact Station Early Closure Today, Thursday, September 29.",
+   "description": "Due to a private event, the visitor contact station at Tredegar Iron Works will close early, at 3:30pm today, Thursday, September 29. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "7AD3DB75-B881-4CD8-8FD5-405F060B1901",
+   "parkCode": "rich",
+   "title": "Tredegar Contact Station Closed on Saturday, November 12",
+   "description": "The Tredegar Contact Station will be closed due to the Richmond Marathon on Saturday, November 12. Chimborazo Visitor Center and self-guided battlefield sites will remain open.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "CF661EE5-1156-4573-87EA-D4733C8CA7BE",
+   "parkCode": "rich",
+   "title": "Park Road Construction, August 2023",
+   "description": "On August 3, 2023, pavement work will continue at Parkers Battery, Drewry's Bluff and Hoke-Brady Road and parking area. Visitors should watch their speed and be on the lookout for traffic control personnel and slow moving vehicles in the area.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "B916A219-E7A2-44BD-AB65-D8DB377CDCBD",
+   "parkCode": "rich",
+   "title": "Road Closure for portion of Battlefield Park Road beginning August 9",
+   "description": "On 9 August 2023, a short segment of Battlefield Park Road, between Mill Road and Picnic Road, will be closed for several weeks for culvert reconstruction and repaving.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "7D2C78D7-A3C4-4020-A8CC-A0144045E60F",
+   "parkCode": "rich",
+   "title": "Park Road Construction, August 2023",
+   "description": "August 2, 2023, pavement work will continue at Drewry's Bluff & Chickahominy Bluffs and all Fort Harrison Areas. Visitors should watch their speed and be on the lookout for traffic control personnel and slow moving vehicles in the area.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "F79FAD84-3017-49CB-A67D-DAB636917C4C",
+   "parkCode": "rich",
+   "title": "Park Road Construction, August 2023",
+   "description": "August 4, 2023, pavement work will continue at Parkers Battery and Drewry's Bluff . Visitors should watch their speed and be on the lookout for traffic control personnel and slow moving vehicles in the area.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "926C5DB8-6ADE-4DD0-B653-A6A1B83C8804",
+   "parkCode": "rich",
+   "title": "Visitor Centers 2-hour Delayed Opening - Saturday, January 6",
+   "description": "Due to inclement weather, the Chimborazo and Cold Harbor visitor centers will open two hours late on Saturday, January 6th, at 11am.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "841D701F-71CE-4C11-9742-CFB4582DC1CA",
+   "parkCode": "rich",
+   "title": "Visitor Centers Opening Late at 11 am on Sunday, January 12.",
+   "description": "Please note, the Chimborazo and Cold Harbor Visitor Centers will open late - at 11 am - on Sunday, January 12.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "F85FBC4A-469A-4E8C-8D9B-975B361A89FC",
+   "parkCode": "rich",
+   "title": "Visitor Centers Closed on Saturday, September 23",
+   "description": "Due to the threat posed by rains and high wind from Tropical Storm Ophelia, park visitor centers will be closed on Saturday, September 23. This includes Chimborazo Visitor Center, Cold Harbor Visitor Center, and Tredegar Contact Station.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "9ABC2955-C0FE-4FDD-A7F9-5381A4E47A1B",
+   "parkCode": "rich",
+   "title": "Tredegar Contact Station Closed During Richmond Folk Festival, 10/14-10/15",
+   "description": "The visitor contact station at Tredegar Iron Works will be closed on Saturday and Sunday, October 14 and 15, due to the Richmond Folk Festival. Park rangers will be present on site at the Kids' Area of the festival. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "F344D1C3-C8D0-44C2-8F9D-E2526272B551",
+   "parkCode": "rich",
+   "title": "Tredegar Contact Station Closed on Saturday, October 28.",
+   "description": "The visitor contact station at Tredegar Iron Works will be closed to the public on Saturday, October 28.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "DCACDB77-F7B2-45B8-A2BB-45D17C036505",
+   "parkCode": "rich",
+   "title": "Tredegar Contact Station Closed During Richmond Marathon, November 11",
+   "description": "On Saturday, November 11, the Tredegar Contact Station will be closed due to Richmond Marathon road closures. Visitor Centers at Chimborazo and Cold Harbor will remain open.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "FAF5F229-D9A9-4C98-978A-A613A911F998",
+   "parkCode": "rich",
+   "title": "Rural Plains and Malvern Hill Parsonage Parking Lots Closed 4/15",
+   "description": "On Monday, April 15, the parking lots at Rural Plains and Malvern Hill Parsonage will be closed for maintenance work. Please plan your travel accordingly. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "7CF6D22D-A487-4777-BABA-B6C0BDC59766",
+   "parkCode": "rich",
+   "title": "Visitor Centers Closed on Wednesday, April 9",
+   "description": "Park visitor centers will be closed on Wednesday, April 9, including Chimborazo Medical Museum and Cold Harbor Battlefield. Trails and grounds will remain accessible. Please plan your visit accordingly.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "916AE261-D764-437D-9401-846D5B9A4D3C",
+   "parkCode": "rich",
+   "title": "Tredegar Contact Station closed on Friday, May 17.",
+   "description": "The Tredegar Contact Station will be closed on Friday, May 17. Chimborazo and Cold Harbor Visitor Centers and self-guided battlefield sites will remain open.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "CB79FC79-5402-42BE-820C-416A5E789175",
+   "parkCode": "rich",
+   "title": "Phone lines down at Richmond National Battlefield Park",
+   "description": "Visitor Center and office phones are currently down. To contact the park, please use the temporary number 804-240-9349 to reach the park between 9am and 5pm, or use the email link at https://www.nps.gov/rich/contacts.htm",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "F8D78C81-DF07-4935-B616-5E4D6D14D85D",
+   "parkCode": "rich",
+   "title": "Visitor Centers Closed on Thursday and Friday, August 8 and 9. ",
+   "description": "Due to the threat posed by rains and high wind from Tropical Storm Debbie, park visitor centers will be closed on Thursday and Friday, August 8 and 9. This includes Chimborazo Visitor Center and Cold Harbor Visitor Center,.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "73D2B881-16E7-4895-9B9F-6A4D31B520CF",
+   "parkCode": "rich",
+   "title": "Visitor Centers Closing at 3 pm on Sunday, January 5",
+   "description": "Due to approaching winter weather, park visitor centers at Chimborazo and Cold Harbor will close early, at 3 pm, on Sunday, January 5.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "855C20CE-B5DB-4EBB-B88D-6AC4BF94B749",
+   "parkCode": "rich",
+   "title": "Visitor Centers Closed on January, 15.",
+   "description": "Cold Harbor and Chimborazo Visitor Centers will be closed on Wednesday, January 15 for staff training.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "21F6A52C-71B1-4DED-AF81-805A74FD87FF",
+   "parkCode": "rich",
+   "title": "Delayed Opening for Chimborazo Medical Museum and park offices. Cold Harbor Visitor Center closed",
+   "description": "Due to inclement weather in the Richmond area, Chimborazo Medical Museum and associated park offices will open at 12:00 P.M. on February 12, 2025. Cold Harbor Battlefield Visitor Center will remain closed all day.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "F97F54D3-E5E5-42D9-8EE2-978F75DBC9AB",
+   "parkCode": "rich",
+   "title": "Cold Harbor Battlefield Visitor Center closed today.",
+   "description": "Cold Harbor Battlefield Visitor Center is closed today, Thursday, February 13, 2025, due to a power outage. Chimborazo Medical Museum remains open.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "C76B50A7-FB8E-4214-A743-12264C2667DE",
+   "parkCode": "rich",
+   "title": "Park Visitor Centers Opening Late on Wednesday, March 5.",
+   "description": "Please note, due to a staff meeting, Chimborazo and Cold Harbor Visitor Centers will be opening late, at 11 a.m., on Wednesday, March 5. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "96BBC848-DC78-4895-ACE2-D7547F01F5A8",
+   "parkCode": "rich",
+   "title": "Malvern Hill Unit Limited Access Today for Prescribed Burn",
+   "description": "Due to a scheduled prescribed burn, the Parsonage parking area and all trails at the Malvern Hill unit are closed to the public today. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "DF7BF34F-8FF7-4172-B3EF-44A0B7E364DD",
+   "parkCode": "rich",
+   "title": "Cold Harbor Event Schedule Change",
+   "description": "Due to expected inclement weather, Saturday's June 7th Battle of Cold Harbor programming will be reduced. There will be no events scheduled for Sunday June 8th. See calendar for updated schedule. \n",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "EB015B21-7DCC-4E9C-A087-8CA05BBB687F",
+   "parkCode": "rich",
+   "title": "Shelton House Closed This Weekend.",
+   "description": "Due to dangerous heat index levels, the Shelton House at Totopotomoy Creek Battlefield will not be open for tours on Saturday, June 28 and Sunday, June 29.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "92EB7613-E66E-4162-80EE-EE45AD4EB4F1",
+   "parkCode": "rich",
+   "title": "Drewry's Bluff Parking Update",
+   "description": "Parking lot at the Drewry’s Bluff unit is currently open and accessible to vehicles from 9:30 am to 4:30 pm. \n\nReminder: ATVs, dirtbikes, and bicycles are prohibited on park trails. Foot traffic only is permitted beyond the parking area. \n",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "76BECC3B-0097-4B66-A79D-D44099E07ED8",
+   "parkCode": "rich",
+   "title": "Visitor Centers Closed on Friday, December 5",
+   "description": "Due to expected winter weather, Chimborazo and Cold Harbor visitor centers will be CLOSED on Friday, December 5. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "1EB669CE-A7A7-453E-AEF7-18131458D359",
+   "parkCode": "rich",
+   "title": "Park Gates Closed at Noon Today (Saturday, January 24)",
+   "description": "Due to incoming winter weather conditions, the park will shut the gates at Beaver Dam Creek, Drewry's Bluff, Parker's Battery, the Parsonage, and the Shelton House (Totopotomoy Battlefield at Rural Plains) by noon in order to ensure all vehicles and visitors have safely left those sites in advance of ice and snow on Saturday, January 24.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "FD19DF59-4EB6-45E7-BB01-12ABAB4B2B3A",
+   "parkCode": "rich",
+   "title": "Richmond National Battlefield Park CLOSED on Monday, January 26. ",
+   "description": "Due to winter weather conditions, visitor Centers, parking lots, and grounds will remain closed on Monday, January 26 to allow maintenance staff to assess conditions in the park.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "341CAC54-3554-4CE2-BD55-B260B72DA214",
+   "parkCode": "rich",
+   "title": "Prescribed Burn at Malvern Hill Friday, March 21. Trail and Parking closure",
+   "description": "The National Park Service will conduct a prescribed burn on approximately 35 acres of park property at the Malvern Hill battlefield unit of Richmond National Battlefield Park on Saturday, March 21. The fire is expected to last no longer than eight hours. The park trail and parsonage parking lot will be closed during the burn for visitor safety. Smoke will disperse quickly from the area, although neighbors may smell smoke during and shortly after the burn period.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "F46F6BB2-7006-4B73-B01A-89F3BC3547A4",
+   "parkCode": "rich",
+   "title": "Shelton House Closed for Tours Today.",
+   "description": "The Shelton House at the Totopotomoy Creek Battlefield will be closed for tours today - Sunday, May 24.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "811025DD-D861-4601-BD52-A63381D69BCD",
+   "parkCode": "rich",
+   "title": "EVENT UPDATE - Location Change",
+   "description": "Due to anticipated inclement weather please note, tonight's \"Lectures on the Lawn\" presentation will take place at its alternate location, Enon United Methodist Church, 6156 Studley Road, and not at Rural Plains.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "3E69FEB9-9625-493D-923B-E8AFB942FA48",
+   "parkCode": "rich",
+   "title": "TRAIL CLSOURE JULY 6,2026",
+   "description": "Gaines Mill Extension Trail to Texas Monument is closed due to storm damage.  The trail will remain closed until repairs can be made to the bridge.  ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "84D0D3C0-0659-4C8F-969D-6924831C0A1C",
+   "parkCode": "rich",
+   "title": "EVENT UPDATE: Malvern Hill Event Ending Early Today (Saturday, September 5)",
+   "description": "For the health and safety of park staff, volunteers, and visitors in high heat and humidity, the event at Malvern Hill today (Saturday, September 5) will end after the noon cannon firing demonstration. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "E4E403E8-EF74-427E-B58F-7D79C6524A9F",
+   "parkCode": "rich",
+   "title": "Shelton House Closing Early Today (Saturday, September 5)",
+   "description": "For the health and safety of park staff, volunteers, and visitors in high heat and humidity, the Shelton House will close early at 1pm today (Saturday, September 5).",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "0D7F13F4-BCB8-4392-A926-FC3DB4486473",
+   "parkCode": "rocr",
+   "title": "Part of Fort Totten Park remains closed for public safety",
+   "description": "Out of an abundance of caution, Fort Totten Park will remain closed east of Fort Totten Drive, south of Gallatin Street/Metropolitan Branch Trail and north of Brookland Ave NE/Farragut St. due to the investigation involving two WWI-era munitions found.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/rocr/learn/news/2023-11-09-fort-totten-park-update.htm"
+  },
+  {
+   "id": "AB8214A2-E008-4E1F-9727-6BE717D8F39A",
+   "parkCode": "rocr",
+   "title": "Nature Center and Planetarium Closure",
+   "description": "The Nature Center and Planetarium building is closed until further notice due to continued remediation. Check the park's calendar for changes to ranger programs and locations.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "C602DEE7-EF45-44DD-A6DD-203F464A18B7",
+   "parkCode": "rocr",
+   "title": "Waterside Drive NW Road Closure Temporarily Delayed",
+   "description": "The planned construction and temporary closure of Waterside Drive NW have been postponed. There is no construction detour currently in place. Construction is now expected to begin in Spring 2027. ",
+   "category": "Information",
+   "url": "https://go.nps.gov/ROCRalerts"
+  },
+  {
+   "id": "D05AD46A-3942-4DBA-9ACE-1D2E266A6842",
+   "parkCode": "rocr",
+   "title": "Single lane closures on Piney Branch Parkway",
+   "description": " During the week of December 7, there will be single lane closures on Piney Branch Parkway NW from 9:30 a.m. to 3:30 p.m. for pavement marking work. This work is weather dependent and may require lane closures beyond 3:30 p.m. on some days.  ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "C59FCB2D-88EA-403A-896B-1E980BDAD35A",
+   "parkCode": "rocr",
+   "title": "Partial Closure of Meridian Hill Park Upper-Level",
+   "description": "The upper-level grass panels at Meridian Hill Park will be temporarily closed to the public from October 13 through November 9, 2026, to facilitate restoration work and protect public safety. Fencing and signage will mark the closure. The upper plaza, other portions of Meridian Hill Park, and nearby park areas will remain open to the public, though access to the turf areas will be restricted.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "9C1FF2D9-141E-4776-8325-EF7571245667",
+   "parkCode": "rocr",
+   "title": "Single lane closure on Waterside Drive ",
+   "description": "On November 11, 2026, Waterside Drive NW will have a single lane closure for surveying work. \n",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "7CE8D339-65DA-4A0F-97F5-1A459166CE5F",
+   "parkCode": "rocr",
+   "title": "Nighttime Road and Trail Closures Begin Nov. 2 ",
+   "description": "Beginning Nov. 2, Rock Creek Park will temporarily close some roads and trails at night for deer management. Closed areas will be identified by NPS staffed closures along with signage and/or temporary barricades. Please follow posted detours and never enter closed areas. This work helps protect the forest and wildlife. For closures, safety precautions, and answers, read our Deer Management FAQ (https://www.nps.gov/rocr/learn/management/white-tailed-deer-management.htm).",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "79582077-4986-4FC6-A0D4-EB94EE4AD316",
+   "parkCode": "rocr",
+   "title": "Status of fountains",
+   "description": " Winterization for fountains in the park starts in mid-November. Fountains will be turned off until spring 2027. This includes the cascading fountain at Meridian Hill Park and fountains at Chevy Chase Circle, Georgetown Waterfront Park, and the Kahlil Gibran Memorial. ",
+   "category": "Information",
+   "url": "https://www.nps.gov/rocr/planyourvisit/fountains.htm"
+  },
+  {
+   "id": "D328252E-296A-4663-850A-BAAFCD986EAD",
+   "parkCode": "rocr",
+   "title": "Beach Drive Closure for Edgewater Stables Bridge Replacement",
+   "description": "Beginning 12:00 p.m. Friday, Dec. 18, through 7:00 a.m. Monday, Dec. 21, Beach Drive will be closed to motor vehicles from Rock Creek Parkway to Porter Street for delivery of large beams and components for the Edgewater Stables bridge replacement. Traffic will be detoured onto Connecticut Ave via Cathedral and Porter. Flaggers may briefly stop traffic on Shoreham Drive NW to allow truck access through the area. A similar closure is planned Jan. 15-18, 2027.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "C45AB71F-1FBC-4695-BECB-F360D4DB018C",
+   "parkCode": "romo",
+   "title": "Prescribed Fire Operations on the East Side of RMNP",
+   "description": "Ignitions were completed on December 2, for burn operation on Eagle Cliff. Fuels will continue to smolder, flames may be visible, and smoke will continue to linger into the week of December 8. ",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/romo/learn/fire-information-and-regulations.htm"
+  },
+  {
+   "id": "4403C03A-563E-4A7E-A1C2-1C5441A8E922",
+   "parkCode": "romo",
+   "title": "Winter storm forecast for weekend of December 5 and 6",
+   "description": "Expect icy roads and winter driving conditions. Traction Laws may be enacted, which means all vehicles (including 4-Wheel Drive, All-Wheel Drive, and 2-Wheel Drive) must have properly rated tires (Mud and Snow, Mountain and Snow or All-Weather Tires) with a minimum of 3/16” tread.\n\nIf you have improperly rated tires on your vehicle, then you must use an approved traction control device. These may include snow chains, cables, tire/snow socks, or studded tires.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "FFFD3415-3713-473D-A2F9-70E3C53943E1",
+   "parkCode": "sagu",
+   "title": "Rideshare services should be used with caution if visiting the Tucson Mountain District",
+   "description": "Rideshare services will drop visitors off at the park, but usually will not pick them back up. To avoid being stranded in the park, coordinate two-way trips before using rideshares to visit the West side. \nNo major trails start at the visitor center.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "8B6E1110-56B7-46F0-A4BC-694E4874690B",
+   "parkCode": "sagu",
+   "title": "Vehicle Break-Ins",
+   "description": "Vehicle break-ins have occurred at the King Canyon Trailhead, as well as at other trailheads throughout the park. Hide valuables and consider taking them with you, secure your vehicle, and report any suspicious activity. Please call 911 to report criminal activity or the Pima County Sheriff's Department Non-Emergency number at 520-351-4900. ",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "230A2397-5226-480B-8BEE-90AB5A9C2F42",
+   "parkCode": "sagu",
+   "title": "RV and trailer precautions: be aware of vehicle restrictions before visit.",
+   "description": "As the busy season ramps up, traffic will be denser and can result in delays and complications particularly for owners of longer vehicles. The Tucson Mountain District (west side) of the park can accommodate vehicles up to 40ft in total length on the loop drive and has RV parking available at the Visitor Center, and the Rincon Mountain District (east side) can accommodate vehicles up to 40ft in length on the loop drive but has no RV parking available at the Visitor Center.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "700E0B4F-8D50-4E99-919E-230FEA508A20",
+   "parkCode": "sagu",
+   "title": "Bajada Loop Drive Traffic Pattern Change",
+   "description": "Fall storms damaged the Bajada Loop Drive in the park's west district. While the road has since reopened, the portion between Hugh Norris Trailhead and Signal Hill Picnic Area is one-way only. Visitors must access the Sendero Esperanza Trailhead and Ez-Kim-In-Zin Picnic Area from Hokoham Road.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "AE68A6AB-31A2-4945-AE1D-88B9C15916FF",
+   "parkCode": "seki",
+   "title": "Tire Chain Restrictions in Effect Due to Snow and/or Ice On Roadways",
+   "description": "Chain restrictions are in effect on some park roads. All vehicles must carry chains or cables in some areas, including 4WD and AWD vehicles. Install chains when required. For current road information, call (559) 565-3341, (press 1, then 1).",
+   "category": "Caution",
+   "url": "https://www.nps.gov/seki/planyourvisit/road-conditions.htm"
+  },
+  {
+   "id": "87F5BC32-75D2-4CB1-AEDC-4944CBD2E984",
+   "parkCode": "seki",
+   "title": "Highway 180 to Cedar Grove in Kings Canyon National Park Closed for Winter ",
+   "description": "Highway 180 is closed east of Hume Lake Road for the winter season. Cedar Grove is not accessible by vehicle. This section of road usually reopens in April.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "EF614A2C-8A9A-4188-AED2-768723DD55A3",
+   "parkCode": "seki",
+   "title": "Some Side Roads Closed Due to Winter Storm Impacts",
+   "description": "These side roads are closed due to impacts from recent winter storms: Panoramic Point Road. The road may reopen if snow conditions allow.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/seki/planyourvisit/road-conditions.htm"
+  },
+  {
+   "id": "13B2A38C-C7D9-4FE4-9F5D-BFCB471BCE00",
+   "parkCode": "seki",
+   "title": "Some Trails Closed in the Grant Grove Area Due to Prescribed Burn Activity",
+   "description": "Firefighters conducted a prescribed burn in the vicinity of Grant Grove and the General Grant Tree. Smoke and flame may be visible in the area. This is normal. Areas and trails in and around the prescribed burn are closed until they are determined to be safe. They will be reopened once they are cleared of hazards. \nClick \"more\" to view a map showing all trail and area closures.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/maps/full.html?mapId=98f33b85-31e2-47ac-b0ba-b319e8c5ab92"
+  },
+  {
+   "id": "F4211ED4-7B7E-4852-925E-EAEC78B28394",
+   "parkCode": "seki",
+   "title": "Mineral King Road in Sequoia National Park Is Closed for the Season",
+   "description": "The portion of Mineral King Road inside Sequoia National Park is closed for the winter season.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "C5CE178E-5255-42E2-9F8F-285637B4C84E",
+   "parkCode": "shen",
+   "title": "Ticket Required to Hike Old Rag",
+   "description": "March 1 - November 30 those wishing to hike Old Rag are required to obtain a day-use ticket before arriving.",
+   "category": "Information",
+   "url": "https://www.nps.gov/shen/planyourvisit/faqs-oldrag.htm"
+  },
+  {
+   "id": "3E4B8C08-23A0-4F40-B290-53BB4959E6CD",
+   "parkCode": "shen",
+   "title": "Get Skyline Drive Status Updates ",
+   "description": "Sign up for Shenandoah Alerts by texting SHENALERTS to 888777. Any time there are closures, re-openings, or other important safety-related alerts, subscribers will receive a notification via text. You may unsubscribe at any time.",
+   "category": "Information",
+   "url": "https://www.nps.gov/shen/planyourvisit/alert-system.htm"
+  },
+  {
+   "id": "B0995B8A-EEC5-46E7-9EEE-205F77D63980",
+   "parkCode": "shen",
+   "title": "Fire Restriction begins Saturday, November 21 at 8:00 a.m.",
+   "description": "Due to exceptionally dry conditions and the potential for extreme fire behavior, the park has issued a fire restriction beginning November 21 at 8:00 a.m. This includes fires in grates, grills, rings or pits in campgrounds, picnic areas, shelters and huts; all wood, charcoal or other solid fuel open air fires; use of liquid-fuel or wood-fuel portable stoves; and smoking on trails or vegetated areas. Report any smoke or suspicious activity to a Park Ranger or the park’s Communications Center: 1-800-732-0911",
+   "category": "Danger",
+   "url": "https://www.nps.gov/shen/planyourvisit/weather.htm"
+  },
+  {
+   "id": "94BF0A56-2B9D-4CB0-B420-8D98104FAB72",
+   "parkCode": "shen",
+   "title": "Parking at Boundary Access Areas",
+   "description": "Visitors are reminded to park in designated parking areas when accessing the park via boundary trailheads. Parking in unauthorized locations may result in your vehicle being towed at the owner's expense. \n\nPark on the right side of the road approaching Thompson Hollow. Parking is authorized up to the \"No Parking\" sign before a private driveway.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "F4AB8754-5847-4FB2-AB55-670DAD3FE1DF",
+   "parkCode": "shen",
+   "title": "Infrastructure Improvements to Old Rag Trailhead",
+   "description": "On May 4, Shenandoah National Park began infrastructure enhancements at the Old Rag Trailhead main parking lot. We expect to complete work by early 2027. Until then, the main parking lot is closed to all vehicle and pedestrian traffic. Visitors can access Old Rag Trailhead via existing overflow parking lots. Day-use tickets are still required from March 1 through November 30 in addition to a park entrance fee.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "2DC60C7E-23DA-4C5F-915E-5971F1B408F6",
+   "parkCode": "shen",
+   "title": "Active Closure",
+   "description": "Due to recent wildlife interactions and out of an abundance of caution, the Naked Creek backcountry zone is closed to all recreation until further notice. ",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/shen/planyourvisit/naked-creek-backcountry-zone-closure.htm"
+  },
+  {
+   "id": "CF7595A3-A364-4282-B705-DD47CEE92E5E",
+   "parkCode": "shen",
+   "title": "Skyline Drive Status",
+   "description": "All of Skyline Drive is open.\n",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "C320B778-E4A5-4858-9831-3EAB73F6837F",
+   "parkCode": "shen",
+   "title": "Appalachian Trail Closure",
+   "description": "Due to an active wildfire, The Appalachian Trail is closed between Beagle Gap (MP 99.5) and Sawmill Run Overlook (MP 95.3). This closures will remain in effect until further notice.",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "B18BAAC1-26E3-4515-AE0D-E927AE494D92",
+   "parkCode": "shen",
+   "title": "Hiking Trail Conditions",
+   "description": "Trail conditions are unknown after recent major storm events. Please take additional precaution while hiking and have alternate plans in the event a trail is in poor condition. Rescues can take hours.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "F8289D3C-4DAE-4F2A-A625-5BA53492ECDD",
+   "parkCode": "thro",
+   "title": "Petrified Forest Trailhead Access Update: Use Approved Route",
+   "description": "Directions to the Petrified Forest trailhead have changed. Please use the approved legal route from I-94, Exit 10 toward Camels Hump Lake and follow the clearly marked posts. This update helps maintain good cooperation with neighbors and respect park boundaries. For precise directions, use the link provided.",
+   "category": "Information",
+   "url": "https://www.nps.gov/thingstodo/hike-the-petrified-forest.htm"
+  },
+  {
+   "id": "70B82CA0-42C9-40C8-ADB5-1D110B8A04F8",
+   "parkCode": "thro",
+   "title": "South Unit Address for Mobile Maps – Theodore Roosevelt NP",
+   "description": "On all maps used on mobile devices, use the following address to reach the South Unit Visitor Center and Entrance Station\n\n201 East River Road N.\nMedora, ND 58645",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "5DAFD8CE-ED3D-4C75-BBBC-EC5EBC5010D5",
+   "parkCode": "thro",
+   "title": "Theodore Roosevelt National Park moves to cashless fee collection",
+   "description": "Starting May 1, Theodore Roosevelt National Park will accept only credit cards, debit cards, or digital payments for entrance fees, campground fees, and Interagency Passes. Cash and check payments will no longer be accepted.",
+   "category": "Information",
+   "url": "https://www.nps.gov/thro/learn/news/theodore-roosevelt-national-park-to-move-to-cashless-fee-collection-starting-may-1.htm"
+  },
+  {
+   "id": "4022BD70-DD39-48B7-A1A5-455DDCC796CB",
+   "parkCode": "thro",
+   "title": "Prescribed Burns Planned for Wednesday, April 15, 2026",
+   "description": "Theodore Roosevelt National Park is conducting prescribed burns in the South Unit on April 15. \n\nA section of the Maah Day Hey Trail in the park that goes through the burn unit will be closed to the public during the burn. \n\nThe burn will take place West of the East River Road near the Cottonwood campground. \n\nSmoke will be present in the vicinity of the burn areas including the Cottonwood Campground and Peaceful Valley Ranch. Please use caution while traveling in the area. ",
+   "category": "Caution",
+   "url": "https://www.nps.gov/thro/learn/news/prescribed-burns-planned-at-theodore-roosevelt-national-park.htm"
+  },
+  {
+   "id": "3EF7F34B-D03F-4785-83A8-155101F64C4D",
+   "parkCode": "thro",
+   "title": "South Unit Scenic Drive Partial Closure",
+   "description": "South Unit's National Park Scenic Road is closed from mile marker 6.5 to mile marker 15.5 for repairs. East River Road remains open. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "C3420148-23D7-47AD-BA98-FB07F096BED2",
+   "parkCode": "thro",
+   "title": "North Unit Bison Roundup ",
+   "description": "October 18–23, 2026, the National Park Service will conduct helicopter bison roundup operations in the North Unit of Theodore Roosevelt National Park. Bison may cross the scenic drive during herding, causing temporary traffic delays. Up to 100 bison will be transferred live to Tribes. These operations help maintain bison numbers in line with available resources and support healthy ecological relationships.",
+   "category": "Caution",
+   "url": ""
+  },
+  {
+   "id": "25C4E33F-FD4E-4FAC-BC56-11B9020595ED",
+   "parkCode": "voya",
+   "title": "Partial boat launch closure at Kabetogama Lake Sept 28 - Oct 5",
+   "description": "The boat launch at Kabetogama Lake Visitor Center will be partially closed from September 28 through October 5 to allow for the removal of construction vessels from the lake. The boat launch's south lane will remain open, while the north lane will be closed. Additional work will be taking place in the vicinity. Please stay out of all marked work zones.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/voya/learn/news/great-american-outdoors-act-funds-major-infrastructure-improvements-for-kettle-falls-2026.htm?fbclid=IwZXh0bgNhZW0CMTAAYnJpZBEyQUVrUEE3QTFzZVlyY1J1T3NydGMGYXBwX2lkEDIyMjAzOTE3ODgyMDA4OTIAAR4ZXS0uvCNo-wp-veKLUbTm97uqmnRd"
+  },
+  {
+   "id": "C5BF3086-2CF1-4A49-BF6C-EE020984369C",
+   "parkCode": "voya",
+   "title": "Increased bear activity and Dryweed Island area closures",
+   "description": "Due to unsafe bear‑human interactions, all of the Dryweed Island area's campsites, houseboat sites, and day use sites are closed. See below for a full list of sites covered by the closure. This time of year typically brings increased bear activity throughout the park. Visitors should remain bear aware and follow all food‑storage requirements.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/voya/planyourvisit/conditions.htm"
+  },
+  {
+   "id": "83168B4E-78AF-4E41-8995-790898D04E4C",
+   "parkCode": "voya",
+   "title": "Partial Trail Closure: Echo Bay (Nov. 6 - 22)",
+   "description": "A portion of the Echo Bay Trail in Kabetogama will be temporarily closed Nov. 6–22 during hunting season. The closure affects the easternmost section of the trail and is intended to minimize conflicts between trail users and promote visitor safety. Closure signs will be posted along the affected trail sections. Visitors are asked to respect all posted closures during this time. ",
+   "category": "Park Closure",
+   "url": ""
+  },
+  {
+   "id": "FC4081DE-FF98-4059-8FD4-F7112A221A1F",
+   "parkCode": "wica",
+   "title": "Wind Cave moves to cashless fee collection",
+   "description": "Payments for cave tours, campground fees, as well as Interagency Passes at Wind Cave National Park, will be by credit/ debit cards or digital payments only. Cash and check payments will no longer be accepted. ",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "ED937D2E-21A6-4BBD-9ACF-BFE92F72C0EA",
+   "parkCode": "wica",
+   "title": "Centennial Trailhead Parking ",
+   "description": "Reminder: Overnight parking without a camping permit is prohibited. Permits are not issued specifically for parking.  Shuttles are available in the Black Hills for through hikers on the Centennial Trail. \n\n",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "973BDD5B-01D0-43BB-8940-53035FAB205F",
+   "parkCode": "wica",
+   "title": "Natural Entrance Tour Route Closes For Season October 1, 2026",
+   "description": "The Natural Entrance Tour Route will be closed for the season beginning October 1st, 2026. The Garden of Eden, Fairgrounds, and Accessibility Tour Routes remain available. This annual closure will last through the winter season.",
+   "category": "Information",
+   "url": ""
+  },
+  {
+   "id": "A14CFF34-4733-46E8-8527-B7A93B4C25CD",
+   "parkCode": "yell",
+   "title": "Most Park Roads Closed to All Vehicles",
+   "description": "Most roads are closed to prepare for commercially-guided snowcoach and snowmobile travel during the winter season, which will begin December 15 (weather depending). The road between the North and Northeast entrances is the only road open year-round to regular vehicles.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/yell/planyourvisit/parkroads.htm"
+  },
+  {
+   "id": "75EAC129-65A2-4CDA-B29C-413502DD3A35",
+   "parkCode": "yell",
+   "title": "Biscuit Basin Closed Due to Hydrothermal Explosion",
+   "description": "The parking lot, boardwalk, and Firehole River at Biscuit Basin, located north of Old Faithful, is closed to all travel until further notice due to the possibility of another event at the site of a hydrothermal explosion that occurred July 23, 2024.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/yell/images/Biscuit_Basin_Closure_Map_20250529_1.png"
+  },
+  {
+   "id": "57EFE369-9186-400A-8F18-0E966993B8A3",
+   "parkCode": "yell",
+   "title": "Traffic Delays - Gardner River High Bridge",
+   "description": "Expect a single lane of traffic with up to 15-minute delays, 24 hours a day, seven days a week, from April 1 through November 24, 2026. Oversized/overweight vehicles (8'6\"+ wide, 75'+ long, 80,000 lbs+ gross vehicle weight) will not be able to cross the bridge during this time.",
+   "category": "Information",
+   "url": "https://www.nps.gov/yell/planyourvisit/parkroads.htm"
+  },
+  {
+   "id": "81C7FD68-A919-4483-918E-21BBBD960302",
+   "parkCode": "yell",
+   "title": "Traffic Delays - Yellowstone River Bridge",
+   "description": "Expect up to 30-minute delays on the Yellowstone River Bridge, near Tower Junction, while crews perform paving operations. Crews will work during the day until Aug. 7, and at night Aug. 9-15. Dates and times are subject to change based on weather.",
+   "category": "Information",
+   "url": "https://www.nps.gov/yell/planyourvisit/parkroads.htm"
+  },
+  {
+   "id": "66925B3A-390A-40B0-AEBE-D4EB6D5A0528",
+   "parkCode": "yose",
+   "title": "Tioga and Glacier Point Roads are closed due snow",
+   "description": "Tioga Road (continuation of Highway 120 through the park) and Glacier Point Road are closed for the season. They usually reopen in late May or June, depending on conditions.",
+   "category": "Park Closure",
+   "url": "https://www.nps.gov/yose/planyourvisit/wroads.htm"
+  },
+  {
+   "id": "2ED024D4-398B-4FE4-989D-7DE85F71E2D6",
+   "parkCode": "yose",
+   "title": "Tire chains may be required",
+   "description": "Carry tire chains in your car and be prepared to use them (even if your car has four-wheel drive): chains may become mandatory at any time. Drive carefully even when there are no chain requirements: you may encounter icy spots on mostly dry roads.",
+   "category": "Information",
+   "url": "https://www.nps.gov/yose/planyourvisit/tirechains.htm"
+  }
+ ]
+}
