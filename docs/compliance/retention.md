@@ -180,21 +180,21 @@ Confirmed means the `delete-account` function answered `{ok: true}`, which it se
 
 | On the phone | At sign-out | At a confirmed deletion |
 |---|---|---|
-| Runs with their tracks, edits waiting to be sent, blocked and refused lists, import queue | Kept, hidden from other accounts | Those tagged with the account, and untagged ones the server lists as its own, are removed |
+| Runs with their tracks, edits waiting to be sent, blocked and refused lists, import queue | Kept, hidden from other accounts | Those tagged with the account (recorded or pulled while it was signed in), and untagged ones the server lists as its own, are removed |
 | Runs recorded signed out that never reached an account | Kept; whoever signs in next takes them on | Kept, the same |
 | Heart rate waiting to be sent (`runs/import_heart_rate`, and the folder per account inside it) | Kept | Removed with its run; the account's folder is removed |
 | Run deletes waiting to be sent (`runs/deletes`) | Kept | Removed. Each erased run leaves its id, with no owner, for 30 days, so the background task cannot upload it |
 | Crash recovery (`runs/in_progress*.json`) | Removed | Removed |
 | Routes, their owner tags, markers and edits, waiting route deletes | Kept, hidden | Those the account saved or owns are removed |
 | Offline map packs and race-plan settings of those routes | Kept | Removed |
-| Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One that cannot be read says no owner and stays until its 30-day sweep |
+| Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One the watch delivers later, from before the deletion, is dropped. One that cannot be read says no owner and stays until its 30-day sweep |
 | A Strava archive import: its position and the copy of the archive | Kept | Stopped and removed |
 | Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
 | The unfinished gym form (`gym_compose_draft`) | Kept | Removed |
 | Settings bags, saved plan, unsent water, message drafts, the home-screen widget, park courses on the watch | Removed | Removed |
 | Every other preference that names the account (race entries, parkrun barcode, stride calibration, closed panels) | Mostly kept, read by its owner only | Removed |
 | The last map positions | Kept | Removed |
-| The app's own temporary folder (backups and exports being shared) | Kept until the system clears it | Files from before the deletion are removed |
+| The app's own temporary folder (backups and exports being shared) | Kept until the system clears it | Files from before the deletion are removed, the share sheet's copies included |
 | Map tiles seen on any map, language, theme | Kept, they belong to the phone | Kept |
 | Backups and exports the runner saved or shared elsewhere | Kept, they are the runner's | Kept |
 
