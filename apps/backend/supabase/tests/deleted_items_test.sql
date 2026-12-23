@@ -14,7 +14,7 @@
 --   8. The list of child tables matches the foreign keys in the catalogue.
 --   9. Account deletion leaves nothing.
 begin;
-select plan(85);
+select plan(86);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -73,6 +73,9 @@ insert into private.mcp_gym_routine_requests (user_id, request_id, payload_hash,
    private.gym_routine_content_hash('5f000000-0000-4000-8000-000000000a01'));
 insert into private.mcp_session_plan_requests (user_id, request_id, payload_hash, plan_id) values
   ('5f000000-0000-4000-8000-0000000000a1', 'trash-plan', 'h', '5f000000-0000-4000-8000-000000000b01');
+insert into private.mcp_gym_workout_requests (user_id, request_id, payload_hash, workout_id, content_hash) values
+  ('5f000000-0000-4000-8000-0000000000a1', 'trash-workout', 'h', '5f000000-0000-4000-8000-000000000d01',
+   private.gym_workout_content_hash('5f000000-0000-4000-8000-000000000d01'));
 
 -- Every stored row of the four items, as the tables hold it now.
 create or replace function pg_temp.stored(p_kind text) returns jsonb language sql security definer as $$
@@ -200,6 +203,8 @@ select is((select routine_id from private.mcp_gym_routine_requests where request
   '5f000000-0000-4000-8000-000000000a01'::uuid, 'the routine is a connected app''s again');
 select is((select plan_id from private.mcp_session_plan_requests where request_id = 'trash-plan'),
   '5f000000-0000-4000-8000-000000000b01'::uuid, 'and so is the plan');
+select is((select workout_id from private.mcp_gym_workout_requests where request_id = 'trash-workout'),
+  '5f000000-0000-4000-8000-000000000d01'::uuid, 'and the workout');
 
 -- ── 4. Twice, and over something else ──
 set local role authenticated;
@@ -308,7 +313,8 @@ select is(
       and c.confrelid in ('public.food_log'::regclass, 'public.gym_workouts'::regclass, 'public.gym_sets'::regclass,
                           'public.gym_routines'::regclass, 'public.gym_routine_exercises'::regclass, 'public.gym_routine_sets'::regclass,
                           'public.session_plans'::regclass, 'public.session_plan_blocks'::regclass, 'public.session_plan_items'::regclass)),
-  array['events.gym_routine_id', 'events.session_plan_id', 'private.mcp_gym_routine_requests.routine_id', 'private.mcp_session_plan_requests.plan_id'],
+  array['events.gym_routine_id', 'events.session_plan_id', 'private.mcp_gym_routine_requests.routine_id', 'private.mcp_gym_workout_requests.workout_id',
+        'private.mcp_session_plan_requests.plan_id'],
   'and every other reference to one is among those a restore links again');
 
 -- ── 9. Account deletion ──

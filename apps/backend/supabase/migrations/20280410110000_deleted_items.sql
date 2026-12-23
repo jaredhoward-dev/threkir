@@ -220,6 +220,9 @@ begin
       into v_name, v_date, v_content
       from public.gym_workouts w
      where w.id = p_id;
+    v_links := jsonb_build_object('app_request_ids', coalesce((
+      select jsonb_agg(q.request_id) from private.mcp_gym_workout_requests q
+       where q.user_id = v_uid and q.workout_id = p_id), '[]'::jsonb));
     delete from public.gym_workouts w where w.id = p_id;
 
   elsif p_kind = 'gym_routine' then
@@ -347,7 +350,12 @@ begin
     select array_agg(l.id::uuid) into v_events
       from jsonb_array_elements_text(v_item.links -> 'event_ids') l(id);
   end if;
-  if p_kind = 'gym_routine' then
+  if p_kind = 'gym_workout' then
+    update private.mcp_gym_workout_requests q
+       set workout_id = p_id
+     where q.user_id = v_uid and q.workout_id is null
+       and v_item.links -> 'app_request_ids' ? q.request_id;
+  elsif p_kind = 'gym_routine' then
     update public.events e
        set gym_routine_id = p_id
       from public.gym_routines r
