@@ -3262,8 +3262,19 @@ notice changed.
   missing alert box, and a page with no readable text are recorded on the
   baseline and raised once, with the notices last read kept; every later
   run's report still lists them under **Still not checked**. A moved or
-  missing page needs its new address in the spec. A timeout, HTTP 429 or a
-  5xx is only listed, and the next run tries again.
+  missing page needs its new address in the spec. A timeout, a dead host name,
+  HTTP 429 or a 5xx is only listed, and the next run tries again.
+- **Raised again.** A page that moves or goes after a run has read it since
+  the last time is raised again. So is any page, whatever the reason, that no
+  run has read for 28 days, once per unbroken spell: that is how a page that
+  always answers 500 reaches a person, and a site that refuses every other day
+  does not come back each time.
+- **History.** The day each page was last read and the first day of its
+  failures since are in `history.json` in the run's `closure-pages` artifact,
+  which the next run downloads. They change daily, so they are not in the
+  baseline, which moves only when a pull request merges. With no earlier
+  artifact (kept 90 days) the 28 days start again: a page is raised later,
+  never forgotten.
 - **Manners.** See *Reading park websites* below.
 - **Safety.** Page text is data: it is reduced to plain text, quoted in code
   spans, and passed to `gh` only as a file. The job that reads the sites has a

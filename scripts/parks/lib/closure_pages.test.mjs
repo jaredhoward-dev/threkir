@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { USER_AGENT, checkParks, readWatchedParks } from '../watch_closure_pages.mjs';
-import { closurePagesText, closureReport, comparePage, isWatched, noticeKey, pagesToWatch, parseClosurePages, quoted, readNotices, reviewDigest, toReview } from './closure_pages.mjs';
+import { closurePagesText, closureReport, comparePage, historyText, isWatched, nextHistory, noticeKey, pagesToWatch, parseClosurePages, parseHistory, quoted, readNotices, reviewDigest, toReview } from './closure_pages.mjs';
 import { createPageClient } from './page_client.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -125,10 +125,10 @@ test('a browser check and a page drawn by a script are not checked, never "no no
 	}
 });
 
-test('a lasting reason is raised once, a passing fault never, and a page that then moves is raised again', () => {
+test('a lasting reason is raised once, one passing fault never, and a page that then moves is raised again', () => {
 	const stored = baselineOf(DOUTHAT, DCR_PAGE);
 	const failed = comparePage(DCR_PAGE, stored, { status: 'not_checked', reason: 'failed', detail: 'HTTP 503' }, '2026-12-23');
-	assert.deepEqual(failed.verdict, { kind: 'not_checked', reason: 'failed', detail: 'HTTP 503', isNew: false });
+	assert.deepEqual(failed.verdict, { kind: 'not_checked', reason: 'failed', detail: 'HTTP 503', isNew: false, failingSince: '2026-12-23' });
 	assert.equal(failed.next, stored);
 
 	/** @type {import('./closure_pages.mjs').PageResult} */
@@ -144,6 +144,102 @@ test('a lasting reason is raised once, a passing fault never, and a page that th
 	assert.equal(back.next, first.next, 'a site that refuses every other day does not write a file each time');
 	const moved = comparePage(DCR_PAGE, first.next, { status: 'not_checked', reason: 'moved', detail: 'redirects to https://x.example/' }, '2026-12-26');
 	assert.ok(moved.verdict.kind === 'not_checked' && moved.verdict.isNew);
+});
+
+/** @type {import('./page_client.mjs').Fetched} */
+const READS = { status: 'ok', type: 'html', body: DOUTHAT, etag: null, lastModified: null };
+/** @param {'moved' | 'failed' | 'refused'} reason @param {string} detail @returns {import('./page_client.mjs').Fetched} */
+const fails = (reason, detail) => ({ status: 'not_checked', reason, detail });
+
+/**
+ * One park over many days, through the job's own loop. Each day's history goes
+ * through its file, and the pull request a run opens is merged the same day
+ * unless `merge` is false.
+ *
+ * @param {{ merge?: boolean }} [opts]
+ */
+function watchOverDays({ merge = true } = {}) {
+	let stored = [baselineOf(DOUTHAT, DCR_PAGE)];
+	/** @type {string | null} */
+	let carried = null;
+	let day = Date.parse('2026-12-01');
+	return {
+		loseHistory: () => void (carried = null),
+		/** @param {import('./page_client.mjs').Fetched} answer @param {number} [days] @returns {Promise<string[]>} the days something was raised */
+		run: async (answer, days = 1) => {
+			/** @type {string[]} */
+			const raised = [];
+			for (let i = 0; i < days; i++) {
+				day += 86_400_000;
+				const today = new Date(day).toISOString().slice(0, 10);
+				const history = parseHistory(carried);
+				const { findings, writes } = await checkParks([{ region: 'us-va', park: 'douthat', file: 'f', pages: [DCR_PAGE], stored }], { getPage: async () => answer }, today, history);
+				carried = historyText(history);
+				assert.equal(writes.size, toReview(findings).length, 'a file is written exactly when a person has something to look at');
+				if (writes.size > 0) raised.push(today);
+				if (merge && writes.size > 0) stored = parseClosurePages(writes.get('f') ?? null, 'f');
+			}
+			return raised;
+		},
+	};
+}
+
+test('a page that moves again after it was read is raised again, and only once', async () => {
+	const { run } = watchOverDays();
+	const moved = fails('moved', 'redirects to https://x.example/');
+	assert.deepEqual(await run(moved, 3), ['2026-12-02']);
+	assert.deepEqual(await run(READS, 2), [], 'the recovery itself is nothing to review');
+	assert.deepEqual(await run(moved, 40), ['2026-12-07']);
+});
+
+test('a page that only ever fails is raised once, after 28 days', async () => {
+	const { run } = watchOverDays();
+	assert.deepEqual(await run(fails('failed', 'HTTP 500'), 100), ['2026-12-30']);
+	assert.deepEqual(await run(READS), []);
+	assert.deepEqual(await run(fails('failed', 'ENOTFOUND'), 60), ['2027-04-10'], 'and again after a recovery');
+});
+
+test('faults with a read in between are never raised, however long the baseline has stood', async () => {
+	const { run } = watchOverDays();
+	assert.deepEqual(await run(READS, 60), []);
+	assert.deepEqual(await run(fails('failed', 'HTTP 503'), 27), []);
+	assert.deepEqual(await run(READS), []);
+	assert.deepEqual(await run(fails('failed', 'HTTP 503'), 27), []);
+});
+
+test('a site that refuses every other day keeps one mark, and one that then refuses for good is raised again', async () => {
+	const { run } = watchOverDays();
+	const refused = fails('refused', 'HTTP 403');
+	assert.deepEqual(await run(refused), ['2026-12-02']);
+	for (let i = 0; i < 20; i++) assert.deepEqual([...(await run(READS)), ...(await run(refused))], []);
+	assert.equal((await run(refused, 90)).length, 1);
+});
+
+test('a lost history delays a page that fails, and never silences it', async () => {
+	const { run, loseHistory } = watchOverDays();
+	const failed = fails('failed', 'HTTP 500');
+	assert.deepEqual(await run(failed, 20), []);
+	loseHistory();
+	assert.equal((await run(failed, 60)).length, 1);
+});
+
+test('while its pull request is open, a page that fails in other words each day says nothing new', () => {
+	/** @param {string} detail @param {string} today */
+	const digest = (detail, today) => {
+		const { verdict } = comparePage(DCR_PAGE, baselineOf(DOUTHAT, DCR_PAGE), { status: 'not_checked', reason: 'failed', detail }, today, { last_read: '2026-11-20', failing_since: '2026-11-21' });
+		assert.ok(verdict.kind === 'not_checked' && verdict.isNew);
+		return reviewDigest([{ region: 'us-va', park: 'douthat', url: DCR_PAGE.url, verdict }]);
+	};
+	assert.equal(digest('HTTP 500', '2026-12-23'), digest('no answer in 30 s', '2026-12-24'));
+});
+
+test('the history is checked as it is read, and the report says since when a page has failed', () => {
+	assert.deepEqual(nextHistory({ last_read: '2026-12-01', failing_since: '2026-12-02' }, { status: 'not_modified' }, '2026-12-03'), { last_read: '2026-12-03', failing_since: null });
+	assert.deepEqual(parseHistory(null), new Map());
+	assert.throws(() => parseHistory('[]'), /must be/);
+	assert.throws(() => parseHistory('{"pages":{"https://a.example/":{"last_read":"soon","failing_since":null}}}'), /YYYY-MM-DD/);
+	const { verdict } = comparePage(DCR_PAGE, null, { status: 'not_checked', reason: 'failed', detail: 'ENOTFOUND' }, '2026-12-29', { last_read: null, failing_since: '2026-12-01' });
+	assert.match(closureReport([{ region: 'us-va', park: 'douthat', url: DCR_PAGE.url, verdict }], []), /## Newly not checked\n\n.*\n {2}- every request fails: check its address.* \(`ENOTFOUND`\), failing since 2026-12-01/);
 });
 
 test('a page never read and a page whose reader changed are first reads', () => {
@@ -210,7 +306,7 @@ test('the report names a shared page once with all its parks, and its digest fol
 	const changed = { kind: 'changed', added: [{ sha: 'a'.repeat(16), quote: 'Trail 3 is closed' }], removed: [] };
 	const url = 'https://www.fs.usda.gov/r08/gwj/alerts';
 	/** @type {import('./closure_pages.mjs').Finding[]} */
-	const findings = [{ region: 'us-va', park: 'a', url, verdict: changed }, { region: 'us-va', park: 'b', url, verdict: changed }, { region: 'us-va', park: 'c', url: DCR_PAGE.url, verdict: { kind: 'not_checked', reason: 'failed', detail: 'HTTP 503', isNew: false } }];
+	const findings = [{ region: 'us-va', park: 'a', url, verdict: changed }, { region: 'us-va', park: 'b', url, verdict: changed }, { region: 'us-va', park: 'c', url: DCR_PAGE.url, verdict: { kind: 'not_checked', reason: 'failed', detail: 'HTTP 503', isNew: false, failingSince: '2026-12-20' } }];
 	const report = closureReport(findings, ['us-va/d']);
 	assert.match(report, /2 pages: 0 unchanged, 1 changed, 0 read for the first time, 1 not checked/);
 	assert.match(report, /\*\*us-va\/a, us-va\/b\*\*: <https:\/\/www\.fs\.usda\.gov\/r08\/gwj\/alerts>\n {2}- now says: `Trail 3 is closed`/);

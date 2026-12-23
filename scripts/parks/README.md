@@ -47,7 +47,7 @@ scripts/parks/
   lib/page_text.mjs              pure: an untrusted web page -> its visible text, block by block
   lib/closure_pages.mjs          pure: which pages a park's closures are read from, the notices on one, the comparison with the baseline, the report
   lib/page_client.mjs            the requests of the two jobs that read park websites (closure_dates.mjs, watch_closure_pages.mjs): robots.txt, spacing, a deadline, a size cap, redirects
-  watch_closure_pages.mjs        scheduled step (reads park websites): each live park with no closure feed -> its closure_pages.json when a notice changed, and a report
+  watch_closure_pages.mjs        scheduled step (reads park websites): each live park with no closure feed -> its closure_pages.json when a notice changed or a page stopped being readable, and a report; `--history` carries how long each page has failed from run to run
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
     park.json                    the spec, written by hand
