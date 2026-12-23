@@ -8394,6 +8394,13 @@ export type Database = {
         }[]
       }
       admin_park_alert_activity: { Args: { p_days?: number }; Returns: Json }
+      admin_park_alert_open_closures: {
+        Args: never
+        Returns: {
+          flag_id: number
+          reopens_on: string
+        }[]
+      }
       admin_park_nps_alerts: {
         Args: { p_status?: string }
         Returns: {
@@ -11686,6 +11693,7 @@ export type Database = {
       }
       settle_park_alert_closures: {
         Args: {
+          p_alerts: Json
           p_complete: boolean
           p_park_id: string
           p_seen_alert_ids: string[]
