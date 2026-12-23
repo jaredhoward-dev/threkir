@@ -8,7 +8,7 @@
 
 begin;
 
-select plan(24);
+select plan(29);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -51,6 +51,9 @@ select lives_ok(
              'maybe', '2031-06-14 09:00:00+00') $$,
   'an occurrence that is on takes an RSVP');
 reset role;
+select is(
+  (select status from event_attendees where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31703'),
+  'maybe', 'and stores the answer given');
 select ok(
   exists (select 1 from pg_locks
            where locktype = 'advisory' and pid = pg_backend_pid() and mode = 'ShareLock'
@@ -116,6 +119,16 @@ select lives_ok(
              'going', '2031-06-07 09:00:00+00')
      on conflict (event_id, user_id, instance_start) do update set status = excluded.status $$,
   're-sending the answer already on file is not refused');
+reset role;
+select results_eq(
+  $$ select status, instance_start from event_attendees
+      where user_id in ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31702', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31703')
+      order by user_id, instance_start $$,
+  $$ values ('going', timestamptz '2031-06-07 09:00:00+00'),
+            ('declined', timestamptz '2031-06-07 09:00:00+00'),
+            ('going', timestamptz '2031-06-14 09:00:00+00') $$,
+  'every accepted answer is stored as given, and no refused one');
+set local role authenticated;
 select throws_ok(
   $$ update event_attendees set status = 'maybe'
      where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31702' $$,
@@ -143,6 +156,9 @@ select lives_ok(
   $$ update event_attendees set status = 'declined'
      where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31702' $$,
   'a runner on file can decline');
+select is(
+  (select status from event_attendees where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31702'),
+  'declined', 'which is stored');
 select lives_ok(
   $$ delete from event_attendees where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31702' $$,
   'a runner on file can take their answer back');
@@ -162,6 +178,9 @@ select lives_ok(
      values ('eeeeeeee-eeee-eeee-eeee-eeeeeee31701', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31705',
              'going', '2031-06-07 09:00:00+00') $$,
   'the service role can still write a row');
+select is(
+  (select status from event_attendees where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31705'),
+  'going', 'with the place it was given');
 delete from event_attendees where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31705';
 
 -- Reinstated: open again, and promotion still runs through a client's delete.
@@ -173,6 +192,10 @@ select lives_ok(
   $$ update event_attendees set status = 'going'
      where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31703' and instance_start = '2031-06-07 09:00:00+00' $$,
   'a reinstated occurrence takes answers again');
+select is(
+  (select status from event_attendees
+    where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31703' and instance_start = '2031-06-07 09:00:00+00'),
+  'going', 'and seats the runner in the free place');
 select lives_ok(
   $$ delete from event_attendees
      where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa31703' and instance_start = '2031-06-07 09:00:00+00' $$,
