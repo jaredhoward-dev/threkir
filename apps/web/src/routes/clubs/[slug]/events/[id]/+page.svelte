@@ -2924,7 +2924,7 @@
 				session={raceSession}
 				isDirector={isRaceDirector}
 				going={viewerRsvpForActive === 'going'}
-				calledOff={activeException !== null}
+				calledOff={activeException !== null || !cancellationsKnown}
 				courseCount={courses.length}
 				courseChosen={!!courseChoice}
 				busy={raceBusy || busy}
