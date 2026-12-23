@@ -292,6 +292,7 @@ select is_empty(
                               'mcp_water_intake',
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
                               'mcp_log_gym_workout', 'mcp_undo_gym_workout',
+                              'mcp_list_saved_routes', 'mcp_rename_saved_route', 'mcp_link_run_to_route',
                               'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion',
                               'mcp_training_load', 'mcp_badges_and_streaks', 'mcp_challenges', 'mcp_consent_page')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,

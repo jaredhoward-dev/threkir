@@ -10178,6 +10178,8 @@ export type Database = {
           week_start: string
         }[]
       }
+      mcp_link_run_to_route: { Args: { payload: Json }; Returns: Json }
+      mcp_list_saved_routes: { Args: never; Returns: Json }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
@@ -10265,6 +10267,7 @@ export type Database = {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
       }
+      mcp_rename_saved_route: { Args: { payload: Json }; Returns: Json }
       mcp_run_laps: {
         Args: { p_run_id: string }
         Returns: {
