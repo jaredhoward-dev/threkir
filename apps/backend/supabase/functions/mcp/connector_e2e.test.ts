@@ -89,9 +89,11 @@ const WRITE_TOOLS = [
   'draft_plan_change',
   'draft_training_plan',
   'log_food',
+  'log_gym_workout',
   'log_manual_run',
   'save_plan_change',
   'set_goals',
+  'undo_gym_workout',
   'undo_plan_change',
   'update_food_entry',
   'update_session_plan',
@@ -788,6 +790,37 @@ Deno.test({
       // deno-lint-ignore no-explicit-any
       assert(!(await list()).some((r: any) => r.routine_id === made.routine_id), 'the routine is gone');
       ok(await morganMcp.call('list_gym_workouts', {}), 'list_gym_workouts');
+    });
+
+    await t.step('a gym workout is logged once in pounds, read back in kg, refused on overlap and undone', async () => {
+      // An hour nothing else in the suite or the seed logs a workout at.
+      const start = new Date(Date.UTC(2019, 0, 1 + crypto.getRandomValues(new Uint16Array(1))[0] % 2000, 3));
+      const args = {
+        request_id: crypto.randomUUID(),
+        started_at: start.toISOString(),
+        duration_s: 2400,
+        unit: 'lb',
+        exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 135, rpe: 8 }, { reps: 5, load: 135 }] }],
+      };
+      const logged = ok(await morganMcp.call('log_gym_workout', args), 'log_gym_workout');
+      assertEquals(logged.set_count, 2);
+      const again = ok(await morganMcp.call('log_gym_workout', args), 'log_gym_workout repeated');
+      assertEquals([again.workout_id, again.repeated], [logged.workout_id, true], 'a repeat answers the first workout');
+      refused(await morganMcp.call('log_gym_workout', { ...args, request_id: crypto.randomUUID() }), 'log_gym_workout over a logged workout');
+      const day = isoDay(start);
+      const list = async () => {
+        const from = isoDay(new Date(start.getTime() - 86_400_000));
+        return ok(await morganMcp.call('list_gym_workouts', { from, to: day }), 'list_gym_workouts').workouts;
+      };
+      // deno-lint-ignore no-explicit-any
+      const mine = (await list()).find((w: any) => w.workout_id === logged.workout_id);
+      assertEquals(mine?.sets[0].weight_kg, 61.23, 'the load is stored in kg');
+      const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public&id=eq.${logged.workout_id}`);
+      assertEquals(await row.json(), [{ is_public: false }], 'the app reads it, private');
+      refused(await alexMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), "undo_gym_workout on another runner's workout");
+      ok(await morganMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), 'undo_gym_workout');
+      // deno-lint-ignore no-explicit-any
+      assert(!(await list()).some((w: any) => w.workout_id === logged.workout_id), 'the workout is gone');
     });
 
     await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {

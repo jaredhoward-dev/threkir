@@ -86,6 +86,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   goals: {} as McpDeps['goals'],
   progress: {} as McpDeps['progress'],
   gymWrites: {} as McpDeps['gymWrites'],
+  gymLog: {} as McpDeps['gymLog'],
   planDrafts: {} as McpDeps['planDrafts'],
 };
 
@@ -98,6 +99,7 @@ const GATED_TOOLS = [
   'set_goals',
   'get_training_load',
   'create_gym_routine',
+  'log_gym_workout',
   'draft_training_plan',
 ];
 

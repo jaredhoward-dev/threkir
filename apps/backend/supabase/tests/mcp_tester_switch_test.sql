@@ -2,7 +2,7 @@
 -- can be off, on for testers, or on for everyone.
 --
 --   1. Off: a tester and a non-tester both see it off.
---   2. On for testers: the tester's tools/list flags, all six gates, a write
+--   2. On for testers: the tester's tools/list flags, all seven gates, a write
 --      and the food_log policy open; the non-tester's do not, though the
 --      non-tester calls the database directly with a live session and consent.
 --   3. An account taken off the tester list loses it at once, on the same

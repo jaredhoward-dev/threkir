@@ -607,6 +607,10 @@ That operator reaches every case the **test process** imports, and `_shared/hand
 
 ---
 
+### Screenshots on a PR that changes a look
+
+A PR that changes how a web or phone page looks needs a before and an after image in its description's `## Screenshots` section, or a line `No screenshots because: <reason>`. `look-check.yml` checks it and shows as `before and after screenshots`; it is advisory ([deployment.md § look-check](../ops/deployment.md#look-check-a-pr-that-changes-a-pages-look-shows-it), decisions § 3208). It proves images were attached, not that the page is right, and it is not an image comparison test. Its rules are tested by `node --test .github/scripts/look_check.test.mjs` (in `workflow-lint`). When it asks for screenshots on a change that draws the same, give the reason line; when that keeps happening for one kind of change, add the case to that test and fix `look_check.mjs`.
+
 ### Before marking a long-lived draft ready
 
 A draft runs no `ci.yml`, so a branch that lived a few days as a draft meets main's newer tree-wide guards for the first time on its ready run, one CI cycle per layer. #1593 (2026-12-10) spent three full runs that way: main's corner-radius, Semantics-label and icon-variant guards on the branch's Dart, the Dart GET-transport guard on a conditionally omitted RPC argument, a parks test on main that asserted the state the branch had changed, a derived count in `api_database.md`, the icon-font subset, an iOS parity cell, and a pgTAP plan broken by an RPC's returned text. Before `gh pr ready` on a draft older than a day, merge `origin/main` into it and run the guards that read the whole tree against the merged tree, not only the branch's own suites:

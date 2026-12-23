@@ -269,6 +269,9 @@ The matrix of "what lives where":
 
 **Scheduled park re-check**: `parks-recheck.yml` runs every Monday and rebuilds the parks with a live failure on record (up to 5), then a capped number of parks with a held course (5), then a capped number of the parks with none (10), from fresh map data ([park_courses.md](../features/park_courses.md), The weekly re-check; decisions § 3104, § 3134 and § 3139). It needs no secret and no environment: the job that fetches and builds has a read-only token, and a second job that runs no repository code pushes a `parks-recheck/<run id>` branch and opens a draft pull request with the workflow token. Owner step, once: under Settings, Actions, General, Workflow permissions, tick **Allow GitHub Actions to create and approve pull requests**; without it the run goes red at `gh pr create` with the branch already pushed. A pull request opened with that token starts no workflow runs, so mark the draft ready for review by hand to start CI on it. First run: it has never run against the real map services, so dispatch it by hand from `main` with `max_parks` 1, `max_live_parks` 0 and `max_recorded_parks` 0 (or `park` set to one `<region>/<slug>` that has a held course), then read **This run** in the run summary, which lists each park visited with the seconds it took and each park left out with the reason. The 150-minute timeout and the three caps are estimates to revise from those seconds before leaving the schedule to run at its defaults.
 
+**Scheduled closure dates check**: `parks-closure-dates.yml` runs every Wednesday, compares the closure dates in the park specs with the pages they cite, and opens a draft pull request from a `parks-closure-dates/<run id>` branch when a page clearly states a new one ([park_courses.md](../features/park_courses.md), The weekly closure dates check; decisions § 3206). It needs no secret, splits read and write between two jobs the way the re-check does, and relies on the same **Allow GitHub Actions to create and approve pull requests** setting.
+**Scheduled closure page check**: `parks-closure-pages.yml` runs every day and reads the closure pages of the live parks whose manager has no feed ([park_courses.md](../features/park_courses.md), Closure pages of parks with no feed; decisions § 3205). It needs no secret and no environment, and uses the same split and the same owner step as the re-check above: a read-only job reads the sites, a second job pushes a `parks-closure-pages/<run id>` branch and opens a draft pull request, or comments on the open one. It has never run in Actions: dispatch it by hand with `park` set to `us-va/douthat` first, then once with no input for the baselines of every park.
+
 **Rotation rule**: if a secret is suspected leaked, the rotation is in three steps: (1) issue a new key in the provider, (2) update everywhere it's stored, (3) revoke the old key. Step 3 is what "the old one is dead" really means — without it the leaked key still works.
 
 ### Owed: move `STRAVA_WEBHOOK_SECRET` off the query string, then rotate it
@@ -367,7 +370,7 @@ it.
 
 ### What runs on a pull request and does not block it
 
-Eight workflows trigger on a pull request and reach nothing the gate waits for.
+Ten workflows trigger on a pull request and reach nothing the gate waits for.
 Each is a decision rather than a backlog item, and the decisions live in code:
 `PR_ADVISORY` in
 [`scripts/check_ci_diagnostics.mjs`](../../scripts/check_ci_diagnostics.mjs)
@@ -395,6 +398,10 @@ dropped, or an entry there this list never mentions, fails `workflow-lint`.
   comment, tick its checklist on merge) and asserts nothing about the change,
   so there is no verdict for a gate to wait on; it also runs on `closed`, after
   any gate could matter.
+- `look-check.yml` -- it reads the PR description, so it has to run on
+  `edited`, which `ci.yml` leaves out; and it judges a look from source, which
+  is a good guess and not a proof. See
+  [the section below](#look-check-a-pr-that-changes-a-pages-look-shows-it).
 - `dependabot-auto-merge.yml` -- it ACTS on a pull request (approve + enable
   auto-merge) rather than checking one, and a required check that merges the PR
   it is required by is a cycle.
@@ -449,6 +456,41 @@ one of them invisible to every guard in the tree. A bad PR title is caught by a
 red row and fixed with a retitle; that is the trade
 ([§ 1585](../architecture/decisions.md)).
 
+
+### `look-check`: a PR that changes a page's look shows it
+
+`look-check.yml` puts a row named `before and after screenshots` on every PR.
+It is red when the PR changes how a web or phone page looks and the
+description's `## Screenshots` section holds neither a before and an after
+image nor a line starting `No screenshots because:`
+([§ 3208](../architecture/decisions.md), issue #1686). The message names the
+files and the text to add. Saving the description runs it again.
+
+**What counts.** `.github/scripts/look_check.mjs` reduces each changed
+`.svelte` and `.css` file under `apps/web/src`, and each Dart file under
+`apps/mobile_android/lib` and `packages/ui_kit/lib`, to what it draws: elements,
+classes, styles, icons, widgets, sizes and colours. It compares that before and
+after the PR. Script, handlers, comments, formatting, wording, translations,
+tests and generated files are not in it. Over the 45 PRs merged from 2026-12-11
+to 2026-12-23 it would have asked 23 of the 34 written by people, and none of
+the 11 from Dependabot.
+
+**What it cannot see.** A look changed from a `.ts` file (chart or map
+colours), an image asset, a condition that shows or hides something already
+there, a widget whose name does not end like one (the list is in the script),
+the watch apps, and whether the images show the right page.
+
+**Drafts and Dependabot** are skipped. A run that says it did not finish is
+GitHub failing to answer, not a missing screenshot: re-run it.
+
+**It is advisory unless the owner makes it required.** Only the owner changes
+required checks. The setting is Settings > Branches > the `main` rule > Edit >
+"Require status checks to pass before merging": search for
+`before and after screenshots`, select it with GitHub Actions as the source,
+and save. A skipped run counts as a pass there, so drafts and Dependabot are not
+blocked. The cost is a second required context, which the paragraph above on
+`lint title` argues against; this section and the opening of § Merge gates
+would then need to say two.
 
 ### `dependency-advisories`: a PR fails only on vulnerable packages it introduces
 
@@ -953,7 +995,7 @@ The Claude connector (issue #1650, decisions § 3031 – § 3036, [web_app_auth.
 
 Rollback: the same `function_env` entry with `"enabled": false`; every path goes back to 404 on the next release, and existing grants stay in Connected apps for the runner to revoke.
 
-**Trying a gated tool group on testers first (issue #1684 P0.3, decisions § 3158).** Each of the connector's switches below (`mcp_food_log`, `mcp_food_write`, `mcp_plan_write`, `mcp_training_write`, `mcp_goal_write`, `mcp_gym_write`, `mcp_training_load_read`) can be on for testers only: `{ "enabled": false, "testers": true, "signoff": "<link>" }` under `feature_flags` in [`prod_config.json`](../../apps/backend/ops/README.md#on-for-testers-only). It needs its own sign-off link, one that covers tester use. A tester is an account in `app_admins`, so check the intended account is in it, and who else is, before turning one on. The database decides per account: anyone else sees no such tool and is refused when calling the function directly. `mcp_food_write` also needs `mcp_food_log` on for the same account, and health-data consent still applies to testers. Verify with a tester's connection (the tools are listed) and another account's (they are not); an assistant may need reconnecting to list new tools. To stop, set `"testers": false`, or take the account out of `app_admins`, which works on its next request. No order of deploying the database and the `mcp` function opens anything: the function's call and the answer's shape are unchanged, and code that knows only `enabled` reads a testers switch as off.
+**Trying a gated tool group on testers first (issue #1684 P0.3, decisions § 3158).** Each of the connector's eight switches below (`mcp_food_log`, `mcp_food_write`, `mcp_plan_write`, `mcp_training_write`, `mcp_goal_write`, `mcp_gym_write`, `mcp_gym_log_write`, `mcp_training_load_read`) can be on for testers only: `{ "enabled": false, "testers": true, "signoff": "<link>" }` under `feature_flags` in [`prod_config.json`](../../apps/backend/ops/README.md#on-for-testers-only). It needs its own sign-off link, one that covers tester use. A tester is an account in `app_admins`, so check the intended account is in it, and who else is, before turning one on. The database decides per account: anyone else sees no such tool and is refused when calling the function directly. `mcp_food_write` also needs `mcp_food_log` on for the same account, and health-data consent still applies to testers. Verify with a tester's connection (the tools are listed) and another account's (they are not); an assistant may need reconnecting to list new tools. To stop, set `"testers": false`, or take the account out of `app_admins`, which works on its next request. No order of deploying the database and the `mcp` function opens anything: the function's call and the answer's shape are unchanged, and code that knows only `enabled` reads a testers switch as off.
 
 **Tool-call ceiling.** Every tool call spends a slot of the runner's ceiling, 30 a minute and 1000 a UTC day, at most 600 of them through one connected app (`public.mcp_spend_tool_call()`, migration `20280310120000`, decisions § 3043, § 3114); over it Claude gets a tool error naming the wait, and a database failure refuses the call rather than skipping the check. The numbers live in the function, not in `prod_config.json`: changing them is a migration that replaces it, shipped by a `backend@*` release. To see who is near it: `select user_id, bucket, window_start, count from rate_limits where bucket like 'mcp_tool_call_%' order by count desc limit 20` (read-only, SQL Editor). Rows older than 24 h go with the hourly `cleanup-stale-rate-limits` job, so a day row lives until the window after it.
 
@@ -1003,11 +1045,11 @@ Rollback: the same entry with `"enabled": false`; the tools disappear from the n
 
 Rollback: the same entry with `"enabled": false`; `set_goals` disappears from the next request and the function refuses at once. Goals already saved stay; the runner edits them in the app.
 
-**Wording written ahead of the connector's edits and deletes (issue #1684, decisions § 3157).** The Privacy Policy, the health-data notice, the consent screen and the `connect-claude` help guide describe abilities that are not built: reading run titles and notes, readiness and training load scores, shoes and bikes, saved routes by name and distance, badges, streaks and challenges, saved meals, recipes and nutrition plans, water, three settings, logging gym workouts and follow-along sessions, saving a body weight, plan and race upkeep, the three levels per app, editing and deleting what the runner entered, and the 30-day Recently deleted. Each says "only once we switch it on".
+**Wording written ahead of the connector's edits and deletes (issue #1684, decisions § 3157).** The Privacy Policy, the health-data notice, the consent screen and the `connect-claude` help guide describe abilities that are not built: reading run titles and notes, readiness and training load scores, shoes and bikes, saved routes by name and distance, badges, streaks and challenges, saved meals, recipes and nutrition plans, water, three settings, logging follow-along sessions, saving a body weight, plan and race upkeep, the three levels per app, editing and deleting what the runner entered, and the 30-day Recently deleted. Each says "only once we switch it on".
 
 - The text is a draft until the owner approves it and a web release carries it. Set `lastUpdated` on both pages to that release's day. No notice of it has been sent.
 - When a switch is created for one of these, name it in `ABILITIES` in `apps/web/src/lib/connector_wording_guard.test.ts`. The guard keeps the condition in the text until `prod_config.json` has the switch on for everyone; on for testers does not count. `mcp_training_load_read` is not named there: its two lines also promise reads that have no switch yet (shoes, routes and settings; saved meals and recipes), so the condition stays until those are built.
-- Before turning one on, check that the code does what the text says. In particular, before any of them, or any of the six switches already built, is on for everyone, a connection whose own consent screen did not list the ability must be refused it or have been made again. The policy promises this only for what is switched on after the levels, because nothing compares a connection with its consent screen today.
+- Before turning one on, check that the code does what the text says. In particular, before any of them, or any of the eight switches already built, is on for everyone, a connection whose own consent screen did not list the ability must be refused it or have been made again. The policy promises this only for what is switched on after the levels, because nothing compares a connection with its consent screen today.
 
 **Training load, badges, streaks and challenges through the connector (issue #1684 P5.1 and P5.10, decisions § 3203) — its own sign-off.** `get_training_load`, `list_badges_and_streaks` and `list_challenges` sit behind the `mcp_training_load_read` row in `private.feature_flags`, which no migration writes (seed.sql opens it for local stacks and CI). The function reads it per request through `public.mcp_tool_flags()` (key `training_load_read`), and the three database functions (migration `20280410130000`) refuse with it off. `get_training_load` also needs the runner's health-data consent. All three only read.
 
@@ -1024,6 +1066,15 @@ Rollback: the same entry with `"enabled": false`; the tools disappear from the n
 3. **Verify** from a real Claude client: both tools appear; a routine with loads in pounds shows on /gym/routines with the loads converted; "Squat 60 kg" as a name is refused; deleting it removes it and leaves logged workouts.
 
 Rollback: the same entry with `"enabled": false`; the tools disappear from the next request and the functions refuse at once. Routines already created stay; the runner deletes them in the app.
+
+**Gym workout logging through the connector (issue #1684 P2.1, P2.2, decisions § 3201) — its own sign-off.** `log_gym_workout` and `undo_gym_workout` sit behind the `mcp_gym_log_write` row in `private.feature_flags`, which no migration writes (seed.sql opens it for local stacks and CI). The function reads it per request through `public.mcp_tool_flags()` (key `gym_log_write`) and lists the tools only when it is on; `public.mcp_log_gym_workout` and `public.mcp_undo_gym_workout` (migration `20280410100000`) read the same flag and refuse with it off. A logged workout is always private and counts in totals, records and training load like one typed in the app; a connected app can log at most 30 a UTC day (`rate_limits` bucket `mcp_gym_workout_create_day`) and can remove only one that a connected app logged and the runner has not edited or shared since.
+
+1. **Sign-off.** Owner, CISO / Security Analyst and counsel sign off on the consent screen's `oauthConsent.changeGymWorkouts` line in all seven locales and the Privacy Policy item `data-testid="ai-connector-writes-gym-workouts"`.
+2. **Settle the shared line first.** That line, the policy item and the `connect-claude` help guide also promise logging a finished follow-along session, which is not built (issue #1684 P4.6). Before the switch is on for everyone, split the session part out so that it keeps "only once Threkir switches it on".
+3. **Turn it on.** Change `"mcp_gym_log_write": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after `MCP_CONNECTOR_ENABLED` is on, the `backend@*` release carrying `20280410100000` and the new `mcp` function are live, and at least 30 days after the wording is published.
+4. **Verify** from a connected app: a workout with loads in pounds shows on /gym and on the phone with the loads converted and only you can see it; logging it again at the same time is refused; undoing it removes it from the week's totals; one edited in the app first is refused.
+
+Rollback: the same entry with `"enabled": false`; the tools disappear from the next request and the functions refuse at once. Workouts already logged stay; the runner deletes them in the app.
 
 ### Sign-up consent from metadata — after the legal memo and owner approval
 

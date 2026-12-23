@@ -3326,6 +3326,15 @@ insert into private.feature_flags (name, enabled) values ('mcp_goal_write', true
 insert into private.feature_flags (name, enabled) values ('mcp_gym_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
+-- ─────────────── Connector gym log (20280410100000) ───────────────
+--
+-- log_gym_workout and undo_gym_workout, and the RPCs behind them, are
+-- fail-closed behind a flag no migration writes, so prod stays off until its
+-- own owner + CISO + counsel sign-off (decisions § 3201). Local stacks and CI
+-- open it so the tools and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_gym_log_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
 -- ─────────────── Connector training load, badges and challenges (20280410130000) ───────────────
 --
 -- get_training_load, list_badges_and_streaks and list_challenges, and the RPCs

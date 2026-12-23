@@ -361,6 +361,18 @@ jobs:
             echo "Reproduce with: node --test .github/scripts/issue_progress.test.mjs (stdlib only, no install needed)."
             exit 1
           fi
+      # .github/scripts/look_check.mjs decides whether a PR needs before and
+      # after screenshots (look-check.yml). It runs on pull_request_target from
+      # the base branch, so a defect only shows after merge; it is tested here
+      # first.
+      - name: look-check tells a look change from other changes and reads the Screenshots section
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: |
+          if ! node --test .github/scripts/look_check.test.mjs; then
+            echo "::error::.github/scripts/look_check.mjs no longer tells a change to how a page looks from other changes, or no longer reads a PR body's Screenshots section, as its tests expect. Nothing here is about this PR's own screenshots, workflow syntax or the toolchain pins."
+            echo "Reproduce with: node --test .github/scripts/look_check.test.mjs (stdlib only, no install needed)."
+            exit 1
+          fi
       # .github/scripts/secret_scan_report.mjs decides the secret-scan verdict,
       # including the weekly full-history sweep, which runs on no PR; its
       # verdict rules and the reviewed-history list are tested here first.

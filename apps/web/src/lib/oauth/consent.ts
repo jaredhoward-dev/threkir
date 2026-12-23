@@ -201,11 +201,12 @@ export function hostNotice(clientName: string | null, host: string): HostNotice 
 /// (`mcp_plan_write`, decisions § 3042), food logging (`mcp_food_write`
 /// with `mcp_food_log` and health-data consent, decisions § 3044) and the
 /// training writes (`mcp_training_write`, decisions § 3045), the goals
-/// (`mcp_goal_write`, decisions § 3119) and the gym routine writes
-/// (`mcp_gym_write`, decisions § 3118). The lines with no flag here (run notes,
-/// `canMore*`, gym workout logging, body weight, nutrition, plan upkeep and
-/// gear) are named before they are built (decisions § 3157), and
-/// `cannotEditOwn` says this grant does not carry editing and deleting what the
+/// (`mcp_goal_write`, decisions § 3119), the gym routine writes
+/// (`mcp_gym_write`, decisions § 3118) and gym workout logging
+/// (`mcp_gym_log_write`, decisions § 3201). The lines with no flag here (run
+/// notes, `canMore*`, body weight, nutrition, plan upkeep and gear) are named
+/// before they are built (decisions § 3157), as is the follow-along session in
+/// `changeGymWorkouts`, and `cannotEditOwn` says this grant does not carry editing and deleting what the
 /// runner entered. A runner approves the whole of it once, so a flag switched on
 /// later reaches nothing they were not shown.
 export type AccessLine = {

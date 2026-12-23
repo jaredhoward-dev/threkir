@@ -28,7 +28,7 @@ const ABILITIES = {
 	training: 'mcp_training_write',
 	goals: 'mcp_goal_write',
 	runNotes: null,
-	gymWorkouts: null,
+	gymWorkouts: 'mcp_gym_log_write',
 	bodyWeight: null,
 	moreReads: null,
 	moreHealthReads: null,

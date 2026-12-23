@@ -479,7 +479,7 @@ export function testerFlagNamesFromMigrations(migrationSources) {
 	const asks = new Map();
 	for (const raw of migrationSources) {
 		const src = raw.replace(/--[^\n]*/g, '');
-		for (const m of src.matchAll(/(?<!\bon\s+)function\s+private\.([a-z][a-z0-9_]*)_enabled\s*\(\s*\)([\s\S]*?)\$\$\s*;/gi)) {
+		for (const m of src.matchAll(/create\s+(?:or\s+replace\s+)?function\s+private\.([a-z][a-z0-9_]*)_enabled\s*\(\s*\)([\s\S]*?)\$\$\s*;/gi)) {
 			asks.set(m[1], m[2].includes(`private.feature_flag_on_for('${m[1]}', auth.uid())`));
 		}
 	}

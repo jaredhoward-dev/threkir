@@ -47,7 +47,7 @@ alone sees the switch as off. The guard refuses `testers` beside
 `"enabled": true`, under `function_env` or `web_env` (those switches have no
 account to ask about), and on a flag whose `private.<flag>_enabled()` gate does
 not ask `private.feature_flag_on_for()`: testers would find it off. Today the
-six `mcp_*` flags ask it.
+eight `mcp_*` flags ask it.
 
 `signoff` is required whenever `enabled` or `testers` is `true`. It is the URL of the GitHub
 issue, PR or comment that records the approval (for example the #1097

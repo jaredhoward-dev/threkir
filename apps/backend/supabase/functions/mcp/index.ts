@@ -327,6 +327,29 @@ const handler = makeMcpHandler({
       return { routine_id: row.id, title: row.title, workouts_kept: row.workouts_kept };
     },
   },
+  // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3201).
+  gymLog: {
+    logWorkout: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_log_gym_workout', { payload: payload as unknown as Json })
+        .single();
+      if (error) throw gymWriteFailure(error, 'gym_workout_create_failed');
+      const row = data as { id: string; started_at: string; set_count: number; volume_kg: number; repeated: boolean };
+      return {
+        workout_id: row.id,
+        started_at: row.started_at,
+        set_count: row.set_count,
+        volume_kg: row.volume_kg,
+        repeated: row.repeated === true,
+      };
+    },
+    undoWorkout: async (token, workoutId) => {
+      const { data, error } = await userClient(token).rpc('mcp_undo_gym_workout', { p_id: workoutId }).single();
+      if (error) throw gymWriteFailure(error, 'gym_workout_undo_failed');
+      const row = data as { id: string; started_at: string };
+      return { workout_id: row.id, started_at: row.started_at };
+    },
+  },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
   // The role holds no table write privilege: each write is one SECURITY
   // DEFINER function that checks the session, the same flag, ownership and

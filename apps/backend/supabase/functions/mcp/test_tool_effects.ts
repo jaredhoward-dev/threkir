@@ -43,6 +43,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     adds_only_because: 'it shares its writer with update_session_plan, and here that writer only fills the plan just inserted',
   },
   log_food: { does: 'add', repeatable: true },
+  log_gym_workout: { does: 'add', repeatable: true },
   // Its request_id is optional; without one a repeat overlaps the first run and is refused.
   log_manual_run: {
     does: 'add',
@@ -64,6 +65,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   delete_gym_routine: { does: 'delete', repeatable: true },
   delete_session_plan: { does: 'delete', repeatable: true },
   discard_training_plan_draft: { does: 'delete', repeatable: true },
+  undo_gym_workout: { does: 'delete', repeatable: true },
 };
 
 /// The four hints an effect calls for. destructiveHint is true for a change as
