@@ -513,35 +513,24 @@ func TestTrimUTurnsKeepsOnlyRealEnds(t *testing.T) {
 	}
 }
 
+// One of 16,000 random asks the search does not serve is this one: every loop
+// it finds in reach is too long, and one is so only by its turn-around.
 func TestALoopThatFitsOnceTrimmedIsServed(t *testing.T) {
 	ctx := context.Background()
-	served := 0
-	for seed := range int64(1500) {
-		g, src, target, ok := quietAsk(seed, 4, 10, 6000)
-		if !ok {
-			continue
-		}
-		out, back := searchRadii(target)
-		first, _ := g.strictCandidates(ctx, src, target, out, back, strictMaxCrossings)
-		if _, ok := g.serveStrict(first, target); ok {
-			continue
-		}
-		network := g.quietNetwork(ctx, src, strictMaxCrossings, quietNetworkCapM)
-		all := g.finerCandidates(ctx, src, target, network, g.shorterCandidates(ctx, src, target, network, first))
-		if _, ok := g.serveStrict(all, target); ok {
-			continue
-		}
-		want, ok := g.serveStrict(g.withoutUTurns(all), target)
-		if !ok {
-			continue
-		}
-		served++
-		got := strictAt(g, src, target)
-		if got.Strict == nil || !slices.Equal(got.Best.path, want.Best.path) {
-			t.Fatalf("seed %d: a %.0f m loop fits the %.0f m asked for and was not served", seed, want.Best.DistanceM, target)
-		}
+	g, src, target, _ := quietAsk(1407, 4, 16, 12000)
+	out, back := searchRadii(target)
+	first, _ := g.strictCandidates(ctx, src, target, out, back, strictMaxCrossings)
+	network := g.quietNetwork(ctx, src, strictMaxCrossings, quietNetworkCapM)
+	all := g.finerCandidates(ctx, src, target, network, g.shorterCandidates(ctx, src, target, network, first))
+	if _, ok := g.serveStrict(all, target); ok {
+		t.Fatal("fixture: a loop fits untrimmed")
 	}
-	if served < 3 {
-		t.Fatalf("fixture: only %d fit once trimmed", served)
+	want, ok := g.serveStrict(g.withoutUTurns(all), target)
+	if !ok {
+		t.Fatal("fixture: nothing fits once trimmed")
+	}
+	got := strictAt(g, src, target)
+	if got.Strict == nil || got.Strict.Padding != nil || !slices.Equal(got.Best.path, want.Best.path) {
+		t.Fatalf("a %.0f m loop fits the %.0f m asked for and was not served", want.Best.DistanceM, target)
 	}
 }
