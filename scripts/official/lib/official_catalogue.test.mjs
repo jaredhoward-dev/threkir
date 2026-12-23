@@ -167,6 +167,16 @@ test('a plan item is refused for what the database or the library would refuse',
 	assert.doesNotThrow(() => checkPlan(stepBack));
 	stepBack.weeks[0].advice = 'Easy week';
 	assert.throws(() => checkPlan(stepBack), /advice: must be one of/);
+	const pair = plan();
+	pair.weeks[0].workouts = [
+		{ day: 5, kind: 'long', target_distance_m: 20000, advice: 'back_to_back' },
+		{ day: 6, kind: 'long', target_distance_m: 25000 },
+	];
+	assert.doesNotThrow(() => checkPlan(pair));
+	pair.weeks[0].workouts[1].kind = 'easy';
+	assert.throws(() => checkPlan(pair), /marked back_to_back without a long run/);
+	pair.weeks[0].workouts[0].advice = 'Run hard';
+	assert.throws(() => checkPlan(pair), /advice: must be one of/);
 });
 
 test('a routine item is refused for what the CHECK constraints would refuse', () => {

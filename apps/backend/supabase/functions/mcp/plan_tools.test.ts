@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { generatePlan } from './plan_generator.ts';
 import { makeMcpHandler } from './handler.ts';
 import {
   GOAL_EVENTS,
@@ -136,6 +137,38 @@ Deno.test('a close race gets fewer weeks, and one too close is refused', () => {
     refused = (e as Error).message;
   }
   assertStringIncludes(refused, `at least ${PLAN_MIN_WEEKS} weeks`);
+});
+
+Deno.test('the connector\'s generator marks the first of two long days as the app\'s does', async () => {
+  const fixture = JSON.parse(await Deno.readTextFile(new URL('../../../../../fixtures/plan_back_to_back_cases.json', import.meta.url)));
+  for (const { name, input, first_days } of fixture.cases) {
+    const days = generatePlan({
+      goalEvent: input.goal_event,
+      goalDistanceM: input.goal_distance_m,
+      startDate: fixture.start_date,
+      daysPerWeek: input.days_per_week,
+      recent5kSec: input.recent_5k_sec,
+      age: input.age,
+      beginnerWalkRun: input.beginner_walk_run,
+    }).weeks.flatMap((w) => w.workouts);
+    assertEquals(days.flatMap((d, i) => (d.advice === 'back_to_back' ? [i] : [])), first_days, name);
+  }
+});
+
+Deno.test('an ultra draft reaches the database with the key, and the schema takes it back', async () => {
+  const { weeks } = generateForRace({ goal_event: 'custom', goal_distance_m: 100000, race_date: '2031-08-31', days_per_week: 5, recent_5k_s: 1500 }, NOW);
+  assert(weeks.flatMap((w) => w.workouts).some((w) => w.advice === 'back_to_back'));
+  const { handler, calls } = setup();
+  const workouts = [
+    { scheduled_date: '2031-01-11', kind: 'long', target_distance_m: 5000, advice: 'back_to_back' },
+    { scheduled_date: '2031-01-12', kind: 'long', target_distance_m: 5000 },
+  ];
+  await call(handler, 'draft_training_plan', {
+    request_id: 'req-12345678',
+    plan: { name: 'Mine', goal_event: 'distance_10k', goal_distance_m: 10000, start_date: '2031-01-06', end_date: '2031-01-12', days_per_week: 3 },
+    weeks: [{ week_index: 0, workouts }],
+  });
+  assertEquals((calls[0].args[2] as { workouts: unknown[] }[])[0].workouts, workouts);
 });
 
 Deno.test('a generated draft passes the generated plan, the request id and the overlap through', async () => {
