@@ -736,6 +736,7 @@ export type NotificationKind =
 	| 'content_hidden'
 	| 'data_export_ready'
 	| 'data_export_failed'
+	| 'data_export_expired'
 	| 'refund_failed'
 	| 'event_waitlist_slot'
 	| 'follow_request'

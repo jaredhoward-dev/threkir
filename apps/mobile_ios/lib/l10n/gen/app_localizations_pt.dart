@@ -6348,11 +6348,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get profileNotifDataExportReady =>
-      'A sua exportação de dados está pronta para transferir';
+      'A sua exportação de dados está pronta para transferir. Fica guardada durante 7 dias';
 
   @override
   String get profileNotifDataExportFailed =>
       'Não foi possível criar a sua exportação de dados';
+
+  @override
+  String get profileNotifDataExportExpired =>
+      'A sua exportação de dados expirou. Peça outra se ainda precisar dela';
 
   @override
   String get profileNotifRefundFailed =>
@@ -34157,11 +34161,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get profileNotifDataExportReady =>
-      'Sua exportação de dados está pronta para baixar';
+      'Sua exportação de dados está pronta para baixar. Ela fica guardada por 7 dias';
 
   @override
   String get profileNotifDataExportFailed =>
       'Não foi possível criar sua exportação de dados';
+
+  @override
+  String get profileNotifDataExportExpired =>
+      'Sua exportação de dados expirou. Peça outra se ainda precisar dela';
 
   @override
   String get profileNotifRefundFailed =>

@@ -115,6 +115,10 @@ export const EXCLUDED_JOBS = [
 		name: 'requeue-lost-jobs',
 		reason: 'Puts a job whose worker died back in the queue, or fails it; updates and inserts jobs, deletes nothing.',
 	},
+	{
+		name: 'close-stalled-exports',
+		reason: 'Marks a data export nobody has touched failed and tells its owner; updates and inserts, deletes nothing.',
+	},
 	{ name: 'jobs-stuck-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-failed-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-backlog-alert', reason: 'Operational alert on the jobs queue; reads only.' },

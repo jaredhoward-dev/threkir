@@ -9604,7 +9604,7 @@ abstract class AppLocalizations {
   /// Notification text for the user's own Art 20 data export finishing its build
   ///
   /// In en, this message translates to:
-  /// **'Your data export is ready to download'**
+  /// **'Your data export is ready to download. It is kept for 7 days'**
   String get profileNotifDataExportReady;
 
   /// Inbox line when an account export could not be made.
@@ -9612,6 +9612,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your data export couldn\'t be made'**
   String get profileNotifDataExportFailed;
+
+  /// Notification line for a finished data export that was removed after 7 days
+  ///
+  /// In en, this message translates to:
+  /// **'Your data export has expired. Ask for another if you still need it'**
+  String get profileNotifDataExportExpired;
 
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///

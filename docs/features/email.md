@@ -195,8 +195,9 @@ Shared pieces:
   Registry: `docs/backend/settings.md`.
 - **Per-kind mutes** — `mailer.go` `kindMutePrefKey` maps a notification kind to
   a prefs-bag key that silences it on the OUTBOUND channels (email + both
-  pushes), leaving the inbox row alone. One entry today:
-  `notify_data_export_ready` for the `data_export_ready` kind
+  pushes), leaving the inbox row alone. The first was
+  `notify_data_export_ready`, which covers the `data_export_ready`,
+  `data_export_failed` and `data_export_expired` kinds
   (`decisions.md § 729`). It exists for kinds where the three-mode channel
   setting is too blunt — muting `email_notifications` to stop one notice also
   stops direct messages. **It can only ever subtract**: `kindMuted` is consulted
@@ -329,7 +330,8 @@ Code: `handler_policy_notice.go` and `policy_notice_connector` in
 | **Safety-contact overdue escalation** (live run gone silent) | `safety_email` (`overdue`) | `enqueue_safety_overdue_emails()` pg_cron (5 min) — in-progress live run silent past the owner's `safety_overdue_minutes` pref, once per run (`metadata.safety_escalated_at` stamp), per confirmed contact | ✓ | safety.md |
 | **Account-deletion receipt** | `lifecycle_email` (`account_deleted`) | `delete-account` EF enqueues it **inline** (address + locale in payload, no `user_id`) AFTER the cascade; send-once via the non-cascading `account_deletion_receipts` table | ✓ | §121 |
 | **Data export ready** (a queued Art 20 export has finished building) | `notification_email` (`data_export_ready`) + `web_push` + `native_push` | `notify_data_export_ready()` called by the Go worker's `data_export` handler once the row is `ready` with an object path; idempotent server-side via `data_export_jobs.notified_at` | ✓ | §729 |
-| **Data export failed** (the export someone asked for could not be made) | `notification_email` (`data_export_failed`) + `web_push` + `native_push` | `notify_data_export_failed()` called by the Go worker once the row is `failed` and no retry is coming; same `notified_at` stamp and the same `notify_data_export_ready` mute | ✓ | § 3017 |
+| **Data export failed** (the export someone asked for could not be made) | `notification_email` (`data_export_failed`) + `web_push` + `native_push` | `notify_data_export_failed()` called by the Go worker once the row is `failed` and no retry is coming; same `notified_at` stamp and the same `notify_data_export_ready` mute. An export nobody has touched for 45 minutes while running, or a day while queued, is closed and announced the same way by the `close-stalled-exports` pg_cron (10 min) | ✓ | § 3017, § 3212 |
+| **Data export expired** (the archive was removed after 7 days) | `notification_email` (`data_export_expired`) + `web_push` + `native_push`, on the `all` setting only: it is not in `importantKinds` | `expire_stale_export_jobs()` as it turns the row `expired`, nightly from `enqueue_export_blob_reap()`. Not sent when a newer export exists. Same `notify_data_export_ready` mute | ✓ | § 3212 |
 | **Web push** (browser system notification, same notification rows) | `web_push` | `notifications` AFTER INSERT, gated on a registered `push_subscription` + the separate `push_notifications` pref | n/a (title/body from the shared catalogue) | §133 |
 | **Native push** (locked-phone FCM/APNs, same notification rows) | `native_push` | `notifications` AFTER INSERT, gated on an enabled `device_tokens` row + the same `push_notifications` pref | gated on operator FCM/APNs creds (title/body from the shared catalogue) | §166 |
 | **Lifecycle drip** (onboarding / first-week / re-engagement / streak nudges) | `lifecycle_drip` (`drip_onboarding`, `drip_first_week`, `drip_reengagement`, `drip_streak`) | daily pg_cron `enqueue_lifecycle_drip()` selects the cohort in SQL; handler gates on the opt-IN `email_lifecycle_drip` pref + `email_suppressions` + a working opt-out (unset `WEEKLY_DIGEST_UNSUB_SECRET` → no unsubscribe URL → log + skip); RFC 8058 one-click unsubscribe (`/unsubscribe/lifecycle-drip`). Enqueue dedupe excludes `done` for onboarding + first-week + re-engagement (`20270423_001`, issue #376) so the daily cron can't re-send a completed nudge; streak stays daily-repeating by design. **SEND fail-closed on the unset SMTP credential + CISO/counsel sign-off** (built, migration `20270223_001`) | ✓ | §177 |

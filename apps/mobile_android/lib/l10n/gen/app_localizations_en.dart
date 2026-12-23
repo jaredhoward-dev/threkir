@@ -6283,11 +6283,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileNotifDataExportReady =>
-      'Your data export is ready to download';
+      'Your data export is ready to download. It is kept for 7 days';
 
   @override
   String get profileNotifDataExportFailed =>
       'Your data export couldn\'t be made';
+
+  @override
+  String get profileNotifDataExportExpired =>
+      'Your data export has expired. Ask for another if you still need it';
 
   @override
   String get profileNotifRefundFailed =>
