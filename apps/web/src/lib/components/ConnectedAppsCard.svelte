@@ -6,12 +6,14 @@
 	// rather than offering undo. While levels are switched on, each row also
 	// carries how much the app may change (issue #1684 P3.2, decisions § 3216).
 	import { onMount } from 'svelte';
+	import { localStore } from '#lib/core/browser_storage.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import ConnectorLevelPicker from '#lib/components/ConnectorLevelPicker.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		LEVEL_COPY,
@@ -19,6 +21,7 @@
 		groupConnectedApps,
 		listConnectedApps,
 		readConnectorLevels,
+		readOnlyOwed,
 		revokeConnectedAppGroup,
 		setConnectorLevels,
 		type ConnectedApp,
@@ -36,6 +39,9 @@
 	let levelsFailed = $state(false);
 	let savingLevel = $state<string | null>(null);
 	let levelErrorFor = $state<string | null>(null);
+	let allowingEdit = $state<ConnectedApp | null>(null);
+
+	const owed = () => readOnlyOwed(localStore(), auth.user?.id ?? '');
 
 	async function load() {
 		loading = true;
@@ -62,13 +68,25 @@
 		}
 	}
 
-	async function pickLevel(app: ConnectedApp, level: ConnectorLevel) {
+	function pickLevel(app: ConnectedApp, level: ConnectorLevel) {
+		if (level === 'edit') allowingEdit = app;
+		else void saveLevel(app, level);
+	}
+
+	function allowEdit() {
+		const app = allowingEdit;
+		allowingEdit = null;
+		if (app) void saveLevel(app, 'edit');
+	}
+
+	async function saveLevel(app: ConnectedApp, level: ConnectorLevel) {
 		if (savingLevel || !levels) return;
 		savingLevel = app.name;
 		levelErrorFor = null;
 		levels = levels.map((l) => (app.clientIds.includes(l.clientId) ? { ...l, level } : l));
 		const saved = await setConnectorLevels((args) => supabase.rpc('set_connector_level', args), app.clientIds, level);
 		if (saved) {
+			owed().settle(app.clientIds);
 			showToast(m('connectedApps.levelSaved', { name: app.name, level: m(LEVEL_COPY[level].label) }), 'success');
 		} else {
 			levelErrorFor = app.name;
@@ -97,6 +115,7 @@
 		actionError = null;
 		try {
 			const { revoked, error } = await revokeConnectedAppGroup(supabase, app.clientIds);
+			owed().settle(revoked);
 			const left = app.clientIds.filter((id) => !revoked.includes(id));
 			apps = left.length === 0
 				? apps.filter((a) => a !== app)
@@ -195,6 +214,15 @@
 	onconfirm={revoke}
 	oncancel={() => (confirming = null)}
 	data-testid="connected-app-revoke-confirm"
+/>
+<ConfirmDialog
+	open={allowingEdit !== null}
+	title={allowingEdit ? m('connectedApps.levelEditConfirmTitle', { name: allowingEdit.name }) : ''}
+	message={allowingEdit ? m('connectedApps.levelEditConfirmBody', { name: allowingEdit.name }) : ''}
+	confirmLabel={m('connectedApps.levelEditConfirm')}
+	onconfirm={allowEdit}
+	oncancel={() => (allowingEdit = null)}
+	data-testid="connected-app-edit-confirm"
 />
 
 <style>

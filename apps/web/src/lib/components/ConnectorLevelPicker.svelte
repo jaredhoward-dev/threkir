@@ -2,6 +2,7 @@
 	// How much one connected app may change, on the consent screen and the
 	// Connected apps card (issue #1684 P3.2, decisions § 3216). `value` null is
 	// an app whose connections are set differently, so nothing is selected.
+	import { tick } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { CONNECTOR_LEVELS, LEVEL_COPY, type ConnectorLevel } from '#lib/oauth/consent.ts';
 
@@ -20,9 +21,18 @@
 	} = $props();
 
 	const uid = $props.id();
+	let group = $state<HTMLFieldSetElement>();
+
+	// The browser moves the dot on a click; it stays only if the caller took the
+	// level, so a choice still being asked about is not shown as made.
+	async function pick(level: ConnectorLevel) {
+		onpick(level);
+		await tick();
+		for (const input of group?.querySelectorAll('input') ?? []) input.checked = input.value === value;
+	}
 </script>
 
-<fieldset {disabled} data-testid="connector-level">
+<fieldset bind:this={group} {disabled} data-testid="connector-level">
 	<legend>{legend}</legend>
 	{#each CONNECTOR_LEVELS as level (level)}
 		<label>
@@ -32,7 +42,7 @@
 				value={level}
 				checked={value === level}
 				disabled={level === 'edit' && !canEdit}
-				onchange={() => onpick(level)}
+				onchange={() => pick(level)}
 				aria-labelledby={`${uid}-${level}-label`}
 				aria-describedby={`${uid}-${level}-hint`}
 				data-testid={`connector-level-${level}`}

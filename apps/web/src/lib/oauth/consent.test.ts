@@ -11,6 +11,7 @@ import {
 	LEVEL_COPY,
 	TRAINING_READ,
 	appLevel,
+	connectAtLevel,
 	answerConsentRequest,
 	checkBeforeLeaving,
 	checkNameHost,
@@ -25,11 +26,13 @@ import {
 	loadConsentRequest,
 	preselectedLevel,
 	readConnectorLevels,
+	readOnlyOwed,
 	recordConsentPage,
 	redirectHost,
 	retryable,
 	revokeConnectedApp,
 	setConnectorLevels,
+	settleOwed,
 	type OAuthServerClient,
 } from './consent';
 
@@ -386,9 +389,9 @@ test('the page leaves only from the answer the runner gives', () => {
 	assert.ok(load.length > 0 && answer.length > 0);
 	assert.doesNotMatch(load, /leave\(|location/);
 	assert.match(answer, /if \(check === 'leave'\) \{\s*await recordPage\(\);\s*leave\(request\.url\);\s*\} else if/);
-	assert.match(answer, /if \(approve\) \{[^}]*?await recordPage\(\);\s*if \(level !== null && !\(await saveLevel\(clientId, level\)\)\) \{\s*held = url;\s*return;\s*\}\s*\}\s*leave\(url\);/, 'recorded on Allow alone, before the code leaves');
-	assert.equal(page.match(/recordPage\(\)/g)?.length, 2);
-	assert.equal(answer.match(/leave\(/g)?.length, 2, 'the repeat answer and the first one');
+	assert.match(answer, /connectAtLevel\([\s\S]*if \('failure' in result\) view = \{ kind: 'failed', failure: result\.failure \};\s*else leave\(result\.url\);/, 'only once the level is in force');
+	assert.equal(page.match(/recordPage(\(\)|,)/g)?.length, 2);
+	assert.equal(answer.match(/leave\(/g)?.length, 3, 'the repeat answer, the denial and the first approval');
 	assert.match(load, /await connectorAge\([\s\S]*age === 'ok' \? \{ kind: 'ask', request \}/, 'no question before the age check');
 	assert.equal(page.match(/window\.location\.assign/g)?.length, 1);
 });
@@ -674,6 +677,83 @@ test('a level is saved for every connection, and only the database\'s own answer
 	assert.equal(await setConnectorLevels(set(() => ({ data: 'add', error: null })), ['a'], 'read'), false, 'another level in force');
 	assert.equal(await setConnectorLevels(set((id) => ({ data: 'edit', error: id === 'b' ? { code: '55000' } : null })), ['a', 'b'], 'edit'), false);
 	assert.equal(await setConnectorLevels(async () => { throw new Error('timed out'); }, ['a'], 'read'), false);
+});
+
+const memoryStore = () => {
+	const map = new Map<string, string>();
+	return {
+		get length() { return map.size; },
+		key: (i: number) => [...map.keys()][i] ?? null,
+		setItem: (k: string, v: string) => void map.set(k, v),
+		removeItem: (k: string) => void map.delete(k),
+	};
+};
+
+test('an app is let in at the level chosen for it, or its approval is taken back and the code kept', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const owed = readOnlyOwed(memoryStore(), 'u1');
+	const run = async (level: 'read' | 'add' | 'edit' | null, saves: boolean, revokeFailures = 0) => {
+		const calls: string[] = [];
+		const result = await connectAtLevel(
+			{
+				approve: async () => { calls.push(`approve, owed ${owed.ids().length}`); return 'https://x.example/cb?code=1'; },
+				recordPage: async () => { calls.push('page'); },
+				saveLevel: async (l) => { calls.push(l); return saves; },
+				revoke: async () => { calls.push('revoke'); if (revokeFailures-- > 0) throw new Error('down'); },
+			},
+			owed, 'c1', level,
+		);
+		return { result, calls };
+	};
+	const url = { url: 'https://x.example/cb?code=1' };
+	assert.deepEqual(await run('read', true), { result: url, calls: ['approve, owed 1', 'page', 'read'] });
+	assert.deepEqual(owed.ids(), []);
+	assert.deepEqual(await run(null, false), { result: url, calls: ['approve, owed 0', 'page'] });
+	for (const level of ['read', 'add', 'edit'] as const) {
+		assert.deepEqual((await run(level, false)).result, { failure: 'levelNotSaved' }, level);
+		assert.deepEqual((await run(level, false, 1)).result, { failure: 'levelNotSaved' }, `${level}, second try`);
+		assert.deepEqual(owed.ids(), []);
+	}
+	assert.deepEqual((await run('add', false, 2)).result, { failure: 'levelNotUndone' });
+	assert.deepEqual(owed.ids(), [], 'an unsaved add is no more than add');
+	assert.deepEqual((await run('read', false, 2)).result, { failure: 'levelNotUndone' });
+	assert.deepEqual(owed.ids(), ['c1'], 'read-only is still owed to an approval left behind');
+	assert.deepEqual(readOnlyOwed(memoryStore(), 'u2').ids(), []);
+});
+
+test('nothing is approved when a read-only choice could not be kept, and one whose answer is lost stays owed', async () => {
+	const steps = { approve: async () => assert.fail('approved'), recordPage: async () => {}, saveLevel: async () => true, revoke: async () => {} };
+	await assert.rejects(connectAtLevel(steps, readOnlyOwed(null, 'u1'), 'c1', 'read'), /no storage/);
+	const owed = readOnlyOwed(memoryStore(), 'u1');
+	await assert.rejects(connectAtLevel({ ...steps, approve: async () => { throw new Error('timed out'); } }, owed, 'c1', 'read'), /timed out/);
+	assert.deepEqual(owed.ids(), ['c1']);
+});
+
+test('a choice still owed is saved before an app approved before may be let back in', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const store = memoryStore();
+	const owed = readOnlyOwed(store, 'u1');
+	const levels = (await readLevels(levelRow('a', 'add'), levelRow('b', 'edit')))!;
+	const grants = JSON.stringify([['a', 't'], ['b', 't']]);
+	const sent: unknown[] = [];
+	const set = (ok: boolean) => async (args: { p_client_id: string }) => {
+		sent.push(args);
+		return { data: ok ? 'read' : null, error: ok ? null : { code: '500' } };
+	};
+	assert.equal(await settleOwed(levels, grants, owed, set(true)), levels);
+	readOnlyOwed(store, 'u2').note('b');
+	owed.note('gone');
+	assert.equal(await settleOwed(levels, grants, owed, set(true)), levels, 'an app no longer connected is owed nothing');
+	assert.deepEqual(sent, [], 'nor is another runner\'s choice applied');
+	owed.note('a');
+	await assert.rejects(settleOwed(levels, grants, owed, set(false)));
+	await assert.rejects(settleOwed(null, grants, owed, set(true)), /levels are off/);
+	assert.ok(owed.ids().includes('a'), 'still owed after a failure');
+	sent.length = 0;
+	const now = await settleOwed(levels, grants, owed, set(true));
+	assert.deepEqual(now?.map((l) => l.level), ['read', 'edit']);
+	assert.deepEqual(sent, [{ p_client_id: 'a', p_level: 'read' }]);
+	assert.ok(!owed.ids().includes('a'));
 });
 
 test('the database knows the version the page records', () => {
