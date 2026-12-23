@@ -24,6 +24,7 @@ import {
 	COACH_PLAN_WORKOUT_COLUMNS,
 	COACH_RUN_COLUMNS,
 	COACH_SEASON_BLOCK_KEYS,
+	COACH_WEEKLY_RUNS_CAP,
 	withholdUndisclosed,
 	type CoachPlanScope,
 	type CoachProfileRow,
@@ -555,7 +556,10 @@ test('weekly totals carry what Claude cannot see, and the load is the app\'s fou
 		{ ...run, id: 'r2', source: 'strava', distance_m: 5_000, activity_type: 'run', started_at: '2026-06-01T12:00:00.000Z' },
 	];
 	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
-	const weeks = data.weekly_totals as Record<string, unknown>[];
+	const weekly = data.weekly_totals as { complete: boolean; partial_because: string[]; weeks: Record<string, unknown>[] };
+	assert.equal(weekly.complete, true);
+	assert.deepEqual(weekly.partial_because, []);
+	const weeks = weekly.weeks;
 	assert.equal(weeks.length, 5);
 	const total = weeks.reduce((n, w) => n + (w.distance_m as number), 0);
 	const hidden = weeks.reduce((n, w) => n + (w.claude_cannot_see_m as number), 0);
@@ -567,7 +571,7 @@ test('weekly totals carry what Claude cannot see, and the load is the app\'s fou
 	assert.equal(weeks[0].week_start, '2026-06-15');
 	assert.equal(weeks[0].in_progress, true);
 	const load = data.training_load as Record<string, unknown>;
-	assert.deepEqual(Object.keys(load).sort(), ['band', 'four_week_average_m', 'last_7_days_m', 'ratio']);
+	assert.deepEqual(Object.keys(load).sort(), ['band', 'complete', 'four_week_average_m', 'last_7_days_m', 'ratio']);
 	assert.equal(load.band, 'insufficient');
 	const recent = (data.recent_runs as Record<string, unknown>[]).map((r) => r.source);
 	assert.deepEqual(recent, ['app', 'strava']);
@@ -582,4 +586,101 @@ test('gym sessions are dated on the runner\'s day, not the UTC one (issue #1672 
 	};
 	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
 	assert.equal((data.recent_lifts as { date: string }[])[0].date, '2026-06-09');
+});
+
+/// The fixture's stub, with every read of `failing` answering an error.
+function failingOn(tables: Record<string, Record<string, unknown>[]>, failing: (table: string, select: string) => boolean) {
+	const inner = recordingSupabase(tables, new Set());
+	return {
+		from(table: string) {
+			const q = inner.from(table) as unknown as Record<string, (...a: unknown[]) => unknown>;
+			const select = q.select;
+			q.select = (cols: unknown) => {
+				if (failing(table, String(cols))) {
+					const err = { data: null, error: { message: 'boom', code: 'XX000' } };
+					const f: Record<string, unknown> = {};
+					for (const m of ['eq', 'in', 'gte', 'order']) f[m] = () => f;
+					f.limit = () => Promise.resolve(err);
+					f.maybeSingle = () => Promise.resolve(err);
+					f.then = (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(err).then(ok, ko);
+					return f;
+				}
+				return select(cols);
+			};
+			return q;
+		},
+	};
+}
+
+test('a failed weekly or plan-change read leaves its key out and the Coach still gets a context (review fix 10)', async () => {
+	const original = console.error;
+	console.error = () => {};
+	try {
+		let runsReads = 0;
+		const supabase = failingOn(fullFixture(), (table) => {
+			// The second runs read is the weekly lane; recent_runs is the first.
+			if (table === 'runs') return ++runsReads === 2;
+			return table === 'plan_changes';
+		});
+		const ctx = await buildContext(supabase as never, USER, null, 10, PROFILE, '2026-06-15', AI_DISCLOSURE_CURRENT_VERSION, 'plan');
+		const data = ctx.data as Record<string, unknown>;
+		assert.equal('weekly_totals' in data, false);
+		assert.equal('training_load' in data, false);
+		assert.equal('plan_app_changes' in data, false);
+		assert.equal((data.plan as { id: string }).id, 'p1');
+		assert.equal((data.recent_runs as unknown[]).length, 1);
+	} finally {
+		console.error = original;
+	}
+});
+
+test('every read the plan-change lane makes failing still yields a context without it (review fix 10)', async () => {
+	const original = console.error;
+	console.error = () => {};
+	try {
+		const tables = fullFixture();
+		const known = new Set(['training_plans', 'plan_weeks', 'plan_workouts', 'runs', 'gym_workouts', 'gym_sets', 'food_log', 'user_settings']);
+		const supabase = failingOn(tables, (table) => !known.has(table));
+		const ctx = await buildContext(supabase as never, USER, null, 10, PROFILE, '2026-06-15', AI_DISCLOSURE_CURRENT_VERSION, 'plan');
+		const data = ctx.data as Record<string, unknown>;
+		assert.equal('plan_app_changes' in data, false);
+		assert.ok('weekly_totals' in data);
+	} finally {
+		console.error = original;
+	}
+});
+
+test('weekly totals split by type, count hand-ticked workouts apart, and flag a capped read (review fix 11)', async () => {
+	const tables = fullFixture();
+	const run = tables.runs[0];
+	tables.runs = [
+		{ ...run, id: 'r1', source: 'app', distance_m: 10_000, activity_type: 'run', started_at: '2026-06-14T12:00:00.000Z' },
+		{ ...run, id: 'r2', source: 'app', distance_m: 30_000, activity_type: 'cycle', started_at: '2026-06-13T12:00:00.000Z' },
+	];
+	tables.plan_workouts = [
+		...tables.plan_workouts,
+		{ ...tables.plan_workouts[0], id: 'k9', week_id: 'w1', kind: 'easy', scheduled_date: '2026-06-12', target_distance_m: 6_000, manually_completed: true, completed_run_id: null },
+		{ ...tables.plan_workouts[0], id: 'k10', week_id: 'w1', kind: 'easy', scheduled_date: '2026-06-11', target_distance_m: 5_000, manually_completed: true, completed_run_id: 'r1' },
+	];
+	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
+	const week = (data.weekly_totals as { weeks: Record<string, unknown>[] }).weeks[1];
+	assert.equal(week.week_start, '2026-06-08');
+	assert.equal(week.distance_m, 40_000);
+	assert.deepEqual(week.by_activity_type, { cycle: { count: 1, distance_m: 30_000 }, run: { count: 1, distance_m: 10_000 } });
+	assert.deepEqual(week.marked_done, { count: 1, planned_distance_m: 6_000 });
+
+	const busy = fullFixture();
+	busy.runs = Array.from({ length: COACH_WEEKLY_RUNS_CAP }, (_, i) => ({
+		...busy.runs[0],
+		id: `r${i}`,
+		source: 'app',
+		activity_type: 'run',
+		distance_m: 1_000,
+		started_at: '2026-06-14T12:00:00.000Z',
+	}));
+	const capped = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', busy);
+	const weekly = capped.data.weekly_totals as { complete: boolean; partial_because: string[] };
+	assert.equal(weekly.complete, false);
+	assert.deepEqual(weekly.partial_because, ['too_many_activities']);
+	assert.equal((capped.data.training_load as { complete: boolean }).complete, false);
 });

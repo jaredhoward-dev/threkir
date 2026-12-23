@@ -15,7 +15,7 @@ import { SELECT_SEPARATOR, type Join } from '../core/database';
 import { TABLES } from '../core/schema';
 import type { Database } from '../database.types';
 import type { MessageKey } from '../i18n/messages';
-import { dbError } from '../core/supabase_error';
+import { dbError, thrownMessage } from '../core/supabase_error';
 import { distinctExerciseCount } from '../gym/gym_prs';
 import { isKnownTimeZone, wallClockIn } from '../social/zoned_time';
 import { pickCurrentPlan, planWorkoutStatus, plansFollowing } from '../training/plan_current';
@@ -26,6 +26,7 @@ import {
 	runnerZone,
 	weeklyWindowStart,
 	type CoachWeekTotal,
+	type MarkedDoneWorkout,
 } from './connector_view';
 import { mentionsHeartRate } from './heart_rate_text';
 import { loadPlanAppChanges } from './plan_app_changes_context';
@@ -800,56 +801,31 @@ export async function buildContext(
 	// The runner's last weeks, read apart from recent_runs, whose cap would cut
 	// a busy month short: totals on the runner's week and zone, as Claude sums
 	// them, and the app's load ratio (this 7 days against the 4-week average).
-	const weeklyLane = (async (): Promise<{
-		weekly_totals: CoachWeekTotal[];
-		training_load: Record<string, unknown>;
-	}> => {
-		const prefsNow = await settingsLane;
-		const zone = runnerZone(prefsNow.time_zone);
-		const windowStart = weeklyWindowStart(today, prefsNow.week_start_day, COACH_WEEKLY_TOTALS_WEEKS);
-		const sinceMs = Math.min(
-			Date.parse(`${windowStart}T00:00:00Z`) - 86_400_000,
-			Date.now() - 29 * 86_400_000,
-		);
-		const { data, error } = await supabase
-			.from(TABLES.runs)
-			.select(RUN_SELECT)
-			.eq('user_id', userId)
-			.gte('started_at', new Date(sinceMs).toISOString())
-			.order('started_at', { ascending: false })
-			.limit(COACH_WEEKLY_RUNS_CAP);
-		if (error) throw dbError(error);
-		const rows = (data ?? []) as unknown as {
-			started_at: string;
-			distance_m: number | null;
-			activity_type: string | null;
-			source: string | null;
-		}[];
-		const load = selfLoad(rows, Date.now());
-		return {
-			weekly_totals: coachWeeklyTotals(
-				rows,
-				today,
-				zone,
-				prefsNow.week_start_day,
-				COACH_WEEKLY_TOTALS_WEEKS,
-			),
-			training_load: {
-				band: load.band,
-				ratio: Math.round(load.ratio * 100) / 100,
-				last_7_days_m: Math.round(load.acuteM),
-				four_week_average_m: Math.round(load.chronicWeeklyM),
-			},
-		};
+	// Like the plan's change log below, these are extras on top of the core
+	// lanes: a failed read leaves its key out and the Coach still answers
+	// (layered resilience, conventions.md).
+	const weeklyLane = (async (): Promise<WeeklyContext | null> => {
+		try {
+			return await loadWeekly(supabase, userId, today, await settingsLane, planScope !== 'none');
+		} catch (e) {
+			console.error('[coach] weekly totals read failed', { message: thrownMessage(e) });
+			return null;
+		}
 	})();
 
-	const planAppChangesLane = planLane.then((blocks) =>
-		loadPlanAppChanges(
-			supabase,
-			userId,
-			blocks.map((b) => String(b.plan.id)),
-		),
-	);
+	const planAppChangesLane = (async (): Promise<Record<string, unknown>[] | null> => {
+		try {
+			const blocks = await planLane;
+			return await loadPlanAppChanges(
+				supabase,
+				userId,
+				blocks.map((b) => String(b.plan.id)),
+			);
+		} catch (e) {
+			console.error('[coach] plan app changes read failed', { message: thrownMessage(e) });
+			return null;
+		}
+	})();
 
 	const [planBlocks, recentRuns, recentLifts, prefs, nutrition7d, weekly, planAppChanges] = await Promise.all([
 		planLane,
@@ -891,12 +867,11 @@ export async function buildContext(
 			profile: profile ?? null,
 			runner_context: runnerContext,
 			...planContext,
-			plan_app_changes: planAppChanges,
+			...(planAppChanges === null ? {} : { plan_app_changes: planAppChanges }),
 			recent_runs: recentRuns ?? [],
 			recent_lifts: recentLifts,
 			nutrition_7d: nutrition7d,
-			weekly_totals: weekly.weekly_totals,
-			training_load: weekly.training_load,
+			...(weekly ?? {}),
 			// LAST, not first: this is the only ever-changing field, and the
 			// serialized context is sent as an Anthropic ephemeral-cache block
 			// (providers.ts) that only hits on a byte-identical prefix. Leading
@@ -906,6 +881,161 @@ export async function buildContext(
 		}, disclosureVersion),
 	};
 }
+
+interface WeeklyContext {
+	weekly_totals: {
+		/// False when the read hit COACH_WEEKLY_RUNS_CAP, so the oldest weeks
+		/// (and the load's four-week average) may be short.
+		complete: boolean;
+		partial_because: string[];
+		weeks: CoachWeekTotal[];
+	};
+	training_load: Record<string, unknown>;
+}
+
+/// Workouts ticked done with no run behind them in [fromIso, todayIso], from
+/// the runner's own non-template plans that reach the window: the rows the
+/// connector's `mcp_marked_done_workouts` returns. Read with the plan lanes'
+/// own column lists, so the Coach selects no other columns.
+async function loadMarkedDone(
+	supabase: SupabaseClient,
+	userId: string,
+	fromIso: string,
+	todayIso: string,
+): Promise<MarkedDoneWorkout[]> {
+	const { data: plans, error: planErr } = await supabase
+		.from('training_plans')
+		.select(PLAN_SELECT)
+		.eq('user_id', userId)
+		.eq('is_template', false)
+		.gte('end_date', fromIso)
+		.limit(COACH_MARKED_DONE_PLANS_CAP);
+	if (planErr) throw dbError(planErr);
+	const planIds = ((plans ?? []) as unknown as PlanWindowRow[])
+		.filter((p) => p.start_date <= todayIso && p.end_date >= fromIso)
+		.map((p) => p.id);
+	if (planIds.length === 0) return [];
+	const fromMs = Date.parse(fromIso) - WEEK_MS;
+	const todayMs = Date.parse(todayIso);
+	const plansInWindow = ((plans ?? []) as unknown as PlanWindowRow[]).filter((p) =>
+		planIds.includes(p.id),
+	);
+	const weekReads = await Promise.all(
+		plansInWindow.map((p) =>
+			supabase
+				.from('plan_weeks')
+				.select(PLAN_WEEK_SELECT)
+				.eq('plan_id', p.id)
+				.gte('week_index', firstWeekInWindow(p.start_date, fromMs))
+				.order('week_index', { ascending: true })
+				.limit(COACH_WEEKLY_TOTALS_WEEKS + 1),
+		),
+	);
+	// Only the weeks that start inside the window, at most
+	// COACH_WEEKLY_TOTALS_WEEKS + 1 per plan, so the id list stays under the
+	// in-filter bound.
+	const weekIds: string[] = [];
+	plansInWindow.forEach((p, i) => {
+		const { data, error } = weekReads[i];
+		if (error) throw dbError(error);
+		const startMs = Date.parse(p.start_date);
+		for (const w of (data ?? []) as unknown as { id: string; week_index: number }[]) {
+			const weekStart = startMs + w.week_index * WEEK_MS;
+			if (weekStart >= fromMs && weekStart <= todayMs) weekIds.push(w.id);
+		}
+	});
+	if (weekIds.length === 0) return [];
+	const { data: workouts, error: woErr } = await supabase
+		.from('plan_workouts')
+		.select(PLAN_WORKOUT_SELECT)
+		.in('week_id', weekIds)
+		.eq('manually_completed', true)
+		.gte('scheduled_date', fromIso)
+		.order('scheduled_date', { ascending: true })
+		.limit(COACH_PLAN_WORKOUTS_CAP);
+	if (woErr) throw dbError(woErr);
+	return ((workouts ?? []) as unknown as Record<string, unknown>[])
+		.filter(
+			(w) =>
+				w.manually_completed === true &&
+				w.completed_run_id == null &&
+				typeof w.scheduled_date === 'string' &&
+				w.scheduled_date >= fromIso &&
+				w.scheduled_date <= todayIso,
+		)
+		.map((w) => ({
+			scheduled_date: w.scheduled_date as string,
+			kind: String(w.kind),
+			target_distance_m: typeof w.target_distance_m === 'number' ? w.target_distance_m : null,
+		}));
+}
+
+async function loadWeekly(
+	supabase: SupabaseClient,
+	userId: string,
+	today: string,
+	prefs: Record<string, unknown>,
+	readPlans: boolean,
+): Promise<WeeklyContext> {
+	const zone = runnerZone(prefs.time_zone);
+	const windowStart = weeklyWindowStart(today, prefs.week_start_day, COACH_WEEKLY_TOTALS_WEEKS);
+	const sinceMs = Math.min(
+		Date.parse(`${windowStart}T00:00:00Z`) - 86_400_000,
+		Date.now() - 29 * 86_400_000,
+	);
+	const runsRead = supabase
+		.from(TABLES.runs)
+		.select(RUN_SELECT)
+		.eq('user_id', userId)
+		.gte('started_at', new Date(sinceMs).toISOString())
+		.order('started_at', { ascending: false })
+		.limit(COACH_WEEKLY_RUNS_CAP);
+	// Marked-done workouts are a figure of their own; failing to read them
+	// leaves `marked_done` null rather than the whole weekly lane out. "No
+	// plan" reads no plan table at all, so it leaves them null too.
+	const markedRead = readPlans
+		? loadMarkedDone(supabase, userId, windowStart, today).catch((e) => {
+				console.error('[coach] marked-done read failed', { message: thrownMessage(e) });
+				return null;
+			})
+		: Promise.resolve(null);
+	const [{ data, error }, marked] = await Promise.all([runsRead, markedRead]);
+	if (error) throw dbError(error);
+	const rows = (data ?? []) as unknown as {
+		started_at: string;
+		distance_m: number | null;
+		activity_type: string | null;
+		source: string | null;
+	}[];
+	const truncated = rows.length >= COACH_WEEKLY_RUNS_CAP;
+	const load = selfLoad(rows, Date.now());
+	return {
+		weekly_totals: {
+			complete: !truncated,
+			partial_because: truncated ? ['too_many_activities'] : [],
+			weeks: coachWeeklyTotals(
+				rows,
+				today,
+				zone,
+				prefs.week_start_day,
+				COACH_WEEKLY_TOTALS_WEEKS,
+				marked,
+			),
+		},
+		training_load: {
+			band: load.band,
+			ratio: Math.round(load.ratio * 100) / 100,
+			last_7_days_m: Math.round(load.acuteM),
+			four_week_average_m: Math.round(load.chronicWeeklyM),
+			complete: !truncated,
+		},
+	};
+}
+
+/// Bounds the plans the marked-done read reaches back through, so the
+/// in-window week ids (this × 6) stay under the in-filter bound.
+export const COACH_MARKED_DONE_PLANS_CAP = 10;
+
 
 /// Fixed cap on lift sessions sent to the coach. Bounded so the prompt
 /// size + per-call cost stay roughly flat as gym history grows — the

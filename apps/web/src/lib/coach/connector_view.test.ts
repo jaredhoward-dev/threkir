@@ -62,3 +62,27 @@ test('weekly totals: newest first, empty weeks kept, a late evening run on its l
 	const utc = coachWeeklyTotals(runs, '2026-06-17', 'UTC', 'monday', 3);
 	assert.equal(utc[0].distance_m, 13_000, 'in UTC the same run falls on Monday');
 });
+
+test('weekly totals split by activity type and count hand-ticked workouts apart, as the connector does', () => {
+	const runs = [
+		{ started_at: '2026-06-16T12:00:00.000Z', distance_m: 8_000, activity_type: 'run', source: 'app' },
+		{ started_at: '2026-06-16T15:00:00.000Z', distance_m: 20_000, activity_type: 'cycle', source: 'app' },
+		{ started_at: '2026-06-17T09:00:00.000Z', distance_m: 3_000, activity_type: 'walk', source: 'app' },
+	];
+	const marked = [
+		{ scheduled_date: '2026-06-15', kind: 'easy', target_distance_m: 6_000 },
+		{ scheduled_date: '2026-06-16', kind: 'walk_run', target_distance_m: 4_000 },
+		{ scheduled_date: '2026-06-18', kind: 'easy', target_distance_m: 9_000 },
+	];
+	const [week] = coachWeeklyTotals(runs, '2026-06-17', 'UTC', 'monday', 1, marked);
+	assert.equal(week.distance_m, 31_000);
+	assert.deepEqual(week.by_activity_type, {
+		cycle: { count: 1, distance_m: 20_000 },
+		run: { count: 1, distance_m: 8_000 },
+		walk: { count: 1, distance_m: 3_000 },
+	});
+	// The walk_run counts as a session with no distance; tomorrow's tick is not yet.
+	assert.deepEqual(week.marked_done, { count: 2, planned_distance_m: 6_000 });
+	const [unread] = coachWeeklyTotals(runs, '2026-06-17', 'UTC', 'monday', 1, null);
+	assert.equal(unread.marked_done, null);
+});

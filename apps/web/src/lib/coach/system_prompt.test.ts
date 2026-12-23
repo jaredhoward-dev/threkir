@@ -217,3 +217,10 @@ test('the system prompt says a connected app made the changes in plan_app_change
 	assert.match(COACH_SYSTEM_PROMPT, /`plan_app_changes` lists the recent changes a connected app/);
 	assert.match(COACH_SYSTEM_PROMPT, /not by the runner or their coach/);
 });
+
+test('the prompt says which weekly figure is running and how to read the rest (review fix 11)', () => {
+	assert.match(COACH_SYSTEM_PROMPT, /running is `by_activity_type\.run`/);
+	assert.match(COACH_SYSTEM_PROMPT, /`marked_done`[^\n]*never as distance run/);
+	assert.match(COACH_SYSTEM_PROMPT, /`weekly_totals\.complete` is false/);
+	assert.match(COACH_SYSTEM_PROMPT, /When `weekly_totals` or `training_load` is missing/);
+});

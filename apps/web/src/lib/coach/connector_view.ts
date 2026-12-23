@@ -48,14 +48,29 @@ export interface CoachWeekTotal {
 	in_progress: boolean;
 	activities: number;
 	distance_m: number;
+	/// `activities` and `distance_m` split by activity type, as the connector
+	/// splits them: `run` is the running, rides and walks are their own types.
+	by_activity_type: Record<string, { count: number; distance_m: number }>;
 	/// Of the above, the activities from a source Claude cannot read.
 	claude_cannot_see_activities: number;
 	claude_cannot_see_m: number;
+	/// Planned workouts ticked done with no run behind them, at their planned
+	/// distance (a walk_run adds none, as web `markedDoneTally`): in no figure
+	/// above. Null when they could not be read.
+	marked_done: { count: number; planned_distance_m: number } | null;
+}
+
+/// A planned workout ticked done by hand, with no linked run.
+export interface MarkedDoneWorkout {
+	scheduled_date: string;
+	kind: string;
+	target_distance_m: number | null;
 }
 
 export interface WeekRun {
 	started_at: string;
 	distance_m: number | null;
+	activity_type?: string | null;
 	source?: string | null;
 }
 
@@ -73,6 +88,7 @@ export function coachWeeklyTotals(
 	zone: string,
 	weekStartDay: unknown,
 	weeks: number,
+	marked: readonly MarkedDoneWorkout[] | null = [],
 ): CoachWeekTotal[] {
 	const first = weeklyWindowStart(todayIso, weekStartDay, weeks);
 	const current = weekStartOf(todayIso, weekStartDay);
@@ -84,8 +100,10 @@ export function coachWeeklyTotals(
 			in_progress: start === current,
 			activities: 0,
 			distance_m: 0,
+			by_activity_type: {},
 			claude_cannot_see_activities: 0,
 			claude_cannot_see_m: 0,
+			marked_done: marked === null ? null : { count: 0, planned_distance_m: 0 },
 		});
 	}
 	for (const r of runs) {
@@ -96,14 +114,32 @@ export function coachWeeklyTotals(
 		const m = r.distance_m != null && Number.isFinite(r.distance_m) ? r.distance_m : 0;
 		w.activities += 1;
 		w.distance_m += m;
+		const type = r.activity_type ?? 'run';
+		const t = (w.by_activity_type[type] ??= { count: 0, distance_m: 0 });
+		t.count += 1;
+		t.distance_m += m;
 		if (hiddenFromClaude(r.source)) {
 			w.claude_cannot_see_activities += 1;
 			w.claude_cannot_see_m += m;
 		}
 	}
+	for (const mk of marked ?? []) {
+		if (mk.scheduled_date < first || mk.scheduled_date > todayIso) continue;
+		const done = acc.get(weekStartOf(mk.scheduled_date, weekStartDay))?.marked_done;
+		if (!done) continue;
+		done.count += 1;
+		if (mk.kind !== 'walk_run') done.planned_distance_m += mk.target_distance_m ?? 0;
+	}
 	return [...acc.values()].reverse().map((w) => ({
 		...w,
 		distance_m: Math.round(w.distance_m),
+		by_activity_type: Object.fromEntries(
+			Object.entries(w.by_activity_type)
+				.sort(([a], [b]) => (a < b ? -1 : 1))
+				.map(([k, v]) => [k, { count: v.count, distance_m: Math.round(v.distance_m) }]),
+		),
 		claude_cannot_see_m: Math.round(w.claude_cannot_see_m),
+		marked_done:
+			w.marked_done && { count: w.marked_done.count, planned_distance_m: Math.round(w.marked_done.planned_distance_m) },
 	}));
 }

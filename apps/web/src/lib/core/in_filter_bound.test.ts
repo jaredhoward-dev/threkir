@@ -92,8 +92,11 @@ const ALLOWED: Record<string, number> = {
 	// The coach's plan weeks — one plan's, or a season's across every block,
 	// drawn from one shared COACH_PLAN_WEEKS_CAP budget and each block read
 	// with `.limit(COACH_PLAN_WEEKS_CAP)` — and its recent lift sessions,
-	// capped by `.limit(COACH_LIFTS_CAP)`; both caps asserted below.
-	"src/lib/coach/context.ts :: .in('week_id', weekIds)": 1,
+	// capped by `.limit(COACH_LIFTS_CAP)`; both caps asserted below. The
+	// second week_id list is the marked-done read's in-window weeks: at most
+	// COACH_WEEKLY_TOTALS_WEEKS + 1 of each of COACH_MARKED_DONE_PLANS_CAP
+	// plans, also asserted below.
+	"src/lib/coach/context.ts :: .in('week_id', weekIds)": 2,
 	"src/lib/coach/context.ts :: .in('workout_id', ids)": 1,
 	// The connected-app changes on the plans the Coach reads: one plan, or a
 	// season's blocks, themselves bounded by COACH_PLAN_WEEKS_CAP.
@@ -184,6 +187,16 @@ test('the declared limits the allowlist leans on stay under the bound', () => {
 		assert.ok(Number(m[1]) <= FEED_FOLLOWEE_CHUNK, `${cap} is past the in-filter bound`);
 		assert.match(coach, new RegExp(`\\.limit\\(${cap}\\)`), `the coach read no longer caps on ${cap}`);
 	}
+
+	const plansCap = coach.match(/export const COACH_MARKED_DONE_PLANS_CAP = (\d+);/);
+	const weeks = coach.match(/export const COACH_WEEKLY_TOTALS_WEEKS = (\d+);/);
+	assert.ok(plansCap && weeks, 'the marked-done caps moved');
+	assert.ok(
+		Number(plansCap[1]) * (Number(weeks[1]) + 1) <= FEED_FOLLOWEE_CHUNK,
+		'the marked-done week ids are past the in-filter bound',
+	);
+	assert.match(coach, /\.limit\(COACH_MARKED_DONE_PLANS_CAP\)/, 'the marked-done plan read no longer caps');
+	assert.match(coach, /\.limit\(COACH_WEEKLY_TOTALS_WEEKS \+ 1\)/, 'the marked-done week read no longer caps');
 
 	const assist = read('src/lib/coach/assist/context.ts');
 	assert.match(assist, /\.limit\(COACH_ASSIST_WINDOW_WEEKS\)/, 'the assistant plan-week read no longer caps');
