@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -187,26 +188,100 @@ func TestStrictOfferKeepsEveryRule(t *testing.T) {
 	}
 }
 
-func TestStrictOfferFindsALoopTheLongSearchOverlooks(t *testing.T) {
-	// A 1200 m ring from the start, with a 2 km dead-end street running on from
-	// each of its other corners. In every direction the node nearest the length
-	// a 6 km search wants is a dead end, and there and back round the ring is
-	// too thin to be a loop.
-	g := newMetreGraph([2]float64{0, 0}, [2]float64{300, 0}, [2]float64{300, 300}, [2]float64{0, 300},
-		[2]float64{2300, 0}, [2]float64{1714, 1714}, [2]float64{0, 2300}).
-		seg(classResidential, 0, 1, 2, 3, 0).
-		seg(classResidential, 1, 4).seg(classResidential, 2, 5).seg(classResidential, 3, 6).
-		b.finalize()
+// deadEndRing is a 1200 m ring from the start, node 0, with a dead-end street
+// running straight on from each of its other corners, in blocks of stepM.
+func deadEndRing(lengthM, stepM float64) *Graph {
+	corners := [][2]float64{{0, 0}, {300, 0}, {300, 300}, {0, 300}}
+	pts := slices.Clone(corners)
+	var streets [][]int64
+	for i, c := range corners[1:] {
+		street := []int64{int64(i + 1)}
+		far := math.Hypot(c[0], c[1])
+		for d := stepM; d <= lengthM; d += stepM {
+			street = append(street, int64(len(pts)))
+			pts = append(pts, [2]float64{c[0] * (1 + d/far), c[1] * (1 + d/far)})
+		}
+		streets = append(streets, street)
+	}
+	m := newMetreGraph(pts...).seg(classResidential, 0, 1, 2, 3, 0)
+	for _, s := range streets {
+		m.seg(classResidential, s...)
+	}
+	return m.b.finalize()
+}
 
-	const target = 6000.0
+func wantNoLoopFromTheFirstSearch(t *testing.T, g *Graph, target float64) {
+	t.Helper()
 	out, back := searchRadii(target)
 	first, _ := g.strictCandidates(context.Background(), 0, target, out, back, strictMaxCrossings)
 	if l := largestCleanUnder(first, target); l != nil {
-		t.Fatalf("fixture: the 6 km search already has a %.0f m loop", l.DistanceM)
+		t.Fatalf("fixture: the search at %.0f m already has a %.0f m loop", target, l.DistanceM)
 	}
+}
+
+func TestStrictOfferFindsALoopTheLongSearchOverlooks(t *testing.T) {
+	// In every direction the node nearest the length a 6 km search wants is a
+	// dead end, and there and back round the ring is too thin to be a loop.
+	const target = 6000.0
+	g := deadEndRing(2000, 2000)
+	wantNoLoopFromTheFirstSearch(t, g, target)
 	res := g.SearchCycle(context.Background(), 40.0, -77.0, target, PrefQuietStrict)
 	if res.QuietOffer == nil || math.Abs(res.QuietOffer.Loop.DistanceM-1200) > 6 {
 		t.Fatalf("offer = %+v, want the 1200 m ring", res.QuietOffer)
+	}
+
+	// The shorter searches are what the diagnosis budget pays for, so a spent
+	// one runs none of them.
+	if res := g.searchStrict(context.Background(), 40.0, -77.0, target, 0); res.StrictFallback == StrictServed || res.QuietOffer != nil {
+		t.Fatalf("spent budget: reason = %q offer = %+v, want a reason and no offer", res.StrictFallback, res.QuietOffer)
+	}
+}
+
+func TestStrictOfferKeepsLookingFarBelowTheAsk(t *testing.T) {
+	// 12 km dead ends in 100 m blocks. Until a search aims below 4 km the
+	// nearest far point is so far down one that the ring is lost in the spur.
+	const target = 30_000.0
+	g := deadEndRing(12_000, 100)
+	wantNoLoopFromTheFirstSearch(t, g, target)
+	res := g.SearchCycle(context.Background(), 40.0, -77.0, target, PrefQuietStrict)
+	if res.QuietOffer == nil || res.QuietOffer.Loop.DistanceM > 4000 {
+		t.Fatalf("offer = %+v, want a loop under 4 km", res.QuietOffer)
+	}
+}
+
+func TestStrictServesAnInBandLoopAShorterSearchFinds(t *testing.T) {
+	// The start is a corner of a 1200 m ring, turned 10 degrees so no corner is
+	// on the edge of a compass sector. In each corner's direction a dead-end
+	// street from the start has a node at every length a 1400 m search samples,
+	// so that search picks only dead ends. 1200 m is inside its band.
+	const target = 1400.0
+	at := func(r, bearingDeg float64) [2]float64 {
+		b := bearingDeg * math.Pi / 180
+		return [2]float64{r * math.Sin(b), r * math.Cos(b)}
+	}
+	pts := [][2]float64{{0, 0}, at(300, 10), at(300*math.Sqrt2, 55), at(300, 100)}
+	var streets [][]int64
+	for _, bearing := range []float64{15, 48, 105} {
+		street := []int64{0}
+		for _, f := range farFractions {
+			street = append(street, int64(len(pts)))
+			pts = append(pts, at(f*target, bearing))
+		}
+		streets = append(streets, street)
+	}
+	m := newMetreGraph(pts...).seg(classResidential, 0, 1, 2, 3, 0)
+	for _, s := range streets {
+		m.seg(classResidential, s...)
+	}
+	g := m.b.finalize()
+	wantNoLoopFromTheFirstSearch(t, g, target)
+
+	res := g.SearchCycle(context.Background(), 40.0, -77.0, target, PrefQuietStrict)
+	if res.Applied != PrefQuietStrict || res.StrictFallback != StrictServed || res.Strict == nil || res.PreferredShare != 1 {
+		t.Fatalf("applied = %d reason = %q report = %+v, want it served as strict", res.Applied, res.StrictFallback, res.Strict)
+	}
+	if math.Abs(res.Best.DistanceM-1200) > 6 || res.QuietOffer != nil || res.QuietNetwork == nil {
+		t.Fatalf("best = %.0f m offer = %+v network = %+v, want the ring, no offer, a network", res.Best.DistanceM, res.QuietOffer, res.QuietNetwork)
 	}
 }
 
