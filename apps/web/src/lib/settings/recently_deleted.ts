@@ -121,6 +121,46 @@ export function isRecentlyDeletedOff(error: unknown): boolean {
 	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '0A000';
 }
 
+/// What the runner was told before a delete (decisions § 3225).
+///   * restorable: that they can restore it, so it may only go to the trash.
+///   * for_good: that nothing brings it back.
+///   * unasked: neither, so the trash takes it when there is one.
+export type DeleteChoice = 'restorable' | 'for_good' | 'unasked';
+export type DeleteOutcome = 'trashed' | 'deleted';
+
+export interface DeleteSteps {
+	/// `move_to_trash`; the answer, or a throw.
+	move: () => Promise<unknown>;
+	/// `delete_for_good`, for an older copy of the item already in the trash.
+	eraseCopy: () => Promise<unknown>;
+	/// The live row, permanently.
+	remove: () => Promise<void>;
+}
+
+/// The one rule for a delete the trash can take: only the switch being off
+/// leads from the trash to a permanent delete, and only when the runner was
+/// not promised a restore. Every other failure is thrown with nothing deleted.
+export async function runDelete(choice: DeleteChoice, steps: DeleteSteps): Promise<DeleteOutcome> {
+	const trash = choice === 'for_good' ? steps.eraseCopy : steps.move;
+	let answer: unknown;
+	try {
+		answer = await trash();
+	} catch (e) {
+		if (choice === 'restorable' || !isRecentlyDeletedOff(e)) throw e;
+		await steps.remove();
+		return 'deleted';
+	}
+	if (choice === 'for_good') {
+		await steps.remove();
+		return 'deleted';
+	}
+	if (answer === 'moved') return 'trashed';
+	// The runner has no such item: deleted elsewhere, or by a call whose reply
+	// was lost.
+	if (answer === 'not_found') return 'deleted';
+	throw new Error('move_to_trash: unexpected answer');
+}
+
 /// The row that takes focus when `removed` leaves the list: the one that moves
 /// into its place, else the one before it, else none.
 export function rowAfterRemoval(keys: readonly string[], removed: string): string | null {

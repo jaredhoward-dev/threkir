@@ -98,6 +98,7 @@
 	import { formatDecimal, formatInteger } from '#lib/format/number.ts';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { toastMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
 	import { moveDeviceWater } from '#lib/nutrition/water_move.ts';
 	import { WaterDays, waterQueueKey, withTabLock, type WaterDayView } from '#lib/nutrition/water_days.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
@@ -883,7 +884,9 @@
 		void keepFocus(neighbour ? `food-${neighbour.id}` : `add-to-${slot}`);
 		deferDestructive({
 			message: m('nutrition.entryRemoved', { item: entry.item_name }),
-			commit: () => deleteFoodEntry(entry.id),
+			commit: async () => {
+				if ((await deleteFoodEntry(entry.id)) === 'trashed') toastMovedToTrash('food', entry.item_name);
+			},
 			restore: () => {
 				removedIds = removedIds.filter((id) => id !== entry.id);
 				void keepFocus(`food-${entry.id}`);

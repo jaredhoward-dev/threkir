@@ -195,7 +195,7 @@ P1 (build + save + reuse a plan; no execution):
 - `apps/backend/supabase/migrations/2026XXXX_001_session_plans.sql` — three tables + `events.session_plan_id` + RLS + the `SessionItemKind` CHECK. Regenerate both type files; grow the Dart generator table list.
 - `apps/web/src/lib/social/session_steps.ts` (+ `.test.ts`) — pure expand helper (parity pair).
 - `apps/web/src/lib/components/SessionPlanEditor.svelte` + `apps/web/src/routes/sessions/` (list + `[id]`).
-- `apps/web/src/lib/core/data.ts` — `fetchSessionPlans` / `fetchSessionPlan` / `createSessionPlan` / `updateSessionPlan` / `deleteSessionPlan` / `setEventSessionPlan`.
+- `apps/web/src/lib/core/data.ts` — `fetchSessionPlans` / `fetchSessionPlan` / `createSessionPlan` / `updateSessionPlan` / `deleteSessionPlan` (to Recently deleted while its switch is on, decisions § 3225) / `setEventSessionPlan`.
 - `apps/web/src/lib/types.ts` + `check_constraint_unions.mjs` — `SessionItemKind`.
 - i18n: every web locale.
 - `apps/mobile_android/lib/session_steps.dart` (+ test, twin) — the Dart parity twin (P1 can ship the helper + a read/list view; the editor can follow in P1.5 or with execution).

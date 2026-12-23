@@ -1713,6 +1713,16 @@ action can honestly be reversed:
   something the actor could not reconstruct, or when the row is an authored
   reusable artefact rather than a line of data (a routine, a saved meal, a
   plan).
+- **Goes to Recently deleted** (web: a food entry, gym workout, gym routine or
+  session plan, while the `recently_deleted` switch is on, decisions § 3225) →
+  the item keeps whichever guard it had. A workout, routine or plan keeps its
+  dialog, which becomes a choice of two outcomes, restorable or **Delete for
+  good**, so no undo bar follows it: use `DeleteItemDialog`, never a
+  `ConfirmDialog` of your own. A food entry keeps the undo bar and no dialog;
+  its Delete for good is in Recently deleted. After the move, say so with
+  `toastMovedToTrash`, which links there. The delete itself goes through
+  `deleteItem`: a promised restore is never swapped for a permanent delete, and
+  a failed move deletes nothing.
 
 **One intent, one undo — including a bulk delete.** Dismissing a collapsed group
 of N notifications is a single intent, so it takes a single slot: one `commit`

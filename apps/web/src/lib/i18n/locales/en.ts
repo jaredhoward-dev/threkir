@@ -2286,6 +2286,8 @@ export const en = {
 	"recentlyDeleted.loadFailed": "Couldn't load your recently deleted items.",
 	"recentlyDeleted.loadMoreFailed": "Couldn't load more.",
 	"recentlyDeleted.off": "Recently deleted isn't available right now.",
+	"recentlyDeleted.choice": "It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can't get it back.",
+	"recentlyDeleted.moved": "{name} is deleted. You can restore it for 28 days.",
 	"settingsAccount.dataExportHeading": "Data Export",
 	"settingsAccount.coachConsentHeading": "AI features consent",
 	"settingsAccount.coachConsentActive": "You've consented to Threkir's AI features using your data. You can withdraw at any time — the Coach and the AI route assistant stop working until you consent again.",
@@ -7282,7 +7284,7 @@ export const en = {
 	"session.menu.share": "Copy a link that opens this plan.",
 	"session.menu.makePublic": "Anyone with the link can see it.",
 	"session.menu.makePrivate": "Only you can see it.",
-	"session.menu.delete": "Remove this plan for good.",
+	"session.menu.delete": "Delete this plan.",
 
 	// Live guided gym session runner (gym_programming.md slice P3)
 	"gym.session.title": "Guided session",

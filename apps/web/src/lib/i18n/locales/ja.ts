@@ -2265,6 +2265,8 @@ export const messages = {
 	"recentlyDeleted.loadFailed": "最近削除した項目を読み込めませんでした。",
 	"recentlyDeleted.loadMoreFailed": "続きを読み込めませんでした。",
 	"recentlyDeleted.off": "「最近削除した項目」は現在利用できません。",
+	"recentlyDeleted.choice": "「最近削除した項目」に移動し、28日間は元に戻せます。「完全に削除」を選ぶとすぐに削除され、元に戻せません。",
+	"recentlyDeleted.moved": "{name} を削除しました。28日間は元に戻せます。",
 	"settingsAccount.dataExportHeading": "データのエクスポート",
 	"settingsAccount.coachConsentHeading": "AI機能への同意",
 	"settingsAccount.coachConsentActive": "ThrekirのAI機能があなたのデータを使用することに同意済みです。いつでも撤回でき、撤回するとコーチとAIルートアシスタントは再度同意するまで利用できません。",
@@ -7258,7 +7260,7 @@ export const messages = {
 	"session.menu.share": "このプランを開くリンクをコピーします。",
 	"session.menu.makePublic": "リンクを知っている人は誰でも見られます。",
 	"session.menu.makePrivate": "自分だけが見られます。",
-	"session.menu.delete": "このプランを完全に削除します。",
+	"session.menu.delete": "このプランを削除します。",
 
 	// Live guided gym session runner (gym_programming.md slice P3)
 	"gym.session.title": "ガイド付きセッション",

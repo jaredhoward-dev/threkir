@@ -2269,6 +2269,8 @@ export const messages = {
 	"recentlyDeleted.loadFailed": "Não foi possível carregar os seus itens eliminados recentemente.",
 	"recentlyDeleted.loadMoreFailed": "Não foi possível carregar mais.",
 	"recentlyDeleted.off": "Eliminados recentemente não está disponível neste momento.",
+	"recentlyDeleted.choice": "O item vai para Eliminados recentemente, onde pode restaurá-lo durante 28 dias. “Eliminar definitivamente” apaga-o já, e não poderá recuperá-lo.",
+	"recentlyDeleted.moved": "{name}: item eliminado. Pode restaurá-lo durante 28 dias.",
 	"settingsAccount.dataExportHeading": "Exportação de dados",
 	"settingsAccount.coachConsentHeading": "Consentimento para as funcionalidades de IA",
 	"settingsAccount.coachConsentActive": "Consentiu que as funcionalidades de IA do Threkir utilizem os seus dados. Pode retirar o consentimento a qualquer momento — o Coach e o assistente de rotas com IA deixam de funcionar até consentir novamente.",
@@ -7262,7 +7264,7 @@ export const messages = {
 	"session.menu.share": "Copie um link que abre este plano.",
 	"session.menu.makePublic": "Qualquer pessoa com o link pode ver.",
 	"session.menu.makePrivate": "Só o autor pode ver.",
-	"session.menu.delete": "Elimine este plano de vez.",
+	"session.menu.delete": "Elimine este plano.",
 
 	// Live guided gym session runner (gym_programming.md slice P3)
 	"gym.session.title": "Sessão guiada",
