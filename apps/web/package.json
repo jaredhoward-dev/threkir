@@ -32,6 +32,7 @@
 		"check:sw-types": "svelte-kit sync && tsc --noEmit -p tsconfig.service-worker.json",
 		"test:tsconfig-coverage": "svelte-kit sync && node --test scripts/tsconfig_coverage.test.mjs",
 		"test:unit": "tsx --test 'src/**/*.test.ts' 'tests-e2e/fixtures/**/*.test.ts'",
+		"adopt:form-baselines": "tsx tests-e2e/scripts/adopt_form_baselines.ts",
 		"test:e2e": "svelte-kit sync && playwright test --config=tests-e2e/playwright.config.ts",
 		"test:e2e:ui": "svelte-kit sync && playwright test --config=tests-e2e/playwright.config.ts --ui",
 		"test:e2e:livehub": "svelte-kit sync && playwright test --config=tests-e2e/playwright.livehub.config.ts",
