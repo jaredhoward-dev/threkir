@@ -260,3 +260,23 @@ test('the list of runs made after a restore names every run, so a reader of it c
 	for (const line of plain) assert.ok(ids.has(line.split(',')[idColumn]));
 	assert.ok(lines.some((line) => line.endsWith(',strava:9001')));
 });
+
+test('a run hidden since the download stays hidden when the download is restored', async () => {
+	const db = new Database();
+	await restoreInto(db, ALICE);
+	const shown = db.owned(db.runs, ALICE).find((r) => r.is_public === true && r.followers_only === false)!;
+	const route = db.owned(db.routes, ALICE)[0];
+	db.runs.set(shown.id as string, { ...shown, is_public: false, metadata: { title: 'Edited' } });
+	db.routes.set(route.id as string, { ...route, is_public: true });
+	db.runs.delete(LOST_TRACK_RUN);
+
+	const result = await restoreInto(db, ALICE);
+
+	assert.deepEqual(result.warnings, []);
+	const after = db.runs.get(shown.id as string)!;
+	assert.equal(after.is_public, false);
+	assert.equal((after.metadata as JsonObject).title, 'River, "long" loop');
+	assert.equal(db.routes.get(route.id as string)!.is_public, true);
+	assert.equal(db.runs.get(LOST_TRACK_RUN)!.is_public, false, 'a run put back takes the file\'s audience');
+	assert.equal(db.runs.size, 4);
+});
