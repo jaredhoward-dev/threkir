@@ -294,6 +294,7 @@ select is_empty(
                               'mcp_log_gym_workout', 'mcp_undo_gym_workout',
                               'mcp_mark_planned_workout', 'mcp_pause_training_plan', 'mcp_resume_training_plan',
                               'mcp_rename_training_plan', 'mcp_end_training_plan',
+                              'mcp_list_saved_meals', 'mcp_log_saved_meal',
                               'mcp_list_saved_routes', 'mcp_rename_saved_route', 'mcp_link_run_to_route',
                               'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion',
                               'mcp_training_load', 'mcp_badges_and_streaks', 'mcp_challenges', 'mcp_consent_page')

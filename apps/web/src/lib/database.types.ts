@@ -10196,6 +10196,7 @@ export type Database = {
         }[]
       }
       mcp_link_run_to_route: { Args: { payload: Json }; Returns: Json }
+      mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
       mcp_log_food: {
         Args: { payload: Json }
@@ -10223,6 +10224,13 @@ export type Database = {
           refusal: string
           repeated: boolean
           started_at: string
+        }[]
+      }
+      mcp_log_saved_meal: {
+        Args: { payload: Json }
+        Returns: {
+          entry: Json
+          repeated: boolean
         }[]
       }
       mcp_mark_planned_workout: {
