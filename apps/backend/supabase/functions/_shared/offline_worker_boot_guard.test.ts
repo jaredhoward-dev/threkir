@@ -139,6 +139,7 @@ Deno.test('every module off the probe path loads supabase-js from npm, at the in
 	const installed: unknown = pkg.devDependencies?.['@supabase/supabase-js'];
 
 	const npmVersions = new Set<string>();
+	let shipped = 0;
 	const offenders: string[] = [];
 	for (const file of files) {
 		if (file === THIS_FILE || modules.has(file)) continue;
@@ -146,12 +147,15 @@ Deno.test('every module off the probe path loads supabase-js from npm, at the in
 		for (const spec of specifiersOf(src)) {
 			if (!ANY_SUPABASE_JS.test(spec)) continue;
 			const npm = spec.match(NPM_SUPABASE_JS);
-			if (npm) npmVersions.add(npm[1]);
+			if (npm) {
+				npmVersions.add(npm[1]);
+				if (!file.endsWith('.test.ts')) shipped++;
+			}
 			else offenders.push(`${file} -> ${spec}`);
 		}
 	}
 	assert(
-		npmVersions.size > 0,
+		shipped > 0,
 		'no module off the probe path imports `npm:@supabase/supabase-js@<version>`, so the ' +
 			'scan below found nothing to check — it read nothing, or the imports moved.',
 	);
