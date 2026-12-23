@@ -123,15 +123,12 @@
 			if (said) showToast(m(said.key, { name }), said.tone);
 			else failed = failure(null, press);
 		} catch (e) {
-			if (isWaitingOff(e)) {
-				view = 'off';
-				busy = null;
-				return;
-			}
+			// Also what a delete answers once Recently deleted is switched off; the
+			// read below tells that from this page being off.
 			failed = failure(e, press);
 		}
 		const fresh = await read();
-		if (failed !== null) {
+		if (failed !== null && view !== 'off') {
 			// A lost reply can hide an answer that did arrive: the row says to try
 			// again only while its button is still there to press.
 			if (items.some((i) => i.id === r.id && i.applied === r.applied)) problem = { id: r.id, text: failed };

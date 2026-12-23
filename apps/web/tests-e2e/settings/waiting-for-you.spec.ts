@@ -215,6 +215,20 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 		await expect(page.getByTestId('waiting-problem')).toHaveCount(0);
 	});
 
+	test('a delete refused because Recently deleted went off leaves the rest of the page working', async ({ mockRoute }) => {
+		let rows: unknown[] = [removal(), edit()];
+		await mockRoute(page, LIST, (route) => reply(route, rows));
+		await mockRoute(page, ANSWER, (route) => {
+			rows = [edit()];
+			return reply(route, SWITCHED_OFF, 400);
+		});
+		await page.goto('/settings/account/waiting');
+		await page.getByRole('button', { name: 'Approve E2E leg day', exact: true }).click();
+		await expect(page.getByTestId('toast-live-polite')).toContainText('This list shows how things stand now.');
+		await expect(page.getByTestId('waiting-request')).toHaveCount(1);
+		await expect(page.getByTestId('waiting-off')).toHaveCount(0);
+	});
+
 	test('a failed read is not an empty list, and Try again reads it', async ({ mockRoute }) => {
 		let fail = true;
 		await mockRoute(page, LIST, (route) => (fail ? reply(route, BOOM, 500) : reply(route, [edit()])));

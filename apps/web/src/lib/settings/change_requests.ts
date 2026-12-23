@@ -4,13 +4,15 @@
 import { formatList } from '../i18n/list_format';
 import type { MessageKey } from '../i18n/messages';
 
+export type ChangeAction = 'edit' | 'delete';
+
 export interface ChangeRequest {
 	id: string;
 	app: string | null;
 	kind: string;
 	name: string | null;
 	date: string | null;
-	action: 'edit' | 'delete';
+	action: ChangeAction;
 	applied: boolean;
 	before: Record<string, unknown>;
 	after: Record<string, unknown>;
@@ -271,7 +273,7 @@ export function deleteFacts(
 
 type Said = { key: MessageKey; tone: 'success' | 'info' | 'error' };
 
-const APPLIED: Record<ChangeRequest['action'], Said> = {
+const APPLIED: Record<ChangeAction, Said> = {
 	edit: { key: 'waiting.applied', tone: 'success' },
 	delete: { key: 'waiting.appliedDelete', tone: 'success' },
 };
@@ -290,7 +292,7 @@ const UNDONE: Record<string, Said> = {
 
 /// Null for an answer this build does not know, which the page reports as
 /// unconfirmed rather than guessing what happened.
-export function answerSaid(answer: unknown, action: ChangeRequest['action']): Said | null {
+export function answerSaid(answer: unknown, action: ChangeAction): Said | null {
 	if (answer === 'applied') return APPLIED[action];
 	return typeof answer === 'string' && Object.hasOwn(ANSWERS, answer) ? ANSWERS[answer] : null;
 }
