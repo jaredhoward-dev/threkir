@@ -158,6 +158,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/settings': signedIn,
 	'/settings/account': signedIn,
 	'/settings/account/data': signedIn,
+	'/settings/account/deleted': signedIn,
 	'/settings/body': signedIn,
 	'/settings/devices': signedIn,
 	'/settings/display': signedIn,
