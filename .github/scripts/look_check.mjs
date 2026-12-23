@@ -274,7 +274,7 @@ function stripClosedHtmlComments(s) {
  */
 function afterElement(s, i, name) {
 	let depth = 1;
-	const re = new RegExp(`<(/?)${name.replace(/[.]/g, '\\.')}(?=[\\s/>])[^>]*>`, 'g');
+	const re = new RegExp(`<(/?)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[\\s/>])[^>]*>`, 'g');
 	re.lastIndex = i;
 	for (let m = re.exec(s); m; m = re.exec(s)) {
 		if (m[1]) depth--;

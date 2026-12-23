@@ -794,7 +794,7 @@ Deno.test({
 
     await t.step('a gym workout is logged once in pounds, read back in kg, refused on overlap and undone', async () => {
       // An hour nothing else in the suite or the seed logs a workout at.
-      const start = new Date(Date.UTC(2019, 0, 1 + crypto.getRandomValues(new Uint16Array(1))[0] % 2000, 3));
+      const start = new Date(Date.UTC(2019, 0, 1 + Math.floor(Math.random() * 2000), 3));
       const args = {
         request_id: crypto.randomUUID(),
         started_at: start.toISOString(),
