@@ -186,6 +186,11 @@ test('effort_off_board and effort_back_on_board open the runner\'s run', () => {
 	assert.equal(notificationLinkFor(make({ kind: 'effort_off_board' })), null);
 });
 
+test('policy_notice opens the policy section it is about, which the page has', () => {
+	assert.equal(notificationLinkFor(make({ kind: 'policy_notice' })), '/privacy#ai-connectors');
+	assert.match(readFileSync(resolve('src/routes/privacy/+page.svelte'), 'utf-8'), /id="ai-connectors"/);
+});
+
 test('content_hidden is informational — never links', () => {
 	assert.equal(notificationLinkFor(make({ kind: 'content_hidden' })), null);
 });

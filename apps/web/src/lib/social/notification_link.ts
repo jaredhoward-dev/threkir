@@ -154,6 +154,10 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			// Both sides read the decision, and any rename deadline, on the
 			// disputes page; the row names only the reporting club.
 			return '/disputes';
+		case 'policy_notice':
+			// The section the notice is about, the same target as its email
+			// (decisions § 3204).
+			return '/privacy#ai-connectors';
 		case 'content_hidden':
 			return null;
 		default:

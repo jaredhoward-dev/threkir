@@ -297,6 +297,8 @@
 				return m('notificationsList.verbDataExportReady');
 			case 'data_export_failed':
 				return m('notificationsList.verbDataExportFailed');
+			case 'policy_notice':
+				return m('notificationsList.verbPolicyNotice');
 			case 'refund_failed':
 				return m('notificationsList.verbRefundFailed');
 			default:
