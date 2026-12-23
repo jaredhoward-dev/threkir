@@ -46,10 +46,9 @@ function silenceWarn(): () => void {
 }
 
 Deno.test('fetchStravaActivity — a throttle is reported as a throttle, so the delivery is retried', async () => {
-	// 429 and every 5xx mean "ask again later". The
-	// webhook maps this state to a 500 so Strava redelivers; collapsing it
-	// into `not_found` would answer 200 and Strava would drop the activity
-	// permanently, losing the run with no error anywhere.
+	// 429 and every 5xx mean "ask again later". The webhook leaves the event
+	// to its queued job; collapsing this into `not_found` would settle the
+	// event and lose the run with no error anywhere.
 	const unwarn = silenceWarn();
 	for (const status of [429, 500, 502, 503, 504]) {
 		const { restore } = stubFetch(() => new Response('slow down', { status }));
@@ -64,8 +63,7 @@ Deno.test('fetchStravaActivity — a throttle is reported as a throttle, so the 
 
 Deno.test('fetchStravaActivity — every other refusal is not_found, and never a throttle', async () => {
 	// The inverse of the case above: answering `rate_limited` for a 401 would
-	// make the webhook 500 forever on a revoked token, and Strava would retry
-	// a delivery that can never succeed for three days.
+	// keep a job retrying a read that can never succeed.
 	for (const status of [400, 401, 403, 404, 410]) {
 		const { restore } = stubFetch(() => new Response('nope', { status }));
 		try {

@@ -295,8 +295,8 @@ export async function recordStravaAudienceAtSync(
 
 /// The stored grant from a `get_integration_tokens` read, or null when there
 /// is none. A read that failed says nothing about the grant, so it throws and
-/// the caller asks for the event again; read as "no grant" it acknowledged the
-/// event and left the run open. The error is not attached: it can carry row
+/// the caller has the event retried; read as "no grant" it dropped the event and
+/// left the run open. The error is not attached: it can carry row
 /// values.
 export function stravaGrantFromRead<T extends { access_token?: string | null }>(
 	rows: T[] | null | undefined,
@@ -398,8 +398,8 @@ export async function refreshStravaToken(
 /// Three-state return so callers can distinguish:
 ///   - { status: 'ok', activity } — successful fetch
 ///   - { status: 'rate_limited' } — Strava returned 429 or any 5xx; the
-///     caller should propagate this so a webhook returns 500 (Strava
-///     retries) rather than 200 (Strava drops the event).
+///     webhook leaves the event to the queued `strava_event` job
+///     (decisions § 3171).
 ///   - { status: 'not_found' } — a refusal a retry cannot change (404,
 ///     auth fail, any other 4xx).
 export type StravaFetchResult =

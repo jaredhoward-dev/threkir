@@ -2476,10 +2476,12 @@ GET /strava-webhook?hub.challenge=abc&hub.verify_token={secret}
 ```
 
 **Flow:**
-1. Verify `hub.verify_token` matches env secret
-2. Look up user by Strava athlete ID
-3. Fetch activity detail + GPS stream from Strava
-4. Upsert as `Run` with `external_id = strava:{activity_id}`
+1. Verify the shared secret and that `event_time` is fresh
+2. Queue the event as a held `strava_event` job, then reserve its `webhook_events` row ([decisions § 3171](../architecture/decisions.md)); a duplicate ends here
+3. Look up user by Strava athlete ID
+4. Fetch activity detail + GPS stream from Strava
+5. Insert as `Run` with `external_id = strava:{activity_id}`, or narrow the run held for an update
+6. Take the job back; a failure that may pass leaves it to the Go worker
 
 ---
 

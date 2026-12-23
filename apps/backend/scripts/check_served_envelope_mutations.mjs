@@ -239,7 +239,7 @@ export const MUTATIONS = [
   {
     id: 'strava-missing-ids-accepted',
     file: 'strava-webhook/index.ts',
-    from: 'if (!activityId || !ownerId) {',
+    from: 'if (!isStravaId(activityId) || !isStravaId(ownerId)) {',
     to: 'if (false) {',
     probe: {
       fn: 'strava-webhook',
