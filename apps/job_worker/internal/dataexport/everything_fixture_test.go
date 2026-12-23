@@ -114,7 +114,7 @@ func buildEverythingFixture(t *testing.T) []byte {
 	return body
 }
 
-// comparable is an archive's entries as their content: stored gzip files
+// comparableEntries is an archive's entries as their content: stored gzip files
 // unpacked and the manifest's build time blanked, so neither the clock nor
 // the compressor's version shows as a difference.
 func comparableEntries(t *testing.T, body []byte) map[string]string {
