@@ -3639,9 +3639,9 @@ The one self-hiding row for a runner with runs ([decisions § 2975](../architect
 
 A seeded runner with runs on `/dashboard`, the place a remembered Explore map view. Against the seeded stack the row shows under the progress summary with its heading, no full section, no geolocation call, and a link that loads. With `happening_near` mocked: a race in two days beats an event in four and links to its page; a read with an event in nine days, a race in thirty and undated rows draws nothing; a 500 draws nothing, no error, and the progress summary still shows. With no known place nothing is read, drawn or asked. A new account with no runs gets the full section and no row.
 
-### `apps/backend/supabase/tests/mcp_deletes_to_trash_test.sql` — 51 tests
+### `apps/backend/supabase/tests/mcp_deletes_to_trash_test.sql` — 62 tests
 
-Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off the connector's four deletes delete for good, answer no `restorable_until` and leave the trash empty. On, every refusal still refuses and puts nothing there; each item goes in whole for 28 days, a restore gives identical rows and an app may undo it again, also after its request record was cleared; food covers the repeated delete, the undo beside a restore, delete for good and consent withdrawal; no daily limit is spent; the connector role reaches nothing in the trash.
+Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off the connector's four deletes delete for good, answer no `restorable_until` and leave the trash empty. On, every refusal still refuses and puts nothing there; each item goes in whole for 28 days, a restore gives identical rows and an app may undo it again, also after its request record was cleared; food covers the repeated delete, a restore and an undo of one entry in either order, the undo twice, another runner's id and ordinary request ids, delete for good and consent withdrawal; no daily limit is spent; the connector role reaches nothing in the trash.
 
 ### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 42 tests
 
