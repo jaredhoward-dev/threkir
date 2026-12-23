@@ -2482,6 +2482,7 @@ export const messages = {
 	"settingsIntegrations.stravaKind.other": "その他のアクティビティ",
 	"settingsIntegrations.stravaResultDates": "{from}から{to}までのラン",
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, other {#件のランに地図がありません。追加するには、同じファイルをもう一度選んでください。}}",
+	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, other {#件のランに地図がありません。アーカイブ内のファイルを読み取れませんでした。}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, other {#件のランに写真が足りません。追加するには、同じファイルをもう一度選んでください。}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, other {地図がなかった#件のランに地図を追加}}",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, other {足りなかった写真を#枚追加}}",

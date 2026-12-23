@@ -2486,6 +2486,7 @@ export const messages = {
 	"settingsIntegrations.stravaKind.other": "Outras atividades",
 	"settingsIntegrations.stravaResultDates": "Corridas de {from} a {to}",
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, one {# corrida está cá sem o mapa. Escolha novamente o mesmo ficheiro para o adicionar.} other {# corridas estão cá sem o mapa. Escolha novamente o mesmo ficheiro para os adicionar.}}",
+	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, one {# corrida está cá sem o mapa, porque o ficheiro dela na exportação não pôde ser lido.} other {# corridas estão cá sem o mapa, porque os ficheiros delas na exportação não puderam ser lidos.}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {Faltam fotografias em # corrida. Escolha novamente o mesmo ficheiro para as adicionar.} other {Faltam fotografias em # corridas. Escolha novamente o mesmo ficheiro para as adicionar.}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, one {Mapa adicionado a # corrida que não o tinha} other {Mapas adicionados a # corridas que não o tinham}}",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# fotografia em falta adicionada} other {# fotografias em falta adicionadas}}",

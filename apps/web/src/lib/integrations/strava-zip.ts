@@ -75,6 +75,9 @@ export interface StravaZipProgress {
 	/// Running the archive again tries just those again.
 	missingMaps: ImportFailureLog;
 	missingPhotos: ImportFailureLog;
+	/// Runs that are here without a map because the archive's own file for
+	/// them cannot be read. Running the archive again changes nothing.
+	unreadableMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	filledPhotos: number;
@@ -147,6 +150,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		failures: newImportFailureLog(),
 		missingMaps: newImportFailureLog(),
 		missingPhotos: newImportFailureLog(),
+		unreadableMaps: newImportFailureLog(),
 		filledMaps: 0,
 		filledPhotos: 0,
 		firstStart: null,
@@ -259,9 +263,10 @@ interface ActivityTrack {
 	/// FIT session's `sub_sport`). A file that merely has no positions does
 	/// not: it may be an outdoor run recorded with GPS off (decisions § 3128).
 	indoor: boolean;
-	/// The file is there but cannot be unpacked. The csv row is still a whole
-	/// run, so it is kept and reported as missing its map.
-	unreadable: boolean;
+	/// Why the file, though there, gave nothing: it cannot be unpacked, or it is
+	/// a FIT cut off before its session. The csv row is still a whole run, so
+	/// it is kept and reported as a map the archive cannot give.
+	unreadable: Error | null;
 }
 
 const NO_TRACK: ActivityTrack = {
@@ -270,7 +275,7 @@ const NO_TRACK: ActivityTrack = {
 	fileDistanceM: null,
 	hrSeries: [],
 	indoor: false,
-	unreadable: false,
+	unreadable: null,
 };
 
 /// The recording behind a csv row, or none when the row names no file or the
@@ -283,7 +288,7 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 	let innerName = filename.split('/').pop()!;
 	if (member.gzipped) {
 		const inflated = await gunzipBlob(blob);
-		if (inflated === null) return { ...NO_TRACK, unreadable: true };
+		if (inflated === null) return { ...NO_TRACK, unreadable: new Error('Corrupt gzip member') };
 		blob = inflated;
 		innerName = innerName.replace(/\.gz$/i, '');
 	}
@@ -291,7 +296,7 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		const parsed = await parseFitBuffer(await blob.arrayBuffer()).catch((err: unknown) => {
 			throw new Error(`Corrupt FIT file: ${thrownMessage(err)}`);
 		});
-		if (!parsed) return NO_TRACK;
+		if (!parsed) return { ...NO_TRACK, unreadable: new Error('Corrupt FIT file: no session') };
 		return {
 			...NO_TRACK,
 			...(parsed.track.length >= 2 ? { track: parsed.track, deviceDistance: parsed.distance_stream } : {}),
@@ -388,8 +393,8 @@ async function importOne(
 	progress.imported++;
 	progress.droppedPhotos += photos.dropped;
 	if (saved.heartRateDropped) progress.droppedHeartRate++;
-	if (unreadable) {
-		recordImportFailure(progress.missingMaps, entry, new Error('Corrupt gzip member'));
+	if (unreadable !== null) {
+		recordImportFailure(progress.unreadableMaps, entry, unreadable);
 	} else if (track && !saved.trackUploaded) {
 		recordImportFailure(progress.missingMaps, entry, new Error(saved.trackError ?? ''));
 	}
@@ -419,8 +424,9 @@ async function fillGaps(
 	if (!existing.hasTrack) {
 		try {
 			const { track, deviceDistance, unreadable } = await readTrack(archive, row);
-			if (unreadable) throw new Error('Corrupt gzip member');
-			if (track) {
+			if (unreadable !== null) {
+				recordImportFailure(progress.unreadableMaps, entry, unreadable);
+			} else if (track) {
 				await store.attachTrack(existing.id, {
 					track,
 					embedded_bests: computeEmbeddedBests(track, activityType, deviceDistance),

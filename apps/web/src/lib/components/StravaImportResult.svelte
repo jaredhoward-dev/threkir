@@ -18,6 +18,7 @@
 	const leftOut = $derived(STRAVA_LEFT_OUT_KINDS.filter((k) => (result.leftOut[k] ?? 0) > 0));
 	const missingMaps = $derived(logged(result.missingMaps));
 	const missingPhotos = $derived(logged(result.missingPhotos));
+	const unreadableMaps = $derived(logged(result.unreadableMaps));
 
 	function logged(log: ImportFailureLog): number {
 		return log.items.length + log.truncated;
@@ -74,6 +75,11 @@
 	{#if missingMaps > 0}
 		<p class="owed" data-testid="strava-import-missing-maps">
 			{m('settingsIntegrations.stravaResultMissingMaps', { count: missingMaps })}
+		</p>
+	{/if}
+	{#if unreadableMaps > 0}
+		<p class="owed" data-testid="strava-import-unreadable-maps">
+			{m('settingsIntegrations.stravaResultUnreadableMaps', { count: unreadableMaps })}
 		</p>
 	{/if}
 	{#if missingPhotos > 0}
