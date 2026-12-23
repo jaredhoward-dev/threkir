@@ -1125,7 +1125,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   bool _heartRateNotSaved = false;
   String? _syncError;
 
-  // Active-plan overview; drives the Training plans chip on idle.
+  // Active-plan overview; drives Today's workout in the idle Options sheet.
   ActivePlanOverview? _planOverview;
 
   // Replaces geolocator's "Run in progress" foreground-service notification
