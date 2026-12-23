@@ -290,7 +290,8 @@ select is_empty(
                               'mcp_water_intake',
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
                               'mcp_log_gym_workout', 'mcp_undo_gym_workout',
-                              'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion')
+                              'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion',
+                              'mcp_training_load', 'mcp_badges_and_streaks', 'mcp_challenges')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
 

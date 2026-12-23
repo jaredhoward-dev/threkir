@@ -64,9 +64,12 @@ const READ_TOOLS = [
   'get_run',
   'get_nutrition_targets',
   'get_session_plan',
+  'get_training_load',
   'get_training_plan',
   'get_weekly_totals',
   'get_workout_session',
+  'list_badges_and_streaks',
+  'list_challenges',
   'list_food_log',
   'list_gym_routines',
   'list_gym_workouts',
@@ -695,6 +698,47 @@ Deno.test({
       );
       ok(await morganMcp.call('set_goals', { ...set.undo, request_id: crypto.randomUUID(), runner_agreed: true }), 'set_goals undo');
       assertEquals(await read(), before, 'the undo puts the goal back');
+    });
+
+    await t.step('training load, badges, streaks and challenges answer as the app has them, or say why not', async () => {
+      const app = async (path: string, body?: Record<string, unknown>) => {
+        const res = await rest(morgan.token, path, body && {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        assertEquals(res.status, 200, `first-party ${path.split('?')[0]}`);
+        return await res.json();
+      };
+      const [profile] = await app(`/rest/v1/user_profiles?select=health_data_consent_at&id=eq.${morgan.userId}`);
+      const load = await morganMcp.call('get_training_load', {});
+      if (profile.health_data_consent_at === null) refused(load, 'get_training_load without health data consent');
+      else {
+        const body = ok(load, 'get_training_load');
+        assertEquals(body.readiness === null, body.training_load === null, 'a readiness score only with a load behind it');
+      }
+      for (const word of ['bpm', 'resting', 'stress']) {
+        assert(!JSON.stringify(load).toLowerCase().includes(word), `the training load reply holds no ${word}`);
+      }
+
+      const badges = ok(await morganMcp.call('list_badges_and_streaks', {}), 'list_badges_and_streaks');
+      const earned = await app(`/rest/v1/achievements?select=id&user_id=eq.${morgan.userId}`);
+      assertEquals(badges.badges.length + badges.withheld_badges, earned.length, 'every badge is shown or counted');
+      const [streak] = await app('/rest/v1/rpc/run_streaks_for_user', { p_tz: badges.time_zone });
+      if (badges.figures_may_differ) assert(badges.best_streak_days <= streak.best_streak, 'leaving days out never lengthens a streak');
+      else assertEquals([badges.current_streak_days, badges.best_streak_days], [streak.current_streak, streak.best_streak], "the app's streaks");
+
+      const { challenges } = ok(await morganMcp.call('list_challenges', {}), 'list_challenges');
+      // deno-lint-ignore no-explicit-any
+      const mine: any[] = await app('/rest/v1/rpc/my_active_challenges', {});
+      // deno-lint-ignore no-explicit-any
+      const started = challenges.filter((c: any) => c.status !== 'not_started');
+      assertEquals(started.length, mine.length, 'the challenges the app shows as active');
+      for (const c of started) {
+        if ('figures_note' in c) continue;
+        const theirs = mine.find((m) => m.id === c.challenge_id);
+        assertEquals([c.your_value, c.your_place], [Number(theirs.my_value ?? 0), theirs.my_rank], "the app's progress and place");
+      }
     });
 
     await t.step('a whole plan is drafted once, starts nothing, and only the runner may discard it', async () => {

@@ -723,6 +723,15 @@ and install from there.
   `apps/backend/ops/prod_config.json`; turn it on only in a later release,
   after the new function is live and the sign-off is linked. No web or phone
   build depends on it.
+- **The connector's training load, badge and challenge reads need `backend@*`
+  before the `mcp` function is used against it** (issue #1684 P5.1 and P5.10,
+  [decisions § 3203](../architecture/decisions.md)). Migration
+  `20280410130000` adds `mcp_training_load`, `mcp_badges_and_streaks` and
+  `mcp_challenges` and a `training_load_read` key in `mcp_tool_flags()`; it
+  goes after `20280410100000`, whose `gym_log_write` key it keeps. The
+  previous `mcp` function never calls them and ignores the new key.
+  `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;
+  turn it on only in a later release. No web or phone build depends on it.
 - **In the same release, the Claude connector misbehaves between the
   migrations and the `mcp` function deploy** (issue #1672, [decisions
   § 3105](../architecture/decisions.md)). The release applies migrations

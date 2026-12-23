@@ -134,6 +134,7 @@ import {
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
+import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
@@ -228,6 +229,10 @@ export interface McpDeps extends RunDetailDeps {
   planChanges?: PlanChangeDeps;
   /// get_goals, and set_goals while the `goal_write` flag is on (decisions § 3119).
   goals?: GoalDeps;
+  /// Absent, or the `training_load_read` flag off, and get_training_load,
+  /// list_badges_and_streaks and list_challenges are not registered; the
+  /// functions read the same flag (decisions § 3203).
+  progress?: ProgressDeps;
   /// Absent, and list_gym_workouts and list_gym_routines are not registered
   /// (decisions § 3118).
   gym?: GymReadDeps;
@@ -534,6 +539,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (deps.goals) {
     registerGoalTools(server, deps.goals, flags.goal_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
+  }
+  if (flags.training_load_read && deps.progress) {
+    registerProgressTools(server, deps.progress, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
   }
   if (flags.gym_write && deps.gymWrites) {
     registerGymWriteTools(server, deps.gymWrites, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));

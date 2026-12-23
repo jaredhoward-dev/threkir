@@ -30,6 +30,7 @@ import { parseToolFlags } from './tool_flags.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
+import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
@@ -420,6 +421,24 @@ const handler = makeMcpHandler({
         visibility: runVisibility(row.is_public, row.followers_only),
         repeated: row.repeated === true,
       } satisfies ManualRunResult;
+    },
+  },
+  // While `mcp_training_load_read` is on (decisions § 3203).
+  progress: {
+    trainingLoad: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_training_load');
+      if (error) throw trainingWriteFailure(error, 'training_load_read_failed');
+      return data as unknown as TrainingLoadRow;
+    },
+    badges: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_badges_and_streaks');
+      if (error) throw trainingWriteFailure(error, 'badges_read_failed');
+      return data as unknown as BadgesRow;
+    },
+    challenges: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_challenges');
+      if (error) throw trainingWriteFailure(error, 'challenges_read_failed');
+      return data as unknown as ChallengesRow;
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions
