@@ -19,6 +19,7 @@ class _FakeServer extends http.BaseClient {
   /// What `get_my_profile` answers for health-data consent.
   String? consentAt = '2026-01-01T00:00:00Z';
   bool profileFails = false;
+  bool noProfile = false;
 
   /// Runs while a request is being answered.
   Future<void> Function(http.BaseRequest request)? during;
@@ -48,7 +49,10 @@ class _FakeServer extends http.BaseClient {
       return profileFails
           ? _json({'message': 'down'}, 403, request)
           : _json(
-              [{'id': 'user-1', 'health_data_consent_at': consentAt}],
+              [
+                if (!noProfile)
+                  {'id': 'user-1', 'health_data_consent_at': consentAt},
+              ],
               200,
               request);
     }
@@ -257,6 +261,41 @@ void main() {
       await expectLater(attach(), throwsA(anything));
       expect(fake.uploads, isEmpty);
       expect(fake.runWrites, isEmpty);
+    });
+  });
+
+  group('confirmNoHealthDataConsent', () {
+    test('asks the server past a remembered no, which others still get',
+        () async {
+      fake.consentAt = null;
+      expect(await api.fetchHealthDataConsented(), isFalse);
+      fake.consentAt = '2026-01-01T00:00:00Z';
+      expect(await api.fetchHealthDataConsented(), isFalse);
+      expect(await api.confirmNoHealthDataConsent(), isFalse);
+      expect(await api.fetchHealthDataConsented(), isTrue);
+    });
+
+    test('is true only for a profile that records none', () async {
+      fake.consentAt = null;
+      expect(await api.confirmNoHealthDataConsent(), isTrue);
+      fake.noProfile = true;
+      expect(await api.confirmNoHealthDataConsent(), isFalse);
+    });
+
+    test('is not a failed read, remembered no or not', () async {
+      fake.consentAt = null;
+      expect(await api.fetchHealthDataConsented(), isFalse);
+      fake.profileFails = true;
+      expect(await api.confirmNoHealthDataConsent(), isFalse);
+    });
+
+    test('is not an answer that came back to another account', () async {
+      fake.consentAt = null;
+      fake.during = (request) async {
+        fake.during = null;
+        await client.auth.setInitialSession(_session('user-2'));
+      };
+      expect(await api.confirmNoHealthDataConsent(), isFalse);
     });
   });
 

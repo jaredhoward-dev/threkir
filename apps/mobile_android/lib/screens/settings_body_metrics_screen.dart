@@ -333,9 +333,13 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
       } else {
         // Art 7(3) withdrawal: one RPC nulls consent + the Art 9 profile
         // columns (height, gender) and erases the weight series atomically.
+        final withdrew = api.userId;
         await api.withdrawHealthDataConsent();
-        // Imported heart rate still waiting to upload (§ 3174).
-        await (widget.runStore ?? LocalRunStore.app)?.dropWaitingHeartRate();
+        // Imported heart rate still waiting to upload (§ 3174). Another
+        // account signed in meanwhile has withdrawn nothing.
+        if (api.userId == withdrew) {
+          await (widget.runStore ?? LocalRunStore.app)?.dropWaitingHeartRate();
+        }
         _consentAt = null;
         _loadedWeightKg = null;
         _loadedHeightCm = null;

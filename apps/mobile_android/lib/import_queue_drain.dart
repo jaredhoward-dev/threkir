@@ -37,7 +37,8 @@ Future<ImportDrain> _drain(
   final held = <String>{};
   final seriesTried = <String>{};
   while (true) {
-    if (api.userId == null || (stop?.call() ?? false)) {
+    final user = api.userId;
+    if (user == null || (stop?.call() ?? false)) {
       return ImportDrain.stopped;
     }
     await _sendHeartRate(api, store, seriesTried, stop);
@@ -49,6 +50,7 @@ Future<ImportDrain> _drain(
     if (batch.isEmpty) {
       return held.isEmpty ? ImportDrain.finished : ImportDrain.stopped;
     }
+    if (api.userId != user) return ImportDrain.stopped;
     final RunPushOutcome outcome;
     try {
       outcome = await api.saveImportedRuns(batch);
@@ -67,17 +69,19 @@ Future<ImportDrain> _drain(
     ]);
     // The server's copy is the one to keep; the next refresh brings it here.
     if (outcome.alreadyStored.isNotEmpty) {
-      await store.deleteMany(outcome.alreadyStored.keys);
+      held.addAll(
+          await store.yieldToStored(outcome.alreadyStored, owner: user));
     }
   }
 }
 
 /// Send the heart-rate series of imported runs that are on the server.
 ///
-/// Sent only on a recorded yes to health data. No drops the series, as the
-/// upload drops a run's own heart rate; an answer that cannot be read leaves
-/// it on the phone for a later drain (decisions § 2514, § 3174). One that
-/// fails is kept too, and never holds up a run.
+/// Sent only on a recorded yes to health data. No sends nothing, and drops
+/// the series only once the server has confirmed it: this session may be
+/// repeating an old answer, and consent been given on the web since. One that
+/// cannot be read leaves it on the phone for a later drain (decisions § 2514,
+/// § 3174). One that fails is kept too, and never holds up a run.
 ///
 /// The list, the answer and the drop belong to the account signed in at the
 /// start. Once that changes nothing more is sent or dropped: the next
@@ -94,6 +98,7 @@ Future<void> _sendHeartRate(ApiClient api, LocalRunStore store,
       if (!tried.add(id)) continue;
       final consented = await healthDataConsented(api);
       if (consented == null || over()) return;
+      var refused = !consented;
       if (consented) {
         try {
           final bytes = await store.readImportedHeartRate(id);
@@ -104,11 +109,13 @@ Future<void> _sendHeartRate(ApiClient api, LocalRunStore store,
           // Kept: a run deleted elsewhere takes its file with it once this
           // phone hears of the delete, and any other reason may pass.
           if (outcome == HrSeriesAttach.noRun) continue;
+          refused = outcome == HrSeriesAttach.noConsent;
         } catch (e) {
           debugPrint('import queue: heart rate of $id not sent: $e');
           continue;
         }
       }
+      if (refused && !await api.confirmNoHealthDataConsent()) return;
       if (api.userId != user) return;
       await store.dropImportedHeartRate(id);
     }
