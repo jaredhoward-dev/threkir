@@ -207,7 +207,7 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
       unawaited(refreshAfterServerChange());
     }
     changeRequestsAnswered.value++;
-    if (!here()) return;
+    if (!mounted || !here()) return;
 
     // What is known already, in case the list cannot be read again.
     if (said != null) {
