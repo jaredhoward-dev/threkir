@@ -250,6 +250,7 @@ class _Mutable {
         targetVolumeM:
             weeks[i].fold(0.0, (s, w) => s + (w.targetDistanceM ?? 0)),
         notes: h.notes,
+        advice: h.advice,
         workouts: weeks[i],
       ));
     }
