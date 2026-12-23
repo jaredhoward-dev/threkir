@@ -692,6 +692,10 @@ Not a cache of another table: the runs it names are gone, so nothing can rebuild
 
 Not a cache: the rows it holds are gone from their own tables, and nothing may derive a total, record or list from it. What it owes the caches is on restore. Rows go back through ordinary inserts, so `gym_workouts.set_count` / `volume_kg` are recomputed by `gym_sets_maintain_totals` and the exercise keys are stamped again, and the result equals what was deleted. `gym_routines.exercise_count` is client-stamped and comes back as stored. Runs (issue #1684 P3.6) will have more to recompute. Kept 28 days. Migration `20280422110000`, [decisions § 3202](../architecture/decisions.md); pgtap `deleted_items_test.sql`.
 
+## `change_requests`
+
+Not a cache: what connected apps asked to change, until the runner answers or can no longer undo it, and nothing may derive a total from it. An approved edit updates `gym_workouts` and replaces its `gym_sets` with ordinary statements, so `gym_sets_maintain_totals` recomputes `set_count` / `volume_kg`; its undo puts the same rows back, ids included. A delete and its undo go through `deleted_items`. Two triggers remove a request when its workout goes, or leaves `deleted_items`. Kept 28 days at most. Migration `20280430100000`, [decisions § 3221](../architecture/decisions.md); pgtap `change_requests_test.sql`.
+
 ## Adding a new derived cache
 
 When you add a trigger-maintained denormalised column or a derived table:

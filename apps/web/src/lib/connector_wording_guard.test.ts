@@ -22,6 +22,10 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  * sentence (shoes and settings; saved meals and recipes) that have no switch,
  * so the condition stays until every read in the sentence has one (decisions
  * § 3203, § 3218).
+ *
+ * `mcp_own_data_write` is built and named nowhere here either: `editOwn` covers
+ * runs, routines, meals and more, and the switch opens gym workouts alone
+ * (decisions § 3221).
  */
 const ABILITIES = {
 	sessionPlans: 'mcp_plan_write',

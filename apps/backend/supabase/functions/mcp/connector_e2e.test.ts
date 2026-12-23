@@ -78,6 +78,7 @@ const READ_TOOLS = [
   'list_saved_routes',
   'list_session_plans',
   'list_upcoming_races',
+  'list_waiting_changes',
   'list_workout_sessions',
 ];
 const WRITE_TOOLS = [
@@ -98,6 +99,8 @@ const WRITE_TOOLS = [
   'pause_training_plan',
   'rename_route',
   'rename_training_plan',
+  'request_gym_workout_delete',
+  'request_gym_workout_edit',
   'resume_training_plan',
   'save_plan_change',
   'set_goals',
@@ -898,6 +901,55 @@ Deno.test({
       assertEquals(typeof undone.restorable_until, 'string', 'an undone workout can be restored, as seed.sql has Recently deleted on');
       // deno-lint-ignore no-explicit-any
       assert(!(await list()).some((w: any) => w.workout_id === logged.workout_id), 'the workout is gone');
+    });
+
+    await t.step('a change to a workout the runner typed in waits for them, and only their own session can approve it', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const rpcAs = (token: string, fn: string, body: unknown) =>
+        rest(token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      const start = new Date(Date.UTC(2019, 0, 1 + Math.floor(Math.random() * 2000), 8));
+      const made = await rest(morgan.token, '/rest/v1/gym_workouts?select=id', {
+        method: 'POST',
+        headers: { ...json, Prefer: 'return=representation' },
+        body: JSON.stringify({ user_id: morgan.userId, title: 'Typed in the app', started_at: start.toISOString(), duration_s: 1800 }),
+      });
+      assertEquals(made.status, 201, 'the runner types a workout in');
+      const [{ id: workout_id }] = await made.json();
+      const titles = async () => await (await rest(morgan.token, `/rest/v1/gym_workouts?select=title&id=eq.${workout_id}`)).json();
+      const args = { request_id: crypto.randomUUID(), workout_id, title: 'Corrected' };
+      refused(await morganMcp.call('request_gym_workout_edit', args), 'request_gym_workout_edit without the edit level');
+
+      const level = async (p_level: string) => {
+        const res = await rpcAs(morgan.token, 'set_connector_level', { p_client_id: clientId, p_level });
+        assertEquals(await res.json(), p_level, `the runner sets ${p_level}`);
+      };
+      await level('edit');
+      const asked = ok(await morganMcp.call('request_gym_workout_edit', args), 'request_gym_workout_edit');
+      assertEquals([asked.status, asked.fields], ['waiting', ['title']]);
+      assertEquals(await titles(), [{ title: 'Typed in the app' }], 'asking changed nothing');
+      const waiting = ok(await morganMcp.call('list_waiting_changes', {}), 'list_waiting_changes').waiting;
+      // deno-lint-ignore no-explicit-any
+      assert(waiting.some((w: any) => w.change_id === asked.change_id), 'the app sees it waiting');
+
+      const yes = { p_id: asked.change_id, p_approve: true };
+      const byApp = await rpcAs(morganMcp.token, 'answer_change_request', yes);
+      await byApp.body?.cancel();
+      assert(byApp.status === 401 || byApp.status === 403, `a connector token cannot approve (got ${byApp.status})`);
+      assertEquals(await (await rpcAs(alex.token, 'answer_change_request', yes)).json(), 'not_found', 'nor can another runner');
+      assertEquals(await titles(), [{ title: 'Typed in the app' }], 'still unchanged');
+      assertEquals(await (await rpcAs(morgan.token, 'answer_change_request', yes)).json(), 'applied', 'the runner approves');
+      assertEquals(await titles(), [{ title: 'Corrected' }]);
+      assertEquals(await (await rpcAs(morgan.token, 'undo_change_request', { p_id: asked.change_id })).json(), 'undone');
+      assertEquals(await titles(), [{ title: 'Typed in the app' }], 'the undo puts it back');
+
+      const gone = ok(
+        await morganMcp.call('request_gym_workout_delete', { request_id: crypto.randomUUID(), workout_id }),
+        'request_gym_workout_delete',
+      );
+      assertEquals((await titles()).length, 1, 'asking deleted nothing');
+      assertEquals(await (await rpcAs(morgan.token, 'answer_change_request', { ...yes, p_id: gone.change_id })).json(), 'applied');
+      assertEquals(await titles(), [], 'approved, the workout is gone');
+      await level('add');
     });
 
     await t.step('saved routes are listed without where they are, and no app may change one yet', async () => {

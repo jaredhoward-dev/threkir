@@ -55,6 +55,47 @@ export function gymLogErrorText(err: unknown): string | null {
 
 const WRITE = { readOnlyHint: false, idempotentHint: true, openWorldHint: false } as const;
 
+/// Every exercise in order with its sets, for logging a workout and for asking
+/// to edit one: private.mcp_gym_payload_sets checks both.
+export const gymLogExercisesSchema = {
+  type: 'array',
+  minItems: 1,
+  maxItems: GYM_LOG_MAX_EXERCISES,
+  items: {
+    type: 'object',
+    properties: {
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 120,
+        description: 'The exercise alone, such as "Back squat". Use the name list_gym_workouts shows for it, so its records stay together.',
+      },
+      sets: {
+        type: 'array',
+        minItems: 1,
+        maxItems: GYM_LOG_MAX_SETS,
+        items: {
+          type: 'object',
+          properties: {
+            set_type: { type: 'string', enum: [...SET_TYPES], description: 'Default working.' },
+            reps: { type: 'integer', minimum: 1, maximum: 1000, description: 'Reps done. Needed unless duration_s is given.' },
+            load: {
+              type: 'number',
+              minimum: 0,
+              description: 'The weight used, in the workout\'s unit. Leave out for bodyweight.',
+            },
+            rpe: { type: 'number', minimum: 1, maximum: 10, description: 'Effort from 1 to 10, only if the runner gave it.' },
+            duration_s: { type: 'integer', minimum: 1, maximum: 14400, description: 'Seconds, for a timed set such as a plank.' },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['name', 'sets'],
+    additionalProperties: false,
+  },
+} as const;
+
 function refusal(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
@@ -98,44 +139,7 @@ export function registerGymLogTools(server: McpServer, deps: GymLogDeps, tokenOf
             pattern: UUID_PATTERN,
             description: 'The runner\'s own routine they followed, from list_gym_routines. Leave out when there was none.',
           },
-          exercises: {
-            type: 'array',
-            minItems: 1,
-            maxItems: GYM_LOG_MAX_EXERCISES,
-            items: {
-              type: 'object',
-              properties: {
-                name: {
-                  type: 'string',
-                  minLength: 1,
-                  maxLength: 120,
-                  description: 'The exercise alone, such as "Back squat". Use the name list_gym_workouts shows for it, so its records stay together.',
-                },
-                sets: {
-                  type: 'array',
-                  minItems: 1,
-                  maxItems: GYM_LOG_MAX_SETS,
-                  items: {
-                    type: 'object',
-                    properties: {
-                      set_type: { type: 'string', enum: [...SET_TYPES], description: 'Default working.' },
-                      reps: { type: 'integer', minimum: 1, maximum: 1000, description: 'Reps done. Needed unless duration_s is given.' },
-                      load: {
-                        type: 'number',
-                        minimum: 0,
-                        description: 'The weight used, in the workout\'s unit. Leave out for bodyweight.',
-                      },
-                      rpe: { type: 'number', minimum: 1, maximum: 10, description: 'Effort from 1 to 10, only if the runner gave it.' },
-                      duration_s: { type: 'integer', minimum: 1, maximum: 14400, description: 'Seconds, for a timed set such as a plank.' },
-                    },
-                    additionalProperties: false,
-                  },
-                },
-              },
-              required: ['name', 'sets'],
-              additionalProperties: false,
-            },
-          },
+          exercises: gymLogExercisesSchema,
         },
         required: ['request_id', 'started_at', 'duration_s', 'unit', 'exercises'],
         additionalProperties: false,

@@ -566,6 +566,8 @@ A connected assistant reads the gym log and the runner's own routines, and, behi
 
 Behind its own `mcp_gym_log_write`, it also logs a finished workout the runner tells it about and takes back one it logged (`log_gym_workout`, `undo_gym_workout`; issue #1684, decisions § 3201; `gym_log_tools.ts`, migration `20280422105000`). The rows are the ones the web editor writes, exercise links included, so totals, records, the history read-back and training load need nothing special. The workout is always private; one that followed a routine carries `metadata.routine_id` and the routine's title, but no `gym_step_results` or `gym_adherence`, because nobody stepped through it. An overlap with a logged workout or an unfinished session is refused, and the undo refuses a workout edited or shared since. While `recently_deleted` is on, the undo and `delete_gym_routine` put the item in Recently deleted (decisions § 3215).
 
+A workout the runner entered is another matter. Behind `mcp_own_data_write`, an app they let edit can only ask (`request_gym_workout_edit`, `request_gym_workout_delete`; decisions § 3221; `own_data_tools.ts`, migration `20280430100000`), and the runner approves or refuses in Threkir. An approved edit replaces the sets as the web editor does, so totals, records, the history read-back and training load follow; an approved delete goes to Recently deleted. Either is refused if the workout changed after the app asked, and either can be undone. `change_requests_test.sql` compares both with the same change made in the app. An app-logged workout the runner let an app edit can no longer be taken back with `undo_gym_workout`, as after any other edit.
+
 ## Persistence
 
 | What | Where | Notes |
