@@ -7473,6 +7473,8 @@ export const messages = {
 	"admin.parkAlerts.loadFailed": "No se pudieron cargar las alertas: {error}",
 	"admin.parkAlerts.matchNamed": "La alerta menciona este recorrido",
 	"admin.parkAlerts.matchParkWide": "La alerta indica que todo el parque o todos los senderos están cerrados",
+	"admin.parkAlerts.matchTrail": "La alerta cierra {trail}, por donde pasa este recorrido",
+	"admin.parkAlerts.matchTrailUnclear": "La alerta puede cerrar parte de {trail}, por donde pasa este recorrido. Comprueba dónde",
 	"admin.parkAlerts.firstSeen": "Vista por primera vez el {date}",
 	"admin.parkAlerts.gone": "El NPS ya no publica esta alerta",
 	"admin.parkAlerts.courseClosed": "Este recorrido ya está cerrado.",

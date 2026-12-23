@@ -200,8 +200,9 @@
 						<p class="muted meta">
 							{#if row.matched_trail}
 								<span class="matched" data-testid="park-alert-evidence" data-match={row.match}>
-									<strong>{row.matched_trail}</strong>
-									({t('parks.statusClosed')}{row.match === 'trail_unclear' ? '?' : ''}): <q>{row.matched_text}</q>
+									{t(row.match === 'trail_unclear' ? 'admin.parkAlerts.matchTrailUnclear' : 'admin.parkAlerts.matchTrail', {
+										trail: row.matched_trail,
+									})}: <q>{row.matched_text}</q>
 								</span>
 							{:else}
 								{row.match === 'park_wide' ? t('admin.parkAlerts.matchParkWide') : t('admin.parkAlerts.matchNamed')}
