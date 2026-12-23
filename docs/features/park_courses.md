@@ -3144,6 +3144,44 @@ script can be run locally with
 catalogue in place, so keep the caps small and review the diff. The first pull request needs the repository setting that lets Actions
 open pull requests (an owner step, [deployment.md](../ops/deployment.md), Scheduled park re-check).
 
+**The weekly closure dates check** (issue #1647, decisions § 3206). The **Park
+closure dates** workflow (`.github/workflows/parks-closure-dates.yml`,
+Wednesdays 07:43 UTC and by hand) runs `scripts/parks/closure_dates.mjs`. It
+lists the dated closures in the committed specs that need a fresh look, in
+this order: no reopening date; a reopening date that has passed (the park's
+own calendar day); one within 45 days; a yearly season last checked 180 days
+ago or more, or starting within 45 days; then one-off closures that reopen
+later, since those dates move too. It re-reads each closure's `source_urls`
+and gives one of four answers:
+
+- **Agrees**: a sentence naming the trail states the spec's own date, or, for
+  a closure with no date, says there is none yet.
+- **Moved**: the sentences that can be read state one new date, in full and in
+  the future, for the closure's first-named trail. Only this edits a spec.
+- **For a person**: everything else it read. No year, "until" a day (which may
+  or may not be the last closed day), a hedge ("could", "by", "delayed"), only
+  a section, a campground or another trail, two dates, or silence.
+- **Not checked**: nothing usable was found and a source could not be read (an
+  error, a PDF, a page drawn by script, robots.txt). Never read as agreeing.
+
+When a date moved, the run sets that closure's `reopens_on`, rebuilds the park
+offline, refuses if anything but closure dates changed, and opens one
+**draft** pull request from a `parks-closure-dates/<run id>` branch quoting
+the sentence. Nothing opens or closes until a person merges it and a
+`backend@*` release loads it. Read the sentence on its page first, and correct
+the entry's `closure` text and `checked_at`, which the job leaves alone. While
+one of these pull requests is open a later run opens no second one; a proposal
+closed without merging comes back the next week for as long as the page still
+says it. Everything else is in the run summary and the `parks-closure-dates`
+artifact, and is not raised anywhere else. The run is red when every source
+failed or no proposed date could be written.
+
+It sends one request at a time, 2 seconds apart per host or the host's own
+crawl delay, under a user agent that names no person, obeys robots.txt on
+every host a redirect reaches, and stops at 30 seconds or 3 MB. Page text is
+only matched, never run: it reaches the pull request shortened, inside code
+spans, and never a command.
+
 The fixture park in `seed.sql` is fictional and exists only so local and CI
 stacks have something to render.
 
@@ -4210,6 +4248,10 @@ These gate going live, not the code:
   `challenge_detail_screen_test.dart` and `api_client`
   `park_course_reads_test.dart`.
 
+- The weekly closure dates check: `scripts/parks/lib/closure_dates.test.mjs`
+  (priority order, date phrasings, the park's day, the four answers, the edit)
+  and `closure_sources.test.mjs` (robots.txt, redirects, caps), in CI's globbed
+  parks suites.
 - NPS closures: Deno `supabase/functions/park-closures-sweep/lib.test.ts`
   (the match against a recorded NPS answer, `fixtures/nps_alerts_2026-11-10.json`,
   and written alerts: named and short names, Information without a closure,
