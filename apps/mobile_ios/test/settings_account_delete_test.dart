@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lib/account_erasure.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_account_screen.dart';
@@ -22,6 +23,8 @@ class _DeleteApi extends ApiClient {
   int deleteCalls = 0;
   int signOutCalls = 0;
   final List<String> calls = [];
+  bool deleteFails = false;
+  bool signOutFails = false;
 
   @override
   String? get userId => 'u1';
@@ -40,13 +43,32 @@ class _DeleteApi extends ApiClient {
   Future<void> deleteAccount() async {
     deleteCalls++;
     calls.add('deleteAccount');
+    if (deleteFails) throw Exception('offline');
   }
 
   @override
   Future<void> signOut() async {
     signOutCalls++;
     calls.add('signOut');
+    if (signOutFails) throw Exception('offline');
   }
+}
+
+class _FakeErasure implements AccountErasure {
+  _FakeErasure(this.calls);
+  final List<String> calls;
+
+  @override
+  Future<void> prepare(String userId) async => calls.add('prepare $userId');
+
+  @override
+  Future<bool> eraseConfirmed(String userId) async {
+    calls.add('erase $userId');
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 bool _supabaseReady = false;
@@ -63,6 +85,7 @@ Future<void> _openDialog(
   WidgetTester tester,
   _DeleteApi api, {
   Locale locale = const Locale('en'),
+  AccountErasure? erasure,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -73,6 +96,7 @@ Future<void> _openDialog(
         apiClient: api,
         preferences: Preferences(),
         settingsSync: null,
+        erasure: erasure,
       ),
     ),
   );
@@ -176,6 +200,48 @@ void main() {
       describe: 'deleteAccount + signOut after confirming',
     );
     expect(api.calls, ['commit', 'deleteAccount', 'signOut']);
+    await tester.pump(kTopBannerMaxDuration);
+  });
+
+  testWidgets('the phone is erased only once the server has confirmed',
+      (tester) async {
+    final api = _DeleteApi();
+    await _openDialog(tester, api, erasure: _FakeErasure(api.calls));
+    await _type(tester, 'DELETE');
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    await pumpUntil(tester, () => api.calls.length == 3,
+        describe: 'the erasure after the deletion');
+    expect(api.calls, ['prepare u1', 'deleteAccount', 'erase u1']);
+    await tester.pump(kTopBannerMaxDuration);
+  });
+
+  testWidgets('a deletion that fails erases nothing and stays signed in',
+      (tester) async {
+    final api = _DeleteApi()..deleteFails = true;
+    await _openDialog(tester, api, erasure: _FakeErasure(api.calls));
+    await _type(tester, 'DELETE');
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    await pumpUntil(tester, () => api.deleteCalls == 1,
+        describe: 'the deletion to be tried');
+    await tester.pump();
+    expect(api.calls, ['prepare u1', 'deleteAccount']);
+    await tester.pump(kTopBannerMaxDuration);
+  });
+
+  testWidgets('a sign-out that fails is not shown as a failed deletion',
+      (tester) async {
+    final api = _DeleteApi()..signOutFails = true;
+    await _openDialog(tester, api);
+    await _type(tester, 'DELETE');
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await pumpUntil(
+        tester,
+        () => find.text(l10n.settingsAccountDeleted).evaluate().isNotEmpty,
+        describe: 'the deleted banner');
     await tester.pump(kTopBannerMaxDuration);
   });
 

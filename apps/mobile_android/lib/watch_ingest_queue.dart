@@ -276,6 +276,37 @@ class WatchIngestQueue {
     }
   }
 
+  /// Remove every payload, waiting or rejected, stamped for [userId], whose
+  /// account the server has confirmed deleted, and stop stamping new ones with
+  /// it. An entry with another stamp, none, or nothing readable stays. False
+  /// when one could not be removed.
+  Future<bool> eraseOwner(String userId) async {
+    var complete = true;
+    for (final file in _queueDir.listSync().whereType<File>()) {
+      if (!file.path.endsWith('.json') &&
+          !file.path.endsWith(_rejectedSuffix)) {
+        continue;
+      }
+      try {
+        final Object? raw;
+        try {
+          raw = jsonDecode(await file.readAsString());
+        } on FormatException {
+          continue;
+        }
+        if (raw is! Map || raw['intended_owner_user_id'] != userId) continue;
+        await file.delete();
+      } on PathNotFoundException {
+        continue;
+      } catch (e) {
+        debugPrint('Account erasure: watch run not removed: $e');
+        complete = false;
+      }
+    }
+    if (_lastKnownOwnerCache == userId) await setLastKnownOwner(null);
+    return complete;
+  }
+
   /// Move an entry no retry can land out of the queue glob.
   void _reject(File file, Object error) {
     debugPrint('WatchIngestQueue.drain rejecting ${file.path}: $error');

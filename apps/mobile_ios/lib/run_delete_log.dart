@@ -278,6 +278,20 @@ class RunDeleteLog {
     }
   }
 
+  /// [bury] for a whole account that is gone, in one listing: over a Keep as
+  /// well, and naming no owner.
+  void buryAll(Set<String> ids) {
+    if (ids.isEmpty) return;
+    dir.createSync(recursive: true);
+    final found = _list();
+    for (final id in ids) {
+      const state = RunDeleteState.done;
+      final done = _to(RunDeleteRecord(id: id, state: state), state);
+      File(_path(done)).createSync();
+      _removeOthers(found[id] ?? const [], done);
+    }
+  }
+
   /// The runner keeps [id]. False when it is deleted already.
   bool keep(String id) {
     // Until nothing but the Keep is left, for a request that starts or ends

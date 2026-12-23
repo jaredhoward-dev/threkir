@@ -1240,6 +1240,87 @@ class LocalRunStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Put [userId]'s owner tag on the untagged runs among [ids], which the
+  /// server has just said the account owns. A pulled run carries no tag, and
+  /// once the account is deleted nothing is left to say whose it was.
+  ///
+  /// In the index only: the run files are not rewritten.
+  Future<void> claimOwned(String userId, Set<String> ids) =>
+      _serialised(() async {
+        var changed = false;
+        for (var i = 0; i < _summaries.length; i++) {
+          final s = _summaries[i];
+          if (!ids.contains(s.id) || !_untagged(s)) continue;
+          _summaries[i] = s.withOwner(userId);
+          changed = true;
+        }
+        if (changed) await _persistIndex();
+      });
+
+  static bool _untagged(RunSummary s) => (s.createdByUserId ?? '').isEmpty;
+
+  /// Remove everything here that belongs to [userId], whose account the server
+  /// has confirmed deleted: tagged runs, untagged ones in [alsoOwned] or that
+  /// the account asked to delete, their sidecar entries, waiting heart rate
+  /// and queued deletes. Any other untagged run stays: it was recorded signed
+  /// out and never reached the account.
+  ///
+  /// Each run is put down as deleted first, so a kill part way is finished by
+  /// the next [init], and the background task's own store, which may still
+  /// hold the run, does not upload it. False when a file could not be removed.
+  Future<bool> eraseOwner(String userId, {Set<String> alsoOwned = const {}}) =>
+      _serialised(() async {
+        if (userId.isEmpty) return true;
+        final log = _deleteLog;
+        final asked = {
+          for (final d in log.read().values)
+            if (d.owner == userId) d.id,
+        };
+        final ids = {
+          for (final s in _summaries)
+            if (s.createdByUserId == userId ||
+                (_untagged(s) &&
+                    (alsoOwned.contains(s.id) || asked.contains(s.id))))
+              s.id,
+        };
+        try {
+          log.buryAll(ids);
+        } catch (e) {
+          debugPrint('Account erasure: runs not put down as deleted: $e');
+        }
+        await _deleteMany(ids);
+        for (final d in log.read().values) {
+          if (d.owner == userId) log.forget(d.id);
+        }
+        _readDeletes();
+        notifyListeners();
+        final heartRateGone = await _eraseHeartRateOf(userId);
+        return heartRateGone &&
+            !_deletes.values.any(
+                (d) => d.state == RunDeleteState.done && _hasRunFile(d.id));
+      });
+
+  /// Drop [userId]'s folder of handed-over series, and any series whose run
+  /// is no longer on the phone. False when something could not be removed.
+  Future<bool> _eraseHeartRateOf(String userId) async {
+    try {
+      final handedOver = Directory('${_importedHeartRateDir.path}/$userId');
+      if (handedOver.existsSync()) handedOver.deleteSync(recursive: true);
+      final queued = await _readImportQueue();
+      final orphans = {
+        for (final id in _importedHeartRateIds())
+          if (!queued.contains(id) && !_hasRunFile(id)) id,
+      };
+      for (final id in orphans) {
+        _importedHeartRateFile(id).deleteSync();
+      }
+      return true;
+    } catch (e) {
+      debugPrint('Account erasure: heart rate not removed: $e');
+      return false;
+    }
+  }
+
   /// Those of [ids] this phone holds a copy of that a delete made elsewhere
   /// may touch: known, this account's, confirmed uploaded, and not being
   /// recorded. A run the server has never confirmed is not among them.
