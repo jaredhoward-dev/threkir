@@ -312,9 +312,23 @@ test.describe('OAuth consent and connected apps', () => {
 		await page.reload();
 		await expect(level('Add, edit and delete')).toBeChecked();
 
+		// One that did not save goes back, so the runner is never shown less
+		// access than the app has.
+		await mockRoute(page, SAVE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await level('Read only').click();
+		await expect(page.getByTestId('connected-app-level-error')).toBeVisible();
+		await expect(level('Add, edit and delete')).toBeChecked();
+		await page.unroute(SAVE);
+
+		// Levels that cannot be read are said, and the app can still be removed.
+		await mockRoute(page, '**/rest/v1/rpc/list_connector_levels*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await page.reload();
+		await expect(page.getByTestId('connected-apps-levels-error')).toBeVisible();
+
 		await page.getByTestId('connected-app-revoke').click();
 		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
 		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		await page.unroute('**/rest/v1/rpc/list_connector_levels*');
 
 		// Connected again it starts from the middle, and with no page on record
 		// it is held to the oldest one, which offered no editing or deleting.

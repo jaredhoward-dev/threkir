@@ -543,6 +543,7 @@ Deno.test({
       assertEquals([changed.entry.calories, changed.undo.calories], [95, 90], 'the change and its undo');
       refused(await alexMcp.call('delete_food_entry', { entry_id }), "delete_food_entry on another user's entry");
       const removed = ok(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry');
+      assertEquals(typeof removed.restorable_until, 'string', 'a deleted meal can be restored, as seed.sql has Recently deleted on');
       const back = ok(await runnerMcp.call('log_food', removed.undo), 'its undo logs it again');
       const twice = ok(await runnerMcp.call('log_food', removed.undo), 'the undo sent twice');
       assertEquals([back.repeated, twice.repeated], [false, true], 'a retried undo logs the entry once');
@@ -745,7 +746,8 @@ Deno.test({
         await alexMcp.call('create_session_plan', { title: 'Run', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'Treadmill run', kind: 'flow', duration_s: 1800 }] }] }),
         'create_session_plan for a run',
       );
-      ok(await alexMcp.call('delete_session_plan', { plan_id: planId }), 'delete_session_plan');
+      const removedPlan = ok(await alexMcp.call('delete_session_plan', { plan_id: planId }), 'delete_session_plan');
+      assertEquals(typeof removedPlan.restorable_until, 'string', 'a deleted session plan can be restored, as seed.sql has Recently deleted on');
       refused(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after delete');
       refused(
         await alexMcp.call('delete_session_plan', { plan_id: SEED_CLUB_PLAN_ID }),
@@ -859,7 +861,8 @@ Deno.test({
       const mine = (await list()).find((r: any) => r.routine_id === made.routine_id);
       assertEquals([mine?.made_by_connected_app, mine?.exercises[0].sets[0].weight_kg], [true, 60]);
       refused(await alexMcp.call('delete_gym_routine', { routine_id: made.routine_id }), "delete_gym_routine on another user's routine");
-      ok(await morganMcp.call('delete_gym_routine', { routine_id: made.routine_id }), 'delete_gym_routine');
+      const removedRoutine = ok(await morganMcp.call('delete_gym_routine', { routine_id: made.routine_id }), 'delete_gym_routine');
+      assertEquals(typeof removedRoutine.restorable_until, 'string', 'a deleted routine can be restored, as seed.sql has Recently deleted on');
       // deno-lint-ignore no-explicit-any
       assert(!(await list()).some((r: any) => r.routine_id === made.routine_id), 'the routine is gone');
       ok(await morganMcp.call('list_gym_workouts', {}), 'list_gym_workouts');
@@ -891,7 +894,8 @@ Deno.test({
       const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public&id=eq.${logged.workout_id}`);
       assertEquals(await row.json(), [{ is_public: false }], 'the app reads it, private');
       refused(await alexMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), "undo_gym_workout on another runner's workout");
-      ok(await morganMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), 'undo_gym_workout');
+      const undone = ok(await morganMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), 'undo_gym_workout');
+      assertEquals(typeof undone.restorable_until, 'string', 'an undone workout can be restored, as seed.sql has Recently deleted on');
       // deno-lint-ignore no-explicit-any
       assert(!(await list()).some((w: any) => w.workout_id === logged.workout_id), 'the workout is gone');
     });

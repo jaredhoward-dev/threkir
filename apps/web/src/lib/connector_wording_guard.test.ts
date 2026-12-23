@@ -211,3 +211,12 @@ test('the consent screen says this connection does not carry editing and deletin
 	assert.match(line, /^Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself/);
 	assert.match(line, /no app gets it by itself/);
 });
+
+test('the levels are not on for everyone before Recently deleted', () => {
+	// Allowing deletes promises a restore for 28 days (decisions § 3216).
+	const on = (name: string) => {
+		assert.ok(flags[name], `prod_config.json has no ${name}; re-anchor this guard`);
+		return flags[name].enabled === true;
+	};
+	assert.ok(!on('connected_app_levels') || on('recently_deleted'));
+});

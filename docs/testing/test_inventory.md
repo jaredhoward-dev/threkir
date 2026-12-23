@@ -3659,7 +3659,7 @@ Pins migration `20280428100000` (decisions § 3219): the five plan upkeep functi
 
 Pins migration `20280423100200` (decisions § 3212): with the switch missing or off an export expires in silence and is not announced when it comes on; an expired export is announced once and not when replaced; a stall is closed on both windows, announced once, and in silence when old; the cron and the grants.
 
-### `apps/web/src/lib/core/capped_reads.test.ts` — 7 tests
+### `apps/web/src/lib/core/capped_reads.test.ts` — 8 tests
 
 The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs.
 

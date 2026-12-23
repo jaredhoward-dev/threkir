@@ -9,7 +9,9 @@
 // the browser client, `$app` and rune stores, which node cannot load, so those
 // modules are replaced as they are resolved.
 
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { createClient } from '@supabase/supabase-js';
@@ -286,4 +288,19 @@ test('fetchRunsForRecap: a history that ends short fails the recap, not its tota
 	requests = [];
 	failAt = 3;
 	await assert.rejects(data.fetchRunsForRecap(year));
+});
+
+test('a page that totals, ranks or counts a run history is told when the read fails', () => {
+	const src = resolve(import.meta.dirname, '..', '..');
+	const readers = {
+		'routes/runs/[id]/+page.svelte': 1,
+		'routes/races/[id]/+page.svelte': 1,
+		'routes/settings/gear/+page.svelte': 1,
+		'lib/components/PlanEditor.svelte': 2,
+	};
+	for (const [file, reads] of Object.entries(readers)) {
+		const calls = [...readFileSync(resolve(src, file), 'utf-8').matchAll(/fetchRuns\(\{([\s\S]*?)\n\t*\}\)/g)];
+		assert.equal(calls.length, reads, `${file}: re-anchor this test`);
+		for (const [, args] of calls) assert.match(args!, /throwOnError:\s*true/, file);
+	}
 });
