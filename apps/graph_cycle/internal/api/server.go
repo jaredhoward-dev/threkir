@@ -197,6 +197,12 @@ type crossingJSON struct {
 	Control   string     `json:"control"`
 }
 
+// paddingJSON marks a strict loop lengthened with dead-end spurs.
+type paddingJSON struct {
+	Spurs     int     `json:"spurs"`
+	RunTwiceM float64 `json:"runTwiceM"`
+}
+
 func crossingsJSON(cs []graph.Crossing) []crossingJSON {
 	out := make([]crossingJSON, len(cs))
 	for i, c := range cs {
@@ -271,6 +277,9 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		resp["crossings"] = crossingsJSON(res.Strict.Crossings)
 		resp["runOnceShare"] = res.Strict.RunOnceShare
 		resp["turnArounds"] = res.Strict.TurnArounds
+		if p := res.Strict.Padding; p != nil {
+			resp["padding"] = paddingJSON{Spurs: p.Spurs, RunTwiceM: p.RunTwiceM}
+		}
 	}
 	// Strict is the one mode that explains itself when it is not served: the
 	// runner asked never to be sent along a busy road, and the loop above may do
