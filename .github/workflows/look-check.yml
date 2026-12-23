@@ -1,0 +1,51 @@
+name: look-check
+
+# Asks a pull request that changes how a web or phone page looks for a before
+# and an after image in its body's `## Screenshots` section, or one line saying
+# why there are none (.github/pull_request_template.md). The rules are in
+# .github/scripts/look_check.mjs. Advisory: see docs/ops/deployment.md § Merge
+# gates.
+#
+# Drafts and Dependabot are skipped. `converted_to_draft` is listed so a PR
+# that goes back to draft replaces its red row with a skipped one.
+#
+# Why `pull_request_target`: a PR with merge conflicts gets no `pull_request`
+# run at all (no merge ref; see pr-mergeable.yml), and an edit to the
+# description must still be read. The job checks out the BASE branch only
+# (`pull_request_target`'s default ref) and runs the base branch's script. The
+# PR's description, file names and file contents are untrusted text: the script
+# reads them through the API and parses them, and none reaches a shell.
+
+on:
+  # zizmor: ignore[dangerous-triggers] -- needed: a conflicting PR has no merge ref, so `pull_request` never runs; checks out the base branch only and runs no PR code; the token only reads; the PR's text is parsed as data.
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize, ready_for_review, converted_to_draft]
+
+# The job names its own scopes; the workflow grants none.
+permissions: {}
+
+concurrency:
+  group: look-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: before and after screenshots
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+      - name: Look for screenshots when a page's look changes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/look_check.mjs
