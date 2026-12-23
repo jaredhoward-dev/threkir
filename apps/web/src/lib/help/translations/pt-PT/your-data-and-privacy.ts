@@ -67,6 +67,32 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
+			heading: 'Restaurar algo que eliminou',
+			blocks: [
+				{
+					type: 'p',
+					text: 'Só quando o Threkir o ativar: um registo alimentar, um treino de ginásio, uma rotina de ginásio ou um plano de sessão que elimine vai para **Eliminados recentemente** e fica lá 28 dias. Depois disso, é eliminado definitivamente. Enquanto não estiver ativado, tudo o que eliminar é apagado definitivamente de imediato.',
+				},
+				{
+					type: 'steps',
+					items: [
+						'Na web, abra **Conta** nas Definições e depois **Eliminados recentemente** em **Os seus dados**. Na app do telemóvel, está em **Conta**, no separador **Tu**.',
+						'Selecione **Restaurar** para recuperar um item. A página mostra quanto tempo resta a cada um.',
+						'Para apagar um item mais cedo, selecione **Eliminar definitivamente** e confirme. Na web, também pode escolher **Eliminar definitivamente** ao eliminar um treino de ginásio, uma rotina de ginásio ou um plano de sessão.',
+					],
+				},
+				{
+					type: 'p',
+					text: 'Se uma aula de um clube usar uma rotina de ginásio ou um plano de sessão que elimine, a aula perde-o de imediato. Ao restaurar, só volta à aula se ainda a organizar e se nada mais tiver sido associado entretanto.',
+				},
+				{
+					type: 'note',
+					tone: 'caution',
+					text: 'As corridas ainda não vão para Eliminados recentemente. Uma corrida que elimine é apagada definitivamente.',
+				},
+			],
+		},
+		{
 			heading: 'Eliminar a sua conta',
 			blocks: [
 				{
@@ -111,11 +137,18 @@ export const translation: GuideTranslation = {
 		's2.b1.i1': '6e5ab8a2a6e18194',
 		's2.b1.i2': 'ae5734791b24714c',
 		's2.b1.i3': 'b4f249757f7867a1',
-		's3.heading': '7ab60595358e5d64',
-		's3.b0.i0': '1ff19ec591d3e32c',
-		's3.b0.i1': '4875a916b34863e4',
-		's3.b0.i2': '830592d994cabb71',
-		's3.b1': '681b3186030b78d0',
-		's3.b2': '4abf7820527a0449',
+		's3.heading': '5aeffd23fd4ffca9',
+		's3.b0': 'ac7c69d18fac45ac',
+		's3.b1.i0': '2ad6ac4e40c012a8',
+		's3.b1.i1': 'ee2da43722923b58',
+		's3.b1.i2': '2090bc38fc3836e6',
+		's3.b2': '744d7f36954d98c9',
+		's3.b3': 'b17cfd7bbbbdac8a',
+		's4.heading': '7ab60595358e5d64',
+		's4.b0.i0': '1ff19ec591d3e32c',
+		's4.b0.i1': '4875a916b34863e4',
+		's4.b0.i2': '830592d994cabb71',
+		's4.b1': '681b3186030b78d0',
+		's4.b2': '4abf7820527a0449',
 	},
 };

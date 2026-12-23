@@ -81,7 +81,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Uniquement quand Threkir l\'active, vous choisissez un niveau pour chaque application : lecture seule ; ajout ; ou ajout, modification et suppression. Si Threkir active ensuite quelque chose qui ne figurait pas sur l\'écran de consentement d\'une application connectée, cela reste désactivé pour elle tant que vous ne la reconnectez pas ou ne l\'autorisez pas.',
 						'Threkir vous demande votre accord avant chacune de ces modifications, dans la conversation ou dans Threkir. Si vous ne répondez pas, rien ne change.',
-						'Ce que l\'application supprime reste 28 jours dans « Supprimés récemment ». Vous pouvez le restaurer, ou le supprimer définitivement à tout moment.',
+						'Ce que l\'application supprime reste 28 jours dans **Supprimés récemment**, sous **Compte** dans les Réglages. Vous pouvez le restaurer, ou le supprimer définitivement à tout moment. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]].',
 						'Les activités d\'Apple Santé, de Santé Connect, de Strava et de Garmin restent inchangées. La distance et le temps d\'une course que vous avez enregistrée en direct aussi.',
 						'Avec le dernier niveau, elle peut aussi modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel, unités, premier jour de la semaine et activité par défaut.',
 					],
@@ -158,7 +158,7 @@ export const translation: GuideTranslation = {
 		's3.b0': '7de1ebcaa92433c0',
 		's3.b1.i0': '39ffe2ebde18564a',
 		's3.b1.i1': '801b8c9838ad2480',
-		's3.b1.i2': '3cd8dc564d40c346',
+		's3.b1.i2': '407a4961140c83a6',
 		's3.b1.i3': '32523a7b9225867c',
 		's3.b1.i4': '7f5e636d24391d0b',
 		's4.heading': '67feff885012246b',

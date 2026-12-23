@@ -93,7 +93,7 @@
             "items": [
               "Só quando o Threkir o ativar, escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e eliminar. Se o Threkir ativar depois algo que não constava do ecrã de consentimento de uma app ligada, isso fica desativado para essa app até a ligar outra vez ou o permitir.",
               "O Threkir pergunta-lhe antes de cada uma destas alterações, na conversa ou no Threkir. Se não responder, nada muda.",
-              "O que a app elimina fica 28 dias em “Eliminados recentemente”. Pode restaurá-lo, ou eliminá-lo de vez em qualquer altura.",
+              "O que a app elimina fica 28 dias em **Eliminados recentemente**, em **Conta**, nas Definições. Pode restaurá-lo, ou eliminá-lo definitivamente em qualquer altura. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]].",
               "As atividades da Saúde da Apple, da Conexão Saúde, do Strava e da Garmin ficam como estão. O mesmo acontece à distância e ao tempo de uma corrida que gravou.",
               "Com o último nível, também pode alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição, unidades, primeiro dia da semana e atividade predefinida."
             ]
@@ -591,6 +591,32 @@
               "**Outros formatos** tem as opções anteriores: uma cópia de segurança feita no seu dispositivo, as suas corridas em JSON na web e os ficheiros GPX sozinhos. As contas gratuitas podem pedir uma transferência ao nosso servidor duas vezes por hora; as contas Pro, oito vezes.",
               "Para recuperar uma cópia, abra **Importar corridas** em **Os seus dados** e escolha **Restaurar uma cópia**."
             ]
+          }
+        ]
+      },
+      {
+        "heading": "Restaurar algo que eliminou",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Só quando o Threkir o ativar: um registo alimentar, um treino de ginásio, uma rotina de ginásio ou um plano de sessão que elimine vai para **Eliminados recentemente** e fica lá 28 dias. Depois disso, é eliminado definitivamente. Enquanto não estiver ativado, tudo o que eliminar é apagado definitivamente de imediato."
+          },
+          {
+            "type": "steps",
+            "items": [
+              "Na web, abra **Conta** nas Definições e depois **Eliminados recentemente** em **Os seus dados**. Na app do telemóvel, está em **Conta**, no separador **Tu**.",
+              "Selecione **Restaurar** para recuperar um item. A página mostra quanto tempo resta a cada um.",
+              "Para apagar um item mais cedo, selecione **Eliminar definitivamente** e confirme. Na web, também pode escolher **Eliminar definitivamente** ao eliminar um treino de ginásio, uma rotina de ginásio ou um plano de sessão."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Se uma aula de um clube usar uma rotina de ginásio ou um plano de sessão que elimine, a aula perde-o de imediato. Ao restaurar, só volta à aula se ainda a organizar e se nada mais tiver sido associado entretanto."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "As corridas ainda não vão para Eliminados recentemente. Uma corrida que elimine é apagada definitivamente."
           }
         ]
       },
