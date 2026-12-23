@@ -299,7 +299,7 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 69 tests
+### `apps/mobile_android/test/backup_test.dart` — 75 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
@@ -1346,7 +1346,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1231 tests across 130 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1234 tests across 130 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1539,7 +1539,7 @@ Pins the degrade-don't-throw contract on the two `SocialService` methods whose `
 
 Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pair, issue #1623): the same sixteen cases in the same order, `groupRunRefusal` taking the code and message where web takes the error object.
 
-### `apps/mobile_android/test/group_run_screens_test.dart` — 22 tests
+### `apps/mobile_android/test/group_run_screens_test.dart` — 24 tests
 
 A group run posted without a club on the phone (issue #1623, decisions § 2982, § 2990). The form: Post stays disabled until the public-place tick and then sends the day, time, cadence and zone; the posting-limit refusal reads as its sentence; a park course picked in the form goes with the post and a course that is not live is refused beside the field (issue #1627); a missing pin is named once Post is pressed; the host's edit needs no tick and keeps the start when the day and time did not move. The run's page: a stranger sees Unverified, posted by a runner, Hosted by, the public meeting point note, I'm going and Report; the host gets Edit and Delete and no Report; a run the reader cannot see says so. Near you: a posted run's row carries the Unverified tag and Hosted by, a club event's does not; the fallback offers Post a group run only while the flag read is true. The pin page: Use this pin waits for a pin and a tap drops it, and at 320 dp, 2x text and a 3-button bar the button clears the bar.
 
