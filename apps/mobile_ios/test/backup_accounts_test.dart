@@ -80,6 +80,11 @@ class _Account extends ApiClient {
                 distanceMetres: (r['distance_m'] as num).toDouble(),
               ),
         ],
+        restoredAtByRunId: {
+          for (final r in db.owned(db.runs, uid))
+            if (r['metadata'] case {'restored_at': final String at})
+              r['id'] as String: at,
+        },
         routeIds: _ids(db.routes),
         gymWorkoutIds: _ids(db.gym),
         foodIds: _ids(db.food),
@@ -263,6 +268,21 @@ void main() {
     db.runs[_run(1)]!['metadata'] = <String, dynamic>{};
     await into(db, _alice);
     expect(stamp(1), isNull);
+  });
+
+  test('restoring the same file again keeps the stamp of the first time',
+      () async {
+    final db = _Database();
+    await into(db, _alice);
+    List<Object?> stamps() => [
+          for (final n in [1, 2, 3])
+            (db.runs[_run(n)]!['metadata'] as Map)['restored_at'],
+        ];
+    final first = stamps();
+    expect(first, everyElement(isA<String>()));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await into(db, _alice);
+    expect(stamps(), first);
   });
 
   test('a run the account has from another source is skipped, with its files',

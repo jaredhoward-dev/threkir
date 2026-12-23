@@ -347,7 +347,8 @@ class _ImportScreenState extends State<ImportScreen> {
           await widget.runStore.markBlocked(outcome.blocked);
         }
         final stored = outcome.alreadyStored;
-        await widget.runStore.yieldToStored(stored, owner: userId);
+        await widget.runStore.yieldToStored(stored,
+            owner: userId, holdsMore: outcome.holdsMore);
         storedFilled.removeWhere((r) => stored.containsKey(r.id));
         final failed = outcome.failedIds;
         // A non-empty `failed` set is not an error and never throws: the
@@ -481,10 +482,11 @@ class _ImportScreenState extends State<ImportScreen> {
     }
 
     final api = widget.apiClient;
-    final canSync = api != null && api.userId != null;
+    final userId = api?.userId;
     var pushDeferredCount = 0;
     var alreadyStoredCount = 0;
-    if (canSync && savedRuns.isNotEmpty) {
+    var parkedCount = 0;
+    if (api != null && userId != null && savedRuns.isNotEmpty) {
       if (mounted) setState(() => _status = l10n.importStatusSyncingToCloud);
       var landed = const <Run>[];
       try {
@@ -507,11 +509,16 @@ class _ImportScreenState extends State<ImportScreen> {
         }
         final failed = outcome.failedIds;
         // The server's copy of a run it already held is the one to keep, as
-        // the Strava queue does; the next refresh brings it here.
+        // the Strava queue does; the next refresh brings it here. One whose
+        // copy here holds more is parked for the runner.
         final stored = outcome.alreadyStored.keys.toSet();
         if (stored.isNotEmpty) {
-          await widget.runStore.deleteMany(stored);
-          alreadyStoredCount = stored.length;
+          await widget.runStore.yieldToStored(outcome.alreadyStored,
+              owner: userId, holdsMore: outcome.holdsMore);
+          parkedCount = stored
+              .where((id) => widget.runStore.blockedReason(id) != null)
+              .length;
+          alreadyStoredCount = stored.length - parkedCount;
           savedRuns.removeWhere((r) => stored.contains(r.id));
         }
         // Mark only the runs that successfully uploaded — same
@@ -551,6 +558,9 @@ class _ImportScreenState extends State<ImportScreen> {
       );
       if (alreadyStoredCount > 0) {
         _status = '$_status\n${l10n.importStatusAlreadyHere(alreadyStoredCount)}';
+      }
+      if (parkedCount > 0) {
+        _status = '$_status\n${l10n.historySyncBlocked(parkedCount)}';
       }
     });
   }

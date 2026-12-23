@@ -323,7 +323,7 @@ function supabaseRestoreBackend(): RestoreBackend {
 			if (!userId) throw new Error('Not authenticated');
 			const [runs, routes, gym, food] = await Promise.all([
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from(TABLES.runs).select('id, external_id, started_at, distance_m').eq('user_id', userId);
+					const q = supabase.from(TABLES.runs).select('id, external_id, started_at, distance_m, restored_at:metadata->>restored_at').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
@@ -348,6 +348,9 @@ function supabaseRestoreBackend(): RestoreBackend {
 					startedAtMs: Date.parse(r.started_at),
 					distanceM: Number(r.distance_m ?? 0)
 				})),
+				restoredAtByRunId: new Map(
+					runs.flatMap((r) => (r.restored_at ? [[r.id, r.restored_at] as const] : []))
+				),
 				routeIds: new Set(routes.map((r) => r.id)),
 				gymWorkoutIds: new Set(gym.map((r) => r.id)),
 				foodIds: new Set(food.map((r) => r.id))

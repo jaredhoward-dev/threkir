@@ -438,10 +438,11 @@ class SyncService with WidgetsBindingObserver {
             await runStore.markBlocked(outcome.blocked);
           }
           await runStore.noteRefused(outcome.refused);
-          // The account has these from another source: its copy is the one to
-          // keep, and the next refresh brings it here.
+          // The account has these from another source. Its copy is the one to
+          // keep, unless the one here holds more; then the runner is asked.
           final stored = outcome.alreadyStored;
-          await runStore.yieldToStored(stored, owner: userId);
+          await runStore.yieldToStored(stored,
+              owner: userId, holdsMore: outcome.holdsMore);
           final failed = outcome.failedIds;
           final succeeded = unsynced
               .where((r) => !failed.contains(r.id) && !stored.containsKey(r.id))

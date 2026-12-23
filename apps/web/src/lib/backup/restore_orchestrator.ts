@@ -136,6 +136,8 @@ export interface OwnedRows {
 	runIdByExternalId: ReadonlyMap<string, string>;
 	/** Start and distance of every run, to tell one that came by another way. */
 	runIdentities: readonly RunIdentity[];
+	/** When a backup brought each run back, for the runs one did. */
+	restoredAtByRunId: ReadonlyMap<string, string>;
 	routeIds: ReadonlySet<string>;
 	gymWorkoutIds: ReadonlySet<string>;
 	foodIds: ReadonlySet<string>;
@@ -259,6 +261,7 @@ const NOTHING_OWNED: OwnedRows = {
 	runIds: new Set(),
 	runIdByExternalId: new Map(),
 	runIdentities: [],
+	restoredAtByRunId: new Map(),
 	routeIds: new Set(),
 	gymWorkoutIds: new Set(),
 	foodIds: new Set()
@@ -445,7 +448,11 @@ export async function restoreOrchestrate(
 			const { activity_type, metadata: archived } = coalesceRunActivity(r);
 			// The database announces a run it has not seen before. Stamped, one
 			// brought back is treated as an import instead (`run_is_import`).
-			const metadata = here ? archived : { ...archived, [METADATA_KEYS.restored_at]: restoredAt };
+			// The upsert replaces the whole bag, so a stamp the account's own row
+			// has is carried: an archive made before then does not know it.
+			const stamp = here ? owned.restoredAtByRunId.get(newId) : restoredAt;
+			const metadata =
+				stamp === undefined ? archived : { ...archived, [METADATA_KEYS.restored_at]: stamp };
 			const row: JsonObject = {
 				...r,
 				id: newId,

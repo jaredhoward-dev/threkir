@@ -706,7 +706,8 @@ class LocalRunStore extends ChangeNotifier {
   /// names an external id a different local run also carries, that local run
   /// is a second copy of it: an archive imported here before the same
   /// activity arrived from web or the Strava link. One with a change of its
-  /// own still to send is kept.
+  /// own still to send is kept, and so is one not uploaded yet: its push
+  /// compares the two and knows what this copy would take with it.
   Future<void> _dropOtherCopies(Iterable<Run> pulled) async {
     final serverIdOf = {
       for (final r in pulled)
@@ -719,7 +720,7 @@ class LocalRunStore extends ChangeNotifier {
             when id != s.id &&
                 _summaryVisible(s) &&
                 !_pendingEdits.containsKey(s.id) &&
-                (_syncedIds.contains(s.id) || _importQueue.contains(s.id)))
+                _syncedIds.contains(s.id))
           s.id,
     ];
     if (copies.isNotEmpty) await _deleteMany(copies);
@@ -886,7 +887,9 @@ class LocalRunStore extends ChangeNotifier {
     final stamped = _withLastModified(updated, DateTime.now());
     final stored = asFieldEdit
         ? _withServerUpdatedAt(stamped, serverUpdatedAtOf(previous))
-        : stamped;
+        : runIsImport(stamped)
+            ? _withEditedHere(stamped)
+            : stamped;
     if (asFieldEdit) {
       final pending = _pendingEdits[updated.id];
       final fields = {
@@ -955,6 +958,21 @@ class LocalRunStore extends ChangeNotifier {
   /// Stamp this device's write clock. It orders only the summary index
   /// between this device's own two isolates ([_persistIndex]); it decides no
   /// merge with the server and is never sent ([kRunClientOnlyMetadataKeys]).
+  /// Marks an import the runner changed before it reached the account, so its
+  /// copy never gives way unasked ([yieldToStored]). Never sent.
+  static Run _withEditedHere(Run run) => Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: {...?run.metadata, MetadataKeys.editedHere: true},
+        createdAt: run.createdAt,
+      );
+
   static Run _withLastModified(Run run, DateTime ts) {
     final metadata = Map<String, dynamic>.from(run.metadata ?? {});
     metadata[MetadataKeys.lastModifiedAt] = ts.toUtc().toIso8601String();
@@ -1986,16 +2004,31 @@ class LocalRunStore extends ChangeNotifier {
   /// Drop the phone's copies of imported runs the server already holds under
   /// another id: [storedAs] is this phone's id to the server's, for the
   /// account [owner]. A waiting heart-rate series goes to the server's run
-  /// instead of with the copy, which may have none. Returns the ids kept
-  /// because their series could not be moved.
+  /// instead of with the copy, which may have none.
+  ///
+  /// A copy gives way only when nothing on it would be lost. One in
+  /// [holdsMore], one edited here or one that cannot be read is parked as
+  /// [RunPushBlockReason.alreadyInAccount] for the runner to decide.
+  ///
+  /// Returns the ids to try again, because their series could not be moved.
   Future<Set<String>> yieldToStored(
     Map<String, String> storedAs, {
     required String owner,
+    Set<String> holdsMore = const {},
   }) =>
       _serialised(() async {
         if (storedAs.isEmpty) return const {};
         final kept = <String>{};
+        final parked = <String>{};
         for (final MapEntry(key: id, value: storedId) in storedAs.entries) {
+          if (!hasRun(id)) continue;
+          final copy = await _runByIdRaw(id);
+          if (holdsMore.contains(id) ||
+              copy == null ||
+              copy.metadata?[MetadataKeys.editedHere] == true) {
+            parked.add(id);
+            continue;
+          }
           try {
             final file = _importedHeartRateFile(id);
             if (!file.existsSync()) continue;
@@ -2009,8 +2042,21 @@ class LocalRunStore extends ChangeNotifier {
             kept.add(id);
           }
         }
-        await _deleteMany(storedAs.keys.where((id) => !kept.contains(id)));
+        await _markBlocked({
+          for (final id in parked) id: RunPushBlockReason.alreadyInAccount,
+        });
+        await _deleteMany(storedAs.keys
+            .where((id) => !kept.contains(id) && !parked.contains(id)));
         return kept;
+      });
+
+  /// Have a run parked as [RunPushBlockReason.alreadyInAccount] compared with
+  /// the account again: the runner has deleted the other one. It is parked
+  /// again if the account still has it.
+  Future<void> retryAlreadyInAccount(String runId) => _serialised(() async {
+        if (_blocked[runId] != RunPushBlockReason.alreadyInAccount) return;
+        final run = await _runByIdRaw(runId);
+        if (run != null) await _update(run);
       });
 
   /// Keep the heart-rate series of a run a backup is bringing back, to go up

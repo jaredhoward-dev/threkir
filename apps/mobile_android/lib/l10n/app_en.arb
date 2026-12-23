@@ -36024,6 +36024,14 @@
   "@connectedAppsCannotEditOwn": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn"
   },
+  "runDetailAlreadyInAccountTitle": "Already in your account",
+  "@runDetailAlreadyInAccountTitle": {
+    "description": "Title of the card on an imported or restored run that was kept on this phone because the account already has the same run from another source."
+  },
+  "runDetailAlreadyInAccountBody": "Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.",
+  "@runDetailAlreadyInAccountBody": {
+    "description": "Body of that card. Its buttons are Delete (runDetailDelete), Retry (errorStateRetry) and an export of the GPS trace. Name the retry button with the words errorStateRetry uses."
+  },
   "runDetailDeletedElsewhereTitle": "Deleted on another device",
   "@runDetailDeletedElsewhereTitle": {
     "description": "Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row."
