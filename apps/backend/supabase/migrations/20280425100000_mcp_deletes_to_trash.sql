@@ -19,8 +19,18 @@
 --     routine, not only its id: the next log clears such a record 30 days after
 --     it was made once its item is gone, and an app could then no longer undo a
 --     restored item it had logged.
---   * A food entry logged again with the undo delete_food_entry returned is not
---     restored beside that copy: restore_deleted_item answers `conflict`.
+--     It is kept as `links.app_requests`, where 20280422110000 kept only
+--     `links.app_request_ids`. No workout or routine trashed in that older shape
+--     exists outside test data: `recently_deleted` has never been on in
+--     production, only in the local and CI seed. Session plans still use it.
+--   * A deleted food entry comes back once, by a restore or by the undo
+--     delete_food_entry returned (mcp_log_food with request_id
+--     `undo-<entry id without dashes>`). After the undo, restore_deleted_item
+--     answers `conflict`; after the restore, mcp_log_food writes nothing and
+--     answers the restored entry as repeated. Both take the profile row's lock
+--     and then private.lock_food_undo, so sent together they take turns. A
+--     withdrawal takes the profile row and never the second lock, so nobody
+--     waits in a circle.
 --   * Deleting a food entry for good also removes the day's copy kept for a
 --     repeated connector delete.
 --
@@ -168,6 +178,20 @@ begin
 end;
 $$;
 
+-- Held to commit by whichever of a restore and an undo of one food entry comes
+-- first. Take the caller's user_profiles row first.
+create or replace function private.lock_food_undo(p_user_id uuid, p_id uuid)
+returns void
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtextextended('food_undo:' || p_user_id || ':' || p_id, 0));
+$$;
+
+revoke execute on function private.lock_food_undo(uuid, uuid) from public, anon, authenticated, service_role;
+
 -- From 20280422110000_deleted_items.sql, plus the undone food entry and the
 -- whole request records.
 create or replace function public.restore_deleted_item(p_kind text, p_id uuid)
@@ -191,6 +215,9 @@ begin
       using errcode = 'invalid_parameter_value';
   end if;
   perform 1 from public.user_profiles p where p.id = v_uid for share;
+  if p_kind = 'food' then
+    perform private.lock_food_undo(v_uid, p_id);
+  end if;
 
   begin
     delete from public.deleted_items d
@@ -521,5 +548,154 @@ begin
   values (v_old.id, v_old.user_id, v_gone)
   on conflict (entry_id) do update set entry = excluded.entry, deleted_at = now();
   return v_gone || '{"repeated": false}'::jsonb;
+end;
+$$;
+
+-- From 20280327100000_mcp_refusals_any_connected_app.sql, plus the entry an undo
+-- would bring back when the runner has restored it already.
+create or replace function public.mcp_log_food(payload jsonb)
+returns table (entry jsonb, repeated boolean)
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  c_max_entries constant integer := 20;
+  c_entries_a_day constant integer := 100;
+  v_uid uuid := auth.uid();
+  v_now timestamptz := now();
+  v_at timestamptz;
+  v_slot text;
+  v_entries jsonb;
+  v_rows jsonb := '[]'::jsonb;
+  v_row jsonb;
+  v_i integer;
+  v_allowed boolean;
+  v_retry integer;
+  v_ids uuid[] := '{}';
+  v_id uuid;
+  v_request text;
+  v_prefix text;
+  v_fingerprint text;
+  v_stored text;
+  v_undone uuid;
+begin
+  perform private.mcp_food_write_gate();
+
+  if payload is null or jsonb_typeof(payload) <> 'object' then
+    raise exception 'the payload must be an object' using errcode = 'MCPV1';
+  end if;
+
+  if not payload ? 'request_id' or jsonb_typeof(payload -> 'request_id') = 'null' then
+    raise exception 'request_id is required: send a new UUID for this meal, and the same one only to retry this call' using errcode = 'MCPV1';
+  end if;
+  if jsonb_typeof(payload -> 'request_id') <> 'string'
+     or (payload ->> 'request_id') !~ '^[A-Za-z0-9_-]{8,64}$' then
+    raise exception 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID' using errcode = 'MCPV1';
+  end if;
+  v_request := payload ->> 'request_id';
+
+  if payload ? 'started_at' and jsonb_typeof(payload -> 'started_at') <> 'null' then
+    v_at := private.mcp_food_time(payload -> 'started_at');
+  end if;
+
+  v_slot := private.mcp_food_slot(payload -> 'meal_slot', 'the meal');
+
+  v_entries := payload -> 'entries';
+  if v_entries is null or jsonb_typeof(v_entries) <> 'array' or jsonb_array_length(v_entries) = 0 then
+    raise exception 'entries must list at least one food' using errcode = 'MCPV1';
+  end if;
+  if jsonb_array_length(v_entries) > c_max_entries then
+    raise exception 'at most % entries a call; log the rest in another call', c_max_entries using errcode = 'MCPV1';
+  end if;
+
+  -- Every entry is checked before any is written, so a bad fifth entry
+  -- leaves no partial meal behind for Claude to retry on top of.
+  for v_i in 0 .. jsonb_array_length(v_entries) - 1 loop
+    v_rows := v_rows || jsonb_build_array(private.mcp_food_entry(v_entries -> v_i, 'entry ' || (v_i + 1), v_slot, true));
+  end loop;
+
+  -- The undo of a delete, when the runner has restored that entry since: it is
+  -- back already, so nothing is written. The profile row's lock comes first, as
+  -- in restore_deleted_item, and the gate again after it, for a consent
+  -- withdrawal this waited for.
+  if v_request ~ '^undo-[0-9a-f]{32}$' then
+    v_undone := substr(v_request, 6)::uuid;
+    perform 1 from public.user_profiles p where p.id = v_uid for share;
+    perform private.mcp_food_write_gate();
+    perform private.lock_food_undo(v_uid, v_undone);
+    return query
+      select private.mcp_food_row(f), true
+        from public.food_log f
+       where f.id = v_undone and f.user_id = v_uid;
+    if found then
+      return;
+    end if;
+  end if;
+
+  v_fingerprint := md5(jsonb_build_object('at', extract(epoch from v_at), 'entries', v_rows)::text);
+  v_prefix := 'mcp:' || v_request || ':';
+  perform pg_advisory_xact_lock(hashtextextended('mcp_log_food:' || v_uid || ':' || v_request, 0));
+  select split_part(f.external_id, ':', 3) into v_stored
+    from public.food_log f
+   where f.user_id = v_uid and f.logged_by_connector and left(f.external_id, length(v_prefix)) = v_prefix
+   limit 1;
+  if v_stored is not null and v_stored <> v_fingerprint then
+    raise exception 'this request_id already logged a different meal, which is still in the food log. Send a new request_id to log this one as well, or correct that meal with update_food_entry'
+      using errcode = 'MCPV1';
+  end if;
+  v_prefix := v_prefix || v_fingerprint || ':';
+  if v_stored is not null then
+    return query
+      select private.mcp_food_row(f), true
+        from public.food_log f
+       where f.user_id = v_uid and f.logged_by_connector and left(f.external_id, length(v_prefix)) = v_prefix
+       order by length(f.external_id), f.external_id;
+    return;
+  end if;
+
+  perform private.mcp_food_time_in_window(coalesce(v_at, v_now));
+
+  for v_i in 1 .. jsonb_array_length(v_rows) loop
+    select c.allowed, c.retry_after_seconds into v_allowed, v_retry
+      from public.check_rate_limit(v_uid, 'mcp_food_log_create_day', c_entries_a_day, 86400) c;
+    if not v_allowed then
+      v_retry := greatest(coalesce(v_retry, 0), 60);
+      raise exception 'Connected apps can log at most % food entries a day; nothing was logged. Try again in %, or log it in Threkir.',
+        c_entries_a_day,
+        case when v_retry >= 3600 then ceil(v_retry / 3600.0)::integer || ' hour(s)'
+             else ceil(v_retry / 60.0)::integer || ' minute(s)' end
+        using errcode = 'MCPL1';
+    end if;
+  end loop;
+
+  for v_i in 0 .. jsonb_array_length(v_rows) - 1 loop
+    v_row := v_rows -> v_i;
+    insert into public.food_log as f (
+      user_id, item_name, meal_slot, started_at,
+      calories, protein_g, carbs_g, fat_g,
+      fiber_g, sugar_g, sodium_mg, saturated_fat_g, cholesterol_mg,
+      is_estimate, logged_by_connector, is_public, external_id, last_modified_at
+    ) values (
+      v_uid, v_row ->> 'item_name', v_row ->> 'meal_slot', coalesce(v_at, v_now),
+      (v_row ->> 'calories')::numeric, (v_row ->> 'protein_g')::numeric,
+      (v_row ->> 'carbs_g')::numeric, (v_row ->> 'fat_g')::numeric,
+      (v_row ->> 'fiber_g')::numeric, (v_row ->> 'sugar_g')::numeric,
+      (v_row ->> 'sodium_mg')::numeric, (v_row ->> 'saturated_fat_g')::numeric,
+      (v_row ->> 'cholesterol_mg')::numeric,
+      (v_row ->> 'is_estimate')::boolean, true, false,
+      v_prefix || (v_i + 1),
+      v_now
+    )
+    returning f.id into v_id;
+    v_ids := v_ids || v_id;
+  end loop;
+
+  return query
+    select private.mcp_food_row(f), false
+      from public.food_log f
+      join unnest(v_ids) with ordinality as k(id, n) on k.id = f.id
+     order by k.n;
 end;
 $$;

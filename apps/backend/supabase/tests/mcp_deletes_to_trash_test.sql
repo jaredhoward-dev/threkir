@@ -9,13 +9,14 @@
 --   4. An app may undo again what was restored, also when the record of its
 --      request was cleared meanwhile.
 --   5. A repeated food delete answers as the first did; an entry logged again
---      with the undo is not restored beside the copy; deleting for good leaves
---      no copy.
+--      with the undo is not restored beside the copy, and an undo sent after a
+--      restore, once or twice, writes nothing and answers the restored entry;
+--      deleting for good leaves no copy.
 --   6. Withdrawing health-data consent empties the food, and refuses the rest.
 --   7. A delete spends none of the daily limits, and the purge takes these rows.
 --   8. The connector role reaches nothing in the trash.
 begin;
-select plan(51);
+select plan(62);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -203,6 +204,55 @@ reset role;
 select is((select count(*)::int from replies where k = 'second' and until is not null), 4, 'and all four can be restored again');
 
 -- ── 5. Food: undo and restore, and gone for good ──
+-- Restored first. The 'edited' and 'shared' entries are ordinary ones.
+create function pg_temp.undo(p_id uuid) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_array(r.entry -> 'id', r.repeated)) from mcp_log_food(jsonb_build_object(
+    'request_id', 'undo-' || replace(p_id::text, '-', ''), 'entries', '[{"item_name":"Porridge","calories":320}]'::jsonb)) r;
+$$;
+create function pg_temp.meals() returns integer language sql security definer as $$
+  select count(*)::integer from public.food_log where user_id = '7a000000-0000-4000-8000-0000000000a1';
+$$;
+create function pg_temp.spent() returns integer language sql security definer as $$
+  select sum(count)::integer from public.rate_limits where user_id = '7a000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_food_log_create_day';
+$$;
+create temporary table meals_before on commit drop as select pg_temp.meals() as n, pg_temp.spent() as spent;
+set local role mcp_connector;
+select pg_temp.remove('food', 'shared', 'undo-after');
+reset role;
+select pg_temp.act_as('runner');
+set local role authenticated;
+select is(restore_deleted_item('food', pg_temp.id_of('food', 'shared')), 'restored', 'the runner restores a meal an app deleted');
+reset role;
+select pg_temp.act_as('app');
+set local role mcp_connector;
+select is(pg_temp.undo(pg_temp.id_of('food', 'shared')), jsonb_build_array(jsonb_build_array(pg_temp.id_of('food', 'shared'), true)),
+  'an undo after the restore answers the restored entry as repeated');
+select is(pg_temp.undo(pg_temp.id_of('food', 'shared')), jsonb_build_array(jsonb_build_array(pg_temp.id_of('food', 'shared'), true)),
+  'and so does the undo sent twice');
+reset role;
+select is(array[pg_temp.meals(), pg_temp.spent()], (select array[n, spent] from meals_before), 'neither wrote an entry or spent the daily limit');
+
+-- Another runner's entry id is no undo of this runner's: it answers a new entry
+-- of the caller's own and shows nothing of theirs.
+create temporary table theirs on commit drop as select to_jsonb(f) as row from food_log f where id = '7a000000-0000-4000-8000-00000000f002';
+set local role mcp_connector;
+select is(pg_temp.undo('7a000000-0000-4000-8000-00000000f002') #>> '{0,1}', 'false', 'another runner''s id finds nothing to answer');
+reset role;
+select is((select to_jsonb(f) from food_log f where id = '7a000000-0000-4000-8000-00000000f002'), (select row from theirs), 'their entry is untouched');
+select is(pg_temp.meals(), (select n + 1 from meals_before), 'and the caller gets an entry of their own');
+
+-- Request ids that are not an undo, one of them an entry's bare id.
+set local role mcp_connector;
+select is((select r.repeated from mcp_log_food(jsonb_build_object('request_id', pg_temp.id_of('food', 'shared'),
+  'entries', '[{"item_name":"Tea","calories":2}]'::jsonb)) r), false, 'an ordinary request id logs a new entry');
+select is((select r.repeated from mcp_log_food(jsonb_build_object('request_id', pg_temp.id_of('food', 'shared'),
+  'entries', '[{"item_name":"Tea","calories":2}]'::jsonb)) r), true, 'its retry answers that entry');
+select is((select r.repeated from mcp_log_food('{"request_id":"undo-breakfast","entries":[{"item_name":"Toast","calories":90}]}'::jsonb) r), false,
+  'an id that only begins like an undo does too');
+reset role;
+select is(pg_temp.meals(), (select n + 3 from meals_before), 'two more entries, none twice');
+
+-- Undone first.
 set local role mcp_connector;
 select mcp_log_food(jsonb_build_object('request_id', 'undo-' || replace(pg_temp.id_of('food', 'on')::text, '-', ''),
   'entries', '[{"item_name":"Porridge","calories":320}]'::jsonb));
@@ -242,6 +292,7 @@ select ok(
   not has_table_privilege('mcp_connector', 'public.deleted_items', 'select')
   and not has_function_privilege('mcp_connector', 'private.put_in_trash(uuid, text, uuid)', 'execute')
   and not has_function_privilege('authenticated', 'private.put_in_trash(uuid, text, uuid)', 'execute')
+  and not has_function_privilege('mcp_connector', 'private.lock_food_undo(uuid, uuid)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.move_to_trash(text, uuid)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.list_deleted_items(timestamptz, integer)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.restore_deleted_item(text, uuid)', 'execute')
