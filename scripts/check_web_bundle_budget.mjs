@@ -594,7 +594,13 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // the session page and its player +5.7, /nutrition +3.7, the session plan form
 // +2.2, the Log food panel +2.1, the step labels +0.3; the rest is spread over
 // shared chunks. 2982 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2988;
+// Raised for connected-app levels, Recently deleted and the recap's error page
+// (PR #1700, issue #1684). Route-level code only, no dependency change; the
+// largest chunk reads 299 KB on both sides. Local builds of each: 2976 KB
+// across 709 files on main (7d2cc45ea2) and 2990 across 715 on the branch,
+// which also carries that PR's earlier session, routine and park work.
+// 2990 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2996;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
