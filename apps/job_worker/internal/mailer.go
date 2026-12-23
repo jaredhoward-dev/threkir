@@ -8,6 +8,7 @@ import (
 	"html"
 	"net"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"time"
@@ -89,6 +90,27 @@ func (s *SMTPSender) Send(ctx context.Context, to string, msg Email) error {
 // server does not hold the urgent loop for the whole job clock.
 const smtpSendTimeout = time.Minute
 
+// unansweredSendError is a message handed over in full to a server that never
+// said whether it took it. Mail about the runner's own account is worth sending
+// again; bulk mail is not (sendBulk).
+type unansweredSendError struct{ err error }
+
+func (e *unansweredSendError) Error() string { return "no answer after the message: " + e.err.Error() }
+func (e *unansweredSendError) Unwrap() error { return e.err }
+
+// sendBulk sends a digest or a drip, and takes a message the server never
+// answered for as sent. Failing the job instead would not be enough: the daily
+// drip sweep queues again whatever is not done.
+func (w *Worker) sendBulk(ctx context.Context, userID, to string, msg Email) error {
+	err := w.Email.Send(ctx, to, msg)
+	var unanswered *unansweredSendError
+	if errors.As(err, &unanswered) {
+		w.Log.Warn("bulk mail: the server never answered; not sent again", "user_id", userID, "err", err)
+		return nil
+	}
+	return err
+}
+
 // deliver is net/smtp.SendMail bound to ctx. SendMail has no deadline at all,
 // so a server that accepts the connection and goes quiet would hold a claim
 // loop for ever, and outlast the wait after which private.requeue_lost_jobs
@@ -109,7 +131,8 @@ func (s *SMTPSender) deliver(ctx context.Context, from, to string, raw []byte) (
 	defer stop()
 	defer func() {
 		// Closing the connection surfaces as a network error; the reason is ctx.
-		if err != nil && ctx.Err() != nil {
+		var unanswered *unansweredSendError
+		if err != nil && ctx.Err() != nil && !errors.As(err, &unanswered) {
 			err = ctx.Err()
 		}
 	}()
@@ -146,7 +169,12 @@ func (s *SMTPSender) deliver(ctx context.Context, from, to string, raw []byte) (
 		return err
 	}
 	if err := body.Close(); err != nil {
-		return err
+		// A reply is a refusal. No reply says nothing: the server may have it.
+		var refused *textproto.Error
+		if errors.As(err, &refused) {
+			return err
+		}
+		return &unansweredSendError{errors.Join(ctx.Err(), err)}
 	}
 	// The server has the message. A failed goodbye must not send it again.
 	_ = c.Quit()

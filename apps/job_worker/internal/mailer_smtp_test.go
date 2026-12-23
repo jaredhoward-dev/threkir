@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/smtp"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +39,13 @@ func smtpServer(t *testing.T, greet bool, answer func(cmd string) string) string
 			if inData {
 				if line == "." {
 					inData = false
+					switch out := answer("."); {
+					case out == "":
+						return
+					case strings.HasPrefix(out, "4"):
+						_, _ = conn.Write([]byte(out + "\r\n"))
+						continue
+					}
 					_, _ = conn.Write([]byte("250 queued\r\n"))
 				}
 				continue
@@ -145,5 +154,68 @@ func TestSMTPSender_AnUpgradeThatFailsSendsNothing(t *testing.T) {
 	defer mu.Unlock()
 	if got := strings.Join(cmds, "|"); !strings.Contains(got, "STARTTLS") || strings.Contains(got, "MAIL FROM") {
 		t.Fatalf("commands: %s", got)
+	}
+}
+
+// takesTheMessage answers up to the end of the message with atEnd.
+func takesTheMessage(atEnd func() string) func(string) string {
+	return func(cmd string) string {
+		switch cmd {
+		case "DATA":
+			return "354 go"
+		case ".":
+			return atEnd()
+		}
+		return "250 ok"
+	}
+}
+
+func TestSendBulk_AMessageNobodyAnsweredForIsNotSentAgain(t *testing.T) {
+	quiet := make(chan struct{})
+	t.Cleanup(func() { close(quiet) })
+	for name, atEnd := range map[string]func() string{
+		"the server hangs up":   func() string { return "" },
+		"the server goes quiet": func() string { <-quiet; return "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			s := &SMTPSender{Addr: smtpServer(t, true, takesTheMessage(atEnd)), From: "a@b.c"}
+			w := &Worker{Email: s, Log: slog.New(slog.DiscardHandler)}
+			if err := w.sendBulk(ctx, "u1", "d@e.f", Email{Subject: "s", Body: "b"}); err != nil {
+				t.Fatalf("a retry could send it twice: %v", err)
+			}
+		})
+	}
+}
+
+func TestSendBulk_ARefusedMessageIsStillAFailure(t *testing.T) {
+	s := &SMTPSender{Addr: smtpServer(t, true, takesTheMessage(func() string { return "451 try later" })), From: "a@b.c"}
+	w := &Worker{Email: s, Log: slog.New(slog.DiscardHandler)}
+	if err := w.sendBulk(context.Background(), "u1", "d@e.f", Email{Subject: "s", Body: "b"}); err == nil || !strings.Contains(err.Error(), "451") {
+		t.Fatalf("err=%v, want the refusal", err)
+	}
+}
+
+func TestSMTPSender_AnAccountEmailNobodyAnsweredForIsRetried(t *testing.T) {
+	quiet := make(chan struct{})
+	t.Cleanup(func() { close(quiet) })
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	s := &SMTPSender{Addr: smtpServer(t, true, takesTheMessage(func() string { <-quiet; return "" })), From: "a@b.c"}
+	if err := s.Send(ctx, "d@e.f", Email{Subject: "s", Body: "b"}); !isTransient(err) {
+		t.Fatalf("err=%v, want one the worker retries", err)
+	}
+}
+
+func TestBulkHandlersSendThroughSendBulk(t *testing.T) {
+	for _, f := range []string{"handler_weekly_digest.go", "handler_lifecycle_drip.go"} {
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(src), "w.sendBulk(") || strings.Contains(string(src), "w.Email.Send(") {
+			t.Errorf("%s: bulk mail goes through sendBulk", f)
+		}
 	}
 }
