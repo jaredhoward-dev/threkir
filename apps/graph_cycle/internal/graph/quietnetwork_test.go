@@ -305,7 +305,7 @@ func TestStrictOutOfTimeKeepsTheOfferItHas(t *testing.T) {
 
 func TestStrictOfferIsRarelyWellShort(t *testing.T) {
 	// Against what the first search serves when simply asked for less, in steps
-	// of 3%, on random towns.
+	// of 3%, on random towns. Mid-street turn-arounds are cut from both.
 	ctx := context.Background()
 	offers, short, coarseShort := 0, 0, 0
 	for seed := range int64(200) {
@@ -325,7 +325,7 @@ func TestStrictOfferIsRarelyWellShort(t *testing.T) {
 		network := g.quietNetwork(ctx, src, strictMaxCrossings, quietNetworkCapM)
 		coarse := g.shorterCandidates(ctx, src, target, network, found)
 		finer := g.finerCandidates(ctx, src, target, network, coarse)
-		offer, before := largestCleanUnder(finer, target), largestCleanUnder(coarse, target)
+		offer, before := largestCleanUnder(g.withoutUTurns(finer), target), largestCleanUnder(g.withoutUTurns(coarse), target)
 		if offer == nil || before == nil || inDistanceBand(offer.DistanceM, target) {
 			continue
 		}
@@ -336,7 +336,9 @@ func TestStrictOfferIsRarelyWellShort(t *testing.T) {
 		best := 0.0
 		for ask := target * 0.97; ask*(1+distanceBand) > best && ask > target*0.05; ask *= 0.97 {
 			if res, ok := g.serveStrict(search(ask), ask); ok && res.Best.DistanceM < target {
-				best = math.Max(best, res.Best.DistanceM)
+				for _, l := range g.withoutUTurns([]*Loop{res.Best}) {
+					best = math.Max(best, l.DistanceM)
+				}
 			}
 		}
 		if offer.DistanceM < 0.95*best {

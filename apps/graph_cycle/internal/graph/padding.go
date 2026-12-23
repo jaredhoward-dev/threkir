@@ -88,25 +88,37 @@ func (g *Graph) trimUTurns(path []int32) []int32 {
 	return out
 }
 
-// padLoops adds spurs to the candidates. fits is the best result within
-// distanceBand of targetM; when there is none, short is the longest below it.
-// The loops with the most street run once are tried first: that is what limits
-// how far a loop can be padded, and what is left of it in the end.
-func (g *Graph) padLoops(ctx context.Context, candidates []*Loop, targetM float64) (fits, short *QuietOffer) {
-	type base struct {
-		*Loop
-		once float64
-	}
-	var bases []base
+// withoutUTurns is the candidates that are still real loops once their mid-street
+// turn-arounds are cut off, each once.
+func (g *Graph) withoutUTurns(candidates []*Loop) []*Loop {
+	var out []*Loop
 	for _, c := range candidates {
 		if c.AreaEfficiency < spurFloor {
 			continue
 		}
 		l := g.loopFromPath(g.trimUTurns(c.path))
-		if l == nil || l.AreaEfficiency < spurFloor || l.DistanceM >= targetM || inDistanceBand(l.DistanceM, targetM) {
+		if l == nil || l.AreaEfficiency < spurFloor {
 			continue
 		}
-		if !slices.ContainsFunc(bases, func(b base) bool { return slices.Equal(b.path, l.path) }) {
+		if !slices.ContainsFunc(out, func(o *Loop) bool { return slices.Equal(o.path, l.path) }) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// padLoops adds spurs to loops that turn round nowhere but at street ends. fits is the best result within
+// distanceBand of targetM; when there is none, short is the longest below it.
+// The loops with the most street run once are tried first: that is what limits
+// how far a loop can be padded, and what is left of it in the end.
+func (g *Graph) padLoops(ctx context.Context, loops []*Loop, targetM float64) (fits, short *QuietOffer) {
+	type base struct {
+		*Loop
+		once float64
+	}
+	var bases []base
+	for _, l := range loops {
+		if l.DistanceM < targetM && !inDistanceBand(l.DistanceM, targetM) {
 			bases = append(bases, base{l, g.strictReport(l.path).RunOnceShare * l.DistanceM})
 		}
 	}

@@ -361,7 +361,8 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 		strict.QuietNetwork = network
 		return strict
 	}
-	fits, short := g.padLoops(diagnosis, candidates, targetM)
+	trimmed := g.withoutUTurns(candidates)
+	fits, short := g.padLoops(diagnosis, trimmed, targetM)
 	if fits != nil {
 		fits.Loop.share = g.preferredShare(fits.Loop, PrefQuietStrict)
 		return CycleResult{
@@ -373,7 +374,7 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 			QuietNetwork:   network,
 		}
 	}
-	if l := largestCleanUnder(candidates, targetM); l != nil {
+	if l := largestCleanUnder(trimmed, targetM); l != nil {
 		res.QuietOffer = &QuietOffer{Loop: l, Report: g.strictReport(l.path)}
 		if short != nil && short.Loop.DistanceM > padOfferGain*l.DistanceM {
 			res.QuietOffer = short

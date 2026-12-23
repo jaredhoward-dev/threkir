@@ -128,6 +128,9 @@ func TestPaddedLoopsKeepEveryRule(t *testing.T) {
 			continue
 		}
 		res := strictAt(g, src, target)
+		if o := res.QuietOffer; o != nil && !slices.Equal(g.trimUTurns(o.Loop.path), o.Loop.path) {
+			t.Fatalf("seed %d: the offer %v turns round mid-street", seed, o.Loop.path)
+		}
 		if o := res.QuietOffer; o != nil && o.Report.Padding != nil {
 			offered++
 			checkPadded(t, g, src, o.Loop, o.Report.Padding)

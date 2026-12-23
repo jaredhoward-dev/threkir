@@ -37,7 +37,8 @@ type QuietNetwork struct {
 }
 
 // QuietOffer is the longest strict loop found when none fits the length asked
-// for. It keeps every strict rule and is always shorter than the ask. It may be
+// for. It keeps every strict rule, turns round only where a street ends, and is
+// always shorter than the ask. It may be
 // padded with dead-end spurs, which its report then says.
 type QuietOffer struct {
 	Loop   *Loop
