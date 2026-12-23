@@ -262,6 +262,14 @@ export function resumeResults(
 }
 
 /**
+ * Whether there is anything to save: at least one movement was completed.
+ * Skipped steps and rests are nothing done.
+ */
+export function hasCompletedMovement(results: SessionStepResult[]): boolean {
+	return results.some((r) => r.kind !== 'rest' && r.status === 'completed');
+}
+
+/**
  * When the current idle interval began: the phase start of a wait for Start
  * or of an untimed (reps) step running, else null.
  */

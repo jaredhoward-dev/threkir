@@ -476,7 +476,13 @@ export const PAIRS = [
 			{ file: 'apps/mobile_android/lib/meal_template.dart', decl: '_slots', shape: 'strings' },
 			{ file: 'apps/mobile_android/lib/recipe.dart', decl: '_slots', shape: 'strings' },
 			{
-				file: 'apps/mobile_android/lib/screens/nutrition_screen.dart',
+				file: 'apps/mobile_android/lib/widgets/nutrition_meal_card.dart',
+				decl: '_slotLabel',
+				shape: 'switch',
+				allowMissing: ['snack'],
+			},
+			{
+				file: 'apps/mobile_android/lib/widgets/nutrition_edit_sheet.dart',
 				decl: '_slotLabel',
 				shape: 'switch',
 				allowMissing: ['snack'],

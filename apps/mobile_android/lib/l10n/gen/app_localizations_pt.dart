@@ -11231,10 +11231,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get prefsSectionFueling => 'Reabastecimento de prova';
+  String get prefsSectionFueling => 'Abastecimento em prova';
 
   @override
-  String get prefsCarbsPerHour => 'Carboidratos por hora';
+  String get prefsCarbsPerHour => 'Hidratos de carbono por hora';
 
   @override
   String prefsCarbsPerHourValue(int grams) {
@@ -14454,9 +14454,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymRoutineDeleted => 'Rotina eliminada';
 
   @override
-  String get gymRoutineDeleteFailed => 'Não foi possível eliminar esta rotina.';
-
-  @override
   String get gymRoutineCreated => 'Rotina guardada';
 
   @override
@@ -14633,26 +14630,57 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionTitle => 'Nutrição';
 
   @override
-  String get nutritionDayNavLabel => 'Dia do diário';
-
-  @override
-  String get nutritionDayPrevious => 'Dia anterior';
-
-  @override
-  String get nutritionDayNext => 'Próximo dia';
-
-  @override
   String get nutritionDayToday => 'Hoje';
-
-  @override
-  String get nutritionDayYesterday => 'Ontem';
 
   @override
   String get nutritionDayBackfillHint =>
       'Tudo o que registar aqui é adicionado a este dia.';
 
   @override
-  String get nutritionDayEmptyPast => 'Nada registado neste dia.';
+  String get nutritionDayLoadFailed =>
+      'Não foi possível carregar a comida deste dia.';
+
+  @override
+  String get nutritionMealNotLoaded => 'Não carregado';
+
+  @override
+  String get nutritionAmountHint => '1 é o que registou. 2 é o dobro.';
+
+  @override
+  String get nutritionAmountLess => 'Menos';
+
+  @override
+  String get nutritionAmountMore => 'Mais';
+
+  @override
+  String get nutritionItemNameRequired => 'Introduza o nome do alimento.';
+
+  @override
+  String get nutritionRecentMoreHeading => 'Mais alimentos recentes';
+
+  @override
+  String nutritionSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n alimentos encontrados',
+      one: '$n alimento encontrado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nutritionDayTodayDate(String date) {
+    return 'Hoje, $date';
+  }
+
+  @override
+  String get nutritionTotalsPartial =>
+      'Os totais contam apenas a comida guardada neste telemóvel.';
+
+  @override
+  String get nutritionWorkoutsLoadFailed =>
+      'Não foi possível carregar os treinos deste dia. As suas metas de calorias e água não os incluem.';
 
   @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
@@ -14687,7 +14715,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get platePhotoIntro =>
-      'Tire ou escolha uma fotografia da sua refeição. O Threkir estima o que está no prato, e verifica e edita cada entrada antes de guardar.';
+      'Tire ou escolha uma fotografia da sua refeição. O Threkir estima o que está no prato, e o utilizador verifica e edita cada entrada antes de guardar.';
 
   @override
   String get platePhotoTakePhoto => 'Tirar fotografia';
@@ -14745,7 +14773,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get platePhotoCarbs => 'Hidratos de carbono (g)';
 
   @override
-  String get platePhotoFat => 'Gordura (g)';
+  String get platePhotoFat => 'Gorduras (g)';
 
   @override
   String platePhotoSave(int count) {
@@ -14786,7 +14814,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionProtein => 'Proteínas';
 
   @override
-  String get nutritionCarbs => 'Carboidratos';
+  String get nutritionCarbs => 'Hidratos de carbono';
 
   @override
   String get nutritionFat => 'Gorduras';
@@ -14971,6 +14999,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '$n kcal consumidas';
+  }
+
+  @override
   String get nutritionOnTarget => 'Na meta';
 
   @override
@@ -14988,11 +15021,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get nutritionWaterGoalReached => 'Meta atingida';
-
-  @override
-  String nutritionWaterRemaining(String n) {
-    return '$n L restantes';
-  }
 
   @override
   String get nutritionWeekOnGoal => 'Na meta';
@@ -15015,7 +15043,7 @@ class AppLocalizationsPt extends AppLocalizations {
       other: '$total dias',
       one: '$total dia',
     );
-    return 'Proteína $met/$_temp0';
+    return 'Proteínas $met/$_temp0';
   }
 
   @override
@@ -15059,11 +15087,93 @@ class AppLocalizationsPt extends AppLocalizations {
       'Indique uma frequência cardíaca máxima medida, num esforço intenso ou num teste, para que as suas zonas se ajustem a si.';
 
   @override
-  String get nutritionEmptyTitle => 'Nada registado hoje';
+  String get nutritionCalendarOpen => 'Mostrar o mês';
 
   @override
-  String get nutritionEmptyBody =>
-      'Registe uma refeição para acompanhar as suas calorias e macros.';
+  String get nutritionCalendarClose => 'Mostrar a semana';
+
+  @override
+  String get nutritionCalendarKey =>
+      'A barra por baixo de cada dia mostra quanto comeu em relação à sua meta.';
+
+  @override
+  String nutritionCalendarDayLogged(String date, String n) {
+    return '$date, $n kcal';
+  }
+
+  @override
+  String nutritionCalendarDayEmpty(String date) {
+    return '$date, nada registado';
+  }
+
+  @override
+  String get nutritionMacrosToggle => 'Macros';
+
+  @override
+  String nutritionAddToMeal(String meal) {
+    return 'Adicionar comida ao $meal';
+  }
+
+  @override
+  String nutritionAddUsual(String item, String meal) {
+    return 'Adicionar $item ao $meal';
+  }
+
+  @override
+  String nutritionFoodAdded(String item) {
+    return 'Adicionado: $item';
+  }
+
+  @override
+  String get nutritionRecentHeading => 'Alimentos recentes';
+
+  @override
+  String get nutritionSavedHeading => 'Refeições e receitas guardadas';
+
+  @override
+  String get nutritionAddDone => 'Concluído';
+
+  @override
+  String nutritionAddedCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n alimentos adicionados',
+      one: '$n alimento adicionado',
+      zero: '$n alimentos adicionados',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionEditTitle => 'Editar alimento';
+
+  @override
+  String get nutritionEditSave => 'Guardar';
+
+  @override
+  String get nutritionEditFailed =>
+      'Não foi possível guardar a alteração. Tente novamente.';
+
+  @override
+  String get nutritionEditAmount => 'Quantidade';
+
+  @override
+  String nutritionMealMenu(String meal) {
+    return 'Mais ações do $meal';
+  }
+
+  @override
+  String get nutritionMealSeeDetail => 'Ver detalhes';
+
+  @override
+  String get nutritionMealSaveAsMeal => 'Guardar como refeição';
+
+  @override
+  String get nutritionMealSaveAsRecipe => 'Guardar como receita';
+
+  @override
+  String get nutritionMoreHeading => 'Nutrientes e tendências';
 
   @override
   String get nutritionSlotBreakfast => 'Pequeno-almoço';
@@ -15078,13 +15188,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionSlotSnack => 'Lanche';
 
   @override
-  String get nutritionMealProtein => 'Proteína';
+  String get nutritionMealProtein => 'Proteínas';
 
   @override
-  String get nutritionMealCarbs => 'Carboidratos';
+  String get nutritionMealCarbs => 'Hidratos de carbono';
 
   @override
-  String get nutritionMealFat => 'Gordura';
+  String get nutritionMealFat => 'Gorduras';
 
   @override
   String get nutritionMealItemsHeading => 'Itens';
@@ -15192,16 +15302,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionCancel => 'Cancelar';
 
   @override
-  String get nutritionTemplates => 'Modelos de refeição';
-
-  @override
-  String get nutritionSaveAsMeal => 'Guardar como refeição';
-
-  @override
-  String get nutritionSaveAsMealDescription =>
-      'Volte a registar a comida deste dia com um toque';
-
-  @override
   String get nutritionSaveAsMealTitle => 'Guardar como modelo de refeição';
 
   @override
@@ -15220,25 +15320,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String nutritionTemplateSaveFailed(String error) {
     return 'Não foi possível guardar o modelo: $error';
-  }
-
-  @override
-  String get nutritionLogTemplate => 'Registar';
-
-  @override
-  String nutritionTemplateLogged(int n, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n itens registados',
-      one: '$n item registado',
-    );
-    return '$_temp0 de $name.';
-  }
-
-  @override
-  String nutritionTemplateLogFailed(String error) {
-    return 'Não foi possível registar o modelo: $error';
   }
 
   @override
@@ -15271,16 +15352,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get nutritionRecipes => 'Receitas';
-
-  @override
-  String get nutritionSaveAsRecipe => 'Guardar como receita';
-
-  @override
-  String get nutritionSaveAsRecipeDescription =>
-      'Transforme a comida deste dia num prato com porções';
-
-  @override
   String get nutritionSaveAsRecipeTitle => 'Guardar como receita';
 
   @override
@@ -15305,19 +15376,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String nutritionRecipeSaveFailed(String error) {
     return 'Não foi possível guardar a receita: $error';
-  }
-
-  @override
-  String get nutritionLogRecipe => 'Registar';
-
-  @override
-  String nutritionRecipeLogged(int n, String name) {
-    return '$name registada ($n porção).';
-  }
-
-  @override
-  String nutritionRecipeLogFailed(String error) {
-    return 'Não foi possível registar a receita: $error';
   }
 
   @override
@@ -15382,9 +15440,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível alterar a visibilidade.';
 
   @override
-  String get sessionSteps => 'Sequência';
-
-  @override
   String sessionStepHold(Object name, Object seconds) {
     return '$name · sustentar ${seconds}s';
   }
@@ -15417,7 +15472,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String sessionEstDuration(Object minutes) {
-    return '~ $minutes min';
+    return 'Cerca de $minutes min';
   }
 
   @override
@@ -15495,14 +15550,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymDraftResume => 'Retomar';
 
   @override
-  String get gymDraftRoutineChangedTitle =>
-      'Esta rotina mudou desde que começou';
-
-  @override
-  String get gymDraftRoutineChangedBody =>
-      'Se retomar, essas séries vão parar aos exercícios errados. Guarde-as como estão e comece a rotina de novo.';
-
-  @override
   String get gymDraftSave => 'Guardar como está';
 
   @override
@@ -15574,7 +15621,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get sessionRunDone => 'Feito';
+  String get sessionRunDone => 'Concluir movimento';
+
+  @override
+  String get sessionRunEndRest => 'Terminar descanso';
 
   @override
   String get sessionRunSkip => 'Ignorar';
@@ -15586,15 +15636,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunResume => 'Retomar';
 
   @override
-  String get sessionRunAbandon => 'Abandonar';
+  String get sessionRunAbandon => 'Terminar sessão';
 
   @override
-  String get sessionRunFinish => 'Concluir';
-
-  @override
-  String sessionRunRemaining(Object seconds) {
-    return '${seconds}s';
-  }
+  String get sessionRunFinish => 'Concluir sessão';
 
   @override
   String get sessionRunComplete => 'Sessão concluída';
@@ -15644,6 +15689,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunSaveFailed => 'Não foi possível guardar a sessão';
 
   @override
+  String get sessionRunEndTitle => 'Terminar a sessão?';
+
+  @override
+  String sessionRunEndBody(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total movimentos',
+      one: '$total movimento',
+    );
+    return 'Fez $done de $_temp0, por completo ou em parte. O relógio está parado.';
+  }
+
+  @override
   String get sessionRunDiscardTitle => 'Descartar a sessão?';
 
   @override
@@ -15663,11 +15722,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunVerdictAbandoned => 'Abandonada';
 
   @override
-  String sessionRunStepCount(int index, int total) {
-    return 'Etapa $index de $total';
-  }
-
-  @override
   String get sessionRunSwitchSides => 'Troque de lado';
 
   @override
@@ -15677,10 +15731,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunGetReady => 'Prepare-se';
 
   @override
-  String get sessionRunBack => 'Voltar';
+  String get sessionRunBack => 'Voltar ao anterior';
 
   @override
-  String get sessionRunRestart => 'Reiniciar passo';
+  String get sessionRunRestart => 'Reiniciar este movimento';
 
   @override
   String get sessionRunGo => 'Já';
@@ -16278,7 +16332,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get roadbookHeat => 'Calor';
 
   @override
-  String get roadbookCarbs => 'Carboidratos';
+  String get roadbookCarbs => 'Hidratos de carbono';
 
   @override
   String get roadbookFluid => 'Líquido';
@@ -19119,7 +19173,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String nutritionEntryRemoved(String item) {
-    return '$item removido';
+    return 'Removido: $item';
   }
 
   @override
@@ -27305,14 +27359,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, desnível, parciais por quilómetro e por milha, voltas, se adicionou a corrida manualmente e se terminou';
 
   @override
-  String get connectedAppsCanRunNotes =>
-      'Só quando o Threkir o ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
-
-  @override
-  String get connectedAppsCanMore =>
-      'Só quando o Threkir o ativar: os seus ténis e bicicletas, o nome e a distância das suas rotas guardadas (nunca o mapa), as suas medalhas, sequências e desafios, e as suas unidades, o primeiro dia da semana e a atividade predefinida';
-
-  @override
   String get connectedAppsCanWeekly => 'Os seus totais semanais';
 
   @override
@@ -27345,10 +27391,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Apenas se tiver dado o consentimento de dados de saúde: o seu registo alimentar (os alimentos, calorias e nutrientes de cada refeição, e os totais de cada dia), a água que registou em cada dia e as suas metas diárias de nutrição com o que ainda falta delas. O seu peso, altura, idade e sexo não são enviados, embora a sua meta de proteína acompanhe o seu peso';
 
   @override
-  String get connectedAppsCanMoreHealth =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: as suas pontuações de prontidão e de carga de treino (não a sua frequência cardíaca), e as suas refeições guardadas, receitas e plano de nutrição';
-
-  @override
   String get connectedAppsChangeHeading => 'Pode alterar';
 
   @override
@@ -27360,36 +27402,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Só quando o Threkir o ativar: criar rotinas de ginásio com exercícios, séries, repetições e cargas, e eliminar as que a própria app criou.';
 
   @override
-  String get connectedAppsChangeGymWorkouts =>
-      'Só quando o Threkir o ativar: registar um treino de ginásio que lhe disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que tenha terminado. A app pode remover o que ela própria registou se não o tiver alterado desde então. O que a app regista é privado enquanto não o partilhar.';
-
-  @override
   String get connectedAppsChangeFoodLog =>
       'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes) e alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias.';
-
-  @override
-  String get connectedAppsChangeBodyWeight =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar. Os pesos que já estão na sua conta não são enviados.';
-
-  @override
-  String get connectedAppsChangeNutrition =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu, registar uma das suas refeições guardadas ou receitas e criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangeTraining =>
       'Só quando o Threkir o ativar: o seu treino, onde pode registar uma corrida que lhe disser que fez (sem GPS nem frequência cardíaca) e alterar os seus treinos planeados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo completo, que só começa quando o iniciar na app. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo e, num plano do seu treinador, as alterações vão primeiro para o seu treinador, salvo se decidir o contrário. Uma corrida registada pela app fica com a sua visibilidade predefinida para novas corridas: se for pública, qualquer pessoa a pode ver e os seus seguidores são notificados.';
 
   @override
-  String get connectedAppsChangePlanUpkeep =>
-      'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar, mudar o nome ou terminar um plano; e adicionar ou alterar uma prova e o seu tempo-alvo. A app não pode eliminar um plano.';
-
-  @override
   String get connectedAppsChangeGoals =>
       'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que a app pode definir, alterar ou remover. Cada alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
-
-  @override
-  String get connectedAppsChangeGear =>
-      'Só quando o Threkir o ativar: adicionar uns ténis ou uma bicicleta de que lhe fale.';
 
   @override
   String get connectedAppsCannotHeading => 'Não pode ver nem fazer';
@@ -27404,10 +27426,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get connectedAppsCannotHealth =>
       'As corridas importadas do Strava ou da Garmin, nem nada da app Saúde da Apple ou da Conexão Saúde, exceto quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida do que um recorde mostrado, que treinos planeados alguma concluiu e se alguma coincide com uma corrida que a app tente registar';
-
-  @override
-  String get connectedAppsCannotEditOwn =>
-      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 30 dias.';
 
   @override
   String get connectedAppsCannotChange =>
@@ -27474,6 +27492,271 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Percursos que começam aqui';
+
+  @override
+  String get sessionWaitsForStart => 'Espera pelo Começar';
+
+  @override
+  String get sessionRunsOn => 'Avança sozinha';
+
+  @override
+  String get sessionCheckinFirst => 'Check-in antes';
+
+  @override
+  String sessionRoundCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n rondas',
+      one: '$n ronda',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionMetaRest(int seconds) {
+    return '$seconds s de descanso entre movimentos';
+  }
+
+  @override
+  String sessionMetaRoundRest(int seconds) {
+    return '$seconds s entre rondas';
+  }
+
+  @override
+  String sessionBlockNumber(int n) {
+    return 'Bloco $n';
+  }
+
+  @override
+  String sessionAmountSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String sessionAmountReps(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n reps.',
+      one: '$n rep.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionAmountEachSide(String amount) {
+    return '$amount por lado';
+  }
+
+  @override
+  String sessionRepeatBlock(int rounds, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: 'Repita $rounds vezes',
+      one: 'Repita $rounds vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String sessionRepeatBlockNoRest(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: 'Repita $rounds vezes',
+      one: 'Repita $rounds vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionBlockMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get sessionPublic => 'Pública';
+
+  @override
+  String get sessionPrivate => 'Privada';
+
+  @override
+  String sessionRunMovementCount(int index, int total) {
+    return 'Movimento $index de $total';
+  }
+
+  @override
+  String sessionRunProgressSemantics(
+    int index,
+    int total,
+    int done,
+    int skipped,
+  ) {
+    return 'Movimento $index de $total. Concluídos: $done. Saltados: $skipped.';
+  }
+
+  @override
+  String sessionRunPartialSemantics(int n) {
+    return 'Feitos em parte: $n.';
+  }
+
+  @override
+  String sessionRunSummarySemantics(int done, int skipped, int left) {
+    return 'Concluídos: $done. Saltados: $skipped. Não alcançados: $left.';
+  }
+
+  @override
+  String get sessionRunReady => 'Quando quiser';
+
+  @override
+  String get sessionRunPaused => 'Em pausa';
+
+  @override
+  String get sessionRunHold => 'Mantenha';
+
+  @override
+  String get sessionRunLeftSide => 'Lado esquerdo';
+
+  @override
+  String get sessionRunRightSide => 'Lado direito';
+
+  @override
+  String sessionRunThen(String step) {
+    return 'Depois: $step';
+  }
+
+  @override
+  String get sessionRunNextLabel => 'A seguir';
+
+  @override
+  String get sessionRunSummary => 'Resumo da sessão';
+
+  @override
+  String sessionRunSecondsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'segundos',
+      one: 'segundo',
+      zero: 'segundos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionRunRepsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'repetições',
+      one: 'repetição',
+      zero: 'repetições',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionRunRestartHint =>
+      'Comece de novo pela contagem decrescente.';
+
+  @override
+  String get sessionRunBackHint => 'Faça o passo anterior de novo.';
+
+  @override
+  String get sessionRunEndHint => 'Guarde o que fez ou descarte.';
+
+  @override
+  String get sessionRunReviewAndSave => 'Rever e guardar';
+
+  @override
+  String get sessionRunKeepGoing => 'Continuar';
+
+  @override
+  String get sessionRunNothingDone =>
+      'Ainda não fez nada, por isso não há nada para guardar.';
+
+  @override
+  String get sessionRunStatusDone => 'Feito';
+
+  @override
+  String get sessionRunStatusPartial => 'Feito em parte';
+
+  @override
+  String get sessionRunStatusEarly => 'Terminado antes';
+
+  @override
+  String get sessionRunStatusSkipped => 'Saltado';
+
+  @override
+  String get sessionRunStatusLeft => 'Não alcançado';
+
+  @override
+  String get sessionRunActiveTime => 'Tempo ativo';
+
+  @override
+  String sessionRunOfPlanned(String actual, String planned) {
+    return '$actual de $planned previstos';
+  }
+
+  @override
+  String get sessionRunCheckinBefore => 'Check-in antes de começar';
+
+  @override
+  String sessionRunSecondsOf(int actual, int planned) {
+    return '$actual / $planned s';
+  }
+
+  @override
+  String get sessionRunSave => 'Guardar sessão';
+
+  @override
+  String get gymRoutineDeleteFailed => 'Não foi possível eliminar esta rotina.';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Esta rotina mudou desde que começou';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Se retomar, essas séries vão parar aos exercícios errados. Guarde-as como estão e comece a rotina de novo.';
+
+  @override
+  String get connectedAppsCanRunNotes =>
+      'Só quando o Threkir o ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Só quando o Threkir o ativar: os seus ténis e bicicletas, o nome e a distância das suas rotas guardadas (nunca o mapa), as suas medalhas, sequências e desafios, e as suas unidades, o primeiro dia da semana e a atividade predefinida';
+
+  @override
+  String get connectedAppsCanMoreHealth =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: as suas pontuações de prontidão e de carga de treino (não a sua frequência cardíaca), e as suas refeições guardadas, receitas e plano de nutrição';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Só quando o Threkir o ativar: registar um treino de ginásio que lhe disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que tenha terminado. A app pode remover o que ela própria registou se não o tiver alterado desde então. O que a app regista é privado enquanto não o partilhar.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar. Os pesos que já estão na sua conta não são enviados.';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu, registar uma das suas refeições guardadas ou receitas e criar um plano de nutrição.';
+
+  @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar, mudar o nome ou terminar um plano; e adicionar ou alterar uma prova e o seu tempo-alvo. A app não pode eliminar um plano.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Só quando o Threkir o ativar: adicionar uns ténis ou uma bicicleta de que lhe fale.';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 30 dias.';
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Eliminada noutro dispositivo';
@@ -38733,7 +39016,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get prefsSectionFueling => 'Reabastecimento na prova';
+  String get prefsSectionFueling => 'Abastecimento na prova';
 
   @override
   String get prefsCarbsPerHour => 'Carboidratos por hora';
@@ -41959,9 +42242,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymRoutineDeleted => 'Rotina excluída';
 
   @override
-  String get gymRoutineDeleteFailed => 'Não foi possível excluir esta rotina.';
-
-  @override
   String get gymRoutineCreated => 'Rotina salva';
 
   @override
@@ -42138,26 +42418,57 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionTitle => 'Nutrição';
 
   @override
-  String get nutritionDayNavLabel => 'Dia do diário';
-
-  @override
-  String get nutritionDayPrevious => 'Dia anterior';
-
-  @override
-  String get nutritionDayNext => 'Próximo dia';
-
-  @override
   String get nutritionDayToday => 'Hoje';
-
-  @override
-  String get nutritionDayYesterday => 'Ontem';
 
   @override
   String get nutritionDayBackfillHint =>
       'Tudo o que você registrar aqui é adicionado a este dia.';
 
   @override
-  String get nutritionDayEmptyPast => 'Nada registrado neste dia.';
+  String get nutritionDayLoadFailed =>
+      'Não foi possível carregar a comida deste dia.';
+
+  @override
+  String get nutritionMealNotLoaded => 'Não carregado';
+
+  @override
+  String get nutritionAmountHint => '1 é o que você registrou. 2 é o dobro.';
+
+  @override
+  String get nutritionAmountLess => 'Menos';
+
+  @override
+  String get nutritionAmountMore => 'Mais';
+
+  @override
+  String get nutritionItemNameRequired => 'Digite o nome do alimento.';
+
+  @override
+  String get nutritionRecentMoreHeading => 'Mais alimentos recentes';
+
+  @override
+  String nutritionSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n alimentos encontrados',
+      one: '$n alimento encontrado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nutritionDayTodayDate(String date) {
+    return 'Hoje, $date';
+  }
+
+  @override
+  String get nutritionTotalsPartial =>
+      'Os totais contam só a comida salva neste celular.';
+
+  @override
+  String get nutritionWorkoutsLoadFailed =>
+      'Não foi possível carregar os treinos deste dia. Suas metas de calorias e água não os incluem.';
 
   @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
@@ -42475,6 +42786,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '$n kcal consumidas';
+  }
+
+  @override
   String get nutritionOnTarget => 'Na meta';
 
   @override
@@ -42492,11 +42808,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nutritionWaterGoalReached => 'Meta atingida';
-
-  @override
-  String nutritionWaterRemaining(String n) {
-    return '$n L restantes';
-  }
 
   @override
   String get nutritionWeekOnGoal => 'Na meta';
@@ -42519,7 +42830,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other: '$total dias',
       one: '$total dia',
     );
-    return 'Proteína $met/$_temp0';
+    return 'Proteínas $met/$_temp0';
   }
 
   @override
@@ -42563,11 +42874,93 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Informe uma frequência cardíaca máxima medida, num esforço forte ou num teste, para que suas zonas combinem com você.';
 
   @override
-  String get nutritionEmptyTitle => 'Nada registrado hoje';
+  String get nutritionCalendarOpen => 'Mostrar o mês';
 
   @override
-  String get nutritionEmptyBody =>
-      'Registre uma refeição para acompanhar suas calorias e macros.';
+  String get nutritionCalendarClose => 'Mostrar a semana';
+
+  @override
+  String get nutritionCalendarKey =>
+      'A barra abaixo de cada dia mostra quanto você comeu em relação à sua meta.';
+
+  @override
+  String nutritionCalendarDayLogged(String date, String n) {
+    return '$date, $n kcal';
+  }
+
+  @override
+  String nutritionCalendarDayEmpty(String date) {
+    return '$date, nada registrado';
+  }
+
+  @override
+  String get nutritionMacrosToggle => 'Macros';
+
+  @override
+  String nutritionAddToMeal(String meal) {
+    return 'Adicionar comida ao $meal';
+  }
+
+  @override
+  String nutritionAddUsual(String item, String meal) {
+    return 'Adicionar $item ao $meal';
+  }
+
+  @override
+  String nutritionFoodAdded(String item) {
+    return 'Adicionado: $item';
+  }
+
+  @override
+  String get nutritionRecentHeading => 'Alimentos recentes';
+
+  @override
+  String get nutritionSavedHeading => 'Refeições e receitas salvas';
+
+  @override
+  String get nutritionAddDone => 'Pronto';
+
+  @override
+  String nutritionAddedCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n alimentos adicionados',
+      one: '$n alimento adicionado',
+      zero: '$n alimentos adicionados',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionEditTitle => 'Editar alimento';
+
+  @override
+  String get nutritionEditSave => 'Salvar';
+
+  @override
+  String get nutritionEditFailed =>
+      'Não foi possível salvar a alteração. Tente novamente.';
+
+  @override
+  String get nutritionEditAmount => 'Quantidade';
+
+  @override
+  String nutritionMealMenu(String meal) {
+    return 'Mais ações do $meal';
+  }
+
+  @override
+  String get nutritionMealSeeDetail => 'Ver detalhes';
+
+  @override
+  String get nutritionMealSaveAsMeal => 'Salvar como refeição';
+
+  @override
+  String get nutritionMealSaveAsRecipe => 'Salvar como receita';
+
+  @override
+  String get nutritionMoreHeading => 'Nutrientes e tendências';
 
   @override
   String get nutritionSlotBreakfast => 'Café da manhã';
@@ -42582,13 +42975,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionSlotSnack => 'Lanche';
 
   @override
-  String get nutritionMealProtein => 'Proteína';
+  String get nutritionMealProtein => 'Proteínas';
 
   @override
   String get nutritionMealCarbs => 'Carboidratos';
 
   @override
-  String get nutritionMealFat => 'Gordura';
+  String get nutritionMealFat => 'Gorduras';
 
   @override
   String get nutritionMealItemsHeading => 'Itens';
@@ -42696,16 +43089,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionCancel => 'Cancelar';
 
   @override
-  String get nutritionTemplates => 'Modelos de refeição';
-
-  @override
-  String get nutritionSaveAsMeal => 'Salvar como refeição';
-
-  @override
-  String get nutritionSaveAsMealDescription =>
-      'Registre de novo a comida deste dia com um toque';
-
-  @override
   String get nutritionSaveAsMealTitle => 'Salvar como modelo de refeição';
 
   @override
@@ -42724,25 +43107,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String nutritionTemplateSaveFailed(String error) {
     return 'Não foi possível salvar o modelo: $error';
-  }
-
-  @override
-  String get nutritionLogTemplate => 'Registrar';
-
-  @override
-  String nutritionTemplateLogged(int n, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n itens registrados',
-      one: '$n item registrado',
-    );
-    return '$_temp0 de $name.';
-  }
-
-  @override
-  String nutritionTemplateLogFailed(String error) {
-    return 'Não foi possível registrar o modelo: $error';
   }
 
   @override
@@ -42774,16 +43138,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get nutritionRecipes => 'Receitas';
-
-  @override
-  String get nutritionSaveAsRecipe => 'Salvar como receita';
-
-  @override
-  String get nutritionSaveAsRecipeDescription =>
-      'Transforme a comida deste dia em um prato com porções';
-
-  @override
   String get nutritionSaveAsRecipeTitle => 'Salvar como receita';
 
   @override
@@ -42808,19 +43162,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String nutritionRecipeSaveFailed(String error) {
     return 'Não foi possível salvar a receita: $error';
-  }
-
-  @override
-  String get nutritionLogRecipe => 'Registrar';
-
-  @override
-  String nutritionRecipeLogged(int n, String name) {
-    return '$name registrada ($n porção).';
-  }
-
-  @override
-  String nutritionRecipeLogFailed(String error) {
-    return 'Não foi possível registrar a receita: $error';
   }
 
   @override
@@ -42885,9 +43226,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Não foi possível alterar a visibilidade.';
 
   @override
-  String get sessionSteps => 'Sequência';
-
-  @override
   String sessionStepHold(Object name, Object seconds) {
     return '$name · sustentar ${seconds}s';
   }
@@ -42920,7 +43258,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String sessionEstDuration(Object minutes) {
-    return '~ $minutes min';
+    return 'Cerca de $minutes min';
   }
 
   @override
@@ -42998,14 +43336,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymDraftResume => 'Retomar';
 
   @override
-  String get gymDraftRoutineChangedTitle =>
-      'Esta rotina mudou desde que você começou';
-
-  @override
-  String get gymDraftRoutineChangedBody =>
-      'Se você retomar, essas séries vão parar nos exercícios errados. Salve-as como estão e comece a rotina de novo.';
-
-  @override
   String get gymDraftSave => 'Salvar como está';
 
   @override
@@ -43077,7 +43407,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get sessionRunDone => 'Concluído';
+  String get sessionRunDone => 'Concluir movimento';
+
+  @override
+  String get sessionRunEndRest => 'Encerrar descanso';
 
   @override
   String get sessionRunSkip => 'Pular';
@@ -43089,15 +43422,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get sessionRunResume => 'Retomar';
 
   @override
-  String get sessionRunAbandon => 'Abandonar';
+  String get sessionRunAbandon => 'Encerrar sessão';
 
   @override
-  String get sessionRunFinish => 'Concluir';
-
-  @override
-  String sessionRunRemaining(Object seconds) {
-    return '${seconds}s';
-  }
+  String get sessionRunFinish => 'Concluir sessão';
 
   @override
   String get sessionRunComplete => 'Sessão concluída';
@@ -43147,6 +43475,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get sessionRunSaveFailed => 'Não foi possível salvar a sessão';
 
   @override
+  String get sessionRunEndTitle => 'Encerrar a sessão?';
+
+  @override
+  String sessionRunEndBody(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total movimentos',
+      one: '$total movimento',
+    );
+    return 'Você fez $done de $_temp0, por completo ou em parte. O relógio está parado.';
+  }
+
+  @override
   String get sessionRunDiscardTitle => 'Descartar a sessão?';
 
   @override
@@ -43166,11 +43508,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get sessionRunVerdictAbandoned => 'Abandonada';
 
   @override
-  String sessionRunStepCount(int index, int total) {
-    return 'Etapa $index de $total';
-  }
-
-  @override
   String get sessionRunSwitchSides => 'Troque de lado';
 
   @override
@@ -43180,10 +43517,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get sessionRunGetReady => 'Prepare-se';
 
   @override
-  String get sessionRunBack => 'Voltar';
+  String get sessionRunBack => 'Voltar ao anterior';
 
   @override
-  String get sessionRunRestart => 'Reiniciar etapa';
+  String get sessionRunRestart => 'Reiniciar este movimento';
 
   @override
   String get sessionRunGo => 'Vai';
@@ -46616,7 +46953,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String nutritionEntryRemoved(String item) {
-    return '$item removido';
+    return 'Removido: $item';
   }
 
   @override
@@ -54799,14 +55136,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, ganho de elevação, parciais por quilômetro e por milha, voltas, se você adicionou a corrida manualmente e se terminou';
 
   @override
-  String get connectedAppsCanRunNotes =>
-      'Só quando o Threkir ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
-
-  @override
-  String get connectedAppsCanMore =>
-      'Só quando o Threkir ativar: seus tênis e bicicletas, o nome e a distância das suas rotas salvas (nunca o mapa), suas medalhas, sequências e desafios, e suas unidades, o primeiro dia da semana e a atividade padrão';
-
-  @override
   String get connectedAppsCanWeekly => 'Seus totais semanais';
 
   @override
@@ -54839,10 +55168,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Apenas se você tiver dado o consentimento de dados de saúde: seu registro alimentar (os alimentos, calorias e nutrientes de cada refeição, e os totais de cada dia), a água que você registrou em cada dia e suas metas diárias de nutrição com o que ainda falta delas. Seu peso, altura, idade e sexo não são enviados, embora sua meta de proteína acompanhe seu peso';
 
   @override
-  String get connectedAppsCanMoreHealth =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: suas pontuações de prontidão e de carga de treino (não sua frequência cardíaca), e suas refeições salvas, receitas e plano de nutrição';
-
-  @override
   String get connectedAppsChangeHeading => 'Pode alterar';
 
   @override
@@ -54854,36 +55179,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Só quando o Threkir ativar: criar rotinas de academia com exercícios, séries, repetições e cargas, e excluir as que o próprio app criou.';
 
   @override
-  String get connectedAppsChangeGymWorkouts =>
-      'Só quando o Threkir ativar: registrar um treino de academia que você disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que você concluiu. O app pode remover o que ele próprio registrou se você não tiver alterado desde então. O que o app registra é privado enquanto você não compartilhar.';
-
-  @override
   String get connectedAppsChangeFoodLog =>
       'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que o próprio app adicionou nos últimos 30 dias.';
-
-  @override
-  String get connectedAppsChangeBodyWeight =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: salvar um peso corporal que você informar. Os pesos que já estão na sua conta não são enviados.';
-
-  @override
-  String get connectedAppsChangeNutrition =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu, registrar uma das suas refeições salvas ou receitas e criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangeTraining =>
       'Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e alterar seus treinos planejados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app. Uma alteração pode ser desfeita até o treino ser concluído ou alterado de novo e, se o plano for do seu treinador, ela vai primeiro para o seu treinador, a menos que você decida o contrário. Uma corrida registrada por ele fica com sua visibilidade padrão para novas corridas: se for pública, qualquer pessoa pode vê-la e seus seguidores são notificados.';
 
   @override
-  String get connectedAppsChangePlanUpkeep =>
-      'Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar, renomear ou encerrar um plano; e adicionar ou alterar uma prova e seu tempo-alvo. Ele não pode excluir um plano.';
-
-  @override
   String get connectedAppsChangeGoals =>
       'Só quando o Threkir ativar, e só depois que você disser sim: sua meta de distância semanal e suas outras metas de corrida, que ele pode definir, alterar ou remover. Toda alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam pelo plano.';
-
-  @override
-  String get connectedAppsChangeGear =>
-      'Só quando o Threkir ativar: adicionar um tênis ou uma bicicleta que você contar a ele.';
 
   @override
   String get connectedAppsCannotHeading => 'Não pode ver nem fazer';
@@ -54898,10 +55203,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get connectedAppsCannotHealth =>
       'As corridas importadas do Strava ou da Garmin, ou qualquer coisa do app Saúde da Apple ou da Conexão Saúde, exceto quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida que um recorde que ele mostra, quais treinos planejados alguma concluiu e se alguma coincide com uma corrida que ele tente registrar';
-
-  @override
-  String get connectedAppsCannotEditOwn =>
-      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 30 dias.';
 
   @override
   String get connectedAppsCannotChange =>
@@ -54968,6 +55269,271 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runNearbyCoursesTitle => 'Percursos que começam aqui';
+
+  @override
+  String get sessionWaitsForStart => 'Espera o Começar';
+
+  @override
+  String get sessionRunsOn => 'Avança sozinha';
+
+  @override
+  String get sessionCheckinFirst => 'Check-in antes';
+
+  @override
+  String sessionRoundCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n rodadas',
+      one: '$n rodada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionMetaRest(int seconds) {
+    return '$seconds s de descanso entre movimentos';
+  }
+
+  @override
+  String sessionMetaRoundRest(int seconds) {
+    return '$seconds s entre rodadas';
+  }
+
+  @override
+  String sessionBlockNumber(int n) {
+    return 'Bloco $n';
+  }
+
+  @override
+  String sessionAmountSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String sessionAmountReps(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n reps',
+      one: '$n rep',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionAmountEachSide(String amount) {
+    return '$amount por lado';
+  }
+
+  @override
+  String sessionRepeatBlock(int rounds, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: 'Repita $rounds vezes',
+      one: 'Repita $rounds vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String sessionRepeatBlockNoRest(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: 'Repita $rounds vezes',
+      one: 'Repita $rounds vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionBlockMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get sessionPublic => 'Pública';
+
+  @override
+  String get sessionPrivate => 'Privada';
+
+  @override
+  String sessionRunMovementCount(int index, int total) {
+    return 'Movimento $index de $total';
+  }
+
+  @override
+  String sessionRunProgressSemantics(
+    int index,
+    int total,
+    int done,
+    int skipped,
+  ) {
+    return 'Movimento $index de $total. Concluídos: $done. Pulados: $skipped.';
+  }
+
+  @override
+  String sessionRunPartialSemantics(int n) {
+    return 'Feitos em parte: $n.';
+  }
+
+  @override
+  String sessionRunSummarySemantics(int done, int skipped, int left) {
+    return 'Concluídos: $done. Pulados: $skipped. Não alcançados: $left.';
+  }
+
+  @override
+  String get sessionRunReady => 'Quando você quiser';
+
+  @override
+  String get sessionRunPaused => 'Em pausa';
+
+  @override
+  String get sessionRunHold => 'Segure';
+
+  @override
+  String get sessionRunLeftSide => 'Lado esquerdo';
+
+  @override
+  String get sessionRunRightSide => 'Lado direito';
+
+  @override
+  String sessionRunThen(String step) {
+    return 'Depois: $step';
+  }
+
+  @override
+  String get sessionRunNextLabel => 'A seguir';
+
+  @override
+  String get sessionRunSummary => 'Resumo da sessão';
+
+  @override
+  String sessionRunSecondsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'segundos',
+      one: 'segundo',
+      zero: 'segundos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionRunRepsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'repetições',
+      one: 'repetição',
+      zero: 'repetições',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionRunRestartHint =>
+      'Comece de novo pela contagem regressiva.';
+
+  @override
+  String get sessionRunBackHint => 'Faça a etapa anterior de novo.';
+
+  @override
+  String get sessionRunEndHint => 'Salve o que você fez ou descarte.';
+
+  @override
+  String get sessionRunReviewAndSave => 'Revisar e salvar';
+
+  @override
+  String get sessionRunKeepGoing => 'Continuar';
+
+  @override
+  String get sessionRunNothingDone =>
+      'Nada foi feito ainda, então não há nada para salvar.';
+
+  @override
+  String get sessionRunStatusDone => 'Feito';
+
+  @override
+  String get sessionRunStatusPartial => 'Feito em parte';
+
+  @override
+  String get sessionRunStatusEarly => 'Encerrado antes';
+
+  @override
+  String get sessionRunStatusSkipped => 'Pulado';
+
+  @override
+  String get sessionRunStatusLeft => 'Não alcançado';
+
+  @override
+  String get sessionRunActiveTime => 'Tempo ativo';
+
+  @override
+  String sessionRunOfPlanned(String actual, String planned) {
+    return '$actual de $planned previstos';
+  }
+
+  @override
+  String get sessionRunCheckinBefore => 'Check-in antes de começar';
+
+  @override
+  String sessionRunSecondsOf(int actual, int planned) {
+    return '$actual / $planned s';
+  }
+
+  @override
+  String get sessionRunSave => 'Salvar sessão';
+
+  @override
+  String get gymRoutineDeleteFailed => 'Não foi possível excluir esta rotina.';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Esta rotina mudou desde que você começou';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Se você retomar, essas séries vão parar nos exercícios errados. Salve-as como estão e comece a rotina de novo.';
+
+  @override
+  String get connectedAppsCanRunNotes =>
+      'Só quando o Threkir ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Só quando o Threkir ativar: seus tênis e bicicletas, o nome e a distância das suas rotas salvas (nunca o mapa), suas medalhas, sequências e desafios, e suas unidades, o primeiro dia da semana e a atividade padrão';
+
+  @override
+  String get connectedAppsCanMoreHealth =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: suas pontuações de prontidão e de carga de treino (não sua frequência cardíaca), e suas refeições salvas, receitas e plano de nutrição';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Só quando o Threkir ativar: registrar um treino de academia que você disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que você concluiu. O app pode remover o que ele próprio registrou se você não tiver alterado desde então. O que o app registra é privado enquanto você não compartilhar.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: salvar um peso corporal que você informar. Os pesos que já estão na sua conta não são enviados.';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu, registrar uma das suas refeições salvas ou receitas e criar um plano de nutrição.';
+
+  @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar, renomear ou encerrar um plano; e adicionar ou alterar uma prova e seu tempo-alvo. Ele não pode excluir um plano.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Só quando o Threkir ativar: adicionar um tênis ou uma bicicleta que você contar a ele.';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 30 dias.';
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Excluída em outro dispositivo';

@@ -61,7 +61,7 @@ class StoredGear implements SyncEntry {
 ///   edited offline stays pendingCreate; the eventual INSERT carries
 ///   the latest values).
 /// - `deleteLocal` on a synced row writes a tombstone; on a row that
-///   was only ever local (pendingCreate) it just drops the file.
+///   was never sent (pendingCreate) it just drops the file.
 /// - `syncWithServer(api)` drains every non-synced row in the order
 ///   create → update → delete. Failures leave the row in its pending
 ///   state for the next drain.
@@ -178,22 +178,16 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
     await updateLocal(id, {'retired_at': null});
   }
 
-  /// Delete a row. A row that was only ever local (pendingCreate)
+  /// Delete a row. A row that was never sent (pendingCreate)
   /// disappears immediately; a synced or pendingUpdate row becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.
-  Future<void> deleteLocal(String id) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    if (existing.syncState == SyncState.pendingCreate) {
-      await dropRow(id);
-      return;
-    }
-    final tombstone = StoredGear(
-      row: existing.row,
-      syncState: SyncState.pendingDelete,
-    );
-    await persist(tombstone);
-  }
+  Future<void> deleteLocal(String id) => deleteRow(
+        id,
+        (existing) => StoredGear(
+          row: existing.row,
+          syncState: SyncState.pendingDelete,
+        ),
+      );
 
   /// Replace the in-memory state from a fresh `gear_with_distance`
   /// fetch. Pending-* rows are preserved as-is — only rows in `synced`

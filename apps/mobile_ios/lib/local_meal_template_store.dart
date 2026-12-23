@@ -112,7 +112,7 @@ class StoredMealTemplate implements SyncEntry {
 ///   `meal_templates.id` accepts a client value, so no temp-id reconciliation),
 ///   marks the template pendingCreate, and stores its items inline.
 /// - `deleteLocal` on a synced template writes a tombstone; on a template that
-///   was only ever local (pendingCreate) it just drops the file.
+///   was never sent (pendingCreate) it just drops the file.
 /// - `syncWithServer(api)` drains every non-synced template in create → delete
 ///   order. There is no edit path (build / save / delete only, mirroring web).
 class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
@@ -200,24 +200,18 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
     return stored;
   }
 
-  /// Delete a template. A template that was only ever local (pendingCreate)
+  /// Delete a template. A template that was never sent (pendingCreate)
   /// disappears immediately; a synced template becomes a pendingDelete
   /// tombstone so the next sync issues the server DELETE (which cascades the
   /// items). Logged food_log entries are untouched.
-  Future<void> deleteLocal(String id) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    if (existing.syncState == SyncState.pendingCreate) {
-      await dropRow(id);
-      return;
-    }
-    final tombstone = StoredMealTemplate(
-      row: existing.row,
-      items: existing.items,
-      syncState: SyncState.pendingDelete,
-    );
-    await persist(tombstone);
-  }
+  Future<void> deleteLocal(String id) => deleteRow(
+        id,
+        (existing) => StoredMealTemplate(
+          row: existing.row,
+          items: existing.items,
+          syncState: SyncState.pendingDelete,
+        ),
+      );
 
   /// Replace the in-memory state from a fresh server fetch (each template with
   /// its items). Pending-* templates are preserved — only `synced` rows are

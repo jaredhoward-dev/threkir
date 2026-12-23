@@ -585,7 +585,7 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 **Spec:**
 
 - A block has **rounds** (1-10), a rest between moves and a rest between rounds (which falls back to the rest between moves; 0 means none). `rest` is also an item kind of its own, with a duration and no name.
-- The engine (`session_steps`, web ↔ mobile) unrolls the rounds and inserts the rests; the runner shows "Round 2 of 3" and counts a rest down with the next move named. Every step line reads through `session_step_label`, so the plan page, the event page, the share page and the runner agree.
+- The engine (`session_steps`, web ↔ mobile) unrolls the rounds and inserts the rests; the runner shows "Round 2 of 3" and counts a rest down with the next move named. The event page and the share page list every step through `session_step_label`; the plan page and the runner show each movement once, with its rounds, from `session_outline`.
 - Adherence counts no rest step or rest result, so skipping every rest still completes a session, and the gym log gets no set for a rest.
 - Adopting a club template keeps its rounds and rests.
 

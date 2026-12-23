@@ -20,6 +20,19 @@ void announceForAccessibility(BuildContext context, String message) {
   }
 }
 
+/// Whether [context]'s page is the one on screen: nothing is open over it, and
+/// no tab strip is holding it alive out of sight.
+bool isOnScreen(BuildContext context) {
+  if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+  var child = context.findRenderObject();
+  while (child != null) {
+    final parent = child.parent;
+    if (parent != null && !parent.paintsChild(child)) return false;
+    child = parent;
+  }
+  return true;
+}
+
 /// Whether a countdown at [secondsLeft] is a mark worth a spoken update:
 /// every hour, every ten minutes inside the last hour, every minute inside
 /// the last ten, and 30, 10 and 5 seconds. Coarse on purpose: a runner

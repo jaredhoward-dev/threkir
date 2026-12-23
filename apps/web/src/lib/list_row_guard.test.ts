@@ -17,6 +17,9 @@ import { parse } from 'svelte/compiler';
 //   - a checkbox given `role="switch"` by hand;
 //   - a link or button in a list item that draws its own `chevron_right`
 //     (a hand-built nav row).
+// The other direction has no LEFT list: a `ListRow` switch with no `onchange`
+// saves nothing when it is flipped, so it is a form field drawn as a setting
+// and belongs in `.toggle-row` as a checkbox.
 // A LEFT entry is a file whose rows are not settings rows, with the reason;
 // the counts may only shrink, and an entry under its count fails until it is
 // lowered or removed.
@@ -36,7 +39,7 @@ const LEFT: Record<string, { count: number; why: string }> = {
 	'lib/components/MealPlanEditor.svelte': { count: 1, why: FORM },
 	'lib/components/RaceStartModeFields.svelte': { count: 1, why: FORM },
 	'lib/components/RouteMarkerEditor.svelte': { count: 2, why: 'the snap option and the aid-station services are fields of the marker draft, saved with it' },
-	'lib/components/SessionPlanEditor.svelte': { count: 1, why: FORM },
+	'lib/components/SessionPlanEditor.svelte': { count: 3, why: FORM },
 	'routes/clubs/[slug]/events/[id]/board/+page.svelte': { count: 2, why: 'the medical-hold and health-consent ticks are fields of the weigh-in form, saved with it' },
 	'routes/fundraisers/[id]/+page.svelte': { count: 1, why: 'the anonymous-donation tick is a field of the donation form' },
 };
@@ -103,6 +106,41 @@ const FIXTURES: { source: string; count: number; why: string }[] = [
 
 test('the matcher counts hand-built settings rows and spares look-alikes', () => {
 	for (const f of FIXTURES) assert.equal(handBuiltRows(f.source), f.count, f.why);
+});
+
+/// `ListRow` switches that bind their state and save nothing on change.
+function unsavedSwitches(source: string): number {
+	return countNodes(
+		parse(source, { modern: true }).fragment,
+		(el) =>
+			el.type === 'Component' &&
+			el.name === 'ListRow' &&
+			attrText(el, 'kind') === 'toggle' &&
+			!(el.attributes ?? []).some((a) => a.type === 'SpreadAttribute' || a.name === 'onchange')
+	);
+}
+
+function countNodes(node: unknown, pred: (el: Node) => boolean): number {
+	if (Array.isArray(node)) return node.reduce((n: number, c) => n + countNodes(c, pred), 0);
+	if (!node || typeof node !== 'object') return 0;
+	return Object.entries(node).reduce(
+		(n, [key, value]) => (key === 'metadata' ? n : n + countNodes(value, pred)),
+		pred(node as Node) ? 1 : 0
+	);
+}
+
+test('a ListRow switch applies at once; one saved with a form is a checkbox', () => {
+	assert.equal(unsavedSwitches('<ListRow kind="toggle" title="x" bind:checked={v} />'), 1);
+	assert.equal(unsavedSwitches('{#if a}<p><ListRow kind="toggle" title="x" bind:checked={v} /></p>{/if}'), 1);
+	assert.equal(unsavedSwitches('<ListRow kind="toggle" title="x" bind:checked={v} onchange={save} />'), 0);
+	assert.equal(unsavedSwitches('<ListRow kind="nav" title="x" href="/y" />'), 0);
+
+	const problems: string[] = [];
+	for (const path of walk(SRC)) {
+		const n = unsavedSwitches(readFileSync(path, 'utf8'));
+		if (n > 0) problems.push(`  src/${relative(SRC, path)}: ${n} ListRow switch(es) with no onchange; use a .toggle-row checkbox`);
+	}
+	assert.deepEqual(problems, [], 'conventions.md § Web settings rows:\n' + problems.join('\n'));
 });
 
 function walk(dir: string, out: string[] = []): string[] {

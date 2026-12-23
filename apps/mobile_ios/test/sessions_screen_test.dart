@@ -220,7 +220,7 @@ void main() {
     }
   });
 
-  testWidgets('detail expands a per-side hold into Left/Right steps',
+  testWidgets('detail lists a per-side hold once, and says it is for each side',
       (tester) async {
     final dir = Directory.systemTemp.createTempSync('sessions_detail');
     try {
@@ -240,9 +240,10 @@ void main() {
             api: api, gymStore: gym, planId: 'p1', titleHint: 'Morning Flow')),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('Low Lunge (Left)'), findsOneWidget);
-      expect(find.textContaining('Low Lunge (Right)'), findsOneWidget);
-      expect(find.textContaining('100 reps'), findsOneWidget);
+      expect(find.text('Low Lunge'), findsOneWidget);
+      expect(find.text('45 s each side'), findsOneWidget);
+      expect(find.text('30 s'), findsOneWidget);
+      expect(find.text('100 reps'), findsOneWidget);
     } finally {
       dir.deleteSync(recursive: true);
     }
@@ -298,9 +299,10 @@ void main() {
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'Session plan');
 
-    // The FAB scales in once the plan has loaded.
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byType(FloatingActionButton));
+    final start = find.byKey(const Key('session-start'));
+    await tester.ensureVisible(start);
+    await tester.pump();
+    await tester.tap(start);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expectNoOverflow(tester, 'Session runner');

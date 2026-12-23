@@ -266,8 +266,9 @@ Map<String, Future<void> Function(String userId)> settingsErasureSteps({
       'watch park courses': (_) => WatchParkCourses().clear(),
     };
 
-/// Remove [userId] from the preferences: every key that names the account, and
-/// from the shared keys the values and list entries tagged `user_id` with it.
+/// Remove [userId] from the preferences: every key that names the account or
+/// holds only its id, and from the shared keys the values and list entries
+/// tagged `user_id` with it.
 /// By rule rather than by a list of keys, so a key added later is covered.
 Future<bool> eraseAccountPrefs(String userId) async {
   if (userId.isEmpty) return true;
@@ -275,11 +276,11 @@ Future<bool> eraseAccountPrefs(String userId) async {
   final named = RegExp(
       '(^|[^0-9A-Za-z-])${RegExp.escape(userId)}(\$|[^0-9A-Za-z-])');
   for (final key in prefs.getKeys().toList()) {
-    if (named.hasMatch(key)) {
+    final value = prefs.get(key);
+    if (named.hasMatch(key) || value == userId) {
       await prefs.remove(key);
       continue;
     }
-    final value = prefs.get(key);
     if (value is List) {
       if (!value.contains(userId)) continue;
       await prefs.setStringList(key, [

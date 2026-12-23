@@ -311,6 +311,16 @@ void main() {
       expect(await api.confirmNoHealthDataConsent(), isFalse);
     });
 
+    test('is not an answer that consent given during the read overtook',
+        () async {
+      fake.consentAt = null;
+      fake.during = (request) async {
+        fake.during = null;
+        api.forgetHealthDataConsent();
+      };
+      expect(await api.confirmNoHealthDataConsent(), isFalse);
+    });
+
     test('is not an answer that came back to another account', () async {
       fake.consentAt = null;
       fake.during = (request) async {

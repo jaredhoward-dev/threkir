@@ -215,6 +215,20 @@ void main() {
             reason: 'the matched text the weight thickens');
       });
 
+      test('the session player phase pill and current segment stand out',
+          () {
+        // `primary@0.18` on the scaffold, inside a full-primary border. Not the
+        // cue: the pill names its phase beside an icon, and the current segment
+        // is the tallest, with the thickest border.
+        final tint = _thin(s.primary, 0.18, scaffold);
+        expect(_contrast(s.onSurface, tint), greaterThanOrEqualTo(_aaText),
+            reason: 'the phase name and its icon');
+        for (final beside in [tint, scaffold]) {
+          expect(_contrast(s.primary, beside), greaterThanOrEqualTo(_aaMark),
+              reason: 'the border');
+        }
+      });
+
       test('the open overflow button and its menu rows keep their glyphs',
           () {
         // AppMenuButton (issue #1561): `primary@0.16` behind the ⋮ while its

@@ -22,12 +22,16 @@ import 'web_base_url.dart';
 enum PlatePhotoErrorKind {
   notAuthenticated,
   consent,
+  healthConsent,
   proRequired,
   rateLimited,
   invalid,
   notUnderstood,
   unavailable,
 }
+
+/// The endpoint's refusal code when the account has no health-data consent.
+const String kHealthConsentError = 'health_consent_required';
 
 class PlatePhotoError implements Exception {
   final PlatePhotoErrorKind kind;
@@ -42,6 +46,9 @@ PlatePhotoErrorKind platePhotoErrorKind(int status, Object? body) {
   if (status == 401) return PlatePhotoErrorKind.notAuthenticated;
   if (status == 403 && map['code'] == kAiDisclosureError) {
     return PlatePhotoErrorKind.consent;
+  }
+  if (status == 403 && map['code'] == kHealthConsentError) {
+    return PlatePhotoErrorKind.healthConsent;
   }
   if (status == 403 && map['upgrade'] == true) {
     return PlatePhotoErrorKind.proRequired;

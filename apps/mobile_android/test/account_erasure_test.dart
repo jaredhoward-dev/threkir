@@ -524,6 +524,7 @@ void main() {
       'race_pending_voids': jsonEncode([
         {'user_id': _gone},
       ]),
+      'health_consent_on_record_for': _gone,
       'sb-session': session,
       'locale': 'de',
     });

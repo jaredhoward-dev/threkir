@@ -373,8 +373,8 @@ becomes an **action button**, not a tab.
 > glyph + label + a distinct accent (never colour alone). A pure runner sees
 > no new card. The nutrition card reuses the `/nutrition`
 > `computeNutritionTargets` + dynamic-TDEE `exerciseCaloriesForDay` math, so
-> the four macro rings (kcal / protein / carbs / fat vs targets) agree across
-> both surfaces; targets stay null when body metrics are absent (the Art 9
+> the calories and macros shown against targets agree across
+> both surfaces (rings on Home, bars on the phone's Nutrition tab); targets stay null when body metrics are absent (the Art 9
 > health-consent gate `/nutrition` already sits behind) and the rings then
 > render unfilled rather than zeroed. e2e
 > `tests-e2e/dashboard/nutrition-rings.spec.ts`.
@@ -944,9 +944,10 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   120 chars) before the client sees it. The runner edits or removes each
   proposed item, picks the meal slot, and only the kept items are written
   (web `createFoodEntry`, mobile the offline-first `LocalFoodStore`). Gates:
-  AI disclosure v5, `is_pro()`, a 20/hour `plate-photo` throttle. Web
+  AI disclosure v5, health-data consent read from the server at that moment
+  (on the phone and in the endpoint, decisions § 3166), `is_pro()`, a 20/hour `plate-photo` throttle. Web
   `PlatePhotoLogger.svelte` on `/nutrition/log`; mobile `plate_photo_screen.dart`
-  from a camera action on the nutrition screen (a phone camera is the
+  from "Log from a photo" in the Nutrition tab's ⋮ (a phone camera is the
   device-led half § 24 allows), shown when `/app-capabilities.json`
   publishes `plate_photo`.
 - **Search-driven logging via two food sources** (shipped web + mobile,
@@ -998,8 +999,9 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   2026-08-18; `nutrition/extended_nutrients.ts` ↔ `extended_nutrients.dart`, a
   registered TS↔Dart parity pair). The five now roll up to a self-hiding
   **Nutrients** section on `/nutrition` and on `nutrition_screen.dart`, beneath
-  the water card on both. The headline macros keep the rings; these are rows, so
-  the two don't read as equal weight. `nutrition_targets` /
+  the water card on both (on the phone under "Nutrients and trends", with the
+  7-day chart). The headline macros keep the rings on web and the summary's
+  bars on the phone; these are rows, so the two don't read as equal weight. `nutrition_targets` /
   `nutrition_budget` are **unchanged** — they still budget kcal + the three
   macros. Two idiomatic shape differences between the twins, neither a
   divergence: TypeScript indexes the row structurally with `keyof`, so the Dart
@@ -1040,6 +1042,13 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
     grading it would flag a bowl of fruit as an overshoot. **Cholesterol** is
     ungraded — the 300 mg/day cap left the Dietary Guidelines in 2015 and no
     numeric limit replaced it.
+- **A day the account has not answered for (mobile).** Food the phone holds
+  for it still shows and still adds up, under "Totals count only the food
+  saved on this phone", with no "left" or weekly-average figure, since those
+  would treat a part as the whole. When the read failed, the message and
+  Retry sit above the meals. What was read is one account's: an account
+  switch on the mounted tab drops the goal, the read days and the saved
+  meals and recipes.
 - **Dynamic TDEE ("base + exercise").** The daily calorie goal is the
   Mifflin-St Jeor base (activity level treated as your *non-exercise*
   baseline) **plus** the calories burned by today's logged runs + gym
@@ -1055,7 +1064,12 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   `session_discipline` (yoga 2.3, Pilates 2.8, stretching 2.3, power yoga
   4.0, ...; 3.5 when unknown), so an hour of yoga no longer adds a lifting
   session's calories to the goal (decisions § 3047,
-  [session_planner.md](session_planner.md)).
+  [session_planner.md](session_planner.md)). On mobile, when the day's
+  workouts cannot be read, `readDayExercise` (`exercise_day.dart`) answers
+  null rather than 0, and Nutrition and its Targets page say under the goal
+  that the calorie and water goals leave them out, with Retry. The phone's
+  own run and gym stores are not used instead: they do not hold a workout
+  logged elsewhere and not pulled yet, so their sum could be short too.
 
 ```
   Nutrition                              Wed 4 Jun
@@ -1074,21 +1088,28 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   ＋ Log food
 ```
 
-- **Rings, not bars,** for the daily macro picture — four concentric (or
-  a 2×2 of small rings on narrow screens) for kcal / protein / carbs /
-  fat against the user's targets. A glance answers "how much room left
-  today?"
+  The sketch above is the original plan. What the phone shows now is in the
+  "food first" status below.
+
+- **Rings on web and Home** for the daily macro picture: kcal / protein /
+  carbs / fat against the user's targets. A glance answers "how much room left
+  today?" The phone's Nutrition tab answers it with one number and a bar, and
+  keeps the macros behind a tap (decisions § 3169).
 - **`nutrition_log_sheet`** composer: **search Open Food Facts + USDA → tap a
   result → confirm portion** (the macros autofill from the DB entry, the row
   labelled by source); an optional meal slot (breakfast/lunch/dinner/snack);
   manual entry only as the no-match fallback. Meal-slot grouping in the daily
-  view.
+  view. On the phone, a form opened from a meal already knows its meal, lists
+  foods eaten recently and saved meals and recipes while the search is empty,
+  and stays open until Done.
 - **Targets** default from a Mifflin-St Jeor BMR × activity-level
   heuristic (`nutrition_targets.ts` / `.dart`, pure + tested, TS↔Dart
   parity pair), overridable in You → Body metrics. BMR needs body
   metrics — see **Body metrics & sensitive data** below.
 - **Water tracker** is a separate, tap-to-increment row of 250 ml units —
-  deliberately the lowest-friction thing on the screen. Signed in, each day's
+  deliberately the lowest-friction thing on the screen. On the phone it is one
+  line below the meals: the amount against the day's goal, and − and +
+  buttons. Signed in, each day's
   count lives on the account (`water_intake`, decisions § 3121): a tap sends
   +250 or -250 to `adjust_water_intake`, never a total, so a phone holding an
   old count cannot overwrite web's, with a request id, so the same tap sent
@@ -1126,20 +1147,50 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > matched this — `showNutritionLogSheet` is a fullscreen dialog, never a
 > nav push.
 
+> **Status (meals first — web, 2026-12-22, #1694):** `/nutrition` shows the
+> rings, then all four meals whether or not they hold anything, then saved
+> meals and recipes, water, nutrients and the 7-day trend. Each meal has an
+> add button that opens the log panel on it. Under a meal's name sit up to four
+> **usual** foods, logged at that meal at least twice in the 28 days before the
+> viewed one, so adding a food never reorders them. One tap logs a usual food
+> on the viewed day; it stays in place, ticked and marked "Added", and does
+> nothing more. While its search is empty the panel lists foods **eaten
+> recently**, the chosen meal's first; one tap adds and the panel stays open,
+> with a count and Done. Done, the close button, Escape and the backdrop all
+> ask first when a food is half typed or a portion is open. A repeat
+> copies the last entry's figures, its product and its "Estimate" mark
+> (`repeatEntry`). Selecting a logged food edits its name, meal, **amount**
+> (1 is what was logged; 0.01 to 100) and each of calories, protein, carbs and
+> fat, which can be corrected or emptied. The amount scales those and the
+> nutrients the form does not show (`foodEntryPatch`). The form asks before
+> dropping a change and stays open while it saves; deleting keeps its undo. An
+> amount nobody recorded is left out of the row and the meal total; a recorded
+> 0 shows. A failed history read only drops the shortcuts. Focus follows the
+> work: picking a search result goes to its grams and Back returns to it, Undo
+> goes to the food it restores, and deleting a saved meal or recipe goes to the
+> next one. A search says how many foods it found, and the 7-day chart is read
+> as one line per day.
+>
+> **Saved meals and recipes stay on the page on web.** Mobile moved them into
+> its add-food form, where the diary's length on a phone is the constraint. On
+> web they come after the four meals, so they push nothing the day needs out
+> of reach, and that section is where they are logged and deleted.
+
 > **Status (meal templates — shipped web + mobile, 2026-06-20, migration
 > `20270219_001`, [decisions § 173](../architecture/decisions.md)):** the Nutrition mid-tier "saved meals
 > logged with one tap" item. A **`meal_templates` + `meal_template_items`**
 > pair (owner-scoped RLS; items mirror the `food_log` row shape) is the
 > nutrition twin of gym `gym_routines`. `/nutrition` gains a **"Save as meal"**
-> action (promotes the day's logged entries into a named template via
-> `templateFromEntries`) + a **self-hiding Meal-templates section** (mirrors the
+> action in each meal's menu (on web it promotes that one meal's logged
+> entries into a named template via `templateFromEntries`) + a **self-hiding Meal-templates section** (mirrors the
 > gym Routines section) that logs the whole meal with one tap
 > (`entriesFromTemplate` → `food_log` rows, slot resolving item → template-
 > default → log-time override) or deletes it behind `ConfirmDialog`. The
 > `meal_template.ts`↔`.dart` parity pair holds the pure plan↔log shaping; logging
 > **copies** into `food_log` (no FK, so deleting a template leaves logged meals
-> intact). Mobile mirrors via `LocalMealTemplateStore` (offline-first) + the
-> nutrition screen, byte-identical iOS twin. In the Art 20 DSAR export (items
+> intact). Mobile mirrors via `LocalMealTemplateStore` (offline-first),
+> byte-identical iOS twin; there a meal's own menu saves that meal, and saved
+> meals are listed in the add form instead of on the page (decisions § 3169). In the Art 20 DSAR export (items
 > nested). **Shared/public templates + an edit path stay deferred.**
 
 > **Status (recipe builder — shipped web + mobile, 2026-06-20, migration
@@ -1148,13 +1199,56 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > the sum-into-one sibling of meal templates: logging a recipe writes a **single**
 > `food_log` row carrying each ingredient's macros × `quantity`, summed, ÷ a
 > `servings` count (so one serving = the per-serving macros under the recipe's
-> name). `/nutrition` gains a **"Save as recipe"** action (with a servings field) +
+> name). `/nutrition` gains a **"Save as recipe"** action (with a servings field; on web in
+> each meal's menu, taking that meal only) +
 > a self-hiding Recipes section. The `recipe.ts`↔`.dart` parity pair
 > (`recipeFromEntries` / `sumRecipe` / `logInputFromRecipe`) holds the arithmetic
 > (missing macro contributes 0, never poisons the sum; rounds to 0.1). Same
 > instantiate-by-copy contract (no FK). Mobile mirrors via `LocalRecipeStore`,
-> byte-identical iOS twin. In the Art 20 DSAR export (ingredients nested).
+> byte-identical iOS twin, saved from a meal's menu and logged from the add form
+> as saved meals are. In the Art 20 DSAR export (ingredients nested).
 > **Per-ingredient quantity editing + shared/public recipes + an edit path stay deferred.**
+
+> **Status (food first — mobile, 2026-12-22, issue #1694,
+> [decisions § 3169](../architecture/decisions.md)):** the phone's Nutrition
+> tab reads top to bottom: day picker, summary, the four meals, water, then
+> "Nutrients and trends".
+>
+> - **Day picker** (`widgets/nutrition_day_picker.dart`): a week that slides
+>   sideways; tapping the date opens a month that slides too. The bar under a
+>   day shows how much of the calorie goal was eaten, and stops at full. Weeks
+>   start on the runner's `week_start_day`. A Today button shows when another
+>   day is open.
+> - **Summary** (`widgets/nutrition_summary_card.dart`): calories left, over or
+>   on target, and one bar. Tapping it opens the macros, the workout calories
+>   added to the goal, and the link to Targets. With no targets it says what is
+>   missing and links to body metrics.
+> - **Meals** (`widgets/nutrition_meal_card.dart`): Breakfast, Lunch, Dinner
+>   and Snack always show, each with an add button that opens the form on that
+>   meal. An empty meal offers up to two **usual** foods, logged at that meal
+>   at least twice in 28 days, that add in one tap. A meal's own menu opens its
+>   details, or saves that meal, and only that meal, as a meal or a recipe.
+> - **Add form** (`widgets/nutrition_log_sheet.dart`): while the search is
+>   empty it lists foods eaten recently, this meal's first, and saved meals and
+>   recipes. One tap adds, with Undo, and the form stays open until Done.
+> - **Edit form** (`widgets/nutrition_edit_sheet.dart`): tapping a logged food
+>   changes its name, meal, amount, calories or macros, or deletes it. The
+>   amount is a multiple of what was logged and scales every nutrient.
+>
+> Usual foods, recent foods and the day bars come from the `food_memory`
+> TS↔Dart parity pair. Home's nutrition card keeps its rings.
+>
+> For a screen reader: each day in the picker reads its calories and its goal,
+> amounts read "12 g of 120 g" rather than with the slash, a viewed day that
+> fails to load is said once per attempt the runner makes, and deleting a saved
+> food says so and moves focus to the next one. Above 1.3x text a food's name
+> wraps in full; at normal size it stops at two lines.
+>
+> **Accepted exception, day width.** Seven days at 48 dp need 336 dp. Between
+> the page's 16 dp gutters the picker's card is 328 dp on a 360 dp phone and
+> 288 dp on a 320 dp one, so a day there is 45.7 dp and 40 dp wide; from 376 dp
+> up it is 48 dp or more. Height is always at least 48 dp. WCAG 2.2's 24 px
+> minimum (2.5.8) is met at every width.
 
 > **Status (meal plans + day adherence — nutrition programming P1, shipped web
 > 2026-10-14, migration `20270815000001`, [decisions § 1922](../architecture/decisions.md)):**
@@ -1194,7 +1288,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 
 > **Status (targets peer — mobile 2026-08-19, [decisions § 695](../architecture/decisions.md)):**
 > mirrored on the phone as `screens/nutrition_targets_screen.dart`, reached from
-> an **ungated** entry on the rings card (`nutrition_screen.dart` previously
+> an **ungated** entry on the summary card, one tap down since § 3169 with the
+> macros (it was on the rings card; `nutrition_screen.dart` previously
 > reached `SettingsBodyMetricsScreen` from its untargeted empty state only,
 > § 490 — so the route vanished the moment the number became real). Same
 > derivation rows and macro split, composed only from what
@@ -1426,7 +1521,7 @@ Data Safety disclosable). Plan:
 
 ### The food log needs health-data consent (decisions § 2514)
 
-`food_log` is special-category data and the database enforces it: `food_log_health_gate` refuses an insert or update without `health_data_consent_at` (42501), and a restrictive select policy hides the rows. Rows logged before the gate by a runner without consent are hidden, not deleted; consent shows them again and a withdrawal erases them. Web: `LogFoodPanel` and `/nutrition` show `HealthConsentNotice` (linking to `/settings/account#health-data-consent`) instead of the composer, and a template or recipe log refused for consent shows the same notice. Mobile: every food entry point (`_logFood`, `_logFromPhoto`, `_logTemplate`, `_logRecipe` on the Nutrition tab, `_openAddMeal` on the Train timeline) calls `ensureFoodLogConsent`, which asks first and opens Body metrics; nothing reaches the local store until consent is on record. Meal templates and recipes are plans, not intake, and stay ungated.
+`food_log` is special-category data and the database enforces it: `food_log_health_gate` refuses an insert or update without `health_data_consent_at` (42501), and a restrictive select policy hides the rows. Rows logged before the gate by a runner without consent are hidden, not deleted; consent shows them again and a withdrawal erases them. Web: `LogFoodPanel` and `/nutrition` show `HealthConsentNotice` (linking to `/settings/account#health-data-consent`) instead of the composer, and a template or recipe log refused for consent shows the same notice. Mobile: every food entry point (`_logFood`, `_logTemplate`, `_logRecipe` on the Nutrition tab, `_openAddMeal` on the Train timeline) calls `ensureFoodLogConsent`, which asks first and opens Body metrics; nothing reaches the local store until consent is on record. With no signal it goes on the last yes the server gave this account, kept on the phone; an account with none is refused, and a withdrawal or sign-out clears it (decisions § 3166). `_logFromPhoto` calls `ensureMealPhotoConsent` instead, which takes only a yes the server gives then, and `/api/coach/plate-photo` refuses without consent on its own. Meal templates and recipes are plans, not intake, and stay ungated.
 
 ## `activities` view at scale
 
@@ -1440,7 +1535,10 @@ reading the **stored** `set_count` + `volume_kg` columns on
   consumer (`fetchActivities`) always caps with `.limit(…)`; the
   windowed-page-1 + started_at-cursor-page-2 path is pinned in
   `activities_view_windowed_test.sql` so the contract can't silently
-  regress to an unbounded `select * from activities`.
+  regress to an unbounded `select * from activities`. Mobile's
+  `fetchActivitiesBetween` is bounded by a `[from, to)` range instead: the
+  exercise add-on needs all of one day, and the newest N rows (meals
+  included) can stop short of it.
 - Each base table carries the **shared spine** index `(user_id,
   started_at desc)` (`runs_user_started_at`, `gym_workouts_user`,
   `food_log_user`), so the windowed read is a per-branch ordered index
@@ -1503,7 +1601,7 @@ tier where mobile leads). Byte-identical iOS twin per [decisions.md § 39](../ar
 | Home cards | `widgets/nutrition_rings_card.dart`, `widgets/gym_summary_card.dart` — **shipped (G5)** (run summary already lived on the dashboard) |
 | History | `screens/runs_screen.dart` (the History tab — hosts the kind chips + unified timeline) + `widgets/activity_timeline_list.dart` + the pure `activity_timeline.dart` day-grouper, assembled from the local stores via `lib/local_activities.dart` (offline-first, not `fetchActivities`) — **shipped** |
 | Gym | `screens/gym_screen.dart`, `widgets/gym_compose_sheet.dart`, `screens/gym_detail_screen.dart`, `gym_prs.dart` (pure, parity-paired) |
-| Nutrition | `screens/nutrition_screen.dart`, `screens/nutrition_targets_screen.dart` (the targets peer — derivation + the two non-sensitive levers, decisions § 695), `widgets/nutrition_log_sheet.dart` (search + the v1.1 camera barcode-scan fast-path via `mobile_scanner`), `nutrition_targets.dart` (pure, parity-paired), `exercise_day.dart` (pure, **mobile-only** — buckets the `activities` view into a day's exercise inputs; web has no twin because it windows the fetch in PostgREST instead), `food_search.dart` (Open Food Facts + USDA search, source-merged + deduped via `searchFoodSources`, plus `lookupBarcode`/`parseOffProduct` OFF product-by-barcode lookup, pluggable-fetcher seam like `routing.dart`; TS↔Dart parity pair) |
+| Nutrition | `screens/nutrition_screen.dart`, `screens/nutrition_targets_screen.dart` (the targets peer — derivation + the two non-sensitive levers, decisions § 695), `widgets/nutrition_day_picker.dart`, `widgets/nutrition_summary_card.dart`, `widgets/nutrition_meal_card.dart`, `widgets/nutrition_water_card.dart` (the page's cards, decisions § 3169), `widgets/nutrition_edit_sheet.dart` (correct a logged food), `food_memory.dart` (pure, parity-paired: usual foods, recent foods, calories per day), `widgets/nutrition_log_sheet.dart` (recent and saved foods, search + the v1.1 camera barcode-scan fast-path via `mobile_scanner`), `nutrition_targets.dart` (pure, parity-paired), `exercise_day.dart` (pure, **mobile-only** — splits the day's rows of the `activities` view, read by `fetchActivitiesBetween`, into its exercise inputs; web has no twin because it reads runs and gym sessions separately), `food_search.dart` (Open Food Facts + USDA search, source-merged + deduped via `searchFoodSources`, plus `lookupBarcode`/`parseOffProduct` OFF product-by-barcode lookup, pluggable-fetcher seam like `routing.dart`; TS↔Dart parity pair) |
 | Body metrics | `body_metrics` table (migration `20261216_001`) + Settings height/weight entry (**mobile shipped (G5)** — `settings_body_metrics_screen.dart`, Art 9 consent-gated height/weight + activity/goal; api_client `grantHealthDataConsent`/`withdrawHealthDataConsent`/`setMyHeightCm`/`recordBodyWeightKg`/`clearBodyWeightHistory`) |
 | Lift load | `training_load.ts` / `.dart` gain `liftStress` + `source`-tagged daily contributions (**shipped** — `computeLiftStress` + `aggregateDailyLiftStress` + the `lifts` arg to `computeTrainingLoadSeries`). **Consumers wired on both platforms**: web `web/src/lib/gym/lift_load.ts` and mobile `mobile_android/lib/lift_load.dart` (`liftsFromSetHistory`, pure + tested parity pair) feed each dashboard's load curve; `TrainingLoadChart` (web + mobile) shows the "gym sessions included" hint when `liftStress > 0` |
 | Cross-modality | `coach/context.ts` (**web shipped** — bounded `recent_lifts` + 7-day `nutrition_7d` summary, pure `summarizeRecentLifts`/`summarizeNutrition` + tests); web Home gym cards (`/dashboard`); web History timeline (`/history` + `fetchActivities`). **Mobile Home card composition shipped (G5)** — `today_screen.dart` + `widgets/gym_summary_card.dart` + `widgets/nutrition_rings_card.dart` + the recent-lifts trend card (`widgets/recent_lifts_card.dart`); the **unified mobile History timeline is now shipped** (`runs_screen.dart` + `widgets/activity_timeline_list.dart`, assembled from the LOCAL stores via `lib/local_activities.dart` — offline-first, all modalities, not `fetchActivities`) |

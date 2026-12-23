@@ -2135,3 +2135,60 @@ test('mobile primaryContainer stays in the web accent hue, both themes', () => {
 		}
 	}
 });
+
+const NUTRITION_SOURCES = [
+	'../routes/nutrition/+page.svelte',
+	'components/FoodLogEditor.svelte',
+	'components/LogFoodPanel.svelte',
+	'components/PlatePhotoLogger.svelte',
+];
+
+/// Rules that tint their own background with the primary and set a text size:
+/// an icon button on the same tint answers to the 3:1 non-text bar instead.
+function primaryChips(source: string): Array<{ selector: string; color: string; pct: number }> {
+	return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) => {
+		const mix = body.match(/background: color-mix\(in srgb, var\(--color-primary\) (\d+)%, transparent\)/)?.[1];
+		const light = /background: var\(--color-primary-light\)/.test(body);
+		const color = body.match(/(?:^|[\s;])color: var\(--([\w-]+)\)/)?.[1];
+		if ((!mix && !light) || !color) return [];
+		const name = selector.trim().split('\n').at(-1)!.trim();
+		return /^\.(meal-add|day-step)/.test(name) ? [] : [{ selector: name, color, pct: mix ? Number(mix) : 14 }];
+	});
+}
+
+test('nutrition chips on a primary tint keep AA text contrast in every theme', () => {
+	const chips = NUTRITION_SOURCES.flatMap((file) =>
+		primaryChips(readFileSync(resolve(__dirname, file), 'utf-8')),
+	);
+	assert.deepEqual(chips.map((c) => c.selector).sort(), [
+		'.budget-left',
+		'.pro-badge',
+		'.pro-pill',
+		'.source-usda',
+		'.week-delta-under',
+	]);
+	for (const { label, marker } of THEMES) {
+		for (const chip of chips) {
+			const surface = resolveToken(marker, 'color-surface');
+			const tint = mixOverHex(resolveToken(marker, 'color-primary'), chip.pct, surface);
+			const ratio = contrastRatio(resolveToken(marker, chip.color), tint);
+			assert.ok(ratio >= AA_NORMAL, `${chip.selector} is ${ratio.toFixed(2)}:1 in ${label}`);
+		}
+	}
+});
+
+test('the daily goal line is solid primary on a surface edge, so it shows on every bar', () => {
+	const page = readFileSync(resolve(__dirname, NUTRITION_SOURCES[0]), 'utf-8');
+	const rule = page.match(/\.trend-goal-line \{([^}]*)\}/)?.[1] ?? '';
+	assert.match(rule, /border-top: 2px dashed var\(--color-primary\)/);
+	assert.match(rule, /box-shadow: 0 0 0 2px var\(--color-surface\)/);
+	assert.match(rule, /background: var\(--color-surface\)/);
+	assert.doesNotMatch(rule, /opacity/);
+	for (const { label, marker } of THEMES) {
+		const ratio = contrastRatio(
+			resolveToken(marker, 'color-primary'),
+			resolveToken(marker, 'color-surface'),
+		);
+		assert.ok(ratio >= AA_NON_TEXT, `the goal line is ${ratio.toFixed(2)}:1 in ${label}`);
+	}
+});

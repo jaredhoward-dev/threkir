@@ -33,6 +33,7 @@ For the unit / widget test suites that run automatically, see [testing.md](testi
 - [Navigation, lists and Today (#1374)](#navigation-lists-and-today-1374)
 - [Editors and forms (mobile, #1374)](#editors-and-forms-mobile-1374)
 - [Failed reads, failed writes and Back (#1374 round 2)](#failed-reads-failed-writes-and-back-1374-round-2)
+- [Nutrition (mobile)](#nutrition-mobile)
 - [Tablet / expanded-width layouts (mobile)](#tablet--expanded-width-layouts-mobile)
 - [Cross-platform fixture contract](#cross-platform-fixture-contract)
 
@@ -714,6 +715,26 @@ Round 2 of issue #1374, findings FS and NS. "Offline" means airplane mode after 
 | Notification tap that can't resolve (mobile, device) | With a weak signal, tap a club or event push | "Opening…" shows if the lookup takes a moment; if it fails, "Couldn't open that notification" with Retry. A club that is gone lands on Clubs. |
 | Age gate Back (mobile) | Sign in to an account with no consent stamp; press Back on the gate | A banner says to confirm both or sign out, with a Sign out action. |
 | Plate photo across a kill (Android device) | Enable "Don't keep activities"; Nutrition → plate photo → camera → take a photo; reopen the plate logger | The photo is already there, ready to estimate. |
+
+## Nutrition (mobile)
+
+Turn on Settings → Show nutrition and give health-data consent first. Design: [multi_modal.md § Nutrition](../features/multi_modal.md#nutrition--surfaces-mirror-web-nutrition).
+
+| Scenario | Steps | Pass |
+|---|---|---|
+| Page order | Open Fitness → Nutrition with nothing logged today | Day picker, summary, Breakfast, Lunch, Dinner, Snack, water, then Nutrients and trends. Every meal shows, each with an add button. |
+| Pick a day | Slide the week sideways; tap the date, slide the month, tap a day; tap Today | Sliding moves the week or month, not the Fitness tab. Picking a day closes the month and shows that day's meals and water. Today shows only while another day is open, and returns to it. Days after today cannot be picked. |
+| Day bars | Log food on two days, one over the calorie goal | Each day with food has a bar; the one over the goal is full. A day with no food has none. |
+| Summary | Tap it, then tap it again; repeat with no body metrics saved | It opens to calories, protein, carbs and fat with bars and the Targets link, then closes. With no body metrics it says what to add and links there. |
+| Add to a meal | Tap Lunch's add button, search, add a food, add another, tap Done | The form is titled with Lunch and has no meal picker. It stays open after each food and counts them. Both are under Lunch. |
+| Recent and saved | Open the form again without typing | Foods eaten recently, then saved meals and recipes. One tap adds, and Undo takes it back. |
+| Usual foods | Log the same food at breakfast on two days, then open a day with an empty breakfast | Breakfast offers that food; one tap adds it to the day on screen. The offer goes once the meal has food. |
+| Correct a food | Tap a logged food; set the amount to 2, save; tap it again and change the meal; then delete it and tap Undo | Calories and macros double. The food moves to the other meal. Undo brings it back. |
+| Save one meal | Log breakfast and lunch; open Breakfast's menu → Save as a meal | Only the breakfast foods are saved, and the meal is in the add form. |
+| Offline | Airplane mode, restart the app, open today, then a past day the phone does not hold | Food can still be logged. The past day says it could not load and offers Retry; it does not say nothing was logged. |
+| Small and large | 320 dp wide at 2x text, then dark mode, then with TalkBack or VoiceOver | Nothing overflows or is cut. Every button has a name, and the chosen day is announced as selected. |
+
+---
 
 ## Tablet / expanded-width layouts (mobile)
 

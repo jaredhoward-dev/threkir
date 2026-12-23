@@ -28,6 +28,7 @@ import 'follow_state.dart';
 import 'foreign_row_cleanup.dart';
 import 'full_backup_job.dart';
 import 'gym_compose_draft.dart';
+import 'health_consent_gate.dart' show rememberHealthConsentAnswers;
 import 'in_progress_recovery.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
@@ -386,6 +387,7 @@ void main() async {
   SettingsSyncService? settingsSync;
   if (hasSupabase && ApiClient.isInitialized) {
     try {
+      rememberHealthConsentAnswers(prefs);
       api = ApiClient();
       final sp = await SharedPreferences.getInstance();
       settingsSync = SettingsSyncService(

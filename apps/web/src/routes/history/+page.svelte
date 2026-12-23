@@ -192,6 +192,7 @@
 	let showRunModal = $state(false);
 	let showWorkoutModal = $state(false);
 	let showFoodModal = $state(false);
+	let foodPanel = $state<ReturnType<typeof LogFoodPanel> | null>(null);
 
 	/// The Log actions on offer. Run always; Workout and Food only while Gym and
 	/// Nutrition are surfaced (show_gym / show_nutrition, decisions § 1739). The
@@ -477,9 +478,9 @@
 	open={showFoodModal}
 	title={m('nutrition.logHeading')}
 	narrow
-	onclose={() => (showFoodModal = false)}
+	onclose={() => foodPanel?.requestClose(() => (showFoodModal = false))}
 >
-	<LogFoodPanel oncreated={onFoodLogged} />
+	<LogFoodPanel bind:this={foodPanel} oncreated={onFoodLogged} onadded={() => void reloadActivities()} />
 </Modal>
 
 <style>

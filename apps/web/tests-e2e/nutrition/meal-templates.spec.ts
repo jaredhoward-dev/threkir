@@ -28,7 +28,7 @@ test.describe('/nutrition — meal templates', () => {
 		const item = `E2E Template Oats ${stamp}`;
 		const templateName = `E2E Breakfast ${stamp}`;
 
-		// "Save as meal" captures ALL of today's food_log for this user, and
+		// "Save as meal" captures every breakfast entry of today, and
 		// this test asserts the template has exactly one item. Sibling specs
 		// sharing USER_A can leave today's food_log dirty, so clear today's
 		// entries first — this test owns today's meals for its window.
@@ -58,7 +58,8 @@ test.describe('/nutrition — meal templates', () => {
 			const row = page.locator('.meal-list li', { hasText: item });
 			await expect(row).toBeVisible({ timeout: 10_000 });
 
-			// Save today's meals as a named template.
+			// Save breakfast as a named template from its own menu.
+			await page.getByTestId('meal-menu-breakfast-trigger').click();
 			await page.getByTestId('save-as-meal').click();
 			const saveModal = page.getByRole('dialog');
 			await expect(saveModal).toBeVisible();

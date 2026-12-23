@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
-import { pressDone } from '../fixtures/session-runner';
+import { pressDone, saveSession } from '../fixtures/session-runner';
 
 /**
  * The client (attendee / student) side of an instructor's class — the
@@ -167,7 +167,7 @@ test.describe('follow-along participant — the session lands in their history',
 			timeout: 10_000
 		});
 		await pressDone(runner);
-		await expect(runner).toBeHidden({ timeout: 10_000 });
+		await saveSession(runner);
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
 		// The logged session (titled from the plan discipline) is in the gym log.

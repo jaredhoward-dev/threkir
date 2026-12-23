@@ -119,9 +119,12 @@ List<String> _sub48DimensionFindings(String span) {
 
 void main() {
   group('anchored pins — the first fixed screens keep their 48dp floors', () {
-    test('nutrition meal headings and gym "Last time" links', () {
+    test('logged food rows and gym "Last time" links', () {
       for (final (file, anchor) in [
-        ('screens/nutrition_screen.dart', '_openMealDetail(g.slot)'),
+        (
+          'widgets/nutrition_meal_card.dart',
+          'class_EntryRowextendsStatelessWidget{'
+        ),
         ('screens/gym_detail_screen.dart', 'Widget_lastTimeHint('),
       ]) {
         final src = _read(file);
