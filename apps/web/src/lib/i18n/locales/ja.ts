@@ -5827,6 +5827,7 @@ export const messages = {
 	"planAppChange.discardConfirmMessage": "この変更は保存できなくなります。元に戻すには、もう一度変更を依頼してください。",
 	"planAppChange.discardedToast": "変更を破棄しました",
 	"planAppChange.discardFailed": "変更を破棄できませんでした：{error}",
+	"planAppChange.discardRefusedGone": "この変更はすでに保存されたか置き換えられたため、破棄するものはありませんでした。現在のプランを表示しています。",
 	"planAppChange.undo": "元に戻す",
 	"planAppChange.undoConfirmTitle": "{app}で行った変更を元に戻しますか？",
 	"planAppChange.undoConfirmMessage": "変更されたワークアウトが変更前の状態に戻ります。",

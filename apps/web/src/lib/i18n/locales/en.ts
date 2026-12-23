@@ -5850,6 +5850,7 @@ export const en = {
 	"planAppChange.discardConfirmMessage": "It can no longer be saved. To get it back, ask for the change again.",
 	"planAppChange.discardedToast": "Change discarded",
 	"planAppChange.discardFailed": "Couldn't discard the change: {error}",
+	"planAppChange.discardRefusedGone": "This change was already saved or replaced, so there was nothing to discard. Your plan is shown as it is now.",
 	"planAppChange.undo": "Undo",
 	"planAppChange.undoConfirmTitle": "Undo the change made with {app}?",
 	"planAppChange.undoConfirmMessage": "The workouts it changed go back to how they were before it.",

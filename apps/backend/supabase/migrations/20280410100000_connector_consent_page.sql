@@ -897,7 +897,7 @@ begin
 end;
 $$;
 
--- From 20280316100000_mcp_goals.sql.
+-- From 20280405100100_mcp_goal_title_screening.sql.
 create or replace function public.mcp_get_goals()
 returns jsonb
 language plpgsql
@@ -944,7 +944,9 @@ begin
            then round((v_prefs ->> 'weekly_mileage_goal_m')::numeric) end,
     'run_goals',
       case when jsonb_typeof(v_prefs -> 'run_goals') = 'object'
-           then v_prefs -> 'run_goals' else '{}'::jsonb end,
+           then (select coalesce(jsonb_object_agg(g.key, private.mcp_screen_run_goal(g.value)), '{}'::jsonb)
+                   from jsonb_each(v_prefs -> 'run_goals') g)
+           else '{}'::jsonb end,
     'week_start_day', v_prefs ->> 'week_start_day',
     'time_zone', v_prefs ->> 'time_zone',
     'plans', v_plans
@@ -952,7 +954,7 @@ begin
 end;
 $$;
 
--- From 20280327100000_mcp_refusals_any_connected_app.sql.
+-- From 20280405100100_mcp_goal_title_screening.sql.
 create or replace function public.mcp_set_goals(payload jsonb)
 returns jsonb
 language plpgsql
@@ -1118,6 +1120,12 @@ begin
   end if;
 
   if v_run_goals is not null then
+    for v_key in select jsonb_object_keys(v_run_goals) loop
+      if private.mcp_screen_run_goal(v_goals -> v_key) is distinct from (v_goals -> v_key) then
+        raise exception 'Goal "%" has a title a connected app cannot see, so it can only be changed or removed in the Threkir app.', v_key
+          using errcode = 'MCPV1';
+      end if;
+    end loop;
     for v_key in select jsonb_object_keys(v_run_goals) loop
       if (v_run_goals -> v_key) is distinct from coalesce(v_goals -> v_key, 'null'::jsonb) then
         v_undo_goals := v_undo_goals || jsonb_build_object(v_key, coalesce(v_goals -> v_key, 'null'::jsonb));

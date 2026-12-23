@@ -130,13 +130,19 @@ const ABBREVIATION = /(?:\b(?:mt|st|dr|rd|jr|sr|no|ft|mi|approx|jan|feb|mar|apr|
 /// The alert's sentences: its title, then its description cut at full stops,
 /// line breaks, bullets and semicolons.
 export function sentences(title: string, description: string): string[] {
-  const plain = (html: string) =>
-    html
-      .replace(/<\/?(?:p|div|li|ul|ol|br|h\d|tr|td)\b[^>]*>/gi, '\n')
-      .replace(/<[^>]*>/g, '')
+  const plain = (html: string) => {
+    let text = html.replace(/<\/?(?:p|div|li|ul|ol|br|h\d|tr|td)\b[^>]*>/gi, '\n');
+    // Repeated until nothing changes, as every tag strip in the repo is.
+    let before: string;
+    do {
+      before = text;
+      text = text.replace(/<[^>]*>/g, '');
+    } while (text !== before);
+    return text
       .replace(/&nbsp;|\u00a0/gi, ' ')
       .replace(/&amp;/gi, '&')
       .replace(/&(?:rsquo|#39|#8217);/gi, "'");
+  };
   const out: string[] = [];
   for (const block of [title, ...plain(description).split(/[\n\r;\u2022]+/)]) {
     let from = 0;
