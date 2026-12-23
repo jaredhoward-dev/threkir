@@ -278,6 +278,32 @@ func TestCycleQuietStrictOffersAShorterLoopAsShorter(t *testing.T) {
 	}
 }
 
+func TestCycleQuietStrictSaysWhenALoopIsPadded(t *testing.T) {
+	// A 1200 m ring with two 290 m dead ends: 2360 m with both.
+	s := quietServer(graph.BuildTestSpurRing(40.0, -77.0, 290, 60, 290))
+	raw := cycleRaw(t, s, 40.0, -77.0, 2350, "quiet_strict")
+	pad, ok := raw["padding"].(map[string]any)
+	if !ok || raw["preferenceApplied"] != "quiet_strict" || raw["largestQuietLoop"] != nil {
+		t.Fatalf("response = %v, want a padded strict loop", raw)
+	}
+	if pad["spurs"] != 2.0 || pad["spurs"] != raw["turnArounds"] {
+		t.Fatalf("spurs = %v turnArounds = %v, want 2 of each", pad["spurs"], raw["turnArounds"])
+	}
+	twice, want := pad["runTwiceM"].(float64), raw["distanceM"].(float64)*(1-raw["runOnceShare"].(float64))/2
+	if twice < 575 || twice > 585 || twice-want > 0.01 || want-twice > 0.01 {
+		t.Fatalf("runTwiceM = %v, want 580 and to agree with runOnceShare (%v)", twice, want)
+	}
+
+	if served := cycleRaw(t, s, 40.0, -77.0, 1200, "quiet_strict"); served["preferenceApplied"] != "quiet_strict" || served["padding"] != nil {
+		t.Fatalf("1200 m ask = %v, want the ring with no padding", served)
+	}
+
+	offer, ok := cycleRaw(t, s, 40.0, -77.0, 5000, "quiet_strict")["largestQuietLoop"].(map[string]any)
+	if !ok || offer["padding"] == nil || offer["distanceM"].(float64) < 2300 {
+		t.Fatalf("5 km offer = %v, want the padded 2360 m loop marked as padded", offer)
+	}
+}
+
 func TestCycleQuietStrictSaysWhenTheNetworkIsLongerThanMeasured(t *testing.T) {
 	// 34 streets of 3.3 km each way: 224 km, past the 200 km the measurement
 	// stops at.

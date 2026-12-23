@@ -320,7 +320,8 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 //
 // Everything beyond the two searches runs only until diagnosisBudget has passed
 // since the request began, so it can never cost the runner the loop. A search
-// for a shorter loop that turns up one in the band after all serves it.
+// for a shorter loop that turns up one in the band after all serves it, and so
+// does a shorter loop that dead-end spurs bring into the band (padding.go).
 func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64, diagnosisBudget time.Duration) CycleResult {
 	diagnosis, cancel := context.WithTimeout(ctx, diagnosisBudget)
 	defer cancel()
@@ -355,12 +356,29 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	}
 
 	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
+	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
 	if strict, ok := g.serveStrict(candidates, targetM); ok {
 		strict.QuietNetwork = network
 		return strict
 	}
-	if l := largestCleanUnder(candidates, targetM); l != nil {
+	trimmed := g.withoutUTurns(candidates)
+	fits, short := g.padLoops(diagnosis, trimmed, targetM)
+	if fits != nil {
+		fits.Loop.share = g.preferredShare(fits.Loop, PrefQuietStrict)
+		return CycleResult{
+			Best:           fits.Loop,
+			LargestClean:   selectLoops(candidates, targetM, PrefQuietStrict).LargestClean,
+			Applied:        PrefQuietStrict,
+			PreferredShare: fits.Loop.share,
+			Strict:         fits.Report,
+			QuietNetwork:   network,
+		}
+	}
+	if l := largestCleanUnder(trimmed, targetM); l != nil {
 		res.QuietOffer = &QuietOffer{Loop: l, Report: g.strictReport(l.path)}
+		if short != nil && short.Loop.DistanceM > padOfferGain*l.DistanceM {
+			res.QuietOffer = short
+		}
 	}
 	switch {
 	case !capped:

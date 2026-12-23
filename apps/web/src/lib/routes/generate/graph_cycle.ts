@@ -105,6 +105,17 @@ export interface StrictLoopDetail {
 	/// 0..1, the share of the loop's length run only once.
 	runOnceShare?: number;
 	turnArounds?: number;
+	/// Set only on a loop lengthened with dead-end spurs. Null means it was, by an
+	/// amount the sidecar did not report readably: absent would say it was not.
+	padding?: RoutePadding | null;
+}
+
+/// What a padded loop runs out and back, over the whole loop.
+export interface RoutePadding {
+	/// Dead ends run to and back from; the same number as `turnArounds`.
+	spurs: number;
+	/// Metres of street run twice. They make up twice this of `distanceM`.
+	runTwiceM: number;
 }
 
 /// How much quiet street and path a strict loop from the start can use, however
@@ -209,12 +220,28 @@ function parseCrossing(json: unknown): RouteCrossing | null {
 	return out;
 }
 
+/// How far `runTwiceM` may miss what `runOnceShare` says it is, for rounding.
+const RUN_TWICE_TOLERANCE_M = 1;
+
+/// Parse the padding of a loop, which has to agree with the rest of its report.
+function parsePadding(
+	json: unknown,
+	loop: { distanceM?: unknown; runOnceShare?: number; turnArounds?: number },
+): RoutePadding | null {
+	const { spurs, runTwiceM } = (json ?? {}) as { spurs?: unknown; runTwiceM?: unknown };
+	if (typeof spurs !== 'number' || spurs < 1 || spurs !== loop.turnArounds) return null;
+	if (typeof runTwiceM !== 'number' || !(runTwiceM > 0)) return null;
+	if (typeof loop.distanceM !== 'number' || loop.runOnceShare === undefined) return null;
+	const want = (loop.distanceM * (1 - loop.runOnceShare)) / 2;
+	return Math.abs(runTwiceM - want) <= RUN_TWICE_TOLERANCE_M ? { spurs, runTwiceM } : null;
+}
+
 /// Parse what the sidecar says about a served strict loop. Pure. One unreadable
 /// crossing drops the whole list: a list a crossing short would tell the runner
 /// about fewer busy roads than they will meet. So does a list past MAX_CROSSINGS.
 export function parseStrictLoop(json: unknown): StrictLoopDetail {
 	const j = json as
-		| { crossings?: unknown; runOnceShare?: unknown; turnArounds?: unknown }
+		| { crossings?: unknown; runOnceShare?: unknown; turnArounds?: unknown; padding?: unknown; distanceM?: unknown }
 		| null;
 	const out: StrictLoopDetail = {};
 	if (Array.isArray(j?.crossings) && j.crossings.length <= MAX_CROSSINGS) {
@@ -225,6 +252,9 @@ export function parseStrictLoop(json: unknown): StrictLoopDetail {
 	if (typeof share === 'number' && share >= 0 && share <= 1) out.runOnceShare = share;
 	const turns = j?.turnArounds;
 	if (typeof turns === 'number' && Number.isInteger(turns) && turns >= 0) out.turnArounds = turns;
+	if (j?.padding !== undefined && j.padding !== null) {
+		out.padding = parsePadding(j.padding, { ...out, distanceM: j.distanceM });
+	}
 	return out;
 }
 
