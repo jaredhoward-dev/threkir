@@ -5490,6 +5490,7 @@ export const messages = {
 	"planDetail.weekAdvice.backToBack": "Fim de semana back-to-back — duas corridas longas em dias seguidos, a segunda com as pernas cansadas.",
 	"planDetail.weekAdvice.stepBack": "Semana de recuperação — o volume desce para recuperares antes do próximo bloco.",
 	"workoutDetail.adviceTimeOnFeet": "Tempo em movimento a ritmo leve: o objetivo é a duração, não o ritmo. Pratique a alimentação do dia da prova.",
+	"workoutDetail.adviceBackToBack": "Amanhã também há corrida longa. Corra a ritmo leve hoje e termine com reservas: o objetivo destes dois dias é fazer a corrida longa de amanhã com as pernas cansadas.",
 	"workoutDetail.adviceUltraRace": "Corra pela sensação e alimente-se cedo — o tempo vem por acréscimo.",
 	"workoutEditor.title": "Editar treino · {date}",
 	"workoutEditor.kind": "Tipo",

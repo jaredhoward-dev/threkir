@@ -5491,6 +5491,7 @@ export const messages = {
 	"planDetail.weekAdvice.backToBack": "Back-to-back-Wochenende – zwei lange Läufe an aufeinanderfolgenden Tagen, der zweite auf müden Beinen.",
 	"planDetail.weekAdvice.stepBack": "Entlastungswoche – der Umfang sinkt, damit du dich vor dem nächsten Aufbau erholst.",
 	"workoutDetail.adviceTimeOnFeet": "Zeit auf den Beinen in lockerem Tempo: Die Dauer ist das Ziel, nicht die Pace. Übe deine Wettkampfverpflegung.",
+	"workoutDetail.adviceBackToBack": "Morgen steht wieder ein langer Lauf an. Lauf heute locker und hör mit Reserven auf: Ziel dieser zwei Tage ist es, morgen auf müden Beinen lang zu laufen.",
 	"workoutDetail.adviceUltraRace": "Lauf nach Gefühl und verpflege dich früh – die Zeit kommt von selbst.",
 	"workoutEditor.title": "Workout bearbeiten · {date}",
 	"workoutEditor.kind": "Art",

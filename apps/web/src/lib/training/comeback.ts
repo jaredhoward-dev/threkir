@@ -283,6 +283,7 @@ export interface RampWorkout {
 	target_pace_tolerance_sec: number | null;
 	structure: unknown;
 	notes: string | null;
+	advice?: string | null;
 }
 export interface RampWeek<W extends RampWorkout> {
 	week_index: number;
@@ -391,6 +392,7 @@ function capWeek<W extends RampWorkout, K extends RampWeek<W>>(week: K, capM: nu
 				target_pace_tolerance_sec: null,
 				structure: null,
 				notes: null,
+				...(wo.advice ? { advice: null } : {}),
 			};
 		}
 		const metres =

@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { weekAdviceKind, workoutAdviceKind } from './plan_advice.ts';
-import { generatePlan, isStepBackWeek } from './training.ts';
+import { readFileSync } from 'node:fs';
+import { en } from '../i18n/locales/en';
+import { startsBackToBack, weekAdviceKind, workoutAdviceKind } from './plan_advice.ts';
+import { generatePlan, isStepBackWeek, type GoalEvent } from './training.ts';
 
 const wo = (kind: string) => ({ kind });
 
@@ -108,4 +110,63 @@ test('generatePlan: stores step_back on exactly the base, build and peak weeks t
 			assert.ok(plan.weeks.some((w) => w.advice === 'step_back'));
 		}
 	}
+});
+
+test('startsBackToBack: only a long run holding the stored key', () => {
+	assert.equal(startsBackToBack({ kind: 'long', advice: 'back_to_back' }), true);
+	assert.equal(startsBackToBack({ kind: 'easy', advice: 'back_to_back' }), false);
+	assert.equal(startsBackToBack({ kind: 'long', advice: null }), false);
+	assert.equal(startsBackToBack({ kind: 'long' }), false);
+	assert.equal(startsBackToBack({ kind: 'long', advice: 'unknown' }), false);
+});
+
+interface BackToBackCases {
+	start_date: string;
+	cases: {
+		name: string;
+		input: {
+			goal_event: GoalEvent;
+			goal_distance_m?: number;
+			days_per_week: number;
+			recent_5k_sec?: number;
+			age?: number;
+			beginner_walk_run?: boolean;
+		};
+		first_days: number[];
+	}[];
+}
+
+test('generatePlan: marks exactly the first of two consecutive long runs, and no other plan', () => {
+	const fixture: BackToBackCases = JSON.parse(
+		readFileSync(new URL('../../../../../fixtures/plan_back_to_back_cases.json', import.meta.url), 'utf8')
+	);
+	for (const { name, input, first_days } of fixture.cases) {
+		const days = generatePlan({
+			goalEvent: input.goal_event,
+			goalDistanceM: input.goal_distance_m,
+			startDate: fixture.start_date,
+			daysPerWeek: input.days_per_week,
+			recent5kSec: input.recent_5k_sec,
+			age: input.age,
+			beginnerWalkRun: input.beginner_walk_run
+		}).weeks.flatMap((w) => w.workouts);
+		const marked = days.flatMap((d, i) => ('advice' in d ? [i] : []));
+		assert.deepEqual(marked, first_days, name);
+		for (const i of marked) {
+			assert.ok(startsBackToBack(days[i]), `${name}: day ${i}`);
+			assert.equal(days[i + 1].kind, 'long', `${name}: the day after ${i}`);
+		}
+	}
+});
+
+test('workout detail shows the back-to-back line behind startsBackToBack and nothing else', () => {
+	const page = readFileSync(
+		new URL('../../routes/plans/[id]/workouts/[wid]/+page.svelte', import.meta.url),
+		'utf8'
+	);
+	assert.match(
+		page,
+		/\{#if startsBackToBack\(workout\)\}\s*<p data-testid="workout-back-to-back">\{t\('workoutDetail\.adviceBackToBack'\)\}<\/p>\s*\{\/if\}/
+	);
+	assert.match(en['workoutDetail.adviceBackToBack'], /^Tomorrow is a long run too\./);
 });

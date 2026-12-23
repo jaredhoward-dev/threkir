@@ -88,5 +88,6 @@ List<Map<String, Object?>> planWorkoutCopyRows(
             'race_taper_applied_at': w.raceTaperAppliedAt?.toIso8601String(),
             'target_rpe_min': w.targetRpeMin,
             'target_rpe_max': w.targetRpeMax,
+            'advice': w.advice,
           },
     ];

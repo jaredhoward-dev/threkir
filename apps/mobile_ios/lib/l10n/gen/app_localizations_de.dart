@@ -8774,6 +8774,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zeit auf den Beinen in lockerem Tempo: Die Dauer ist das Ziel, nicht die Pace. Übe deine Wettkampfverpflegung.';
 
   @override
+  String get workoutAdviceBackToBack =>
+      'Morgen steht wieder ein langer Lauf an. Lauf heute locker und hör mit Reserven auf: Ziel dieser zwei Tage ist es, morgen auf müden Beinen lang zu laufen.';
+
+  @override
   String get workoutAdviceUltraRace =>
       'Lauf nach Gefühl und verpflege dich früh – die Zeit kommt von selbst.';
 

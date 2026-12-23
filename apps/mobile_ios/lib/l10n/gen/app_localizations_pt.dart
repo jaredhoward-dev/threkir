@@ -8768,6 +8768,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Tempo em movimento a ritmo leve: o objetivo é a duração, não o ritmo. Pratique a alimentação do dia da prova.';
 
   @override
+  String get workoutAdviceBackToBack =>
+      'Amanhã também há corrida longa. Corra a ritmo leve hoje e termine com reservas: o objetivo destes dois dias é fazer a corrida longa de amanhã com as pernas cansadas.';
+
+  @override
   String get workoutAdviceUltraRace =>
       'Corra pela sensação e alimente-se cedo — o tempo vem por acréscimo.';
 
@@ -36556,6 +36560,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get workoutAdviceTimeOnFeet =>
       'Tempo em movimento em ritmo leve: a meta é a duração, não o ritmo. Pratique a alimentação do dia da prova.';
+
+  @override
+  String get workoutAdviceBackToBack =>
+      'Amanhã também tem longão. Corra leve hoje e termine com reservas: o objetivo destes dois dias é correr longo amanhã com as pernas cansadas.';
 
   @override
   String get workoutAdviceUltraRace =>
