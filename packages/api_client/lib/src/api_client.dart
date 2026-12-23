@@ -999,6 +999,23 @@ class ApiClient {
     }
   }
 
+  /// Whether [userId], signed in here, no longer exists on the server. Deletes
+  /// nothing, so it can be asked without the runner (decisions § 3186).
+  ///
+  /// Auth checks the token's signature and expiry before it looks the user up,
+  /// so its `user_not_found` is proof; any other refusal is false. Throws when
+  /// Auth gave no answer.
+  Future<bool> accountIsGone(String userId) async {
+    final session = _client.auth.currentSession;
+    if (session == null || session.user.id != userId) return false;
+    try {
+      await _client.auth.getUser(session.accessToken);
+      return false;
+    } on AuthApiException catch (e) {
+      return e.statusCode == '403' && e.code == 'user_not_found';
+    }
+  }
+
   // -- Safety contacts (decisions §131) --
   //
   // Mirrors the web `apps/web/src/lib/core/data.ts` safety-contact functions.

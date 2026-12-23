@@ -584,7 +584,12 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       ),
     );
     if (confirm != true) return;
+    await _requestDeletion();
+  }
+
+  Future<void> _requestDeletion() async {
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     try {
       final api = widget.apiClient;
       final userId = api?.userId;
@@ -615,10 +620,27 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     } catch (e) {
       debugPrint('SettingsAccountScreen delete account failed: $e');
       if (!mounted) return;
-      showTopBanner(
-        context,
-        l10n.settingsAccountDeleteFailed(friendlyError(l10n, e)),
+      // Safe to repeat: the account may be gone and only the answer lost.
+      final again = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.settingsAccountDeleteTitle),
+          content: Text(
+            l10n.settingsAccountDeleteFailed(friendlyError(l10n, e)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.settingsAccountCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.errorStateRetry),
+            ),
+          ],
+        ),
       );
+      if (again == true) await _requestDeletion();
     }
   }
 
