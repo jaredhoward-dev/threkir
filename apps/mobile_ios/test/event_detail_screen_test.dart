@@ -367,7 +367,13 @@ class _EventSocial extends SocialService {
     String eventId,
     String clubId,
     void Function() onChange,
-  ) => Supabase.instance.client.channel('test-$eventId');
+  ) {
+    this.onChange = onChange;
+    return Supabase.instance.client.channel('test-$eventId');
+  }
+
+  /// The page's realtime handler, for a change that lands mid-test.
+  void Function()? onChange;
 }
 
 /// Drives the Submit-time sheet's failure path: a recent-runs fetch that
@@ -1000,9 +1006,8 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
-    Future<void> changeCourse(WidgetTester tester, _EventSocial social) async {
+    void goingOnTwoCourses(_EventSocial social) {
       social
-        ..cancelledReadFails = true
         ..viewerRsvp = 'going'
         ..attendees = const [
           AttendeeView(userId: 'u-viewer', status: 'going', courseId: 'c-5k'),
@@ -1025,6 +1030,11 @@ void main() {
             sortOrder: 1,
           ),
         ];
+    }
+
+    Future<void> changeCourse(WidgetTester tester, _EventSocial social) async {
+      goingOnTwoCourses(social);
+      social.cancelledReadFails = true;
       await pumpEvent(tester, social);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
@@ -1042,6 +1052,64 @@ void main() {
       final social = _EventSocial()..calledOffAtPress = true;
       await changeCourse(tester, social);
       expect(social.pressChecks, 1);
+      expect(social.rsvpCalls, 0);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('a known called-off occurrence offers no course change', (
+      tester,
+    ) async {
+      final social = _EventSocial(cancelled: {DateTime.utc(2026, 6, 20, 8)});
+      goingOnTwoCourses(social);
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const Key('event-courses')), findsOneWidget);
+      expect(find.byKey(const Key('change-course')), findsNothing);
+    });
+
+    _tallTest('a known called-off occurrence offers no self-timed join', (
+      tester,
+    ) async {
+      final social = _EventSocial(
+        club: _club('member'),
+        raceStatus: 'running',
+        startMode: 'self_timed',
+        cancelled: {DateTime.utc(2026, 6, 20, 8)},
+      );
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        find.byKey(const ValueKey('self-timed-participant')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('self-timed-join')), findsNothing);
+    });
+
+    _tallTest('an occurrence called off while the course picker is open sends '
+        'nothing and says so', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial(club: _club('member'));
+      goingOnTwoCourses(social);
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const Key('change-course')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      social.cancelled = {DateTime.utc(2026, 6, 20, 8)};
+      social.onChange!();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(l10n.eventEventCancelled), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('course-option-c-10k')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.pressChecks, 0);
       expect(social.rsvpCalls, 0);
       expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
