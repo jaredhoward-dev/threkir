@@ -3727,6 +3727,7 @@
     }
   },
   "gymExerciseBack": "Zurück zu Rekorden",
+  "gymOlderLoadFailed": "Deine älteren Trainings konnten nicht geladen werden. Einige Rekorde und Einheiten fehlen möglicherweise.",
   "gymExerciseEmpty": "Noch kein Verlauf für diese Übung.",
   "gymSinceFirstUp": "+{delta} seit der ersten Einheit",
   "@gymSinceFirstUp": {

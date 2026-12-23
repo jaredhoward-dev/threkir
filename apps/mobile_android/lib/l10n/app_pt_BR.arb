@@ -3727,6 +3727,7 @@
     }
   },
   "gymExerciseBack": "Voltar aos recordes",
+  "gymOlderLoadFailed": "Não foi possível carregar seus treinos mais antigos, então alguns recordes e sessões podem não aparecer.",
   "gymExerciseEmpty": "Ainda não há histórico deste exercício.",
   "gymSinceFirstUp": "+{delta} desde o primeiro treino",
   "@gymSinceFirstUp": {

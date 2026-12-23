@@ -17,6 +17,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/today_screen.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/gym_summary_card.dart';
 import '../lib/widgets/pending_sync_banner.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
@@ -132,6 +133,19 @@ class _PlanTraining extends TrainingService {
       completionPct: 0,
       currentWeekIndex: 0,
     );
+  }
+}
+
+/// The food read fails until [failFood] is cleared; everything else answers.
+class _FoodFailsApi extends _HistoryApi {
+  bool failFood = true;
+  int foodReads = 0;
+
+  @override
+  Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async {
+    foodReads++;
+    if (failFood) throw Exception('offline');
+    return const [];
   }
 }
 
@@ -277,6 +291,30 @@ void main() {
       // toolbar glyph was a duplicate route with a tooltip for a label.
       expect(find.byIcon(Icons.psychology_outlined), findsNothing);
     });
+  });
+
+  testWidgets('a failed food read says so, and Retry reads again',
+      (tester) async {
+    const message = "Couldn't load your lifts and meals";
+    final s = await _stores();
+    await tester.runAsync(() => s.gymStore
+        .createLocal(title: 'Push day', startedAt: DateTime.now()));
+    final api = _FoodFailsApi();
+    await _pump(tester, s, api: api);
+    await pumpUntil(tester, () => find.text(message).evaluate().isNotEmpty,
+        describe: 'the notice');
+    expect(find.byType(GymSummaryCard), findsOneWidget,
+        reason: 'the lift that did load stays');
+
+    api.failFood = false;
+    final before = api.foodReads;
+    await tester.ensureVisible(find.text('Retry'));
+    await tester.tap(find.text('Retry'));
+    await pumpUntil(tester, () => api.foodReads > before,
+        describe: 'the second food read');
+    await pumpUntilStoreWritesSettle(tester);
+    await tester.pump();
+    expect(find.text(message), findsNothing);
   });
 
   group('the runless welcome state', () {

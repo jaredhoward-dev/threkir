@@ -342,9 +342,9 @@ class _RunsScreenState extends State<RunsScreen>
     var failed = false;
     try {
       final fresh = await api
-          .fetchGymWorkoutsWithSets(limit: 100)
+          .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
           .timeout(kBackendLoadTimeout);
-      await gymStore.replaceFromServer(fresh, fetchLimit: 100);
+      await gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
     } catch (e) {
       failed = true;
       debugPrint('History gym hydrate failed: $e');

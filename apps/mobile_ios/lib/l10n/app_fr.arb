@@ -3727,6 +3727,7 @@
     }
   },
   "gymExerciseBack": "Retour aux records",
+  "gymOlderLoadFailed": "Impossible de charger vos séances plus anciennes : des records et des séances peuvent manquer.",
   "gymExerciseEmpty": "Aucun historique pour cet exercice.",
   "gymSinceFirstUp": "+{delta} depuis la première séance",
   "@gymSinceFirstUp": {

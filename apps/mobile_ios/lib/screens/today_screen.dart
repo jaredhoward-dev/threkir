@@ -56,6 +56,7 @@ import '../training_load_inputs.dart';
 import '../server_refresh.dart';
 import '../training_service.dart';
 import '../week_lead.dart';
+import '../widgets/error_state.dart';
 import '../widgets/gym_summary_card.dart';
 import '../widgets/near_you_section.dart';
 import '../widgets/pending_sync_banner.dart';
@@ -205,6 +206,10 @@ class _TodayScreenState extends State<TodayScreen>
   /// banner's retry affordance, nothing else.
   bool _isOnline = true;
 
+  /// The last hydrate of gym or food, when not switched off, failed: today's
+  /// lift and meals may be short.
+  bool _modalityLoadFailed = false;
+
   /// Active training plan + today's workout, used to render the
   /// `TodaysWorkoutCard` at the top of the dashboard. Null when
   /// there's no active plan, no scheduled workout today, or the
@@ -326,6 +331,7 @@ class _TodayScreenState extends State<TodayScreen>
       _upcomingEvent = null;
       _allTimeStreaks = null;
       _history = _AccountHistory.unknown;
+      _modalityLoadFailed = false;
     });
     _planFromServer = false;
     _showSavedPlanOverview();
@@ -426,12 +432,14 @@ class _TodayScreenState extends State<TodayScreen>
     }
     var hasHistory = false;
     var online = true;
+    var modalityFailed = false;
     try {
-      final fresh = await api.fetchGymWorkoutsWithSets(limit: 100);
-      await widget.gymStore.replaceFromServer(fresh, fetchLimit: 100);
+      final fresh = await api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit);
+      await widget.gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
       hasHistory = hasHistory || fresh.isNotEmpty;
     } catch (e) {
       debugPrint('dashboard gym hydrate failed: $e');
+      modalityFailed = widget.preferences.showGym != false;
       online = false;
     }
     try {
@@ -460,6 +468,10 @@ class _TodayScreenState extends State<TodayScreen>
       await widget.foodStore.refreshRecent(api);
     } catch (e) {
       debugPrint('dashboard food hydrate failed: $e');
+      modalityFailed |= widget.preferences.showNutrition != false;
+    }
+    if (mounted && modalityFailed != _modalityLoadFailed) {
+      setState(() => _modalityLoadFailed = modalityFailed);
     }
     try {
       final t = await loadNutritionTargets(api, widget.settingsSync?.service);
@@ -1429,7 +1441,7 @@ class _TodayScreenState extends State<TodayScreen>
       final todayBlocks = _orderTodayBlocks(
         latestRun: latestRun,
         latestRunSection: runInHero ? null : latestRunSection,
-        modalityBody: _todayModalityBody(),
+        modalityBody: _todayModalityBody(l10n),
         now: now,
       );
       final startActivity =
@@ -1545,7 +1557,29 @@ class _TodayScreenState extends State<TodayScreen>
   /// Settings. Renders the two 2-up on phones wide enough (multi_modal.md §
   /// Home density rules) when both are present, full-width otherwise. Null
   /// when neither has a card.
-  Widget? _todayModalityBody() {
+  Widget? _todayModalityBody(AppLocalizations l10n) {
+    final cards = _todayModalityCards();
+    // What did load stays; a day with nothing to show says why. A phone that
+    // is simply offline does not say it to someone who has only ever run.
+    if (!_modalityLoadFailed ||
+        !(_isOnline || _gymShown || _nutritionShown)) {
+      return cards;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppErrorState.inline(
+            message: l10n.historyModalityLoadFailed,
+            onRetry: () {
+              setState(() => _modalityLoadFailed = false);
+              _hydrateModalities();
+            }),
+        ?cards,
+      ],
+    );
+  }
+
+  Widget? _todayModalityCards() {
     final lift = _gymShown ? _todaysLift : null;
     final food = _nutritionShown ? _todaysFood : const <FoodEntry>[];
     final hasFood = food.isNotEmpty;

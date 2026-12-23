@@ -18,9 +18,10 @@ import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../metrics.dart';
 import '../preferences.dart';
+import '../widgets/error_state.dart';
 import '../widgets/metric_label.dart';
 import 'gym_detail_screen.dart';
-import 'gym_screen.dart' show gymSetHistory;
+import 'gym_screen.dart' show gymFullSetHistory;
 import '../screen_names.dart';
 
 /// Per-exercise progression over time — mobile mirror of web `/gym/exercise`.
@@ -47,6 +48,7 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
+    widget.store.ensureOlderSets(widget.api);
   }
 
   @override
@@ -58,6 +60,8 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
   void _onStoreChange() {
     if (mounted) setState(() {});
   }
+
+  void _retryOlder() => widget.store.retryOlderSets(widget.api);
 
   void _openWorkout(String workoutId) {
     if (widget.store.byId(workoutId) == null) return;
@@ -78,15 +82,20 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final progress =
-        exerciseProgress(gymSetHistory(widget.store.workouts), widget.exerciseName);
+        exerciseProgress(gymFullSetHistory(widget.store), widget.exerciseName);
     final title = progress?.exerciseName ?? widget.exerciseName;
     return PushedPage(
       title: title,
       body: progress == null
-          ? PageState(title: title, child: EmptyState(
-              icon: Icons.fitness_center,
-              title: l10n.gymExerciseEmpty,
-            ))
+          ? PageState(
+              title: title,
+              child: widget.store.olderSetsFailed
+                  ? AppErrorState(
+                      message: l10n.gymOlderLoadFailed, onRetry: _retryOlder)
+                  : EmptyState(
+                      icon: Icons.fitness_center,
+                      title: l10n.gymExerciseEmpty,
+                    ))
           : _body(progress, title, theme, l10n),
     );
   }
@@ -103,6 +112,9 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
           title: title,
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
         ),
+        if (widget.store.olderSetsFailed)
+          AppErrorState.inline(
+              message: l10n.gymOlderLoadFailed, onRetry: _retryOlder),
         _headline(p, theme, l10n),
         const SizedBox(height: 16),
         for (final s in reversed) _sessionRow(s, p, tag, theme, l10n),

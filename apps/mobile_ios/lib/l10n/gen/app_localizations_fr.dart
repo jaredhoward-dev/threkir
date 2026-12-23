@@ -14240,6 +14240,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gymExerciseBack => 'Retour aux records';
 
   @override
+  String get gymOlderLoadFailed =>
+      'Impossible de charger vos séances plus anciennes : des records et des séances peuvent manquer.';
+
+  @override
   String get gymExerciseEmpty => 'Aucun historique pour cet exercice.';
 
   @override

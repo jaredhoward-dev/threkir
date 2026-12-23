@@ -3727,6 +3727,7 @@
     }
   },
   "gymExerciseBack": "記録に戻る",
+  "gymOlderLoadFailed": "以前のトレーニングを読み込めなかったため、一部の記録やセッションが表示されない場合があります。",
   "gymExerciseEmpty": "この種目の履歴はまだありません。",
   "gymSinceFirstUp": "初回から+{delta}",
   "@gymSinceFirstUp": {
