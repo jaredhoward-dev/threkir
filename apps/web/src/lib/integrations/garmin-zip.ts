@@ -70,6 +70,11 @@ export interface GarminZipProgress {
 	heartRateDropped?: number;
 }
 
+/// Every run from a Garmin file is private, whatever the runner's default. The
+/// file does not say who could see the activity on Garmin Connect, so a public
+/// default would publish years of runs kept private there (decisions § 3209).
+const GARMIN_IMPORT_AUDIENCE = { isPublic: false, followersOnly: false } as const;
+
 /// Collects the first HR-zone set seen across an import so it can seed the
 /// user's settings once (only when they have none), and counts the runs that
 /// were imported without their heart rate because the runner has no
@@ -132,7 +137,10 @@ export async function importGarminBundle(
 		}
 		return q.limit(limit);
 	});
-	if (!garminRuns.complete) console.warn('importGarminBundle: the Garmin-run walk ended short', garminRuns.error);
+	if (!garminRuns.complete) {
+		console.warn('importGarminBundle: the Garmin-run walk ended short', garminRuns.error);
+		throw new ImportRefusedError('existing_runs_unread');
+	}
 	const seenIds = new Set<string>();
 	const seenComposite = new Set<string>();
 	for (const r of garminRuns.rows) {
@@ -160,6 +168,8 @@ export async function importGarminBundle(
 			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 		}
 		return q.limit(limit);
+	}, undefined, () => {
+		throw new ImportRefusedError('existing_runs_unread');
 	});
 	const hrZoneCollector: HrZoneCollector = { hrZones: null, heartRateDropped: 0 };
 
@@ -365,6 +375,7 @@ async function importFitFile(
 	);
 
 	const saved = await saveRun({
+		...GARMIN_IMPORT_AUDIENCE,
 		embedded_bests: embeddedBests,
 		started_at: parsed.startedAt,
 		distance_m: parsed.distance_m,
@@ -422,9 +433,11 @@ async function importRouteFile(
 	// Best-effort started_at + duration from the per-point timestamps.
 	const firstTs = waypoints.find((w) => typeof w.ts === 'string')?.ts;
 	const lastTs = [...waypoints].reverse().find((w) => typeof w.ts === 'string')?.ts;
-	const startedAt = firstTs ?? new Date().toISOString();
+	// Stamped with now, it counted towards today, and again on every re-import.
+	if (firstTs === undefined) throw new Error('not a valid activity: no start time');
+	const startedAt = firstTs;
 	const durationS =
-		firstTs && lastTs
+		lastTs
 			? Math.max(0, Math.round((Date.parse(lastTs) - Date.parse(firstTs)) / 1000))
 			: 0;
 
@@ -455,6 +468,7 @@ async function importRouteFile(
 	// same as the FIT path — written to the promoted runs columns. {} when
 	// the original carried no per-point times.
 	const saved = await saveRun({
+		...GARMIN_IMPORT_AUDIENCE,
 		embedded_bests: computeEmbeddedBests(waypoints, 'run', r.distance_stream),
 		started_at: new Date(startedAt).toISOString(),
 		distance_m: distanceM,
@@ -495,6 +509,7 @@ async function importIndoorTcx(
 		return 'skipped';
 	}
 	const saved = await saveRun({
+		...GARMIN_IMPORT_AUDIENCE,
 		embedded_bests: {},
 		started_at: startedAt,
 		distance_m: distanceM,

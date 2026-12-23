@@ -1983,8 +1983,8 @@ export async function saveRun(input: {
 	/// activity by any path can detect + skip. /audit/strava M3.
 	external_id?: string | null;
 	/// Per-run visibility override. When both are omitted, falls back to the
-	/// user's `privacy_default` preference. Importers omit them so a bulk
-	/// import honours the runner's default visibility.
+	/// user's `privacy_default` preference. The file importers pass both as
+	/// false: a file does not say who could see the activity where it came from.
 	isPublic?: boolean;
 	followersOnly?: boolean;
 }): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean }> {
