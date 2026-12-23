@@ -14050,7 +14050,7 @@ abstract class AppLocalizations {
   /// Body copy of the delete-account confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'This permanently removes your runs, routes, and profile from the server. Local device data is kept unless you sign in as a new user. This cannot be undone.'**
+  /// **'This permanently removes your runs, routes, and profile from the server, and your runs and routes from this device, including any not uploaded yet. Runs that were never part of this account stay on this device. This cannot be undone.'**
   String get settingsAccountDeleteBody;
 
   /// The fixed word the user types to confirm account deletion. Same word for every account (not the email: an Apple Hide My Email address is one the user has never seen). Localize it; keep it one short, easy-to-type word.

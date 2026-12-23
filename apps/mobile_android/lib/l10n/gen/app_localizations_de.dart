@@ -9240,7 +9240,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Dadurch werden deine Läufe, Routen und dein Profil dauerhaft vom Server entfernt. Lokale Gerätedaten bleiben erhalten, sofern du dich nicht als neuer Nutzer anmeldest. Dies kann nicht rückgängig gemacht werden.';
+      'Dadurch werden deine Läufe, Routen und dein Profil dauerhaft vom Server entfernt, und deine Läufe und Routen auch von diesem Gerät, einschließlich noch nicht hochgeladener. Läufe, die nie zu diesem Konto gehört haben, bleiben auf diesem Gerät. Dies kann nicht rückgängig gemacht werden.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'LÖSCHEN';

@@ -9255,7 +9255,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Cela supprime définitivement vos courses, itinéraires et votre profil du serveur. Les données locales de l\'appareil sont conservées, sauf si vous vous connectez en tant que nouvel utilisateur. Cette action est irréversible.';
+      'Cela supprime définitivement vos courses, itinéraires et votre profil du serveur, ainsi que vos courses et itinéraires de cet appareil, y compris ceux qui ne sont pas encore envoyés. Les courses qui n\'ont jamais fait partie de ce compte restent sur cet appareil. Cette action est irréversible.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'SUPPRIMER';

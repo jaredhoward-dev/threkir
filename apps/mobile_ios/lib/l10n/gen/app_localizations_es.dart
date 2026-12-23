@@ -9223,7 +9223,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Esto elimina permanentemente tus carreras, rutas y perfil del servidor. Los datos locales del dispositivo se conservan a menos que inicies sesión como un usuario nuevo. Esto no se puede deshacer.';
+      'Esto elimina permanentemente tus carreras, rutas y perfil del servidor, y también tus carreras y rutas de este dispositivo, incluidas las que aún no se han subido. Las carreras que nunca formaron parte de esta cuenta se conservan en este dispositivo. Esto no se puede deshacer.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'ELIMINAR';

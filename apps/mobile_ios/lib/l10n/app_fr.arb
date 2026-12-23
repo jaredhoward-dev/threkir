@@ -2381,7 +2381,7 @@
   "settingsAccountEmailChangePending": "Confirmation en attente. Vérifiez à la fois votre ancienne boîte de réception ({old}) et la nouvelle ({newEmail}), et suivez le lien dans chacune pour finaliser le changement. Votre e-mail ne changera pas tant que vous ne l'aurez pas confirmé depuis les deux.",
   "settingsAccountEmailChangeFailed": "Impossible de démarrer le changement d'e-mail : {error}",
   "settingsAccountDeleteTitle": "Supprimer le compte ?",
-  "settingsAccountDeleteBody": "Cela supprime définitivement vos courses, itinéraires et votre profil du serveur. Les données locales de l'appareil sont conservées, sauf si vous vous connectez en tant que nouvel utilisateur. Cette action est irréversible.",
+  "settingsAccountDeleteBody": "Cela supprime définitivement vos courses, itinéraires et votre profil du serveur, ainsi que vos courses et itinéraires de cet appareil, y compris ceux qui ne sont pas encore envoyés. Les courses qui n'ont jamais fait partie de ce compte restent sur cet appareil. Cette action est irréversible.",
   "settingsAccountDeleteChallengeWord": "SUPPRIMER",
   "settingsAccountDeleteChallengeText": "Tapez « {word} » pour confirmer",
   "settingsAccountDelete": "Supprimer",

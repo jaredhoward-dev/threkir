@@ -9234,7 +9234,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Isto remove permanentemente as suas corridas, rotas e perfil do servidor. Os dados locais do dispositivo são mantidos, a menos que entre como um novo utilizador. Isto não pode ser desfeito.';
+      'Isto remove permanentemente as suas corridas, rotas e perfil do servidor, e também as suas corridas e rotas deste dispositivo, incluindo as que ainda não foram carregadas. As corridas que nunca fizeram parte desta conta permanecem neste dispositivo. Isto não pode ser desfeito.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'ELIMINAR';
@@ -36737,7 +36737,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsAccountDeleteBody =>
-      'Isso remove permanentemente suas corridas, rotas e perfil do servidor. Os dados locais do dispositivo são mantidos, a menos que você entre como um novo usuário. Isso não pode ser desfeito.';
+      'Isso remove permanentemente suas corridas, rotas e perfil do servidor, e também suas corridas e rotas deste dispositivo, incluindo as que ainda não foram enviadas. As corridas que nunca fizeram parte desta conta permanecem neste dispositivo. Isso não pode ser desfeito.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'EXCLUIR';

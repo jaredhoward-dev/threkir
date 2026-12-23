@@ -2381,7 +2381,7 @@
   "settingsAccountEmailChangePending": "Bestätigung ausstehend. Prüfe sowohl dein altes Postfach ({old}) als auch dein neues Postfach ({newEmail}) und folge in beiden dem Link, um die Änderung abzuschließen. Deine E-Mail-Adresse ändert sich erst, wenn du beide bestätigst.",
   "settingsAccountEmailChangeFailed": "Die E-Mail-Änderung konnte nicht gestartet werden: {error}",
   "settingsAccountDeleteTitle": "Konto löschen?",
-  "settingsAccountDeleteBody": "Dadurch werden deine Läufe, Routen und dein Profil dauerhaft vom Server entfernt. Lokale Gerätedaten bleiben erhalten, sofern du dich nicht als neuer Nutzer anmeldest. Dies kann nicht rückgängig gemacht werden.",
+  "settingsAccountDeleteBody": "Dadurch werden deine Läufe, Routen und dein Profil dauerhaft vom Server entfernt, und deine Läufe und Routen auch von diesem Gerät, einschließlich noch nicht hochgeladener. Läufe, die nie zu diesem Konto gehört haben, bleiben auf diesem Gerät. Dies kann nicht rückgängig gemacht werden.",
   "settingsAccountDeleteChallengeWord": "LÖSCHEN",
   "settingsAccountDeleteChallengeText": "Gib „{word}“ ein, um zu bestätigen",
   "settingsAccountDelete": "Löschen",
