@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -550,6 +551,8 @@ func main() {
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
+	// Once stopping, a second Ctrl-C ends the process at once.
+	context.AfterFunc(ctx, cancel)
 
 	// Start a tiny health server on :8080. Fly.io's tcp_check probes
 	// the port; the /health endpoint surfaces a JSON body with the
@@ -831,14 +834,21 @@ func main() {
 		_ = healthSrv.Shutdown(shutdownCtx)
 	}()
 
+	var exports sync.WaitGroup
 	if worker.DataExport != nil {
-		go worker.RunExports(ctx)
+		exports.Add(1)
+		go func() {
+			defer exports.Done()
+			worker.RunExports(ctx)
+		}()
 	}
 
 	if err := worker.Run(ctx); err != nil {
 		logger.Error("worker exited", "err", err)
 		os.Exit(1)
 	}
+	// An export cut off by the shutdown is handed back before the process ends.
+	exports.Wait()
 }
 
 // startHealthServer mounts a /health endpoint on the configured port

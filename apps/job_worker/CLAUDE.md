@@ -507,10 +507,27 @@ goroutine, and `startHealthServer` mounts the live-spectator hub, the
 data-export endpoints, the Strava webhook, the unsubscribe endpoint and the
 bounce webhook on the SAME process. An escaping panic therefore ends live
 tracking for every spectator watching every runner, not just the one job. And
-the job itself would be unreachable afterwards: `claim_next_job` selects only
-`status = 'queued'`, nothing moves a row back out of `running`, and
-`find_stuck_jobs` (migration `20260731_001`) deliberately only alerts. Pinned
-by `worker_panic_test.go`.
+the job would be taken back by the lost-job sweep and kill the next process
+too, once per attempt it has. Pinned by `worker_panic_test.go`.
+
+## A job whose worker stops or dies
+
+- **Stopping (SIGINT / SIGTERM, every deploy).** Both claim loops and the
+  export loop stop claiming, a job in hand gets `DefaultShutdownGrace` (10 s),
+  then its context ends with the cause `errWorkerStopping` and `handBack`
+  defers it with no delay. A handler that treats a cancelled context as an
+  answer (records a failure, skips a row) must check `cutOff` first, as
+  `handleDataExport` does. `fly.toml`'s `kill_timeout` covers the sequence.
+- **Dying, or unable to report.** `private.requeue_lost_jobs` (migration
+  `20280331110000`) puts the job back after 10 minutes, 20 for an export, in a
+  new row with a new id. A handler must therefore end when its context does:
+  one that ran past the wait would share the work with the next attempt.
+  `net/smtp.SendMail` ignores contexts, which is why `SMTPSender.deliver`
+  exists.
+- **A new kind needs an answer** to "may it run again after dying half way?"
+  in `private.job_repeatable`, `unrepeatableKinds` and the table in
+  [deployment.md](deployment.md#a-job-whose-worker-dies).
+  `lost_jobs_test.go` fails without it, and when a timeout outgrows its wait.
 
 ## Re-upload race
 

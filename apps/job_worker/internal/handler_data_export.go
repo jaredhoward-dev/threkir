@@ -147,6 +147,14 @@ func (w *Worker) handleDataExport(ctx context.Context, job *Job) error {
 		return nil
 	}
 
+	// enqueue_data_export closes a row it takes for dead as `stalled` and starts
+	// another. This job is the old one, put back in the queue: a build now would
+	// be a second archive beside the export that replaced it.
+	if row.Status == "failed" && row.ErrorCode == "stalled" {
+		logger.Info("data export replaced by a newer request; dropping job")
+		return nil
+	}
+
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if err := w.Backend.MarkDataExportRunning(ctx, p.ExportJobID, now); err != nil {
 		return err
@@ -158,7 +166,7 @@ func (w *Worker) handleDataExport(ctx context.Context, job *Job) error {
 		// While a retry is still budgeted the row stays `running`, which
 		// is the true thing to show a subject watching the page: the
 		// export has not failed yet, it is being tried again.
-		if int(job.Attempts) >= ExportJobMaxAttempts || !isTransient(buildErr) {
+		if int(job.Attempts) >= ExportJobMaxAttempts || !(isTransient(buildErr) || cutOff(ctx, buildErr)) {
 			w.recordExportFailure(ctx, p.ExportJobID, exportErrorCode(buildErr), logger)
 		}
 		return buildErr

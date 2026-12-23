@@ -90,6 +90,7 @@ Lives at [`fly.toml`](fly.toml). Shape (matches the actual checked-in file — k
 # name differs from the apps/job_worker directory.
 app = "threkir-worker"
 primary_region = "ord"
+kill_timeout = "40s"   # see "A job whose worker dies"
 
 [build]
 dockerfile = "Dockerfile"
@@ -308,6 +309,39 @@ flyctl deploy
 ```
 
 Once the `release-worker.yml` workflow lands (see § CI wiring below), tagging `worker@*` is the canonical path.
+
+### A job whose worker dies
+
+**On a deploy** Fly stops the machine with jobs in hand. The worker stops claiming, lets each running job go on for 10 s, then cuts it off and hands it back to the queue with no delay; the attempt is spent. `kill_timeout = "40s"` in `fly.toml` leaves room for that: at worst a 5 s claim in flight, the 10 s, a handler's 10 s last write, a 5 s report and 5 s to close the HTTP server. The live hub keeps serving until the process ends, so a deploy that meets a long job takes up to about 25 s longer to start the new machine.
+
+**When the process is killed, or cannot reach the database to report,** the row stays `running` and the `requeue-lost-jobs` cron takes it back (`private.requeue_lost_jobs()`, every five minutes, migration `20280331110000`, decisions § 3178). It works with a worker of any version.
+
+| | Handler's clock | Claim's answer | Last write | Report | Longest live attempt | Taken back after |
+|---|---|---|---|---|---|---|
+| every kind but one | 5 min | 30 s | 10 s | 30 s | 6 min 10 s | 10 min |
+| `data_export` | 15 min | 30 s | 10 s | 30 s | 16 min 10 s | 20 min |
+
+The lost row is closed as `cancelled` and the work goes on in a new row with the same attempts count, so a worker that was only slow cannot overwrite the newer attempt. It ends `failed`, and `jobs-failed-alert` reports it, when no attempt is left, when the kind is not safe to repeat, or when it was lost more than a day ago. **The first sweep after the migration also settles every row stranded before it:** expect one burst of `lost for more than a day` failures.
+
+May a kind run again after dying half way?
+
+| Kind | Again? | Why |
+|---|---|---|
+| `map_match` | yes | Every result is conditional on the track version it was computed from |
+| `distance_recompute`, `duration_repair` | yes | Recomputed from the stored track; the write is conditional on the row it read |
+| `run_climb`, `run_motion` | yes | Same, and a backfill page skips the runs already done; its next page is queued last and deduplicated |
+| `segment_match` | yes | Rewrites the run's efforts from its track |
+| `course_line_survey` | yes | Replaces the course's survey |
+| `strava_event` | yes | `runs.external_id` is unique and a repeat finds the run, then fetches only a missing track. Dying between the insert and the note of its id, with the runner deleting the run before the repeat, would import it once more |
+| `token_refresh` | yes | Picks the tokens still about to expire. If the worker died between Strava's answer and the save, a replaced refresh token is lost either way |
+| `photo_process`, `route_photo_process`, `club_photo_process`, `dm_image_process` | yes | Overwrites the same objects; stripping a stripped photo changes nothing |
+| `export_blob_reap` and the three `*_orphan_sweep` kinds | yes | Deleting what is already gone is not an error |
+| `health_hr_erase` | yes | Walks every run again and erases what is left; stopping half way would leave heart rate behind |
+| `data_export` | yes | A `ready` row is not rebuilt, and one closed as `stalled` by a newer request not revived; dying after the upload costs one spare archive, which the 7-day reap removes |
+| `notification_email`, `web_push`, `native_push` | yes | The sent stamp is checked first. Dying between the send and the stamp sends twice; pushes replace each other on the device |
+| `lifecycle_email` | yes | Welcome mail and the deletion receipt check a sent log. The subscription mails have none: a second copy is better than no word of a failed payment |
+| `safety_email`, `safety_sms`, `security_email`, `club_verification_email` | yes | No sent record, so a second copy is possible. A safety or security message that never arrives is worse, and the verification mail is the same link again |
+| `weekly_digest`, `lifecycle_drip` | **no** | Bulk mail with no sent record and nobody waiting for it: a second copy earns a complaint, a missing one costs little. Fails instead. The drip's daily sweep does not count a failed job as sent, so it may queue that mail again the next day |
 
 ### Observability
 
