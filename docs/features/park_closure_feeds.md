@@ -6,7 +6,7 @@ park catalogue each covers. Everything here was checked on **2026-12-21**;
 each source carries its URL. The recommendation at the end is a **proposal
 for the owner, not an adopted decision** (decisions § 3144).
 
-Nothing here is built. The only closure feed wired in today is the NPS alerts
+Nothing proposed here is built. The only closure feed wired in today is the NPS alerts
 sweep described in [park_courses.md § Reports and closures](park_courses.md#reports-and-closures).
 
 ## What the catalogue holds
