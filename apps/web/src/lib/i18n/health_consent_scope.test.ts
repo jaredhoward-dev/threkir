@@ -21,7 +21,7 @@ const ITEMS: Array<[phrase: string, sql: string]> = [
 	['the heart rate recorded with {p} activities', 'erase_health_records'],
 	['the heart-rate targets in {p} plans', 'target_hr_min_bpm = null'],
 	['{p} heart-rate medication setting', "'hr_medication_affected'"],
-	['{p} food log', 'delete from public.food_log'],
+	['{p} food log', 'delete from food_log'],
 	['{p} session check-in scores', "metadata - 'session_checkin'"],
 ];
 
