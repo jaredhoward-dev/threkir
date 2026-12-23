@@ -16,7 +16,7 @@
 --   5b. The runner's own edit in the app takes an entry back from Claude.
 --   6. Neither `authenticated` nor `anon` can call any of it.
 begin;
-select plan(59);
+select plan(60);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -140,8 +140,18 @@ update private.mcp_food_deletions set deleted_at = now() - interval '25 hours';
 set local role mcp_connector;
 select throws_like($$ select mcp_delete_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap')) $$,
   'There is no food log entry with that id.%', 'a day later it is forgotten');
+-- That refusal rolled its own purge back, so the purge is shown by a delete
+-- that succeeds: it removes the aged row and keeps only its own.
 reset role;
-select is((select count(*)::int from private.mcp_food_deletions), 0, 'and purged');
+insert into food_log (id, user_id, item_name, logged_by_connector) values
+  ('3f000000-0000-4000-8000-00000000f0a9', '3f000000-0000-4000-8000-0000000000a1', 'Extra toast', true);
+set local role mcp_connector;
+select lives_ok($$ select mcp_delete_food_entry('3f000000-0000-4000-8000-00000000f0a9') $$,
+  'a later delete succeeds');
+reset role;
+select is((select array_agg(entry_id::text order by entry_id) from private.mcp_food_deletions),
+  array['3f000000-0000-4000-8000-00000000f0a9'],
+  'and purged: the row older than a day is gone, the new one is kept');
 set local role mcp_connector;
 
 reset role;
