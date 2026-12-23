@@ -206,14 +206,22 @@ export function hostNotice(clientName: string | null, host: string): HostNotice 
 /// `canMore*`, gym workout logging, body weight, nutrition, plan upkeep and
 /// gear) are named before they are built (decisions § 3157), and
 /// `cannotEditOwn` says this grant does not carry editing and deleting what the
-/// runner entered. A runner approves the whole of it once, so a flag switched on
-/// later reaches nothing they were not shown.
+/// runner entered.
+///
+/// An app approved on an older page is held to what that page listed (decisions
+/// § DEC-CONSENT), so changing these lines, or the English text behind one, once
+/// a release has shown them means a new CONSENT_PAGE_VERSION.
 export type AccessLine = {
 	heading: MessageKey;
 	can: readonly MessageKey[];
 	change: readonly MessageKey[];
 	cannot: readonly MessageKey[];
 };
+
+/// Recorded with each approval. The database holds the app to that version on
+/// every read and write, and refuses one above its own
+/// private.mcp_newest_consent_page().
+export const CONSENT_PAGE_VERSION = 3;
 
 export const TRAINING_READ: AccessLine = {
 	heading: 'oauthConsent.readHeading',
@@ -354,6 +362,27 @@ export async function answerConsentRequest(
 	if (error) throw dbError(error);
 	if (!data?.redirect_url) throw new Error('no redirect from consent');
 	return data.redirect_url;
+}
+
+type RecordConsentPage = (args: {
+	p_authorization_id: string;
+	p_page_version: number;
+}) => PromiseLike<{ error: unknown }>;
+
+/// Called once Auth holds the approval and before the runner leaves with the
+/// code. A record that fails twice does not undo what they allowed: the app
+/// connects and reaches only what the oldest page listed.
+export async function recordConsentPage(record: RecordConsentPage, authorizationId: string): Promise<boolean> {
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			const { error } = await record({ p_authorization_id: authorizationId, p_page_version: CONSENT_PAGE_VERSION });
+			if (!error) return true;
+			console.error('oauth consent: page version not recorded', error);
+		} catch (e) {
+			console.error('oauth consent: page version not recorded', e);
+		}
+	}
+	return false;
 }
 
 export function consentFailureOf(e: unknown): ConsentFailure {
