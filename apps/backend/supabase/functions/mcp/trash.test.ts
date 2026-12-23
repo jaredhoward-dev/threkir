@@ -86,9 +86,9 @@ Deno.test('a delete for good never mentions Recently deleted', async () => {
   }
 });
 
-Deno.test('a restorable food entry comes back one way only', async () => {
+Deno.test('a restorable food entry offers the restore and the undo', async () => {
   const res = await rpc(UNTIL, 'tools/call', { name: 'delete_food_entry', arguments: { entry_id: ID } });
-  assertStringIncludes(res.content[0].text, 'Do one of the two, not both, or the meal counts twice.');
+  assertStringIncludes(res.content[0].text, 'Or, to undo it here, call log_food with "undo" exactly as it is.');
 });
 
 Deno.test('no description promises a restore or its absence before the call', async () => {

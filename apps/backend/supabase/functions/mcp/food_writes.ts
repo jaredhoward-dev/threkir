@@ -63,7 +63,8 @@ export type FoodDay = DaySummary & { time_zone: string; time_zone_known: boolean
 
 export type LogFoodResult = {
   logged: FoodLogEntry[];
-  /// True when an earlier call with the same request_id logged these entries
+  /// True when an earlier call with the same request_id logged these entries,
+  /// or the runner restored the entry this call would undo the delete of,
   /// and this one wrote nothing.
   repeated: boolean;
   /// The day the meal landed on, in the runner's zone, with every entry of
@@ -220,7 +221,7 @@ export function logFoodText(r: LogFoodResult): string {
   const names = r.logged.map(named).join(', ');
   const n = r.logged.length;
   const head = r.repeated
-    ? `These ${n} food entr${n === 1 ? 'y was' : 'ies were'} already logged by an earlier call with this request_id; nothing new was added: ${names}.`
+    ? `These ${n} food entr${n === 1 ? 'y was' : 'ies were'} already in the food log; nothing new was added: ${names}.`
     : `Logged ${n} food entr${n === 1 ? 'y' : 'ies'}: ${names}.`;
   return `${head} ${dayText(r.day)}`;
 }
@@ -228,11 +229,10 @@ export function logFoodText(r: LogFoodResult): string {
 export const updateFoodText = (r: UpdateFoodResult): string =>
   `Changed ${named(r.entry)}. To undo, call update_food_entry with "undo". ${dayText(r.day)}`;
 
-/// Logging the entry again and restoring it would count the meal twice.
 const deleteUndoText = (r: DeleteFoodResult): string =>
   r.restorable_until === null
     ? 'To undo, call log_food with "undo" exactly as it is.'
-    : `${restoreText(r)} Or, to undo it here, call log_food with "undo" exactly as it is. Do one of the two, not both, or the meal counts twice.`;
+    : `${restoreText(r)} Or, to undo it here, call log_food with "undo" exactly as it is.`;
 
 export const deleteFoodText = (r: DeleteFoodResult): string =>
   `${r.repeated ? 'Already deleted' : 'Deleted'} ${named(r.deleted)}. ${deleteUndoText(r)} ${dayText(r.day)}`;
