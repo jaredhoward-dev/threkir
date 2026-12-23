@@ -5978,6 +5978,7 @@ class PlanWorkoutRow {
   static const String colTargetHrMinBpm = 'target_hr_min_bpm';
   static const String colTargetHrMaxBpm = 'target_hr_max_bpm';
   static const String colMissedAckAt = 'missed_ack_at';
+  static const String colAdvice = 'advice';
 
   final String id;
   final String weekId;
@@ -6005,6 +6006,7 @@ class PlanWorkoutRow {
   final int? targetHrMinBpm;
   final int? targetHrMaxBpm;
   final DateTime? missedAckAt;
+  final String? advice;
 
   const PlanWorkoutRow({
     required this.id,
@@ -6033,6 +6035,7 @@ class PlanWorkoutRow {
     this.targetHrMinBpm,
     this.targetHrMaxBpm,
     this.missedAckAt,
+    this.advice,
   });
 
   factory PlanWorkoutRow.fromJson(Map<String, dynamic> json) => PlanWorkoutRow(
@@ -6062,6 +6065,7 @@ class PlanWorkoutRow {
     targetHrMinBpm: (json['target_hr_min_bpm'] as num?)?.toInt(),
     targetHrMaxBpm: (json['target_hr_max_bpm'] as num?)?.toInt(),
     missedAckAt: parseIsoStrictValue(json['missed_ack_at']),
+    advice: json['advice'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -6091,6 +6095,7 @@ class PlanWorkoutRow {
     colTargetHrMinBpm: targetHrMinBpm,
     colTargetHrMaxBpm: targetHrMaxBpm,
     colMissedAckAt: missedAckAt?.toIso8601String(),
+    colAdvice: advice,
   };
 
   PlanWorkoutRow copyWith({
@@ -6120,6 +6125,7 @@ class PlanWorkoutRow {
     int? targetHrMinBpm,
     int? targetHrMaxBpm,
     DateTime? missedAckAt,
+    String? advice,
   }) => PlanWorkoutRow(
     id: id ?? this.id,
     weekId: weekId ?? this.weekId,
@@ -6147,6 +6153,7 @@ class PlanWorkoutRow {
     targetHrMinBpm: targetHrMinBpm ?? this.targetHrMinBpm,
     targetHrMaxBpm: targetHrMaxBpm ?? this.targetHrMaxBpm,
     missedAckAt: missedAckAt ?? this.missedAckAt,
+    advice: advice ?? this.advice,
   );
 }
 
