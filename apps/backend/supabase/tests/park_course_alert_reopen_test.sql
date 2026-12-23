@@ -2,7 +2,9 @@
 -- NPS alert reopens when the alert is over, and only then.
 --
 -- "Over" is three days and three complete reads off the feed, or the recorded
--- reopening day on the park's own calendar. A failed, partial or empty read
+-- reopening day on the park's own calendar. That day is dropped once the
+-- alert's text changes, whether or not it still names the course, until an
+-- admin gives a new one. A failed, partial or empty read
 -- never counts, and a listed alert starts the count again. Each reason to stay
 -- closed holds the course by itself: another standing alert, a season (stored,
 -- due, or set by hand), a later closure by an admin or by the failing-runs
@@ -11,7 +13,7 @@
 -- A reopening is logged with no actor and the alert as its reason.
 
 begin;
-select plan(48);
+select plan(63);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -78,6 +80,41 @@ create function pg_temp.ready(p_slug text) returns text language sql as $$
   select c.ready_reason from park_course_alert_closures c join t_course t on t.id = c.park_course_id where t.slug = p_slug;
 $$;
 
+create function pg_temp.review(p_slug text, p_action text) returns void language plpgsql as $$
+begin
+  perform pg_temp.act_as_admin(true);
+  perform public.admin_review_park_nps_alert((select flag_id from t_course where slug = p_slug), p_action);
+  perform pg_temp.act_as_admin(false);
+end;
+$$;
+
+create function pg_temp.days_pass(p_days integer) returns void language sql as $$
+  update park_course_alert_closures set reopens_on = reopens_on - p_days;
+$$;
+
+-- One alert as the feed lists it; no title is one the sweep could not read.
+create function pg_temp.listed(p_slug text, p_title text) returns jsonb language sql as $$
+  select jsonb_build_array(jsonb_build_object('id', 'A-' || p_slug, 'title', p_title, 'description', '', 'category', 'Park Closure'));
+$$;
+
+-- What the Edge Function does with one park's complete read: record the
+-- alerts that name a course, then settle with all of them.
+create function pg_temp.sweep(p_park text, p_alerts jsonb, p_named text[]) returns void language plpgsql as $$
+declare
+  v_park uuid := (select id from parks where slug = p_park);
+  v_seen text[] := array(select x ->> 'id' from jsonb_array_elements(p_alerts) x);
+  v_read jsonb := (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(p_alerts) x where x ->> 'title' is not null);
+begin
+  perform public.record_park_nps_alerts(v_park,
+    (select coalesce(jsonb_agg(jsonb_build_object('course_id', t.id, 'alert_id', x ->> 'id', 'category', x ->> 'category',
+              'title', x ->> 'title', 'description', x ->> 'description', 'url', null, 'match', 'named')), '[]')
+       from jsonb_array_elements(v_read) x join t_course t on x ->> 'id' = 'A-' || t.slug
+      where t.slug = any (p_named)),
+    v_seen);
+  perform public.settle_park_alert_closures(v_park, v_seen, true, v_read);
+end;
+$$;
+
 -- ── The flag, the grants ────────────────────────────────────────────────────
 
 select is((select enabled from private.feature_flags where name = 'park_course_alert_reopen'), false,
@@ -85,12 +122,14 @@ select is((select enabled from private.feature_flags where name = 'park_course_a
 select ok(not has_table_privilege('authenticated', 'public.park_course_alert_closures', 'SELECT'),
   'authenticated cannot read the closures');
 select ok(not has_table_privilege('anon', 'public.park_course_alert_closures', 'SELECT'), 'anon cannot read the closures');
-select ok(not has_function_privilege('authenticated', 'public.settle_park_alert_closures(uuid, text[], boolean)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.settle_park_alert_closures(uuid, text[], boolean, jsonb)', 'execute'),
   'authenticated cannot settle closures');
 select ok(not has_function_privilege('authenticated', 'public.park_alert_watch_targets()', 'execute'),
   'authenticated cannot list the watched courses');
 select ok(not has_function_privilege('anon', 'public.admin_park_alert_activity(integer)', 'execute'),
   'anon cannot read the activity');
+select ok(not has_function_privilege('anon', 'public.admin_park_alert_open_closures()', 'execute'),
+  'anon cannot read the open closures');
 select ok(not has_function_privilege('anon', 'public.admin_review_park_nps_alert(bigint, text, text, date)', 'execute'),
   'anon cannot review a flag');
 
@@ -211,7 +250,7 @@ select is(
 -- ── Reads that prove nothing ────────────────────────────────────────────────
 
 create temp table settled (n int, reopened int, would_reopen int);
-insert into settled select 1, * from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', array[]::text[], false);
+insert into settled select 1, * from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', array[]::text[], false, '[]');
 reset role;
 select is((select (reopened, would_reopen)::text from settled where n = 1), '(0,0)', 'an incomplete read settles nothing');
 select is((select missing_reads from park_course_nps_alerts where alert_id = 'A-ended'), 2,
@@ -220,16 +259,16 @@ select is((select count(*)::int from park_course_alert_closures where ready_at i
   'and records no would-be reopening');
 set local role service_role;
 select throws_ok(
-  $$select * from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', null, true)$$,
+  $$select * from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', null, true, '[]')$$,
   '22023', null, 'a read with no list of seen alerts is refused');
 select throws_ok(
-  $$select * from settle_park_alert_closures(gen_random_uuid(), array[]::text[], true)$$,
+  $$select * from settle_park_alert_closures(gen_random_uuid(), array[]::text[], true, '[]')$$,
   '22023', null, 'an unknown park is refused');
 
 -- ── Flag off: recorded, not done ────────────────────────────────────────────
 
 insert into settled select 2, *
-  from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', array['A-listed', 'B-second-alert'], true);
+  from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', array['A-listed', 'B-second-alert'], true, '[]');
 reset role;
 select is((select (reopened, would_reopen)::text from settled where n = 2), '(0,3)',
   'with the flag off nothing reopens and three would have');
@@ -252,7 +291,7 @@ select pg_temp.act_as_admin(false);
 update private.feature_flags set enabled = true where name = 'park_course_alert_reopen';
 set local role service_role;
 insert into settled select 3, *
-  from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', array['A-listed', 'B-second-alert'], true);
+  from settle_park_alert_closures('d3207222-0000-0000-0000-000000000001', array['A-listed', 'B-second-alert'], true, '[]');
 reset role;
 
 select is((select (reopened, would_reopen)::text from settled where n = 3), '(3,0)', 'with the flag on all three reopen');
@@ -287,21 +326,90 @@ select is(pg_temp.status('listed') || pg_temp.status('dated'), 'closedopen',
 -- still listed.
 
 select pg_temp.mk('east', 'pcr-east');
-select pg_temp.mk('east-changed', 'pcr-east');
 select pg_temp.mk('west', 'pcr-west');
-select pg_temp.close(slug, current_date + 30) from t_course where slug in ('east', 'east-changed', 'west');
+select pg_temp.close(slug, current_date + 30) from t_course where slug in ('east', 'west');
 update park_course_alert_closures c set reopens_on = (now() at time zone 'Pacific/Kiritimati')::date
-  from t_course t where t.id = c.park_course_id and t.slug in ('east', 'east-changed', 'west');
-update park_course_nps_alerts set review_status = 'pending', reviewed_by = null, reviewed_at = null
- where alert_id = 'A-east-changed';
-set local role service_role;
-select count(*) from settle_park_alert_closures('d3207222-0000-0000-0000-000000000002', array['A-east', 'A-east-changed'], true);
-select count(*) from settle_park_alert_closures('d3207222-0000-0000-0000-000000000003', array['A-west'], true);
-reset role;
+  from t_course t where t.id = c.park_course_id and t.slug in ('east', 'west');
+select pg_temp.sweep('pcr-east', pg_temp.listed('east', 'Alert east'), array['east']);
+select pg_temp.sweep('pcr-west', pg_temp.listed('west', 'Alert west'), array['west']);
 select is(pg_temp.status('east') || ':' || pg_temp.ready('east'), 'open:end_date',
   'the reopening day has come in the park, so the course opens');
 select is(pg_temp.status('west'), 'closed', 'it has not come in a park a day behind');
-select is(pg_temp.status('east-changed'), 'closed', 'an alert whose text changed since is read again before its date counts');
+
+-- ── An alert whose text changes after the day was recorded ──────────────────
+-- Through the sweep's own two calls and the admin's review. The clock cannot
+-- move inside a transaction, so `days_pass` moves the recorded day instead.
+
+insert into parks (id, slug, name, agency, region_code, country_code, timezone, is_active, nps_park_code)
+values ('d3207222-0000-0000-0000-000000000004', 'pcr-edits', 'PCR Edits', 'nps', 'US-VA', 'US', 'America/New_York', true, 'zzzd');
+select pg_temp.mk(v, 'pcr-edits') from unnest(array['edit-none', 'edit-dismissed', 'edit-new-day', 'edit-unnamed', 'edit-unread']) v;
+select pg_temp.close(slug, current_date + 30) from t_course where slug like 'edit-%';
+
+create function pg_temp.sweep_edits(p_unread boolean default false) returns void language sql as $$
+  select pg_temp.sweep('pcr-edits',
+    (select jsonb_agg(x) from (
+       select jsonb_array_elements(pg_temp.listed(v, 'Alert ' || v || ' until July 15')) x
+         from unnest(array['edit-none', 'edit-dismissed', 'edit-new-day']) v
+       union all select jsonb_array_elements(pg_temp.listed('edit-unnamed', 'A trail is closed until July 15'))
+       union all select jsonb_array_elements(pg_temp.listed('edit-unread', case when not p_unread then 'Alert edit-unread' end))) t),
+    -- `edit-unnamed` no longer names its course, so the matcher sends no flag.
+    array['edit-none', 'edit-dismissed', 'edit-new-day', 'edit-unread']);
+$$;
+
+select pg_temp.sweep_edits();
+select is(
+  (select string_agg(t.slug, ',' order by t.slug) from park_course_nps_alerts a join t_course t on t.flag_id = a.id
+    where a.review_status = 'pending' and t.slug like 'edit-%'),
+  'edit-dismissed,edit-new-day,edit-none,edit-unnamed',
+  'every changed alert goes back to review, the one that no longer names its course too');
+select is(
+  (select a.title from park_course_nps_alerts a where a.alert_id = 'A-edit-unnamed'),
+  'A trail is closed until July 15', 'and the admin reads its new text');
+select is(
+  (select string_agg(t.slug, ',') from park_course_alert_closures c join t_course t on t.id = c.park_course_id
+    where t.slug like 'edit-%' and c.reopens_on is not null),
+  'edit-unread', 'the day read from the old text is gone, and an unchanged alert keeps its own');
+
+select pg_temp.review('edit-none', 'reviewed');
+select pg_temp.review('edit-dismissed', 'dismissed');
+select pg_temp.review('edit-unnamed', 'reviewed');
+select pg_temp.act_as_admin(true);
+select throws_ok(
+  format('select admin_review_park_nps_alert(%s, ''reviewed'', null, %L)',
+         (select flag_id from t_course where slug = 'edit-new-day'), (now() at time zone 'America/New_York')::date),
+  '22023', null, 'a new day that is not after today in the park is refused');
+select throws_ok(
+  format('select admin_review_park_nps_alert(%s, ''reviewed'', null, %L)',
+         (select flag_id from t_course where slug = 'no-alert'), current_date + 60),
+  '22023', null, 'a day for a course not closed for this alert is refused');
+select is(
+  admin_review_park_nps_alert((select flag_id from t_course where slug = 'edit-new-day'), 'reviewed', null, current_date + 60),
+  1, 'an admin who reviews the change gives the new day');
+select is(
+  (select string_agg(t.slug || ':' || coalesce((o.reopens_on - current_date)::text, '-'), ',' order by t.slug)
+     from admin_park_alert_open_closures() o join t_course t on t.flag_id = o.flag_id
+    where t.slug like 'edit-%' or t.slug in ('east', 'no-alert', 'admin-again')),
+  'edit-dismissed:-,edit-new-day:60,edit-none:-,edit-unnamed:-,edit-unread:30',
+  'an admin reads which closures still wait on their alert, and until when');
+select pg_temp.act_as_admin(false);
+
+select pg_temp.days_pass(40);
+select pg_temp.sweep_edits(p_unread => true);
+select is(pg_temp.status('edit-none'), 'closed', 'a changed alert reviewed with no new day: the old day opens nothing');
+select is(pg_temp.status('edit-dismissed'), 'closed', 'a changed alert dismissed: the old day opens nothing');
+select is(pg_temp.status('edit-unnamed'), 'closed',
+  'a changed alert that no longer names the course: the old day opens nothing');
+select is(pg_temp.status('edit-new-day'), 'closed', 'the new day has not come');
+select is(pg_temp.status('edit-unread'), 'closed', 'the day has come but the alert could not be read, so it may have changed');
+
+select pg_temp.sweep_edits();
+select is(pg_temp.status('edit-unread'), 'open', 'it is read again, unchanged, and the day counts');
+select pg_temp.days_pass(40);
+select pg_temp.sweep_edits();
+select is(
+  (select string_agg(slug || ':' || pg_temp.status(slug), ',' order by slug) from t_course where slug like 'edit-%'),
+  'edit-dismissed:closed,edit-new-day:open,edit-none:closed,edit-unnamed:closed,edit-unread:open',
+  'the new day opens its course, and no other');
 
 -- ── The admin view ──────────────────────────────────────────────────────────
 
@@ -311,6 +419,7 @@ select id, 'W-ended', 'Park Closure', 'The park is closed', 'park_wide' from t_c
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"d3207000-0000-0000-0000-000000000001","role":"authenticated"}';
 select throws_ok($$select admin_park_alert_activity(30)$$, '42501', null, 'a runner cannot read the activity');
+select throws_ok($$select * from admin_park_alert_open_closures()$$, '42501', null, 'a runner cannot read the open closures');
 set local "request.jwt.claims" = '{"sub":"d3207000-0000-0000-0000-000000000002","role":"authenticated"}';
 select throws_ok($$select admin_park_alert_activity(0)$$, '22023', null, 'a period of no days is refused');
 select is(
@@ -321,7 +430,7 @@ select is(
   'the changes are the ones no person made, each with where it came from');
 select is(
   admin_park_alert_activity(30) -> 'outcomes',
-  '{"closed": 16, "dismissed": 1, "reviewed": 1, "waiting": 3, "ambiguous": 1}'::jsonb,
+  '{"closed": 20, "dismissed": 2, "reviewed": 1, "waiting": 2, "ambiguous": 1}'::jsonb,
   'every flag is counted once, by where it stands');
 reset role;
 

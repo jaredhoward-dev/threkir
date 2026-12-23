@@ -35,6 +35,7 @@ export const MAX_PAGES = 5;
 /// (NPS allows 1,000 requests an hour per key).
 export const REQUEST_GAP_MS = 1_000;
 
+export const CATEGORY_MAX = 60;
 export const TITLE_MAX = 300;
 export const DESCRIPTION_MAX = 2000;
 export const URL_MAX = 500;
@@ -194,7 +195,7 @@ export function flagsForPark(alerts: readonly NpsAlert[], courses: readonly Swee
       out.push({
         course_id: courseId,
         alert_id: alert.id,
-        category: alert.category.slice(0, 60),
+        category: alert.category.slice(0, CATEGORY_MAX),
         title: alert.title.slice(0, TITLE_MAX),
         description: alert.description.slice(0, DESCRIPTION_MAX),
         url: alert.url,

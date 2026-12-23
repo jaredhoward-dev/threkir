@@ -16,14 +16,21 @@
 --   * park_alert_watch_targets(): the courses closed for an alert, which
 --     park_nps_sweep_targets leaves out, so their park is still read and a
 --     second alert on them is still flagged.
---   * settle_park_alert_closures(park, seen ids, complete): called by the
---     sweep after each park's read. Decides which closures are over, and
---     reopens them when `park_course_alert_reopen` is on. With it off it
+--   * A trigger on park_course_nps_alerts drops a closure's recorded reopening
+--     day as soon as its alert's text changes: the day was read from the old
+--     text. An admin who reviews the changed alert gives the new day or none.
+--   * settle_park_alert_closures(park, seen ids, complete, alerts): called by
+--     the sweep after each park's read. It first stores the listed text of
+--     every alert tied to a closure, because record_park_nps_alerts is only
+--     given alerts that still match a course. Then it decides which closures
+--     are over, and reopens them when `park_course_alert_reopen` is on. With it off it
 --     records when it would have (ready_at, ready_reason) and leaves the
 --     course closed.
 --   * admin_review_park_nps_alert takes the day the park says the course
---     reopens, so the function is dropped and created with the same grants. A
---     call without it behaves as before.
+--     reopens, for a closure and for a changed alert marked reviewed, so the
+--     function is dropped and created with the same grants.
+--   * admin_park_alert_open_closures(): the closures still waiting on their
+--     alert, so the review page knows where a reopening day can be given.
 --   * admin_park_alert_activity(days): the admin view of what the jobs did.
 --
 -- Locks (docs/backend/migration_locks.md): park_course_nps_alerts is empty
@@ -76,7 +83,8 @@ comment on table public.park_course_alert_closures is
   'the park gave for reopening if any, when the alert was first found over (ready_at), and the reopening''s log '
   'row. Holds no personal data; read by admins through admin_park_alert_activity (decisions § 3207).';
 comment on column public.park_course_alert_closures.reopens_on is
-  'The first open day, on the park''s own calendar. Null when the alert gives none.';
+  'The first open day, on the park''s own calendar. Null when the alert gives none, or when its text has changed '
+  'since the day was given.';
 
 alter table public.park_course_alert_closures enable row level security;
 revoke all on public.park_course_alert_closures from public, anon, authenticated;
@@ -129,6 +137,49 @@ comment on function private.link_park_course_alert_closure(bigint, date) is
 
 revoke execute on function private.link_park_course_alert_closure(bigint, date) from public, anon, authenticated;
 
+create or replace function private.park_alert_closure_open(p_closure_id bigint)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.park_course_alert_closures c
+     where c.id = p_closure_id
+       and c.reopen_action_id is null
+       and not exists (select 1 from public.park_course_status_actions s
+                        where s.park_course_id = c.park_course_id and s.id > c.close_action_id));
+$$;
+
+comment on function private.park_alert_closure_open(bigint) is
+  'Whether a closure made for an alert is still the last thing that happened to its course (decisions § 3207).';
+
+revoke execute on function private.park_alert_closure_open(bigint) from public, anon, authenticated;
+
+-- A trigger, so every writer of the alert's text is covered.
+create or replace function private.drop_stale_alert_reopening_day()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.park_course_alert_closures c
+     set reopens_on = null
+   where c.flag_id = new.id and c.reopen_action_id is null and c.reopens_on is not null;
+  return null;
+end;
+$$;
+
+revoke execute on function private.drop_stale_alert_reopening_day() from public, anon, authenticated;
+
+create trigger park_course_nps_alerts_text_changed
+  after update of title, description, category on public.park_course_nps_alerts
+  for each row
+  when ((old.title, old.description, old.category) is distinct from (new.title, new.description, new.category))
+  execute function private.drop_stale_alert_reopening_day();
+
 drop function public.admin_review_park_nps_alert(bigint, text, text);
 
 create function public.admin_review_park_nps_alert(
@@ -154,8 +205,8 @@ begin
   if p_action is null or p_action not in ('close', 'reviewed', 'dismissed') then
     raise exception 'admin_review_park_nps_alert: invalid action' using errcode = '22023';
   end if;
-  if p_reopens_on is not null and p_action <> 'close' then
-    raise exception 'admin_review_park_nps_alert: only a closure takes a reopening day' using errcode = '22023';
+  if p_reopens_on is not null and p_action = 'dismissed' then
+    raise exception 'admin_review_park_nps_alert: a dismissed alert takes no reopening day' using errcode = '22023';
   end if;
 
   select a.park_course_id into v_course from park_course_nps_alerts a where a.id = p_id for update;
@@ -163,20 +214,31 @@ begin
     raise exception 'admin_review_park_nps_alert: alert not found' using errcode = '02000';
   end if;
 
+  select (now() at time zone p.timezone)::date into v_today
+    from park_courses pc join parks p on p.id = pc.park_id
+   where pc.id = v_course;
+  if p_reopens_on <= v_today then
+    raise exception 'admin_review_park_nps_alert: the reopening day must be after today in the park'
+      using errcode = '22023';
+  end if;
+
   if p_action = 'close' then
-    select (now() at time zone p.timezone)::date into v_today
-      from park_courses pc join parks p on p.id = pc.park_id
-     where pc.id = v_course;
-    if p_reopens_on <= v_today then
-      raise exception 'admin_review_park_nps_alert: the reopening day must be after today in the park'
-        using errcode = '22023';
-    end if;
     perform public.admin_set_park_course_status(v_course, 'closed', p_note);
     perform private.link_park_course_alert_closure(p_id, p_reopens_on);
     update park_course_nps_alerts a
        set review_status = 'reviewed', reviewed_by = v_admin, reviewed_at = now()
      where a.park_course_id = v_course and (a.review_status = 'pending' or a.id = p_id);
   else
+    if p_action = 'reviewed' then
+      -- What the admin gives now, a day or none, is what the alert says now.
+      update park_course_alert_closures c
+         set reopens_on = p_reopens_on
+       where c.flag_id = p_id and private.park_alert_closure_open(c.id);
+      if not found and p_reopens_on is not null then
+        raise exception 'admin_review_park_nps_alert: the course is not closed for this alert'
+          using errcode = '22023';
+      end if;
+    end if;
     update park_course_nps_alerts a
        set review_status = p_action, reviewed_by = v_admin, reviewed_at = now()
      where a.id = p_id;
@@ -188,6 +250,32 @@ $$;
 
 revoke execute on function public.admin_review_park_nps_alert(bigint, text, text, date) from public, anon;
 grant execute on function public.admin_review_park_nps_alert(bigint, text, text, date) to authenticated;
+
+create or replace function public.admin_park_alert_open_closures()
+returns table (flag_id bigint, reopens_on date)
+language plpgsql
+stable
+security definer
+set search_path = public, private, pg_temp
+as $$
+begin
+  if not private.is_admin(auth.uid()) then
+    raise exception 'admin_park_alert_open_closures: not authorized' using errcode = '42501';
+  end if;
+  return query
+    select c.flag_id, c.reopens_on
+      from park_course_alert_closures c
+     where private.park_alert_closure_open(c.id)
+     order by c.flag_id;
+end;
+$$;
+
+comment on function public.admin_park_alert_open_closures() is
+  'For app admins (42501 otherwise): the alert flags whose closure still stands, with the recorded reopening day '
+  '(decisions § 3207).';
+
+revoke execute on function public.admin_park_alert_open_closures() from public, anon;
+grant execute on function public.admin_park_alert_open_closures() to authenticated;
 
 -- ── The sweep's two calls ───────────────────────────────────────────────────
 
@@ -210,10 +298,7 @@ as $$
    where pk.is_active and pk.agency = 'nps' and pk.nps_park_code is not null
      and exists (
        select 1 from park_course_alert_closures c
-        where c.park_course_id = pc.id
-          and c.reopen_action_id is null
-          and not exists (select 1 from park_course_status_actions s
-                           where s.park_course_id = pc.id and s.id > c.close_action_id)
+        where c.park_course_id = pc.id and private.park_alert_closure_open(c.id)
      )
    group by pk.id, pk.nps_park_code
    order by pk.nps_park_code;
@@ -250,7 +335,8 @@ revoke execute on function private.park_alert_ended(timestamptz, integer) from p
 create or replace function public.settle_park_alert_closures(
   p_park_id uuid,
   p_seen_alert_ids text[],
-  p_complete boolean
+  p_complete boolean,
+  p_alerts jsonb
 )
 returns table (reopened integer, would_reopen integer)
 language plpgsql
@@ -267,8 +353,8 @@ declare
   v_reopened integer := 0;
   v_would integer := 0;
 begin
-  if p_seen_alert_ids is null or p_complete is null then
-    raise exception 'settle_park_alert_closures: the seen ids and whether the read was complete are required'
+  if p_seen_alert_ids is null or p_complete is null or jsonb_typeof(p_alerts) is distinct from 'array' then
+    raise exception 'settle_park_alert_closures: the seen ids, whether the read was complete and the alerts are required'
       using errcode = '22023';
   end if;
   select (now() at time zone p.timezone)::date into v_today
@@ -277,6 +363,19 @@ begin
     raise exception 'settle_park_alert_closures: % is not an active National Park Service park', p_park_id
       using errcode = '22023';
   end if;
+
+  update park_course_nps_alerts a
+     set title = n.title, description = n.description, category = n.category,
+         review_status = 'pending', reviewed_by = null, reviewed_at = null
+    from park_courses pc,
+         (select distinct on (x ->> 'id') x ->> 'id' as id, x ->> 'title' as title,
+                 coalesce(x ->> 'description', '') as description, coalesce(x ->> 'category', '') as category
+            from jsonb_array_elements(p_alerts) x order by x ->> 'id') n
+   where pc.id = a.park_course_id and pc.park_id = p_park_id
+     and n.id = a.alert_id
+     and (a.title, a.description, a.category) is distinct from (n.title, n.description, n.category)
+     and exists (select 1 from park_course_alert_closures c
+                  where c.flag_id = a.id and private.park_alert_closure_open(c.id));
 
   -- A listed alert is listed whatever else the read missed.
   update park_course_nps_alerts a
@@ -312,9 +411,12 @@ begin
     v_reason := null;
     select case
              when private.park_alert_ended(a.missing_since, a.missing_reads) then 'alert_ended'
-             -- An alert whose text changed since the closure may have moved
-             -- its date, so it waits for the review it went back to.
-             when c.reopens_on <= v_today and a.review_status <> 'pending' then 'end_date'
+             -- The day is gone once the alert's text changes (the trigger).
+             -- An alert that is listed but could not be read may have changed.
+             when c.reopens_on <= v_today and a.review_status <> 'pending'
+                  and (not (a.alert_id = any (p_seen_alert_ids))
+                       or exists (select 1 from jsonb_array_elements(p_alerts) x where x ->> 'id' = a.alert_id))
+               then 'end_date'
            end
       into v_reason
       from park_course_alert_closures c
@@ -381,15 +483,16 @@ begin
 end;
 $$;
 
-comment on function public.settle_park_alert_closures(uuid, text[], boolean) is
-  'Called by park-closures-sweep after it reads one park''s alerts. Counts how long each alert has been off the '
-  'feed (only a complete read counts), then reopens each course closed for an alert that is over: off the feed '
+comment on function public.settle_park_alert_closures(uuid, text[], boolean, jsonb) is
+  'Called by park-closures-sweep after it reads one park''s alerts. Stores the listed text of each alert tied to '
+  'a closure (a change sends it back to review and drops the recorded reopening day). Counts how long each alert has '
+  'been off the feed (only a complete read counts), then reopens each course closed for an alert that is over: off the feed '
   'for three days and three reads, or past its recorded reopening day on the park''s calendar. Holds a course '
   'with a later status change, a report, a season or another standing alert. Logs the reopening with a null '
   'actor. With the park_course_alert_reopen flag off it only records ready_at (decisions § 3207).';
 
-revoke execute on function public.settle_park_alert_closures(uuid, text[], boolean) from public, anon, authenticated;
-grant execute on function public.settle_park_alert_closures(uuid, text[], boolean) to service_role;
+revoke execute on function public.settle_park_alert_closures(uuid, text[], boolean, jsonb) from public, anon, authenticated;
+grant execute on function public.settle_park_alert_closures(uuid, text[], boolean, jsonb) to service_role;
 
 -- ── What the jobs did ───────────────────────────────────────────────────────
 

@@ -2867,9 +2867,14 @@ page check below.
   read the sweep calls `settle_park_alert_closures`, which reopens the course
   when the alert is over: NPS has not listed it for three days and three
   complete reads (longer than a weekend, when an alert taken down by mistake
-  has nobody at the park to put it back), or the recorded day has come and the
-  alert's text has not changed since. A failed request is not settled at all,
-  and an answer that lists nothing, lists fewer alerts than its own total or
+  has nobody at the park to put it back), or the recorded day has come. That
+  day is dropped the moment the alert's stored text changes (a trigger), since
+  it was read from the old text. The sweep hands over the text of every alert
+  it read, so a change is seen even when the alert no longer names the course;
+  the alert goes back to *To review*, where marking it reviewed takes the new
+  day, or none, which keeps the course closed until the alert ends. A listed
+  alert the sweep could not read may have changed, so the day waits. A failed
+  request is not settled at all, and an answer that lists nothing, lists fewer alerts than its own total or
   holds an entry with no id only says which alerts are up, never that one is
   over. A park with no alerts of its own counts as read when the same answer
   listed another park's. The course stays closed while any other alert on it

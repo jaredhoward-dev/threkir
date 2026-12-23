@@ -7507,6 +7507,7 @@ export const en = {
 	"admin.parkAlerts.pendingLink": "NPS park alerts to review: {count}",
 	"admin.parkAlerts.reopensOn": "Opens again on (optional)",
 	"admin.parkAlerts.reopensOnHint": "The first open day the alert gives, on the park's calendar. Leave it empty if the alert gives none.",
+	"admin.parkAlerts.changedSinceClosed": "The course was closed for this alert, and the alert has changed since. The reopening day given before no longer counts. Give the new one, or leave it empty to keep the course closed until the alert ends.",
 	"admin.parkAlerts.activityLink": "What the jobs did",
 	"admin.parkAlerts.activity.title": "What the park jobs did",
 	"admin.parkAlerts.activity.subtitle": "Courses closed or reopened without a person, and where the alerts stand.",
