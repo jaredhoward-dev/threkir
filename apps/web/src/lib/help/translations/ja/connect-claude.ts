@@ -100,7 +100,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Claude を複数の場所から接続した場合、ウェブのカードには接続ごとに日付と戻り先のアドレスが表示されます。1 つだけ削除するには **削除**、すべて削除するには **すべて削除** を選びます。',
+					text: 'Claude を複数の場所から接続した場合、ウェブのカードには接続ごとに日付と戻り先のアドレスが表示されます。1 つだけ削除するには **削除**、すべて削除するには **アクセスを削除** を選びます。',
 				},
 				{
 					type: 'p',
@@ -145,7 +145,7 @@ export const translation: GuideTranslation = {
 		's4.b0.i0': '90b29c6cefeaa3c8',
 		's4.b0.i1': 'd31515448c9ae7f8',
 		's4.b1': '0c59a7140cb62c0c',
-		's4.b2': 'f1cac881edc14e78',
+		's4.b2': '0aed2da779dd93c4',
 		's4.b3': 'e5417af0e192a04d',
 	},
 };

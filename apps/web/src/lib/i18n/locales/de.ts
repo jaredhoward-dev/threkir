@@ -9072,7 +9072,6 @@ export const messages = {
 	"connectedApps.revokeOneMessage": "Die Verbindung von {name} vom {date} verliert sofort den Zugriff. Die anderen Verbindungen funktionieren weiter.",
 	"connectedApps.revokeOneLabel": "Die Verbindung von {name} vom {date} entfernen",
 	"connectedApps.revokeOne": "Entfernen",
-	"connectedApps.revokeAll": "Alle entfernen",
 	"connectedApps.connectionWithHost": "Verbunden am {date}, leitet dich zurück zu {host}",
 	"connectedApps.host": "Leitet dich zurück zu {host}",
 } satisfies Messages;

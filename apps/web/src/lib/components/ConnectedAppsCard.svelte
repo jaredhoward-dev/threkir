@@ -112,7 +112,7 @@
 							aria-busy={revoking === app.key}
 							data-testid="connected-app-revoke"
 						>
-							{app.connections.length > 1 ? m('connectedApps.revokeAll') : m('connectedApps.revoke')}
+							{m('connectedApps.revoke')}
 						</button>
 					</div>
 					{#if app.connections.length > 1}
@@ -154,7 +154,7 @@
 	open={confirming !== null}
 	title={confirming ? m('connectedApps.revokeTitle', { name: confirming.app.name }) : ''}
 	message={confirming
-		? confirming.only && confirming.app.connections.length > 1
+		? confirming.only
 			? m('connectedApps.revokeOneMessage', { name: confirming.app.name, date: grantedOn(confirming.only.grantedAt) })
 			: m('connectedApps.revokeMessage', { name: confirming.app.name })
 		: ''}

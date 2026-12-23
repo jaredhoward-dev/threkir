@@ -230,8 +230,9 @@ export function groupConnectedApps(
 	const byKey = new Map<string, ConnectedApp>();
 	for (const g of grants) {
 		const name = g.client.name?.trim() || g.client.id;
-		const host = hostsByClient.get(g.client.id)?.join(', ') || null;
-		const key = `${name.toLocaleLowerCase()}\u0000${host ?? ''}`;
+		const hosts = hostsByClient.get(g.client.id) ?? [];
+		const host = hosts[0] ?? null;
+		const key = JSON.stringify([name.toLocaleLowerCase(), hosts]);
 		const connection = { clientId: g.client.id, grantedAt: g.granted_at, host };
 		const app = byKey.get(key);
 		if (!app) {

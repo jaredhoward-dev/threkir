@@ -100,7 +100,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si conectaste Claude desde varios sitios, la tarjeta en la web muestra cada conexión con su fecha y la dirección a la que te devuelve. Selecciona **Quitar** para quitar una, o **Quitar todas** para quitarlas todas.',
+					text: 'Si conectaste Claude desde varios sitios, la tarjeta en la web muestra cada conexión con su fecha y la dirección a la que te devuelve. Selecciona **Quitar** para quitar una, o **Quitar acceso** para quitarlas todas.',
 				},
 				{
 					type: 'p',
@@ -145,7 +145,7 @@ export const translation: GuideTranslation = {
 		's4.b0.i0': '90b29c6cefeaa3c8',
 		's4.b0.i1': 'd31515448c9ae7f8',
 		's4.b1': '0c59a7140cb62c0c',
-		's4.b2': 'f1cac881edc14e78',
+		's4.b2': '0aed2da779dd93c4',
 		's4.b3': 'e5417af0e192a04d',
 	},
 };

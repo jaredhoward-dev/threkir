@@ -36,7 +36,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As apps ligadas são para membros com 18 anos ou mais, e tem de ter confirmado primeiro a sua idade no Threkir. O Claude Code ainda não consegue iniciar sessão no Threkir."
+            "text": "As apps ligadas são para membros com 18 anos ou mais, e tem de ter confirmado primeiro a sua idade no Threkir."
           }
         ]
       },
@@ -46,11 +46,13 @@
           {
             "type": "list",
             "items": [
-              "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, desnível e voltas.",
+              "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo e ritmo em movimento, desnível, parciais por quilómetro e por milha, voltas, se introduziu a corrida à mão e se a terminou.",
               "Os seus totais semanais, as suas provas e os seus recordes pessoais.",
-              "O seu plano de treino, passado e futuro, com os passos e as notas de cada treino. Uma nota que mencione a frequência cardíaca não é enviada.",
-              "As suas sessões guiadas.",
-              "Só se tiver dado consentimento para dados de saúde: o seu registo alimentar, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada."
+              "Os seus objetivos: o objetivo de distância semanal, os outros objetivos de corrida, e a prova-alvo e o tempo-alvo do seu plano de treino atual.",
+              "O seu plano de treino: treinos passados e futuros com os seus passos e notas, como cada um foi concluído, e se o plano foi escrito por si, por um treinador ou por um modelo. Uma nota que mencione a frequência cardíaca é retida.",
+              "As suas sessões guiadas, e os seus treinos de ginásio (exercícios, séries, repetições e cargas) e as suas rotinas de ginásio.",
+              "Só se deu consentimento para dados de saúde: a pontuação de check-in (0 a 10) que deu antes de uma sessão guiada, com a pergunta.",
+              "Só se deu consentimento para dados de saúde: o seu diário alimentar (alimentos, calorias e nutrientes de cada refeição, e os totais de cada dia), a água que registou em cada dia, e os seus objetivos diários de nutrição com o que falta deles."
             ]
           }
         ]
@@ -60,14 +62,17 @@
         "blocks": [
           {
             "type": "p",
-            "text": "O Claude só pode fazer alterações onde o Threkir as ativou. O ecrã de consentimento enumera-as, por isso aceita tudo de uma só vez."
+            "text": "Cada alteração abaixo só funciona depois de o Threkir a ativar. O ecrã de consentimento lista todas, por isso concorda com tudo de uma vez."
           },
           {
             "type": "list",
             "items": [
-              "Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.",
-              "O seu registo alimentar, se tiver dado consentimento para dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ele adicionou nos últimos 30 dias.",
-              "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou saltar treinos planeados. Uma alteração pode ser anulada até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa."
+              "Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los. Os planos de clube e tudo o resto ficam como estão.",
+              "Rotinas de ginásio: criá-las com exercícios, séries, repetições e cargas, e eliminar as que criou. As rotinas que fez ficam como estão.",
+              "O seu diário alimentar, só se deu consentimento para dados de saúde: adicionar registos (alimento, refeição, hora, calorias e nutrientes), e alterar ou eliminar registos que adicionou nos últimos 30 dias. Não pode alterar registos que fez por si.",
+              "O seu treino: registar uma corrida que lhe diga que fez (sem GPS nem frequência cardíaca), e mover, editar, adicionar ou saltar treinos planeados. Também pode preparar um plano novo inteiro, que só começa quando o iniciar na aplicação. Uma alteração pode ser anulada até o treino estar feito ou ser alterado de novo, e um plano do seu treinador vai primeiro para o seu treinador, a menos que escolha outra coisa.",
+              "Uma corrida que registe recebe a sua visibilidade predefinida para corridas novas: se for pública, qualquer pessoa a pode ver e os seus seguidores são avisados.",
+              "Os seus objetivos, só depois de dizer que sim: o objetivo de distância semanal e os outros objetivos de corrida, que pode definir, alterar ou remover. Cada alteração pode ser anulada. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano."
             ]
           }
         ]
@@ -78,10 +83,10 @@
           {
             "type": "list",
             "items": [
-              "Os seus percursos GPS ou por onde correu.",
+              "Os seus percursos de GPS ou onde correu.",
               "A sua frequência cardíaca.",
-              "Nada de quatro fontes: Apple Health, Health Connect, Strava e Garmin. O Claude só fica a saber alguns factos sobre elas, como quantas atividades ficaram de fora numa semana, para lhe poder dizer quando faltam algumas.",
-              "O seu peso, altura, idade e sexo."
+              "Corridas importadas do Strava ou do Garmin, ou qualquer coisa do Apple Saúde ou do Health Connect. O Claude só fica a saber quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida do que um recorde que mostra, que treinos planeados alguma concluiu, e se alguma se sobrepõe a uma corrida que tenta registar.",
+              "O seu peso, a sua altura, a sua idade e o seu sexo, embora o seu objetivo de proteína acompanhe o seu peso."
             ]
           },
           {
@@ -97,13 +102,21 @@
           {
             "type": "steps",
             "items": [
-              "Na web, abra [[route:/settings/integrations|Integrações]] nas Definições.",
+              "Na web ou na aplicação, abra [[route:/settings/integrations|Integrações]] nas Definições.",
               "Em **Apps ligadas**, encontre o Claude, selecione **Remover acesso** e confirme."
             ]
           },
           {
             "type": "p",
             "text": "O Claude perde o acesso de imediato. Para o voltar a usar, ligue-o de novo a partir do Claude."
+          },
+          {
+            "type": "p",
+            "text": "Se ligou o Claude a partir de vários sítios, o cartão na web lista cada ligação com a data e o endereço para onde o leva de volta. Selecione **Remover** para remover uma, ou **Remover acesso** para as remover todas."
+          },
+          {
+            "type": "p",
+            "text": "O Threkir envia-lhe um e-mail sempre que uma app é ligada à sua conta, para que possa remover uma que não reconheça."
           }
         ]
       }

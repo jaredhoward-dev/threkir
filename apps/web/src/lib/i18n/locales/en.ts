@@ -9105,7 +9105,6 @@ export const en = {
 	"connectedApps.revokeOneMessage": "The {name} connection from {date} loses access straight away. Its other connections keep working.",
 	"connectedApps.revokeOneLabel": "Remove the {name} connection from {date}",
 	"connectedApps.revokeOne": "Remove",
-	"connectedApps.revokeAll": "Remove all",
 	"connectedApps.connectionWithHost": "Connected on {date}, sends you back to {host}",
 	"connectedApps.host": "Sends you back to {host}",
 } satisfies Record<string, string>;

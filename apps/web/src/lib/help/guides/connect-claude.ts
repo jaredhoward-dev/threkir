@@ -105,7 +105,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'If you connected Claude from several places, the card on the web lists each connection with its date and the address it sends you back to. Select **Remove** to remove one, or **Remove all** to remove every one.',
+					text: 'If you connected Claude from several places, the card on the web lists each connection with its date and the address it sends you back to. Select **Remove** to remove one, or **Remove access** to remove every one.',
 				},
 				{
 					type: 'p',

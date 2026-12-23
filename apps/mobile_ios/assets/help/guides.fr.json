@@ -36,7 +36,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Les applications connectées sont réservées aux membres de 18 ans et plus, et vous devez d'abord avoir confirmé votre âge sur Threkir. Claude Code ne peut pas encore se connecter à Threkir."
+            "text": "Les applications connectées sont réservées aux membres de 18 ans et plus, et vous devez d'abord avoir confirmé votre âge sur Threkir."
           }
         ]
       },
@@ -46,11 +46,13 @@
           {
             "type": "list",
             "items": [
-              "Les résumés de vos courses : date, type d'activité, distance, temps, allure, dénivelé et tours.",
-              "Vos totaux hebdomadaires, vos courses à venir et vos records personnels.",
-              "Votre plan d'entraînement, passé et à venir, avec les étapes et les notes de chaque séance. Une note qui mentionne la fréquence cardiaque n'est pas transmise.",
-              "Vos séances guidées.",
-              "Seulement si vous avez donné votre consentement pour les données de santé : votre journal alimentaire, vos objectifs nutritionnels quotidiens et la note de ressenti donnée avant une séance guidée."
+              "Le résumé de vos sorties : date, type d'activité, distance, durée, allure, temps et allure en mouvement, dénivelé, temps intermédiaires par kilomètre et par mile, tours, si vous avez saisi la sortie à la main et si vous l'avez terminée.",
+              "Vos totaux hebdomadaires, vos épreuves et vos records personnels.",
+              "Vos objectifs : votre objectif de distance hebdomadaire, vos autres objectifs de course, et l'épreuve visée et le temps cible de votre plan d'entraînement en cours.",
+              "Votre plan d'entraînement : séances passées et à venir avec leurs étapes et leurs notes, la façon dont chacune a été faite, et si le plan a été écrit par vous, un coach ou un modèle. Une note qui mentionne la fréquence cardiaque n'est pas transmise.",
+              "Vos séances guidées, ainsi que vos séances de musculation (exercices, séries, répétitions et charges) et vos routines de musculation.",
+              "Seulement si vous avez donné votre consentement aux données de santé : le score de ressenti (0 à 10) donné avant une séance guidée, avec sa question.",
+              "Seulement si vous avez donné votre consentement aux données de santé : votre journal alimentaire (aliments, calories et nutriments de chaque repas, et totaux de chaque jour), l'eau que vous avez notée chaque jour, et vos objectifs nutritionnels quotidiens avec ce qu'il en reste."
             ]
           }
         ]
@@ -60,14 +62,17 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Claude ne peut modifier que ce que Threkir a activé. L'écran de consentement en dresse la liste, vous acceptez donc l'ensemble une seule fois."
+            "text": "Chaque modification ci-dessous ne fonctionne qu'une fois que Threkir l'a activée. L'écran de consentement les liste toutes, vous acceptez donc l'ensemble en une fois."
           },
           {
             "type": "list",
             "items": [
-              "Vos propres plans de séance : les créer, les modifier et les supprimer.",
-              "Votre journal alimentaire, si vous avez donné votre consentement pour les données de santé : ajouter des repas, et modifier ou supprimer les repas qu'il a ajoutés au cours des 30 derniers jours.",
-              "Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou sauter des séances prévues. Une modification peut être annulée tant que la séance n'est pas faite ou modifiée à nouveau, et une modification d'un plan de votre coach lui est d'abord envoyée, sauf si vous en décidez autrement."
+              "Vos propres plans de séance : les créer, les modifier et les supprimer. Les plans de club et tout le reste restent inchangés.",
+              "Les routines de musculation : en créer avec leurs exercices, séries, répétitions et charges, et supprimer celles qu'il a créées. Les routines que vous avez faites restent inchangées.",
+              "Votre journal alimentaire, seulement si vous avez donné votre consentement aux données de santé : ajouter des entrées (aliment, repas, heure, calories et nutriments), et modifier ou supprimer les entrées qu'il a ajoutées au cours des 30 derniers jours. Il ne peut pas modifier les entrées que vous avez saisies vous-même.",
+              "Votre entraînement : enregistrer une sortie que vous lui dites avoir faite (sans GPS ni fréquence cardiaque), et déplacer, modifier, ajouter ou sauter des séances prévues. Il peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l'application. Une modification peut être annulée jusqu'à ce que la séance soit faite ou modifiée à nouveau, et un plan de votre coach passe d'abord par votre coach, sauf si vous choisissez autrement.",
+              "Une sortie qu'il enregistre reçoit votre visibilité par défaut pour les nouvelles sorties : si elle est publique, tout le monde peut la voir et vos abonnés sont prévenus.",
+              "Vos objectifs, seulement après votre accord : votre objectif de distance hebdomadaire et vos autres objectifs de course, qu'il peut définir, modifier ou supprimer. Chaque modification peut être annulée. L'épreuve visée et le temps cible de votre plan ne changent que par votre plan."
             ]
           }
         ]
@@ -78,10 +83,10 @@
           {
             "type": "list",
             "items": [
-              "Vos traces GPS ou les endroits où vous avez couru.",
+              "Vos traces GPS ou les lieux où vous avez couru.",
               "Votre fréquence cardiaque.",
-              "Tout ce qui vient de quatre sources : Apple Health, Health Connect, Strava et Garmin. Claude n'en apprend que quelques faits, comme le nombre d'activités laissées de côté dans une semaine, pour pouvoir vous dire quand il en manque.",
-              "Votre poids, votre taille, votre âge et votre sexe."
+              "Les sorties importées de Strava ou Garmin, ou toute donnée d'Apple Santé ou de Health Connect. Claude apprend seulement combien ont été laissées de côté dans une semaine, une journée ou une vérification du plan, si l'une est plus rapide qu'un record qu'il affiche, quelles séances prévues l'une a validées, et si l'une chevauche une sortie qu'il essaie d'enregistrer.",
+              "Votre poids, votre taille, votre âge et votre sexe, même si votre objectif de protéines suit votre poids."
             ]
           },
           {
@@ -97,13 +102,21 @@
           {
             "type": "steps",
             "items": [
-              "Sur le web, ouvrez [[route:/settings/integrations|Intégrations]] dans les Paramètres.",
+              "Sur le web ou dans l'application, ouvrez [[route:/settings/integrations|Intégrations]] dans les Paramètres.",
               "Sous **Applications connectées**, trouvez Claude, sélectionnez **Retirer l'accès**, puis confirmez."
             ]
           },
           {
             "type": "p",
             "text": "Claude perd l'accès immédiatement. Pour l'utiliser à nouveau, reconnectez-le depuis Claude."
+          },
+          {
+            "type": "p",
+            "text": "Si vous avez connecté Claude depuis plusieurs endroits, la carte sur le web liste chaque connexion avec sa date et l'adresse vers laquelle elle vous renvoie. Sélectionnez **Retirer** pour en retirer une, ou **Retirer l'accès** pour les retirer toutes."
+          },
+          {
+            "type": "p",
+            "text": "Threkir vous envoie un e-mail chaque fois qu'une application est connectée à votre compte, pour que vous puissiez retirer celle que vous ne reconnaissez pas."
           }
         ]
       }

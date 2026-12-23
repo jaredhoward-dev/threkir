@@ -36,7 +36,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Verbundene Apps sind für Mitglieder ab 18 Jahren, und du musst dein Alter bei Threkir vorher bestätigt haben. Claude Code kann sich noch nicht bei Threkir anmelden."
+            "text": "Verbundene Apps sind für Mitglieder ab 18 Jahren, und du musst dein Alter bei Threkir vorher bestätigt haben."
           }
         ]
       },
@@ -46,11 +46,13 @@
           {
             "type": "list",
             "items": [
-              "Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Pace, Höhenmeter und Runden.",
+              "Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Pace, Bewegungszeit und Bewegungspace, Höhenmeter, Splits pro Kilometer und Meile, Runden, ob du den Lauf eingetippt hast und ob du ihn beendet hast.",
               "Deine Wochensummen, deine Rennen und deine Bestzeiten.",
-              "Deinen Trainingsplan, vergangen und kommend, mit den Schritten und Notizen jedes Workouts. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.",
-              "Deine Mitmach-Sessions.",
-              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Session angegeben hast."
+              "Deine Ziele: dein wöchentliches Distanzziel, deine anderen Laufziele und das Zielrennen und die Zielzeit deines aktuellen Trainingsplans.",
+              "Deinen Trainingsplan: vergangene und kommende Workouts mit ihren Schritten und Notizen, wie jedes erledigt wurde und ob du, ein Coach oder eine Vorlage den Plan geschrieben hat. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.",
+              "Deine Mitmach-Sessions sowie deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und Kraftroutinen.",
+              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: den Check-in-Wert (0 bis 10), den du vor einer Mitmach-Session angegeben hast, mit seiner Frage.",
+              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch (Lebensmittel, Kalorien und Nährstoffe jeder Mahlzeit und die Summen jedes Tages), das Wasser, das du jeden Tag eingetragen hast, und deine täglichen Ernährungsziele mit dem, was davon noch übrig ist."
             ]
           }
         ]
@@ -60,14 +62,17 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Claude kann nur dort etwas ändern, wo Threkir es eingeschaltet hat. Der Zustimmungsbildschirm listet alles auf, sodass du allem einmal zustimmst."
+            "text": "Jede der folgenden Änderungen funktioniert erst, wenn Threkir sie einschaltet. Der Zustimmungsbildschirm listet alle auf, sodass du allem einmal zustimmst."
           },
           {
             "type": "list",
             "items": [
-              "Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen.",
-              "Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die es in den letzten 30 Tagen hinzugefügt hat.",
-              "Dein Training: einen Lauf eintragen, von dem du ihm erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders."
+              "Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen. Club-Pläne und alles andere bleiben, wie sie sind.",
+              "Kraftroutinen: sie mit Übungen, Sätzen, Wiederholungen und Gewichten erstellen und die löschen, die es selbst erstellt hat. Routinen, die du gemacht hast, bleiben, wie sie sind.",
+              "Dein Ernährungstagebuch, nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Einträge hinzufügen (Lebensmittel, Mahlzeit, Uhrzeit, Kalorien und Nährstoffe) und Einträge ändern oder löschen, die es in den letzten 30 Tagen hinzugefügt hat. Einträge, die du selbst eingetragen hast, kann es nicht ändern.",
+              "Dein Training: einen Lauf eintragen, von dem du ihm erzählst (ohne GPS oder Herzfrequenz), und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Es kann auch einen ganz neuen Plan entwerfen, der erst startet, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und ein Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders.",
+              "Ein Lauf, den es einträgt, bekommt deine Standard-Sichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.",
+              "Deine Ziele, erst nachdem du zugestimmt hast: dein wöchentliches Distanzziel und deine anderen Laufziele, die es setzen, ändern oder entfernen kann. Jede Änderung lässt sich rückgängig machen. Zielrennen und Zielzeit deines Plans ändern sich nur über deinen Plan."
             ]
           }
         ]
@@ -80,8 +85,8 @@
             "items": [
               "Deine GPS-Tracks oder wo du gelaufen bist.",
               "Deine Herzfrequenz.",
-              "Alles aus vier Quellen: Apple Health, Health Connect, Strava und Garmin. Claude erfährt nur wenige Fakten darüber, etwa wie viele in einer Woche ausgelassen wurden, damit es dir sagen kann, wenn welche fehlen.",
-              "Dein Gewicht, deine Größe, dein Alter und dein Geschlecht."
+              "Aus Strava oder Garmin importierte Läufe und alles aus Apple Health oder Health Connect. Claude erfährt nur, wie viele in einer Woche, an einem Tag oder bei einer Planprüfung ausgelassen wurden, ob einer schneller ist als eine Bestzeit, die es zeigt, welche geplanten Workouts einer erledigt hat und ob einer sich mit einem Lauf überschneidet, den es eintragen will.",
+              "Dein Gewicht, deine Größe, dein Alter und dein Geschlecht, auch wenn dein Proteinziel deinem Gewicht folgt."
             ]
           },
           {
@@ -97,13 +102,21 @@
           {
             "type": "steps",
             "items": [
-              "Öffne im Web [[route:/settings/integrations|Integrationen]] in den Einstellungen.",
+              "Öffne im Web oder in der App [[route:/settings/integrations|Integrationen]] in den Einstellungen.",
               "Suche unter **Verbundene Apps** Claude, wähle **Zugriff entfernen** und bestätige."
             ]
           },
           {
             "type": "p",
             "text": "Claude verliert den Zugriff sofort. Um es wieder zu nutzen, verbinde es erneut aus Claude heraus."
+          },
+          {
+            "type": "p",
+            "text": "Wenn du Claude von mehreren Stellen aus verbunden hast, listet die Karte im Web jede Verbindung mit ihrem Datum und der Adresse auf, zu der sie dich zurückleitet. Wähle **Entfernen**, um eine zu entfernen, oder **Zugriff entfernen**, um alle zu entfernen."
+          },
+          {
+            "type": "p",
+            "text": "Threkir schickt dir eine E-Mail, sobald eine App mit deinem Konto verbunden wird, damit du eine entfernen kannst, die du nicht kennst."
           }
         ]
       }
