@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/smtp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -89,5 +91,59 @@ func TestSMTPSender_AQuietServerCannotOutlastTheJob(t *testing.T) {
 	}
 	if time.Since(start) > 5*time.Second {
 		t.Fatal("Send ignored its context")
+	}
+}
+
+func TestSMTPSender_SignsInBeforeSending(t *testing.T) {
+	var cmds []string
+	quit := make(chan struct{})
+	addr := smtpServer(t, true, func(cmd string) string {
+		cmds = append(cmds, cmd)
+		switch {
+		case strings.HasPrefix(cmd, "EHLO"):
+			return "250-test\r\n250 AUTH PLAIN"
+		case strings.HasPrefix(cmd, "AUTH"):
+			return "235 ok"
+		case cmd == "DATA":
+			return "354 go"
+		case cmd == "QUIT":
+			close(quit)
+			return "221 bye"
+		}
+		return "250 ok"
+	})
+	s := &SMTPSender{Addr: addr, From: "a@b.c", Auth: smtp.PlainAuth("", "u", "p", "127.0.0.1")}
+	if err := s.Send(context.Background(), "d@e.f", Email{Subject: "s", Body: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	<-quit
+	got := strings.Join(cmds, "|")
+	if auth, mail := strings.Index(got, "AUTH PLAIN"), strings.Index(got, "MAIL FROM"); auth < 0 || mail < auth {
+		t.Fatalf("commands: %s", got)
+	}
+}
+
+func TestSMTPSender_AnUpgradeThatFailsSendsNothing(t *testing.T) {
+	var mu sync.Mutex
+	var cmds []string
+	addr := smtpServer(t, true, func(cmd string) string {
+		mu.Lock()
+		defer mu.Unlock()
+		cmds = append(cmds, cmd)
+		switch {
+		case strings.HasPrefix(cmd, "EHLO"):
+			return "250-test\r\n250 STARTTLS"
+		case cmd == "STARTTLS":
+			return "454 not now"
+		}
+		return "250 ok"
+	})
+	if err := (&SMTPSender{Addr: addr, From: "a@b.c"}).Send(context.Background(), "d@e.f", Email{Subject: "s", Body: "b"}); err == nil {
+		t.Fatal("sent without the encryption the server offered")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got := strings.Join(cmds, "|"); !strings.Contains(got, "STARTTLS") || strings.Contains(got, "MAIL FROM") {
+		t.Fatalf("commands: %s", got)
 	}
 }
