@@ -53,6 +53,12 @@ class Database {
 						.filter((r) => typeof r.external_id === 'string')
 						.map((r) => [r.external_id as string, r.id as string])
 				),
+				restoredAtByRunId: new Map(
+					this.owned(this.runs, uid).flatMap((r) => {
+						const at = (r.metadata as JsonObject | undefined)?.restored_at;
+						return typeof at === 'string' ? [[r.id as string, at] as const] : [];
+					})
+				),
 				runIdentities: this.owned(this.runs, uid).map((r) => ({
 					startedAtMs: Date.parse(String(r.started_at)),
 					distanceM: Number(r.distance_m ?? 0)
@@ -235,6 +241,19 @@ test('a run brought back is stamped, one still here keeps its own details', asyn
 	assert.equal(stamp(1), undefined);
 	assert.ok(Number.isFinite(Date.parse(String(stamp(2)))));
 	assert.ok(Number.isFinite(Date.parse(String(stamp(3)))));
+});
+
+test('restoring the same file again keeps the stamp of the first time', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	await restoreInto(db, ALICE, file);
+	const stamps = () =>
+		[1, 2, 3].map((n) => (db.runs.get(run(n))!.metadata as JsonObject).restored_at);
+	const first = stamps();
+	assert.ok(first.every((s) => typeof s === 'string'));
+	await new Promise((r) => setTimeout(r, 5));
+	await restoreInto(db, ALICE, file);
+	assert.deepEqual(stamps(), first);
 });
 
 test('without health-data consent the heart-rate file and the food log stay out', async () => {

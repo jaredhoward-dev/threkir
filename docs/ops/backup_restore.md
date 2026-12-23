@@ -230,7 +230,8 @@ product logged since does not block the old rows.
   `external_id` the account already has under another id is skipped and counted.
   So is a run the account has from another source, by start and
   distance ([integrations.md](../features/integrations.md#cross-provider-near-duplicate-guard)).
-- A run a restore brings back is stamped `metadata.restored_at`, so the
+- A run a restore brings back is stamped `metadata.restored_at` (and keeps
+  that stamp when the same file is restored again), so the
   database treats it as an import: followers and safety contacts are not told
   about it again and it takes no default shoe (decisions § 3209, § 3211).
 - On the phone, a run or route the account still holds keeps who can see it

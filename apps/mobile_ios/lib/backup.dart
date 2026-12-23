@@ -957,6 +957,15 @@ class BackupService {
 
         if (here) {
           kAudienceColumns.forEach(r.remove);
+          // The upsert replaces the whole bag, and an archive made before the
+          // run was brought back does not say that it was.
+          if (owned.restoredAtByRunId[newId] case final at?) {
+            final archived = r['metadata'];
+            r['metadata'] = {
+              if (archived is Map) ...archived,
+              cm.MetadataKeys.restoredAt: at,
+            };
+          }
         } else {
           // The database announces a run it has not seen before. Stamped, one
           // brought back is treated as an import instead (`run_is_import`).

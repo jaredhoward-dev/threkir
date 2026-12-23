@@ -88,6 +88,7 @@ function makeFakeBackend(): FakeBackend {
 				runIds: new Set<string>(),
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
+				restoredAtByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
 				foodIds: new Set<string>()
