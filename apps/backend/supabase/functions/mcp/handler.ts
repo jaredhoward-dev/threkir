@@ -565,6 +565,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.plan_upkeep && deps.planUpkeep) {
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
   if (flags.saved_routes && deps.savedRoutes) {
     registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
