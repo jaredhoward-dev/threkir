@@ -26,6 +26,8 @@ import { readIfExists } from './lib/read_if_exists.mjs';
 
 const CATALOGUE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'catalogue');
 
+export const USER_AGENT = 'park-closure-page-check/1.0';
+
 /**
  * @typedef {import('./lib/closure_pages.mjs').ParkRef & { file: string, pages: import('./lib/closure_pages.mjs').WatchedPage[], stored: import('./lib/closure_pages.mjs').StoredPage[] }} WatchedPark
  */
@@ -82,7 +84,7 @@ export async function checkParks(parks, client, today) {
 				const shared = before !== null && before.read_at !== null && before.reader === page.reader && copies.every((c) => c !== undefined && c.reader === before.reader && c.read_at !== null && c.etag === before.etag && c.last_modified === before.last_modified);
 				const fetched = await client.getPage(page.url, shared ? { etag: before.etag, lastModified: before.last_modified } : {});
 				if (fetched.status === 'ok') {
-					const read = readNotices(fetched.html, page.reader);
+					const read = readNotices(fetched.body, page.reader);
 					result = 'notices' in read ? { status: 'read', notices: read.notices, etag: fetched.etag, lastModified: fetched.lastModified } : { status: 'not_checked', ...read };
 				} else result = fetched;
 				results.set(page.url, result);
@@ -130,7 +132,7 @@ async function main(argv) {
 		console.error(`not a live park without a closure feed: ${missing.join(', ')}`);
 		process.exit(2);
 	}
-	const { findings, writes, unwatched } = await checkParks(parks, createPageClient(), new Date().toISOString().slice(0, 10));
+	const { findings, writes, unwatched } = await checkParks(parks, createPageClient({ userAgent: USER_AGENT }), new Date().toISOString().slice(0, 10));
 	if (!opts.dryRun) for (const [file, text] of writes) fs.writeFileSync(file, text);
 
 	fs.writeFileSync(opts.reportJson, `${JSON.stringify({ digest: reviewDigest(findings), findings, unwatched }, null, 2)}\n`);

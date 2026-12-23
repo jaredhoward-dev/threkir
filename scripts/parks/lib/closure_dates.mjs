@@ -2,7 +2,7 @@
 // sources say (issue #1647, decisions § 3206): which closures need a fresh
 // look and in what order, what a source's sentences state, the verdict, the
 // edit to `park.json` and the report. Pure; the fetches are in
-// closure_sources.mjs and the job in ../closure_dates.mjs.
+// page_client.mjs and page_text.mjs, and the job in ../closure_dates.mjs.
 //
 // A verdict is one of four:
 //   agrees       a sentence naming the closure states the spec's own date (or,
