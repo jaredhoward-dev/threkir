@@ -268,6 +268,34 @@ class RouteParser {
     return total;
   }
 
+  /// Every Trackpoint's heart rate, in file order, for a TCX with no usable
+  /// position: a treadmill run, whose points [tcxWithDistances] leaves out.
+  /// Empty for a file that has one, whose waypoints carry their own. Lockstep
+  /// with `parseActivityFile` in apps/web/src/lib/integrations/import.ts.
+  static List<HeartRateSample> tcxHeartRateSeries(String xmlString) {
+    final root = XmlDocument.parse(xmlString).rootElement;
+    if (_tcxTrack(root).points.isNotEmpty) return const [];
+    final series = <HeartRateSample>[];
+    for (final pt in root.findAllElements('Trackpoint')) {
+      final bpm = _tcxBpm(pt);
+      if (bpm == null) continue;
+      series.add((bpm: bpm, timestamp: _tcxTime(pt)));
+    }
+    return series;
+  }
+
+  static int? _tcxBpm(XmlElement trackpoint) => _plausibleBpm(trackpoint
+      .findElements('HeartRateBpm')
+      .firstOrNull
+      ?.findElements('Value')
+      .firstOrNull
+      ?.innerText);
+
+  static DateTime? _tcxTime(XmlElement trackpoint) {
+    final text = trackpoint.findElements('Time').firstOrNull?.innerText;
+    return text == null ? null : DateTime.tryParse(text);
+  }
+
   static ({List<Waypoint> points, List<double?> distances}) _tcxTrack(
       XmlElement scope) {
     final points = <Waypoint>[];
@@ -288,20 +316,12 @@ class RouteParser {
       final ele = _finiteOrNull(
           eleNode != null ? double.tryParse(eleNode.innerText) : null);
 
-      final timeNode = pt.findElements('Time').firstOrNull;
-      final time = timeNode != null ? DateTime.tryParse(timeNode.innerText) : null;
-
       points.add(Waypoint(
         lat: lat!,
         lng: lng!,
         elevationMetres: ele,
-        timestamp: time,
-        bpm: _plausibleBpm(pt
-            .findElements('HeartRateBpm')
-            .firstOrNull
-            ?.findElements('Value')
-            .firstOrNull
-            ?.innerText),
+        timestamp: _tcxTime(pt),
+        bpm: _tcxBpm(pt),
       ));
       final distNode = pt.findElements('DistanceMeters').firstOrNull;
       final dist = _finiteOrNull(
@@ -568,3 +588,7 @@ double importedElevationGain(List<Waypoint> points) {
   final gain = computeElevationGain(points);
   return gain.isFinite ? gain : 0;
 }
+
+/// One heart-rate reading that has no position to sit on. Its bounds are the
+/// waypoints' own, 30 to 230 bpm.
+typedef HeartRateSample = ({int bpm, DateTime? timestamp});
