@@ -85,6 +85,9 @@ select plan(12);
 -- run covered, written by segment-match as the service role; it is
 -- location-derived and the owner reads their own through route_attempts, so
 -- no client role holds a grant (route_coverage_test.sql pins that side).
+-- deleted_items (20280410110000) is the trash behind Recently deleted; it
+-- holds whole deleted rows and is reached only through definer functions that
+-- never return them (deleted_items_test.sql pins that side).
 select is(
   (select count(*)::int
      from pg_class c
@@ -95,7 +98,7 @@ select is(
                              'us_zcta_points', 'plan_calendar_feeds', 'run_track_extents',
                              'club_verification_email_challenges', 'organiser_dispute_actions',
                              'park_course_status_actions', 'park_course_nps_alerts',
-                             'park_course_line_surveys', 'run_route_coverage')
+                             'park_course_line_surveys', 'run_route_coverage', 'deleted_items')
        and not has_table_privilege('authenticated', c.oid, 'SELECT')
        and not exists (
          select 1 from information_schema.role_column_grants g

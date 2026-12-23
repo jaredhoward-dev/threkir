@@ -15,7 +15,8 @@
     "mcp_food_write": { "enabled": false },
     "mcp_training_write": { "enabled": false },
     "mcp_goal_write": { "enabled": false },
-    "mcp_gym_write": { "enabled": false }
+    "mcp_gym_write": { "enabled": false },
+    "recently_deleted": { "enabled": false }
   },
   "function_env": {
     "MCP_CONNECTOR_ENABLED": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/issues/1650#issuecomment-7871055079" }

@@ -305,6 +305,11 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'deleted_items.item_kind',
+		clients: [],
+		note: 'the trash (migration 20280410110000, decisions § 3202): no client names a kind until the Recently deleted screens and the deletes that use them land (issue #1684 P3.7 to P3.10), and each of those registers its rail here.',
+	},
+	{
 		tableColumn: 'deletion_audit_log.result',
 		clients: [],
 		note: 'per-stage erasure outcome written only by the delete-account SQL; no client reads or enumerates it.',
