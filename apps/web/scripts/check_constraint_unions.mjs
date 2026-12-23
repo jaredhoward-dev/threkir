@@ -205,13 +205,13 @@ export const PAIRS = [
 	},
 	{
 		tableColumn: 'change_requests.action',
-		clients: [],
-		note: "'edit' or 'delete', written by the mcp_request_* functions; list_change_requests returns it as text and the screens that read it are not in the tree yet.",
+		clients: [{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'ChangeAction', shape: 'union' }],
+		note: "'edit' or 'delete', written by the mcp_request_* functions; the phone compares the text and declares no list.",
 	},
 	{
 		tableColumn: 'change_requests.item_kind',
-		clients: [],
-		note: 'what a connected app asked to change; gym workouts are the only kind so far, and the screens that read it are not in the tree yet.',
+		clients: [{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'kindKey', shape: 'switch' }],
+		note: 'what a connected app asked to change; gym workouts are the only kind so far. The phone compares the text and declares no list.',
 	},
 	{
 		tableColumn: 'change_requests.status',
