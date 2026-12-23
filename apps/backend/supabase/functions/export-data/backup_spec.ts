@@ -565,8 +565,14 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// year and when (migration 20280329100000).
 		{ entry: 'run_deletions.json', table: 'run_deletions', filter: uidEq, select: '*' },
 		// deleted_items — what is in Recently deleted, whole, for the 28 days it
-		// is kept (migration 20280422110000).
-		{ entry: 'deleted_items.json', table: 'deleted_items', filter: uidEq, select: '*' },
+		// is kept (migration 20280422110000). Not `internal`: a trashed run's rows
+		// that are other people's or the server's own (decisions § 3224).
+		{
+			entry: 'deleted_items.json',
+			table: 'deleted_items',
+			filter: uidEq,
+			select: 'user_id,item_kind,item_id,name,item_date,content,links,deleted_at',
+		},
 		// change_requests — what connected apps asked to change, with the values
 		// before and after, until answered, undone or expired (migration
 		// 20280430100000).
