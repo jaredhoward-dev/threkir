@@ -10104,6 +10104,7 @@ export type Database = {
         Args: { p_id: string }
         Returns: {
           id: string
+          restorable_until: string
           title: string
           workouts_kept: number
         }[]
@@ -10112,6 +10113,7 @@ export type Database = {
         Args: { p_id: string }
         Returns: {
           id: string
+          restorable_until: string
           sessions_kept: number
           title: string
         }[]
@@ -10353,6 +10355,7 @@ export type Database = {
         Args: { p_id: string }
         Returns: {
           id: string
+          restorable_until: string
           started_at: string
         }[]
       }
