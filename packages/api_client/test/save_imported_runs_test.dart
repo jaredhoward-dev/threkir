@@ -20,12 +20,26 @@ class _FakeServer extends http.BaseClient {
   String? consentAt = '2026-01-01T00:00:00Z';
   bool profileFails = false;
 
+  /// Runs while a request is being answered.
+  Future<void> Function(http.BaseRequest request)? during;
+
+  /// What the write that names the series returns.
+  List<Map<String, dynamic>> linked = [
+    {'hr_series_url': 'user-1/phone-2.hr.json.gz'},
+  ];
+  final List<String> removals = [];
+
   /// The run row a heart-rate series is attached to; null when there is none.
   Map<String, dynamic>? seriesRow = {'hr_series_url': null};
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
+    await during?.call(request);
+    if (path.contains('/storage/') && request.method == 'DELETE') {
+      removals.add((request as http.Request).body);
+      return _json(const <Object>[], 200, request);
+    }
     if (path.contains('/storage/')) {
       uploads.add(path);
       return _json({'Key': path, 'Id': 'x'}, 200, request);
@@ -60,6 +74,7 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.endsWith('/rest/v1/runs')) {
       runWrites.add(request as http.Request);
+      if (request.method == 'PATCH') return _json(linked, 200, request);
       return _json(const <Object>[], 201, request);
     }
     return _json(const <Object>[], 200, request);
@@ -86,6 +101,18 @@ Run _run(String id, String externalId) => Run(
       metadata: const {'title': 'From the archive'},
     );
 
+String _session(String userId) => jsonEncode({
+      'access_token': 'fake-token',
+      'token_type': 'bearer',
+      'user': {
+        'id': userId,
+        'aud': 'authenticated',
+        'app_metadata': <String, dynamic>{},
+        'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    });
+
 void main() {
   late _FakeServer fake;
   late SupabaseClient client;
@@ -95,17 +122,7 @@ void main() {
     fake = _FakeServer();
     client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
         httpClient: fake);
-    await client.auth.setInitialSession(jsonEncode({
-      'access_token': 'fake-token',
-      'token_type': 'bearer',
-      'user': {
-        'id': 'user-1',
-        'aud': 'authenticated',
-        'app_metadata': <String, dynamic>{},
-        'user_metadata': <String, dynamic>{},
-        'created_at': '2026-01-01T00:00:00Z',
-      },
-    }));
+    await client.auth.setInitialSession(_session('user-1'));
     api = ApiClient.withClient(client);
   });
   tearDown(() => client.dispose());
@@ -162,11 +179,11 @@ void main() {
   });
 
   group('attachImportedHrSeries', () {
-    Future<void> attach() => api.attachImportedHrSeries(
+    Future<HrSeriesAttach> attach() => api.attachImportedHrSeries(
         runId: 'phone-2', gzippedBytes: Uint8List.fromList([1, 2, 3]));
 
     test('uploads the series and names it on the row', () async {
-      await attach();
+      expect(await attach(), HrSeriesAttach.stored);
       expect(fake.uploads.single, endsWith('/runs/user-1/phone-2.hr.json.gz'));
       final write = fake.runWrites.single;
       expect(write.method, 'PATCH');
@@ -179,18 +196,60 @@ void main() {
     test('writes nothing for a run that has one, or that is not there',
         () async {
       fake.seriesRow = {'hr_series_url': 'user-1/phone-2.hr.json.gz'};
-      await attach();
+      expect(await attach(), HrSeriesAttach.alreadyThere);
       fake.seriesRow = null;
-      await attach();
+      expect(await attach(), HrSeriesAttach.noRun);
       expect(fake.uploads, isEmpty);
       expect(fake.runWrites, isEmpty);
     });
 
     test('sends nothing without consent', () async {
       fake.consentAt = null;
-      await attach();
+      expect(await attach(), HrSeriesAttach.noConsent);
       expect(fake.uploads, isEmpty);
       expect(fake.runWrites, isEmpty);
+    });
+
+    test('removes the object when the run or the consent went meanwhile',
+        () async {
+      fake.linked = [];
+      expect(await attach(), HrSeriesAttach.noRun);
+      fake.linked = [
+        {'hr_series_url': null},
+      ];
+      expect(await attach(), HrSeriesAttach.noConsent);
+      expect(fake.removals, hasLength(2));
+      expect(fake.removals.first, contains('user-1/phone-2.hr.json.gz'));
+    });
+
+    test('an account that changes during the consent read gets no answer',
+        () async {
+      // The profile is the next account's, which has no consent.
+      fake.consentAt = null;
+      fake.during = (request) async {
+        if (!request.url.path.endsWith('/rpc/get_my_profile')) return;
+        fake.during = null;
+        await client.auth.setInitialSession(_session('user-2'));
+      };
+      await expectLater(attach(), throwsStateError);
+      expect(fake.uploads, isEmpty);
+
+      // Nor is it remembered as the first account's.
+      await client.auth.setInitialSession(_session('user-1'));
+      fake.consentAt = '2026-01-01T00:00:00Z';
+      expect(await api.fetchHealthDataConsented(), isTrue);
+    });
+
+    test('an account that changes later is not taken for a missing run',
+        () async {
+      fake.seriesRow = null;
+      fake.during = (request) async {
+        if (request.url.queryParameters['select'] != 'hr_series_url') return;
+        fake.during = null;
+        await client.auth.setInitialSession(_session('user-2'));
+      };
+      await expectLater(attach(), throwsStateError);
+      expect(fake.uploads, isEmpty);
     });
 
     test('sends nothing and throws when consent cannot be read', () async {

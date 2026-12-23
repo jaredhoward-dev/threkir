@@ -253,6 +253,7 @@ void main() async {
   // depends on anything else — the previous sequential-await chain was
   // just paying plugin-channel round-trip latency N times for no reason.
   final store = LocalRunStore();
+  LocalRunStore.app = store;
   final routeStore = LocalRouteStore();
   final gearStore = LocalGearStore();
   final gymStore = LocalGymStore();

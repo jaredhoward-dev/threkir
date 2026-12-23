@@ -27,6 +27,11 @@ class _FakeServer extends ApiClient {
 
   final Map<String, Uint8List> series = {};
   int seriesWrites = 0;
+  bool runGone = false;
+
+  /// Run while consent is read, and while a series is being attached.
+  void Function()? onConsentRead;
+  void Function()? onAttach;
   bool seriesFail = false;
 
   /// external id to run id, as `(user_id, external_id)` holds them.
@@ -81,18 +86,25 @@ class _FakeServer extends ApiClient {
 
   @override
   Future<bool> fetchHealthDataConsented() async {
+    await Future<void>.delayed(Duration.zero);
+    onConsentRead?.call();
     if (consentUnknown) throw const SocketException('offline');
     return consent;
   }
 
   @override
-  Future<void> attachImportedHrSeries({
+  Future<HrSeriesAttach> attachImportedHrSeries({
     required String runId,
     required Uint8List gzippedBytes,
   }) async {
     if (seriesFail) throw const SocketException('offline');
-    seriesWrites++;
-    series[runId] = gzippedBytes;
+    if (series.containsKey(runId)) return HrSeriesAttach.alreadyThere;
+    if (!runGone) {
+      seriesWrites++;
+      series[runId] = gzippedBytes;
+    }
+    onAttach?.call();
+    return runGone ? HrSeriesAttach.noRun : HrSeriesAttach.stored;
   }
 
   @override
@@ -336,12 +348,13 @@ void main() {
   });
 
   /// One treadmill run, its heart rate in a TCX with no positions, and one
-  /// run with no file.
-  String treadmillArchive() {
-    const csv = 'Activity ID,Activity Date,Activity Name,Activity Type,'
+  /// run with no file, or with [both] another treadmill run.
+  String treadmillArchive({bool both = false}) {
+    final csv = 'Activity ID,Activity Date,Activity Name,Activity Type,'
         'Moving Time,Distance,Filename\n'
         '1,2020-01-01T07:00:00Z,Belt,Run,1800,5,activities/1.tcx\n'
-        '2,2020-01-02T07:00:00Z,Road,Run,1800,5,\n';
+        '2,2020-01-02T07:00:00Z,Road,Run,1800,5,'
+        '${both ? 'activities/2.tcx' : ''}\n';
     const tcx = '<TrainingCenterDatabase><Activities><Activity><Lap><Track>'
         '<Trackpoint><Time>2020-01-01T07:00:00Z</Time>'
         '<HeartRateBpm><Value>140</Value></HeartRateBpm></Trackpoint>'
@@ -352,7 +365,9 @@ void main() {
     File(path).writeAsBytesSync(ZipEncoder().encode(Archive()
       ..addFile(ArchiveFile('activities.csv', csv.length, utf8.encode(csv)))
       ..addFile(
-          ArchiveFile('activities/1.tcx', tcx.length, utf8.encode(tcx)))));
+          ArchiveFile('activities/1.tcx', tcx.length, utf8.encode(tcx)))
+      ..addFile(
+          ArchiveFile('activities/2.tcx', tcx.length, utf8.encode(tcx)))));
     return path;
   }
 
@@ -443,6 +458,110 @@ void main() {
     await drainImportQueue(server, store);
     expect(server.seriesWrites, 0);
     expect(store.hasImportedHeartRate, isTrue);
+  });
+
+  group('the account changes during a drain', () {
+    final other = stableRunIdFromExternalId('strava:2');
+
+    /// Two of user-1's runs on the server, their heart rate still waiting.
+    Future<_FakeServer> twoWaiting() async {
+      final server = _FakeServer()..seriesFail = true;
+      store.currentUserIdProvider = () => server.user;
+      await run(treadmillArchive(both: true), server);
+      expect(store.waitingHeartRateIds, {belt, other});
+      return server..seriesFail = false;
+    }
+
+    /// user-1 is back: whatever was kept goes up, once.
+    Future<void> expectAllSentLater(_FakeServer server) async {
+      server
+        ..user = 'user-1'
+        ..consent = true
+        ..runGone = false
+        ..onConsentRead = null
+        ..onAttach = null;
+      expect(store.waitingHeartRateIds, {belt, other});
+      await drainImportQueue(server, store);
+      expect(server.series.keys, unorderedEquals([belt, other]));
+      expect(server.seriesWrites, 2);
+      expect(store.hasImportedHeartRate, isFalse);
+    }
+
+    test('to one without consent, between two files', () async {
+      final server = await twoWaiting();
+      server.onAttach = () {
+        server.user = 'user-2';
+        server.consent = false;
+      };
+      await drainImportQueue(server, store);
+      expect(server.seriesWrites, 1);
+      await expectAllSentLater(server);
+    });
+
+    test('to one without consent, while consent is read', () async {
+      final server = await twoWaiting();
+      server.onConsentRead = () {
+        server.user = 'user-2';
+        server.consent = false;
+      };
+      await drainImportQueue(server, store);
+      expect(server.seriesWrites, 0);
+      await expectAllSentLater(server);
+    });
+
+    test('to one with consent, which has no such run', () async {
+      final server = await twoWaiting();
+      server.runGone = true;
+      server.onAttach = () {
+        server.user = 'user-2';
+      };
+      await drainImportQueue(server, store);
+      expect(server.seriesWrites, 0);
+      await expectAllSentLater(server);
+    });
+
+    test('to nobody, whose consent reads as no', () async {
+      final server = await twoWaiting();
+      server.onConsentRead = () {
+        server.user = null;
+        server.consent = false;
+      };
+      await drainImportQueue(server, store);
+      expect(server.seriesWrites, 0);
+      await expectAllSentLater(server);
+    });
+  });
+
+  test('a heart rate whose run the server does not have is kept', () async {
+    final server = _FakeServer()..runGone = true;
+    await run(treadmillArchive(), server);
+    expect(store.waitingHeartRateIds, {belt});
+  });
+
+  test('a withdrawal drops this account\'s waiting heart rate only', () async {
+    final server = _FakeServer()..seriesFail = true;
+    store.currentUserIdProvider = () => server.user;
+    await run(treadmillArchive(), server);
+    server.user = 'user-2';
+    await store.dropWaitingHeartRate();
+    expect(store.hasImportedHeartRate, isTrue);
+    server.user = 'user-1';
+    await store.dropWaitingHeartRate();
+    expect(store.hasImportedHeartRate, isFalse);
+  });
+
+  test('a write cut short is cleared at the next start, one in hand is not',
+      () async {
+    final folder = Directory('${dir.path}/runs/import_heart_rate')
+      ..createSync(recursive: true);
+    final old = File('${folder.path}/a.hr.json.gz.tmp')
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 2)));
+    final fresh = File('${folder.path}/b.hr.json.gz.tmp')
+      ..writeAsBytesSync([1]);
+    await openStore();
+    expect(old.existsSync(), isFalse);
+    expect(fresh.existsSync(), isTrue);
   });
 
   test('a run edited while it uploads is still to be sent', () async {
