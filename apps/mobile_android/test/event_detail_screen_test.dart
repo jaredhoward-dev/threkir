@@ -196,6 +196,9 @@ class _EventSocial extends SocialService {
   bool? calledOffAtPress = false;
   int pressChecks = 0;
 
+  /// What the server answers an RSVP with; null accepts it.
+  Object? rsvpRefusal;
+
   @override
   Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async {
     pressChecks++;
@@ -349,6 +352,8 @@ class _EventSocial extends SocialService {
     String? courseId,
   }) async {
     rsvpCalls++;
+    final refusal = rsvpRefusal;
+    if (refusal != null) throw refusal;
     lastRsvpStatus = status;
     lastRsvpCourseId = courseId;
   }
@@ -1003,6 +1008,21 @@ void main() {
       expect(social.rsvpCalls, 0);
       expect(find.text(l10n.eventEventCancelled), findsNothing);
       expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('the server refusing a run called off since says called off, '
+        'with no Retry (decisions § 3176)', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_occurrence_called_off', code: 'P0001');
+      await press(tester, social, "I'm in");
+      expect(social.pressChecks, 0);
+      expect(social.rsvpCalls, 1);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      expect(find.text(l10n.errorStateRetry), findsNothing);
       await tester.pump(const Duration(seconds: 7));
     });
 

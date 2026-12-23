@@ -73,6 +73,9 @@ class _Social extends SocialService {
   bool? calledOffAtPress = false;
   final going = <DateTime>[];
 
+  /// What the server answers an RSVP with; null accepts it.
+  Object? rsvpRefusal;
+
   @override
   Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async =>
       calledOffAtPress ?? (throw StateError('cancellations unreadable'));
@@ -80,6 +83,8 @@ class _Social extends SocialService {
   @override
   Future<void> rsvpEvent(String eventId, String status, DateTime instance,
       {String? courseId}) async {
+    final refusal = rsvpRefusal;
+    if (refusal != null) throw refusal;
     going.add(instance);
   }
 
@@ -544,6 +549,27 @@ void main() {
       expect(social.going, isEmpty);
       expect(find.text(l10n.groupRunEnded), findsOneWidget);
       expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('the server refusing a run called off since says called off '
+        '(decisions § 3176)', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run()
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_occurrence_called_off', code: 'P0001');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.event = _run(live: false);
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
       await tester.pump(const Duration(seconds: 7));
     });
 
