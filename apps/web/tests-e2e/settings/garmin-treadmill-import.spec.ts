@@ -51,7 +51,13 @@ test.describe('Garmin export: treadmill TCX', () => {
 		await deleteSagaUsers([saga]);
 	});
 
-	test('a treadmill run comes in from its laps; an indoor ride stays out', async () => {
+	test('a treadmill run comes in from its laps, private under a public default; an indoor ride stays out', async () => {
+		// Imports never take the runner's default visibility (decisions § 3209).
+		const { error } = await getAdminClient()
+			.from('user_settings')
+			.upsert({ user_id: saga.id, prefs: { privacy_default: 'public' } });
+		expect(error).toBeNull();
+
 		const JSZip = (await import('jszip')).default;
 		const wrapped = new JSZip();
 		wrapped.file('activity_2.tcx', treadmillTcx(daysAgo(4), 'Running', 4000));
@@ -76,7 +82,7 @@ test.describe('Garmin export: treadmill TCX', () => {
 			'runs by user_id',
 			getAdminClient()
 				.from('runs')
-				.select('distance_m, duration_s, activity_type, track_url, metadata')
+				.select('distance_m, duration_s, activity_type, track_url, metadata, is_public, followers_only')
 				.eq('user_id', saga.id)
 				.order('started_at', { ascending: false })
 		);
@@ -84,6 +90,9 @@ test.describe('Garmin export: treadmill TCX', () => {
 			[4000, 900, 'run', null],
 			[3000, 900, 'run', null]
 		]);
-		for (const r of rows) expect((r.metadata as Record<string, unknown>).indoor).toBe(true);
+		for (const r of rows) {
+			expect((r.metadata as Record<string, unknown>).indoor).toBe(true);
+			expect([r.is_public, r.followers_only]).toEqual([false, false]);
+		}
 	});
 });
