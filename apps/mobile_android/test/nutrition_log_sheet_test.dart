@@ -1209,6 +1209,11 @@ void main() {
       await tester.tap(find.text('Porridge'), warnIfMissed: false);
       await tester.pump();
       await tester.runAsync(store.clear);
+      // Let the form finish closing. pumpUntil never advances the animation,
+      // and the real loop draws the half-closed form again at about 0.6 s a
+      // frame, which used up its whole wait on a slow machine.
+      await tester.pumpAndSettle();
+      expect(find.byType(NutritionLogSheet), findsNothing);
       gate.complete();
       await pumpUntil(tester, () => written, describe: 'the late write');
       await pumpUntil(tester, () => store.rowsById.isEmpty,
