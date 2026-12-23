@@ -4,7 +4,6 @@
 /// signed-out `anon` ones, zero counts and unreadable days are left out.
 
 import { waterKeyDayToIso } from './diary_day.ts';
-import { waterQueueKey } from './water_days.ts';
 
 export interface DeviceWater {
 	/// Padded `YYYY-MM-DD` day to millilitres.
@@ -52,15 +51,4 @@ export async function moveDeviceWater(
 	for (const key of keys) {
 		if (store.getItem(key) === sent.get(key)) store.removeItem(key);
 	}
-}
-
-/// Removes everything this browser holds of the account's water, once the
-/// account is deleted and nothing can be sent to it any more.
-export function forgetDeviceWater(store: WaterStore, userId: string): void {
-	const keys: string[] = [];
-	for (let i = 0; i < store.length; i++) {
-		const key = store.key(i);
-		if (key !== null && (key === waterQueueKey(userId) || key.startsWith(`water_ml_${userId}_`))) keys.push(key);
-	}
-	for (const key of keys) store.removeItem(key);
 }
