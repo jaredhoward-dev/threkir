@@ -15885,7 +15885,8 @@ function fetchEstimatedFoodKeys(userId: string): Promise<Set<string>> {
 				.eq('user_id', userId)
 				.eq('is_estimate', true);
 			if (after) q = q.or(after);
-			return q.order('id', { ascending: true }).limit(limit);
+			for (const k of ESTIMATED_FOOD_ORDER) q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+			return q.limit(limit);
 		});
 		if (!walk.complete) throw dbError(walk.error ?? new Error('fetchEstimatedFoodKeys: the walk ended short'));
 		return walk.rows;
