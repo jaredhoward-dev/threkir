@@ -3649,7 +3649,7 @@ Three added (5 to 8) for member names written with backslashes ([decisions § 32
 
 One added (25 to 26): an archive whose member names use backslashes imports what the same archive with slashes does.
 
-### `apps/mobile_android/test/strava_archive_audit_test.dart` — 11 tests
+### `apps/mobile_android/test/strava_archive_audit_test.dart` — 14 tests
 
 New ([decisions § 3232](../architecture/decisions.md)). The invented archive the web test uses (the full-width `activities.csv` with a byte-order mark and CRLF; FIT, FIT.gz, GPX and treadmill FIT members; rows with no file; a ride; a missing file, a corrupt FIT and a corrupt gzip member; a FIT with no session; blank date and blank name rows; runs already here) read through `StravaArchive`: what is added, left out, already here and failed; a run whose file will not unpack is the csv row without a map; a FIT cut off before its session keeps its points; what a run keeps from its csv row; a row with no Activity Name has no title and, when it fails, is named by its id; a second pass adds nothing and fails the same rows; a header read by position with miles and day-first dates; an old export with one Distance column in miles. Two more for `StravaImportService`: the unreadable maps are kept apart from the failures across a relaunch, and a position saved before they existed still resumes. The builders live in `strava_archive_helper.dart` (no tests of its own).
 
