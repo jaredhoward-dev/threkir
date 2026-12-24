@@ -6,7 +6,7 @@
 	/// tab is hidden. The how-to text is English content, not catalogue text.
 	import { untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import type { ExerciseHowto } from '#lib/exercise_demos/match.ts';
+	import { howtoReviewed, type ExerciseHowto } from '#lib/exercise_demos/match.ts';
 	import {
 		DEMO_BACKDROP_WIDTH,
 		DEMO_VIEW_HEIGHT,
@@ -111,7 +111,7 @@
 	<details class="howto" data-testid="exercise-demo-howto">
 		<summary>{m('session.demo.howTo')}</summary>
 		<p class="title">{howto.title}</p>
-		{#if howto.reviewed === null}
+		{#if !howtoReviewed(howto)}
 			<p class="unchecked" data-testid="exercise-demo-unchecked">{m('session.demo.notReviewed')}</p>
 		{/if}
 		<dl>
