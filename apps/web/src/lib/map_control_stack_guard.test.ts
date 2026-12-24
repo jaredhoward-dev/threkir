@@ -784,6 +784,17 @@ test("a race page's action row fills one button: the season plan, else the plan,
 	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
 });
 
+test("the route page's heading actions fill no button, so an open form's submit is the one filled (rule 6)", () => {
+	const source = byPath.get('routes/routes/[id]/+page.svelte');
+	assert.ok(source);
+	const start = source.indexOf('<div class="actions">');
+	const end = source.indexOf('data-testid="route-delete-btn"', start);
+	assert.ok(start > 0 && end > start, 'the route page no longer has the heading action row this test reads');
+	const row = source.slice(start, end);
+	assert.ok(row.includes('data-testid="route-share-btn"'), 'Share is in the heading row');
+	assert.doesNotMatch(row, /btn-primary/, 'Share and its neighbours are outlined: sharing is a page action, not the page\'s primary (rule 5)');
+});
+
 test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
 	const source = byPath.get('routes/runs/[id]/+page.svelte');
 	assert.ok(source);
