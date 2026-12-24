@@ -489,6 +489,33 @@ test('a track that cannot be unpacked still brings the run, and says its map can
 	assert.equal(again.unreadableMaps.items.length, 1, 'a second pass still says so');
 });
 
+test('a gzip track cut short is a run without a map, wherever the cut falls', async () => {
+	const packed = gzipSync(TRACK);
+	for (const kept of [10, Math.floor(packed.length / 2), packed.length - 4]) {
+		const account = new Account();
+		const out = await importStravaZip(
+			await zipOf({
+				'activities.csv': csv([{ id: '1', file: 'activities/1.fit.gz' }]),
+				'activities/1.fit.gz': packed.subarray(0, kept),
+			}),
+			account,
+		);
+		assert.deepEqual([out.imported, out.failed, out.unreadableMaps.items.length], [1, 0, 1], `${kept} bytes`);
+		assert.match(out.unreadableMaps.items[0].detail, /Corrupt gzip member/, `${kept} bytes`);
+	}
+});
+
+test('a row with no Activity ID fails alone, and the rest import', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({ 'activities.csv': csv([{ id: '', name: 'No id' }, { id: '2' }]) }),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed], [1, 1]);
+	assert.deepEqual(out.failures.items.map((f) => f.name), ['No id']);
+	assert.deepEqual(account.runs.map((r) => r.input.external_id), ['strava:2']);
+});
+
 test('a file that is no export, an empty one and one missing columns are refused whole', async () => {
 	const account = new Account();
 	const refused = async (files: Record<string, string>) =>
