@@ -39,6 +39,7 @@ const REST_OF_ROW = {
   climb_m: 82,
   surface: 'trail',
   runs_linked: 2,
+  details_withheld: false,
   some_runs_not_included: true,
 };
 const NOT_SHARED = /47[.-]|8\.5|waypoint|lat|lng|geom|point|bbox|slug|zurich|"description"|"tags"|elevation|climb_m|surface|runs_linked|some_runs/i;
