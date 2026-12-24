@@ -7374,7 +7374,9 @@
   "routeBuilderLoopCrossingSignal": "Ampel",
   "routeBuilderLoopCrossingStop": "Stoppschild",
   "routeBuilderLoopCrossingMarked": "markierter Überweg",
-  "routeBuilderLoopCrossingNoneMapped": "keine Ampel und kein Überweg in der Karte",
+  "routeBuilderLoopCrossingNoneMapped": "keine Ampel, kein Stoppschild und kein markierter Übergang auf der Karte",
   "routeBuilderLoopShorterOffer": "Von hier gibt es eine Runde von {distance}, die auf ruhigen Straßen bleibt.",
-  "routeBuilderLoopUseShorter": "Ruhige Runde verwenden"
+  "routeBuilderLoopUseShorter": "Ruhige Runde verwenden",
+  "routeBuilderLoopPadded": "Diese Runde läuft in Sackgassen hinein und wieder zurück, um die Distanz zu erreichen.",
+  "routeBuilderLoopShorterPadded": "Die kürzere Runde läuft in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen."
 }

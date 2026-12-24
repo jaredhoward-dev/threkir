@@ -7374,7 +7374,9 @@
   "routeBuilderLoopCrossingSignal": "feu de signalisation",
   "routeBuilderLoopCrossingStop": "panneau stop",
   "routeBuilderLoopCrossingMarked": "passage piéton marqué",
-  "routeBuilderLoopCrossingNoneMapped": "ni feu ni passage piéton sur la carte",
+  "routeBuilderLoopCrossingNoneMapped": "ni feu, ni panneau stop, ni passage marqué sur la carte",
   "routeBuilderLoopShorterOffer": "Une boucle de {distance} qui reste sur des rues calmes est disponible d'ici.",
-  "routeBuilderLoopUseShorter": "Utiliser la boucle calme"
+  "routeBuilderLoopUseShorter": "Utiliser la boucle calme",
+  "routeBuilderLoopPadded": "Cette boucle fait des allers-retours dans des impasses pour atteindre la distance.",
+  "routeBuilderLoopShorterPadded": "La boucle plus courte fait des allers-retours dans des impasses pour atteindre sa distance."
 }

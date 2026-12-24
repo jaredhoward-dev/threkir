@@ -27854,7 +27854,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>
-      'sin semáforo ni paso de peatones en el mapa';
+      'sin semáforo, señal de stop ni paso señalizado en el mapa';
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
@@ -27863,4 +27863,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get routeBuilderLoopUseShorter => 'Usar el circuito tranquilo';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Este circuito entra y sale de calles sin salida para completar la distancia.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'El circuito más corto entra y sale de calles sin salida para completar su distancia.';
 }

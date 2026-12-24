@@ -27866,7 +27866,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>
-      'keine Ampel und kein Überweg in der Karte';
+      'keine Ampel, kein Stoppschild und kein markierter Übergang auf der Karte';
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
@@ -27875,4 +27875,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeBuilderLoopUseShorter => 'Ruhige Runde verwenden';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Diese Runde läuft in Sackgassen hinein und wieder zurück, um die Distanz zu erreichen.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'Die kürzere Runde läuft in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen.';
 }

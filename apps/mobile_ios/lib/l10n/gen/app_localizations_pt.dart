@@ -27882,7 +27882,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>
-      'sem semáforo nem passadeira no mapa';
+      'sem semáforo, sinal de stop ou passadeira marcada no mapa';
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
@@ -27891,6 +27891,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routeBuilderLoopUseShorter => 'Usar o circuito calmo';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Este circuito entra e sai de becos sem saída para completar a distância.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'O circuito mais curto entra e sai de becos sem saída para completar a sua distância.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -55746,7 +55754,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>
-      'sem semáforo nem faixa de pedestres no mapa';
+      'sem semáforo, placa de pare ou faixa sinalizada no mapa';
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
@@ -55755,4 +55763,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routeBuilderLoopUseShorter => 'Usar o circuito calmo';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Este circuito entra e sai de ruas sem saída para completar a distância.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'O circuito mais curto entra e sai de ruas sem saída para completar sua distância.';
 }

@@ -35814,7 +35814,7 @@
   "@routeBuilderLoopCrossingMarked": {
     "description": "What helps a runner cross a busy road: a marked pedestrian crossing"
   },
-  "routeBuilderLoopCrossingNoneMapped": "no signal or crossing on the map",
+  "routeBuilderLoopCrossingNoneMapped": "no signal, stop sign or marked crossing on the map",
   "@routeBuilderLoopCrossingNoneMapped": {
     "description": "What helps a runner cross a busy road: nothing is on the map, which does not mean nothing is there"
   },
@@ -35830,5 +35830,13 @@
   "routeBuilderLoopUseShorter": "Use the quiet loop",
   "@routeBuilderLoopUseShorter": {
     "description": "Button that replaces the loop on the map with the shorter quiet-streets loop on offer"
+  },
+  "routeBuilderLoopPadded": "This loop runs out and back along dead-end streets to make up the distance.",
+  "@routeBuilderLoopPadded": {
+    "description": "Route builder notice on a quiet-streets loop that was lengthened with out-and-back runs along dead-end streets"
+  },
+  "routeBuilderLoopShorterPadded": "The shorter loop runs out and back along dead-end streets to make up its distance.",
+  "@routeBuilderLoopShorterPadded": {
+    "description": "Route builder notice under the shorter quiet-streets loop on offer, when that loop is lengthened with out-and-back runs along dead-end streets"
   }
 }

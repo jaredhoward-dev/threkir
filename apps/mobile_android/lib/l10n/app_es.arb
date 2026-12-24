@@ -7374,7 +7374,9 @@
   "routeBuilderLoopCrossingSignal": "semáforo",
   "routeBuilderLoopCrossingStop": "señal de stop",
   "routeBuilderLoopCrossingMarked": "paso de peatones marcado",
-  "routeBuilderLoopCrossingNoneMapped": "sin semáforo ni paso de peatones en el mapa",
+  "routeBuilderLoopCrossingNoneMapped": "sin semáforo, señal de stop ni paso señalizado en el mapa",
   "routeBuilderLoopShorterOffer": "Desde aquí hay un circuito de {distance} que va solo por calles tranquilas.",
-  "routeBuilderLoopUseShorter": "Usar el circuito tranquilo"
+  "routeBuilderLoopUseShorter": "Usar el circuito tranquilo",
+  "routeBuilderLoopPadded": "Este circuito entra y sale de calles sin salida para completar la distancia.",
+  "routeBuilderLoopShorterPadded": "El circuito más corto entra y sale de calles sin salida para completar su distancia."
 }

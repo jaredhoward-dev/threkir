@@ -7374,7 +7374,9 @@
   "routeBuilderLoopCrossingSignal": "信号機",
   "routeBuilderLoopCrossingStop": "一時停止標識",
   "routeBuilderLoopCrossingMarked": "横断歩道",
-  "routeBuilderLoopCrossingNoneMapped": "地図上に信号機も横断歩道もなし",
+  "routeBuilderLoopCrossingNoneMapped": "地図上に信号機、一時停止の標識、横断歩道のいずれもなし",
   "routeBuilderLoopShorterOffer": "ここからは、静かな道だけを通る{distance}のループがあります。",
-  "routeBuilderLoopUseShorter": "静かなループを使う"
+  "routeBuilderLoopUseShorter": "静かなループを使う",
+  "routeBuilderLoopPadded": "このループは距離を補うため、行き止まりの通りを往復します。",
+  "routeBuilderLoopShorterPadded": "短いほうのループは距離を補うため、行き止まりの通りを往復します。"
 }
