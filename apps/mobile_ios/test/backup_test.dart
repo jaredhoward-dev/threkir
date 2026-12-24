@@ -155,7 +155,7 @@ class _CapturingOnlineApi extends ApiClient {
     required Uint8List gzippedBytes,
   }) async {
     if (inTheTrash.contains(runId)) {
-      throw const StorageException('new row violates row-level security policy');
+      throw const FormatException('new row violates row-level security policy');
     }
     trackUploads.add((userId, runId));
   }
