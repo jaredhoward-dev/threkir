@@ -389,6 +389,7 @@
 		distance: 'routeNew.strictReasonDistance',
 		undetermined: 'routeNew.strictReasonUndetermined',
 		unavailable: 'routeNew.strictReasonUnavailable',
+		loops_only: 'routeNew.strictReasonLoopsOnly',
 	};
 
 	function addAllowedStreet() {
@@ -1436,6 +1437,9 @@
 								<p data-testid="route-allowed-not-found">
 									{m('routeNew.allowedStreetsNotFound', { streets: formatList(so.allowedStreetsNotFound) })}
 								</p>
+							{/if}
+							{#if so.allowedStreetsNotNeeded}
+								<p data-testid="route-allowed-not-needed">{m('routeNew.allowedStreetsNotNeeded')}</p>
 							{/if}
 							{#if so.allowedStreetsUnreported}
 								<p data-testid="route-allowed-unreported">{m('routeNew.allowedStreetsUnreported')}</p>
