@@ -581,6 +581,33 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe sind ohne Karte da, weil ihre Dateien im Archiv nicht gelesen werden konnten.',
+      one:
+          '1 Lauf ist ohne Karte da, weil seine Datei im Archiv nicht gelesen werden konnte.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Diese Läufe anzeigen';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weitere sind nicht aufgeführt.',
+      one: '1 weiterer ist nicht aufgeführt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate =>
       'Importierte Läufe siehst nur du. Auf der Seite eines Laufs kannst du ihn teilen.';
 
