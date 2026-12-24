@@ -8,7 +8,8 @@
 // a unit preference that lands after the form was built is not an edit.
 //
 // Pure: the unit conversions arrive as arguments, so it runs under
-// `npx tsx --test`.
+// `npx tsx --test`. Dart twin: `apps/mobile_android/lib/routine_edit.dart`
+// (decisions § 3233), which has no `reshowWeights`.
 
 import type { GymRoutineExercise, GymRoutineInput, GymRoutineSet } from '../core/data';
 import type { GymExerciseModality, GymProgressionScheme, GymSetType, JsonObject } from '../types';
