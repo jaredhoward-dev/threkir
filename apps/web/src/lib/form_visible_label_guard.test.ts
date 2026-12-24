@@ -1,0 +1,222 @@
+// Every field on the forms in FORMS has a visible label that stays when the
+// field is filled in (conventions § Every field has a visible label,
+// decisions § 3250). A placeholder or an `aria-label` alone names the field for
+// a screen reader and leaves a sighted reader with nothing once they type.
+//
+// A control passes when one of these is true:
+//  - it sits inside a `<label>` that has content of its own;
+//  - its `id` is the target of a `<label for>` with content, or of a
+//    `MetricLabel`'s `labelFor`;
+//  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
+//    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
+//    The guard checks that the caption row exists, not which cell it is over.
+//
+// FORMS is the boundary of what was swept, not the app's: add a form here and
+// the test names every control on it that owes a label.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const FORMS = [
+	'lib/components/GymEditor.svelte',
+	'lib/components/RoutineEditor.svelte',
+	'lib/components/RunEditor.svelte',
+	'routes/runs/[id]/+page.svelte'
+];
+
+const CONTROLS = new Set(['input', 'select', 'textarea']);
+const VOID = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'source', 'track', 'wbr', 'col']);
+const GRID_ROW = 'set-row';
+const GRID_HEAD = 'set-head';
+const GRID_CAP = 'set-cap';
+
+interface El {
+	name: string;
+	attrs: string;
+	start: number;
+	bodyStart: number;
+	end: number;
+	ancestors: El[];
+}
+
+function blank(source: string, re: RegExp): string {
+	return source.replace(re, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+function markup(source: string): string {
+	let out = blank(source, /<script[\s\S]*?<\/script>/g);
+	out = blank(out, /<style[\s\S]*?<\/style>/g);
+	return blank(out, /<!--[\s\S]*?-->/g);
+}
+
+/** Index just past the `>` that closes the tag opened at `from`, reading
+ * `{…}` expressions and quoted values as opaque (an arrow function in a
+ * handler carries a `>` of its own). */
+function tagEnd(src: string, from: number): number {
+	let depth = 0;
+	let quote = '';
+	for (let i = from; i < src.length; i++) {
+		const c = src[i];
+		if (quote) {
+			if (c === quote) quote = '';
+		} else if (depth > 0) {
+			if (c === '{') depth++;
+			else if (c === '}') depth--;
+		} else if (c === '"' || c === "'") quote = c;
+		else if (c === '{') depth++;
+		else if (c === '>') return i + 1;
+	}
+	return src.length;
+}
+
+function parse(source: string): El[] {
+	const src = markup(source);
+	const all: El[] = [];
+	const stack: El[] = [];
+	const open = /<(\/?)([A-Za-z][\w.:-]*)/g;
+	let m: RegExpExecArray | null;
+	while ((m = open.exec(src))) {
+		const name = m[2];
+		const end = tagEnd(src, m.index + m[0].length);
+		open.lastIndex = end;
+		if (m[1]) {
+			const at = stack.map((e) => e.name).lastIndexOf(name);
+			if (at === -1) continue;
+			for (const closed of stack.splice(at)) closed.end = m.index;
+			continue;
+		}
+		const attrs = src.slice(m.index + m[0].length, end - 1);
+		const el: El = { name, attrs, start: m.index, bodyStart: end, end, ancestors: [...stack] };
+		all.push(el);
+		if (!VOID.has(name) && !attrs.trimEnd().endsWith('/')) stack.push(el);
+	}
+	return all;
+}
+
+function attr(el: El, name: string): string | null {
+	const m = new RegExp(`(?:^|\\s)${name}=`).exec(el.attrs);
+	if (!m) return null;
+	const from = m.index + m[0].length;
+	const first = el.attrs[from];
+	if (first === '"' || first === "'") {
+		return el.attrs.slice(from + 1, el.attrs.indexOf(first, from + 1));
+	}
+	if (first !== '{') return el.attrs.slice(from).split(/\s/)[0];
+	let depth = 0;
+	for (let i = from; i < el.attrs.length; i++) {
+		if (el.attrs[i] === '{') depth++;
+		else if (el.attrs[i] === '}' && --depth === 0) return el.attrs.slice(from, i + 1);
+	}
+	return el.attrs.slice(from);
+}
+
+function hasClass(el: El, cls: string): boolean {
+	return (attr(el, 'class') ?? '').split(/\s+/).includes(cls);
+}
+
+/** True when the element holds something a reader sees: text or an
+ * expression, once every nested control's own tag is taken out. */
+function hasContent(el: El, source: string): boolean {
+	const src = markup(source);
+	let body = '';
+	let i = el.bodyStart;
+	while (i < el.end) {
+		if (src[i] === '<' && /[A-Za-z/]/.test(src[i + 1] ?? '')) i = tagEnd(src, i + 1);
+		else body += src[i++];
+	}
+	return body.replace(/\{[#:/@][^}]*\}/g, '').trim().length > 0;
+}
+
+export function unlabelledControls(source: string): string[] {
+	const els = parse(source);
+	const labelFor = new Set<string>();
+	for (const el of els) {
+		if (el.name === 'label' && hasContent(el, source)) {
+			const target = attr(el, 'for');
+			if (target) labelFor.add(target);
+		}
+		const metricTarget = attr(el, 'labelFor');
+		if (metricTarget) labelFor.add(metricTarget);
+	}
+	const hasCaptionRow = els.some(
+		(el) => hasClass(el, GRID_CAP) && el.ancestors.some((a) => hasClass(a, GRID_HEAD))
+	);
+	const failures: string[] = [];
+	for (const el of els) {
+		if (!CONTROLS.has(el.name)) continue;
+		if (attr(el, 'type') === 'hidden') continue;
+		if (el.ancestors.some((a) => a.name === 'label' && hasContent(a, source))) continue;
+		const id = attr(el, 'id');
+		if (id && labelFor.has(id)) continue;
+		if (
+			hasCaptionRow &&
+			attr(el, 'aria-label') &&
+			el.ancestors.some((a) => hasClass(a, GRID_ROW))
+		) {
+			continue;
+		}
+		const line = source.slice(0, el.start).split('\n').length;
+		failures.push(`line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`);
+	}
+	return failures;
+}
+
+test('the scanner fails a field named only by its placeholder or aria-label', () => {
+	assert.equal(unlabelledControls('<input type="text" placeholder="Exercise name" />').length, 1);
+	assert.equal(unlabelledControls(`<input aria-label={t('a')} bind:value={x} />`).length, 1);
+	assert.equal(unlabelledControls('<textarea placeholder="Notes"></textarea>').length, 1);
+	assert.equal(unlabelledControls('<label><input type="text" /></label>').length, 1);
+	assert.equal(unlabelledControls('<label for="b">Name</label><input id="a" />').length, 1);
+	assert.equal(
+		unlabelledControls(`<div class="set-row"><input aria-label={t('a')} /></div>`).length,
+		1,
+		'a grid cell with no caption row has no visible label'
+	);
+});
+
+test('the scanner passes a wrapped field, a for/id pair and a captioned grid cell', () => {
+	assert.deepEqual(unlabelledControls(`<label><span>{t('a')}</span><input /></label>`), []);
+	assert.deepEqual(
+		unlabelledControls(
+			`<label for="{uid}-x"><span>{t('a')}</span></label><div><input id="{uid}-x" onclick={() => go(1)} /></div>`
+		),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(`<MetricLabel metric="rpe" labelFor="{uid}-rpe" /><input id="{uid}-rpe" />`),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<div class="set-head"><span class="section-label set-cap">{t('a')}</span></div>` +
+				`<div class="set-row wr"><select aria-label={t('a')}><option>1</option></select></div>`
+		),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<div class="set-head"><span class="set-cap">{t('a')}</span></div>` +
+				`<div class="set-row"><input aria-label={t('gym.w', { unit: u() })} /></div>`
+		),
+		[]
+	);
+	assert.deepEqual(unlabelledControls('<script>const a = "<input />";</script><p>hi</p>'), []);
+});
+
+for (const file of FORMS) {
+	test(`${file}: every field has a visible label`, () => {
+		const source = readFileSync(join(SRC, file), 'utf8');
+		assert.ok(/<(input|select|textarea)\b/.test(markup(source)), 'the form has no fields to check');
+		assert.deepEqual(
+			unlabelledControls(source),
+			[],
+			'Give each field a visible label that stays when it is filled in ' +
+				'(docs/architecture/conventions.md § Every field has a visible label).'
+		);
+	});
+}

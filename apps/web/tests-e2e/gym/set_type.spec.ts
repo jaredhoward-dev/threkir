@@ -26,7 +26,7 @@ test.describe('/gym — logged set_type', () => {
 		await page.getByTestId('gym-log').click();
 
 		await page.getByPlaceholder('e.g. Push day').fill(title);
-		await page.getByPlaceholder('Exercise name').first().fill(exercise);
+		await page.getByLabel('Exercise name').first().fill(exercise);
 
 		// Set 1: warmup, 5 reps @ 40 kg.
 		const set1 = page.locator('.set-row').nth(0);

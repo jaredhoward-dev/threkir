@@ -58,7 +58,7 @@ test.describe('/gym/[id] — two spellings of one lift', () => {
 		await page.goto('/gym');
 		await page.getByTestId('gym-log').click();
 		await page.getByPlaceholder('e.g. Push day').fill(titles[0]);
-		await page.getByPlaceholder('Exercise name').first().fill(single);
+		await page.getByLabel('Exercise name').first().fill(single);
 		const priorRow = page.locator('.set-row').first();
 		await priorRow.locator('input[type="number"]').nth(0).fill('5');
 		await priorRow.locator('input[type="number"]').nth(1).fill('100');
@@ -71,12 +71,12 @@ test.describe('/gym/[id] — two spellings of one lift', () => {
 		// the internal whitespace run.
 		await page.getByTestId('gym-log').click();
 		await page.getByPlaceholder('e.g. Push day').fill(titles[1]);
-		await page.getByPlaceholder('Exercise name').first().fill(single);
+		await page.getByLabel('Exercise name').first().fill(single);
 		const firstRow = page.locator('.set-row').first();
 		await firstRow.locator('input[type="number"]').nth(0).fill('5');
 		await firstRow.locator('input[type="number"]').nth(1).fill('110');
 		await page.getByRole('button', { name: 'Add exercise' }).click();
-		await page.getByPlaceholder('Exercise name').nth(1).fill(doubled);
+		await page.getByLabel('Exercise name').nth(1).fill(doubled);
 		const secondRow = page.locator('.set-row').nth(1);
 		await secondRow.locator('input[type="number"]').nth(0).fill('5');
 		await secondRow.locator('input[type="number"]').nth(1).fill('120');

@@ -36,7 +36,9 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 
 		// Fill the title + first exercise + its set (8 reps @ 60 kg).
 		await page.getByPlaceholder('e.g. Push day').fill(title);
-		await page.getByPlaceholder('Exercise name').first().fill(exercise);
+		await page.getByLabel('Exercise name').first().fill(exercise);
+		await expect(page.getByLabel('Exercise name').first()).toHaveValue(exercise);
+		await expect(page.getByText('Exercise name', { exact: true }).first()).toBeVisible();
 		const setRow = page.locator('.set-row').first();
 		await setRow.locator('input[type="number"]').nth(0).fill('8'); // reps
 		await setRow.locator('input[type="number"]').nth(1).fill('60'); // weight kg
@@ -168,7 +170,7 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 		await page.getByTestId('gym-log').click();
 
 		await page.getByPlaceholder('e.g. Push day').fill(title);
-		await page.getByPlaceholder('Exercise name').first().fill(exercise);
+		await page.getByLabel('Exercise name').first().fill(exercise);
 		const setRow = page.locator('.set-row').first();
 		// Columns are reps / weight / rpe / duration — fill only the duration.
 		await setRow.locator('input[type="number"]').nth(3).fill('90');
@@ -240,7 +242,7 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 		await page.getByPlaceholder('e.g. Push day').fill(title);
 		// Type the catalogue name verbatim (the datalist offers it; a free-text
 		// match by normalised key is what binds the id at save time).
-		await page.getByPlaceholder('Exercise name').first().fill('Bench Press');
+		await page.getByLabel('Exercise name').first().fill('Bench Press');
 		const setRow = page.locator('.set-row').first();
 		await setRow.locator('input[type="number"]').nth(0).fill('5');
 		await setRow.locator('input[type="number"]').nth(1).fill('80');
@@ -318,7 +320,7 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 
 		// The picker closed and the block name is filled.
 		await expect(page.getByTestId('exercise-catalogue-picker')).toHaveCount(0);
-		await expect(page.getByPlaceholder('Exercise name').first()).toHaveValue('Deadlift');
+		await expect(page.getByLabel('Exercise name').first()).toHaveValue('Deadlift');
 
 		const setRow = page.locator('.set-row').first();
 		await setRow.locator('input[type="number"]').nth(0).fill('3');
@@ -379,7 +381,7 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 
 		// Created + picked: picker closed, name filled.
 		await expect(page.getByTestId('exercise-catalogue-picker')).toHaveCount(0);
-		await expect(page.getByPlaceholder('Exercise name').first()).toHaveValue(customName);
+		await expect(page.getByLabel('Exercise name').first()).toHaveValue(customName);
 
 		const setRow = page.locator('.set-row').first();
 		await setRow.locator('input[type="number"]').nth(0).fill('10');
@@ -439,7 +441,7 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 			await expect(page.locator('.set-cap', { hasText: 'Weight (lbs)' }).first()).toBeVisible();
 
 			await page.getByPlaceholder('e.g. Push day').fill(title);
-			await page.getByPlaceholder('Exercise name').first().fill(exercise);
+			await page.getByLabel('Exercise name').first().fill(exercise);
 			const setRow = page.locator('.set-row').first();
 			await setRow.locator('input[type="number"]').nth(0).fill('5'); // reps
 			await setRow.locator('input[type="number"]').nth(1).fill('135'); // 135 lbs
