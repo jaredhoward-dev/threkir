@@ -2492,7 +2492,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **The route assistant cannot ask for quiet streets** (`ROUTE_PREFERENCES` excludes `quiet_strict`, decisions § 3232), and the crossings are listed in text only, not marked on the map.
 - [ ] **Phone Generate loop has no allow-a-street control** (web has one, decisions § 3232, § 3233).
 - [ ] **Have the i18n-checker agent review the web quiet-streets strings** in the six non-English locales; they were translated in the lane without a second pass (decisions § 3232).
-- [ ] Phone Generate loop: show the rest of the strict reply (`runOnceShare`, `turnArounds`, `padding`, `quietNetworkM`) and the loop-poor `largestLoopM` choice; draw each busy-road crossing as a map marker (issue #1646, decisions § 3233).
+- [ ] Phone Generate loop: show the rest of the strict reply (`runOnceShare`, `turnArounds`, `quietNetworkM`) and the loop-poor `largestLoopM` choice; draw each busy-road crossing as a map marker (issue #1646, decisions § 3233).
 - [ ] Phone Generate loop: decide whether a 403 `pro_required` should say so (paywall registry entry) instead of the generic "preference could not be used" banner (decisions § 3233).
 - [ ] Phone Generate loop: the dialog body string `routeBuilderLoopDialogBody` still says "we'll build a radial loop", which is only true of the on-device fallback; reword in all seven locales.
 - [ ] Phone Generate loop: run once on a device against preview (signed-in Pro, free, airplane mode) and confirm the 25 s bound is right for the Lambda's worst case.

@@ -845,9 +845,15 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   cannot read: the call is caught and logged in its own `try`, and the
   on-device loop is built exactly as before. If a preference was chosen, a
   banner says it could not be used. With no preference the fallback is silent.
-- **Not built on the phone:** `largestLoopM` (the loop-poor three-way choice),
-  `runOnceShare`, `turnArounds`, `padding`, `quietNetworkM`, and the crossings
-  drawn as markers on the map. The phone shows no Pro upsell on a 403.
+- **A padded loop says so.** A served quiet-streets loop, or the offered shorter
+  one, that carries `padding` adds one sentence about the out-and-back stretches.
+- **An edit withdraws the notice.** Moving, adding or removing a pin, Undo, or a
+  drawing clears it, because it no longer describes the line. A reply that
+  arrives after the runner has edited is dropped, and Generate cannot be started
+  again while a call is out.
+- **Not built on the phone:** the allow-a-street control, `largestLoopM` (the
+  loop-poor three-way choice), `runOnceShare`, `turnArounds`, `quietNetworkM`,
+  and the crossings drawn as markers on the map. The phone shows no Pro upsell on a 403.
 
 ### Strict quiet mode on the web page — BUILT (2026-12-23, web)
 
