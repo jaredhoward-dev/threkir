@@ -143,6 +143,7 @@ import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.t
 import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
 import { registerRunEditTools, type RunEditDeps } from './run_edit_tools.ts';
 import { registerWaterTools, type WaterDeps } from './water_tools.ts';
+import { type NutritionPlanDeps, registerNutritionPlanTools } from './nutrition_plan_tools.ts';
 import { type GearDeps, registerGearTools } from './gear_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
@@ -282,6 +283,10 @@ export interface McpDeps extends RunDetailDeps {
   /// correct_added_water are not registered; the functions read the same flag
   /// (decisions § 3227).
   water?: WaterDeps;
+  /// Absent, or the `food_log` flag off, and get_nutrition_plan is not
+  /// registered; set_nutrition_plan and log_body_weight need `food_write` as
+  /// well, as their functions do (decisions § 3275).
+  nutritionPlan?: NutritionPlanDeps;
   /// Absent, or the `gear` flag off for the request, and no shoe or bike tool
   /// is registered; retire_gear and tag_run_gear need `gear_edit` too
   /// (decisions § 3198).
@@ -624,6 +629,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.water_write && deps.water) {
     registerWaterTools(server, deps.water, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.food_log && deps.nutritionPlan) {
+    registerNutritionPlanTools(server, deps.nutritionPlan, flags.food_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.gear && deps.gear) {
     registerGearTools(server, deps.gear, flags.gear_edit, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
