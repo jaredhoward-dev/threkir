@@ -107,10 +107,11 @@ func (g *Graph) preferredShare(l *Loop, pref Preference) float64 {
 	preferred := 0.0
 	for i := 1; i < len(l.path); i++ {
 		a, b := l.path[i-1], l.path[i]
-		attr, ok := g.attrBetween(a, b)
+		e, ok := g.edgeBetween(a, b)
 		if !ok {
 			continue
 		}
+		attr := g.edgeAttr[e]
 		match := false
 		switch pref {
 		case PrefQuiet:
@@ -118,7 +119,7 @@ func (g *Graph) preferredShare(l *Loop, pref Preference) float64 {
 		case PrefScenic:
 			match = attr&attrGreen != 0
 		case PrefQuietStrict:
-			match = strictQuietAttr(attr)
+			match = g.strictQuiet(e)
 		}
 		if match {
 			preferred += haversineM(g.lat[a], g.lng[a], g.lat[b], g.lng[b])

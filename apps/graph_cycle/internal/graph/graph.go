@@ -29,6 +29,11 @@ type Graph struct {
 	grid *grid // spatial index for NearestNode
 
 	crossings crossingTable // where a strict loop can cross a busy road, see crossing.go
+	busyRoads busyRoadTable // the name and class of every busy edge, see allowed.go
+
+	// allowed is nil on the built graph. A strict request that allows named
+	// streets searches a shallow copy that sets it, see allowed.go.
+	allowed *allowance
 }
 
 // NumNodes returns the node count.

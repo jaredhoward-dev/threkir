@@ -193,7 +193,7 @@ type crossingTable struct {
 func (g *Graph) crossable(n int32) bool {
 	quiet := 0
 	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
-		if strictQuietAttr(g.edgeAttr[e]) {
+		if g.strictQuiet(e) {
 			quiet++
 		}
 	}
@@ -454,6 +454,9 @@ func (g *Graph) crossingAt(n int32) Crossing {
 		c.RoadName = g.crossings.names[g.crossings.name[row]]
 		c.RoadClass = busyClasses[g.crossings.class[row]]
 		c.Control = Control(g.crossings.control[row])
+	}
+	if g.allowed != nil {
+		c.RoadName, c.RoadClass = g.busiestRoadAt(n)
 	}
 	return c
 }
