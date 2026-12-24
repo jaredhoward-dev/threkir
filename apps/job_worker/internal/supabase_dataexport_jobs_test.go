@@ -361,7 +361,7 @@ func TestMarkDataExportRunning_PatchesOnlyTheStatusAndStartOfAStartableRow(t *te
 	// The row is read, then stamped; a sweep can close it as stalled in
 	// between and tell its owner. Without the state filter the stamp
 	// reopens that row and the build ends in `ready`.
-	want := "(status.in.(queued,running),and(status.eq.failed,error_code.neq.stalled),and(status.eq.ready,object_path.is.null))"
+	want := "(status.in.(queued,running),and(status.eq.failed,or(error_code.is.null,error_code.neq.stalled)),and(status.eq.ready,object_path.is.null))"
 	if got := query.Get("or"); got != want {
 		t.Fatalf("or=%q, want %q", got, want)
 	}

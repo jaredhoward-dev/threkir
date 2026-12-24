@@ -147,7 +147,7 @@ func (c *SupabaseClient) MarkDataExportRunning(ctx context.Context, exportJobID,
 // handleDataExport's own refusals: a retry may start over a failure it
 // recorded itself, or over a `ready` row with no archive behind it.
 const (
-	exportStartableFilter = "(status.in.(queued,running),and(status.eq.failed,error_code.neq.stalled),and(status.eq.ready,object_path.is.null))"
+	exportStartableFilter = "(status.in.(queued,running),and(status.eq.failed,or(error_code.is.null,error_code.neq.stalled)),and(status.eq.ready,object_path.is.null))"
 	exportOpenFilter      = "(status.in.(queued,running))"
 )
 

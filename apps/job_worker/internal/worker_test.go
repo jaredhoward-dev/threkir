@@ -786,7 +786,7 @@ func (f *fakeBackend) MarkDataExportRunning(_ context.Context, exportJobID, star
 		return false, nil
 	}
 	startable := row.Status == "queued" || row.Status == "running" ||
-		(row.Status == "failed" && row.ErrorCode != "" && row.ErrorCode != "stalled") ||
+		(row.Status == "failed" && row.ErrorCode != "stalled") ||
 		(row.Status == "ready" && row.ObjectPath == "")
 	if !startable {
 		return false, nil
