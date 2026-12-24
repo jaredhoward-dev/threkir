@@ -112,6 +112,10 @@ type fakeBackend struct {
 	getExportJobErr      error
 	markExportRunningErr error
 	finishExportJobErr   error
+	// Stand in for a sweep that closes the row between the handler's read
+	// and its conditional write.
+	beforeMarkExportRunning func(*ExportJobRow)
+	beforeFinishExportJob   func(*ExportJobRow)
 	// exportNotifies records every announcement attempt; the fake mirrors
 	// the RPC's own `notified_at` stamp so a redelivery is a no-op here too.
 	exportNotifies  []string
@@ -767,34 +771,53 @@ func (f *fakeBackend) GetDataExportJob(_ context.Context, exportJobID string) (*
 	return &copied, nil
 }
 
-func (f *fakeBackend) MarkDataExportRunning(_ context.Context, exportJobID, startedAt string) error {
+func (f *fakeBackend) MarkDataExportRunning(_ context.Context, exportJobID, startedAt string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.exportRunningMarks = append(f.exportRunningMarks, exportJobID)
 	if f.markExportRunningErr != nil {
-		return f.markExportRunningErr
+		return false, f.markExportRunningErr
 	}
-	if row, ok := f.exportJobs[exportJobID]; ok {
-		row.Status = "running"
-		row.StartedAt = startedAt
+	if f.beforeMarkExportRunning != nil {
+		f.beforeMarkExportRunning(f.exportJobs[exportJobID])
 	}
-	return nil
+	row, ok := f.exportJobs[exportJobID]
+	if !ok {
+		return false, nil
+	}
+	startable := row.Status == "queued" || row.Status == "running" ||
+		(row.Status == "failed" && row.ErrorCode != "" && row.ErrorCode != "stalled") ||
+		(row.Status == "ready" && row.ObjectPath == "")
+	if !startable {
+		return false, nil
+	}
+	row.Status = "running"
+	row.StartedAt = startedAt
+	return true, nil
 }
 
-func (f *fakeBackend) FinishDataExportJob(_ context.Context, exportJobID string, res ExportJobResult) error {
+func (f *fakeBackend) FinishDataExportJob(_ context.Context, exportJobID string, res ExportJobResult) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.exportFinishes = append(f.exportFinishes, exportFinishCall{id: exportJobID, res: res})
 	if f.finishExportJobErr != nil {
-		return f.finishExportJobErr
+		return false, f.finishExportJobErr
 	}
-	if row, ok := f.exportJobs[exportJobID]; ok {
-		row.Status = res.Status
-		if res.ObjectPath != nil {
-			row.ObjectPath = *res.ObjectPath
-		}
+	if f.beforeFinishExportJob != nil {
+		f.beforeFinishExportJob(f.exportJobs[exportJobID])
 	}
-	return nil
+	row, ok := f.exportJobs[exportJobID]
+	if !ok || (row.Status != "queued" && row.Status != "running") {
+		return false, nil
+	}
+	row.Status = res.Status
+	if res.ObjectPath != nil {
+		row.ObjectPath = *res.ObjectPath
+	}
+	if res.ErrorCode != nil {
+		row.ErrorCode = *res.ErrorCode
+	}
+	return true, nil
 }
 
 func (f *fakeBackend) NotifyDataExportFailed(ctx context.Context, exportJobID string) (bool, error) {
