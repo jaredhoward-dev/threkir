@@ -91,7 +91,7 @@ function misplaced(css: string, classes: Iterable<string>): string[] {
 /// The stylesheet part of a file; a script's braces are not rules.
 function stylesOf(path: string, source: string): string {
 	if (path.endsWith('.css')) return source;
-	return [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+	return [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style(?=[\s/>])[^>]*>/g)].map((m) => m[1]).join('\n');
 }
 
 test('every marker given an element is registered with its classes', () => {
