@@ -731,7 +731,7 @@ Deno.test({
       const app = await rest(morgan.token, `/rest/v1/gear_with_distance?select=total_distance_m,run_count&id=eq.${gearId}`);
       assertEquals(await app.json(), [{ total_distance_m: 6400, run_count: 1 }], 'the app shows the same figure');
 
-      refused(await runnerMcp.call('tag_run_gear', tag), "tag_run_gear on another runner's run and item");
+      refused(await alexMcp.call('tag_run_gear', tag), "tag_run_gear on another runner's run and item");
 
       const retired = ok(await morganMcp.call('retire_gear', { runner_agreed: true, gear_id: gearId }), 'retire_gear');
       assertEquals([retired.gear.retired, retired.gear.total_distance_m], [true, 6400], 'retiring keeps the distance');
