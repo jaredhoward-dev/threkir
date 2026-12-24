@@ -62,7 +62,9 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
   }
 
   void _onStoreChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    widget.store.keepOlderSets(widget.api);
+    setState(() {});
   }
 
   void _retryOlder() => widget.store.retryOlderSets(widget.api);

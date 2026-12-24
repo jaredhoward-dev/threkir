@@ -54,7 +54,9 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
   }
 
   void _onStoreChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    widget.store.keepOlderSets(widget.api);
+    setState(() {});
   }
 
   Future<void> _log() async {

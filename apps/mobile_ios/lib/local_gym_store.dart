@@ -1,8 +1,9 @@
+import 'dart:async' show unawaited;
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
-import 'backend_timeout.dart';
 import 'deleted_items.dart';
 import 'exercise_records.dart' show DatedGymSet;
 import 'offline_sync_store.dart';
@@ -227,6 +228,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     return _olderSets == null && _mayHaveOlder;
   }
 
+  /// For a screen open on an all-time figure, on every change to the store: a
+  /// refresh elsewhere can fill the page while it is up. Not after a failure,
+  /// which waits for its Retry.
+  void keepOlderSets(ApiClient? api) {
+    if (olderSetsMissing && !_olderFailed) unawaited(ensureOlderSets(api));
+  }
+
   /// The read of it failed, as opposed to running or not yet started.
   bool get olderSetsFailed => olderSetsMissing && _olderFailed;
 
@@ -267,8 +275,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     final mine = _olderToken;
     List<DatedGymSet>? read;
     try {
-      final rows =
-          await api.fetchGymSetsUpTo(bound).timeout(kBackendLoadTimeout);
+      final rows = await api.fetchGymSetsUpTo(bound);
       read = [
         for (final r in rows)
           DatedGymSet(

@@ -119,7 +119,9 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   }
 
   void _onStoreChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    widget.store.keepOlderSets(widget.api);
+    setState(() {});
   }
 
   /// When reached via a deep link (G5 future) the store may be empty — pull

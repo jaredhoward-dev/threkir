@@ -214,6 +214,33 @@ void main() {
     expect(find.text('101 sessions'), findsOneWidget);
   });
 
+  testWidgets('a long history may take longer than one page is allowed',
+      (tester) async {
+    await seed(tester);
+    api.hold = Completer();
+    await show(tester, GymRecordsScreen(api: api, store: store));
+    await tester.pump(const Duration(seconds: 40));
+    expect(find.text(_failed), findsNothing);
+    api.hold!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('101 sessions'), findsOneWidget);
+  });
+
+  testWidgets('a page that fills while records are open starts the older read',
+      (tester) async {
+    await seed(tester, count: 3);
+    await show(tester, GymRecordsScreen(api: api, store: store));
+    expect(api.reads, 0);
+    await tester
+        .runAsync(() => store.replaceFromServer(_page(kGymFetchLimit)));
+    await tester.pump();
+    await tester.pump();
+    expect(api.reads, 1);
+    expect(find.byType(ListSkeleton), findsNothing);
+    expect(find.text('101 sessions'), findsOneWidget);
+  });
+
   testWidgets('a failed older read hides every record, says so, and retries',
       (tester) async {
     await seed(tester);

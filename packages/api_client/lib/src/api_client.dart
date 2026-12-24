@@ -3030,14 +3030,19 @@ class ApiClient {
   /// unranged select at `db.max-rows` with a 200 and no flag, so a read whose
   /// contract is "every row" has to walk — and an OFFSET walk skips or
   /// repeats a row that is inserted or deleted while it runs.
+  ///
+  /// [pageTimeout] is each page's own: a limit on the whole walk would refuse a
+  /// long account every time it asked.
   Future<List<Map<String, dynamic>>> _walk(
     List<KeysetKey> order,
-    PostgrestFilterBuilder<PostgrestList> Function() query,
-  ) =>
+    PostgrestFilterBuilder<PostgrestList> Function() query, {
+    Duration? pageTimeout,
+  }) =>
       walkKeyset(order, (after, limit) async {
         var q = query();
         if (after != null) q = q.or(after);
-        return await _orderBy(q, order).limit(limit);
+        final page = _orderBy(q, order).limit(limit);
+        return await (pageTimeout == null ? page : page.timeout(pageTimeout));
       });
 
   /// Upsert a raw run row. The backup restore path builds these
@@ -9825,8 +9830,13 @@ class ApiClient {
               'gym_workouts!inner(started_at, user_id)')
           .eq('gym_workouts.user_id', uid)
           .lte('gym_workouts.started_at', at.toUtc().toIso8601String()),
+      pageTimeout: gymSetsPageTimeout,
     );
   }
+
+  /// How long one page of [fetchGymSetsUpTo] may take before the read fails.
+  @visibleForTesting
+  static Duration gymSetsPageTimeout = const Duration(seconds: 15);
 
   /// Session plans (session_planner.md P1) the caller can see: their own plans
   /// plus any plan owned by a club they belong to (RLS owns the authority).

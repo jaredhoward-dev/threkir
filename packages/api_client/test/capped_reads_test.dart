@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
@@ -13,9 +14,13 @@ class _FakePostgrest extends http.BaseClient {
   final requests = <http.BaseRequest>[];
   final List<List<Map<String, dynamic>>?> replies = [];
 
+  /// How long each answer takes.
+  Duration delay = Duration.zero;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request);
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
     final reply = replies.isEmpty
         ? const <Map<String, dynamic>>[]
         : replies.removeAt(0);
@@ -129,6 +134,20 @@ void main() {
       fake.replies.addAll([_pages(sets).first, null]);
       expect(api.fetchGymSetsUpTo(DateTime.utc(2026, 6, 2)),
           throwsA(isA<PostgrestException>()));
+    });
+
+    test('each page has its own time limit, not the whole read', () async {
+      final limit = ApiClient.gymSetsPageTimeout;
+      addTearDown(() => ApiClient.gymSetsPageTimeout = limit);
+      ApiClient.gymSetsPageTimeout = const Duration(milliseconds: 500);
+      fake.replies.addAll(_pages(sets));
+      fake.delay = const Duration(milliseconds: 300);
+      expect(await api.fetchGymSetsUpTo(DateTime.utc(2026, 6, 2)),
+          hasLength(1250));
+
+      fake.delay = const Duration(seconds: 1);
+      await expectLater(api.fetchGymSetsUpTo(DateTime.utc(2026, 6, 2)),
+          throwsA(isA<TimeoutException>()));
     });
   });
 
