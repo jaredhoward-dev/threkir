@@ -17,6 +17,7 @@ import {
 	parseRestoreResult,
 	rowAfterRemoval,
 	runDelete,
+	runIdsInTrash,
 	type DeleteChoice,
 	type DeletedItemRow,
 } from './recently_deleted';
@@ -229,4 +230,43 @@ test('runs have a switch of their own, and the dialog asks for the one its kind 
 	assert.match(api, /which === 'runs'\s*\? supabase\.rpc\('move_to_trash', \{ p_kind: 'run', p_id: NO_RUN \}\)/);
 	const dialog = readFileSync(resolve('src/lib/components/DeleteItemDialog.svelte'), 'utf8');
 	assert.match(dialog, /trashIsOn\(kind\)/);
+});
+
+test('the trashed run ids follow every page and leave out other kinds', async () => {
+	const asked: (string | null)[] = [];
+	const pages = [
+		deletedItemsPage(
+			[row({ item_kind: 'run', item_id: 'a', deleted_at: 'first' }), row({ item_id: 'f', deleted_at: 'second' })],
+			2,
+		),
+		deletedItemsPage(
+			[row({ item_id: 'g', deleted_at: 'third' }), row({ item_id: 'h', deleted_at: 'fourth' })],
+			2,
+		),
+		deletedItemsPage([row({ item_kind: 'run', item_id: 'b' })], 2),
+	];
+	const ids = await runIdsInTrash(async (before) => {
+		asked.push(before);
+		return pages[asked.length - 1];
+	});
+	assert.deepEqual([...ids], ['a', 'b']);
+	assert.deepEqual(asked, [null, 'second', 'fourth']);
+});
+
+test('the trashed run ids are empty while the trash is off', async () => {
+	const ids = await runIdsInTrash(async () => {
+		throw { code: '0A000' };
+	});
+	assert.equal(ids.size, 0);
+});
+
+test('a page of the trash that cannot be read is thrown, not a shorter list', async () => {
+	const first = deletedItemsPage([row({ item_kind: 'run', item_id: 'a' })], 1);
+	await assert.rejects(
+		runIdsInTrash(async (before) => {
+			if (before === null) return first;
+			throw new Error('network');
+		}),
+		/network/,
+	);
 });

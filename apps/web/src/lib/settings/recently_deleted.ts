@@ -74,6 +74,27 @@ export function deletedItemsPage(rows: readonly DeletedItemRow[], pageSize: numb
 	};
 }
 
+/// The ids of the runs on every page of the list; none while the trash is off.
+/// Throws when a page could not be read.
+export async function runIdsInTrash(
+	fetchPage: (before: string | null) => Promise<DeletedItemsPage>,
+): Promise<Set<string>> {
+	const ids = new Set<string>();
+	let before: string | null = null;
+	do {
+		let page: DeletedItemsPage;
+		try {
+			page = await fetchPage(before);
+		} catch (e) {
+			if (isRecentlyDeletedOff(e)) return ids;
+			throw e;
+		}
+		for (const item of page.items) if (item.kind === 'run') ids.add(item.id);
+		before = page.before;
+	} while (before !== null);
+	return ids;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /// Whole days left, rounded up so an item deleted a moment ago has 28; 0 in

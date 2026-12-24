@@ -15,8 +15,9 @@ import { readRow, readRows } from '../fixtures/db-read';
  * USER_A owns Richmond Run Club (admin), so the admin-only button is visible.
  *
  * Publishing a personal plan to the club from its detail page
- * (`publishSessionAsTemplate`) copies the block's rounds and rests and an
- * unnamed rest movement onto the club copy (issue #1654).
+ * (`publishSessionAsTemplate`) copies the block's rounds and rests, each
+ * movement's repeats, rest and side order, and an unnamed rest movement onto
+ * the club copy (issues #1654, #1690).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -114,9 +115,9 @@ test.describe('/clubs — create session template via the hub', () => {
 				.single()
 		);
 		const { error: itemsError } = await admin.from('session_plan_items').insert([
-			{ plan_id: source.id, block_id: block.id, position: 0, movement_name: 'Squat', kind: 'reps', reps: 10, duration_s: null, per_side: false },
-			{ plan_id: source.id, block_id: block.id, position: 1, movement_name: '', kind: 'rest', reps: null, duration_s: 20, per_side: false },
-			{ plan_id: source.id, block_id: block.id, position: 2, movement_name: 'Lunge', kind: 'reps', reps: 8, duration_s: null, per_side: false }
+			{ plan_id: source.id, block_id: block.id, position: 0, movement_name: 'Squat', kind: 'reps', reps: 10, duration_s: null, per_side: true, repeats: 3, rest_s: 45, side_order: 'halfway' },
+			{ plan_id: source.id, block_id: block.id, position: 1, movement_name: '', kind: 'rest', reps: null, duration_s: 20, per_side: false, repeats: 1, rest_s: null, side_order: 'alternate' },
+			{ plan_id: source.id, block_id: block.id, position: 2, movement_name: 'Lunge', kind: 'reps', reps: 8, duration_s: null, per_side: false, repeats: 2, rest_s: 15, side_order: 'alternate' }
 		]);
 		if (itemsError) throw itemsError;
 
@@ -150,12 +151,15 @@ test.describe('/clubs — create session template via the hub', () => {
 			'club template items',
 			admin
 				.from('session_plan_items')
-				.select('movement_name, kind, duration_s, block_id')
+				.select('movement_name, kind, duration_s, block_id, per_side, repeats, rest_s, side_order')
 				.eq('plan_id', copy.id)
 				.order('position')
 		);
 		expect(items.map((it) => it.kind)).toEqual(['reps', 'rest', 'reps']);
 		expect(items.every((it) => it.block_id === blocks[0].id)).toBe(true);
 		expect(items[1]).toMatchObject({ movement_name: '', duration_s: 20 });
+		// None of these are the column defaults on the first movement.
+		expect(items[0]).toMatchObject({ per_side: true, repeats: 3, rest_s: 45, side_order: 'halfway' });
+		expect(items[2]).toMatchObject({ repeats: 2, rest_s: 15 });
 	});
 });
