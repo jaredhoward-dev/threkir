@@ -111,11 +111,20 @@ func motionCumulativeM(track []RecordedTrackPoint, totalM float64) []float64 {
 	return out
 }
 
-// motionSplitAxisTotalM is splitAxisTotalMetres: a recorder's distance, none
-// for an import.
+// motionSplitAxisM is splitAxisTotalMetres: a recorder's distance, nil for
+// an import. record_run_motion stores it as axis_distance_m
+// (private.run_motion_axis_m is the same rule).
+func motionSplitAxisM(source string, distanceM *float64) *float64 {
+	if source == "app" || source == "watch" {
+		return distanceM
+	}
+	return nil
+}
+
+// motionSplitAxisTotalM is motionSplitAxisM as RealSplits takes it, 0 for none.
 func motionSplitAxisTotalM(source string, distanceM *float64) float64 {
-	if (source == "app" || source == "watch") && distanceM != nil {
-		return *distanceM
+	if a := motionSplitAxisM(source, distanceM); a != nil {
+		return *a
 	}
 	return 0
 }

@@ -379,7 +379,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 105 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 106 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -1379,13 +1379,14 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1282 tests across 136 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1283 tests across 136 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
 - **`ellipsis_literal_guard_test.go`** — 2 tests: every non-test `.go` file in the module is parsed and any string literal holding three full stops fails, outside struct tags and the arguments of `fmt.Errorf`, `errors.New` and a logger's `Debug`/`Info`/`Warn`/`Error` (and `…Context`) calls, plus a case pinning those exclusions on planted source ([decisions § 2571](../architecture/decisions.md)).
 - **`worker_test.go`** — table-driven coverage of the claim → handle → finish loop. Pins the transient/permanent classifier (`isTransient` branches on `HTTPError.StatusCode`, falls back to message sniffing for dial errors), the re-upload race (`TestWorker_ReuploadDuringMatchDiscardsResult` for the pre-write recheck path; `TestWorker_StaleSourceTrackURLDiscardsResult` for the `source_track_url` CAS path), the auto-link scoring policy (`TestWorker_AutoLinksWhenConfident` — must satisfy both endpoint-offset < 200 m AND |distance ratio| < 0.20 against `runs.distance_m`), and the **per-job HandleTimeout contract** (`TestWorker_HandleTimeoutDefersStuckJob` — synthetic stuck Storage download against a 50 ms HandleTimeout exits via `context.DeadlineExceeded` → `isTransient` → `defer_job`, never `finish_job`; pins the run-to-completion-OR-cancel guarantee documented in decisions.md § 58).
 - **`reports_export_projection_test.go`** — 2 tests: every against-me `reports` spec in `exportPersonalDataSpecs` names its columns and omits `reporter_id`, the reporter's `notes` and `legal_hold` (decisions § 2231, § 2234), and `reports_against_my_messages` holds back a pending report; the Go twin of the `backup_spec.test.ts` projection tests.
+- **`supabase_run_motion_test.go`** — 2 tests: `RecordRunMotion` sends the split axis distance, and once more without it when the database has no such argument yet (404); `StoredMotionSource` selects every column, so it reads a table with or without `axis_distance_m` (decisions § 3262).
 - **`supabase_athlete_owner_test.go`** — 4 tests: `FindIntegrationUserByAthlete` asks PostgREST for live strava rows only (`disconnected_at=is.null`), ordered `updated_at.desc.nullslast`, `limit=1`, and takes the first holder; with no live link it returns no user and no error, the worker's twin of the webhook's routing (decisions § 2622).
 - **`export_counterparty_projection_test.go`** — 1 test: `direct_messages_received.json` and `event_orders_as_host.json` select an explicit column list, every column the migrations define but the withheld ones (the sender's `coach_message_id` and the always-null `deleted_partner_key`, while `original_body` ships per decisions § 2373; the buyer's id, Stripe Checkout Session and PaymentIntent ids and `reserved_until`), while `event_orders_as_buyer.json` stays `*`; the Go twin of the `backup_spec.test.ts` cases.
 - **`matcher_test.go`** — pins `PassthroughMatcher` contract: input not aliased into output, empty in → nil out, stable algorithm/version strings.
