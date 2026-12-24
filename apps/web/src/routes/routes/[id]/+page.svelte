@@ -872,7 +872,7 @@
 				testid: 'route-export-gpx-markers',
 			});
 		}
-		if (canDispute) {
+		if (canDispute && !isOwner && auth.user && route?.is_public) {
 			items.push({
 				id: 'dispute',
 				label: m('organiserDispute.action'),
@@ -2027,6 +2027,11 @@
 		.actions {
 			justify-content: flex-start;
 			width: 100%;
+		}
+		/* The menu panel opens toward the inline start of its trigger, so a
+		 * trigger at the start of a narrow panel would open off its edge. */
+		.actions > :global(.action-menu) {
+			margin-inline-start: auto;
 		}
 	}
 

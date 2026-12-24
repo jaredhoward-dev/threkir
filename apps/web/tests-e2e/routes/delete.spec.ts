@@ -63,6 +63,25 @@ test.describe('/routes/[id] delete — owner', () => {
 		if (listingId) await deleteRaceListing(listingId);
 	});
 
+	for (const width of [320, 360]) {
+		test(`the actions menu opens inside a ${width}px window, every row in reach`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 740 });
+			await page.goto(`/routes/${routeId}`);
+			await expect(page.getByRole('heading', { name: routeName, level: 1 })).toBeVisible({ timeout: 10_000 });
+			await openRouteActions(page);
+			const panel = await page.getByRole('menu').boundingBox();
+			expect(panel).not.toBeNull();
+			if (!panel) return;
+			expect(panel.x).toBeGreaterThanOrEqual(0);
+			expect(panel.x + panel.width).toBeLessThanOrEqual(width);
+			const row = await page.getByTestId('route-delete-btn').boundingBox();
+			expect(row).not.toBeNull();
+			if (!row) return;
+			expect(row.x).toBeGreaterThanOrEqual(0);
+			expect(row.x + row.width).toBeLessThanOrEqual(width);
+		});
+	}
+
 	test('the confirm names what depends on the route; cancel keeps it, confirm deletes and returns to the list', async ({
 		page,
 	}) => {

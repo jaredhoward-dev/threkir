@@ -808,6 +808,11 @@ test("the route page's heading is one filled button, Drive and one menu: its pag
 	);
 	assert.match(row, /<OrganiserDisputeAction[\s\S]*?trigger=\{false\}/, 'the dispute action draws no button of its own here');
 	assert.match(
+		source,
+		/\.actions > :global\(\.action-menu\) \{\s*margin-inline-start: auto;/,
+		'the menu keeps the end of a narrow heading, or its panel opens off the start edge',
+	);
+	assert.match(
 		row,
 		/<CoursePreviewButton\s[^<]*?primary=\{!editingDetails && !showReviewForm\}\s*\/>/,
 		'the preview is filled only while no form is open, whose submit is then the one filled button (rule 6)',
