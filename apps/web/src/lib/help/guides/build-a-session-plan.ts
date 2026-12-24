@@ -39,6 +39,7 @@ export const guide: Guide = {
 						'Pick its **Type**: **Hold** for a timed pose, **Flow** for a timed sequence of movement, or **Reps** for a counted exercise. Then enter the **Seconds** or **Reps**.',
 						'Press a movement in the list to open it again. **Move up** and **Move down** change its place, and past the edge of a block they move it into the next one.',
 						'Tick **Per side (left & right)** for anything done on each side. It runs once each way, so it takes twice as long.',
+						'To do a movement several times in a row, set **How many times**, up to 20, and optionally a **Rest in between (s)**. With **Per side (left & right)** ticked, **Order of sides** chooses **Left then right each time** or **All left, then all right**.',
 						'Optionally add a **Tempo** and a **Cue**, the breath or alignment prompt shown beside the movement while someone follows along.',
 						'Check the estimated length the editor works out for you, then press **Save**.'
 					]
