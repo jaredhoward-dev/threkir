@@ -605,7 +605,7 @@ export function connectorFlagNamesFromMigrations(migrationSources) {
 	for (const raw of migrationSources) {
 		const src = raw.replace(/--[^\n]*/g, '');
 		for (const fn of src.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public|private)\.([a-z0-9_]+)\s*\([\s\S]*?(\$[a-z_]*\$)([\s\S]*?)\2/gi)) {
-			if (!/^mcp_|connector/.test(fn[1])) continue;
+			if (!fn[1].startsWith('mcp_') && !fn[1].includes('connector')) continue;
 			for (const m of fn[3].matchAll(
 				/private\.([a-z][a-z0-9_]*)_enabled\s*\(\s*\)|private\.feature_flag_on_for\(\s*'([a-z][a-z0-9_]*)'|private\.feature_flags(?:\s+(?!where\b)\w+)?\s+where\s+(?:\w+\.)?name\s*=\s*'([a-z][a-z0-9_]*)'/gi,
 			)) {
