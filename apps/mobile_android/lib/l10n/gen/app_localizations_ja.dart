@@ -26268,6 +26268,32 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats回',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats回',
+    );
+    return '$_temp0（間に$seconds秒休憩）';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => '毎回反対側に切り替え';
+
+  @override
+  String get sessionItemSidesHalfway => '片側を終えてから反対側';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes分';
   }

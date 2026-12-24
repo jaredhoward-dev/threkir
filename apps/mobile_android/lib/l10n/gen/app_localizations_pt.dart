@@ -28275,6 +28275,34 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+
+  @override
+  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -56762,6 +56790,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+
+  @override
+  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
 
   @override
   String sessionBlockMinutes(int minutes) {
