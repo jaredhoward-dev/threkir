@@ -120,6 +120,35 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 		expect(sent).toEqual([{ p_id: edit().id, p_approve: true }]);
 	});
 
+	test('water and a recipe say what they are, for which day, and what would change', async ({ mockRoute }) => {
+		const water = edit({
+			item_kind: 'water_day',
+			item_name: null,
+			item_date: null,
+			before: { day: '2026-12-05', water_ml: 3500 },
+			after: { day: '2026-12-05', water_ml: 300 },
+		});
+		const recipe = edit({
+			id: '41111111-1111-4111-8111-111111111111',
+			item_kind: 'recipe',
+			item_name: 'E2E stew',
+			item_date: null,
+			before: { servings: 2, per_serving: { calories: 32.1, protein_g: null, carbs_g: null, fat_g: null } },
+			after: { servings: 4, per_serving: { calories: 16, protein_g: null, carbs_g: null, fat_g: null } },
+		});
+		await mockRoute(page, LIST, (route) => reply(route, [water, recipe]));
+		await page.goto('/settings/account/waiting');
+		const cards = page.getByTestId('waiting-request');
+		await expect(cards.nth(0)).toContainText('Total for the day');
+		await expect(cards.nth(0)).toContainText('3.5 L');
+		await expect(cards.nth(0)).toContainText('0.3 L');
+		await expect(cards.nth(0)).toContainText(/Water, .*\b0?5\b/);
+		await expect(cards.nth(1)).toContainText('Recipe');
+		await expect(cards.nth(1)).toContainText('Servings it makes');
+		await expect(cards.nth(1)).toContainText('16 kcal');
+		await expect(page.getByTestId('waiting-partial')).toHaveCount(0);
+	});
+
 	test('a delete says where the item goes, and a refusal leaves it alone', async ({ mockRoute }) => {
 		let rows: unknown[] = [removal()];
 		const sent: unknown[] = [];
