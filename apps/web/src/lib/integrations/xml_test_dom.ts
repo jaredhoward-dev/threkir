@@ -4,5 +4,5 @@
 import { JSDOM } from 'jsdom';
 
 export function installDomParser(): void {
-	(globalThis as { DOMParser?: typeof DOMParser }).DOMParser ??= new JSDOM('').window.DOMParser;
+	(globalThis as { DOMParser?: typeof DOMParser }).DOMParser = new JSDOM('').window.DOMParser;
 }
