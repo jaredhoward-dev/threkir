@@ -181,15 +181,7 @@ type Owed = { rule: number; still: RegExp; why: string };
 /// What the 2026-12-21 sweep left against the seven rules, each with the
 /// source that shows it is still there. May only shrink: a fix drops its
 /// entry, nothing joins.
-const OWED: Record<string, Owed[]> = {
-	'routes/live/[id]/+page.svelte': [
-		{
-			rule: 3,
-			still: /new maplibregl\.GeolocateControl\(/,
-			why: "MapLibre's own locate button in the map's top corner, beside the stack whose locate seat is Re-centre; where the viewer's own place goes is a product choice",
-		},
-	],
-};
+const OWED: Record<string, Owed[]> = {};
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
 
@@ -384,6 +376,22 @@ test("the live page's runner, stats and cards are the sheet's content, not block
 		'every move to the runner centres them above the sheet; jumpTo takes no offset',
 	);
 	assert.ok(markup.indexOf('class="live-map-wrap"') < open, 'the map pane comes first, as on the template');
+});
+
+test("the live page's own-location button is the stack's locate seat, and Re-centre its top round button", () => {
+	const source = byPath.get('routes/live/[id]/+page.svelte');
+	assert.ok(source);
+	assert.doesNotMatch(source, /GeolocateControl/, "MapLibre's own locate control stands in the top corner, outside the stack's seat (rule 7)");
+	assert.doesNotMatch(source, /addControl\(/, 'the live map adds no MapLibre control of its own; the stack is the only one');
+	const stack = /<MapControlStack[^>]*?\/>/s.exec(source.replace(/=>/g, '='))?.[0] ?? '';
+	assert.match(stack, /onlocate=\{\(\) = void showWhereIAm\(\)\}/, "the locate seat shows the reader's own place, as on every stack map");
+	assert.doesNotMatch(stack, /locateLabel|holdLocateSeat/, 'the locate seat keeps its shared name and is always there');
+	assert.match(stack, /onwhole=\{recentreOnRunner\}/, 'Re-centre is the round button at the top of the stack');
+	assert.match(stack, /wholeLabel=\{m\('live\.recentre'\)\}/);
+	assert.match(stack, /wholeShown=\{userPanned && !!latestPosition\}/, 'Re-centre shows once the reader has moved the map');
+	assert.match(source, /locateReader\(navigator\)/, 'the shared locate helper finds the reader');
+	assert.match(source, /readerPlaceElement\(\)/, "the reader's place is the shared dot");
+	assert.match(source, /Math\.max\(map\.getZoom\(\), LOCATE_ZOOM\)/, 'locating never zooms out');
 });
 
 test("the live page's grip says what a tap does to the stats, in every locale", () => {

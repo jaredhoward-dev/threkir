@@ -18,6 +18,7 @@
 		holdLocateSeat = false,
 		onwhole,
 		wholeLabel,
+		wholeIcon = 'zoom_out_map',
 		wholeShown = false,
 	}: {
 		/// Names every part for tests: `<prefix>-controls`, `-zoom-in`, `-zoom-out`, `-locate`.
@@ -39,6 +40,8 @@
 		/// and goes (issue #1631 rule 3). Absent, the map frames nothing.
 		onwhole?: () => void;
 		wholeLabel?: string;
+		/// The glyph when the frame is one moving point (a runner), not an extent.
+		wholeIcon?: string;
 		/// Shown once the reader has moved the map away from its frame.
 		wholeShown?: boolean;
 	} = $props();
@@ -91,7 +94,7 @@
 			onclick={onwhole}
 			data-testid="{idPrefix}-whole"
 		>
-			<span class="material-symbols" aria-hidden="true">zoom_out_map</span>
+			<span class="material-symbols" aria-hidden="true">{wholeIcon}</span>
 		</button>
 	{/if}
 	<div class="zoom">
