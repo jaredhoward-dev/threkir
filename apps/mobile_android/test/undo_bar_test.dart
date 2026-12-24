@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/undo_queue.dart';
 import '../lib/widgets/undo_bar.dart';
+import 'worst_case_layout.dart';
 
 /// Every semantics label in the compiled tree — what TalkBack / VoiceOver
 /// can actually reach, as opposed to what is merely painted.
@@ -516,5 +519,147 @@ void main() {
               'the tab\'s own title and add button');
       await _drain(tester);
     });
+  });
+
+  group('a second way out', () {
+    late int committed;
+    late int restored;
+    late bool chosen;
+    late Completer<bool> answer;
+
+    Future<void> offer(WidgetTester tester) async {
+      committed = 0;
+      restored = 0;
+      chosen = false;
+      answer = Completer<bool>();
+      await tester.pumpWidget(
+        _host(
+          onDelete: (context) => deferDestructive(
+            context,
+            DeferredDestruction(
+              message: 'Porridge removed',
+              commit: () async => committed++,
+              restore: () => restored++,
+            ),
+            alternative: UndoAlternative(
+              label: 'Delete for good',
+              confirm: (_) => answer.future,
+              choose: () {
+                expect(committed, 0, reason: 'the commit reads the choice');
+                chosen = true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('DELETE'));
+      await tester.pump();
+    }
+
+    testWidgets('waits for its answer, then commits at once', (tester) async {
+      await offer(tester);
+      await tester.tap(find.text('Delete for good'));
+      await tester.pump();
+      expect(find.text('Undo'), findsNothing,
+          reason: 'the dialog has the screen to itself');
+      await _drain(tester);
+      expect(committed, 0, reason: 'the window does not run out under it');
+
+      answer.complete(true);
+      await tester.pump();
+      expect(chosen, isTrue);
+      expect(committed, 1);
+      expect(find.text('Porridge removed'), findsNothing);
+    });
+
+    testWidgets('backing out leaves the undo offer as it was', (tester) async {
+      await offer(tester);
+      await tester.tap(find.text('Delete for good'));
+      await tester.pump();
+      answer.complete(false);
+      await tester.pump();
+      expect(chosen, isFalse);
+      expect(committed, 0);
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(restored, 1);
+      await _drain(tester);
+      expect(committed, 0);
+    });
+
+    testWidgets('returning to the app does not restart the window under it',
+        (tester) async {
+      await offer(tester);
+      await tester.tap(find.text('Delete for good'));
+      await tester.pump();
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await _drain(tester);
+      expect(committed, 0);
+      answer.complete(true);
+      await tester.pump();
+      expect(chosen, isTrue);
+      expect(committed, 1);
+    });
+
+    testWidgets('the next delete does not inherit it', (tester) async {
+      await offer(tester);
+      await tester.pumpWidget(
+        _host(
+          onDelete: (context) => deferDestructive(
+            context,
+            DeferredDestruction(
+              message: 'Water removed',
+              commit: () async {},
+              restore: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('DELETE'));
+      await tester.pump();
+      expect(find.text('Water removed'), findsOneWidget);
+      expect(find.text('Delete for good'), findsNothing);
+      await _drain(tester);
+    });
+  });
+
+  worstCaseTestWidgets('the pill with a second way out',
+      (tester, locale) async {
+    final l10n = lookupAppLocalizations(locale);
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => deferDestructive(
+            context,
+            DeferredDestruction(
+              message: l10n.nutritionEntryRemoved('Porridge with banana'),
+              commit: () async {},
+              restore: () {},
+            ),
+            alternative: UndoAlternative(
+              label: l10n.recentlyDeletedForGood,
+              confirm: (_) async => false,
+              choose: () {},
+            ),
+          ),
+          child: const Text('DELETE'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('DELETE'));
+    await tester.pump();
+    expect(find.text(l10n.undoAction).hitTestable(), findsOneWidget);
+    expect(find.text(l10n.recentlyDeletedForGood).hitTestable(), findsOneWidget);
+    await _drain(tester);
   });
 }

@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'deleted_items.dart';
 import 'exercise_records.dart' show DatedGymSet;
 import 'offline_sync_store.dart';
 
@@ -372,13 +373,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// Delete a workout. A workout that was never sent (pendingCreate)
   /// disappears immediately; a synced or pendingUpdate workout becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.
-  Future<void> deleteLocal(String id) => deleteRow(
+  ///
+  /// It goes to Recently deleted when it is sent, unless [forGood] or the
+  /// switch is off (decisions § 3226).
+  Future<void> deleteLocal(String id, {bool forGood = false}) => deleteRow(
         id,
         (existing) => StoredGymWorkout(
           row: existing.row,
           sets: existing.sets,
           syncState: SyncState.pendingDelete,
         ),
+        forGood: forGood,
       );
 
   /// Replace the in-memory state from a fresh server fetch (workout rows
@@ -520,8 +525,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       );
 
   @override
-  Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) =>
-      api.deleteGymWorkout(stored.id);
+  Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async =>
+      noteDeleteAnswer(
+        stored.id,
+        await sendDelete(
+          api,
+          DeletedItemKind.gymWorkout,
+          stored.id,
+          forGood: isDeleteForGood(stored.id),
+          permanently: () => api.deleteGymWorkout(stored.id),
+        ),
+      );
 
   static List<Map<String, dynamic>> _setsToMaps(List<GymSetInput> sets) => [
         for (final s in sets)

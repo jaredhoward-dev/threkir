@@ -64,6 +64,7 @@ import 'help_screen.dart' show openGuide;
 import 'roadbook_screen.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/app_bar_actions.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/missing_map_tiles_hint.dart';
 import '../widgets/offline_pack_status.dart';
@@ -2397,28 +2398,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         ? routeDeleteConfirmLines(l10n, impact, isPublic: _isPublic).join(' ')
         : l10n.routeDetailDeleteBody;
     // single-flight: _confirmDelete holds _deleteBusy across this whole body.
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.routeDetailDeleteTitle),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.routeDetailCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSemanticColors.of(ctx).danger,
-              foregroundColor: AppSemanticColors.of(ctx).onDanger,
-            ),
-            child: Text(l10n.routeDetailDelete),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.routeDetailDeleteTitle,
+      body: body,
+      confirmLabel: l10n.routeDetailDelete,
     );
-    if (ok != true) return;
+    if (!ok) return;
     // Delete the cloud row first — if the API call succeeds, removing
     // the local file can't leave the cloud row dangling. The previous
     // behaviour deleted only the local file, so the next refresh

@@ -591,6 +591,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
               challengeCtl.text.trim().toLowerCase() ==
               challengeTarget.trim().toLowerCase();
           return AlertDialog(
+            scrollable: true,
             title: Text(l10n.settingsAccountDeleteTitle),
             content: Column(
               mainAxisSize: MainAxisSize.min,

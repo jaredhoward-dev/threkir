@@ -26,6 +26,7 @@ Future<bool> confirmDestructive(
   required String confirmLabel,
   String? body,
   String? cancelLabel,
+  Key? confirmKey,
   bool untilClosed = false,
 }) async {
   final l10n = AppLocalizations.of(context);
@@ -45,6 +46,7 @@ Future<bool> confirmDestructive(
                 child: Text(cancelLabel ?? l10n.commonCancel),
               ),
               TextButton(
+                key: confirmKey,
                 onPressed: () => Navigator.pop(ctx, true),
                 style: TextButton.styleFrom(
                   foregroundColor: Theme.of(ctx).colorScheme.error,

@@ -20,6 +20,7 @@ import '../local_gear_store.dart';
 import '../widgets/error_state.dart';
 import '../widgets/stale_refresh_banner.dart';
 import '../widgets/top_banner.dart';
+import '../widgets/confirm_destructive.dart';
 
 /// Settings → Gear → Rotations: named multi-pair groupings a runner cycles
 /// gear through (a "Daily trainers" set, a "Race day" set). Distinct from
@@ -144,26 +145,12 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
 
   Future<void> _delete(GearRotationWithMembers r) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.gearRotationDeleteTitle),
-            content: Text(l10n.gearRotationDeleteBody(r.name)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.gearCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: AppSemanticColors.of(context).danger),
-                child: Text(l10n.gearDelete),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.gearRotationDeleteTitle,
+      body: l10n.gearRotationDeleteBody(r.name),
+      confirmLabel: l10n.gearDelete,
+    );
     if (!ok) return;
     try {
       await widget.api.deleteGearRotation(r.id);

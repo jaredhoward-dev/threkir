@@ -3585,10 +3585,6 @@
   "@runAbandonWorkoutBody": {
     "description": "Body of the confirm-abandon-workout dialog"
   },
-  "runCancel": "Cancel",
-  "@runCancel": {
-    "description": "Generic cancel action in run-screen dialogs"
-  },
   "runAbandon": "Abandon",
   "@runAbandon": {
     "description": "Confirm action on the abandon-workout dialog"
@@ -4316,10 +4312,6 @@
   "historyDeleteConfirmBody": "This cannot be undone.",
   "@historyDeleteConfirmBody": {
     "description": "Body of the bulk-delete confirmation dialog"
-  },
-  "historyCancel": "Cancel",
-  "@historyCancel": {
-    "description": "Cancel action in the bulk-delete confirmation dialog"
   },
   "historyDelete": "Delete",
   "@historyDelete": {
@@ -12936,6 +12928,19 @@
   "@waitingOff": {
     "description": "Waiting for you: shown when the feature is switched off while the page is open"
   },
+  "recentlyDeletedChoice": "It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can't get it back.",
+  "@recentlyDeletedChoice": {
+    "description": "Delete dialog for a workout, routine or unfinished session while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)"
+  },
+  "recentlyDeletedMoved": "{name} is deleted. You can restore it for 28 days.",
+  "@recentlyDeletedMoved": {
+    "description": "Banner after an item went to Recently deleted",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dataDownloadTitle": "Download my data",
   "@dataDownloadTitle": {
     "description": "Download my data screen title"
@@ -16657,10 +16662,6 @@
   "@goalEditorDeleteMessage": {
     "description": "Confirm dialog body before deleting a goal"
   },
-  "goalEditorCancel": "Cancel",
-  "@goalEditorCancel": {
-    "description": "Button to cancel the goal editor"
-  },
   "goalEditorSave": "Save",
   "@goalEditorSave": {
     "description": "Button to save the goal"
@@ -17193,10 +17194,6 @@
   "workoutEditErrRaceGoalTime": "Goal time must look like 6:30:00",
   "@workoutEditErrRaceGoalTime": {
     "description": "Validation error for the race goal time field"
-  },
-  "workoutEditCancel": "Cancel",
-  "@workoutEditCancel": {
-    "description": "Button to cancel the workout edit sheet"
   },
   "workoutEditSave": "Save",
   "@workoutEditSave": {
@@ -18716,6 +18713,10 @@
   "gymVolumeLabel": "Volume",
   "gymDeleteConfirmTitle": "Delete workout?",
   "gymDeleteConfirmBody": "This permanently removes the workout and its sets.",
+  "gymDeleteUnsureBody": "This deletes the workout and its sets.",
+  "@gymDeleteUnsureBody": {
+    "description": "Delete workout dialog body when the phone does not know whether the workout can be restored afterwards, so it says neither"
+  },
   "clubEventMembersOnly": "Members only",
   "@clubEventMembersOnly": {
     "description": "Badge on an event detail page shown when the event is members-only (events.is_public = false)."
@@ -18817,7 +18818,6 @@
   "gymEditorAddSet": "Add set",
   "gymEditorAddExercise": "Add exercise",
   "gymEditorShare": "Share to feed",
-  "gymEditorCancel": "Cancel",
   "gymEditorSave": "Save workout",
   "gymEditorNeedExercise": "Add at least one exercise with a name.",
   "gymCatalogueBrowse": "Browse catalogue",
@@ -19044,6 +19044,10 @@
   "gymRoutineDelete": "Delete",
   "gymRoutineDeleteConfirmTitle": "Delete routine?",
   "gymRoutineDeleteConfirmBody": "This permanently removes the routine. Logged workouts are unaffected.",
+  "gymRoutineDeleteUnsureBody": "This deletes the routine. Logged workouts are unaffected.",
+  "@gymRoutineDeleteUnsureBody": {
+    "description": "Delete routine dialog body when the phone does not know whether the routine can be restored afterwards, so it says neither"
+  },
   "gymRoutineDeleted": "Routine deleted",
   "gymRoutineCreated": "Routine saved",
   "gymRoutineSaveFailed": "Couldn't save routine.",
@@ -19064,7 +19068,6 @@
   "gymRoutineEditorTitlePlaceholder": "e.g. Push day A",
   "gymRoutineEditorNotesLabel": "Notes (optional)",
   "gymRoutineEditorSave": "Save routine",
-  "gymRoutineEditorCancel": "Cancel",
   "gymRoutineEditorNeedTitle": "Give the routine a name.",
   "gymRoutineEditorNeedExercise": "Add at least one exercise with a name.",
   "gymRoutineSaveAsRoutine": "Save as routine",

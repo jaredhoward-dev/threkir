@@ -28,6 +28,7 @@ import '../widgets/surface_peer_strip.dart';
 import '../widgets/top_banner.dart';
 import 'gear_rotations_screen.dart';
 import '../screen_names.dart';
+import '../widgets/confirm_destructive.dart';
 
 /// Settings → Gear: per-user inventory of shoes and bikes plus the
 /// rolled-up total mileage each item has accrued via assigned runs.
@@ -245,26 +246,12 @@ class _GearScreenState extends State<GearScreen> {
 
   Future<void> _delete(Map<String, dynamic> row) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.gearDeleteTitle),
-            content: Text(l10n.gearDeleteBody(row['name'] as String)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.gearCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: AppSemanticColors.of(context).danger),
-                child: Text(l10n.gearDelete),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.gearDeleteTitle,
+      body: l10n.gearDeleteBody(row['name'] as String),
+      confirmLabel: l10n.gearDelete,
+    );
     if (!ok) return;
     final id = row['id'] as String;
     await widget.store.deleteLocal(id);

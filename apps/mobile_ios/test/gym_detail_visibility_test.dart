@@ -42,7 +42,7 @@ class _CountingGymStore extends LocalGymStore {
 
 class _ThrowingDeleteGymStore extends LocalGymStore {
   @override
-  Future<void> deleteLocal(String id) async {
+  Future<void> deleteLocal(String id, {bool forGood = false}) async {
     throw StateError('disk full');
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +17,7 @@ import 'package:ui_kit/ui_kit.dart'
         TextLane;
 
 import '../auth_error.dart';
+import '../deleted_items.dart';
 import '../exercise_history.dart';
 import '../exercise_records.dart' show DatedGymSet;
 import '../gym_progression.dart';
@@ -40,6 +43,7 @@ import 'gym_exercise_screen.dart';
 import 'gym_screen.dart' show gymExerciseSuggestions, gymFullSetHistory;
 import '../screen_names.dart';
 import '../widgets/visibility_icon.dart';
+import '../widgets/delete_item_dialog.dart';
 
 typedef _SetRef = ({int index, Map<String, dynamic> set});
 typedef _Block = ({String name, List<_SetRef> sets});
@@ -88,6 +92,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
+    unawaited(recentlyDeletedSwitch.ask(widget.api));
     // Before the first build, so no chip is drawn on a history known to be
     // short; again after the fetch, which may be what finds it is.
     widget.store.ensureOlderSets(widget.api);
@@ -406,32 +411,32 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
 
   Future<void> _deleteInner(StoredGymWorkout w) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.gymDeleteConfirmTitle),
-            content: Text(l10n.gymDeleteConfirmBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.gymEditorCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.gymDelete),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ok) return;
+    final choice = await confirmDeleteItem(
+      context,
+      api: widget.api,
+      store: widget.store,
+      id: w.id,
+      title: l10n.gymDeleteConfirmTitle,
+      permanentBody: l10n.gymDeleteConfirmBody,
+      unsureBody: l10n.gymDeleteUnsureBody,
+      confirmLabel: l10n.gymDelete,
+    );
+    if (choice == null) return;
     try {
-      await widget.store.deleteLocal(w.id);
+      final forGood = choice == DeleteChoice.forGood;
+      await widget.store.deleteLocal(w.id, forGood: forGood);
       final synced = await _maybeSync(w.id);
       if (!mounted) return;
-      if (!synced) showTopBanner(context, l10n.commonDeletedOnPhone);
+      final title = (w.row['title'] as String?)?.trim() ?? '';
+      final name = title.isEmpty ? l10n.recentlyDeletedKindWorkout : title;
+      if (!synced) {
+        showTopBanner(context, l10n.commonDeletedOnPhone);
+      } else if (forGood) {
+        showTopBanner(context, l10n.recentlyDeletedDeletedForGood(name));
+      } else if (widget.store.wentToTrash(w.id)) {
+        showTopBanner(context, l10n.recentlyDeletedMoved(name),
+            duration: kTopBannerMaxDuration);
+      }
       Navigator.pop(context);
     } catch (e) {
       debugPrint('gym delete failed: $e');

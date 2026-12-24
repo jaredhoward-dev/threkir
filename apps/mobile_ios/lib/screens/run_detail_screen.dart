@@ -3839,31 +3839,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.runDetailDeleteTitle),
-        content: Text(widget.runStore.blockedReason(run.id) ==
-                RunPushBlockReason.deletedElsewhere
-            ? l10n.runDetailDeletedElsewhereDeleteBody
-            : l10n.runDetailDeleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.runDetailCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSemanticColors.of(ctx).danger,
-              foregroundColor: AppSemanticColors.of(ctx).onDanger,
-            ),
-            child: Text(l10n.runDetailDelete),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.runDetailDeleteTitle,
+      body: widget.runStore.blockedReason(run.id) == RunPushBlockReason.deletedElsewhere
+          ? l10n.runDetailDeletedElsewhereDeleteBody
+          : l10n.runDetailDeleteBody,
+      confirmLabel: l10n.runDetailDelete,
     );
-    if (ok != true || _deleting || !mounted) return;
+    if (!ok || _deleting || !mounted) return;
     setState(() => _deleting = true);
     try {
       await _deleteConfirmed(context, l10n);

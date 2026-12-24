@@ -34,6 +34,7 @@ import '../workout_prescription.dart';
 import '../workout_structure.dart' show readWorkoutStructure, unknownPaceWord;
 import '../workout_target_label.dart';
 import '../widgets/loading_skeletons.dart';
+import '../widgets/confirm_destructive.dart';
 
 class WorkoutDetailScreen extends StatefulWidget {
   final TrainingService training;
@@ -202,26 +203,12 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   Future<void> _confirmUnlink() async {
     if (_writing) return;
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.workoutUnlinkTitle),
-            content: Text(l10n.workoutUnlinkBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.workoutEditCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.workoutUnlink),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.workoutUnlinkTitle,
+      body: l10n.workoutUnlinkBody,
+      confirmLabel: l10n.workoutUnlink,
+    );
     if (!ok || !mounted) return;
     await _setCompleted(done: false, error: l10n.workoutUnlinkError);
   }

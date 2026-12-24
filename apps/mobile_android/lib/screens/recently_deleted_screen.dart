@@ -19,7 +19,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../restored_items.dart';
 import '../server_refresh.dart';
-import '../widgets/confirm_destructive.dart';
+import '../widgets/delete_item_dialog.dart';
 import '../widgets/error_state.dart';
 import '../widgets/top_banner.dart';
 
@@ -214,12 +214,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
     if (_busy != null) return;
     final l10n = AppLocalizations.of(context);
     final name = _name(l10n, item);
-    final ok = await confirmDestructive(
-      context,
-      title: l10n.recentlyDeletedConfirmTitle(name),
-      body: l10n.recentlyDeletedConfirmBody,
-      confirmLabel: l10n.recentlyDeletedForGood,
-    );
+    final ok = await confirmDeleteForGood(context, name);
     if (!ok || !mounted || _busy != null) return;
     setState(() {
       _busy = (key: item.key, work: _Work.deleting);
