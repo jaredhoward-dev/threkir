@@ -616,7 +616,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Runs do not go to Recently deleted yet. A run you delete is gone for good."
+            "text": "Runs are switched on separately. Once they are, a run you restore comes back with its map, photos, kudos and comments. If Threkir says a delete can't be undone, the run is gone for good straight away."
           }
         ]
       },

@@ -145,8 +145,12 @@ class RestoredItems {
       case DeletedItemKind.sessionPlan:
         return true;
       case DeletedItemKind.run:
-        // Runs come with the sync, which pulls a restored one as changed.
-        return false;
+        final runs = _runs;
+        if (runs == null) return false;
+        final back = await api.getRunsByIds([item.id]);
+        if (back.isEmpty || !sameReader()) return false;
+        await runs.saveManyFromRemote(back);
+        return runs.hasRun(item.id);
     }
   }
 }

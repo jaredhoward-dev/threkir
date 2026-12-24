@@ -870,6 +870,14 @@ class BackupService {
       var i = 0;
       final droppedRunColumns = <String>{};
       final held = KnownEfforts(owned.runEfforts);
+      var trashed = const <String>{};
+      try {
+        trashed = await apiNonNull.trashedRunIds();
+      } catch (e) {
+        // The account still skips each one, after its files were tried.
+        debugPrint('[restore] deleted runs not read: '
+            '${loggableMessage('$e')}');
+      }
       final restoredAt = DateTime.now().toUtc().toIso8601String();
       for (final entry in runs) {
         onProgress?.call(RestoreProgress.runs(i, runs.length));
@@ -888,6 +896,11 @@ class BackupService {
           continue;
         }
         final newId = idFor(origId, owned.runIds);
+        if (trashed.contains(newId)) {
+          result.runsInTrash++;
+          i++;
+          continue;
+        }
         final holder = owned.runIdByExternalId[r['external_id']];
         final here = owned.runIds.contains(newId);
         if ((holder != null && holder != newId) ||
@@ -984,7 +997,7 @@ class BackupService {
           if (await apiNonNull.upsertRunRowRaw(known.row)) {
             result.runsImported++;
           } else {
-            result.runsAlreadyHere++;
+            result.runsInTrash++;
             // Storage refuses a trashed run's files, which is no problem to
             // report.
             result.warnings.length = warningsBefore;
@@ -1595,6 +1608,10 @@ class RestoreResult {
 
   /// Runs the account already has under another id, left as they are.
   int runsAlreadyHere = 0;
+
+  /// Runs left out because the runner deleted them and can still restore them
+  /// from Recently deleted.
+  int runsInTrash = 0;
 
   /// The archive came from another account, so its rows got new ids.
   bool copied = false;

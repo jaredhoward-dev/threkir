@@ -48,6 +48,7 @@ class Database {
 			fetchValidEventIds: async () => new Set(),
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
+				trashedRunIds: new Set<string>(),
 				runIdByExternalId: new Map(
 					this.owned(this.runs, uid)
 						.filter((r) => typeof r.external_id === 'string')

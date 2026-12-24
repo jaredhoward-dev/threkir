@@ -1,0 +1,188 @@
+import 'dart:convert';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:test/test.dart';
+
+const _off = {'code': '0A000', 'message': 'recently deleted is not switched on'};
+
+/// An account with runs in Recently deleted: it skips their rows without an
+/// error and refuses their files (decisions § 3224).
+class _FakeServer extends http.BaseClient {
+  final trashed = <String>{};
+  final trashedExternalIds = <String>{};
+  final stored = <String>{};
+  final asked = <String>[];
+  bool switchedOff = false;
+  Object? restoreAnswer = 'restored';
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final path = request.url.path;
+    final name = path.split('/').last;
+    if (path.contains('/storage/')) {
+      final refused = trashed.any(path.contains);
+      return refused
+          ? _json({'statusCode': '403', 'message': 'refused'}, 400, request)
+          : _json({'Key': path, 'Id': '1'}, 200, request);
+    }
+    if (path.contains('/rpc/')) {
+      asked.add(name);
+      if (switchedOff) return _json(_off, 400, request);
+      if (name == 'restore_deleted_item') {
+        return _json(restoreAnswer, 200, request);
+      }
+      if (name == 'move_to_trash') return _json('not_found', 200, request);
+      final before = request.url.queryParameters['p_before'];
+      final limit = int.parse(request.url.queryParameters['p_limit']!);
+      final from = before == null ? 0 : int.parse(before) + 1;
+      final rows = [
+        for (final (i, id) in trashed.indexed)
+          {'item_kind': 'run', 'item_id': id, 'deleted_at': '$i'},
+      ];
+      return _json(rows.skip(from).take(limit).toList(), 200, request);
+    }
+    if (name != 'runs') return _json(const <Object>[], 200, request);
+    if (request.method == 'GET') {
+      final ids = request.url.queryParameters['id'] ?? '';
+      return _json([
+        for (final id in stored)
+          if (ids.contains(id)) {'id': id, 'user_id': 'user-1'},
+      ], 200, request);
+    }
+    final body = jsonDecode((request as http.Request).body);
+    final landed = [
+      for (final r in body is List ? body : [body])
+        if (!trashed.contains(r['id']) &&
+            !trashedExternalIds.contains(r['external_id']))
+          {'id': r['id'] as String},
+    ];
+    stored.addAll(landed.map((r) => r['id']!));
+    return _json(landed, 201, request);
+  }
+
+  static http.StreamedResponse _json(
+          Object? body, int status, http.BaseRequest request) =>
+      http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(body))), status,
+          headers: {'content-type': 'application/json'}, request: request);
+}
+
+Run _run(
+  String id, {
+  RunSource source = RunSource.app,
+  String? externalId,
+  bool map = false,
+}) =>
+    Run(
+      id: id,
+      startedAt: DateTime.utc(2026, 4, 9, 7),
+      duration: const Duration(minutes: 30),
+      distanceMetres: 5000,
+      track: [
+        if (map) const Waypoint(lat: 1, lng: 2),
+        if (map) const Waypoint(lat: 1.1, lng: 2),
+      ],
+      source: source,
+      externalId: externalId,
+    );
+
+void main() {
+  late _FakeServer fake;
+  late ApiClient api;
+
+  setUp(() async {
+    fake = _FakeServer();
+    final client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
+        httpClient: fake);
+    addTearDown(client.dispose);
+    await client.auth.setInitialSession(jsonEncode({
+      'access_token': 'fake-token',
+      'token_type': 'bearer',
+      'user': {
+        'id': 'user-1',
+        'aud': 'authenticated',
+        'app_metadata': <String, dynamic>{},
+        'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    }));
+    api = ApiClient.withClient(client);
+  });
+
+  test('a recorded run in the trash is parked for the runner, not called saved',
+      () async {
+    fake.trashed.add('gone');
+    final out = await api.saveRunsBatch([_run('gone'), _run('here')]);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+    expect(out.failedIds, {'gone'});
+    expect(fake.stored, {'here'});
+  });
+
+  test('its refused map is not a failure to try again', () async {
+    fake.trashed.add('gone');
+    final out =
+        await api.saveRunsBatch([_run('gone', map: true), _run('here')]);
+    expect(out.retryable, isEmpty);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+  });
+
+  test('an import is given up, by its id or its external id', () async {
+    fake
+      ..trashed.add('gone')
+      ..trashedExternalIds.add('strava:7');
+    for (final push in [api.saveRunsBatch, api.saveImportedRuns]) {
+      final out = await push([
+        _run('gone', source: RunSource.strava, externalId: 'strava:6'),
+        _run('again', source: RunSource.strava, externalId: 'strava:7'),
+        _run('new', source: RunSource.strava, externalId: 'strava:8'),
+      ]);
+      expect(out.inTrash, {'gone', 'again'});
+      expect(out.alreadyStored.keys, containsAll(['gone', 'again']));
+      expect(out.failedIds, isEmpty);
+    }
+  });
+
+  test('with nothing deleted, or the switch off, a push is as before',
+      () async {
+    for (final off in [false, true]) {
+      fake.switchedOff = off;
+      final out = await api.saveRunsBatch([_run('here$off')]);
+      expect(out.isEmpty, isTrue);
+      expect(out.alreadyStored, isEmpty);
+    }
+  });
+
+  test('the trashed runs are read past one page', () async {
+    fake.trashed.addAll([for (var i = 0; i < 201; i++) 'r$i']);
+    expect(await api.trashedRunIds(), hasLength(201));
+    fake.switchedOff = true;
+    expect(await api.trashedRunIds(), isEmpty);
+  });
+
+  test('a skipped row is told from a saved one', () async {
+    fake.trashed.add('gone');
+    expect(await api.upsertRunRowRaw({'id': 'gone'}), isFalse);
+    expect(await api.upsertRunRowRaw({'id': 'here'}), isTrue);
+  });
+
+  test('restoring a run says whether it is back', () async {
+    expect(await api.restoreTrashedRun('a'), isTrue);
+    fake.restoreAnswer = 'already_restored';
+    expect(await api.restoreTrashedRun('a'), isTrue);
+    fake.restoreAnswer = 'not_found';
+    expect(await api.restoreTrashedRun('a'), isFalse);
+    fake.restoreAnswer = 'conflict';
+    await expectLater(api.restoreTrashedRun('a'), throwsFormatException);
+    fake.switchedOff = true;
+    expect(await api.restoreTrashedRun('a'), isFalse);
+  });
+
+  test('the runs switch is asked by a move that can move nothing', () async {
+    expect(await api.recentlyDeletedRunsOn(), isTrue);
+    fake.switchedOff = true;
+    expect(await api.recentlyDeletedRunsOn(), isFalse);
+    expect(fake.asked, ['move_to_trash', 'move_to_trash']);
+  });
+}

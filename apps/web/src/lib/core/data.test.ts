@@ -2541,5 +2541,5 @@ test('an insert that keeps no row is told apart from a failure', () => {
 	const source = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
 	const start = source.indexOf('export async function saveRun(input');
 	const body = source.slice(start, source.indexOf('// Track upload', start));
-	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*if \(!data\) throw new RunNotKeptError\(\);/);
+	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*(?:\/\/[^\n]*\s*)?if \(!data\) return null;/);
 });

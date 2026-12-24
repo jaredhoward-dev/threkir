@@ -26,9 +26,13 @@ Future<DeleteChoice?> confirmDeleteItem(
   required String unsureBody,
   required String confirmLabel,
 }) async {
+  final l10n = AppLocalizations.of(context);
   final on = recentlyDeletedSwitch.onFor(api?.userId);
   if (on == true && store.isOnServer(id)) {
-    return _askWhich(context, title: title, confirmLabel: confirmLabel);
+    return askWhichDelete(context,
+        title: title,
+        body: l10n.recentlyDeletedChoice,
+        confirmLabel: confirmLabel);
   }
   final permanent = on == false || store.isOnlyHere(id);
   final ok = await confirmDestructive(
@@ -40,9 +44,11 @@ Future<DeleteChoice?> confirmDeleteItem(
   return ok ? DeleteChoice.delete : null;
 }
 
-Future<DeleteChoice?> _askWhich(
+/// Offers both kinds of delete, for an item Recently deleted will keep.
+Future<DeleteChoice?> askWhichDelete(
   BuildContext context, {
   required String title,
+  required String body,
   required String confirmLabel,
 }) {
   final l10n = AppLocalizations.of(context);
@@ -51,7 +57,7 @@ Future<DeleteChoice?> _askWhich(
     builder: (ctx) => AlertDialog(
       scrollable: true,
       title: Text(title),
-      content: Text(l10n.recentlyDeletedChoice),
+      content: Text(body),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),

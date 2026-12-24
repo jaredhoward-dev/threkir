@@ -22,7 +22,6 @@
 import { openZip } from '../core/zip_archive';
 import { parseActivityFile, type TcxIndoorSummary } from './import';
 import { saveRun } from '../core/data';
-import { RunNotKeptError } from '../core/supabase_error';
 import type { JsonObject } from '../types';
 import { supabase } from '../core/supabase';
 import { TABLES, METADATA_KEYS } from '../core/schema';
@@ -69,6 +68,8 @@ export interface GarminZipProgress {
 	/// Runs imported without their heart rate: the runner has no health-data
 	/// consent (decisions § 2514). The rest of each run was imported.
 	heartRateDropped?: number;
+	/// Activities the runner deleted and can still restore. Not added again.
+	trashed?: number;
 }
 
 /// Every run from a Garmin file is private, whatever the runner's default. The
@@ -104,6 +105,10 @@ async function seedHrZonesIfUnset(
 		// Best-effort — a failed seed must not fail the whole import.
 	}
 }
+
+/// `trashed`: the runner deleted this activity and can still restore it, so the
+/// database did not add it again (decisions § 3224, § 3237).
+type Disposition = 'imported' | 'skipped' | 'trashed';
 
 type ProgressHandler = (p: GarminZipProgress) => void;
 
@@ -194,6 +199,7 @@ export async function importGarminBundle(
 				hrZoneCollector,
 			);
 			if (handled === 'imported') progress.imported++;
+			else if (handled === 'trashed') progress.trashed = (progress.trashed ?? 0) + 1;
 			else progress.skipped++;
 		} catch (err) {
 			progress.failed++;
@@ -236,7 +242,7 @@ export async function importGarminBundle(
 		progress.currentName = e.path.split('/').pop() ?? e.path;
 		onProgress?.(progress);
 		try {
-			let handled: 'imported' | 'skipped';
+			let handled: Disposition;
 			if (e.kind === 'fit') {
 				const buf = (await zip.bytes(e.path))!;
 				handled = await importFitFile(
@@ -255,7 +261,7 @@ export async function importGarminBundle(
 				// Garmin sometimes wraps a single FIT inside a per-activity
 				// .zip; open it and pull out any .fit entries.
 				const inner = await openZip((await zip.blob(e.path))!);
-				let innerHandled: 'imported' | 'skipped' | null = null;
+				let innerHandled: Disposition | null = null;
 				// A member that throws doesn't end the wrapper: a later .fit
 				// inside the same archive may still be readable, which is the
 				// fall-through the pre-throw disposition gave us.
@@ -289,6 +295,7 @@ export async function importGarminBundle(
 				handled = innerHandled;
 			}
 			if (handled === 'imported') progress.imported++;
+			else if (handled === 'trashed') progress.trashed = (progress.trashed ?? 0) + 1;
 			else progress.skipped++;
 		} catch (err) {
 			progress.failed++;
@@ -304,31 +311,15 @@ export async function importGarminBundle(
 	return progress;
 }
 
-/// A run the runner has in Recently deleted is left alone, not failed.
-function skippingNotKept<A extends unknown[]>(
-	save: (...args: A) => Promise<'imported' | 'skipped'>,
-): (...args: A) => Promise<'imported' | 'skipped'> {
-	return async (...args) => {
-		try {
-			return await save(...args);
-		} catch (err) {
-			if (err instanceof RunNotKeptError) return 'skipped';
-			throw err;
-		}
-	};
-}
-const importFitFile = skippingNotKept(saveFitFile);
-const importRouteFile = skippingNotKept(saveRouteFile);
-
 /// Parse a FIT buffer, dedupe, and persist. Returns the disposition.
-async function saveFitFile(
+async function importFitFile(
 	buf: Uint8Array,
 	displayName: string,
 	seenIds: Set<string>,
 	seenComposite: Set<string>,
 	existingIdentities: RunIdentity[],
 	collector?: HrZoneCollector,
-): Promise<'imported' | 'skipped'> {
+): Promise<Disposition> {
 	// A parse error propagates so the caller's single catch can record WHY
 	// this member failed; a swallowed 'failed' disposition carried no reason.
 	// TS 6 typed Uint8Array.buffer as ArrayBufferLike (union with
@@ -411,26 +402,26 @@ async function saveFitFile(
 		// index. metadata.garmin_id alone never engaged that guard. (#18)
 		external_id: garminExternalId(parsed.garmin_file_id),
 	});
-	if (saved.heartRateDropped && collector) collector.heartRateDropped++;
+	if (saved?.heartRateDropped && collector) collector.heartRateDropped++;
 
 	if (parsed.garmin_file_id) seenIds.add(parsed.garmin_file_id);
 	seenComposite.add(composite);
 	if (Number.isFinite(startMs)) {
 		existingIdentities.push({ startedAtMs: startMs, distanceM: parsed.distance_m });
 	}
-	return 'imported';
+	return saved ? 'imported' : 'trashed';
 }
 
 /// GPX / TCX fallback path — Garmin exports include user-uploaded
 /// originals in those formats. Synthesises a Run with the basic
 /// distance/duration/track, or, for a TCX recorded without GPS, from its
 /// laps. No FIT file_id, so dedupe is composite-key only.
-async function saveRouteFile(
+async function importRouteFile(
 	file: File,
 	seenComposite: Set<string>,
 	existingIdentities: RunIdentity[],
 	collector?: HrZoneCollector,
-): Promise<'imported' | 'skipped'> {
+): Promise<Disposition> {
 	const { route: r, hrSeries, indoor } = await parseActivityFile(file);
 	if (r === null) {
 		if (indoor === null) throw new Error('File contains no track points');
@@ -497,13 +488,13 @@ async function saveRouteFile(
 		track: waypoints.length > 0 ? waypoints : undefined,
 		title: r.name || null,
 	});
-	if (saved.heartRateDropped && collector) collector.heartRateDropped++;
+	if (saved?.heartRateDropped && collector) collector.heartRateDropped++;
 
 	seenComposite.add(composite);
 	if (Number.isFinite(startMs)) {
 		existingIdentities.push({ startedAtMs: startMs, distanceM });
 	}
-	return 'imported';
+	return saved ? 'imported' : 'trashed';
 }
 
 /// A treadmill TCX: no positions, so the run is what its laps total. A
@@ -515,7 +506,7 @@ async function importIndoorTcx(
 	seenComposite: Set<string>,
 	existingIdentities: RunIdentity[],
 	collector?: HrZoneCollector,
-): Promise<'imported' | 'skipped'> {
+): Promise<Disposition> {
 	if (summary.sport === 'Biking') return 'skipped';
 	const startMs = summary.startedAt ? Date.parse(summary.startedAt) : NaN;
 	if (!Number.isFinite(startMs)) throw new Error('TCX activity has no start time');
@@ -544,8 +535,8 @@ async function importIndoorTcx(
 		hrSeries: hrSeries.length > 0 ? hrSeries : undefined,
 		title: null,
 	});
-	if (saved.heartRateDropped && collector) collector.heartRateDropped++;
+	if (saved?.heartRateDropped && collector) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
 	existingIdentities.push({ startedAtMs: startMs, distanceM });
-	return 'imported';
+	return saved ? 'imported' : 'trashed';
 }

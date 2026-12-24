@@ -1722,7 +1722,8 @@ action can honestly be reversed:
   its Delete for good is in Recently deleted. After the move, say so with
   `toastMovedToTrash`, which links there. The delete itself goes through
   `deleteItem`: a promised restore is never swapped for a permanent delete, and
-  a failed move deletes nothing.
+  a failed move deletes nothing. A run does the same under its own switch,
+  `recently_deleted_runs`, one at a time or in bulk (decisions § 3237).
 
 **One intent, one undo — including a bulk delete.** Dismissing a collapsed group
 of N notifications is a single intent, so it takes a single slot: one `commit`
@@ -1818,7 +1819,9 @@ are mobile-specific:
   a choice between two deletes, one of which cannot be reversed, so a dialog
   and no undo. A food entry keeps its undo, with Delete for good as a second
   button on the bar that asks before it runs. Neither says an item can be
-  restored, or cannot, unless the phone knows (decisions § 3226).
+  restored, or cannot, unless the phone knows (decisions § 3226). Runs, one or
+  many, ask through `confirmDeleteRuns` and are deleted by
+  `deleteRunsEverywhere` (decisions § 3237).
 
 ### Where a whole-entity delete lives — never the primary slot
 

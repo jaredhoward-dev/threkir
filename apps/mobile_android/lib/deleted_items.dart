@@ -153,15 +153,18 @@ Future<TrashMove> sendDelete(
   } else {
     final answer = await api.moveToTrash(kind.wire, id);
     if (answer != TrashMove.off) return answer;
-    recentlyDeletedSwitch.sawOff();
+    recentlyDeletedSwitchOf(kind).sawOff();
   }
   await permanently();
   return TrashMove.off;
 }
 
-/// What this phone last heard about the `recently_deleted` switch, so a delete
-/// can say what will happen to the item without waiting for the server.
+/// What this phone last heard about one of the Recently deleted switches, so a
+/// delete can say what will happen to the item without waiting for the server.
 class RecentlyDeletedSwitch {
+  RecentlyDeletedSwitch(this._isOn);
+
+  final Future<bool?> Function(ApiClient api) _isOn;
   String? _runner;
   bool? _on;
   DateTime? _heardAt;
@@ -184,7 +187,7 @@ class RecentlyDeletedSwitch {
           DateTime.now().difference(heardAt).abs() < _freshFor) {
         return;
       }
-      final on = await api.recentlyDeletedOn().timeout(kBackendLoadTimeout);
+      final on = await _isOn(api).timeout(kBackendLoadTimeout);
       if (on == null || api.userId != runner) return;
       _runner = runner;
       _on = on;
@@ -206,7 +209,17 @@ class RecentlyDeletedSwitch {
   }
 }
 
-final RecentlyDeletedSwitch recentlyDeletedSwitch = RecentlyDeletedSwitch();
+final RecentlyDeletedSwitch recentlyDeletedSwitch =
+    RecentlyDeletedSwitch((api) => api.recentlyDeletedOn());
+
+/// Runs have their own, `recently_deleted_runs` (decisions § 3237).
+final RecentlyDeletedSwitch recentlyDeletedRunsSwitch =
+    RecentlyDeletedSwitch((api) => api.recentlyDeletedRunsOn());
+
+RecentlyDeletedSwitch recentlyDeletedSwitchOf(DeletedItemKind kind) =>
+    kind == DeletedItemKind.run
+        ? recentlyDeletedRunsSwitch
+        : recentlyDeletedSwitch;
 
 const int kDeletedItemsPageSize = 50;
 

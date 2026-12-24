@@ -15132,6 +15132,54 @@ abstract class AppLocalizations {
   /// **'It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can\'t get it back.'**
   String get recentlyDeletedChoice;
 
+  /// Delete dialog for several runs while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)
+  ///
+  /// In en, this message translates to:
+  /// **'They go to Recently deleted, where you can restore them for 28 days. “Delete for good” removes them now, and you can\'t get them back.'**
+  String get recentlyDeletedChoiceMany;
+
+  /// Added to recentlyDeletedChoiceMany when some of the runs being deleted are only on this phone
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was never uploaded, so it can\'t be restored.} other{{count} runs were never uploaded, so they can\'t be restored.}}'**
+  String recentlyDeletedRunsNeverSent(int count);
+
+  /// Delete dialog body for a run while the phone does not know if it can be restored afterwards
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the run with its map and photos.'**
+  String get recentlyDeletedRunBody;
+
+  /// Delete dialog body for several runs while the phone does not know if they can be restored afterwards
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the runs with their maps and photos.'**
+  String get recentlyDeletedRunsBody;
+
+  /// Banner after runs went to Recently deleted
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Deleted {count} run. You can restore it for 28 days.} other{Deleted {count} runs. You can restore them for 28 days.}}'**
+  String recentlyDeletedRunsMoved(int count);
+
+  /// Shown when the account refuses to delete one run, for one of the two reasons named
+  ///
+  /// In en, this message translates to:
+  /// **'This run can\'t be deleted right now. It is still being recorded, or its fundraiser has received donations.'**
+  String get recentlyDeletedRunInUse;
+
+  /// Added after a bulk delete: how many runs the account refused to delete
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was kept, because it is still being recorded or its fundraiser has received donations.} other{{count} runs were kept, because they are still being recorded or their fundraisers have received donations.}}'**
+  String recentlyDeletedRunsInUse(int count);
+
+  /// After an import or a restored backup: how many of its runs were left out because the runner deleted them. Names the page recentlyDeletedTitle
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was not added, because you deleted it. You can restore it from Recently deleted.} other{{count} runs were not added, because you deleted them. You can restore them from Recently deleted.}}'**
+  String recentlyDeletedRunsNotAdded(int count);
+
   /// Banner after an item went to Recently deleted
   ///
   /// In en, this message translates to:

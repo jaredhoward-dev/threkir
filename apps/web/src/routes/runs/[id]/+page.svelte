@@ -140,6 +140,7 @@
 	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import {
 		trackEntersAnyZone,
@@ -795,22 +796,6 @@
 	function handleDelete() {
 		if (!run) return;
 		showDeleteConfirm = true;
-	}
-
-	/// The dialog stays open, spinner on and both buttons locked, until the
-	/// delete settles, so a slow network cannot read as nothing happening and
-	/// invite a second confirm (issue #1374 FS-13).
-	async function confirmDelete() {
-		if (!run) return;
-		try {
-			await deleteRun(run.id);
-		} catch (e) {
-			showDeleteConfirm = false;
-			showToast(m('runDetail.deleteFailed', { error: errorCopy(e, m, 'runDetail.deleteFailed') }), 'error');
-			return;
-		}
-		showDeleteConfirm = false;
-		await goto('/runs');
 	}
 
 	/// The owner's privacy zones as last loaded, or null while they are not
@@ -3177,14 +3162,17 @@
 	/>
 {/if}
 
-<ConfirmDialog
-	open={showDeleteConfirm}
+<DeleteItemDialog
+	bind:open={showDeleteConfirm}
+	kind="run"
+	name={runTitle}
 	title={m('runDetail.deleteDialogTitle')}
 	message={m('runDetail.deleteDialogMessage')}
 	confirmLabel={m('runDetail.delete')}
-	onconfirm={confirmDelete}
-	oncancel={() => showDeleteConfirm = false}
-	danger
+	failed={(e) => m('runDetail.deleteFailed', { error: errorCopy(e, m, 'runDetail.deleteFailed') })}
+	remove={(choice) => deleteRun(run!.id, choice)}
+	ondeleted={() => goto('/runs')}
+	data-testid="run-delete-dialog"
 />
 
 <Modal

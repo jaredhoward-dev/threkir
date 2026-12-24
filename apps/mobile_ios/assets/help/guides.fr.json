@@ -616,7 +616,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Les courses ne vont pas encore dans Supprimés récemment. Une course que vous supprimez l'est définitivement."
+            "text": "Les courses sont activées séparément. Une fois que c'est fait, une course restaurée revient avec sa carte, ses photos, ses kudos et ses commentaires. Si Threkir indique qu'une suppression est irréversible, la course est supprimée définitivement, tout de suite."
           }
         ]
       },

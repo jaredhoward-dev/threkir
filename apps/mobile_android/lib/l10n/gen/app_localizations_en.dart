@@ -9892,6 +9892,70 @@ class AppLocalizationsEn extends AppLocalizations {
       'It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can\'t get it back.';
 
   @override
+  String get recentlyDeletedChoiceMany =>
+      'They go to Recently deleted, where you can restore them for 28 days. “Delete for good” removes them now, and you can\'t get them back.';
+
+  @override
+  String recentlyDeletedRunsNeverSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs were never uploaded, so they can\'t be restored.',
+      one: '$count run was never uploaded, so it can\'t be restored.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunBody =>
+      'This deletes the run with its map and photos.';
+
+  @override
+  String get recentlyDeletedRunsBody =>
+      'This deletes the runs with their maps and photos.';
+
+  @override
+  String recentlyDeletedRunsMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count runs. You can restore them for 28 days.',
+      one: 'Deleted $count run. You can restore it for 28 days.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunInUse =>
+      'This run can\'t be deleted right now. It is still being recorded, or its fundraiser has received donations.';
+
+  @override
+  String recentlyDeletedRunsInUse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs were kept, because they are still being recorded or their fundraisers have received donations.',
+      one:
+          '$count run was kept, because it is still being recorded or its fundraiser has received donations.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recentlyDeletedRunsNotAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs were not added, because you deleted them. You can restore them from Recently deleted.',
+      one:
+          '$count run was not added, because you deleted it. You can restore it from Recently deleted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return '$name is deleted. You can restore it for 28 days.';
   }

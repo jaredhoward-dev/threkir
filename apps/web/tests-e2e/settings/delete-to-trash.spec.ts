@@ -1,9 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
 import { noonOnBrowserDay } from '../fixtures/dates';
 import { readCount } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
+import { insertRun } from '../fixtures/simulate';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { expect, test } from '../fixtures/test';
 
@@ -12,7 +13,8 @@ import { expect, test } from '../fixtures/test';
  * § 3225): the workout, routine and session plan dialogs offer both outcomes,
  * a food entry keeps its undo bar and is deleted for good from the list. The
  * `recently_deleted` switch is open on every local stack (seed.sql); the off
- * state is the database's own refusal, answered by a mock.
+ * state is the database's own refusal, answered by a mock. Runs have a second
+ * switch, `recently_deleted_runs`, which only a move answers for (§ 3237).
  */
 
 const LIST = '**/rest/v1/rpc/list_deleted_items*';
@@ -24,7 +26,11 @@ const SWITCHED_OFF = {
 };
 const BROKEN = { status: 500, contentType: 'application/json', body: '{"message":"boom"}' };
 
-type Table = 'food_log' | 'gym_workouts' | 'gym_routines' | 'session_plans';
+/// The dialog asks for the runs switch by moving a run that cannot exist.
+const NO_RUN = '00000000-0000-0000-0000-000000000000';
+const movedId = (route: Route) => (route.request().postDataJSON() as { p_id: string }).p_id;
+
+type Table = 'runs' | 'food_log' | 'gym_workouts' | 'gym_routines' | 'session_plans';
 interface Kind {
 	kind: string;
 	table: Table;
@@ -253,5 +259,146 @@ test.describe('deletes in the app and Recently deleted', () => {
 		expect(await live('food_log', id)).toBe(1);
 		const { error } = await getAdminClient().from('food_log').delete().eq('id', id);
 		if (error) throw error;
+	});
+
+	const plantRun = (title: string, daysAgo: number, metres = 5_000) =>
+		insertRun({
+			user_id: user.id,
+			started_at: noonOnBrowserDay(-daysAgo),
+			duration_s: 1_800,
+			distance_m: metres,
+			metadata: title ? { title } : {},
+			track: [
+				{ lat: 51.5, lng: -0.12, ts: noonOnBrowserDay(-daysAgo) },
+				{ lat: 51.51, lng: -0.12, ts: noonOnBrowserDay(-daysAgo) },
+			],
+		});
+	const files = async (id: string) => {
+		const { data, error } = await getAdminClient().storage.from('runs').list(user.id, { search: id });
+		if (error) throw error;
+		return data.map((f) => f.name);
+	};
+	async function askAboutRun(id: string) {
+		await page.goto(`/runs/${id}`);
+		await page.getByRole('button', { name: 'Delete run' }).click();
+		return page.getByTestId('run-delete-dialog');
+	}
+
+	test('run: Delete keeps it with its map for 28 days, and a restore puts it back', async () => {
+		const id = await plantRun('E2E trash run', 1);
+		const dialog = await askAboutRun(id);
+		await expect(dialog).toContainText('you can restore it for 28 days');
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page).toHaveURL(/\/runs$/);
+		await expect(toasts()).toContainText('E2E trash run is deleted. You can restore it for 28 days.');
+		expect([await live('runs', id), await trashed(id)]).toEqual([0, 1]);
+		expect(await files(id)).toEqual([`${id}.json.gz`]);
+
+		await page.getByTestId('toast-action').click();
+		await page.getByRole('button', { name: 'Restore E2E trash run', exact: true }).click();
+		await expect(toasts()).toContainText('E2E trash run is restored.');
+		expect(await live('runs', id)).toBe(1);
+
+		await page.goto('/runs?view=grid');
+		await page.getByLabel('Date range').selectOption('all');
+		await expect(page.locator(`a[href$="/runs/${id}"]`).first()).toBeVisible();
+	});
+
+	test('run: Delete for good takes the row and its files', async () => {
+		const id = await plantRun('E2E gone run', 1);
+		const dialog = await askAboutRun(id);
+		await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
+		await expect(page).toHaveURL(/\/runs$/);
+		await expect(toasts()).toContainText('E2E gone run is deleted for good.');
+		expect([await live('runs', id), await trashed(id)]).toEqual([0, 0]);
+		expect(await files(id)).toEqual([]);
+	});
+
+	test('run: while only the runs switch is off, the dialog promises no restore', async ({ mockRoute }) => {
+		const id = await plantRun('E2E old way run', 1);
+		await mockRoute(page, MOVE, (route) => route.fulfill(SWITCHED_OFF));
+		const dialog = await askAboutRun(id);
+		await expect(dialog).toContainText('This cannot be undone');
+		await expect(dialog.getByRole('button', { name: 'Delete for good' })).toHaveCount(0);
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page).toHaveURL(/\/runs$/);
+		expect([await live('runs', id), await trashed(id)]).toEqual([0, 0]);
+	});
+
+	test('run: a run still being recorded is refused, and the reason is said', async ({ mockRoute }) => {
+		const id = await plantRun('E2E busy run', 1);
+		await mockRoute(page, MOVE, (route) =>
+			movedId(route) === NO_RUN
+				? route.fulfill({ status: 200, contentType: 'application/json', body: '"not_found"' })
+				: route.fulfill({
+						status: 400,
+						contentType: 'application/json',
+						body: JSON.stringify({ code: '55006', message: 'in use', details: null, hint: null }),
+					}),
+		);
+		const dialog = await askAboutRun(id);
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page.getByTestId('toast-live-assertive')).toContainText('still being recorded');
+		expect(await live('runs', id)).toBe(1);
+	});
+
+	async function selectRuns(ids: string[]) {
+		await page.goto('/runs?view=grid');
+		await page.getByLabel('Date range').selectOption('all');
+		await expect(page.locator(`a.run-card[href$="/runs/${ids[0]}"]`)).toBeVisible();
+		const order = await page.locator('.run-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('href') ?? ''));
+		await page.getByRole('button', { name: 'Select', exact: true }).click();
+		for (const id of ids) await page.locator('.run-card').nth(order.findIndex((h) => h.endsWith(id))).click();
+		await page.locator('.bulk-bar').getByRole('button', { name: 'Delete' }).click();
+		return page.getByTestId('runs-delete-dialog');
+	}
+	async function clearRuns() {
+		const { error } = await getAdminClient().from('runs').delete().eq('user_id', user.id);
+		if (error) throw error;
+	}
+
+	test('bulk delete: every run can be restored, and each is told apart by its day', async () => {
+		await clearRuns();
+		const ids = [await plantRun('', 2), await plantRun('', 3)];
+		const dialog = await selectRuns(ids);
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(toasts()).toContainText('Deleted 2 runs. You can restore them for 28 days.');
+		await expect(dialog).toHaveCount(0);
+		await page.getByTestId('toast-action').click();
+		const names = await page.getByTestId('deleted-item').locator('.name').allTextContents();
+		expect(names).toHaveLength(2);
+		expect(new Set(names).size).toBe(2);
+	});
+
+	test('bulk delete: a run that failed stays selected, and both halves are said', async ({ mockRoute }) => {
+		await clearRuns();
+		const ids = [await plantRun('E2E one', 2), await plantRun('E2E two', 3)];
+		await mockRoute(page, MOVE, (route) =>
+			movedId(route) === ids[1] ? route.fulfill(BROKEN) : route.continue(),
+		);
+		const dialog = await selectRuns(ids);
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page.getByTestId('toast-live-assertive')).toContainText(
+			'Deleted 1 run. You can restore it for 28 days. 1 run could not be deleted.',
+		);
+		await expect(page.locator('.bulk-bar')).toContainText('1 selected');
+		await expect(page.locator('.run-card')).toHaveCount(1);
+		expect([await live('runs', ids[0]), await live('runs', ids[1])]).toEqual([0, 1]);
+	});
+
+	test('bulk delete: switched off part way, it asks again about the rest only', async ({ mockRoute }) => {
+		await clearRuns();
+		const ids = [await plantRun('E2E one', 2), await plantRun('E2E two', 3)];
+		await mockRoute(page, MOVE, (route) =>
+			movedId(route) === ids[1] ? route.fulfill(SWITCHED_OFF) : route.continue(),
+		);
+		const dialog = await selectRuns(ids);
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(dialog).toContainText('Delete 1 run?');
+		await expect(dialog).toContainText('permanently');
+		expect([await trashed(ids[0]), await live('runs', ids[1])]).toEqual([1, 1]);
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		expect([await live('runs', ids[1]), await trashed(ids[1])]).toEqual([0, 0]);
 	});
 });

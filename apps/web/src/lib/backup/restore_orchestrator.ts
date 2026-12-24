@@ -90,6 +90,8 @@ export interface RestoreResult {
 	foodLogImported: number;
 	/** Runs the account already has under another id or in Recently deleted, left as they are. */
 	runsAlreadyHere: number;
+	/** Runs the runner deleted and can still restore. Not added again. */
+	runsInTrash: number;
 	/** The archive came from another account, so its rows got new ids. */
 	copied: boolean;
 	profileRestored: boolean;
@@ -132,6 +134,8 @@ export function noteIncompleteArchive(
 /** The rows an account already has, which decide the id a restored row gets. */
 export interface OwnedRows {
 	runIds: ReadonlySet<string>;
+	/** Runs in Recently deleted, by the id they had. */
+	trashedRunIds: ReadonlySet<string>;
 	/** `external_id` → run id, for the per-account unique index on it. */
 	runIdByExternalId: ReadonlyMap<string, string>;
 	/** Start and distance of every run, to tell one that came by another way. */
@@ -191,7 +195,10 @@ export interface RestoreBackend {
 	upsertGymWorkout(row: JsonObject): Promise<void>;
 	upsertGymSets(rows: JsonObject[]): Promise<void>;
 	upsertFood(rows: JsonObject[]): Promise<void>;
-	/** False when the database kept no row: the run is in Recently deleted. */
+	/**
+	 * False when the database skipped the run because it is in Recently
+	 * deleted, found by its id or by its `external_id`.
+	 */
 	upsertRun(row: JsonObject): Promise<boolean>;
 	upsertRoute(row: JsonObject): Promise<void>;
 	/**
@@ -265,6 +272,7 @@ export interface RestoreOrchestrateOptions {
 
 const NOTHING_OWNED: OwnedRows = {
 	runIds: new Set(),
+	trashedRunIds: new Set(),
 	runIdByExternalId: new Map(),
 	runIdentities: [],
 	restoredAtByRunId: new Map(),
@@ -291,6 +299,7 @@ export async function restoreOrchestrate(
 		gymWorkoutsImported: 0,
 		foodLogImported: 0,
 		runsAlreadyHere: 0,
+		runsInTrash: 0,
 		copied: false,
 		profileRestored: false,
 		warnings: [],
@@ -423,6 +432,13 @@ export async function restoreOrchestrate(
 			}
 
 			const warningsBefore = result.warnings.length;
+			// Before its files: Storage refuses those of a run in the trash.
+			if (!here && owned.trashedRunIds.has(newId)) {
+				result.runsInTrash++;
+				i++;
+				continue;
+			}
+
 			let trackUrl: string | undefined;
 			const trackBytes = await parsed.getTrackBytes(origId);
 			if (trackBytes) {
@@ -495,7 +511,7 @@ export async function restoreOrchestrate(
 				if (await upsertRunWithoutDeadLinks(backend, known.row)) {
 					result.runsImported++;
 				} else {
-					result.runsAlreadyHere++;
+					result.runsInTrash++;
 					// Storage refuses a trashed run's files, which is no problem to report.
 					result.warnings.length = warningsBefore;
 					if (trackUrl !== undefined) result.tracksUploaded--;

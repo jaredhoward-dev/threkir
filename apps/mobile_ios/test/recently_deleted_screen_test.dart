@@ -175,6 +175,21 @@ void main() {
     expect(find.text('Session plan'), findsOneWidget);
   });
 
+  testWidgets('a run says its day, which stands in for a missing name',
+      (tester) async {
+    DeletedItem run(String id, String? name) => DeletedItem(
+          kind: DeletedItemKind.run,
+          id: id,
+          name: name,
+          itemDate: DateTime.utc(2026, 11, 3, 12),
+          deletedAt: _now,
+          expiresAt: _now.add(const Duration(days: 28)),
+        );
+    await _pump(tester, _FakeApi([run('a', null), run('b', 'Morning loop')]));
+    expect(find.text('Run · Nov 3, 2026'), findsNWidgets(2));
+    expect(find.text('Morning loop'), findsOneWidget);
+  });
+
   testWidgets('loading, then empty', (tester) async {
     final api = _FakeApi(const []);
     await tester.pumpWidget(MaterialApp(

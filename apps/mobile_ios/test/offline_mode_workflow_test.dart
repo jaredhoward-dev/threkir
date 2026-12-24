@@ -53,6 +53,9 @@ class _SignInControllableApi extends ApiClient {
   }
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {}
 }
 

@@ -6,7 +6,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RunNotKeptError } from '../core/supabase_error';
 
 import { gzipSync } from 'node:zlib';
 
@@ -87,6 +86,8 @@ class Account implements StravaArchiveStore {
 	here = true;
 	failPhoto = (_path: string) => false;
 	onSave = () => {};
+	/// External ids the runner deleted and can still restore.
+	trash = new Set<string>();
 
 	signedIn = () => this.here;
 	existingRuns = async () => [
@@ -106,6 +107,7 @@ class Account implements StravaArchiveStore {
 	shoes = async () => this.gear;
 	saveRun = async (input: StravaRunInput) => {
 		this.onSave();
+		if (this.trash.has(input.external_id)) return null;
 		if (this.runs.some((r) => r.input.external_id === input.external_id)) {
 			throw Object.assign(new Error('duplicate key'), { code: '23505' });
 		}
@@ -261,13 +263,21 @@ test('a run another tab added first counts as already here', async () => {
 	assert.deepEqual([out.imported, out.skipped, out.failed], [0, 1, 0]);
 });
 
-test('a run in Recently deleted is counted as skipped, not failed', async () => {
+test('a run waiting in Recently deleted is counted as that, not added and not failed', async () => {
 	const account = new Account();
-	account.saveRun = async () => {
-		throw new RunNotKeptError();
-	};
-	const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1' }]) }), account);
-	assert.deepEqual([out.imported, out.skipped, out.failed], [0, 1, 0]);
+	account.trash.add('strava:1');
+	const file = await zipOf({
+		'activities.csv': csv([
+			{ id: '1', file: 'activities/1.geojson', media: 'media/a.jpg' },
+			{ id: '2', date: 'Mar 12, 2019, 1:15:00 AM' },
+		]),
+		'activities/1.geojson': TRACK,
+		'media/a.jpg': 'a',
+	});
+	const out = await importStravaZip(file, account);
+	assert.deepEqual([out.imported, out.skipped, out.trashed, out.failed], [1, 0, 1, 0]);
+	assert.equal(out.missingMaps.items.length + out.missingPhotos.items.length, 0);
+	assert.deepEqual(account.runs.map((r) => r.input.external_id), ['strava:2']);
 });
 
 /// A FIT recorded on a treadmill: three heart-rate records with no position,

@@ -73,6 +73,7 @@ function recordingBackend() {
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
+				trashedRunIds: new Set<string>(),
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
 				restoredAtByRunId: new Map(),

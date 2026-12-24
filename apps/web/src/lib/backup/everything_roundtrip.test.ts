@@ -63,6 +63,7 @@ class Database {
 						.filter((r) => typeof r.external_id === 'string')
 						.map((r) => [r.external_id as string, r.id as string])
 				),
+				trashedRunIds: new Set<string>(),
 				restoredAtByRunId: new Map(
 					this.owned(this.runs, uid).flatMap((r) => {
 						const at = (r.metadata as JsonObject | undefined)?.restored_at;

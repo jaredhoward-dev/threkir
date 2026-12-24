@@ -42,9 +42,11 @@ test('a file with no start time is refused, not dated today', () => {
 	assert.match(source, /if \(firstTs === undefined\) throw new Error/);
 });
 
-test('a run in Recently deleted counts as skipped, from every kind of file', () => {
-	assert.match(source, /if \(err instanceof RunNotKeptError\) return 'skipped';/);
-	assert.match(source, /const importFitFile = skippingNotKept\(saveFitFile\);/);
-	assert.match(source, /const importRouteFile = skippingNotKept\(saveRouteFile\);/);
-	assert.equal((source.match(/\bsave(?:Fit|Route)File\b/g) ?? []).length, 4, 'a caller goes round it');
+test('an activity the runner deleted and can restore is not counted as a failure or as already here', () => {
+	assert.equal((source.match(/return saved \? 'imported' : 'trashed';/g) ?? []).length, 3);
+	assert.equal((source.match(/else if \(handled === 'trashed'\) progress\.trashed/g) ?? []).length, 2);
+	const data = stripComments(readFileSync(resolve('src/lib/core/data.ts'), 'utf-8'));
+	const from = data.indexOf('export async function saveRun(input');
+	const body = data.slice(from, data.indexOf('\n}\n', from));
+	assert.match(body, /\.maybeSingle\(\);[\s\S]*?if \(!data\) return null;/);
 });

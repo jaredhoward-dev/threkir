@@ -39,6 +39,9 @@ class _FakeApi extends ApiClient {
   /// `saveImportedRuns` reports them: local id to the server's.
   List<Map<String, String>> alreadyStoredByCall = const [];
   Set<String> holdsMore = const {};
+
+  /// Which of those the runner deleted and can still restore.
+  Set<String> inTrash = const {};
   final List<List<String>> batches = [];
 
   /// Which push each batch went through: an import adds only, and the route
@@ -75,6 +78,7 @@ class _FakeApi extends ApiClient {
       alreadyStored:
           call < alreadyStoredByCall.length ? alreadyStoredByCall[call] : const {},
       holdsMore: holdsMore,
+      inTrash: inTrash,
     );
   }
 }
@@ -273,6 +277,30 @@ void main() {
       expect(store.blockedReason('run-b'), RunPushBlockReason.alreadyInAccount);
       expect(store.unsyncedRuns, isEmpty);
       expect(find.textContaining(l10n.historySyncBlocked(1)), findsOneWidget);
+      expect(
+          find.textContaining(l10n.importStatusAlreadyHere(1)), findsNothing);
+    });
+
+    testWidgets('gives up a run the runner deleted, and says where it is',
+        (tester) async {
+      final store = await _makeStore();
+      final api = _FakeApi()
+        ..alreadyStoredByCall = [
+          {'run-b': 'run-b'}
+        ]
+        ..inTrash = {'run-b'};
+      await _pump(
+        tester,
+        store,
+        api,
+        workouts: _import([_hcRun('a', 0), _hcRun('b', 1)]),
+      );
+
+      await _tapAndDrain(tester, _importButton);
+
+      expect(store.summaryRuns.map((r) => r.id), ['run-a']);
+      expect(find.textContaining(l10n.recentlyDeletedRunsNotAdded(1)),
+          findsOneWidget);
       expect(
           find.textContaining(l10n.importStatusAlreadyHere(1)), findsNothing);
     });

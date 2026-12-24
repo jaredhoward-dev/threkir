@@ -286,7 +286,7 @@ void main() {
       final result = await BackupService(api: api).restore(zipFile: zipFile);
 
       expect(result.runsImported, 1);
-      expect(result.runsAlreadyHere, 1);
+      expect(result.runsInTrash, 1);
       expect(result.tracksUploaded, 0);
       expect(result.warnings, isEmpty);
     });

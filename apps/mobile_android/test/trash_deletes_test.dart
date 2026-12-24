@@ -272,7 +272,7 @@ void main() {
   group('RecentlyDeletedSwitch', () {
     test('keeps the last answer, asks at most once in a while, and forgets it '
         'for another runner', () async {
-      final known = RecentlyDeletedSwitch();
+      final known = RecentlyDeletedSwitch((api) => api.recentlyDeletedOn());
       final server = _Server();
       await known.ask(server);
       expect(known.onFor('u1'), isNull, reason: 'no answer is not "off"');
@@ -290,7 +290,7 @@ void main() {
     });
 
     test('an answer that arrives after signing out is dropped', () async {
-      final known = RecentlyDeletedSwitch();
+      final known = RecentlyDeletedSwitch((api) => api.recentlyDeletedOn());
       final server = _Server()..answersSwitch = true;
       final asking = known.ask(server);
       server.runner = 'u2';

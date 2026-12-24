@@ -25,6 +25,8 @@ export interface DeletedItemRow {
 	item_kind: string;
 	item_id: string;
 	name: string | null;
+	/// Null for an item that has no day of its own, such as a routine.
+	item_date: string | null;
 	deleted_at: string;
 	expires_at: string;
 }
@@ -35,6 +37,7 @@ export interface DeletedItem {
 	kind: DeletedItemKind;
 	id: string;
 	name: string | null;
+	itemDate: string | null;
 	deletedAt: string;
 	expiresAt: string;
 }
@@ -49,6 +52,7 @@ export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
 		kind,
 		id: row.item_id,
 		name: row.name?.trim() || null,
+		itemDate: row.item_date,
 		deletedAt: row.deleted_at,
 		expiresAt: row.expires_at,
 	};
@@ -161,6 +165,39 @@ export async function runDelete(choice: DeleteChoice, steps: DeleteSteps): Promi
 	// was lost.
 	if (answer === 'not_found') return 'deleted';
 	throw new Error('move_to_trash: unexpected answer');
+}
+
+/// SQLSTATE 55006: the database will not put this run in the trash, because it
+/// is still being recorded or a payment must always find it.
+export function isRunInUse(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '55006';
+}
+
+export interface BulkDeleteOutcome {
+	trashed: string[];
+	/// Gone, and not to the trash.
+	deleted: string[];
+	failed: string[];
+	/// Set when the trash was switched off part way through a delete that
+	/// promised a restore. The ids it stopped are in `failed`.
+	off: unknown;
+}
+
+/// Sorts what became of each item of a bulk delete.
+export function bulkDeleteOutcome(
+	ids: readonly string[],
+	results: readonly PromiseSettledResult<DeleteOutcome>[],
+	choice: DeleteChoice,
+): BulkDeleteOutcome {
+	const out: BulkDeleteOutcome = { trashed: [], deleted: [], failed: [], off: null };
+	for (const [i, r] of results.entries()) {
+		if (r.status === 'fulfilled') out[r.value].push(ids[i]);
+		else {
+			out.failed.push(ids[i]);
+			if (choice === 'restorable' && isRecentlyDeletedOff(r.reason)) out.off = r.reason;
+		}
+	}
+	return out;
 }
 
 /// The row that takes focus when `removed` leaves the list: the one that moves

@@ -27,7 +27,7 @@ import {
 } from './garmin-fit';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
-import { isDuplicateKeyError, RunNotKeptError, thrownMessage } from '../core/supabase_error';
+import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
 import { gunzipBlob } from '../util/gunzip';
@@ -60,6 +60,8 @@ export interface StravaZipProgress {
 	imported: number;
 	/// Already here, from Strava or from anywhere else.
 	skipped: number;
+	/// Deleted by the runner, who can still restore them. Not added again.
+	trashed: number;
 	/// Activities of a kind this app does not import.
 	leftOut: Partial<Record<StravaLeftOutKind, number>>;
 	/// Photos past the per-activity limit.
@@ -123,9 +125,10 @@ export interface StravaArchiveStore {
 	/// partial list would import what it could not see a second time.
 	existingRuns(): Promise<ExistingRun[]>;
 	shoes(): Promise<ShoeLike[]>;
+	/// Null when the runner deleted the activity and can still restore it.
 	saveRun(
 		run: StravaRunInput,
-	): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean }>;
+	): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean } | null>;
 	attachTrack(
 		runId: string,
 		input: { track: TrackPoint[]; embedded_bests: Partial<Record<EmbeddedBestColumn, number>> },
@@ -143,6 +146,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		total: 0,
 		imported: 0,
 		skipped: 0,
+		trashed: 0,
 		leftOut: {},
 		droppedPhotos: 0,
 		droppedHeartRate: 0,
@@ -383,12 +387,16 @@ async function importOne(
 		});
 	} catch (err) {
 		// Another tab, or the connected account, added it since this import
-		// read the list. Or the runner has it in Recently deleted.
-		if (isDuplicateKeyError(err) || err instanceof RunNotKeptError) {
+		// read the list.
+		if (isDuplicateKeyError(err)) {
 			progress.skipped++;
 			return;
 		}
 		throw err;
+	}
+	if (saved === null) {
+		progress.trashed++;
+		return;
 	}
 	progress.imported++;
 	progress.droppedPhotos += photos.dropped;

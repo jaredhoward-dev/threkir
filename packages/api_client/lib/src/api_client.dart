@@ -1450,12 +1450,74 @@ class ApiClient {
       debugPrint('saveRunsBatch: push failed after the comparison: $e');
       outcome = RunPushOutcome(retryable: {for (final r in send) r.id});
     }
+    return _noteTrashed(
+        send,
+        RunPushOutcome(
+          retryable: {...outcome.retryable, ...waiting},
+          blocked: outcome.blocked,
+          refused: outcome.refused,
+          alreadyStored: check.storedAs,
+          holdsMore: check.holdsMore,
+        ));
+  }
+
+  /// [outcome] with the members of [sent] that are in Recently deleted told
+  /// apart. The account skips such a row without an error and refuses its
+  /// files, so without this one reads as saved and the other as a failure to
+  /// try again for 28 days (decisions § 3237).
+  ///
+  /// An imported copy is given up like one the account already has. Any other
+  /// run is parked, so the runner says whether to keep it. A check that fails
+  /// leaves [outcome] as it was.
+  Future<RunPushOutcome> _noteTrashed(
+      List<Run> sent, RunPushOutcome outcome) async {
+    if (sent.isEmpty) return outcome;
+    final trashed = <String>{};
+    try {
+      final all = await trashedRunIds();
+      if (all.isEmpty) return outcome;
+      trashed.addAll([
+        for (final r in sent)
+          if (all.contains(r.id)) r.id,
+      ]);
+      // Skipped for its external id, under another id than the deleted one.
+      final named = [
+        for (final r in sent)
+          if ((r.externalId ?? '').isNotEmpty &&
+              !trashed.contains(r.id) &&
+              !outcome.failedIds.contains(r.id))
+            r.id,
+      ];
+      if (named.isNotEmpty) {
+        final landed = await fetchRunOwners(named);
+        trashed.addAll(named.where((id) => !landed.containsKey(id)));
+      }
+    } catch (e) {
+      debugPrint('runs in the trash not checked: ${safeErrorLabel(e)}');
+    }
+    if (trashed.isEmpty) return outcome;
+    final imports = {
+      for (final r in sent)
+        if (trashed.contains(r.id) && runIsImport(r)) r.id,
+    };
     return RunPushOutcome(
-      retryable: {...outcome.retryable, ...waiting},
-      blocked: outcome.blocked,
-      refused: outcome.refused,
-      alreadyStored: check.storedAs,
-      holdsMore: check.holdsMore,
+      retryable: outcome.retryable.difference(trashed),
+      blocked: {
+        for (final e in outcome.blocked.entries)
+          if (!trashed.contains(e.key)) e.key: e.value,
+        for (final id in trashed.difference(imports))
+          id: RunPushBlockReason.deletedElsewhere,
+      },
+      refused: {
+        for (final e in outcome.refused.entries)
+          if (!trashed.contains(e.key)) e.key: e.value,
+      },
+      alreadyStored: {
+        ...outcome.alreadyStored,
+        for (final id in imports) id: id,
+      },
+      holdsMore: outcome.holdsMore,
+      inTrash: imports,
     );
   }
 
@@ -1607,17 +1669,18 @@ class ApiClient {
       ...near,
     };
     // One with our own id is a push whose answer was lost: it has landed.
-    final outcome = await _saveRuns(
-        [for (final r in fresh) if (near[r.id] == null) r],
-        insertOnly: true,
-        onProgress: onProgress);
-    return RunPushOutcome(
-      retryable: outcome.retryable,
-      blocked: outcome.blocked,
-      refused: outcome.refused,
-      alreadyStored: {for (final e in stored.entries) e.key: e.value.id},
-      holdsMore: _holdingMore(runs, stored),
-    );
+    final send = [for (final r in fresh) if (near[r.id] == null) r];
+    final outcome =
+        await _saveRuns(send, insertOnly: true, onProgress: onProgress);
+    return _noteTrashed(
+        send,
+        RunPushOutcome(
+          retryable: outcome.retryable,
+          blocked: outcome.blocked,
+          refused: outcome.refused,
+          alreadyStored: {for (final e in stored.entries) e.key: e.value.id},
+          holdsMore: _holdingMore(runs, stored),
+        ));
   }
 
   /// For each of [runs] the server already holds as another row, that row.
@@ -3050,19 +3113,15 @@ class ApiClient {
   /// column survive untouched.
   ///
   /// A route, race listing or event that is gone since the backup was made
-  /// costs the run that link, never the run.
-  ///
-  /// False when the database kept no row: the runner has the run in Recently
-  /// deleted (decisions § 3224).
+  /// costs the run that link, never the run. False when the account skipped the
+  /// row because the runner deleted that run and can still restore it.
   Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async {
     var next = row;
     for (;;) {
       try {
-        final kept = await _client
-            .from(RunRow.table)
-            .upsert(next)
-            .select(RunRow.colId);
-        return kept.isNotEmpty;
+        final saved =
+            await _client.from(RunRow.table).upsert(next).select(RunRow.colId);
+        return saved.isNotEmpty;
       } on PostgrestException catch (e) {
         final link = deadRunLink(e);
         if (link == null || !next.containsKey(link)) rethrow;
@@ -10481,6 +10540,60 @@ class ApiClient {
     } catch (_) {
       return null;
     }
+  }
+
+  /// [recentlyDeletedOn] for runs, which have a switch of their own that no
+  /// read is refused by. Moving a run that cannot exist asks it and changes
+  /// nothing (decisions § 3237).
+  Future<bool?> recentlyDeletedRunsOn() async {
+    try {
+      return await moveToTrash('run', '00000000-0000-0000-0000-000000000000') !=
+          TrashMove.off;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The runner's runs that are in Recently deleted. Empty while the switch is
+  /// off; throws when it could not be read.
+  Future<Set<String>> trashedRunIds() async {
+    const page = 200;
+    final out = <String>{};
+    String? before;
+    for (;;) {
+      final List<dynamic> rows;
+      try {
+        rows = await _client.rpc('list_deleted_items',
+            params: {'p_before': ?before, 'p_limit': page}, get: true);
+      } on PostgrestException catch (e) {
+        if (e.code == _recentlyDeletedOffCode) return const {};
+        rethrow;
+      }
+      for (final row in rows) {
+        if (row['item_kind'] == 'run') out.add(row['item_id'] as String);
+      }
+      if (rows.length < page) return out;
+      before = rows.last['deleted_at'] as String;
+    }
+  }
+
+  /// Brings [runId] back from Recently deleted. True when it is back, now or
+  /// already; false when it is not there to restore. Throws when something
+  /// saved since has its place, or the server did not answer.
+  Future<bool> restoreTrashedRun(String runId) async {
+    final Object? answer;
+    try {
+      answer = await _client.rpc('restore_deleted_item',
+          params: {'p_kind': 'run', 'p_id': runId});
+    } on PostgrestException catch (e) {
+      if (e.code == _recentlyDeletedOffCode) return false;
+      rethrow;
+    }
+    return switch (answer) {
+      'restored' || 'already_restored' => true,
+      'not_found' => false,
+      _ => throw FormatException('restore_deleted_item: answered $answer'),
+    };
   }
 
   /// `feature_not_supported`, which only the switch raises in these functions.
