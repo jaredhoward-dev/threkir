@@ -20,7 +20,7 @@ The other three write (issue #1684 P5.11, decisions § 3249), each change one at
 | Skill | Tools it may call that change something | Flags they need |
 |---|---|---|
 | Log a workout | `log_gym_workout`, `log_manual_run`, `mark_planned_workout` | `mcp_gym_log_write`, `mcp_training_write`, `mcp_plan_upkeep` |
-| Fix a mistake | `undo_gym_workout`, `update_food_entry`, `delete_food_entry`, `correct_added_water`, `undo_plan_change`, `mark_planned_workout`; and the asks `request_gym_workout_edit`, `request_gym_workout_delete`, `request_run_edit`, `request_water_total`, `request_saved_meal_edit` | the three above, `mcp_food_write`, `mcp_water_write`, `mcp_own_data_write` |
+| Fix a mistake | `undo_gym_workout`, `update_food_entry`, `delete_food_entry`, `correct_added_water`, `undo_plan_change`, `mark_planned_workout`; and the asks `request_gym_workout_edit`, `request_gym_workout_delete`, `request_run_edit`, `request_water_total`, `request_saved_meal_edit`, `request_food_entry_edit`, `request_food_entry_delete` | the three above, `mcp_food_write`, `mcp_water_write`, `mcp_own_data_write` |
 | Weekly tidy-up | `undo_gym_workout`, `delete_food_entry`, `mark_planned_workout`, `add_water`, `log_food`; and the asks `request_gym_workout_delete`, `request_water_total` | the same |
 
 A `request_` tool changes nothing: the runner approves it in Threkir under Waiting for you, and the skills say that it waits. No tool removes a run or changes its distance, time or start, and the skills say so; `request_run_edit` asks to change its title, notes, activity type or did-not-finish. A tool whose flag is off is not offered, and each skill then sends the runner to the app.
