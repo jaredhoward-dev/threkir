@@ -12096,7 +12096,7 @@ export type Database = {
         Returns: undefined
       }
       trashed_runs_for_health_erase: {
-        Args: { p_user_id: string }
+        Args: { p_after?: string; p_limit?: number; p_user_id: string }
         Returns: {
           has_hr: boolean
           id: string

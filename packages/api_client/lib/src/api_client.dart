@@ -3035,12 +3035,18 @@ class ApiClient {
   ///
   /// A route, race listing or event that is gone since the backup was made
   /// costs the run that link, never the run.
-  Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {
+  ///
+  /// False when the database kept no row: the runner has the run in Recently
+  /// deleted (decisions § 3224).
+  Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async {
     var next = row;
     for (;;) {
       try {
-        await _client.from(RunRow.table).upsert(next);
-        return;
+        final kept = await _client
+            .from(RunRow.table)
+            .upsert(next)
+            .select(RunRow.colId);
+        return kept.isNotEmpty;
       } on PostgrestException catch (e) {
         final link = deadRunLink(e);
         if (link == null || !next.containsKey(link)) rethrow;

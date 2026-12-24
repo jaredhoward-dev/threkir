@@ -9,6 +9,7 @@ import {
   GRANDFATHERED_VIOLATIONS,
   UnlexableMigration,
   auditMigrations,
+  busyTablesLocked,
   findOnlineSafetyViolations,
 } from './check_migration_online_safety.mjs';
 
@@ -206,7 +207,7 @@ test('the allowlist exempts the one constraint it names and nothing else', () =>
   assert.deepEqual(unmatched, []);
   assert.deepEqual(
     violations.map((v) => `${v.table}.${v.constraint}`),
-    ['runs.runs_b_chk', 'jobs.jobs_kind_chk'],
+    ['runs.runs_b_chk', 'jobs.jobs_kind_chk', 'jobs.runs'],
   );
 });
 
@@ -401,12 +402,12 @@ test('a quoted VALIDATE target is unnamed, so no allowlist entry can cover it', 
   assert.equal(findings[0].constraint, null);
 });
 
-test('the grandfathered set covers both violation kinds', () => {
+test('the grandfathered set covers every violation kind', () => {
   // The shipped history holds 11 files that wrote both halves of the two-step
   // into one transaction. If the list ever loses that half, the assertion that
   // the tree is clean would be passing over a rule nothing exercises.
   const kinds = new Set(GRANDFATHERED_VIOLATIONS.map((e) => e.kind));
-  assert.deepEqual([...kinds].sort(), ['blocking_add', 'index_under_exclusive', 'same_txn_validate']);
+  assert.deepEqual([...kinds].sort(), ['blocking_add', 'index_under_exclusive', 'same_txn_validate', 'two_tables_locked']);
 });
 
 test('an index built after the same file took ACCESS EXCLUSIVE on its table is flagged', () => {
@@ -527,4 +528,31 @@ test('an index_under_exclusive entry exempts that index and not a second one in 
   assert.deepEqual(unmatched, []);
   assert.equal(violations.length, 1);
   assert.equal(violations[0].constraint, 'runs_y_idx');
+});
+
+test('a file that locks two busy tables is flagged, and one that locks a second for nobody is not', () => {
+  const kinds = (/** @type {string} */ sql) =>
+    auditMigrations([{ filename: '29990101000000_x.sql', sql }], []).violations.map((v) => [v.kind, v.constraint, v.table]);
+  const swap = `alter table public.jobs drop constraint jobs_kind_chk;
+    alter table public.jobs add constraint jobs_kind_chk check (kind in ('a')) not valid;`;
+  assert.deepEqual(kinds(`${swap} create trigger t before insert on public.runs for each row execute function f();`), [
+    ['two_tables_locked', 'jobs', 'runs'],
+  ]);
+  assert.deepEqual(kinds(`${swap} create policy "Own files" on storage.objects for select using (true);`), [
+    ['two_tables_locked', 'jobs', 'storage.objects'],
+  ]);
+  assert.deepEqual(kinds(`${swap} drop trigger if exists t on jobs;`), []);
+  assert.deepEqual(kinds(`${swap} alter table runs validate constraint runs_x_chk;`), []);
+  assert.deepEqual(kinds(`${swap} create table food_log (id uuid); alter table food_log enable row level security;`), []);
+  assert.deepEqual(kinds(`${swap} create function f() returns void language sql as $$ alter table runs add y int $$;`), []);
+});
+
+test('the Recently deleted, water and plan-advice files each lock one busy table', () => {
+  const files = committedMigrations().filter((m) =>
+    /^(20280422180|202805010[09]|20280501100|202805020900|20280502100)/.test(m.filename),
+  );
+  assert.ok(files.length >= 12, `${files.length} files`);
+  for (const { filename, sql } of files) {
+    assert.ok(busyTablesLocked(sql).length <= 1, `${filename}: ${busyTablesLocked(sql).map((l) => l.table).join(', ')}`);
+  }
 });

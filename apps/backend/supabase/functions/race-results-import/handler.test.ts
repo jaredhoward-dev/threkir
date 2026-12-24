@@ -86,7 +86,7 @@ function fakeClient(script: Script) {
         if (table === 'public_race_listings') return script.listing ?? { data: RSU_LISTING, error: null };
         if (table === 'user_settings') return { data: null, error: null };
         if (table === 'runs' && call.ops[0]?.[0] === 'insert') {
-          return { data: null, error: script.insertError ?? null };
+          return { data: script.insertError ? null : (call.ops[0][1] as unknown[]).map(() => ({ id: 'new' })), error: script.insertError ?? null };
         }
         if (table === 'runs') return { data: [], error: null };
         throw new Error(`unscripted call on ${table}`);

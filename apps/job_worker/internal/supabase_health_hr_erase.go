@@ -59,14 +59,18 @@ func (c *SupabaseClient) ListRunsForHealthErase(ctx context.Context, userID, aft
 	return out, nil
 }
 
-// ListTrashedRunsForHealthErase calls `trashed_runs_for_health_erase` (migration
-// 20280501100000).
-func (c *SupabaseClient) ListTrashedRunsForHealthErase(ctx context.Context, userID string) ([]HealthEraseRun, error) {
+// ListTrashedRunsForHealthErase pages `trashed_runs_for_health_erase` (migration
+// 20280501100000) as ListRunsForHealthErase pages runs.
+func (c *SupabaseClient) ListTrashedRunsForHealthErase(ctx context.Context, userID, afterID string, limit int) ([]HealthEraseRun, error) {
+	params := map[string]any{"p_user_id": userID, "p_limit": limit}
+	if afterID != "" {
+		params["p_after"] = afterID
+	}
 	var rows []struct {
 		HealthEraseRun
 		HasHR bool `json:"has_hr"`
 	}
-	if err := c.rpc(ctx, "trashed_runs_for_health_erase", map[string]any{"p_user_id": userID}, &rows); err != nil {
+	if err := c.rpc(ctx, "trashed_runs_for_health_erase", params, &rows); err != nil {
 		return nil, err
 	}
 	out := make([]HealthEraseRun, len(rows))

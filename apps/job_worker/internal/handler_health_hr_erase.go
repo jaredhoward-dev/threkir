@@ -50,44 +50,36 @@ func (w *Worker) handleHealthHrErase(ctx context.Context, job *Job) error {
 	}
 
 	scrubbed, sidecars := 0, 0
-	eraseTrashed := func() error {
-		runs, err := w.Backend.ListTrashedRunsForHealthErase(ctx, p.UserID)
-		if err != nil {
-			return fmt.Errorf("list trashed runs: %w", err)
-		}
-		for len(runs) > 0 {
-			page := runs[:min(len(runs), healthErasePage)]
-			runs = runs[len(page):]
-			if err := w.eraseRunHeartRate(ctx, p.UserID, page, &scrubbed, &sidecars); err != nil {
+	type lister func(ctx context.Context, userID, afterID string, limit int) ([]HealthEraseRun, error)
+	eraseAll := func(what string, list lister) error {
+		after := ""
+		for {
+			runs, err := list(ctx, p.UserID, after, healthErasePage)
+			if err != nil {
+				return fmt.Errorf("list %s: %w", what, err)
+			}
+			if len(runs) == 0 {
+				return nil
+			}
+			if err := w.eraseRunHeartRate(ctx, p.UserID, runs, &scrubbed, &sidecars); err != nil {
 				return err
 			}
+			if len(runs) < healthErasePage {
+				return nil
+			}
+			after = runs[len(runs)-1].ID
 		}
-		return nil
 	}
 
 	// The trash is read before the live runs and again after, so a run
 	// restored or deleted while this works is in one of the reads.
-	if err := eraseTrashed(); err != nil {
+	if err := eraseAll("trashed runs", w.Backend.ListTrashedRunsForHealthErase); err != nil {
 		return err
 	}
-	after := ""
-	for {
-		runs, err := w.Backend.ListRunsForHealthErase(ctx, p.UserID, after, healthErasePage)
-		if err != nil {
-			return fmt.Errorf("list runs: %w", err)
-		}
-		if len(runs) == 0 {
-			break
-		}
-		if err := w.eraseRunHeartRate(ctx, p.UserID, runs, &scrubbed, &sidecars); err != nil {
-			return err
-		}
-		after = runs[len(runs)-1].ID
-		if len(runs) < healthErasePage {
-			break
-		}
+	if err := eraseAll("runs", w.Backend.ListRunsForHealthErase); err != nil {
+		return err
 	}
-	if err := eraseTrashed(); err != nil {
+	if err := eraseAll("trashed runs", w.Backend.ListTrashedRunsForHealthErase); err != nil {
 		return err
 	}
 	w.Log.Info("health heart rate erased from storage",

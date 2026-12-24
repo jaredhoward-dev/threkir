@@ -16,7 +16,7 @@
 --   7. A delete spends none of the daily limits, and the purge takes these rows.
 --   8. The connector role reaches nothing in the trash.
 begin;
-select plan(67);
+select plan(74);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -290,6 +290,49 @@ reset role;
 select is(pg_temp.meals(), (select n from chain), 'so the meal is in the log once');
 select pg_temp.act_as('app');
 set local role mcp_connector;
+
+-- A request sent again after what it logged was deleted is refused, and spends
+-- none of the day's limit.
+reset role;
+insert into private.feature_flags (name, enabled) values ('recently_deleted_runs', true)
+  on conflict (name) do update set enabled = excluded.enabled;
+create function pg_temp.slots(p_bucket text) returns integer language sql security definer as $$
+  select coalesce(sum(count), 0)::integer from public.rate_limits
+   where user_id = '7a000000-0000-4000-8000-0000000000a1' and bucket = p_bucket;
+$$;
+create function pg_temp.log_run() returns uuid language sql as $$
+  select id from mcp_log_manual_run('{"request_id":"trash-run-1","started_at":"2024-04-01T07:00:00Z","distance_m":5000,"duration_s":1500}');
+$$;
+set local role mcp_connector;
+insert into ids select 'food', 'retry', (r.entry ->> 'id')::uuid from mcp_log_food('{"request_id":"trash-food-retry","entries":[{"item_name":"Soup","calories":90}]}') r;
+insert into ids select 'run', 'retry', pg_temp.log_run();
+select mcp_delete_food_entry(pg_temp.id_of('food', 'retry'));
+reset role;
+select pg_temp.act_as('runner');
+set local role authenticated;
+select is(move_to_trash('run', pg_temp.id_of('run', 'retry')), 'moved', 'the runner deletes a run an app logged');
+reset role;
+select pg_temp.act_as('app');
+create temporary table slots_before on commit drop as
+  select pg_temp.slots('mcp_manual_run_create_day') as run, pg_temp.slots('mcp_food_log_create_day') as food;
+select ok((select run > 0 and food > 0 from slots_before), 'both logs spent a slot of the day');
+set local role mcp_connector;
+select throws_ok($$ select pg_temp.log_run() $$, 'MCPV1',
+  'That request_id already logged a run, which was deleted since, so nothing was saved. Send a new request_id only if the runner wants it logged again.',
+  'the run''s request sent again says it was deleted');
+select throws_ok($$ select mcp_log_food('{"request_id":"trash-food-retry","entries":[{"item_name":"Soup","calories":90}]}') $$, 'MCPV1',
+  'this request_id already logged a meal, which was deleted since. Send a new request_id only if the runner wants it logged again',
+  'and so does the meal''s');
+reset role;
+select is(array[pg_temp.slots('mcp_manual_run_create_day'), pg_temp.slots('mcp_food_log_create_day')],
+  (select array[run, food] from slots_before), 'neither spends a slot');
+select pg_temp.act_as('runner');
+set local role authenticated;
+select is(restore_deleted_item('run', pg_temp.id_of('run', 'retry')), 'restored', 'the run is restored');
+reset role;
+select pg_temp.act_as('app');
+set local role mcp_connector;
+select is(pg_temp.log_run(), pg_temp.id_of('run', 'retry'), 'and the request answers it again');
 
 -- ── 6. Consent withdrawn ──
 select pg_temp.remove('food', 'edited', 'consent');

@@ -2,7 +2,8 @@
 // Fail loudly when a migration takes a validating full-table scan on a
 // high-volume table under a lock that blocks writers.
 //
-// Three shapes do that, and the guard grades each.
+// Three shapes do that, and the guard grades each. A fourth, (d), scans nothing
+// and can deadlock with the app instead.
 //
 // (a) The single step. A CHECK or FK added in one `ALTER TABLE ... ADD
 // CONSTRAINT ...` holds a strong lock while Postgres scans every existing row
@@ -29,6 +30,12 @@
 // heap under SHARE, which lets readers through, but not when the same file
 // already took ACCESS EXCLUSIVE on that table: the stronger lock is still held
 // for the whole scan, so readers wait too (`index_under_exclusive`).
+//
+// (d) Two busy tables in one file (`two_tables_locked`). The first lock is held
+// while the file waits for the second, so an app write that takes the two the
+// other way round deadlocks with it: a saved run holds `runs` and its trigger
+// inserts into `jobs`, against a file that holds `jobs` and wants `runs`.
+// `apply-pending-migrations.sh` retries a lock timeout (55P03), not a deadlock.
 //
 // The full pattern + worked examples live in docs/backend/migration_locks.md.
 //
@@ -81,6 +88,20 @@ export const GUARDED_TABLES = new Set([
   'run_photos',
   'webhook_events',
   'rate_limits',
+]);
+
+// Tables the app writes all day, on which a file may take a write-blocking lock
+// on one only. `auth.users` is left out: a foreign key to it in a CREATE TABLE
+// is ordinary, and no live write takes it after another of these.
+export const BUSY_TABLES = new Set([
+  ...GUARDED_TABLES,
+  'user_profiles',
+  'storage.objects',
+  'plan_weeks',
+  'plan_workouts',
+  'gym_workouts',
+  'food_log',
+  'water_intake',
 ]);
 
 // The blocking constraint adds already shipped, named one at a time. Every one
@@ -185,6 +206,62 @@ export const GRANDFATHERED_VIOLATIONS = [
   { filename: '20270401_001_safety_overdue_escalation.sql', kind: 'index_under_exclusive', table: 'runs', constraint: 'runs_live_in_progress_idx' },
   { filename: '20270719000001_distance_recompute.sql', kind: 'index_under_exclusive', table: 'jobs', constraint: 'jobs_dedupe_distance_recompute' },
   { filename: '20270807000001_event_occurrence_photos.sql', kind: 'index_under_exclusive', table: 'run_photos', constraint: 'run_photos_hidden_by' },
+
+  // The `two_tables_locked` half: files merged before the rule that lock more
+  // than one busy table. `constraint` holds the first table and `table` the
+  // second. 20280410100000 takes them in the order an account deletion does.
+  ...[
+    ['20260410_001_runs_to_storage.sql', 'runs', 'storage.objects'],
+    ['20260413_001_public_runs.sql', 'runs', 'storage.objects'],
+    ['20260505_001_narrow_union_check_constraints.sql', 'runs', 'user_profiles'],
+    ['20260524_001_plan_templates.sql', 'plan_weeks', 'plan_workouts'],
+    ['20260528000001_notifications.sql', 'run_kudos', 'run_comments'],
+    ['20260613_001_rls_hardening.sql', 'plan_weeks', 'plan_workouts'],
+    ['20260701_001_drop_runs_public_select_policy.sql', 'run_kudos', 'run_comments'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'runs', 'user_profiles'],
+    ['20260812_001_is_run_visible_to_private_schema.sql', 'run_kudos', 'run_comments'],
+    ['20260825_001_jobs_kind_allowlist_photo_process.sql', 'jobs', 'run_photos'],
+    ['20260826_001_run_photo_thumbnails.sql', 'run_photos', 'storage.objects'],
+    ['20261012_001_user_blocks.sql', 'run_kudos', 'run_comments'],
+    ['20261024_001_plan_workout_audit_notify.sql', 'plan_workouts', 'notifications'],
+    ['20261101_001_notify_club_post_run_completed.sql', 'notifications', 'runs'],
+    ['20261116_001_coach_plan_access.sql', 'plan_weeks', 'plan_workouts'],
+    ['20261125_001_coach_photo_consent_exclude.sql', 'run_photos', 'storage.objects'],
+    ['20261130_001_notification_email_channel.sql', 'notifications', 'jobs'],
+    ['20261202_001_welcome_email.sql', 'jobs', 'user_profiles'],
+    ['20261211_001_consolidate_kind_check_constraints.sql', 'notifications', 'jobs'],
+    ['20261218_001_safety_contacts.sql', 'jobs', 'runs'],
+    ['20261219_001_web_push_channel.sql', 'notifications', 'jobs'],
+    ['20270126_001_public_plan_library.sql', 'plan_weeks', 'plan_workouts'],
+    ['20270204_001_block_kudos_comment_definer_fix.sql', 'run_kudos', 'run_comments'],
+    ['20270208_001_achievements.sql', 'notifications', 'runs'],
+    ['20270212_001_native_push_channel.sql', 'notifications', 'jobs'],
+    ['20270218_001_auto_hide_reports.sql', 'user_profiles', 'notifications'],
+    ['20270301_001_club_photos.sql', 'storage.objects', 'jobs'],
+    ['20270312_001_add_missing_fk_indexes.sql', 'runs', 'plan_workouts'],
+    ['20270313_001_public_gym_food_column_lockdown.sql', 'gym_workouts', 'food_log'],
+    ['20270416_001_rls_initplan_wrap.sql', 'food_log', 'gym_workouts'],
+    ['20270417_001_fk_covering_indexes.sql', 'live_run_pings', 'notifications'],
+    ['20270424000004_consent_write_gate.sql', 'runs', 'gym_workouts'],
+    ['20270503_001_free_text_length_caps.sql', 'plan_weeks', 'plan_workouts'],
+    ['20270704000002_numeric_bounds_reject_nan.sql', 'food_log', 'segment_efforts'],
+    ['20270704000003_freeze_moderation_and_derived_columns.sql', 'user_profiles', 'gym_workouts'],
+    ['20270705000001_ping_and_meet_point_numeric_bounds.sql', 'live_run_pings', 'race_pings'],
+    ['20270705000002_never_bounded_numeric_columns.sql', 'gym_workouts', 'plan_weeks'],
+    ['20270705000004_never_bounded_integer_columns.sql', 'gym_workouts', 'plan_weeks'],
+    ['20270719000020_runs_track_rewrite_invalidates_match.sql', 'storage.objects', 'runs'],
+    ['20270807000001_event_occurrence_photos.sql', 'run_photos', 'storage.objects'],
+    ['20270822000001_private_profiles.sql', 'user_profiles', 'notifications'],
+    ['20270826000001_run_reactions_comment_likes_mentions.sql', 'notifications', 'run_comments'],
+    ['20270901000001_match_runs_to_plan_workouts.sql', 'plan_workouts', 'runs'],
+    ['20270917000002_two_day_plan_walk_run_only.sql', 'plan_workouts', 'plan_weeks'],
+    ['20271107000001_training_plans_library_copy_id.sql', 'plan_workouts', 'plan_weeks'],
+    ['20271117100002_segment_match_jobs_triggers.sql', 'runs', 'storage.objects'],
+    ['20271213121604_dm_images.sql', 'storage.objects', 'jobs'],
+    ['20280219100000_mcp_connector_role.sql', 'runs', 'plan_weeks'],
+    ['20280305100000_mcp_food_corrections.sql', 'food_log', 'user_profiles'],
+    ['20280410100000_connector_consent_page.sql', 'runs', 'plan_weeks'],
+  ].map(([filename, constraint, table]) => ({ filename, kind: /** @type {const} */ ('two_tables_locked'), table, constraint })),
 ];
 
 const ALTER_PREFIX =
@@ -302,6 +379,43 @@ function lockedByCreate(statement) {
   );
 }
 
+const BUSY_NAME = String.raw`(?:only\s+)?(?:public\.)?((?:storage\.)?[a-z0-9_]+)`;
+const BUSY_LOCKS = [
+  String.raw`^alter\s+table\s+(?:if\s+exists\s+)?`,
+  String.raw`^create\s+(?:unique\s+)?index\s+(?:if\s+not\s+exists\s+)?(?:[a-z0-9_"]+\s+)?on\s+`,
+  String.raw`^create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+.*?\bon\s+`,
+  String.raw`^drop\s+trigger\s+(?:if\s+exists\s+)?[a-z0-9_"]+\s+on\s+`,
+  String.raw`^(?:create|drop|alter)\s+policy\s+(?:if\s+exists\s+)?(?:"[^"]*"|[a-z0-9_]+)\s+on\s+`,
+].map((prefix) => new RegExp(prefix + BUSY_NAME));
+const CREATE_TABLE = new RegExp(String.raw`^create\s+table\s+(?:if\s+not\s+exists\s+)?` + BUSY_NAME);
+
+// The busy tables a file locks against writers, in the order it takes them. A
+// table the same file creates has no writers yet, and a VALIDATE alone lets
+// them through.
+/**
+ * @param {string} sql
+ * @returns {{ table: string, statement: string }[]}
+ */
+export function busyTablesLocked(sql) {
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @type {{ table: string, statement: string }[]} */
+  const locked = [];
+  for (const raw of splitSqlStatements(sql, { blankLiterals: true })) {
+    const statement = raw.replace(/\s+/g, ' ').trim().toLowerCase();
+    const created = CREATE_TABLE.exec(statement)?.[1];
+    if (created !== undefined) seen.add(created);
+    if (statement.startsWith('alter table') && alterActions(statement).every((a) => validateAction(a) !== null)) {
+      continue;
+    }
+    const table = BUSY_LOCKS.map((re) => re.exec(statement)?.[1]).find((t) => t !== undefined);
+    if (table === undefined || !BUSY_TABLES.has(table) || seen.has(table)) continue;
+    seen.add(table);
+    locked.push({ table, statement: statement.slice(0, 120) });
+  }
+  return locked;
+}
+
 const BLOCKING_ADD =
   /\badd\s+(?:constraint\s+([a-z0-9_"]+)\s+)?(?:check\s*\(|foreign\s+key\b)/;
 
@@ -341,9 +455,11 @@ export class UnlexableMigration extends Error {
   }
 }
 
-/** @typedef {'blocking_add' | 'same_txn_validate' | 'index_under_exclusive'} ViolationKind */
+/** @typedef {'blocking_add' | 'same_txn_validate' | 'index_under_exclusive' | 'two_tables_locked'} ViolationKind */
 // For `index_under_exclusive`, `constraint` holds the INDEX's name and `held`
-// the earlier statement that took ACCESS EXCLUSIVE on the same table.
+// the earlier statement that took ACCESS EXCLUSIVE on the same table. For
+// `two_tables_locked`, `constraint` and `held` are the first table locked and
+// the statement that locked it.
 /** @typedef {{ kind: ViolationKind, table: string, constraint: string | null, statement: string, held?: string }} ConstraintFinding */
 /** @typedef {{ filename: string, sql: string }} MigrationSource */
 /** @typedef {{ filename: string, kind: ViolationKind, table: string, constraint: string | null, statement: string, held?: string }} ConstraintViolation */
@@ -472,6 +588,10 @@ export function auditMigrations(migrations, allowlist = GRANDFATHERED_VIOLATIONS
     let findings;
     try {
       findings = findOnlineSafetyViolations(sql);
+      const [first, second] = busyTablesLocked(sql);
+      if (second !== undefined) {
+        findings.push({ kind: 'two_tables_locked', ...second, constraint: first.table, held: first.statement });
+      }
     } catch (cause) {
       throw new UnlexableMigration(filename, cause);
     }
@@ -555,6 +675,17 @@ function main() {
       );
       continue;
     }
+    if (kind === 'two_tables_locked') {
+      console.error(
+        `::error file=apps/backend/supabase/migrations/${filename}::${filename} locks "${table}" ` +
+          `against writers with "${statement}" while it still holds "${constraint}" from ` +
+          `"${held}". An app write that takes the two the other way round deadlocks with it, and ` +
+          `the release retries a lock timeout, not a deadlock. Put each table's statements in ` +
+          `their own migration file. See docs/backend/migration_locks.md § One table per migration. ` +
+          GRANDFATHER_ADVICE,
+      );
+      continue;
+    }
     const named = constraint ? `the constraint "${constraint}"` : 'an unnamed CHECK/FK';
     console.error(
       kind === 'blocking_add'
@@ -588,8 +719,9 @@ function main() {
   if (audit.violations.length > 0 || audit.unmatched.length > 0) process.exit(1);
   console.log(
     `OK: ${audit.scanned.length} migrations scanned, no guarded-table CHECK/FK added without ` +
-      `NOT VALID, no VALIDATE scanning under a lock its own file already held and no index ` +
-      `built under an ACCESS EXCLUSIVE its own file already held, beyond the ` +
+      `NOT VALID, no VALIDATE scanning under a lock its own file already held, no index ` +
+      `built under an ACCESS EXCLUSIVE its own file already held and no file locking two busy ` +
+      `tables, beyond the ` +
       `${GRANDFATHERED_VIOLATIONS.length} grandfathered by name.`,
   );
 }

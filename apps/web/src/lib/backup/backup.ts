@@ -388,10 +388,13 @@ function supabaseRestoreBackend(): RestoreBackend {
 		},
 		async upsertRun(row) {
 			markListsStale('runs', 'history', 'routes');
-			const { error } = await supabase
+			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.upsert(row as Insertable<'runs'>, { onConflict: 'id' });
+				.upsert(row as Insertable<'runs'>, { onConflict: 'id' })
+				.select('id')
+				.maybeSingle();
 			if (error) throw dbError(error);
+			return data !== null;
 		},
 		async upsertRoute(row) {
 			markListsStale('routes');

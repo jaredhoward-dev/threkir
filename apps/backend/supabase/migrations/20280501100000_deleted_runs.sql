@@ -28,19 +28,13 @@
 -- Refused: a run still being recorded, and one whose fundraiser has donations,
 -- since a payment must always find its row.
 --
--- Locks (docs/backend/migration_locks.md): deleted_items is empty in production.
--- The CHECK on jobs is replaced NOT VALID, a strict superset. CREATE TRIGGER
--- takes SHARE ROW EXCLUSIVE on runs, notifications, jobs and user_profiles for
--- an instant each, with no scan.
-
-alter table public.deleted_items drop constraint deleted_items_item_kind_check;
-alter table public.deleted_items add constraint deleted_items_item_kind_check
-  check (item_kind in ('food', 'gym_workout', 'gym_routine', 'session_plan', 'run'));
-alter table public.deleted_items add column internal jsonb not null default '{}'::jsonb;
-comment on column public.deleted_items.internal is
-  'Trashed runs only: other people''s rows and the server''s own working rows, kept for a restore and left out of the data export (decisions § 3224).';
-create index deleted_items_people on public.deleted_items using gin ((internal -> 'people'))
-  where item_kind = 'run';
+-- Locks (docs/backend/migration_locks.md): the new table's key locks auth.users
+-- first and deleted_items second, the order an account deletion takes them in;
+-- deleted_items is empty in production. Every busy table's change is a file of
+-- its own, because a live run save holds `runs` while its triggers write `jobs`
+-- and `notifications`: 20280501090000 (jobs) before this one, and
+-- 20280501100100 to 20280501100400 (notifications, runs, storage.objects,
+-- user_profiles) after it.
 
 create table private.run_file_erasures (
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -52,44 +46,14 @@ create table private.run_file_erasures (
 alter table private.run_file_erasures enable row level security;
 revoke all on private.run_file_erasures from public, anon, authenticated, service_role;
 
-alter table public.jobs drop constraint jobs_kind_chk;
-alter table public.jobs add constraint jobs_kind_chk check (
-  kind in (
-    'map_match', 'token_refresh', 'strava_event', 'photo_process',
-    'notification_email', 'lifecycle_email', 'safety_email', 'web_push',
-    'weekly_digest', 'native_push', 'lifecycle_drip', 'route_photo_process',
-    'club_photo_process', 'safety_sms', 'data_export', 'export_blob_reap',
-    'distance_recompute', 'security_email', 'route_photo_orphan_sweep',
-    'segment_match', 'club_verification_email', 'dm_image_process',
-    'dm_image_orphan_sweep', 'duration_repair', 'health_hr_erase',
-    'course_line_survey', 'club_logo_orphan_sweep', 'run_climb', 'run_motion',
-    'run_file_erase'
-  )
-) not valid;
-
--- From 20280331110000_requeue_lost_jobs.sql, plus run_file_erase: it reads its
--- list again each time, so a second run finds only what is left.
-create or replace function private.job_repeatable(p_kind text)
-returns boolean
-language sql
-immutable
-set search_path = pg_catalog
-as $$
-  select case
-    when p_kind in (
-      'map_match', 'token_refresh', 'strava_event',
-      'photo_process', 'route_photo_process', 'club_photo_process',
-      'notification_email', 'lifecycle_email', 'safety_email', 'safety_sms',
-      'security_email', 'club_verification_email', 'web_push', 'native_push',
-      'data_export', 'export_blob_reap', 'route_photo_orphan_sweep',
-      'dm_image_process', 'dm_image_orphan_sweep', 'club_logo_orphan_sweep',
-      'distance_recompute', 'duration_repair', 'run_climb', 'run_motion',
-      'health_hr_erase', 'segment_match', 'course_line_survey', 'run_file_erase'
-    ) then true
-    when p_kind in ('weekly_digest', 'lifecycle_drip') then false
-    else false
-  end;
-$$;
+alter table public.deleted_items drop constraint deleted_items_item_kind_check;
+alter table public.deleted_items add constraint deleted_items_item_kind_check
+  check (item_kind in ('food', 'gym_workout', 'gym_routine', 'session_plan', 'run'));
+alter table public.deleted_items add column internal jsonb not null default '{}'::jsonb;
+comment on column public.deleted_items.internal is
+  'Trashed runs only: other people''s rows and the server''s own working rows, kept for a restore and left out of the data export (decisions § 3224).';
+create index deleted_items_people on public.deleted_items using gin ((internal -> 'people'))
+  where item_kind = 'run';
 
 -- ─────────────────────────── What points at a run ───────────────────────────
 
@@ -824,28 +788,6 @@ begin
 end;
 $$;
 
--- ─────────────────────────── A restore tells nobody ───────────────────────────
-
--- One gate on each table instead of a check in every function that announces
--- something, so one written later is quiet too.
-create or replace function private.skip_while_restoring_run()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$ begin return null; end; $$;
-
-revoke execute on function private.skip_while_restoring_run() from public, anon, authenticated, service_role;
-
-create trigger notifications_a_quiet_restore
-  before insert on public.notifications
-  for each row when (current_setting('threkir.restoring_run', true) = 'on')
-  execute function private.skip_while_restoring_run();
-
-create trigger jobs_a_quiet_restore
-  before insert on public.jobs
-  for each row when (current_setting('threkir.restoring_run', true) in ('on', 'rows'))
-  execute function private.skip_while_restoring_run();
-
 -- ─────────────────────────── Not saved again beside it ───────────────────────────
 
 -- A phone that has not heard of the delete, or the next Strava sync. Skipped,
@@ -872,9 +814,226 @@ $$;
 
 revoke execute on function private.runs_skip_trashed() from public, anon, authenticated, service_role;
 
-create trigger runs_a_skip_trashed
-  before insert on public.runs
-  for each row execute function private.runs_skip_trashed();
+-- From 20280327100000_mcp_refusals_any_connected_app.sql, plus the refusal of a
+-- request whose run is in the trash.
+create or replace function public.mcp_log_manual_run(payload jsonb)
+returns table (id uuid, started_at timestamptz, is_public boolean, followers_only boolean, repeated boolean, refusal text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c_creates_a_day constant integer := 30;
+  c_max_duration_s constant integer := 864000;
+  c_max_distance_m constant numeric := 2000000;
+  c_slowest_s_per_km constant numeric := 3600;
+  c_earliest_start constant timestamptz := '2000-01-01T00:00:00Z';
+  v_uid uuid := private.mcp_training_write_gate();
+  v_key text;
+  v_request text;
+  v_external text;
+  v_fastest numeric;
+  v_challenge uuid;
+  v_prior public.runs%rowtype;
+  v_clash record;
+  v_activity text;
+  v_started timestamptz;
+  v_distance numeric;
+  v_duration numeric;
+  v_elevation numeric;
+  v_pref text;
+  v_public boolean;
+  v_followers boolean;
+  v_allowed boolean;
+  v_retry integer;
+  v_id uuid;
+begin
+  if payload is null or jsonb_typeof(payload) <> 'object' then
+    raise exception 'The run must be an object.' using errcode = 'MCPV1';
+  end if;
+  for v_key in select jsonb_object_keys(payload) loop
+    if v_key not in ('activity_type', 'started_at', 'distance_m', 'duration_s', 'elevation_gain_m', 'request_id') then
+      raise exception 'A manual run has no field "%".', v_key using errcode = 'MCPV1';
+    end if;
+  end loop;
+
+  if payload ? 'request_id' and jsonb_typeof(payload -> 'request_id') <> 'null' then
+    if jsonb_typeof(payload -> 'request_id') <> 'string'
+       or (payload ->> 'request_id') !~ '^[A-Za-z0-9_-]{8,64}$' then
+      raise exception 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID.' using errcode = 'MCPV1';
+    end if;
+    v_request := payload ->> 'request_id';
+    v_external := 'mcp:' || v_request;
+  end if;
+
+  v_activity := coalesce(payload ->> 'activity_type', 'run');
+  if v_activity not in ('run', 'walk', 'hike', 'cycle', 'stroller') then
+    raise exception 'activity_type must be one of run, walk, hike, cycle or stroller.' using errcode = 'MCPV1';
+  end if;
+
+  if jsonb_typeof(payload -> 'started_at') is distinct from 'string' then
+    raise exception 'started_at is required, as a date and time with its offset.' using errcode = 'MCPV1';
+  end if;
+  begin
+    v_started := (payload ->> 'started_at')::timestamptz;
+  exception when others then
+    raise exception 'started_at is not a date and time.' using errcode = 'MCPV1';
+  end;
+  if (payload ->> 'started_at') !~ '^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|z|[+-]\d{2}(:?\d{2})?)$' then
+    raise exception 'started_at must be a date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.' using errcode = 'MCPV1';
+  end if;
+
+  if jsonb_typeof(payload -> 'distance_m') is distinct from 'number' then
+    raise exception 'distance_m is required, in metres.' using errcode = 'MCPV1';
+  end if;
+  v_distance := (payload ->> 'distance_m')::numeric;
+  if v_distance <= 0 then
+    raise exception 'distance_m must be more than 0.' using errcode = 'MCPV1';
+  end if;
+  if v_distance > c_max_distance_m then
+    raise exception 'distance_m is over % km; check it is in metres.', trunc(c_max_distance_m / 1000)::bigint using errcode = 'MCPV1';
+  end if;
+
+  if jsonb_typeof(payload -> 'duration_s') is distinct from 'number' then
+    raise exception 'duration_s is required, in seconds.' using errcode = 'MCPV1';
+  end if;
+  v_duration := (payload ->> 'duration_s')::numeric;
+  if v_duration <> trunc(v_duration) or v_duration <= 0 then
+    raise exception 'duration_s must be a whole number of seconds over 0.' using errcode = 'MCPV1';
+  end if;
+  if v_duration >= c_max_duration_s then
+    raise exception 'duration_s must be under % hours (% s); no single activity is that long.',
+      c_max_duration_s / 3600, c_max_duration_s using errcode = 'MCPV1';
+  end if;
+
+  if payload ? 'elevation_gain_m' and jsonb_typeof(payload -> 'elevation_gain_m') <> 'null' then
+    if jsonb_typeof(payload -> 'elevation_gain_m') <> 'number' then
+      raise exception 'elevation_gain_m must be a number of metres.' using errcode = 'MCPV1';
+    end if;
+    v_elevation := (payload ->> 'elevation_gain_m')::numeric;
+    if v_elevation < 0 or v_elevation > 20000 then
+      raise exception 'elevation_gain_m must be between 0 and 20000 metres.' using errcode = 'MCPV1';
+    end if;
+  end if;
+
+  -- One log at a time per runner, so neither two calls with one request_id nor
+  -- two with different ones can both pass the checks below.
+  perform pg_advisory_xact_lock(hashtextextended('mcp_log_manual_run:' || v_uid, 0));
+
+  if v_external is not null then
+    select * into v_prior from public.runs r where r.user_id = v_uid and r.external_id = v_external;
+    if found then
+      if v_prior.started_at is distinct from v_started
+         or v_prior.activity_type is distinct from v_activity
+         or v_prior.distance_m is distinct from round(v_distance, 2)
+         or v_prior.duration_s is distinct from v_duration::integer
+         or v_prior.elevation_gain_m is distinct from v_elevation then
+        raise exception 'That request_id already belongs to a run with different details, so nothing was saved. Send a new request_id for a different run; to change a run already logged, use the Threkir app.'
+          using errcode = 'MCPV1';
+      end if;
+      return query select v_prior.id, v_prior.started_at, v_prior.is_public, v_prior.followers_only, true, null::text;
+      return;
+    end if;
+    -- runs_skip_trashed would drop the insert, after the day's slot was spent.
+    if exists (select 1 from public.deleted_items d
+                where d.user_id = v_uid and d.item_kind = 'run' and d.links ->> 'external_id' = v_external) then
+      raise exception 'That request_id already logged a run, which was deleted since, so nothing was saved. Send a new request_id only if the runner wants it logged again.'
+        using errcode = 'MCPV1';
+    end if;
+  end if;
+
+  if v_started > now() then
+    raise exception 'started_at is in the future; only a run already done can be logged.' using errcode = 'MCPV1';
+  end if;
+  if v_started + make_interval(secs => v_duration::double precision) > now() then
+    raise exception 'That run would end in the future; check started_at (when it started, not when it ended) and duration_s.'
+      using errcode = 'MCPV1';
+  end if;
+  if v_started < c_earliest_start then
+    raise exception 'started_at is before the year 2000; check the year.' using errcode = 'MCPV1';
+  end if;
+
+  if v_duration > v_distance / 1000 * c_slowest_s_per_km then
+    raise exception 'That is slower than 1 km an hour; check the distance and the time. If it is right, add it in the Threkir app.'
+      using errcode = 'MCPV1';
+  end if;
+  if private.run_pace_is_impossible(v_activity, v_distance, v_duration) then
+    v_fastest := private.fastest_plausible_s_per_km(v_activity, v_distance);
+    raise exception 'That is faster than % s a km, quicker than any world record for a % of that distance; the distance or the time is wrong, or in the wrong unit. Send distance_m in metres and duration_s in seconds.',
+      v_fastest, v_activity
+      using errcode = 'MCPV1';
+  end if;
+
+  select c.allowed, c.retry_after_seconds into v_allowed, v_retry
+    from public.check_rate_limit(v_uid, 'mcp_manual_run_create_day', c_creates_a_day, 86400) c;
+  if not v_allowed then
+    v_retry := greatest(coalesce(v_retry, 0), 60);
+    raise exception 'Connected apps can log at most % runs a day; try again in %.',
+      c_creates_a_day,
+      case when v_retry >= 3600 then ceil(v_retry / 3600.0)::integer || ' hour(s)'
+           else ceil(v_retry / 60.0)::integer || ' minute(s)' end
+      using errcode = 'MCPL1';
+  end if;
+
+  -- After the spend and answered rather than raised: a raise would roll the
+  -- spend back, so a caller could probe for a hidden activity's start and
+  -- length without limit. A clash costs one of the day's logs.
+  select * into v_clash from private.clashing_run(v_uid, v_started, v_duration);
+  if found then
+    if private.mcp_source_hidden(v_clash.source) then
+      return query select null::uuid, null::timestamptz, null::boolean, null::boolean, false,
+        'An activity is already in the history at that time, from a source connected apps cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.';
+      return;
+    end if;
+    return query select null::uuid, null::timestamptz, null::boolean, null::boolean, false,
+      format('A run is already in the history at that time (run_id %s), so this looks like the same one. If it really is a second activity, the runner can add it in the Threkir app.', v_clash.id);
+    return;
+  end if;
+
+  select s.prefs ->> 'privacy_default' into v_pref
+    from public.user_settings s
+   where s.user_id = v_uid;
+  v_public := v_pref is not distinct from 'public';
+  v_followers := v_pref is not distinct from 'followers';
+
+  insert into public.runs (
+    user_id, started_at, duration_s, distance_m, elevation_gain_m, source,
+    activity_type, metadata, is_public, followers_only, external_id
+  ) values (
+    v_uid, v_started, v_duration::integer, v_distance, v_elevation, 'app',
+    v_activity, jsonb_build_object('manual_entry', true), v_public, v_followers, v_external
+  )
+  returning runs.id into v_id;
+
+  -- recomputeChallengesForRun's selection: my_active_challenges' window
+  -- (started, and ended no more than 7 days ago), then
+  -- challengesToRecomputeForRun's filter (a positive goal, not yet completed,
+  -- the run's start inside [starts_at, ends_at)).
+  for v_challenge in
+    select c.id
+      from public.challenge_participants pp
+      join public.challenges c on c.id = pp.challenge_id
+     where pp.user_id = v_uid
+       and now() >= c.starts_at
+       and now() < c.ends_at + interval '7 days'
+       and pp.completed_at is null
+       and c.goal_value > 0
+       and v_started >= c.starts_at
+       and v_started < c.ends_at
+  loop
+    begin
+      perform public.recompute_challenge_completion(v_challenge, v_uid);
+    exception when others then
+      raise warning 'mcp_log_manual_run: challenge recompute failed (%)', sqlstate;
+    end;
+  end loop;
+
+  return query
+    select r.id, r.started_at, r.is_public, r.followers_only, false, null::text
+      from public.runs r
+     where r.id = v_id;
+end;
+$$;
 
 -- ─────────────────────────── The files ───────────────────────────
 
@@ -902,20 +1061,6 @@ $$;
 
 revoke execute on function private.is_trashed_run_file(text) from public, anon;
 grant execute on function private.is_trashed_run_file(text) to authenticated;
-
-create policy "trashed run files are not read" on storage.objects
-  as restrictive for select to authenticated
-  using (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
-create policy "trashed run files are not uploaded" on storage.objects
-  as restrictive for insert to authenticated
-  with check (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
-create policy "trashed run files are not overwritten" on storage.objects
-  as restrictive for update to authenticated
-  using (bucket_id <> 'runs' or not private.is_trashed_run_file(name))
-  with check (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
-create policy "trashed run files are not deleted" on storage.objects
-  as restrictive for delete to authenticated
-  using (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
 
 -- A singleton: the job carries nothing and works through the whole list.
 create or replace function private.enqueue_run_file_erase()
@@ -1127,8 +1272,10 @@ end;
 $$;
 
 -- The runs in the trash whose files health_hr_erase must clear, for the worker,
--- in the shape it reads runs in.
-create or replace function public.trashed_runs_for_health_erase(p_user_id uuid)
+-- in the shape it reads runs in: a page in id order after p_after. PostgREST
+-- cuts any answer at max_rows and does not say so.
+create or replace function public.trashed_runs_for_health_erase(
+  p_user_id uuid, p_after uuid default null, p_limit integer default 200)
 returns table (id uuid, track_url text, has_hr boolean)
 language sql
 stable
@@ -1139,12 +1286,13 @@ as $$
          coalesce(d.content #> '{runs,0,metadata}' ?| private.run_hr_metadata_keys(), false)
            or d.content #>> '{runs,0,hr_series_url}' is not null
     from public.deleted_items d
-   where d.user_id = p_user_id and d.item_kind = 'run'
-   order by d.item_id;
+   where d.user_id = p_user_id and d.item_kind = 'run' and (p_after is null or d.item_id > p_after)
+   order by d.item_id
+   limit least(greatest(coalesce(p_limit, 200), 1), 500);
 $$;
 
-revoke execute on function public.trashed_runs_for_health_erase(uuid) from public, anon, authenticated;
-grant execute on function public.trashed_runs_for_health_erase(uuid) to service_role;
+revoke execute on function public.trashed_runs_for_health_erase(uuid, uuid, integer) from public, anon, authenticated;
+grant execute on function public.trashed_runs_for_health_erase(uuid, uuid, integer) to service_role;
 
 -- ─────────────────────────── Someone else's account ───────────────────────────
 
@@ -1172,10 +1320,6 @@ end;
 $$;
 
 revoke execute on function private.forget_person_in_trash() from public, anon, authenticated, service_role;
-
-create trigger user_profiles_forget_in_trash
-  after delete on public.user_profiles
-  for each row execute function private.forget_person_in_trash();
 
 -- ─────────────────────────── A restored row stays as it was ───────────────────────────
 

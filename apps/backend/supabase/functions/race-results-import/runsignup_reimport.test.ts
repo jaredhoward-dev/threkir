@@ -36,6 +36,8 @@ interface State {
   listing: Row;
   runs: Row[];
   failRunsRead?: boolean;
+  /// External ids the runner has in Recently deleted; their insert is skipped.
+  trashed?: Set<string>;
   /// The caller; `runner-1` unless a test signs in as someone else.
   userId?: string;
 }
@@ -88,8 +90,9 @@ function memoryClient(state: State) {
           if (rows.some((r) => taken.has(key(r)))) {
             return { data: null, error: { code: '23505', message: 'runs_user_external_id' } };
           }
-          state.runs.push(...rows);
-          return { data: null, error: null };
+          const kept = rows.filter((r) => !state.trashed?.has(r.external_id as string));
+          state.runs.push(...kept);
+          return { data: kept.map((_, i) => ({ id: `new-${i}` })), error: null };
         }
         const hit = state.runs.filter((r) =>
           filters.every(([op, col, val]) =>
@@ -329,4 +332,14 @@ Deno.test('two runners on one account who share a finish second are two runs', a
   const third = await importer(state)(paste({ chip_time: '31:09' }));
   assertEquals(await third.json(), { imported: 1, skipped: 0, enriched: 0, complete: true });
   assertEquals(state.runs.map((r) => (r.metadata as Row).overall_place), [41, 42, undefined]);
+});
+
+Deno.test('a result whose run is in Recently deleted is not counted as imported', async () => {
+  const probe: State = { listing: { ...LISTING }, runs: [] };
+  await importer(probe)(call('336'));
+  const id = probe.runs[0].external_id as string;
+  const state: State = { listing: { ...LISTING }, runs: [], trashed: new Set([id]) };
+  const res = await importer(state)(call('336'));
+  assertEquals(await res.json(), { imported: 0, skipped: 1, enriched: 0, complete: true });
+  assertEquals(state.runs, []);
 });

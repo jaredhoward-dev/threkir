@@ -681,6 +681,13 @@ begin
     raise exception 'this request_id already logged a different meal, which is still in the food log. Send a new request_id to log this one as well, or correct that meal with update_food_entry'
       using errcode = 'MCPV1';
   end if;
+  if v_stored is null and exists (
+    select 1 from public.deleted_items d
+     where d.user_id = v_uid and d.item_kind = 'food'
+       and left(d.content #>> '{food_log,0,external_id}', length(v_prefix)) = v_prefix) then
+    raise exception 'this request_id already logged a meal, which was deleted since. Send a new request_id only if the runner wants it logged again'
+      using errcode = 'MCPV1';
+  end if;
   v_prefix := v_prefix || v_fingerprint || ':';
   if v_stored is not null then
     return query

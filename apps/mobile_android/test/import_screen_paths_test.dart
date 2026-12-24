@@ -99,7 +99,7 @@ class _Account extends ApiClient {
   @override
   Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
   @override
-  Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {}
+  Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async => true;
   @override
   Future<void> uploadHrSeriesBytes(
       {required String userId,

@@ -143,6 +143,7 @@ class _CapturingOnlineApi extends ApiClient {
   final List<Map<String, dynamic>> upsertedRuns = [];
   final List<(String userId, String runId)> hrUploads = [];
   final List<(String userId, String runId)> trackUploads = [];
+  final Set<String> inTheTrash = {};
 
   @override
   String? get userId => _uid;
@@ -153,6 +154,9 @@ class _CapturingOnlineApi extends ApiClient {
     required String runId,
     required Uint8List gzippedBytes,
   }) async {
+    if (inTheTrash.contains(runId)) {
+      throw const FormatException('new row violates row-level security policy');
+    }
     trackUploads.add((userId, runId));
   }
 
@@ -172,8 +176,10 @@ class _CapturingOnlineApi extends ApiClient {
   Future<bool> fetchHealthDataConsented() async => true;
 
   @override
-  Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {
+  Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async {
+    if (inTheTrash.contains(row['id'])) return false;
     upsertedRuns.add(Map<String, dynamic>.from(row));
+    return true;
   }
 }
 
@@ -264,6 +270,25 @@ void main() {
       // CHECK (23514). It leaves as an OMITTED column rather than an explicit
       // null, so an existing row's own valid sidecar path is left alone.
       expect(api.upsertedRuns.single.containsKey('hr_series_url'), isFalse);
+    });
+
+    test('a run in Recently deleted is left alone, not counted as restored',
+        () async {
+      final api = _CapturingOnlineApi(uid)..inTheTrash.add('run-1');
+      await zipFile.writeAsBytes(buildBackupZip(
+        runs: [runRow(id: 'run-1'), runRow(id: 'run-2')],
+        tracksByRunId: {
+          'run-1': const [
+            {'lat': 1.0, 'lng': 2.0},
+          ],
+        },
+      ));
+      final result = await BackupService(api: api).restore(zipFile: zipFile);
+
+      expect(result.runsImported, 1);
+      expect(result.runsAlreadyHere, 1);
+      expect(result.tracksUploaded, 0);
+      expect(result.warnings, isEmpty);
     });
 
     test('a copy from another account re-stamps hr_series_url to its new id',

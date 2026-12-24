@@ -88,7 +88,7 @@ export interface RestoreResult {
 	tracksUploaded: number;
 	gymWorkoutsImported: number;
 	foodLogImported: number;
-	/** Runs the account already has under another id, left as they are. */
+	/** Runs the account already has under another id or in Recently deleted, left as they are. */
 	runsAlreadyHere: number;
 	/** The archive came from another account, so its rows got new ids. */
 	copied: boolean;
@@ -154,7 +154,7 @@ export function deadRunLink(error: unknown): 'route_id' | 'race_listing_id' | 'e
 	return m ? (m[1] as 'route_id' | 'race_listing_id' | 'event_id') : null;
 }
 
-async function upsertRunWithoutDeadLinks(backend: RestoreBackend, row: JsonObject): Promise<void> {
+async function upsertRunWithoutDeadLinks(backend: RestoreBackend, row: JsonObject): Promise<boolean> {
 	let next = row;
 	for (;;) {
 		try {
@@ -191,7 +191,8 @@ export interface RestoreBackend {
 	upsertGymWorkout(row: JsonObject): Promise<void>;
 	upsertGymSets(rows: JsonObject[]): Promise<void>;
 	upsertFood(rows: JsonObject[]): Promise<void>;
-	upsertRun(row: JsonObject): Promise<void>;
+	/** False when the database kept no row: the run is in Recently deleted. */
+	upsertRun(row: JsonObject): Promise<boolean>;
 	upsertRoute(row: JsonObject): Promise<void>;
 	/**
 	 * Returns the subset of `ids` that exist in the destination
@@ -421,6 +422,7 @@ export async function restoreOrchestrate(
 				continue;
 			}
 
+			const warningsBefore = result.warnings.length;
 			let trackUrl: string | undefined;
 			const trackBytes = await parsed.getTrackBytes(origId);
 			if (trackBytes) {
@@ -490,8 +492,14 @@ export async function restoreOrchestrate(
 			for (const name of known.dropped) droppedRunColumns.add(name);
 
 			try {
-				await upsertRunWithoutDeadLinks(backend, known.row);
-				result.runsImported++;
+				if (await upsertRunWithoutDeadLinks(backend, known.row)) {
+					result.runsImported++;
+				} else {
+					result.runsAlreadyHere++;
+					// Storage refuses a trashed run's files, which is no problem to report.
+					result.warnings.length = warningsBefore;
+					if (trackUrl !== undefined) result.tracksUploaded--;
+				}
 			} catch (e) {
 				warn(result, { kind: 'run', itemId: origId, error: e });
 			}
