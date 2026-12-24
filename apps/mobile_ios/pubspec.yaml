@@ -183,6 +183,10 @@ flutter:
     # scripts/gen_help_guides.mjs (docs/features/help.md). Never hand-edit.
     - assets/help/
     - assets/help/illustrations/
+    # Exercise demonstrations, generated from apps/web/src/lib/exercise_demos
+    # by pnpm gen:exercise-demos (docs/features/exercise_demos.md). Never
+    # hand-edit.
+    - assets/exercise_demos/
     # Grisnir, rendered from the mascot model by scripts/brand/render_mascot.sh
     # (apps/web/src/lib/assets/grisnir/README.md). Never hand-edit.
     - assets/brand/grisnir/

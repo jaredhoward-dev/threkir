@@ -28670,4 +28670,26 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       'Die kürzere Runde führt in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen.';
+
+  @override
+  String get exerciseDemoHowTo => 'So geht\'s';
+
+  @override
+  String get exerciseDemoSetup => 'Ausgangsposition';
+
+  @override
+  String get exerciseDemoFeel => 'Das solltest du spüren';
+
+  @override
+  String get exerciseDemoAvoid => 'Vermeiden';
+
+  @override
+  String get exerciseDemoEasier => 'Leichter';
+
+  @override
+  String get exerciseDemoSides => 'Seiten';
+
+  @override
+  String get exerciseDemoNotReviewed =>
+      'Noch nicht von einer qualifizierten Person geprüft';
 }

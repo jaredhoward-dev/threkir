@@ -16,6 +16,7 @@ import '../ble_treadmill.dart';
 import '../challenge_invite_link.dart';
 import '../club_invite_link.dart' show pendingClubInviteToken;
 import '../entity_link.dart';
+import '../exercise_demo_gate.dart';
 import '../hr_prescription_gate.dart';
 import '../in_progress_recovery.dart'
     show InProgressEvaluation, inProgressBannerText;
@@ -1367,6 +1368,7 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _refreshPlanOverview() async {
     final api = widget.apiClient;
     if (api != null) unawaited(refreshHrPrescriptionGate(api.hrPrescriptionEnabled));
+    if (api != null) unawaited(refreshExerciseDemos(api.exerciseDemosEnabled));
     try {
       final p = await widget.training.fetchActiveOverview();
       if (mounted) _planOverview = p;

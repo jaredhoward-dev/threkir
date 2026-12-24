@@ -4131,6 +4131,20 @@ class ApiClient {
     }
   }
 
+  /// Whether exercise demonstrations are shown: the server's `exercise_demos`
+  /// gate (docs/features/exercise_demos.md). Mirror of web
+  /// `exerciseDemosEnabled`. Fail closed: any read failure is "off".
+  Future<bool> exerciseDemosEnabled() async {
+    try {
+      final result = await _client
+          .rpc('exercise_demos_enabled', params: const {}, get: true);
+      return result == true;
+    } catch (e) {
+      debugPrint('exercise_demos_enabled failed: $e');
+      return false;
+    }
+  }
+
   // ────────────────── Audience sharing ──────────────────
   //
   // Mirror of `apps/web/src/lib/core/data.ts` `audienceSharingEnabled` /

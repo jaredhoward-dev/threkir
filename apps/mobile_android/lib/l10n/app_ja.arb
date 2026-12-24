@@ -7566,5 +7566,12 @@
   "routeBuilderLoopShorterOffer": "ここからは、静かな通りだけを通る{distance}のループがあります。",
   "routeBuilderLoopUseShorter": "静かなループを使う",
   "routeBuilderLoopPadded": "このループは距離を補うため、行き止まりの通りを往復します。",
-  "routeBuilderLoopShorterPadded": "短いほうのループは距離を補うため、行き止まりの通りを往復します。"
+  "routeBuilderLoopShorterPadded": "短いほうのループは距離を補うため、行き止まりの通りを往復します。",
+  "exerciseDemoHowTo": "やり方",
+  "exerciseDemoSetup": "準備",
+  "exerciseDemoFeel": "意識する感覚",
+  "exerciseDemoAvoid": "避けること",
+  "exerciseDemoEasier": "やさしくするには",
+  "exerciseDemoSides": "左右",
+  "exerciseDemoNotReviewed": "有資格者による確認はまだです"
 }

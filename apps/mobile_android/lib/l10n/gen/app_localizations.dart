@@ -43917,6 +43917,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The shorter loop runs out and back along dead-end streets to make up its distance.'**
   String get routeBuilderLoopShorterPadded;
+
+  /// Button under an exercise demonstration figure in the session player that opens the how-to text for the movement
+  ///
+  /// In en, this message translates to:
+  /// **'How to do it'**
+  String get exerciseDemoHowTo;
+
+  /// Heading above the starting position in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get exerciseDemoSetup;
+
+  /// Heading above the muscles or sensation an exercise should produce, in its how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'You should feel'**
+  String get exerciseDemoFeel;
+
+  /// Heading above the common mistakes to avoid in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Avoid'**
+  String get exerciseDemoAvoid;
+
+  /// Heading above an easier version of the exercise in its how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Easier'**
+  String get exerciseDemoEasier;
+
+  /// Heading above the note on left and right sides in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Sides'**
+  String get exerciseDemoSides;
+
+  /// Line shown with an exercise's how-to text until a qualified person has checked the form
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet checked by someone qualified'**
+  String get exerciseDemoNotReviewed;
 }
 
 class _AppLocalizationsDelegate

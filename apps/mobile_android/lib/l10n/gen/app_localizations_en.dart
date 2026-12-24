@@ -28340,4 +28340,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       'The shorter loop runs out and back along dead-end streets to make up its distance.';
+
+  @override
+  String get exerciseDemoHowTo => 'How to do it';
+
+  @override
+  String get exerciseDemoSetup => 'Set up';
+
+  @override
+  String get exerciseDemoFeel => 'You should feel';
+
+  @override
+  String get exerciseDemoAvoid => 'Avoid';
+
+  @override
+  String get exerciseDemoEasier => 'Easier';
+
+  @override
+  String get exerciseDemoSides => 'Sides';
+
+  @override
+  String get exerciseDemoNotReviewed => 'Not yet checked by someone qualified';
 }
