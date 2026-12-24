@@ -101,6 +101,7 @@ import { registerFoodWriteTools, registerNutritionTools } from './nutrition_tool
 import { strictInput } from './strict_input.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import type { RecordToolCall } from './audit.ts';
+import { type FoodEntryRequestDeps, registerFoodEntryRequestTools } from './food_entry_requests.ts';
 import type { FoodChanges, FoodWritePayload } from './food_writes.ts';
 import { movingFields, readMotion, registerRunTools, type RunDetailDeps, type RunMotion } from './run_tools.ts';
 import type { AgeState } from './age_gate.ts';
@@ -270,6 +271,10 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `own_data_write` flag off, and request_run_edit is not
   /// registered; its function reads the same flag (decisions § 3248).
   runEdits?: RunEditDeps;
+  /// Absent, or any of the `own_data_write`, `food_write` and `food_log` flags
+  /// off, and request_food_entry_edit and request_food_entry_delete are not
+  /// registered; their functions read the same flags (decisions § 3274).
+  foodEntryRequests?: FoodEntryRequestDeps;
   /// Absent, or the `saved_routes` flag off, and list_saved_routes,
   /// rename_route and link_run_to_route are not registered; the functions read
   /// the same flag (decisions § 3218).
@@ -615,6 +620,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.own_data_write && deps.runEdits) {
     registerRunEditTools(server, deps.runEdits, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.own_data_write && flags.food_log && flags.food_write && deps.foodEntryRequests) {
+    registerFoodEntryRequestTools(server, deps.foodEntryRequests, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.saved_routes && deps.savedRoutes) {
     registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);

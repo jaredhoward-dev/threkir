@@ -108,6 +108,8 @@ const WRITE_TOOLS = [
   'pause_training_plan',
   'rename_route',
   'rename_training_plan',
+  'request_food_entry_delete',
+  'request_food_entry_edit',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
   'request_run_edit',
