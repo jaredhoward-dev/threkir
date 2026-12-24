@@ -1,0 +1,134 @@
+# Exercise demonstrations
+
+A moving figure and a how-to text for a movement in a session plan (issue
+#1692). The app draws the figure from pose data that ships with it: SVG on web,
+a painter on mobile. Nothing is downloaded, so it works with no connection.
+
+**Status: built for the first routine (15 movements, 14 drawings) and off for
+everyone.** No drawing or text has been checked by someone qualified. The
+`exercise_demos` flag stays off until that check is done and the owner agrees
+(owner decision on #1692, 2026-12-22).
+
+## Files
+
+| What | Where |
+|---|---|
+| Poses, one file per drawing | `apps/web/src/lib/exercise_demos/movements/<id>.json` |
+| How-to text, one file per movement | `apps/web/src/lib/exercise_demos/howto/en/<id>.json` |
+| Skeleton, interpolation, strokes (TS) | `apps/web/src/lib/exercise_demos/pose.ts` |
+| The same in Dart | `apps/mobile_android/lib/exercise_demo_pose.dart` |
+| Cases both halves must agree on | `fixtures/exercise_demo_cases.json` |
+| The copy the phone bundles | `apps/mobile_android/assets/exercise_demos/exercise_demos.json` (and the iOS twin): every pose and how-to file in one, written by `pnpm gen:exercise-demos` |
+| Checker and size budget | `scripts/check_exercise_demos.mjs` |
+| Contact sheet for authoring | `scripts/exercise_demos/preview.mjs` |
+
+The web folder is the source. The phone's copy is generated and committed;
+CI fails when it drifts.
+
+## Pose file
+
+```json
+{
+  "id": "squat",
+  "view": "side",
+  "duration_ms": 4000,
+  "still_at": 0.5,
+  "floor_y": 180,
+  "shoulder_half": 0,
+  "hip_half": 0,
+  "props": [{ "type": "line", "from": [230, 40], "to": [230, 180] }],
+  "accent": ["thigh_r", "shin_r"],
+  "keyframes": [
+    { "at": 0, "root": [150, 99], "angles": { "spine_lower": -90, "...": 0 } },
+    { "at": 0.5, "ease": "inout", "root": [132, 135], "angles": { "...": 0 } },
+    { "at": 1, "root": [150, 99], "angles": { "...": 0 } }
+  ]
+}
+```
+
+- The view box is 320 x 200. `root` is the pelvis.
+- Every keyframe gives an angle for all 13 segments: `spine_lower`,
+  `spine_upper`, `head`, `upper_arm_l`, `forearm_l`, `upper_arm_r`,
+  `forearm_r`, `thigh_l`, `shin_l`, `foot_l`, `thigh_r`, `shin_r`, `foot_r`.
+  Lengths are fixed in `pose.ts`.
+- An angle is the direction the segment points, in degrees: 0 is right, 90 is
+  down, -90 is up, 180 is left. Standing and facing right: spine and head -90,
+  arms, thighs and shins 90, feet 0.
+- Angles are interpolated as plain numbers and never wrapped. Keep a segment's
+  angle continuous from one keyframe to the next (write 190, not -170, after
+  170).
+- `at` runs from 0 to 1. The first keyframe is at 0, the last at 1, and the
+  last repeats the first, so the loop has no jump.
+- `ease` is how the figure arrives at a keyframe: `inout` (default) or
+  `linear`.
+- `view: "side"`: the `_l` limbs are the far side and are drawn muted, behind
+  the body. `view: "front"`: both sides are drawn alike, and `shoulder_half`
+  and `hip_half` spread the joints (`_l` at -x, `_r` at +x).
+- `accent` names the segments that are working; they take the accent colour.
+- `props` are lines and unfilled rectangles in the muted colour: a wall, a
+  chair, a step. `floor_y` draws the floor line, or `null` for none.
+- `still_at` is the loop position shown when the reader has asked for reduced
+  motion. Choose the pose that best shows the movement.
+
+Colours come from the theme, the same tokens the help illustrations use: ink is
+the text colour, muted and accent are the theme's, and the head is filled with
+the surface colour.
+
+## How-to file
+
+```json
+{
+  "id": "slow-squat",
+  "demo": "squat",
+  "names": ["Slow squats", "Slow squat"],
+  "title": "Slow squats",
+  "figure_label": "A person lowering slowly into a squat and standing up",
+  "setup": "Set up as for a squat.",
+  "steps": ["Take 4 seconds to go down.", "Take 1 second to stand up."],
+  "feel": "The same muscles as a squat, tiring sooner.",
+  "avoid": "Speeding up near the bottom; losing the flat back as you tire.",
+  "easier": "Lower to a chair.",
+  "sides": "No sides.",
+  "reviewed": null
+}
+```
+
+- `demo` names the pose file. Two movements can share one drawing.
+- `names` are the exact names a movement is matched by. A session plan's
+  movement is free text, so both sides are folded with the exercise name fold
+  (`normaliseExerciseName`) and compared for equality. Nothing is matched by a
+  guess, and no folded name appears in two files. With no match the player
+  shows its usual layout and no empty box.
+- `figure_label` is what a screen reader hears for the figure.
+- `reviewed` is `null` until a qualified person has checked the form, then
+  `{ "by": "...", "on": "YYYY-MM-DD" }`. While it is `null` the app shows "Not
+  yet checked by someone qualified" with the text.
+- The text is English only. Translation waits on an owner decision (#1692), so
+  these files are outside the i18n catalogue. The headings around the text
+  ("Set up", "Avoid" and the rest) are ordinary catalogue keys in all seven
+  languages.
+
+## The gate
+
+`exercise_demos` is a `private.feature_flags` row, off by default, read through
+`public.exercise_demos_enabled()`. Web and mobile ask it once and show nothing
+while it is off or the read fails. It is turned on in
+`apps/backend/ops/prod_config.json`, with the sign-off link.
+
+## Authoring a drawing
+
+1. Write the pose file.
+2. `node scripts/exercise_demos/preview.mjs <file> <out.svg> 8`, then
+   `magick <out.svg> <out.png>`, and look at the frames.
+3. Expect two or three passes. Look for a foot through the floor, a limb that
+   swings the long way round, and a range of motion larger than the how-to
+   text asks for.
+4. `node scripts/check_exercise_demos.mjs`, then `pnpm gen:exercise-demos`.
+
+Budget: 10 kB a pose file, 1 MB for the folder.
+
+## Still owed
+
+On #1692: the form check by a qualified person, the rest of the catalogue,
+equipment (barbell, cable, machine), translation of the how-to text, and the
+figure wherever a movement is picked outside the session player.
