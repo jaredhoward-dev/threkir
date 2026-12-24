@@ -11,7 +11,9 @@ import 'session_steps.dart';
 import 'step_haptics.dart';
 
 enum SessionChange {
-  /// Work begins: a hold or flow's clock starts, or a reps step comes up.
+  /// Work begins: a hold or flow's clock starts, or a reps step comes up. Also
+  /// a rest that ran out into a wait for Start: with the voice off nothing
+  /// else says the rest is over.
   start(RunHapticPattern.stepWork),
 
   /// Work stops: a rest begins, or the movement ended and the next one is
@@ -58,12 +60,15 @@ SessionChange? sessionChange(
           : SessionChange.start;
     case PacingPhase.waiting:
     case PacingPhase.leadIn:
-      return before != null &&
-              before.index < now.index &&
-              before.phase == PacingPhase.running &&
-              steps[before.index].kind != SessionItemKind.rest
-          ? SessionChange.rest
-          : null;
+      if (before == null ||
+          before.index >= now.index ||
+          before.phase != PacingPhase.running) {
+        return null;
+      }
+      if (steps[before.index].kind != SessionItemKind.rest) {
+        return SessionChange.rest;
+      }
+      return now.phase == PacingPhase.waiting ? SessionChange.start : null;
     case PacingPhase.paused:
       return null;
   }

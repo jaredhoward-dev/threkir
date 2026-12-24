@@ -1148,6 +1148,7 @@
               "Wähle ihre **Art**: **Halten** für eine zeitgesteuerte Haltung, **Flow** für eine zeitgesteuerte Bewegungsfolge oder **Wdh.** für eine gezählte Übung. Gib dann **Sekunden** oder **Wiederholungen** ein.",
               "Drücke in der Liste auf eine Bewegung, um sie wieder zu öffnen. **Nach oben** und **Nach unten** ändern ihren Platz und verschieben sie über den Rand eines Blocks hinaus in den nächsten.",
               "Hake **Pro Seite (links & rechts)** für alles an, was auf jeder Seite gemacht wird. Es läuft einmal in jede Richtung und dauert daher doppelt so lange.",
+              "Um eine Bewegung mehrmals hintereinander auszuführen, stell **Wie oft** ein, bis 20, und bei Bedarf eine **Pause dazwischen (s)**. Ist **Pro Seite (links & rechts)** angehakt, legt **Reihenfolge der Seiten** fest: **Jedes Mal links, dann rechts** oder **Erst alle links, dann alle rechts**.",
               "Füge optional ein **Tempo** und einen **Hinweis** hinzu – den Atem- oder Ausrichtungshinweis, der beim Mitmachen neben der Bewegung angezeigt wird.",
               "Prüfe die geschätzte Dauer, die der Editor für dich berechnet, und drücke dann **Speichern**."
             ]

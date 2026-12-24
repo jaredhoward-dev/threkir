@@ -668,34 +668,57 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            item.movementName.isEmpty
-                                ? l10n.sessionRest
-                                : item.movementName,
-                            style: theme.textTheme.bodyLarge,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.movementName.isEmpty
+                                      ? l10n.sessionRest
+                                      : item.movementName,
+                                  style: theme.textTheme.bodyLarge,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpace.sm),
+                              // As wide as it needs, so every amount ends at the edge.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+                                child: Text(
+                                  sessionAmount(
+                                    l10n,
+                                    kind: item.kind,
+                                    durationS: item.durationS,
+                                    reps: item.reps,
+                                    perSide: item.perSide,
+                                  ),
+                                  textAlign: TextAlign.end,
+                                  style: muted,
+                                ),
+                              ),
+                            ],
                           ),
                           if (item.cue?.isNotEmpty ?? false)
                             Text(item.cue!, style: muted),
                           if (item.tempo?.isNotEmpty ?? false)
                             Text(item.tempo!, style: muted),
+                          if (item.repeats > 1) ...[
+                            Text(
+                              (item.restS ?? 0) > 0
+                                  ? l10n.sessionItemRepeatsRest(
+                                      item.repeats, item.restS!)
+                                  : l10n.sessionItemRepeats(item.repeats),
+                              style: muted,
+                            ),
+                            if (item.perSide)
+                              Text(
+                                item.sideOrder == SessionSideOrder.halfway
+                                    ? l10n.sessionItemSidesHalfway
+                                    : l10n.sessionItemSidesAlternate,
+                                style: muted,
+                              ),
+                          ],
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    // As wide as it needs, so every amount ends at the edge.
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.4),
-                      child: Text(
-                        sessionAmount(
-                          l10n,
-                          kind: item.kind,
-                          durationS: item.durationS,
-                          reps: item.reps,
-                          perSide: item.perSide,
-                        ),
-                        textAlign: TextAlign.end,
-                        style: muted,
                       ),
                     ),
                   ],
@@ -908,6 +931,11 @@ final Stopwatch _sessionMonotonic = Stopwatch()..start();
 @visibleForTesting
 int Function() sessionRunnerClock = () => _sessionMonotonic.elapsedMilliseconds;
 
+/// The shortest hold the halfway call speaks on, and how late past the
+/// midpoint it may still be said (decisions § 3246).
+const sessionHalfwayMinS = 30;
+const sessionHalfwayLateMs = 2000;
+
 /// The wall clock the in-progress record's anchors use (persisted, so they
 /// must survive a restart); a test swaps it.
 @visibleForTesting
@@ -974,6 +1002,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   PacingPhase? _lastPhase;
   SessionMoment? _lastMoment;
   int? _lastCountdownSpoken;
+  // The hold the halfway call is watching, and how far it had run.
+  int _halfwayIndex = -1;
+  int? _halfwaySeenMs;
   // What a 3 s countdown had no room for, said after "Go".
   List<String> _owed = const [];
   bool _lastLineOwed = false;
@@ -1199,6 +1230,40 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       _announceCountdown(remaining);
     }
     _lastPhase = s.phase;
+    _callHalfway(s, step);
+  }
+
+  // Said once as a long hold's clock crosses its midpoint, from the step's
+  // length alone. A clock first seen past the midpoint, or one that jumped
+  // over it, says nothing: the moment has gone.
+  void _callHalfway(PacingState s, SessionStep step) {
+    try {
+      if (s.index != _halfwayIndex) {
+        _halfwayIndex = s.index;
+        _halfwaySeenMs = null;
+      }
+      final durationS = step.durationS;
+      if (s.phase != PacingPhase.running ||
+          step.kind != SessionItemKind.hold ||
+          durationS == null ||
+          durationS < sessionHalfwayMinS) {
+        return;
+      }
+      final halfMs = durationS * 500;
+      final seenMs = _halfwaySeenMs;
+      final nowMs = runElapsedMs(s, sessionRunnerClock());
+      _halfwaySeenMs = nowMs;
+      if (seenMs == null ||
+          seenMs >= halfMs ||
+          nowMs < halfMs ||
+          nowMs - halfMs > sessionHalfwayLateMs) {
+        return;
+      }
+      if (!(activePreferences?.sessionHalfwayCall ?? false)) return;
+      _say(AppLocalizations.of(context).sessionRunHalfway);
+    } catch (e) {
+      debugPrint('session runner halfway cue failed: $e');
+    }
   }
 
   void _openSummary(_SummaryKind kind) {
@@ -1392,6 +1457,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final details = [
       if (step.roundCount > 1)
         l10n.sessionRunRound(step.round, step.roundCount),
+      if (step.repeatCount > 1)
+        l10n.sessionRunRepeat(step.repeat, step.repeatCount),
       if (length != null) length,
       if (!repeat && cue != null && cue.isNotEmpty) cue,
     ];
@@ -1413,15 +1480,22 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
               shown == PacingPhase.running &&
               (!otherSide ||
                   _pacingSteps[index - 1].kind == SessionItemKind.rest)
-          ? l10n.sessionRunGo
+          ? _startWord(step)
           : _spokenName(step),
       ...details,
     ]));
   }
 
-  void _announceGo() {
+  // The word on screen for the same moment, from the step's kind.
+  String _startWord(SessionStep step) {
     final l10n = AppLocalizations.of(context);
-    _say(_sentences([l10n.sessionRunGo, ..._owed]));
+    return step.kind == SessionItemKind.hold
+        ? l10n.sessionRunHold
+        : l10n.sessionRunGo;
+  }
+
+  void _announceGo() {
+    _say(_sentences([_startWord(widget.steps[_pacing.index]), ..._owed]));
     _owed = const [];
   }
 

@@ -9823,6 +9823,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingRemoved => 'Removido';
 
   @override
+  String get waitingNoChange => 'Sem alterações';
+
+  @override
+  String get waitingYes => 'Sim';
+
+  @override
+  String get waitingNo => 'Não';
+
+  @override
   String get waitingEmptySet => 'Nada preenchido';
 
   @override
@@ -11820,6 +11829,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'Anuncia parciais, ritmo e outros avisos enquanto corre, e cada passo de um plano de sessão';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Aviso de metade nas sessões';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dizer «Metade» uma vez durante uma posição mantida 30 segundos ou mais num plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -28275,6 +28291,34 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+
+  @override
+  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -28318,6 +28362,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Mantenha';
+
+  @override
+  String get sessionRunHalfway => 'Metade';
 
   @override
   String get sessionRunLeftSide => 'Lado esquerdo';
@@ -38422,6 +38469,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get waitingRemoved => 'Removido';
 
   @override
+  String get waitingNoChange => 'Sem alterações';
+
+  @override
+  String get waitingYes => 'Sim';
+
+  @override
+  String get waitingNo => 'Não';
+
+  @override
   String get waitingEmptySet => 'Nada preenchido';
 
   @override
@@ -40412,6 +40468,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get prefsAudioCuesSubtitle =>
       'Anuncia parciais, ritmo e outros avisos enquanto você corre, e cada passo de um plano de sessão';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Aviso de metade nas sessões';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dizer “Metade” uma vez durante uma posição mantida por 30 segundos ou mais em um plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -56859,6 +56922,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+
+  @override
+  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -56902,6 +56993,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunHold => 'Segure';
+
+  @override
+  String get sessionRunHalfway => 'Metade';
 
   @override
   String get sessionRunLeftSide => 'Lado esquerdo';

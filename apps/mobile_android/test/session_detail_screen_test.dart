@@ -714,11 +714,11 @@ void main() {
       await tester.pump();
       expect(spoken.take(), ['3']);
       await spoken.finish();
-      expect(await seconds(3), ['2', '1', 'Go']);
+      expect(await seconds(3), ['2', '1', 'Hold']);
       expect(await seconds(10),
           ['3', '2', '1', 'Rest. 10 seconds. Next: Curl-up']);
       expect(await seconds(10),
-          ['3', '2', '1', 'Go. Round 2 of 2. 10 seconds']);
+          ['3', '2', '1', 'Hold. Round 2 of 2. 10 seconds']);
       expect(find.byKey(const Key('session-start-step')), findsNothing);
       expect(await seconds(10), ['3', '2', '1', 'Session complete']);
       await tester.pumpAndSettle();

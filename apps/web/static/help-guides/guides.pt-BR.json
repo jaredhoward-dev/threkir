@@ -1148,6 +1148,7 @@
               "Escolha o **Tipo**: **Sustentar** para uma postura cronometrada, **Flow** para uma sequência de movimentos cronometrada, ou **Reps.** para um exercício contado. Depois, informe os **Segundos** ou as **Repetições**.",
               "Clique em um movimento da lista para abri-lo de novo. **Mover para cima** e **Mover para baixo** mudam o lugar dele e, além da borda de um bloco, passam o movimento para o próximo.",
               "Marque **Por lado (esquerdo e direito)** para o que for feito de cada lado. Ele é executado uma vez para cada lado, então leva o dobro do tempo.",
+              "Para fazer um movimento várias vezes seguidas, defina **Quantas vezes**, até 20, e se quiser um **Descanso entre elas (s)**. Com **Por lado (esquerdo e direito)** marcado, **Ordem dos lados** escolhe entre **Esquerdo e depois direito a cada vez** e **Todas do lado esquerdo, depois todas do direito**.",
               "Se quiser, adicione um **Tempo** e uma **Indicação**, a orientação de respiração ou alinhamento mostrada ao lado do movimento enquanto alguém acompanha.",
               "Confira a duração estimada que o editor calcula para você e clique em **Salvar**."
             ]

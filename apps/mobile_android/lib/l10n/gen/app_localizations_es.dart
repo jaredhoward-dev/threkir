@@ -9808,6 +9808,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingRemoved => 'Quitado';
 
   @override
+  String get waitingNoChange => 'Sin cambios';
+
+  @override
+  String get waitingYes => 'Sí';
+
+  @override
+  String get waitingNo => 'No';
+
+  @override
   String get waitingEmptySet => 'Sin datos';
 
   @override
@@ -11800,6 +11809,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'Anuncia parciales, ritmo y otros avisos mientras corres, y cada paso de un plan de sesión';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Aviso de mitad en las sesiones';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Decir «Mitad» una vez durante una postura mantenida 30 segundos o más en un plan de sesión';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -28250,6 +28266,34 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats veces',
+      one: '$repeats vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats veces',
+      one: '$repeats vez',
+    );
+    return '$_temp0, con $seconds s de descanso entre cada una';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Cambia de lado cada vez';
+
+  @override
+  String get sessionItemSidesHalfway => 'Primero un lado, luego el otro';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -28293,6 +28337,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Mantén';
+
+  @override
+  String get sessionRunHalfway => 'Mitad';
 
   @override
   String get sessionRunLeftSide => 'Lado izquierdo';

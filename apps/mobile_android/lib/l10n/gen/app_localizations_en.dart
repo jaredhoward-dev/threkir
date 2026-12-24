@@ -9713,6 +9713,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingRemoved => 'Removed';
 
   @override
+  String get waitingNoChange => 'No change';
+
+  @override
+  String get waitingYes => 'Yes';
+
+  @override
+  String get waitingNo => 'No';
+
+  @override
   String get waitingEmptySet => 'Nothing entered';
 
   @override
@@ -11684,6 +11693,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'Speak splits, pace and other cues while you run, and each step of a session plan';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Halfway call in sessions';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Say \"Halfway\" once during a hold of 30 seconds or more in a session plan';
 
   @override
   String get prefsMinimalVoiceCues => 'Minimal voice cues';
@@ -27939,6 +27955,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats times',
+      one: '$repeats time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats times',
+      one: '$repeats time',
+    );
+    return '$_temp0, resting $seconds s in between';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Switch sides each time';
+
+  @override
+  String get sessionItemSidesHalfway => 'One side first, then the other';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -27982,6 +28026,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Hold';
+
+  @override
+  String get sessionRunHalfway => 'Halfway';
 
   @override
   String get sessionRunLeftSide => 'Left side';

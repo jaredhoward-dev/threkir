@@ -154,6 +154,12 @@ test('smoothedSpeeds flattens fix-to-fix GPS jitter', () => {
 	assert.ok(spread < 0.3, `spread ${spread}`);
 });
 
+test('smoothedSpeeds measures fixes further apart than its window between their neighbours', () => {
+	const track = straightTrack({ points: 6, stepM: 60, stepS: 20 });
+	for (const v of smoothedSpeeds(track)) assert.ok(v !== null && Math.abs(v - 3) < 0.02, `speed ${v}`);
+	assert.ok(paceGradientStops(track).length > 0);
+});
+
 test('smoothedSpeeds is null without timestamps', () => {
 	const track = straightTrack({ points: 5, stepM: 3, stepS: 1 }).map(({ lat, lng }) => ({ lat, lng }));
 	assert.deepEqual(smoothedSpeeds(track), [null, null, null, null, null]);

@@ -9069,6 +9069,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingRemoved => '削除';
 
   @override
+  String get waitingNoChange => '変更なし';
+
+  @override
+  String get waitingYes => 'あり';
+
+  @override
+  String get waitingNo => 'なし';
+
+  @override
   String get waitingEmptySet => '入力なし';
 
   @override
@@ -10936,6 +10945,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'ラン中のスプリットやペースなどと、セッションプランの各ステップを音声で読み上げます';
+
+  @override
+  String get prefsSessionHalfwayCall => 'セッションの中間コール';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'セッションプランで30秒以上のキープ中に一度「半分」と読み上げます';
 
   @override
   String get prefsMinimalVoiceCues => '最小限の音声キュー';
@@ -26268,6 +26284,32 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats回',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats回',
+    );
+    return '$_temp0（間に$seconds秒休憩）';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => '毎回反対側に切り替え';
+
+  @override
+  String get sessionItemSidesHalfway => '片側を終えてから反対側';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes分';
   }
@@ -26311,6 +26353,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'キープ';
+
+  @override
+  String get sessionRunHalfway => '半分';
 
   @override
   String get sessionRunLeftSide => '左側';

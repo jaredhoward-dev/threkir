@@ -366,7 +366,7 @@ test.describe('/gym/routines — build, library, detail, promote, repeat', () =>
 			await page.getByTestId('gym-repeat-last').click();
 			// GymEditor opens prefilled with the prior exercise; saving creates a
 			// new, distinct workout (a fresh log).
-			await expect(page.getByPlaceholder('Exercise name').first()).toHaveValue(exercise, {
+			await expect(page.getByLabel('Exercise name').first()).toHaveValue(exercise, {
 				timeout: 10_000,
 			});
 			await page.getByRole('button', { name: 'Save workout' }).click();

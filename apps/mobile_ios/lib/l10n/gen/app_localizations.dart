@@ -14868,6 +14868,24 @@ abstract class AppLocalizations {
   /// **'Removed'**
   String get waitingRemoved;
 
+  /// Waiting for you: the app sent this field with the value it already has
+  ///
+  /// In en, this message translates to:
+  /// **'No change'**
+  String get waitingNoChange;
+
+  /// Waiting for you: a yes-or-no field, such as did not finish, is yes
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get waitingYes;
+
+  /// Waiting for you: a yes-or-no field, such as did not finish, is no
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get waitingNo;
+
   /// Waiting for you: a gym set with no reps, weight or time
   ///
   /// In en, this message translates to:
@@ -17850,6 +17868,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Speak splits, pace and other cues while you run, and each step of a session plan'**
   String get prefsAudioCuesSubtitle;
+
+  /// Title of the toggle for the session player's halfway call
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway call in sessions'**
+  String get prefsSessionHalfwayCall;
+
+  /// Subtitle of the toggle for the session player's halfway call
+  ///
+  /// In en, this message translates to:
+  /// **'Say \"Halfway\" once during a hold of 30 seconds or more in a session plan'**
+  String get prefsSessionHalfwayCallSubtitle;
 
   /// Toggle title for minimal voice cues
   ///
@@ -43325,6 +43355,30 @@ abstract class AppLocalizations {
   /// **'{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}'**
   String sessionRepeatBlockNoRest(int rounds);
 
+  /// Under a movement on the saved plan: how many times it is done
+  ///
+  /// In en, this message translates to:
+  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}'**
+  String sessionItemRepeats(int repeats);
+
+  /// Under a movement on the saved plan: how many times it is done and the rest between
+  ///
+  /// In en, this message translates to:
+  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}, resting {seconds} s in between'**
+  String sessionItemRepeatsRest(int repeats, int seconds);
+
+  /// Under a repeated movement with two sides: left, right, left, right
+  ///
+  /// In en, this message translates to:
+  /// **'Switch sides each time'**
+  String get sessionItemSidesAlternate;
+
+  /// Under a repeated movement with two sides: every repeat on the left, then every repeat on the right
+  ///
+  /// In en, this message translates to:
+  /// **'One side first, then the other'**
+  String get sessionItemSidesHalfway;
+
   /// Estimated minutes one block of a session plan takes
   ///
   /// In en, this message translates to:
@@ -43389,6 +43443,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hold'**
   String get sessionRunHold;
+
+  /// Spoken once at the midpoint of a long hold in the session player
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway'**
+  String get sessionRunHalfway;
 
   /// Which side the current step of a movement works
   ///

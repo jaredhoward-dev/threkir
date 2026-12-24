@@ -9827,6 +9827,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingRemoved => 'Entfernt';
 
   @override
+  String get waitingNoChange => 'Keine Änderung';
+
+  @override
+  String get waitingYes => 'Ja';
+
+  @override
+  String get waitingNo => 'Nein';
+
+  @override
   String get waitingEmptySet => 'Nichts eingetragen';
 
   @override
@@ -11815,6 +11824,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'Splits, Tempo und weitere Hinweise während des Laufs ansagen, ebenso jeden Schritt eines Session-Plans';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Halbzeit-Ansage in Sessions';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Bei einem Halten von 30 Sekunden oder mehr in einem Session-Plan einmal „Halbzeit“ ansagen';
 
   @override
   String get prefsMinimalVoiceCues => 'Minimale Sprachhinweise';
@@ -28266,6 +28282,34 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats Mal',
+      one: '$repeats Mal',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats Mal',
+      one: '$repeats Mal',
+    );
+    return '$_temp0, dazwischen $seconds s Pause';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Jedes Mal die Seite wechseln';
+
+  @override
+  String get sessionItemSidesHalfway => 'Erst eine Seite, dann die andere';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes Min.';
   }
@@ -28309,6 +28353,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Halten';
+
+  @override
+  String get sessionRunHalfway => 'Halbzeit';
 
   @override
   String get sessionRunLeftSide => 'Linke Seite';

@@ -34,9 +34,10 @@ class _NoOpWakelock extends WakelockPlusPlatformInterface {
 
 /// A 5 s hold on each side, a 5 s rest, then a 5 s flow, with no waits.
 class _Api extends ApiClient {
-  _Api([this.items]);
+  _Api([this.items, this.wait = false]);
 
   final List<SessionPlanItemRow>? items;
+  final bool wait;
 
   @override
   String? get userId => 'me';
@@ -67,7 +68,7 @@ class _Api extends ApiClient {
           authorId: 'me',
           title: 'Floor',
           isPublic: false,
-          waitBetweenSteps: false,
+          waitBetweenSteps: wait,
           fromClubTemplate: false,
           createdAt: DateTime.utc(2026, 1, 1),
           updatedAt: DateTime.utc(2026, 1, 1),
@@ -98,7 +99,9 @@ class _Player {
   int _now = 1000000;
 
   Future<void> open(
-      {double scale = 1, List<SessionPlanItemRow>? items}) async {
+      {double scale = 1,
+      List<SessionPlanItemRow>? items,
+      bool wait = false}) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_tts, (call) async {
       if (call.method == 'speak') {
@@ -129,7 +132,7 @@ class _Player {
         child: child!,
       ),
       home: SessionDetailScreen(
-          api: _Api(items), gymStore: gym, planId: 'p1'),
+          api: _Api(items, wait), gymStore: gym, planId: 'p1'),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start session'));
@@ -151,6 +154,25 @@ class _Player {
     }
   }
 
+  /// [count] seconds, with the word the screen showed after each.
+  Future<List<String>> phases(int count) async {
+    final shown = <String>[];
+    for (var i = 0; i < count; i++) {
+      await seconds(1);
+      shown.add(_phaseWords.firstWhere(showsPhase, orElse: () => ''));
+    }
+    return shown;
+  }
+
+  /// The clock moves [count] seconds in one step, as after a background.
+  Future<void> jump(int count) async {
+    _now += count * 1000;
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+  }
+
+  int said(String line) => spoken.where((s) => s == line).length;
+
   Finder get phase => find.byKey(const Key('session-phase'));
 
   bool showsPhase(String label) => find
@@ -158,6 +180,51 @@ class _Player {
       .evaluate()
       .isNotEmpty;
 }
+
+const _phaseWords = ['Get ready', 'Hold', 'Rest', 'Switch sides', 'Go'];
+
+/// A 5 s hold twice with a 5 s rest between, with or without a typed cue.
+List<SessionPlanItemRow> _curlUp(String? cue) => [
+      SessionPlanItemRow(
+        id: 'i0',
+        planId: 'p1',
+        position: 0,
+        movementName: 'Curl-up',
+        kind: 'hold',
+        durationS: 5,
+        perSide: false,
+        repeats: 2,
+        restS: 5,
+        sideOrder: 'alternate',
+        cue: cue,
+      ),
+    ];
+
+// Lead-in 3, hold 5, rest 5, hold 5, less the second that ends the session.
+const _curlUpSeconds = 17;
+const _curlUpPhases = [
+  'Get ready', 'Get ready', 'Hold', //
+  'Hold', 'Hold', 'Hold', 'Hold', 'Rest',
+  'Rest', 'Rest', 'Rest', 'Rest', 'Hold',
+  'Hold', 'Hold', 'Hold', 'Hold',
+];
+List<String> _curlUpLines(String? cue) => [
+      'Curl-up',
+      '3',
+      '2',
+      'Hold. Repeat 1 of 2. 5 seconds${cue == null ? '' : '. $cue'}',
+      '3',
+      '2',
+      '1',
+      'Rest. 5 seconds. Next: Curl-up',
+      '3',
+      '2',
+      '1',
+      'Hold. Repeat 2 of 2. 5 seconds',
+      '3',
+      '2',
+      '1',
+    ];
 
 // Lead-in 3, hold 5, switch 3, hold 5, rest 5, lead-in 3, flow 5.
 const _planSeconds = 29;
@@ -298,6 +365,154 @@ void main() {
     await player.seconds(25);
   });
 
+  testWidgets('the voice says the repeat, hold, rest and what is next',
+      (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: _curlUp(null));
+    expect(await player.phases(_curlUpSeconds), _curlUpPhases);
+    expect(player.spoken, _curlUpLines(null));
+  });
+
+  testWidgets('a cue that names times and sides changes neither', (tester) async {
+    const cue = 'Hold 30 seconds, rest 10, 3 times, then switch sides';
+    final player = _Player(tester, gym);
+    await player.open(items: _curlUp(cue));
+    expect(await player.phases(_curlUpSeconds), _curlUpPhases,
+        reason: 'the timing comes from the fields');
+    expect(player.spoken, _curlUpLines(cue),
+        reason: 'the cue is read out once and is no part of the structure');
+    expect(player.buzzed, ['step_work', 'step_ease', 'step_work']);
+  });
+
+  testWidgets('voice off: a rest that ends into a wait for Start buzzes',
+      (tester) async {
+    await prefs.setAudioCues(false);
+    final player = _Player(tester, gym);
+    await player.open(wait: true, items: [
+      for (final (i, kind) in ['hold', 'rest', 'flow'].indexed)
+        SessionPlanItemRow(
+          id: 'i$i',
+          planId: 'p1',
+          position: i,
+          movementName: kind == 'rest' ? '' : 'Move $i',
+          kind: kind,
+          durationS: 5,
+          perSide: false,
+          repeats: 1,
+          sideOrder: 'alternate',
+        ),
+    ]);
+    await tester.tap(find.byKey(const Key('session-start-step')));
+    await player.seconds(8);
+    expect(player.buzzed, ['step_work', 'step_ease']);
+    await player.seconds(5);
+    expect(find.byKey(const Key('session-start-step')), findsOneWidget);
+    expect(player.buzzed, ['step_work', 'step_ease', 'step_work'],
+        reason: 'the rest is over and the player waits for Start');
+    expect(player.spoken, isEmpty);
+    await player.seconds(60);
+    expect(find.byKey(const Key('session-start-step')), findsOneWidget);
+    expect(player.buzzed, hasLength(3));
+  });
+
+  SessionPlanItemRow one(String kind, int durationS, {String? cue}) =>
+      SessionPlanItemRow(
+        id: 'i0',
+        planId: 'p1',
+        position: 0,
+        movementName: kind == 'rest' ? '' : 'Plank',
+        kind: kind,
+        durationS: kind == 'reps' ? null : durationS,
+        reps: kind == 'reps' ? 8 : null,
+        perSide: false,
+        repeats: 1,
+        sideOrder: 'alternate',
+        cue: cue,
+      );
+
+  testWidgets('the halfway call is off by default', (tester) async {
+    expect(prefs.sessionHalfwayCall, isFalse);
+    final player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(32);
+    expect(player.said('Halfway'), 0);
+  });
+
+  testWidgets('halfway is said once, at the middle of a 30 s hold',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    final player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(3 + 14);
+    expect(player.said('Halfway'), 0);
+    await player.seconds(1);
+    expect(player.spoken.last, 'Halfway');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Pause'));
+    await player.seconds(3);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Resume'));
+    await player.seconds(14);
+    expect(player.said('Halfway'), 1);
+    expect(player.showsPhase('Hold'), isTrue, reason: 'one second is left');
+  });
+
+  testWidgets('halfway comes from the length, whatever the cue says',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    final spoken = <List<String>>[];
+    for (final cue in [null, 'Halfway at 5 seconds, hold 10 seconds']) {
+      final player = _Player(tester, gym);
+      await player.open(items: [one('hold', 30, cue: cue)]);
+      await player.seconds(3 + 29);
+      spoken.add([
+        for (final line in player.spoken)
+          cue == null ? line : line.replaceFirst('. $cue', ''),
+      ]);
+      expect(player.said('Halfway'), 1);
+      expect(
+          player.spoken.indexOf('Halfway'), player.spoken.indexOf('Hold. 30 seconds${cue == null ? '' : '. $cue'}') + 1,
+          reason: 'nothing else is said before the middle');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    }
+    expect(spoken[1], spoken[0]);
+  });
+
+  testWidgets('halfway is not said on a 20 s hold, a rest or a reps step',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    for (final item in [one('hold', 20), one('rest', 30), one('reps', 0)]) {
+      final player = _Player(tester, gym);
+      await player.open(items: [item]);
+      await player.seconds(28);
+      expect(player.said('Halfway'), 0, reason: item.kind);
+      expect(player.buzzed, isNotEmpty, reason: '${item.kind} played');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    }
+  });
+
+  testWidgets('halfway is not said with the voice off, or once its moment has gone',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    await prefs.setAudioCues(false);
+    var player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(3 + 29);
+    expect(player.spoken, isEmpty);
+    expect(player.showsPhase('Hold'), isTrue, reason: 'the timer is as it was');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    await prefs.setAudioCues(true);
+    player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(3 + 10);
+    await player.jump(10);
+    await player.seconds(5);
+    expect(player.said('Halfway'), 0,
+        reason: 'the clock came back past the middle');
+  });
+
   testWidgets('a reps movement says the side when it changes', (tester) async {
     final player = _Player(tester, gym);
     await player.open(items: [
@@ -320,7 +535,12 @@ void main() {
       await tester.pump();
     }
     await player.seconds(2);
-    expect(player.spoken, ['Split squat (Left)', 'Go', 'Split squat (Right)', 'Go']);
+    expect(player.spoken, [
+      'Split squat (Left). Repeat 1 of 2',
+      'Go. Repeat 2 of 2',
+      'Split squat (Right). Repeat 1 of 2',
+      'Go. Repeat 2 of 2',
+    ]);
   });
 
   testWidgets('what to do is in words at 2x text on a 320 dp phone',

@@ -9,11 +9,13 @@ import {
 	frontMatter,
 	connectorFields,
 	connectorTools,
+	connectorWords,
 	MCP_DIR,
 	pluginDirs,
 	readmeWords,
 	registeredTools,
 	toolRefs,
+	unknownNames,
 } from './check_claude_plugin.mjs';
 
 const TOOLS = connectorTools();
@@ -38,7 +40,29 @@ function rewrite(dir, rel, f) {
 }
 
 test('the connector registers the read and write tools the skills rely on, from every file that registers one', () => {
-	for (const t of ['get_weekly_totals', 'list_recent_runs', 'get_training_plan', 'list_workout_sessions', 'list_upcoming_races', 'draft_plan_change', 'save_plan_change', 'undo_plan_change']) {
+	for (const t of [
+		'get_weekly_totals',
+		'list_recent_runs',
+		'get_training_plan',
+		'list_workout_sessions',
+		'list_upcoming_races',
+		'draft_plan_change',
+		'save_plan_change',
+		'undo_plan_change',
+		'log_gym_workout',
+		'undo_gym_workout',
+		'log_manual_run',
+		'request_gym_workout_edit',
+		'request_gym_workout_delete',
+		'request_water_total',
+		'request_saved_meal_edit',
+		'list_waiting_changes',
+		'mark_planned_workout',
+		'add_water',
+		'correct_added_water',
+		'update_food_entry',
+		'delete_food_entry',
+	]) {
 		assert.ok(TOOLS.has(t), t);
 	}
 	assert.ok(!TOOLS.has('move_planned_workout'), 'the old move tool is gone, so no skill may name it');
@@ -90,12 +114,42 @@ test('a renamed tool fails every skill that names it', () => {
 	tools.delete('get_weekly_totals');
 	const [dir] = pluginDirs();
 	const errors = checkPlugin(dir, tools);
-	assert.equal(errors.filter((e) => e.includes('get_weekly_totals')).length, 2);
+	assert.equal(errors.filter((e) => e.includes('get_weekly_totals')).length, 3);
 });
 
 test('an argument name is not read as a tool', () => {
 	const errors = withCopy((d) => rewrite(d, 'skills/race-week-taper-check/SKILL.md', (s) => `${s}\nUse \`workout_id\` and \`days_per_week\`.\n`));
 	assert.deepEqual(errors, []);
+});
+
+test('a backticked field or value the connector never uses fails, and one it uses passes', () => {
+	const words = connectorWords();
+	assert.deepEqual(unknownNames('Send `request_id` and `workout_ref`; read `restorable_until` and `withheld_heart_rate`.', words), ['workout_ref']);
+	const errors = withCopy((d) =>
+		rewrite(d, 'skills/log-a-workout/SKILL.md', (s) => s.replace('`distance_m` is in metres', '`distance_km` is in kilometres').replace('`set_count`', '`sets_logged`')),
+	);
+	assert.equal(errors.length, 1, errors.join('\n'));
+	assert.match(errors[0], /log-a-workout.*`sets_logged`.*never use/);
+});
+
+test('the logging, fixing and tidy-up skills ship, and each names the tools its job needs', () => {
+	const [dir] = pluginDirs();
+	const fields = connectorFields();
+	/** @type {Record<string, string[]>} */
+	const needs = {
+		'log-a-workout': ['log_gym_workout', 'log_manual_run', 'list_gym_workouts', 'list_recent_runs'],
+		'fix-a-mistake': ['undo_gym_workout', 'request_gym_workout_edit', 'request_gym_workout_delete', 'list_waiting_changes', 'undo_plan_change'],
+		'weekly-tidy-up': ['get_training_plan', 'list_food_log', 'get_nutrition_targets', 'mark_planned_workout', 'list_waiting_changes'],
+	};
+	for (const [skill, tools] of Object.entries(needs)) {
+		const text = readFileSync(join(dir, 'skills', skill, 'SKILL.md'), 'utf8');
+		const named = toolRefs(text, TOOLS, fields);
+		for (const t of tools) assert.ok(named.includes(t), `${skill} does not name ${t}`);
+		assert.match(text, /request_id/, `${skill} never mentions request_id, so a retry could log or ask twice`);
+	}
+	for (const skill of ['fix-a-mistake', 'weekly-tidy-up']) {
+		assert.match(readFileSync(join(dir, 'skills', skill, 'SKILL.md'), 'utf8'), /Waiting for you/, `${skill} does not say where a request waits`);
+	}
 });
 
 test('a skill whose front matter name is not its folder fails', () => {

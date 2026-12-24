@@ -25,10 +25,12 @@ import '../lib/screens/group_run_form_screen.dart' show GroupRunForm;
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
 import '../lib/screens/race_detail_screen.dart' show RaceDetailScreen;
 import '../lib/social_service.dart' show SocialService;
+import 'map_page_seat.dart';
 import 'pump_until.dart';
 import 'shell_harness.dart';
 import 'store_write_watch.dart';
 import 'supabase_test_init.dart';
+import 'worst_case_layout.dart';
 
 // The Explore map (issue #1558, decisions § 2886): one map whose layers are
 // switches in Filters, a sheet that counts what is in view and becomes a
@@ -360,6 +362,13 @@ Future<void> _pump(
   ));
 }
 
+Future<Preferences> _prefs(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues(const {});
+  final prefs = Preferences();
+  await prefs.init();
+  return prefs;
+}
+
 Future<void> _settle(WidgetTester tester, Finder what, String describe) =>
     pumpUntil(tester, () => what.evaluate().isNotEmpty, describe: describe);
 
@@ -432,6 +441,46 @@ void main() {
         findsOneWidget);
     expect(tester.getRect(find.byType(FlutterMap)).top,
         tester.getRect(bar).bottom);
+  });
+
+  testWidgets('the control stack takes the map page seat above the resting '
+      'sheet and nothing is under a 3-button navigation bar', (tester) async {
+    simulateThreeButtonBar(tester);
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ExploreScreen(
+        apiClient: api,
+        preferences: await _prefs(tester),
+        quietFixes: () => const Stream.empty(),
+        geocodingFetcher: (_) async => '[]',
+      ),
+    ));
+    await _settle(tester, _count(1), 'one route in view');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expectMapPageSeat(tester);
+  });
+
+  worstCaseTestWidgets('Explore, its stack in the seat above the sheet',
+      (tester, locale) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: ExploreScreen(
+        apiClient: api,
+        preferences: await _prefs(tester),
+        quietFixes: () => const Stream.empty(),
+        geocodingFetcher: (_) async => '[]',
+      ),
+    ));
+    await _settle(
+        tester,
+        find.text(l10nFor(locale).exploreInView(1)),
+        'one route in view');
+    await tester.pump(const Duration(milliseconds: 400));
+    expectMapPageSeat(tester);
   });
 
   testWidgets('the bar names the layers that are on, the sheet counts what is '

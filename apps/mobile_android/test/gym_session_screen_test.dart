@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -133,6 +134,52 @@ Future<({_ThrowingGymStore store, Directory dir})> _throwingGymStore(
   await tester.runAsync(() async {
     dir = Directory.systemTemp.createTempSync('gym_session_fail_');
     final s = _ThrowingGymStore();
+    await s.init(overrideDirectory: dir);
+    store = s;
+  });
+  return (store: store, dir: dir);
+}
+
+/// A store whose first draft write waits for [gate], so a discard can be
+/// driven in while the periodic save is still creating the row.
+class _GatedGymStore extends LocalGymStore {
+  final gate = Completer<void>();
+  var landed = false;
+
+  @override
+  Future<StoredGymWorkout> createLocal({
+    String? id,
+    String? title,
+    required DateTime startedAt,
+    int? durationS,
+    String? notes,
+    bool isPublic = false,
+    Map<String, dynamic>? metadata,
+    List<GymSetInput> sets = const [],
+  }) async {
+    await gate.future;
+    final stored = await super.createLocal(
+      id: id,
+      title: title,
+      startedAt: startedAt,
+      durationS: durationS,
+      notes: notes,
+      isPublic: isPublic,
+      metadata: metadata,
+      sets: sets,
+    );
+    landed = true;
+    return stored;
+  }
+}
+
+Future<({_GatedGymStore store, Directory dir})> _gatedGymStore(
+    WidgetTester tester) async {
+  late _GatedGymStore store;
+  late Directory dir;
+  await tester.runAsync(() async {
+    dir = Directory.systemTemp.createTempSync('gym_session_gated_');
+    final s = _GatedGymStore();
     await s.init(overrideDirectory: dir);
     store = s;
   });
@@ -572,6 +619,35 @@ void main() {
         describe: 'the discard to return to the launcher');
     expect(g.store.workouts, isEmpty,
         reason: 'Discard must not leave an orphan draft row');
+  });
+
+  testWidgets(
+      'a discard during the first periodic save leaves no draft behind',
+      (tester) async {
+    final g = await _gatedGymStore(tester);
+    addTearDown(() => g.dir.deleteSync(recursive: true));
+
+    await tester.pumpWidget(_launcher(g.store, _routine()));
+    await tester.tap(find.text('open session'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+    await tester.pump();
+    // The periodic save starts creating the draft row and is held there.
+    await tester.pump(const Duration(seconds: 10));
+
+    await _close(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Discard'));
+    await tester.pump();
+
+    g.store.gate.complete();
+    await _pumpUntil(tester, () => g.store.landed,
+        describe: 'the held draft write to land');
+    await _pumpUntil(tester, () => tester.any(find.text('open session')),
+        describe: 'the discard to return to the launcher');
+    expect(g.store.workouts, isEmpty,
+        reason: 'the save that was in flight must not outlive the discard');
   });
 
   testWidgets(
