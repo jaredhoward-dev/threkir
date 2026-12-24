@@ -5,7 +5,7 @@
 -- still may not.
 
 begin;
-select plan(8);
+select plan(9);
 
 insert into parks (id, slug, name, agency, region_code, country_code, timezone, is_active)
 values
@@ -35,6 +35,11 @@ select throws_ok(
   $$select * from record_park_nps_alerts('d3277222-0000-0000-0000-000000000002', '[]'::jsonb, '{}'::text[])$$,
   '22023', null, 'a state park still may not');
 reset role;
+
+select is(
+  (select count(*)::int from park_course_nps_alerts a join park_courses pc on pc.id = a.park_course_id
+    where pc.park_id = 'd3277222-0000-0000-0000-000000000001'),
+  0, 'and a record with no flags writes none');
 
 select * from finish();
 rollback;
