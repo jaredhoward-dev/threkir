@@ -60,6 +60,11 @@ import { stripExifFromFile } from '../util/exif_strip';
 import { entriesFromTemplate } from '../nutrition/meal_template';
 import { logInputFromRecipe } from '../nutrition/recipe';
 import {
+	estimatedFoodKeys,
+	mealItemEstimates,
+	recipeIsEstimate,
+} from '../nutrition/saved_food_estimate';
+import {
 	assignmentsToEnd,
 	stopFollowingAction,
 	type PlanAssignment,
@@ -15862,6 +15867,26 @@ export async function deleteMealTemplate(id: string): Promise<void> {
 	if (error) throw dbError(error);
 }
 
+/// The keys of the runner's estimated diary entries that share a name with one
+/// of `foods` (decisions § 3251). The saved-food tables carry no estimate
+/// column, so a logged saved meal reads the mark back from the diary.
+async function fetchEstimatedFoodKeys(
+	userId: string,
+	foods: readonly { item_name: string }[],
+): Promise<Set<string>> {
+	const names = [...new Set(foods.map((f) => f.item_name))];
+	if (names.length === 0) return new Set();
+	const { data, error } = await supabase
+		.from(TABLES.food_log)
+		.select('item_name, calories, protein_g, carbs_g, fat_g')
+		.eq('user_id', userId)
+		.eq('is_estimate', true)
+		.in('item_name', names)
+		.limit(1000);
+	if (error) throw dbError(error);
+	return estimatedFoodKeys(data ?? []);
+}
+
 /// Log every item of a template as a food_log entry at `startedAt` (default
 /// now), one round-trip. Returns the count logged. This is the one-tap
 /// "Log meal template" path; the slot/item shaping (item → template-default →
@@ -15893,7 +15918,15 @@ export async function logMealTemplate(
 	if (inputs.length === 0) return 0;
 	const startedAt = opts.startedAt ?? new Date().toISOString();
 	const nowIso = new Date().toISOString();
-	const rows = inputs.map((it) => ({
+	const foods = inputs.map((it) => ({
+		item_name: it.itemName,
+		calories: it.calories,
+		protein_g: it.proteinG,
+		carbs_g: it.carbsG,
+		fat_g: it.fatG,
+	}));
+	const estimates = mealItemEstimates(foods, await fetchEstimatedFoodKeys(userId, foods));
+	const rows = inputs.map((it, i) => ({
 		user_id: userId,
 		item_name: it.itemName,
 		meal_slot: it.mealSlot,
@@ -15903,6 +15936,7 @@ export async function logMealTemplate(
 		fat_g: it.fatG,
 		started_at: startedAt,
 		product_ref: it.productRef,
+		is_estimate: estimates[i],
 		last_modified_at: nowIso,
 	}));
 	markListsStale('history');
@@ -16089,6 +16123,7 @@ export async function logRecipe(
 	if (!input) return 0;
 	const startedAt = opts.startedAt ?? new Date().toISOString();
 	const nowIso = new Date().toISOString();
+	const keys = await fetchEstimatedFoodKeys(userId, detail.ingredients);
 	markListsStale('history');
 	const { error } = await supabase.from(TABLES.food_log).insert({
 		user_id: userId,
@@ -16100,6 +16135,7 @@ export async function logRecipe(
 		fat_g: input.fatG,
 		started_at: startedAt,
 		product_ref: input.productRef,
+		is_estimate: recipeIsEstimate(detail.ingredients, keys),
 		last_modified_at: nowIso,
 	});
 	if (error) throw dbError(error);
