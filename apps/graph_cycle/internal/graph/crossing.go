@@ -200,12 +200,31 @@ func (g *Graph) crossable(n int32) bool {
 	return quiet >= 2 && g.busyNode(n)
 }
 
+// crossableWhenAllowed is whether n can be crossed only once a request allows a
+// street: busy roads of different names meet there, so with one allowed the
+// runner on it steps over the other. Such a node gets a row for its control,
+// which cannot be worked out after the build.
+func (g *Graph) crossableWhenAllowed(n int32) bool {
+	first, seen, differ := uint32(0), false, false
+	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
+		if !busyAttr(g.edgeAttr[e]) {
+			continue
+		}
+		name, _ := g.busyRoads.at(e)
+		if seen && name != first {
+			differ = true
+		}
+		first, seen = name, true
+	}
+	return differ && !g.crossable(n)
+}
+
 // buildCrossings fills the graph's crossing table. idx maps an OSM node id to
 // its graph index.
 func (g *Graph) buildCrossings(kept []footWay, idx map[int64]int32, notes crossingNotes) {
 	rows := 0
 	for n := int32(0); n < int32(g.NumNodes()); n++ {
-		if g.crossable(n) {
+		if g.crossable(n) || g.crossableWhenAllowed(n) {
 			rows++
 		}
 	}
@@ -218,9 +237,20 @@ func (g *Graph) buildCrossings(kept []footWay, idx map[int64]int32, notes crossi
 		names:   notes.names,
 	}
 	for n := int32(0); n < int32(g.NumNodes()); n++ {
-		if g.crossable(n) {
+		switch {
+		case g.crossable(n):
 			t.node = append(t.node, n)
 			t.control = append(t.control, uint8(g.controlAt(n, controls)))
+		case g.crossableWhenAllowed(n):
+			// controlAt credits a crosswalk on any busy arm, and here one arm
+			// may be the allowed street the runner is on, whose crosswalk is
+			// not over the road being crossed. Markings are not claimed.
+			ctl := g.controlAt(n, controls)
+			if ctl == ControlMarked {
+				ctl = ControlNoneMapped
+			}
+			t.node = append(t.node, n)
+			t.control = append(t.control, uint8(ctl))
 		}
 	}
 	// Where several busy roads meet, the busiest names the crossing, and a

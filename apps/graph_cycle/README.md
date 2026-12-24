@@ -63,8 +63,8 @@ A `quiet_strict` request adds the following, and no other request does:
 | `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings), `distance` (none near the length asked for) or `undetermined` (no time to tell the last two apart; that check stops 5 s into the request) |
 | `quietNetworkM` | metres of quiet street and path a strict run from the start can use and come home from, each map segment once, served or not. Counts dead ends, and a separately mapped sidewalk as well as its street, so it is not a possible loop length. `0` on `start_not_quiet`. Omitted when there was no time to measure it. |
 | `quietNetworkCapped` | `true` when the measurement stopped at its 200 km cap, so the network is at least that long. Omitted otherwise. |
-| `allowedStreetsUsed` | strict loop served: the `allowedStreets` names it travels, as the request spelled them, each once, in running order. Omitted when it travels none. |
-| `allowedStreetsNotFound` | the `allowedStreets` names no busy road within reach of the start carries, as the request spelled them, served or not. Omitted when there are none. |
+| `allowedStreetsUsed` | strict loop served, and the request sent at least one name: the `allowedStreets` names the loop travels, as the request spelled them, each once, in running order. `[]` when it travels none. Omitted when no name was sent, under another preference, and when strict was not served. |
+| `allowedStreetsNotFound` | `quiet_strict` asked for with at least one name, served or not: the names the map could not place, as the request spelled them. `[]` when every name was found. Omitted when no name was sent and under another preference. |
 | `largestQuietLoop` | strict not served, and a shorter strict loop was found: `{"coordinates","distanceM","shortfallM","areaEfficiency","crossings","runOnceShare","turnArounds","padding"?}`. `distanceM + shortfallM` is the length asked for. It keeps every strict rule; the top-level loop beside it does not. |
 
 `cul_de_sac` is the opt-in exception: it splices short quiet dead-end
@@ -173,11 +173,21 @@ barred to strict travel stays barred whatever it is called, and a quiet street
 needs no allowing.
 
 `allowedStreetsNotFound` names what was not within reach: no busy road has the
-name, or none that a strict run from the start can get to (it is read off the
-quiet network; when that could not be measured, only names the map lacks
-altogether are listed). A crossing made from an allowed street where fewer than
-two quiet streets meet reports `none_mapped` for its control, since the crossing
-table has no row there.
+name, or none that a strict run from the start can get to. The second test is
+read off the quiet network, and only when that was measured whole. When it
+stopped at its 200 km cap, when the start is on no quiet street (an empty
+network), or when there was no time to measure it, only names the map lacks
+altogether are listed. Both fields are arrays, empty included, whenever names
+were sent: a missing field means the list was not read, not that nothing was
+found.
+
+A crossing made from an allowed street takes its control from the crossing
+table like any other. A node where busy roads of different names meet has a row
+there even when no quiet street reaches it, so a mapped signal or all-way stop
+is reported. Markings are not claimed at such a node (`none_mapped`): the
+crosswalk the map has may be the one over the allowed street. Where a node also
+has two quiet streets, its row predates the allowance and may still credit that
+crosswalk.
 
 Matching needs the road of each busy edge, which costs one 9-byte row per busy
 directed edge in a table sorted by edge. The graph is never changed: the request

@@ -160,24 +160,36 @@ func (g *Graph) SearchQuietStrict(ctx context.Context, startLat, startLng, targe
 		return res
 	}
 
-	if res.Best != nil && res.Applied == PrefQuietStrict {
-		for _, i := range view.allowedAlong(res.Best.path) {
+	view.reportAllowed(&res, allowedStreets, matched)
+	return res
+}
+
+// reportAllowed fills AllowedUsed and AllowedNotFound. matched is, per name,
+// whether the extract has a busy road called that.
+//
+// A network measured whole holds every street a strict run from here can use,
+// so a name with no edge in it is out of reach. One that stopped at its cap
+// says nothing of the streets beyond it, and an empty one means the start is
+// not on a quiet street, which is not the name's fault. For those, as when
+// there was no time to measure, all that is known is whether the map has the
+// name at all.
+func (g *Graph) reportAllowed(res *CycleResult, allowedStreets []string, matched []bool) {
+	served := res.Best != nil && res.Applied == PrefQuietStrict
+	if served {
+		for _, i := range g.allowedAlong(res.Best.path) {
 			res.AllowedUsed = append(res.AllowedUsed, allowedStreets[i])
 		}
 	}
-	// A measured network holds every street a strict run from here can use, so
-	// a name with no edge in it is out of reach. Without one, all that is known
-	// is whether the map has the name at all.
-	if n := res.QuietNetwork; n != nil {
+	if n := res.QuietNetwork; n != nil && !n.Capped && len(n.edges) > 0 {
 		clear(matched)
-		if res.Best != nil && res.Applied == PrefQuietStrict {
-			for _, i := range view.allowedAlong(res.Best.path) {
+		if served {
+			for _, i := range g.allowedAlong(res.Best.path) {
 				matched[i] = true
 			}
 		}
 		for key := range n.edges {
-			if e, ok := view.edgeBetween(int32(key>>32), int32(uint32(key))); ok {
-				if i := view.allowedName(e); i >= 0 {
+			if e, ok := g.edgeBetween(int32(key>>32), int32(uint32(key))); ok {
+				if i := g.allowedName(e); i >= 0 {
 					matched[i] = true
 				}
 			}
@@ -194,7 +206,6 @@ func (g *Graph) SearchQuietStrict(ctx context.Context, startLat, startLng, targe
 			res.AllowedNotFound = append(res.AllowedNotFound, name)
 		}
 	}
-	return res
 }
 
 // allowedAlong lists the request positions of the allowed streets a path

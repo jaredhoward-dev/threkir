@@ -39,8 +39,12 @@ func TestAllowedStreetIsTravelledWithoutSpendingACrossing(t *testing.T) {
 	if used != 1 {
 		t.Fatalf("crossings = %d, want 1: Main Road, and none for Elm Street itself", used)
 	}
-	if got := view.crossingAt(mid); got.RoadName != "Main Road" || got.RoadClass != "secondary" || got.Control != ControlNoneMapped {
-		t.Fatalf("crossing = %+v, want Main Road, secondary, no control claimed", got)
+	if got := view.crossingAt(mid); got.RoadName != "Main Road" || got.RoadClass != "secondary" || got.Control != ControlSignal {
+		t.Fatalf("crossing = %+v, want Main Road, secondary, at its mapped signal", got)
+	}
+	both, _ := g.allowing([]string{"Oak Avenue"})
+	if got := both.crossingAt(townNode(t, g, 300, 200)); got.RoadName != "Main Road" || got.Control != ControlNoneMapped {
+		t.Fatalf("crossing = %+v, want Main Road with no control claimed where none is mapped", got)
 	}
 	if view.busyNode(west) || !g.busyNode(west) || g.allowed != nil {
 		t.Fatal("allowing a street changed the built graph, or left its end a busy node in the view")
@@ -161,12 +165,44 @@ func TestSearchQuietStrictReportsAnAllowedStreetItDidNotUse(t *testing.T) {
 	if res.Applied != PrefQuietStrict {
 		t.Fatalf("applied = %v, want the 800 m block served strict", res.Applied)
 	}
-	if len(res.AllowedUsed) != len(view(g, "Elm Street").allowedAlong(res.Best.path)) || res.AllowedNotFound != nil {
-		t.Fatalf("used = %v, not found = %v", res.AllowedUsed, res.AllowedNotFound)
+	if len(res.AllowedUsed) != 0 || len(res.AllowedNotFound) != 0 {
+		t.Fatalf("used = %v, not found = %v, want Elm Street found and not run along", res.AllowedUsed, res.AllowedNotFound)
+	}
+	if math.Abs(res.Best.DistanceM-800) > 5 {
+		t.Fatalf("distance = %.0f, want the 800 m block", res.Best.DistanceM)
 	}
 }
 
-func view(g *Graph, names ...string) *Graph {
-	v, _ := g.allowing(names)
-	return v
+func TestAllowedStreetIsNotCalledMissingWhenTheStartIsNotQuiet(t *testing.T) {
+	g := connectorTown()
+	res := g.SearchQuietStrict(context.Background(), 40.0+metresToDegLat(300), -77.0+metresToDegLng(300, 40.0), 800, []string{"Elm Street", "Birch Lane"})
+	if res.StrictFallback != StrictStartNotQuiet {
+		t.Fatalf("fallback = %v, want a start on Main Road refused as not quiet", res.StrictFallback)
+	}
+	if !slices.Equal(res.AllowedNotFound, []string{"Birch Lane"}) {
+		t.Fatalf("not found = %v, want only the name the map lacks", res.AllowedNotFound)
+	}
+}
+
+func TestAllowedStreetIsNotCalledMissingBeyondACappedNetwork(t *testing.T) {
+	g := connectorTown()
+	names := []string{"Elm Street", "Far Road", "Birch Lane"}
+	src := townNode(t, g, 0, 100)
+	for _, c := range []struct {
+		capM float64
+		want []string
+	}{
+		{150, []string{"Birch Lane"}},
+		{quietNetworkCapM, []string{"Far Road", "Birch Lane"}},
+	} {
+		v, matched := g.allowing(names)
+		res := CycleResult{QuietNetwork: v.quietNetwork(context.Background(), src, strictMaxCrossings, c.capM)}
+		if res.QuietNetwork.Capped != (c.capM == 150) {
+			t.Fatalf("cap %.0f: capped = %v", c.capM, res.QuietNetwork.Capped)
+		}
+		v.reportAllowed(&res, names, matched)
+		if !slices.Equal(res.AllowedNotFound, c.want) {
+			t.Errorf("cap %.0f: not found = %v, want %v", c.capM, res.AllowedNotFound, c.want)
+		}
+	}
 }
