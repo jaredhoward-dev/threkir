@@ -1,0 +1,30 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/lake-anna",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "2305d9ac7a91be43",
+          "quote": "Due to low lake levels, guests may not be able to utilize the boat ramp or the docks in the cabin area"
+        },
+        {
+          "sha": "10794deeac88ae14",
+          "quote": "The Park Office is open daily, 9 a.m.-4 p.m. It may be closed when staff is not available."
+        },
+        {
+          "sha": "0a1b913f73300e4d",
+          "quote": "The Visitor Center is open Saturday and Sunday 10 a.m.- 4 p.m. It may be closed when staff is not available."
+        },
+        {
+          "sha": "871c60cadebd4635",
+          "quote": "Campsites are available seasonally: The Campground is CLOSED and will reopen March 2027."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

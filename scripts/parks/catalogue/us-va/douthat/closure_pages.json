@@ -1,0 +1,34 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/douthat",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "86bd68b3ecc24b0c",
+          "quote": "Douthat Lake will be slowly drawn down on Dec. 16 and raised back to normal depth in early March."
+        },
+        {
+          "sha": "cf813f546888395d",
+          "quote": "The Park Office is closed for the winter season. Please visit the Camp Store for any guest needs."
+        },
+        {
+          "sha": "b6901d2aa1d5e5e9",
+          "quote": "The Lakeview Grill is closed for the season."
+        },
+        {
+          "sha": "baa8e742bccd23de",
+          "quote": "After Labor Day, Boat Rentals are CLOSED until Memorial Day weekend. Single and tandem kayaks and stand up paddle boards are available seasonally from the When…"
+        },
+        {
+          "sha": "acf60e4babfac681",
+          "quote": "Access to Green Pastures is closed Nov. 1-April 30. Walk-in during this time is permissible. Please do not block the main gate."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

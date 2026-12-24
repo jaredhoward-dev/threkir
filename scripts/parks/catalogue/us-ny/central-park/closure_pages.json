@@ -1,0 +1,30 @@
+{
+  "pages": [
+    {
+      "url": "https://www.centralparknyc.org/activities/running",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://www.centralparknyc.org/activities/guides/running",
+        "since": "2026-12-24"
+      }
+    },
+    {
+      "url": "https://www.centralparknyc.org/rules",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://www.centralparknyc.org/rules-regulations-permits",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

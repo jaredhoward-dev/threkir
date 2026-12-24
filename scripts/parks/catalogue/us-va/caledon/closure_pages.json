@@ -1,0 +1,18 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/caledon",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "5424f63eb2abf65b",
+          "quote": "Caledon State Park is closed to the public two days in November and the first Saturday of December for resource management projects. Please check Park Alerts f…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

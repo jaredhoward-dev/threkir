@@ -1,0 +1,61 @@
+{
+  "pages": [
+    {
+      "url": "https://vancortlandt.org/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Thu, 24 Dec 2026 17:59:46 GMT",
+      "notices": [
+        {
+          "sha": "27a71842dc6346a9",
+          "quote": "Field Closure"
+        },
+        {
+          "sha": "1b35799290c71e19",
+          "quote": "Park Closing Hours"
+        },
+        {
+          "sha": "82ed099979107b79",
+          "quote": "Van Cortlandt Park Alliance works in close partnership with the Department of Parks & Recreation to preserve, support, and promote the ecology, recreation, cul…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://vancortlandt.org/visit/map/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Thu, 24 Dec 2026 17:59:56 GMT",
+      "notices": [
+        {
+          "sha": "27a71842dc6346a9",
+          "quote": "Field Closure"
+        },
+        {
+          "sha": "1b35799290c71e19",
+          "quote": "Park Closing Hours"
+        },
+        {
+          "sha": "82ed099979107b79",
+          "quote": "Van Cortlandt Park Alliance works in close partnership with the Department of Parks & Recreation to preserve, support, and promote the ecology, recreation, cul…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://vancortlandt.org/?p=15097",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://vancortlandt.org/visit/things-to-see-and-do/",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "pages": [
+    {
+      "url": "https://www.boston.gov/parks/franklin-park",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "8e3c8684400340ae",
+          "quote": "Working with the Franklin Park Coalition and in close collaboration with the local community, the City of Boston has created a strategic vision for the future…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.boston.gov/index%2ephp/node/16045056",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://www.boston.gov/index%2ephp/calendar/parks-fitness-walking-group-brandy",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

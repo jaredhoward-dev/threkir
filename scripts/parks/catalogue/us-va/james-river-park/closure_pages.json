@@ -1,0 +1,27 @@
+{
+  "pages": [
+    {
+      "url": "https://jamesriverpark.org/trails/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Thu, 24 Dec 2026 18:03:09 GMT",
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.rva.gov/parks-recreation/james-river-park-system-0",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "\"1798059484-gzip\"",
+      "last_modified": "Wed, 23 Dec 2026 20:58:04 GMT",
+      "notices": [
+        {
+          "sha": "dcd445eb7bdf5847",
+          "quote": "Notice: Pedestrian Bridge at Texas Beach is closed. For more information, please click here."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

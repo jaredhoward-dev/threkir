@@ -1,0 +1,36 @@
+{
+  "pages": [
+    {
+      "url": "https://www.ncparks.gov/state-parks/william-b-umstead-state-park",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "\"1798117923\"",
+      "last_modified": "Thu, 24 Dec 2026 13:12:03 GMT",
+      "notices": [
+        {
+          "sha": "b105e2b5572b6790",
+          "quote": "All state parks will be closed on Christmas Day. Parks will reopen the day after Christmas."
+        },
+        {
+          "sha": "2be473b1c911bcca",
+          "quote": "The park is closed on Christmas Day."
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.ncparks.gov/state-parks/william-b-umstead-state-park/trails",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "\"1798118366\"",
+      "last_modified": "Thu, 24 Dec 2026 13:19:26 GMT",
+      "notices": [
+        {
+          "sha": "b105e2b5572b6790",
+          "quote": "All state parks will be closed on Christmas Day. Parks will reopen the day after Christmas."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/shenandoah-river",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "7c85a9bfc9b66abf",
+          "quote": "The park is open daily from 8 a.m. – dusk. The park visitor center is open seven days a week, 8 a.m. to 4 p.m. but may be closed when staff are not available."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

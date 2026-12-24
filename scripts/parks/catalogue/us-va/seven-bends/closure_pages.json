@@ -1,0 +1,18 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/seven-bends",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "dcc790cc48b07091",
+          "quote": "The park (both access points) is currently closed due to rising river levels. Please adhere to all posted park signage. Partial trail closure on the western po…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}
