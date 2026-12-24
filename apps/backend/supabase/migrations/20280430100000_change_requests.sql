@@ -1267,9 +1267,12 @@ declare
   v_row private.connector_app_levels := coalesce(new, old);
 begin
   if tg_op = 'DELETE' or v_row.level <> 'edit' then
-    perform private.close_change_request(c.id, 'refused')
-       from public.change_requests c
-      where c.user_id = v_row.user_id and c.client_id = v_row.client_id::text and c.status = 'waiting';
+    -- Not close_change_request(): an approval may be committing now, and only an
+    -- update that names the status looks at it again after waiting for that row.
+    update public.change_requests c
+       set status = 'refused', answered_at = now(), item_name = null, item_date = null,
+           before = '{}'::jsonb, after = null, original = null
+     where c.user_id = v_row.user_id and c.client_id = v_row.client_id::text and c.status = 'waiting';
   end if;
   return null;
 end;
