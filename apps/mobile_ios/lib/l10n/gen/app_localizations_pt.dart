@@ -9902,6 +9902,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingFieldOther => 'Outro detalhe';
 
   @override
+  String get waitingFieldWorkoutsKept => 'Treinos registados que ficam';
+
+  @override
   String get waitingPartial =>
       'Uma parte desta alteração não pode ser mostrada aqui.';
 
@@ -38557,6 +38560,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get waitingFieldOther => 'Outro detalhe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Treinos registrados que ficam';
 
   @override
   String get waitingPartial =>

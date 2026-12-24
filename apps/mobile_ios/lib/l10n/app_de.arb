@@ -2573,6 +2573,7 @@
   "waitingFieldOrder": "Reihenfolge der Übungen",
   "waitingFieldFoodOrder": "Reihenfolge der Lebensmittel",
   "waitingFieldOther": "Weitere Angabe",
+  "waitingFieldWorkoutsKept": "Erfasste Workouts, die bleiben",
   "waitingPartial": "Ein Teil dieser Änderung lässt sich hier nicht anzeigen.",
   "waitingTrashNote": "Wenn du zustimmst, kommt es zu „Zuletzt gelöscht“. Dort kannst du es 28 Tage lang wiederherstellen.",
   "waitingAnswerBy": "Wenn du bis {when} nicht antwortest, ändert sich nichts.",

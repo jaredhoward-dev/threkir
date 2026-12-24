@@ -9887,6 +9887,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingFieldOther => 'Otro dato';
 
   @override
+  String get waitingFieldWorkoutsKept =>
+      'Entrenamientos registrados que se conservan';
+
+  @override
   String get waitingPartial =>
       'Una parte de este cambio no se puede mostrar aquí.';
 

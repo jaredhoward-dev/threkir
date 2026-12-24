@@ -2573,6 +2573,7 @@
   "waitingFieldOrder": "種目の順番",
   "waitingFieldFoodOrder": "食品の順番",
   "waitingFieldOther": "その他の項目",
+  "waitingFieldWorkoutsKept": "残る記録済みワークアウト",
   "waitingPartial": "この変更の一部はここに表示できません。",
   "waitingTrashNote": "承認すると「最近削除した項目」に移り、28日間は元に戻せます。",
   "waitingAnswerBy": "{when} までに回答しない場合、何も変わりません。",

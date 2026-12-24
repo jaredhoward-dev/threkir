@@ -2351,6 +2351,7 @@ export const messages = {
 	"waiting.fieldOrder": "Ordem dos exercícios",
 	"waiting.fieldFoodOrder": "Ordem dos alimentos",
 	"waiting.fieldOther": "Outro detalhe",
+	"waiting.fieldWorkoutsKept": "Treinos registrados que ficam",
 	"waiting.partial": "Uma parte desta mudança não pode ser mostrada aqui.",
 	"waiting.trashNote": "Se você aprovar, o item vai para Excluídos recentemente, onde pode ser restaurado por 28 dias.",
 	"waiting.answerBy": "Se você não responder até {when}, nada muda.",

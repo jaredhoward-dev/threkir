@@ -2352,6 +2352,7 @@ export const messages = {
 	"waiting.fieldOrder": "Reihenfolge der Übungen",
 	"waiting.fieldFoodOrder": "Reihenfolge der Lebensmittel",
 	"waiting.fieldOther": "Weitere Angabe",
+	"waiting.fieldWorkoutsKept": "Erfasste Workouts, die bleiben",
 	"waiting.partial": "Ein Teil dieser Änderung lässt sich hier nicht anzeigen.",
 	"waiting.trashNote": "Wenn du zustimmst, kommt es zu „Zuletzt gelöscht“. Dort kannst du es 28 Tage lang wiederherstellen.",
 	"waiting.answerBy": "Wenn du bis {when} nicht antwortest, ändert sich nichts.",

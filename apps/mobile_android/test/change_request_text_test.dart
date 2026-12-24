@@ -342,6 +342,115 @@ void main() {
     }
   });
 
+  Map<String, dynamic> routineSet(int? reps, num? kg,
+          [Map<String, dynamic> more = const {}]) =>
+      {
+        'set_type': 'working',
+        'target_reps_min': reps,
+        'target_reps_max': reps,
+        'target_weight_kg': kg,
+        'target_percent_1rm': null,
+        'target_rpe': null,
+        'rest_s': null,
+        'target_duration_s': null,
+        'target_distance_m': null,
+        ...more,
+      };
+  Map<String, dynamic> exercise(String name, List<Map<String, dynamic>> sets,
+          {String? notes, String modality = 'weight_reps'}) =>
+      {'exercise_name': name, 'modality': modality, 'notes': notes, 'sets': sets};
+
+  test('a routine request shows a changed load and a removed exercise', () {
+    final plank = exercise('Plank', [
+      routineSet(null, null, {'target_duration_s': 60})
+    ], modality: 'time');
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Back squat', [routineSet(5, 80), routineSet(5, 85)]),
+            exercise('Row', [routineSet(8, 40)]),
+            plank,
+          ]
+        }, {
+          'exercises': [
+            exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)]),
+            plank,
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), [
+      'Back squat, set 2: 5 × 85.0 kg > 5 × 90.0 kg',
+      'Row: 8 × 40.0 kg > ',
+    ]);
+    expect(t.partial, isFalse);
+  });
+
+  test('a routine set says its range, percent, rest and a changed note', () {
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Bench press', [routineSet(5, 60)],
+                notes: 'Pause on the chest'),
+          ]
+        }, {
+          'exercises': [
+            exercise('Bench press', [
+              routineSet(6, null, {
+                'target_reps_max': 8,
+                'target_percent_1rm': 80,
+                'target_rpe': 8,
+                'rest_s': 120,
+                'set_type': 'amrap',
+              })
+            ], notes: 'Touch and go'),
+            exercise('Push-up', [
+              routineSet(6, null, {'target_reps_max': 10})
+            ], modality: 'bodyweight_reps'),
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), [
+      'Bench press, set 1: 5 × 60.0 kg > 6–8 × 80 % of 1RM, RPE 8, Rest (s) 120, AMRAP',
+      'Push-up:  > Target reps 6–10',
+      'Bench press, Notes: Pause on the chest > Touch and go',
+    ]);
+    expect(t.partial, isFalse);
+    final tempo = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Row', [
+              routineSet(8, 40, {'tempo': '3110'})
+            ])
+          ]
+        }, {
+          'exercises': [
+            exercise('Row', [routineSet(8, 45)])
+          ]
+        }, kind: 'gym_routine'));
+    expect(tempo.partial, isTrue);
+    expect(
+        changeText(_l10n, 'en',
+                _edit({'exercises': 'x'}, {'exercises': []}, kind: 'gym_routine'))
+            .partial,
+        isTrue);
+  });
+
+  test('a routine delete says how many logged workouts are kept', () {
+    final held = deleteFacts(
+        _l10n,
+        'en',
+        _edit({'title': 'Leg day', 'exercise_count': 4, 'workouts_kept': 3},
+            null,
+            action: 'delete', kind: 'gym_routine'));
+    expect([for (final f in held.facts) '${f.label} ${f.value}'],
+        ['Exercises 4', 'Logged workouts that are kept 3']);
+    expect(held.partial, isFalse);
+  });
+
   test('a deleted item says what it held', () {
     final r = _edit({
       'title': 'Leg day',

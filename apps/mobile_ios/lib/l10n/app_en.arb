@@ -12831,6 +12831,10 @@
   "@waitingFieldOther": {
     "description": "Waiting for you: field this version of the app has no name for"
   },
+  "waitingFieldWorkoutsKept": "Logged workouts that are kept",
+  "@waitingFieldWorkoutsKept": {
+    "description": "Waiting for you: label beside the number of logged workouts that stay when a gym routine is deleted"
+  },
   "waitingPartial": "Part of this change can't be shown here.",
   "@waitingPartial": {
     "description": "Waiting for you: shown when something about the change cannot be shown"

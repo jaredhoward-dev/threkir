@@ -9906,6 +9906,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingFieldOther => 'Weitere Angabe';
 
   @override
+  String get waitingFieldWorkoutsKept => 'Erfasste Workouts, die bleiben';
+
+  @override
   String get waitingPartial =>
       'Ein Teil dieser Änderung lässt sich hier nicht anzeigen.';
 
