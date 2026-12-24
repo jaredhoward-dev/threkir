@@ -2,6 +2,8 @@
 // settings, each change has its own vibration, a cue that throws never stops
 // the timer, and what to do is on screen in words at a large text size.
 
+import 'dart:io';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/local_gym_store.dart';
 import '../lib/preferences.dart';
 import '../lib/run_haptics_bridge.dart';
 import '../lib/screens/session_detail_screen.dart';
@@ -78,9 +81,10 @@ const _haptics = MethodChannel(RunHapticsBridge.channelName);
 
 /// The player opened on [_Api]'s plan, with its clock and both cue channels.
 class _Player {
-  _Player(this.tester);
+  _Player(this.tester, this.gym);
 
   final WidgetTester tester;
+  final LocalGymStore gym;
   final List<String> spoken = [];
   final List<String> buzzed = [];
   bool throwing = false;
@@ -116,7 +120,7 @@ class _Player {
             .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
-      home: SessionDetailScreen(api: _Api(), planId: 'p1'),
+      home: SessionDetailScreen(api: _Api(), gymStore: gym, planId: 'p1'),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start session'));
@@ -159,6 +163,8 @@ const _planBuzzes = [
 
 void main() {
   late Preferences prefs;
+  late Directory dir;
+  late LocalGymStore gym;
 
   setUpAll(() => WakelockPlusPlatformInterface.instance = _NoOpWakelock());
   setUp(() async {
@@ -166,12 +172,18 @@ void main() {
     prefs = Preferences();
     await prefs.init();
     registerActivePreferences(prefs);
+    dir = Directory.systemTemp.createTempSync('session_player_cues');
+    gym = LocalGymStore();
+    await gym.init(overrideDirectory: dir);
   });
-  tearDown(resetActivePreferencesForTest);
+  tearDown(() {
+    resetActivePreferencesForTest();
+    dir.deleteSync(recursive: true);
+  });
 
   testWidgets('both on: every line is said and every change buzzes',
       (tester) async {
-    final player = _Player(tester);
+    final player = _Player(tester, gym);
     await player.open();
     expect(player.buzzed, isEmpty, reason: 'the lead-in is not a start');
     await player.seconds(_planSeconds);
@@ -184,7 +196,7 @@ void main() {
   testWidgets('voice off: nothing is said, and each change has its own buzz',
       (tester) async {
     await prefs.setAudioCues(false);
-    final player = _Player(tester);
+    final player = _Player(tester, gym);
     await player.open();
     await player.seconds(3);
     expect(player.buzzed, ['step_work'], reason: 'start');
@@ -201,7 +213,7 @@ void main() {
 
   testWidgets('vibration off: the voice goes on alone', (tester) async {
     await prefs.setHapticFeedback(false);
-    final player = _Player(tester);
+    final player = _Player(tester, gym);
     await player.open();
     await player.seconds(_planSeconds);
     expect(player.buzzed, isEmpty);
@@ -213,7 +225,7 @@ void main() {
       (tester) async {
     await prefs.setAudioCues(false);
     await prefs.setHapticFeedback(false);
-    final player = _Player(tester);
+    final player = _Player(tester, gym);
     await player.open();
     await player.seconds(3);
     expect(player.showsPhase('Hold'), isTrue);
@@ -229,7 +241,7 @@ void main() {
 
   testWidgets('a setting changed mid-session takes effect on the next cue',
       (tester) async {
-    final player = _Player(tester);
+    final player = _Player(tester, gym);
     await player.open();
     await player.seconds(3);
     expect(player.spoken, isNotEmpty);
@@ -253,7 +265,7 @@ void main() {
 
   testWidgets('a voice and a vibration that both throw never stop the timer',
       (tester) async {
-    final player = _Player(tester)..throwing = true;
+    final player = _Player(tester, gym)..throwing = true;
     await player.open();
     await player.seconds(_planSeconds);
     expect(player.buzzed, _planBuzzes, reason: 'each was still asked for');
@@ -263,7 +275,7 @@ void main() {
   });
 
   testWidgets('a pause and its resume are not a change', (tester) async {
-    final player = _Player(tester);
+    final player = _Player(tester, gym);
     await player.open();
     await player.seconds(4);
     expect(player.buzzed, ['step_work']);
@@ -282,7 +294,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final player = _Player(tester);
+    final player = _Player(tester, gym);
     await player.open(scale: 2);
 
     void shows(String label) {
@@ -297,7 +309,7 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(320), reason: label);
       expect(rect.top, greaterThanOrEqualTo(0), reason: label);
       expect(rect.bottom,
-          lessThanOrEqualTo(tester.getRect(find.byType(FilledButton)).top),
+          lessThanOrEqualTo(tester.getRect(find.byKey(const Key('session-done'))).top),
           reason: '$label is in sight above the buttons');
       expect(tester.takeException(), isNull, reason: label);
     }
