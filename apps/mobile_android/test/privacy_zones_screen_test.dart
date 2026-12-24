@@ -13,6 +13,7 @@ import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
 import 'package:api_client/api_client.dart' show SettingsService;
 import 'map_page_seat.dart';
+import 'worst_case_layout.dart';
 
 Position _fakePosition({double lat = 37.53, double lng = -77.45}) => Position(
   latitude: lat,
@@ -99,6 +100,18 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
       expect(tester.takeException(), isNull);
+      expectMapPageSeat(tester);
+    });
+
+    worstCaseTestWidgets('Privacy zones, its stack in the seat',
+        (tester, locale) async {
+      final s = await _makeSync();
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: PrivacyZonesScreen(settingsSync: s.sync),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
       expectMapPageSeat(tester);
     });
 
