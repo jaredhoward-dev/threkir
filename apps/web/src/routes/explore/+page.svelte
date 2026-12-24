@@ -1121,7 +1121,10 @@
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
 			</div>
-			<h2 class="card-title" data-testid="explore-card-title">{selected.name}</h2>
+			<a class="card-title-link" href={selected.href} data-testid="explore-card-title-link">
+				<h2 class="card-title" data-testid="explore-card-title">{selected.name}</h2>
+				<span class="material-symbols" aria-hidden="true">chevron_right</span>
+			</a>
 			{#if selected.official}
 				<p class="card-official" data-testid="explore-card-official">{m('exploreMap.officialCourse')}</p>
 			{/if}
@@ -1377,6 +1380,26 @@
 	.card-title {
 		margin: var(--space-xs) 0 0;
 		font-size: 1.15rem;
+	}
+	.card-title-link {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2xs);
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+	}
+	.card-title-link .card-title {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.card-title-link:hover .card-title {
+		text-decoration: underline;
+	}
+	.card-title-link .material-symbols {
+		flex-shrink: 0;
+		margin-top: var(--space-xs);
+		color: var(--color-primary);
 	}
 	.card-meta {
 		margin: var(--space-2xs) 0 var(--space-sm);

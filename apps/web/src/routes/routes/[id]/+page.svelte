@@ -1154,7 +1154,7 @@
 					{/if}
 					{#if route.is_public || isOwner}
 						<button
-							class="btn btn-primary btn-sm"
+							class="btn btn-outline btn-sm"
 							data-testid="route-share-btn"
 							onclick={handleShare}
 							disabled={sharing}>{m('routeDetail.share')}</button

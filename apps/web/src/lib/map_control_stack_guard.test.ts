@@ -189,18 +189,6 @@ const OWED: Record<string, Owed[]> = {
 			why: "MapLibre's own locate button in the map's top corner, beside the stack whose locate seat is Re-centre; where the viewer's own place goes is a product choice",
 		},
 	],
-	'lib/components/RunMap.svelte': [
-		{
-			rule: 3,
-			still: /\.replay-btn\s*\{\s*position:\s*absolute/,
-			why: 'a labelled Replay button over a recorded track; the track pages have no sheet or stack to move it to yet',
-		},
-		{
-			rule: 3,
-			still: /\.pace-control\s*\{\s*position:\s*absolute/,
-			why: 'the labelled Pace colours chip and its legend over a recorded track',
-		},
-	],
 };
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
@@ -712,6 +700,29 @@ test('what the sweep left against the rules is still there, and MapLibre\'s loca
 	}
 });
 
+test("a recorded track's Replay and Pace colours are a row under the map, and nothing of RunMap's own is positioned over it (rule 3, decisions § 3252)", () => {
+	const source = byPath.get('lib/components/RunMap.svelte');
+	assert.ok(source);
+	const start = source.indexOf('<div bind:this={mapContainer}');
+	const tools = source.indexOf('<div class="track-tools"');
+	assert.ok(start > 0 && tools > start, 'RunMap no longer has the map container and the tools row this test reads');
+	const canvas = source.slice(start, tools);
+	assert.doesNotMatch(canvas, /<(button|a|p|span)\b/, "the map container holds the map and the round stack alone; a labelled control goes in the tools row");
+	for (const id of ['run-map-replay', 'run-map-pace']) {
+		assert.ok(source.indexOf(`data-testid="${id}"`) > tools, `${id} stands in the tools row under the map`);
+	}
+	const style = source.slice(source.indexOf('<style>'));
+	for (const rule of style.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g) ?? []) {
+		if (!/position:\s*(absolute|fixed|sticky)/.test(rule)) continue;
+		const selector = rule.slice(0, rule.indexOf('{')).trim();
+		assert.match(
+			selector,
+			/^:global\(\.course-pin/,
+			`RunMap positions ${selector} over the track; only a marker MapLibre places on its own point may be positioned (rule 3)`,
+		);
+	}
+});
+
 test("the route builder's notes stand in the form column, and nothing but the builder is in its map pane (rules 3 and 4)", () => {
 	const source = byPath.get('routes/routes/new/+page.svelte');
 	const builder = byPath.get('lib/components/RouteBuilder.svelte');
@@ -759,6 +770,49 @@ test('a share page and the 3D preview each show one filled button (rule 6)', () 
 	const controls = preview.slice(preview.indexOf('<div class="preview-controls">'), preview.indexOf('<style'));
 	assert.equal(controls.match(/btn-primary/g)?.length, 1, 'the preview controls fill Play alone');
 	assert.match(controls, /class="btn btn-primary preview-play"/);
+});
+
+test("a race page's action row fills one button: the season plan, else the plan, else Import result (rule 6)", () => {
+	const source = byPath.get('routes/races/[id]/+page.svelte');
+	assert.ok(source);
+	const start = source.indexOf('<div class="actions">');
+	const row = source.slice(start, source.indexOf('</div>', start));
+	assert.ok(start > 0 && row.includes('race-detail-import'), 'the race page no longer has the action row this test reads');
+	assert.equal(row.match(/class="btn btn-primary"/g)?.length, 1, 'one button in the row is filled outright');
+	assert.equal(row.match(/btn-primary/g)?.length, 3, 'and two more only when nothing before them is');
+	assert.match(row, /class="btn \{chainHref \? 'btn-outline' : 'btn-primary'\}"[^>]*data-testid="race-detail-train"/);
+	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
+});
+
+test("the route page's heading actions fill no button, so an open form's submit is the one filled (rule 6)", () => {
+	const source = byPath.get('routes/routes/[id]/+page.svelte');
+	assert.ok(source);
+	const start = source.indexOf('<div class="actions">');
+	const end = source.indexOf('data-testid="route-delete-btn"', start);
+	assert.ok(start > 0 && end > start, 'the route page no longer has the heading action row this test reads');
+	const row = source.slice(start, end);
+	assert.ok(row.includes('data-testid="route-share-btn"'), 'Share is in the heading row');
+	assert.doesNotMatch(row, /btn-primary/, 'Share and its neighbours are outlined: sharing is a page action, not the page\'s primary (rule 5)');
+});
+
+test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {
+	const cards: [string, string, string, string][] = [
+		['routes/explore/+page.svelte', 'data-testid="explore-card-title-link"', 'data-testid="explore-card-open"', '{/snippet}'],
+		['routes/parks/[region]/[park]/+page.svelte', 'data-testid="park-course-preview-open"', 'data-testid="park-course-preview-directions"', '</section>'],
+	];
+	for (const [path, title, last, close] of cards) {
+		const source = byPath.get(path);
+		assert.ok(source);
+		const start = source.indexOf(title);
+		const end = source.indexOf(close, source.indexOf(last, start));
+		assert.ok(start > 0 && end > start, `${path} no longer has the picked card this test reads`);
+		const head = source.slice(source.lastIndexOf('<a', start), start);
+		assert.match(head, /<a\s[^>]*href=/, `${path}: the picked card's name is a link to the details`);
+		const card = source.slice(start, end);
+		const shown = card.replace(/\{:else\}[\s\S]*?\{\/if\}/g, '{/if}');
+		const buttons = shown.match(/class="btn[\s"]/g)?.length ?? 0;
+		assert.ok(buttons >= 1 && buttons <= 2, `${path}: the picked card shows ${buttons} buttons, at most two`);
+	}
 });
 
 test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
