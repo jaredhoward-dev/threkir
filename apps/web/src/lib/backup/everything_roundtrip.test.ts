@@ -63,6 +63,16 @@ class Database {
 						.filter((r) => typeof r.external_id === 'string')
 						.map((r) => [r.external_id as string, r.id as string])
 				),
+				restoredAtByRunId: new Map(
+					this.owned(this.runs, uid).flatMap((r) => {
+						const at = (r.metadata as JsonObject | undefined)?.restored_at;
+						return typeof at === 'string' ? [[r.id as string, at] as const] : [];
+					})
+				),
+				runIdentities: this.owned(this.runs, uid).map((r) => ({
+					startedAtMs: Date.parse(String(r.started_at)),
+					distanceM: Number(r.distance_m ?? 0)
+				})),
 				routeIds: ids(this.routes),
 				gymWorkoutIds: ids(this.gym),
 				foodIds: ids(this.food)
@@ -80,6 +90,7 @@ class Database {
 				);
 				if (clash) throw new DbError('duplicate key value', '23505');
 				this.put(this.runs, row, uid);
+				return true;
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
 			upsertGymSets: async () => {},
