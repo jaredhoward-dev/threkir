@@ -13,7 +13,7 @@
 --      request does, and the targets function answers the role with none.
 --   4. The switches, the consent, the page and the session are all needed.
 begin;
-select plan(58);
+select plan(65);
 select tests.connector_on_newest_page();
 create or replace function private.mcp_app_level() returns text
   language sql stable security definer set search_path = '' as $$ select current_setting('test.level') $$;
@@ -273,6 +273,31 @@ select throws_ok($$ select mcp_log_body_weight('{"request_id":"gate-00003","amou
   'Turn on health data consent in Threkir to change the nutrition plan or save a weight entry from a connected app.',
   'without health data consent nothing is saved');
 select is(mcp_nutrition_plan(), null::jsonb, 'and nothing is read');
+reset role;
+update user_profiles set health_data_consent_at = now() where id = '5d100000-0000-4000-8000-0000000000a1';
+set local role mcp_connector;
+select ok(mcp_nutrition_plan() is not null, 'with consent back the plan is read again');
+reset role;
+select set_config('request.jwt.claims', jsonb_build_object('sub', '5d100000-0000-4000-8000-0000000000a1', 'role', 'mcp_connector',
+  'session_id', '5d100000-0000-4000-8000-0000000000ff', 'client_id', 'app-one')::text, true);
+set local role mcp_connector;
+select throws_ok($$ select mcp_log_body_weight('{"request_id":"gate-00004","amount":70,"unit":"kg"}') $$, 'MCPF1',
+  'Access to Threkir was revoked or has expired; reconnect the connector.', 'a revoked session saves no weight');
+select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":2400}') $$, 'MCPF1',
+  'Access to Threkir was revoked or has expired; reconnect the connector.', 'and sets no plan');
+select is(mcp_nutrition_plan(), null::jsonb, 'and reads none');
+reset role;
+select pg_temp.as_app();
+create or replace function private.mcp_consent_page() returns integer language sql stable security definer set search_path = '' as $$ select 2 $$;
+set local role mcp_connector;
+select throws_ok($$ select mcp_log_body_weight('{"request_id":"gate-00005","amount":70,"unit":"kg"}') $$, 'MCPF1',
+  'The Threkir page the runner approved this app on did not list this. They can connect the app again and choose Allow on the Threkir page that opens.',
+  'an app approved on an older page saves no weight');
+select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":2400}') $$, 'MCPF1',
+  'The Threkir page the runner approved this app on did not list this. They can connect the app again and choose Allow on the Threkir page that opens.',
+  'and sets no plan');
+select is(mcp_nutrition_plan(), null::jsonb, 'and reads none');
+reset role;
 
 select * from finish();
 rollback;

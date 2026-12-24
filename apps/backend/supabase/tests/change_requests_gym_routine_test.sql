@@ -6,15 +6,18 @@
 --   1. Asking: nothing changes, the reply names fields and holds no text, and
 --      the runner is shown before and after.
 --   2. Approve: title, notes, exercises and sets are as asked; an exercise that
---      kept its place and name keeps its superset and tempo; a workout logged
---      from the routine keeps its sets. Undo: the rows are back exactly.
---   3. A routine edited or shared since the app asked is refused, not
---      overwritten.
---   4. A delete goes to the trash and a restore gives back identical rows.
+--      kept its place and name keeps its superset, tempo, progression rule and
+--      a note the app could not read; a workout logged from the routine keeps
+--      its sets. Undo: the rows are back exactly.
+--   3. A routine edited, shared or attached to a class since the app asked is
+--      refused, not overwritten.
+--   4. A delete goes to the trash and a restore gives back identical rows; none
+--      is asked for with the trash off; the runner deleting a routine takes its
+--      waiting request and leaves an applied delete.
 --   5. Refused: a shared routine, a club's, one a class follows, another
 --      runner's, values the forms refuse, the level and the switch.
 begin;
-select plan(38);
+select plan(46);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@routineasks.local', '', now(), now()
@@ -198,6 +201,46 @@ select is((select row(pg_temp.routine('0406') is null, (select count(*) from del
   '(t,1)', 'the routine is off its tables and in the trash');
 select is(pg_temp.undo((select v from t where k = 'gone')), 'undone', 'the runner restores it');
 select is(pg_temp.routine('0406'), (select v from t where k = 'routine6'), 'and it is back whole');
+update private.feature_flags set enabled = false where name = 'recently_deleted';
+select alike(pg_temp.app_error(pg_temp.remove('0406')), 'MCPF1 Recently deleted is not switched on%',
+  'no delete is asked for when it could not be undone');
+update private.feature_flags set enabled = true where name = 'recently_deleted';
+insert into t select 'gone-again', pg_temp.app(pg_temp.remove('0406'));
+select is(pg_temp.answer((select v from t where k = 'gone-again')), 'applied', 'a second delete is approved');
+select is((select row(c.status, pg_temp.routine('0406') is null)::text from change_requests c
+            where c.id = (select (v ->> 'change_id')::uuid from t where k = 'gone-again')), '(applied,t)',
+  'and the routine leaving its table keeps the applied request, for the undo');
+insert into gym_routines (id, author_id, club_id, is_public_template, title, notes, exercise_count)
+values (pg_temp.id('0407'), pg_temp.id('00a1'), null, false, 'Dropped by the runner', null, 0);
+insert into t select 'dropped', pg_temp.app(pg_temp.edit('0407', '{"title": "Renamed"}'));
+insert into t select 'dropped-waiting', to_jsonb((select count(*) from change_requests c
+  where c.item_id = pg_temp.id('0407') and c.status = 'waiting'));
+delete from gym_routines where id = pg_temp.id('0407');
+select is((select v #>> '{}' from t where k = 'dropped-waiting') || '/' ||
+          (select count(*) from change_requests c where c.item_id = pg_temp.id('0407')), '1/0',
+  'the runner deleting a routine removes the request waiting about it');
+
+-- An exercise that keeps its place and name.
+update gym_routine_exercises set notes = 'Keep heart rate under 150', progression = 'linear', progression_params = '{"increment_kg": 2.5}'
+ where id = pg_temp.id('0e01');
+update gym_routine_exercises set notes = 'Elbows in' where id = pg_temp.id('0e02');
+insert into t select 'kept', pg_temp.app(pg_temp.edit('0401', $${"unit": "kg", "exercises": [
+  {"name": "Back squat", "sets": [{"reps": 5, "load": 80}]}, {"name": "Row", "sets": [{"reps": 8, "load": 40}]}]}$$));
+select is(pg_temp.answer((select v from t where k = 'kept')), 'applied', 'an edit that sends no note for either exercise is approved');
+select is((select jsonb_agg(jsonb_build_array(e.exercise_name, e.notes, e.progression, e.progression_params) order by e.position)
+             from gym_routine_exercises e where e.routine_id = pg_temp.id('0401')),
+  '[["Back squat", "Keep heart rate under 150", "linear", {"increment_kg": 2.5}], ["Row", null, "none", {}]]'::jsonb,
+  'a note the app could not read and the progression rule stay, and a note it could read and left out is cleared');
+
+-- A class attached meanwhile.
+insert into t select 'class-late', pg_temp.app(pg_temp.edit('0401', '{"title": "Class meanwhile"}'));
+update gym_routines set is_public_template = true where id = pg_temp.id('0401');
+insert into events (id, club_id, author_id, title, category, starts_at, gym_routine_id)
+values (pg_temp.id('0f02'), pg_temp.id('0c01'), pg_temp.id('00a1'), 'Later class', 'class', now() + interval '8 days', pg_temp.id('0401'));
+update gym_routines set is_public_template = false where id = pg_temp.id('0401');
+select is(pg_temp.answer((select v from t where k = 'class-late')), 'stale', 'a routine a club class took up since the app asked is refused');
+select is((select title from gym_routines where id = pg_temp.id('0401')), 'Leg day', 'and keeps its title');
+delete from events where id = pg_temp.id('0f02');
 
 -- ── 5. What may be asked ──
 select is(

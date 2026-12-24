@@ -8,10 +8,10 @@
 --   3. A change on the phone meanwhile is refused and not overwritten.
 --   4. Delete: to the trash, the day's total follows, and the undo restores it.
 --   5. What may be asked: another runner's entry, one the app logged, an old
---      one, values the forms refuse, the switches and the level.
+--      one, values the forms refuse, the switches, the level and the page.
 --   6. Withdrawing health-data consent stops it at once.
 begin;
-select plan(38);
+select plan(40);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@foodasks.local', '', now(), now()
@@ -204,6 +204,23 @@ update private.connector_app_levels set level = 'add' where user_id = pg_temp.id
 select alike(pg_temp.app_error(pg_temp.edit('0f01', '{"calories": 1}')) || pg_temp.app_error(pg_temp.del('0f01')), 'MCPF1 %MCPF1 %',
   'an app the runner lets only add is refused both');
 update private.connector_app_levels set level = 'edit' where user_id = pg_temp.id('00a1');
+-- Changing food and reading it are on an earlier page than asking, so each
+-- refusal is reached only with that one line moved past the newest page.
+alter function private.mcp_first_page_listing(text) rename to mcp_first_page_listing_real;
+create function private.mcp_first_page_listing(p_capability text) returns integer
+  language sql stable set search_path = '' as $$
+  select case when p_capability = current_setting('test.unlisted', true) then 99
+              else private.mcp_first_page_listing_real(p_capability) end;
+$$;
+select set_config('test.unlisted', 'food_write', true);
+select alike(pg_temp.app_error(pg_temp.edit('0f01', '{"calories": 1}')) || pg_temp.app_error(pg_temp.del('0f01')),
+  'MCPF1 The Threkir page%did not list this%MCPF1 The Threkir page%did not list this%',
+  'an app whose page did not list changing food is refused both');
+select set_config('test.unlisted', 'food', true);
+select alike(pg_temp.app_error(pg_temp.edit('0f01', '{"calories": 1}')) || pg_temp.app_error(pg_temp.del('0f01')),
+  'MCPF1 This app cannot see the food log%MCPF1 This app cannot see the food log%',
+  'and one whose page did not list the food log');
+select set_config('test.unlisted', '', true);
 
 -- ── 6. Consent withdrawn ──
 insert into t select 'withdrawn', pg_temp.app(pg_temp.edit('0f01', '{"meal_slot": "dinner"}'));

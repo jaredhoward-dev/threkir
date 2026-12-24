@@ -185,7 +185,9 @@ List<String>? _fieldText(
     return switch (key) {
       'duration_s' => [formatSpokenDuration(l10n, spokenDuration(v))],
       'water_ml' => [_litres(v, tag)],
-      'distance_m' => [formatDistanceForPref(v.toDouble())],
+      'distance_m' => [
+          UnitFormat.shortDistance(v.toDouble(), activeDistanceUnit, tag)
+        ],
       'calories' => ['${formatTrimmed(v.toDouble(), tag)} ${l10n.runUnitKcal}'],
       _ when key.endsWith('_mg') => ['${formatTrimmed(v.toDouble(), tag)} mg'],
       _ when key.endsWith('_g') => ['${formatTrimmed(v.toDouble(), tag)} g'],
@@ -341,7 +343,8 @@ _Routine? _readRoutine(AppLocalizations l10n, String tag, Object? v) {
         else
           ?load,
         if (seconds is num) formatSpokenDuration(l10n, spokenDuration(seconds)),
-        if (metres is num) formatDistanceForPref(metres.toDouble()),
+        if (metres is num)
+          UnitFormat.shortDistance(metres.toDouble(), activeDistanceUnit, tag),
         if (rpe is num) '${l10n.gymRpe} ${n(rpe)}',
         if (rest is num) '${l10n.gymRoutineRestLabel} ${n(rest)}',
         if (type is String && type.trim().isNotEmpty && type != 'working')

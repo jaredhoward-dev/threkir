@@ -448,6 +448,9 @@ void main() {
                 'set_type': 'amrap',
               })
             ], notes: 'Touch and go'),
+            exercise('Sled push', [
+              routineSet(null, null, {'target_distance_m': 40})
+            ], modality: 'distance'),
             exercise('Push-up', [
               routineSet(6, null, {'target_reps_max': 10})
             ], modality: 'bodyweight_reps'),
@@ -455,6 +458,7 @@ void main() {
         }, kind: 'gym_routine'));
     expect(_lines(t), [
       'Bench press, set 1: 5 × 60.0 kg > 6–8 × 80 % of 1RM, RPE 8, Rest (s) 120, AMRAP',
+      'Sled push:  > 40 m',
       'Push-up:  > Target reps 6–10',
       'Bench press, Notes: Pause on the chest > Touch and go',
     ]);
