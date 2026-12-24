@@ -2171,6 +2171,7 @@ Prefer emitting a **stable id** and letting web resolve it (`/events/[id]` → `
 - Commit message body: one short sentence focused on the *why*, not the *what* — the diff already says what.
 - No AI attribution of any kind. No `Co-Authored-By: Claude ...`, no "Generated with Claude Code" footer, no robot/sparkle emoji trailer. Re-read the message before `git commit` and strip these if a skill template tried to add them.
 - PR title: same format, short (< 70 chars). Body: 1–3 bullet summary + a test-plan checklist (the `pull-request` skill has the template).
+- A PR that changes how a web or phone page looks puts a before and an after image in its description's `## Screenshots` section, each after its `Before:` / `After:` label, or one line `No screenshots because: <reason>` when it draws the same. Take them yourself, from the running page, before asking for review: the point is that someone has looked. `look-check.yml` reads the section on every save of the description and shows as `before and after screenshots`; it is advisory, and what it counts as a look change is in [deployment.md § look-check](../ops/deployment.md#look-check-a-pr-that-changes-a-pages-look-shows-it) ([decisions § 3208](decisions.md), issue #1686).
 - Keep PRs focused. Unrelated cleanup → separate PR.
 - Don't amend published commits. Don't force-push without being asked. Hooks are there for a reason; don't `--no-verify`.
 - Never `git push` without being asked. The local commit is the deliverable; pushing is a separate ask.
