@@ -135,7 +135,7 @@ const WORKOUT_ID = { type: 'string', pattern: UUID_PATTERN, description: 'workou
 const howItWorks = (item: string) =>
   `This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. A new request about the same ${item} replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time.`;
 const WORKOUTS =
-  `${howItWorks('workout')} A workout you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered. A follow-along session cannot be changed here.`;
+  `${howItWorks('workout')} A workout you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered. For a follow-along session use request_session_edit or request_session_delete, if those tools are offered.`;
 
 function refusal(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
