@@ -698,8 +698,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       ));
       return;
     }
-    await _generateLoopOnDevice(centre, picked);
-    if (!mounted) return;
+    final landed = await _generateLoopOnDevice(centre, picked);
+    if (!mounted || !landed) return;
     if (reply != null) {
       _showLoopNotice(_LoopNotice(
         reason: reply.strictFallbackReason,
@@ -813,8 +813,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   ///      whichever ended closest — OSRM's response is non-
   ///      monotonic in twisty grids and the final attempt isn't
   ///      always the best.
-  Future<void> _generateLoopOnDevice(LatLng centre, double picked) async {
-
+  ///
+  /// Map taps stay live between attempts, so an edit made meanwhile wins:
+  /// returns false, with the runner's own pins left on the map.
+  Future<bool> _generateLoopOnDevice(LatLng centre, double picked) async {
     // Per-call deterministic radial seed so subsequent iterations
     // all share the same starting orientation — bisecting scale
     // with a re-randomised pattern would chase noise.
@@ -843,8 +845,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       // Route through the scaffolding. _rerouteThrough cancels any
       // in-flight previous attempt via the generation counter so
       // concurrent attempts are safe.
-      await _rerouteThrough(next);
-      if (!mounted) return;
+      final pass = _rerouteThrough(next);
+      final myGen = _routeGeneration;
+      await pass;
+      if (!mounted || myGen != _routeGeneration) return false;
       // Measure actual distance from the resulting polyline.
       final actual = _distanceM;
       if (actual <= 0) break;
@@ -891,6 +895,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         unawaited(_refreshElevation());
       }
     }
+    return true;
   }
 
   /// Prompt the user for a target distance. Returns metres, or null
