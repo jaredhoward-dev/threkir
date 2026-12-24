@@ -155,7 +155,7 @@ full recipe.
 One deploy covers one regional extract. What it would take to cover more than
 one, with memory estimates and prices, is in
 [graph_cycle_coverage_plan.md](graph_cycle_coverage_plan.md) (research, nothing
-built; [decisions § 3247](../architecture/decisions.md)).
+built; [decisions § 3257](../architecture/decisions.md)).
 
 ## Goal / success criteria
 
@@ -761,7 +761,7 @@ substitute: it comes from the unpreferenced search and may run along busy roads.
 
 The worked example behind the mode needed one connector: a collector street,
 busy by its class, that the runner was happy to use. `POST /cycle` now takes
-`allowedStreets` beside `preference: "quiet_strict"` (decisions § 3244).
+`allowedStreets` beside `preference: "quiet_strict"` (decisions § 3254).
 
 | Field | Where | Meaning |
 |---|---|---|
@@ -793,20 +793,22 @@ busy by its class, that the runner was happy to use. `POST /cycle` now takes
 - **A crossing made from an allowed street** takes its `roadName` and
   `roadClass` from the busiest road at the node that is not allowed. Its
   `control` is the mapped signal or all-way stop where differently named busy
-  roads meet; markings are not claimed there and read `none_mapped`, because the
-  mapped crosswalk may be the one over the allowed street. Those junctions cost
+  roads meet. Wherever an allowed street meets the node, markings are not claimed
+  and read `none_mapped`, because the mapped crosswalk may be the one over the
+  allowed street; this is decided per request, so with nothing allowed there the
+  marking stands. Those junctions cost
   10 bytes each in the crossing table; the total on a real extract is unmeasured.
 - **Cost.** One 9-byte row per busy directed edge, built in the same pass. A
   request that allows a street searches a shallow copy of the graph that shares
   every slice, so the graph stays immutable and nothing is copied per request.
 
 Tested on synthetic graphs only, not on a real map extract. The web server
-route and page send and show it (the web section, decisions § 3245); the phone
+route and page send and show it (the web section, decisions § 3255); the phone
 does not yet.
 
 ### Phone: generate through the server — BUILT (2026-12-23, mobile)
 
-The "Phone" line of issue #1646, [decisions § 3246](../architecture/decisions.md).
+The "Phone" line of issue #1646, [decisions § 3256](../architecture/decisions.md).
 Widget and unit tests only; not run on a device or against a live server.
 
 The phone's route builder (`route_builder_screen.dart`, "Generate loop" in the
@@ -850,7 +852,9 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
 - **An edit withdraws the notice.** Moving, adding or removing a pin, Undo, or a
   drawing clears it, because it no longer describes the line. A reply that
   arrives after the runner has edited is dropped, and Generate cannot be started
-  again while a call is out.
+  again while a call is out. The same holds while the phone builds its own loop:
+  a pin placed between its attempts stops them, keeps the runner's pins, and
+  shows neither the notice nor the banner.
 - **Not built on the phone:** the allow-a-street control, `largestLoopM` (the
   loop-poor three-way choice), `runOnceShare`, `turnArounds`, `quietNetworkM`,
   and the crossings drawn as markers on the map. The phone shows no Pro upsell on a 403.
@@ -859,7 +863,7 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
 
 The web half of the "Web: the option, the crossings list, the wording, the
 allow-a-street control" line of issue #1646,
-[decisions § 3245](../architecture/decisions.md). Not yet tried against a real
+[decisions § 3255](../architecture/decisions.md). Not yet tried against a real
 map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
 
 - **An edit withdraws the panel.** Any change to the line after a quiet-streets

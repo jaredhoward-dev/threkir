@@ -1725,7 +1725,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,047 declared tests across 760 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,050 declared tests across 760 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3644,3 +3644,25 @@ The one self-hiding row for a runner with runs ([decisions § 2975](../architect
 ### `apps/web/tests-e2e/dashboard/near-you-week.spec.ts` — 6 tests
 
 A seeded runner with runs on `/dashboard`, the place a remembered Explore map view. Against the seeded stack the row shows under the progress summary with its heading, no full section, no geolocation call, and a link that loads. With `happening_near` mocked: a race in two days beats an event in four and links to its page; a read with an event in nine days, a race in thirty and undated rows draws nothing; a 500 draws nothing, no error, and the progress summary still shows. With no known place nothing is read, drawn or asked. A new account with no runs gets the full section and no row.
+
+## Quiet streets, on the route service, web and phone (#1646, 2026-12-23)
+
+A loop that never runs along a busy road, the crossings it reports and the busier streets a runner may allow ([decisions § 3254 to § 3256](../architecture/decisions.md)). Synthetic graphs, a mocked endpoint and faked replies only: nothing here has met a real map extract.
+
+### `apps/graph_cycle/internal/graph/allowed_test.go` — 10 tests
+
+Allowed streets under `quiet_strict`: an allowed street is travelled without spending a crossing and opens no other busy road; names match whole, folded and trimmed; the quiet network counts it; a served loop reports the names used and not found; one that was not needed is not called missing, nor is one beyond a capped network or from a start that is not quiet. A crosswalk over the allowed street is not claimed for the road crossed, with and without quiet streets at the junction, and stands when nothing there is allowed. A crossing is named after the road crossed even when the allowed street is the busier one.
+
+### `apps/web/src/lib/routes/generate/allowed_streets.test.ts` — 18 tests
+
+The handler's `allowedStreets` rules (validation, `quiet_strict` only, the retry without the list) and `parseStrictOutcome`: crossings that are none against not known, allowed streets used, not needed, not found and not reported, padding (`padding: null` from the handler still reads as padded), an unserved ask with its reason and shorter loop, and never a strict claim the body does not make.
+
+### `apps/mobile_android/test/route_generate_client_test.dart` — 9 tests
+
+The phone's request body and its reading of the reply: the preference sent, a 422 that says something about a strict ask against one that does not, unknown reasons, unreadable crossings, padding, and the shorter loop.
+
+### `apps/mobile_android/test/route_builder_generate_test.dart` — 14 tests
+
+Generate loop on the builder screen with the server call faked: the crossings card, crossings not known, a soft preference not followed, a strict ask served another loop or none (the phone's own loop stays beside the reason and the shorter loop), the padded lines, the fallback banner, and silence when no preference was chosen. Edits: pins placed while the server call is out, or while the phone builds its own loop, are kept; a map tap, Undo and a drawing each withdraw the card.
+
+`apps/web/tests-e2e/routes/generate-loop.spec.ts` gains six cases: the crossings list with allowed streets, the panel withdrawn on edit, a strict ask not kept (200) and one with no loop at all (422, the browser's own route beside the reason and the offer), the lines for what is not known, and loops only with a separate end point.

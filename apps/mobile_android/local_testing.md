@@ -110,7 +110,7 @@ Two ways to point a physical device at the local stack:
 
 - **Host LAN IP.** Set each URL to `http://<your-workstation-LAN-IP>:...` (find it with `ip route get 1.1.1.1`) and make sure each service binds beyond loopback (Supabase + the Protomaps Docker already publish on `0.0.0.0`; the Vite web dev server needs `--host`) and your firewall allows the ports. No `adb` needed, but more setup, and it breaks when your DHCP lease changes.
 
-**Generate loop through the server.** The route builder's Generate loop POSTs to `WEB_BASE_URL/api/routes/generate` (decisions § 3246). It needs the web dev server running with `GRAPH_CYCLE_URL` set and a Pro user signed in; without any of those the phone quietly builds its own loop, and says a chosen preference could not be used.
+**Generate loop through the server.** The route builder's Generate loop POSTs to `WEB_BASE_URL/api/routes/generate` (decisions § 3256). It needs the web dev server running with `GRAPH_CYCLE_URL` set and a Pro user signed in; without any of those the phone quietly builds its own loop, and says a chosen preference could not be used.
 
 **Local AI Coach (Ollama).** The mobile Coach POSTs to `WEB_BASE_URL/api/coach`, so the **web dev server must be running** (`npm run dev:run:web`) and configured for Ollama in `apps/web/.env.local`: `COACH_PROVIDER=openai`, `OPENAI_BASE_URL=http://localhost:11434/v1`, and `OPENAI_MODEL=<a model you've actually pulled>` (check with `ollama list` — a model name that isn't installed makes the coach 404). The web server reaches Ollama on the host directly, so no `adb reverse` is needed for port 11434.
 
