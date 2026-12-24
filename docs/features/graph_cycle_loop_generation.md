@@ -152,6 +152,11 @@ Until step 5's `GRAPH_CYCLE_URL` is set, `handleGenerate` simply skips graph-cyc
 and serves round_trip — no regression. See `apps/graph_cycle/README.md` for the
 full recipe.
 
+One deploy covers one regional extract. What it would take to cover more than
+one, with memory estimates and prices, is in
+[graph_cycle_coverage_plan.md](graph_cycle_coverage_plan.md) (research, nothing
+built; [decisions § 3257](../architecture/decisions.md)).
+
 ## Goal / success criteria
 
 - Trace a **real loop on the local street network** of length ≈ ±10% of target,
@@ -370,8 +375,8 @@ The cheap half shipped as a `round_trip` custom-model variant, no v3 required:
   (engine rejects the model, or no loop), the handler **retries the whole race once
   without the preference**. A preference is an enhancement, never a way to deny a
   buildable route.
-- **Out of scope** — mobile (route generation is a web-canonical surface, no mobile
-  route builder); and the harder preference set below, which needs v3.
+- **Out of scope** — the harder preference set below, which needs v3. The phone
+  passes the preference since 2026-12-23 (§ Phone: generate through the server).
 
 ### Scenic, cul-de-sac mode + multi-objective ranking — BUILT (2026-08-30, sidecar)
 
@@ -455,8 +460,8 @@ and the scoring:
   shipped before this change. No runner sees a failure; the cost is that the
   preference is served by the weaker generator until the sidecar deploys, and that
   log line is the signal it has not.
-- **Out of scope** — mobile (route generation is web-canonical, no mobile route
-  builder).
+- **Mobile** passes these preferences since 2026-12-23 (§ Phone: generate
+  through the server).
 
 ### Strict quiet mode, graph and search half — BUILT (2026-12-22, sidecar)
 
@@ -535,8 +540,8 @@ unchanged, and `dijkstra` is untouched.
   of 2 a loop never spans one. The map does not say the two are one road;
   merging them is not built.
 - **Still open on the issue**: the via-point search, a
-  caller-set cap, an allow-this-street
-  exception, the web page's control and wording, and the phone. The far-point generator picks one
+  caller-set cap, and the phone's allow-a-street control (the exception itself,
+  the web page's control and wording, and the phone's generator are built, below). The far-point generator picks one
   outbound label per far point (the cheapest), so from that far point it can
   miss a strict loop a different split of the budget would allow. Another far
   point on the same loop usually finds it, and the via-point generator replaces
@@ -546,8 +551,8 @@ unchanged, and `dijkstra` is untouched.
 ### Strict quiet mode, crossings and the fallback reason — BUILT (2026-12-22, sidecar + server route)
 
 The "Node-tag pass" and "Wire" lines of issue #1646,
-[decisions § 3155](../architecture/decisions.md). No page or phone shows any of
-it yet.
+[decisions § 3155](../architecture/decisions.md). The web page shows it since 2026-12-23
+([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)), and the phone's Generate loop does too ([§ Phone](#phone-generate-through-the-server--built-2026-12-23-mobile)).
 
 **Response fields.** All are absent unless the request asked for
 `quiet_strict`, so every other request gets the response it always got.
@@ -641,7 +646,8 @@ one.
 
 The "Reachable quiet-network length" line of issue #1646,
 [decisions § 3175](../architecture/decisions.md). Synthetic graphs only, not yet
-a real extract. No page or phone shows any of it yet.
+a real extract. The web page shows it since 2026-12-23
+([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)); the phone offers the shorter loop but does not show the quiet-network length ([§ Phone](#phone-generate-through-the-server--built-2026-12-23-mobile)).
 
 | Field | When | Meaning |
 |---|---|---|
@@ -750,6 +756,163 @@ nobody turns round on it, so padding does not use it.
 "the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
 from its own `coordinates`, with no second request. `largestLoopM` is not a
 substitute: it comes from the unpreferenced search and may run along busy roads.
+
+### Strict quiet mode, allowed streets — BUILT (2026-12-23, sidecar)
+
+The worked example behind the mode needed one connector: a collector street,
+busy by its class, that the runner was happy to use. `POST /cycle` now takes
+`allowedStreets` beside `preference: "quiet_strict"` (decisions § 3254).
+
+| Field | Where | Meaning |
+|---|---|---|
+| `allowedStreets` | request, optional | up to 3 street names, each 1 to 80 characters once trimmed. Absent, `null` or `[]` means none. More than 3, a non-string, or a blank or over-long name is a 400 under any preference. A well-formed list is ignored unless the preference is `quiet_strict` |
+| `allowedStreetsUsed` | strict loop served, and the request sent at least one name | the allowed names the loop travels, spelled as the request spelled them, each once, in running order. `[]` when it travels none. Omitted when no name was sent, under another preference, and when strict was not served |
+| `allowedStreetsNotFound` | `quiet_strict` asked for with at least one name, served or not | the allowed names the map could not place, spelled as the request spelled them. `[]` when every name was found. Omitted when no name was sent and under another preference |
+
+- **Matching.** A name allows the busy roads whose map name (or `ref`, for a
+  road with no name) equals it after trimming, lower-casing and collapsing runs
+  of whitespace. The whole name must match; there is no substring or
+  abbreviation match, so `Elm St` does not allow `Elm Street`. Every busy road
+  with that name in the extract is allowed, not only the nearest.
+- **What allowing does.** For that request the street is a quiet street in every
+  strict rule. The loop may run along it. Running along it, turning on or off
+  it, or going straight over it spends no crossing. It counts in
+  `preferenceShare`, `quietNetworkM` and `largestQuietLoop`, and a start that
+  only it touches is a quiet start.
+- **What it does not do.** Every other busy road is as before: never travelled,
+  and a step through one of its nodes is a crossing, listed in `crossings[]` and
+  held to the cap of 2, whether the runner is on a quiet street or an allowed
+  one. A barred road (private, a car park aisle) stays barred under any name.
+- **Not found.** A name is not found when no busy road carries it, or when none
+  that does is on the quiet network measured from the start. The second test
+  applies only when the network was measured whole. When it stopped at its
+  200 km cap, when the start is on no quiet street, or when there was no time to
+  measure, only names the extract lacks altogether are listed. A quiet street
+  named in the list matches no busy road and is listed too. A missing field
+  means the list was not read, never that nothing was found.
+- **A crossing made from an allowed street** takes its `roadName` and
+  `roadClass` from the busiest road at the node that is not allowed. Its
+  `control` is the mapped signal or all-way stop where differently named busy
+  roads meet. Wherever an allowed street meets the node, markings are not claimed
+  and read `none_mapped`, because the mapped crosswalk may be the one over the
+  allowed street; this is decided per request, so with nothing allowed there the
+  marking stands. Those junctions cost
+  10 bytes each in the crossing table; the total on a real extract is unmeasured.
+- **Cost.** One 9-byte row per busy directed edge, built in the same pass. A
+  request that allows a street searches a shallow copy of the graph that shares
+  every slice, so the graph stays immutable and nothing is copied per request.
+
+Tested on synthetic graphs only, not on a real map extract. The web server
+route and page send and show it (the web section, decisions § 3255); the phone
+does not yet.
+
+### Phone: generate through the server — BUILT (2026-12-23, mobile)
+
+The "Phone" line of issue #1646, [decisions § 3256](../architecture/decisions.md).
+Widget and unit tests only; not run on a device or against a live server.
+
+The phone's route builder (`route_builder_screen.dart`, "Generate loop" in the
+toolbar overflow) now asks `POST /api/routes/generate` first and keeps the
+on-device loop (four scaffold points through OSRM, `route_loop.dart`) as the
+fallback underneath it. `route_generate_client.dart` is the network glue: the
+same body as the web page (`start`, `targetDistanceM`, optional `preference`),
+the session token in `x-supabase-authorization`, the payload hash CloudFront
+needs, and one 25 s bound on the whole call. The server route was not changed.
+
+- **The choice.** The distance dialog carries one single-choice row: no
+  preference, quieter roads (`quiet`), scenic, dead-end streets (`cul_de_sac`)
+  and quiet streets only (`quiet_strict`), as the web page offers. The phone has
+  no allow-a-street control yet.
+- **A served loop** is drawn as the server sent it, with four pins sampled from
+  it (`selectLoopAnchors`), so it is not routed again through OSRM. Moving a pin
+  afterwards re-routes through OSRM as any edit does, and clears the notice
+  below because it no longer describes the line.
+- **A quiet-streets loop the server vouches for** (`preferenceApplied` is
+  `quiet_strict` and there is no `strictFallbackReason`) shows a notice under
+  the map: how many busy roads it crosses, then one line per crossing with the
+  road's name and its control. `none_mapped` reads "no signal or crossing on the
+  map", never "none". Absent `crossings` reads "not known".
+- **A quiet-streets ask that was not served** shows why, in the runner's words,
+  beside whatever loop is on the map: no quiet street at the start
+  (`start_not_quiet`), too many busy-road crossings (`crossing_cap`), no quiet
+  loop near the distance (`distance`), or not checked (`undetermined`,
+  `unavailable`, and any reason a later server adds). Each says the loop "may
+  run along busy roads". When `largestQuietLoop` is present the notice offers it
+  by its own distance, and one tap replaces the loop with it and shows its
+  crossings. On a 422 the map gets the on-device loop and the same notice.
+- **A soft preference the server could not follow** (no matching
+  `preferenceApplied`) says so in the notice.
+- **Basics always work.** Signed out, not Pro (403), rate limited, an engine
+  that is unconfigured or down, a timeout, no network, or a body the phone
+  cannot read: the call is caught and logged in its own `try`, and the
+  on-device loop is built exactly as before. If a preference was chosen, a
+  banner says it could not be used. With no preference the fallback is silent.
+- **A padded loop says so.** A served quiet-streets loop, or the offered shorter
+  one, that carries `padding` adds one sentence about the out-and-back stretches.
+- **An edit withdraws the notice.** Moving, adding or removing a pin, Undo, or a
+  drawing clears it, because it no longer describes the line. A reply that
+  arrives after the runner has edited is dropped, and Generate cannot be started
+  again while a call is out. The same holds while the phone builds its own loop:
+  a pin placed between its attempts stops them, keeps the runner's pins, and
+  shows neither the notice nor the banner.
+- **Not built on the phone:** the allow-a-street control, `largestLoopM` (the
+  loop-poor three-way choice), `runOnceShare`, `turnArounds`, `quietNetworkM`,
+  and the crossings drawn as markers on the map. The phone shows no Pro upsell on a 403.
+
+### Strict quiet mode on the web page — BUILT (2026-12-23, web)
+
+The web half of the "Web: the option, the crossings list, the wording, the
+allow-a-street control" line of issue #1646,
+[decisions § 3255](../architecture/decisions.md). Not yet tried against a real
+map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
+
+- **An edit withdraws the panel.** Any change to the line after a quiet-streets
+  result (a click, drag, undo, nudge, art draw, clear) removes the crossings list
+  and the shorter-loop button, because they no longer describe the line.
+- **Allowed streets that were not needed** read "This loop did not need the
+  streets you allowed" (both lists present, the used one empty). A reply with
+  neither list reads as not taken into account: an older service.
+- **Loops only.** With a separate end point no request is made and the page
+  says quiet streets works for loops only.
+
+- **The option.** "Generate a route by distance" on `/routes/new` has a fifth
+  radio in the existing single-choice preference group, "Quiet streets", directly
+  under "Quiet roads". It sends `preference: "quiet_strict"`. The page's radios
+  are built from `GENERATE_PREFERENCES`; `ROUTE_PREFERENCES` stays the
+  assistant's vocabulary, which cannot ask for strict yet.
+- **The allow-a-street control** shows only while "Quiet streets" is picked: a
+  text field and an "Allow" button that build a list of at most 3 names, each
+  removable. The request carries `allowedStreets` only for `quiet_strict` and
+  only when at least one is named. The handler trims and validates the list (at
+  most 3, 1 to 80 characters each) and answers 400 to a malformed one; it passes
+  the list to the sidecar for `quiet_strict` only. A sidecar that refuses the
+  field (deployed before it) is asked again for the strict loop without the list,
+  and only then without the preference.
+- **What the page says after a strict loop** (`route-strict-outcome`, a live
+  region under the Generate button): "Busy-road crossings" and one line per
+  crossing in running order, "High Street: traffic signal". `signal`, `stop`,
+  `marked` and `none_mapped` read "traffic signal", "stop sign", "marked
+  crossing" and "no signal, stop sign or marked crossing on the map"; a crossing
+  with no `roadName` is "Unnamed road". `crossings: []` reads "This loop does not
+  cross a busy road."; an absent or unreadable list reads "could not be listed",
+  never "none". A padded loop says it runs out and back along dead ends.
+  `allowedStreetsUsed` and `allowedStreetsNotFound` are each listed by name; when
+  streets were named and the answer carries neither field, the page says they
+  could not be taken into account.
+- **What the page says when strict was not served**: "No quiet-streets loop was
+  made.", the rule from `strictFallbackReason` (`start_not_quiet`,
+  `crossing_cap`, `distance`, `undetermined`, or `unavailable` when the strict
+  search never answered, which includes the in-browser fallback), and, when a
+  route is on the map, "The route shown may run along busy roads." Then the
+  reachable quiet network (`quietNetworkM`, "at least" when capped), any allowed
+  streets not found, and a button for `largestQuietLoop` showing its own
+  distance. The button draws that loop from the coordinates already sent, with no
+  second request, and the panel switches to that loop's crossings. A 422 to a
+  strict ask is read for the same fields before the in-browser fallback runs.
+- **Where the code is.** `apps/web/src/lib/routes/generate/strict_outcome.ts`
+  reads the body into what the page shows, with the same parsers the handler
+  uses; `RouteBuilder.svelte` reports it through `onstrictoutcome` and draws an
+  offered loop with `drawGeneratedLoop`.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
 engine has terrain: GraphHopper is booted with no `graph.elevation.provider`

@@ -162,6 +162,12 @@ class StravaImportService extends ChangeNotifier {
   ImportFailureLog _failures = newImportFailureLog();
   ImportFailureLog get failures => _failures;
 
+  /// Runs added without their map because their own file in the archive
+  /// will not unpack. Not failures: the run is here, and reading the archive
+  /// again cannot give it a map (decisions § 3239).
+  ImportFailureLog _unreadableMaps = newImportFailureLog();
+  ImportFailureLog get unreadableMaps => _unreadableMaps;
+
   /// Runs saved on this phone that the server does not have yet.
   int get toUpload => _store.queuedImportCount;
 
@@ -195,6 +201,7 @@ class StravaImportService extends ChangeNotifier {
     if (_progress.running) return;
     _path = path;
     _failures = newImportFailureLog();
+    _unreadableMaps = newImportFailureLog();
     _extras = [];
     _tries = 0;
     _set(const StravaImportProgress(phase: StravaImportPhase.opening));
@@ -209,6 +216,7 @@ class StravaImportService extends ChangeNotifier {
     if (saved == null || _progress.phase != StravaImportPhase.idle) return;
     _path = saved.path;
     _failures = saved.failures;
+    _unreadableMaps = saved.unreadableMaps;
     _extras = saved.extras;
     final path = saved.path;
     if (saved.progress.phase == StravaImportPhase.reading &&
@@ -242,6 +250,7 @@ class StravaImportService extends ChangeNotifier {
   Future<void> dismiss() async {
     if (_progress.running) return;
     _failures = newImportFailureLog();
+    _unreadableMaps = newImportFailureLog();
     _extras = [];
     _set(const StravaImportProgress());
     await _deleteState();
@@ -371,6 +380,13 @@ class StravaImportService extends ChangeNotifier {
             _failures.items.add(f);
           } else {
             _failures.truncated++;
+          }
+        }
+        for (final f in batch.unreadableMaps) {
+          if (_unreadableMaps.items.length < kMaxRecordedImportFailures) {
+            _unreadableMaps.items.add(f);
+          } else {
+            _unreadableMaps.truncated++;
           }
         }
         _set(_progress.after(batch, saved: saved, heartRateDropped: dropped));
@@ -530,21 +546,38 @@ class StravaImportService extends ChangeNotifier {
         'heart_rate_dropped': p.heartRateDropped,
         'first_run': p.firstRun?.toIso8601String(),
         'last_run': p.lastRun?.toIso8601String(),
-        'failures': [
-          for (final f in _failures.items)
-            {
-              'name': f.name,
-              'started_at': f.startedAt,
-              'reason': f.reason.name,
-              'detail': f.detail,
-            },
-        ],
+        'failures': _failuresJson(_failures),
         'failures_truncated': _failures.truncated,
+        'unreadable_maps': _failuresJson(_unreadableMaps),
+        'unreadable_maps_truncated': _unreadableMaps.truncated,
         'extras': [for (final x in _extras) x.toJson()],
       });
     } catch (e) {
       debugPrint('Strava import: position not saved: $e');
     }
+  }
+
+  static List<Map<String, Object?>> _failuresJson(ImportFailureLog log) => [
+        for (final f in log.items)
+          {
+            'name': f.name,
+            'started_at': f.startedAt,
+            'reason': f.reason.name,
+            'detail': f.detail,
+          },
+      ];
+
+  static ImportFailureLog _failuresFromJson(Object? items, Object? truncated) {
+    final log = newImportFailureLog()..truncated = truncated as int? ?? 0;
+    for (final f in (items as List? ?? const []).cast<Map<String, dynamic>>()) {
+      log.items.add(ImportFailure(
+        name: f['name'] as String,
+        startedAt: f['started_at'] as String?,
+        reason: ImportFailureReason.values.byName(f['reason'] as String),
+        detail: f['detail'] as String,
+      ));
+    }
+    return log;
   }
 
   Future<void> _deleteState() async {
@@ -562,6 +595,7 @@ class StravaImportService extends ChangeNotifier {
         int tries,
         StravaImportProgress progress,
         ImportFailureLog failures,
+        ImportFailureLog unreadableMaps,
         List<StravaRunExtras> extras,
       })?> _readState() async {
     try {
@@ -573,22 +607,17 @@ class StravaImportService extends ChangeNotifier {
       if (owner != null && owner != _store.currentUserIdProvider?.call()) {
         return null;
       }
-      final failures = newImportFailureLog()
-        ..truncated = j['failures_truncated'] as int;
-      for (final f in (j['failures'] as List).cast<Map<String, dynamic>>()) {
-        failures.items.add(ImportFailure(
-          name: f['name'] as String,
-          startedAt: f['started_at'] as String?,
-          reason: ImportFailureReason.values.byName(f['reason'] as String),
-          detail: f['detail'] as String,
-        ));
-      }
+      final failures =
+          _failuresFromJson(j['failures'], j['failures_truncated']);
       DateTime? date(String key) =>
           j[key] == null ? null : DateTime.parse(j[key] as String);
       return (
         path: j['path'] as String?,
         tries: j['tries'] as int,
         failures: failures,
+        // A position saved before unreadable maps were kept apart has none.
+        unreadableMaps: _failuresFromJson(
+            j['unreadable_maps'], j['unreadable_maps_truncated']),
         // A position saved before photos and shoes were attached has none.
         extras: [
           for (final x in (j['extras'] as List? ?? const [])

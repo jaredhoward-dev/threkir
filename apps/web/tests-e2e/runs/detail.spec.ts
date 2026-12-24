@@ -1224,11 +1224,12 @@ test.describe('/runs/[id]', () => {
 	});
 
 	test('delete keeps the confirm open and locked until the write settles (#1374 FS-13)', async ({
-		page
+		page,
+		mockRoute
 	}) => {
 		// The confirm used to close before the delete was awaited, so a slow
 		// network showed nothing happening and invited a second confirm. Hold
-		// the row delete, check the dialog is still up and locked, then fail it.
+		// the move, check the dialog is still up and locked, then fail it.
 		const planted = await insertRun({
 			user_id: USER_A.id,
 			distance_m: 3_000,
@@ -1238,8 +1239,9 @@ test.describe('/runs/[id]', () => {
 		let release: () => void = () => {};
 		const held = new Promise<void>((r) => (release = r));
 		try {
-			await page.route('**/rest/v1/runs?*id=eq.*', async (route) => {
-				if (route.request().method() !== 'DELETE') return route.fallback();
+			await mockRoute(page, '**/rest/v1/rpc/move_to_trash', async (route) => {
+				// The dialog's own question names no run of ours.
+				if (route.request().postDataJSON().p_id !== planted) return route.fallback();
 				await held;
 				await route.fulfill({
 					status: 500,
@@ -1249,7 +1251,7 @@ test.describe('/runs/[id]', () => {
 			});
 			await page.goto(`/runs/${planted}`);
 			await page.locator('button[title="Delete"]').click();
-			const dialog = page.locator('.modal', { hasText: /Delete this run/ });
+			const dialog = page.getByTestId('run-delete-dialog');
 			const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
 			await confirm.click();
 

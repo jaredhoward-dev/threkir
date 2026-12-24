@@ -13,9 +13,11 @@ import 'runs_csv.dart' show runsCsvText;
 /// * **The runs CSV** (`runs_csv.dart`) — Settings → "Export runs as CSV"
 ///   on either platform. Files made before it named the activity carry only
 ///   its first five columns. Lossy summary (no track, no metadata).
-/// * **17-column backend `/export-data` GDPR export** — see
-///   `apps/backend/supabase/functions/export-data/index.ts`. Carries
-///   `id`, `started_at`, `external_id`, full `metadata` JSON, etc.
+/// * **The server's `runs.csv`** — the one inside the "Everything" download
+///   (`apps/job_worker/internal/dataexport`) and the `/export-data` export.
+///   Carries `id`, `started_at`, `external_id`, `is_dnf`, the full `metadata`
+///   JSON, etc. `csv_everything_export_import_test.dart` reads the committed
+///   download and lists what is kept.
 ///
 /// Output is a list of `Run` objects with empty tracks, ready to feed
 /// straight into `LocalRunStore.save` — same shape `add_run_screen`
@@ -73,6 +75,7 @@ class CsvRunImporter {
     final sourceRunIdIdx = col(const ['run_id', 'id']);
     final elevationIdx = col(const ['elevation_gain_m', 'elevation_m']);
     final avgBpmIdx = col(const ['avg_bpm']);
+    final dnfIdx = col(const ['is_dnf']);
     final routeIdx = col(const ['route_id']);
     final metadataIdx = col(const ['metadata']);
 
@@ -204,6 +207,15 @@ class CsvRunImporter {
         final avgBpm = measure(avgBpmIdx);
         if (avgBpm != null && avgBpm > 0) {
           metadata.putIfAbsent(MetadataKeys.avgBpm, () => avgBpm);
+        }
+        // `is_dnf` is a column the server's file writes beside the bag, not a
+        // key in it. Unread, a run its owner marked unfinished came back as a
+        // finished one and could stand as a record.
+        if (dnfIdx != null && dnfIdx < cells.length) {
+          final v = cells[dnfIdx].trim().toLowerCase();
+          if (v == 'true' || v == 'false') {
+            metadata[MetadataKeys.isDnf] = v == 'true';
+          }
         }
         // CHECK constraint on the runs table requires activity_type —
         // see runs_metadata_activity_type_check. Default to 'run' so

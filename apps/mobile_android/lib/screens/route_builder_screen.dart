@@ -25,6 +25,8 @@ import 'package:ui_kit/ui_kit.dart'
         FieldColumn,
         ListCard,
         MapBarTitle,
+        MapChromeInsets,
+        MapControlSeat,
         MapFirstPage,
         MapRoundButton,
         ReaderPlaceDot,
@@ -44,6 +46,7 @@ import '../quiet_location.dart';
 import '../rate_limit_errors.dart';
 import '../rate_limit_message.dart';
 import '../route_art.dart';
+import '../route_generate_client.dart';
 import '../route_loop.dart';
 import '../route_overlap.dart';
 import '../routing.dart';
@@ -63,6 +66,7 @@ import '../widgets/live_run_map.dart'
         mapOverlapLine,
         solidMapLine;
 import '../widgets/map_attribution.dart';
+import '../widgets/park_course_map.dart' show animateCameraFit;
 import '../widgets/snap_to_start.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/place_search_panel.dart';
@@ -114,6 +118,7 @@ class RouteBuilderScreen extends StatefulWidget {
   /// Test seams — production passes null and each helper uses its
   /// dart:io fetcher / OS geolocator default.
   final OsrmFetcher? osrmFetcher;
+  final RouteGenerateFn? routeGenerateFn;
   final ElevationFetcher? elevationFetcher;
   final GeocodingFetcher? geocodingFetcher;
   final Future<void> Function(cm.Route route)? saveRouteFn;
@@ -143,6 +148,7 @@ class RouteBuilderScreen extends StatefulWidget {
     this.social,
     this.initialClubId,
     this.osrmFetcher,
+    this.routeGenerateFn,
     this.elevationFetcher,
     this.geocodingFetcher,
     this.saveRouteFn,
@@ -156,8 +162,10 @@ class RouteBuilderScreen extends StatefulWidget {
   State<RouteBuilderScreen> createState() => _RouteBuilderScreenState();
 }
 
-class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
+class _RouteBuilderScreenState extends State<RouteBuilderScreen>
+    with SingleTickerProviderStateMixin {
   final MapController _map = MapController();
+  late final AnimationController _move;
 
   // Where the camera opens, decided once before the first frame so the map
   // never shows one place and then jumps to another it already knew about.
@@ -167,6 +175,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   // a search result, the Locate button, a placed waypoint — after which a
   // late on-open fix must not drag it away.
   bool _cameraClaimed = false;
+
+  /// True from a generated loop landing until the runner moves the map or
+  /// edits the route: while it holds, the camera keeps the whole loop inside
+  /// [_clearMapInsets] as the card under it is measured.
+  bool _framingLoop = false;
   bool _mapReady = false;
   LatLng? _pendingFix;
 
@@ -195,10 +208,12 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// The score of the last drawing matched, kept until the route stops
   /// being that drawing.
   ArtFidelity? _artFidelity;
+  _LoopNotice? _loopNotice;
 
   // Mode toggle + in-flight flags.
   RouteBuilderMode _mode = RouteBuilderMode.trail;
   bool _routing = false;
+  bool _serverGenerating = false;
   bool _saving = false;
 
   /// Whether OSRM road-snapping is available in this build. `false` on
@@ -277,6 +292,12 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   double _footerHeight = 0;
   double _creditHeight = 0;
 
+  /// The search field over the map's top, which grows the same way.
+  double _searchHeight = 0;
+
+  /// The system bars the map runs under, from the page's template.
+  EdgeInsets _mapChrome = EdgeInsets.zero;
+
   Timer? _searchDebounce;
   bool _searchOpen = false;
 
@@ -289,6 +310,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   @override
   void initState() {
     super.initState();
+    _move = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
     _loadClubs();
     if (widget.initialCenter == null) _centreOnRunner();
     _searchFocus.addListener(() {
@@ -334,6 +359,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
   @override
   void dispose() {
+    _move.dispose();
     _openingFixes?.cancel();
     _searchDebounce?.cancel();
     _searchCtl.dispose();
@@ -392,6 +418,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     // Any edit means the route is no longer the drawing that was scored.
     _artFidelity = null;
     _stroke.clear();
+    // Bump the generation on entry; the captured snapshot is the
+    // version this pass owns. Any newer pass during our awaits will
+    // increment _routeGeneration, the `cancelled` gate will fire,
+    // and we'll drop the result on the way back. The two branches
+    // that finish without awaiting own it too, so an in-flight pass
+    // or a pending server loop cannot land over them.
+    final myGen = ++_routeGeneration;
     if (_effectiveStraight) {
       setState(() {
         _waypoints
@@ -400,6 +433,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         _polyline = List<cm.Waypoint>.from(waypoints);
         _distanceM = straightLineDistance(waypoints);
         _overlapSpans = const [];
+        _routing = false;
+        _loopNotice = null;
+        _framingLoop = false;
       });
       _announceRouteState();
       unawaited(_refreshElevation());
@@ -414,16 +450,18 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         _distanceM = 0;
         _elevationGainM = 0;
         _overlapSpans = const [];
+        _routing = false;
+        _loopNotice = null;
+        _framingLoop = false;
       });
       _announceRouteState();
       return;
     }
-    // Bump the generation on entry; the captured snapshot is the
-    // version this pass owns. Any newer pass during our awaits will
-    // increment _routeGeneration, the `cancelled` gate will fire,
-    // and we'll drop the result on the way back.
-    final myGen = ++_routeGeneration;
-    setState(() => _routing = true);
+    setState(() {
+      _routing = true;
+      _loopNotice = null;
+      _framingLoop = false;
+    });
     try {
       final routed = await fetchRouteThrough(
         waypoints,
@@ -504,7 +542,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   }
 
   Future<void> _onMapTap(TapPosition _, LatLng latLng) async {
-    _cameraClaimed = true;
+    _claimCamera();
     // Don't gate on `_routing` — the cancellation system in
     // `_rerouteThrough` (gen-counter + `cancelled` gate threaded
     // into fetchRouteThrough) handles overlapping passes correctly,
@@ -647,7 +685,216 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     );
   }
 
-  /// Generate a loop by target distance. Ports web's iterative
+  /// Generate a loop by target distance: the server generator first, with
+  /// the runner's street preference, then [_generateLoopOnDevice] whenever
+  /// the server gives no loop (decisions § 3256).
+  Future<void> _generateLoop() async {
+    if (_routing || _saving || _serverGenerating) return;
+    final centre = _map.camera.center;
+    final unit = activeDistanceUnit;
+    final choice = await _pickLoopDistance(unit);
+    if (choice == null || !mounted) return;
+    final picked = choice.metres;
+    final preference = choice.preference;
+    if (!isValidTargetDistance(picked)) {
+      showTopBanner(
+          context, AppLocalizations.of(context).routeBuilderTargetTooLong);
+      return;
+    }
+
+    setState(() {
+      _loopNotice = null;
+      _framingLoop = false;
+    });
+    final answer = await _generateOnServer(centre, picked, preference);
+    if (!mounted || answer.stale) return;
+    final reply = answer.reply;
+    final served = reply?.loop;
+    if (reply != null && served != null) {
+      _applyServedLoop(served);
+      _showLoopNotice(_LoopNotice(
+        crossings: served.crossings,
+        strictServed:
+            preference == LoopPreference.quietStrict && reply.preferenceApplied,
+        padded: served.padded,
+        preferenceMissed: preference != null &&
+            preference != LoopPreference.quietStrict &&
+            !reply.preferenceApplied,
+        reason: reply.strictFallbackReason,
+        shorterLoop: reply.shorterQuietLoop,
+      ));
+      _frameLoop();
+      return;
+    }
+    final landed = await _generateLoopOnDevice(centre, picked);
+    if (!mounted || !landed) return;
+    _frameLoop();
+    if (reply != null) {
+      _showLoopNotice(_LoopNotice(
+        reason: reply.strictFallbackReason,
+        shorterLoop: reply.shorterQuietLoop,
+      ));
+    } else if (preference != null) {
+      showTopBanner(context,
+          AppLocalizations.of(context).routeBuilderLoopPreferenceNotApplied);
+    }
+  }
+
+  /// The server generator, as an auxiliary layer over the on-device loop:
+  /// every failure is logged and answered with a null reply, and the caller
+  /// builds the loop on the phone. Map taps stay live during the call, so an
+  /// edit made while it is pending wins: the answer comes back `stale`, and
+  /// the caller neither draws it nor falls back over the runner's pins.
+  Future<({RouteGenerateReply? reply, bool stale})> _generateOnServer(
+    LatLng centre,
+    double targetDistanceM,
+    LoopPreference? preference,
+  ) async {
+    final myGen = ++_routeGeneration;
+    setState(() {
+      _routing = true;
+      _serverGenerating = true;
+    });
+    RouteGenerateReply? reply;
+    try {
+      reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
+        start: centre,
+        targetDistanceM: targetDistanceM,
+        preference: preference,
+      );
+    } catch (e) {
+      debugPrint('route builder: server loop generation failed: $e');
+    }
+    if (!mounted) return (reply: null, stale: true);
+    final stale = myGen != _routeGeneration;
+    setState(() {
+      _serverGenerating = false;
+      if (!stale) _routing = false;
+    });
+    return (reply: stale ? null : reply, stale: stale);
+  }
+
+  void _applyServedLoop(ServedLoop loop) {
+    final line = [
+      for (final p in loop.coordinates)
+        cm.Waypoint(lat: p.latitude, lng: p.longitude),
+    ];
+    final anchors = selectLoopAnchors(
+      polyline: loop.coordinates,
+      start: loop.coordinates.first,
+      close: loop.coordinates.last,
+    );
+    _segmentCache.clear();
+    _routeGeneration++;
+    setState(() {
+      _artFidelity = null;
+      _dragIndex = null;
+      _waypoints
+        ..clear()
+        ..addAll([
+          for (final p in anchors)
+            cm.Waypoint(lat: p.latitude, lng: p.longitude),
+        ]);
+      _polyline = line;
+      _distanceM = loop.distanceM;
+      _overlapSpans = detectOverlapSpans(line);
+      _routing = false;
+    });
+    _announceRouteState();
+    unawaited(_refreshElevation());
+  }
+
+  void _showLoopNotice(_LoopNotice notice) {
+    if (!notice.hasContent) return;
+    setState(() => _loopNotice = notice);
+  }
+
+  void _useShorterQuietLoop() {
+    final loop = _loopNotice?.shorterLoop;
+    if (loop == null || _routing || _saving || _serverGenerating) return;
+    _applyServedLoop(loop);
+    setState(() {
+      _loopNotice = _LoopNotice(
+        crossings: loop.crossings,
+        strictServed: true,
+        padded: loop.padded,
+      );
+    });
+    _frameLoop();
+  }
+
+  /// The runner has put the camera where they want it: a late opening fix
+  /// and the loop framing both leave it there.
+  void _claimCamera() {
+    _cameraClaimed = true;
+    _framingLoop = false;
+    _move.stop();
+  }
+
+  void _frameLoop() {
+    _cameraClaimed = true;
+    _framingLoop = true;
+    // After the frame that lays out the loop's card. The card's own height
+    // arrives through [ReportSize], which frames the loop again.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fitLoop());
+  }
+
+  /// Frames the loop again once the frame carrying a new measure is laid out.
+  void _refitLoop() {
+    if (!_framingLoop) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fitLoop());
+  }
+
+  /// Only the camera moves here, so a failure is logged and the loop stays.
+  void _fitLoop() {
+    if (!mounted || !_framingLoop || !_mapReady || _searchFocused) return;
+    if (_polyline.length < 2) return;
+    try {
+      animateCameraFit(
+        context,
+        _map,
+        _move,
+        CameraFit.coordinates(
+          coordinates: [
+            for (final w in _polyline) LatLng(w.lat, w.lng),
+            for (final w in _waypoints) LatLng(w.lat, w.lng),
+          ],
+          padding: _clearMapInsets(),
+          maxZoom: 17,
+        ),
+      );
+    } catch (e) {
+      debugPrint('route builder: framing the loop failed: $e');
+    }
+  }
+
+  /// Half a waypoint pin, and a little air round it.
+  static const double _pinRoom = 18 + AppSpace.sm;
+
+  /// What the search field, the footer with its card, the credit and the
+  /// control stack leave of the map, with room for a pin at its edge.
+  EdgeInsets _clearMapInsets() {
+    final size = _map.camera.nonRotatedSize;
+    final flat = _stackIsFlat(context);
+    final insets = EdgeInsetsDirectional.fromSTEB(
+      _pinRoom,
+      _searchHeight + _pinRoom,
+      (flat ? 0 : MapControlSeat.end + _stackStep) + _pinRoom,
+      _footerHeight +
+          AppSpace.sm +
+          _creditHeight +
+          (flat ? _stackStep : 0) +
+          _pinRoom,
+    ).resolve(Directionality.of(context)) +
+        _mapChrome;
+    // A map with no clear area left (a huge text size on a short phone)
+    // shows the whole loop behind the chrome rather than a fit of nothing.
+    final roomy = size.width - insets.horizontal >= 2 * _pinRoom &&
+        size.height - insets.vertical >= 2 * _pinRoom;
+    return roomy ? insets : const EdgeInsets.all(_pinRoom);
+  }
+
+  /// The on-device loop. Ports web's iterative
   /// bisection approach (`apps/web/src/lib/components/
   /// RouteBuilder.svelte:generateLoop`) — the previous mobile
   /// implementation was a single-shot generate-and-hope, which
@@ -667,18 +914,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   ///      whichever ended closest — OSRM's response is non-
   ///      monotonic in twisty grids and the final attempt isn't
   ///      always the best.
-  Future<void> _generateLoop() async {
-    if (_routing || _saving) return;
-    final centre = _map.camera.center;
-    final unit = activeDistanceUnit;
-    final picked = await _pickLoopDistance(unit);
-    if (picked == null || !mounted) return;
-    if (!isValidTargetDistance(picked)) {
-      showTopBanner(
-          context, AppLocalizations.of(context).routeBuilderTargetTooLong);
-      return;
-    }
-
+  ///
+  /// Map taps stay live between attempts, so an edit made meanwhile wins:
+  /// returns false, with the runner's own pins left on the map.
+  Future<bool> _generateLoopOnDevice(LatLng centre, double picked) async {
     // Per-call deterministic radial seed so subsequent iterations
     // all share the same starting orientation — bisecting scale
     // with a re-randomised pattern would chase noise.
@@ -707,8 +946,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       // Route through the scaffolding. _rerouteThrough cancels any
       // in-flight previous attempt via the generation counter so
       // concurrent attempts are safe.
-      await _rerouteThrough(next);
-      if (!mounted) return;
+      final pass = _rerouteThrough(next);
+      final myGen = _routeGeneration;
+      await pass;
+      if (!mounted || myGen != _routeGeneration) return false;
       // Measure actual distance from the resulting polyline.
       final actual = _distanceM;
       if (actual <= 0) break;
@@ -755,12 +996,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         unawaited(_refreshElevation());
       }
     }
+    return true;
   }
 
   /// Prompt the user for a target distance. Returns metres, or null
   /// if cancelled. The unit picker renders in the user's preferred
   /// unit (km / mi) and converts to metres on confirm.
-  Future<double?> _pickLoopDistance(DistanceUnit unit) async {
+  Future<_LoopChoice?> _pickLoopDistance(DistanceUnit unit) async {
     // Delegated to a StatefulWidget so the TextEditingController is
     // owned by a state object — its lifecycle is framework-managed
     // (init in initState, freed in dispose). Pre-fix the controller
@@ -769,7 +1011,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     // tripped Flutter's `_dependents.isEmpty` assertion when the
     // user tapped Generate (the controller still had a dangling
     // listener from the popped TextField's deferred disposal).
-    return showDialog<double>(
+    return showDialog<_LoopChoice>(
       context: context,
       builder: (ctx) => _GenerateLoopDialog(unit: unit),
     );
@@ -795,6 +1037,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     _routeGeneration++;
     setState(() {
       _artFidelity = null;
+      _loopNotice = null;
+      _framingLoop = false;
       _stroke.clear();
       _waypoints.clear();
       _polyline = const [];
@@ -930,7 +1174,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
   Future<void> _locate() async {
     if (_routing || _saving) return;
-    _cameraClaimed = true;
+    _claimCamera();
     try {
       final pos = widget.locateFn != null
           ? await widget.locateFn!()
@@ -959,7 +1203,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// The control stack's zoom pair, the same round buttons as Explore's.
   void _zoomBy(double delta) {
     if (!_mapReady) return;
-    _cameraClaimed = true;
+    _claimCamera();
     final camera = _map.camera;
     _map.move(camera.center, mapZoomStep(camera, delta));
   }
@@ -999,10 +1243,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   void _onMapSize(Size size) {
     if (!mounted || size.height == _mapHeight) return;
     setState(() => _mapHeight = size.height);
+    _refitLoop();
   }
 
   void _onSearchResultTap(PlaceResult result) {
-    _cameraClaimed = true;
+    _claimCamera();
     _map.move(LatLng(result.lat, result.lng), 15);
     FocusManager.instance.primaryFocus?.unfocus();
     _searchCtl.clear();
@@ -1047,7 +1292,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
   void _onStrokeStart(DragStartDetails d) {
     if (_routing || _saving) return;
-    _cameraClaimed = true;
+    _claimCamera();
     setState(() {
       _stroke
         ..clear()
@@ -1100,6 +1345,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     final profile = _osrmProfile;
     setState(() {
       _routing = true;
+      _loopNotice = null;
+      _framingLoop = false;
       _artFidelity = null;
       _dragIndex = null;
       _waypoints.clear();
@@ -1195,6 +1442,15 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// One round button and its gap in the control stack.
   static const double _stackStep = 48 + AppSpace.sm;
 
+  static bool _heldSideways(BuildContext context) {
+    final view = MediaQuery.sizeOf(context);
+    return view.height < 480 && view.width >= 600;
+  }
+
+  bool _stackIsFlat(BuildContext context) =>
+      _heldSideways(context) ||
+      _mapHeight < 4 * _stackStep + _footerHeight + _creditHeight;
+
   /// The control stack, laid [flat] as one row on a map too short for the
   /// column, whose top buttons ran up under the app bar. [lead] shares that
   /// row on a phone held sideways, where a second row under it would meet
@@ -1230,10 +1486,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final darkBasemap = currentBasemapIsDark(context);
-    final view = MediaQuery.sizeOf(context);
-    final sideways = view.height < 480 && view.width >= 600;
-    final flat = sideways ||
-        _mapHeight < 4 * _stackStep + _footerHeight + _creditHeight;
+    final sideways = _heldSideways(context);
+    final flat = _stackIsFlat(context);
     // The selector hides while the search field has focus: the keyboard
     // leaves the map little height, and the results need it.
     final modes = _searchFocused
@@ -1254,7 +1508,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
     final canUndo = _waypoints.isNotEmpty && !_routing && !_saving;
     final canClear = _waypoints.isNotEmpty && !_routing && !_saving;
-    final canGenerate = !_routing && !_saving;
+    final canGenerate = !_routing && !_saving && !_serverGenerating;
     final canSave = _polyline.length >= 2 && !_routing && !_saving;
     // The list stays usable while routing — _rerouteThrough's
     // generation counter cancels a stale in-flight pass, same as
@@ -1307,7 +1561,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       map: Stack(
         fit: StackFit.expand,
         children: [
-          ReportSize(onSize: _onMapSize, child: const SizedBox.expand()),
+          Builder(builder: (context) {
+            _mapChrome = MapChromeInsets.of(context);
+            return ReportSize(
+                onSize: _onMapSize, child: const SizedBox.expand());
+          }),
           FlutterMap(
             mapController: _map,
             options: MapOptions(
@@ -1323,7 +1581,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
               onTap: _onMapTap,
               onMapReady: _onMapReady,
               onPositionChanged: (_, hasGesture) {
-                if (hasGesture) _cameraClaimed = true;
+                if (hasGesture) _claimCamera();
               },
             ),
             children: [
@@ -1451,20 +1709,27 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                    AppInsets.gutter,
-                    AppSpace.sm,
-                    // Clear of the control stack, so a short map never puts
-                    // a button under the field. Upright, a flat stack is
-                    // short enough to stay below it.
-                    AppInsets.gutter +
-                        _stackStep * (sideways ? 4 : flat ? 0 : 1),
-                    AppSpace.sm),
-                child: _PlaceSearchBar(
-                  controller: _searchCtl,
-                  focusNode: _searchFocus,
-                  onChanged: _onSearchChanged,
+              ReportSize(
+                onSize: (size) {
+                  if (!mounted || size.height == _searchHeight) return;
+                  _searchHeight = size.height;
+                  _refitLoop();
+                },
+                child: Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                      AppInsets.gutter,
+                      AppSpace.sm,
+                      // Clear of the control stack, so a short map never puts
+                      // a button under the field. Upright, a flat stack is
+                      // short enough to stay below it.
+                      AppInsets.gutter +
+                          _stackStep * (sideways ? 4 : flat ? 0 : 1),
+                      AppSpace.sm),
+                  child: _PlaceSearchBar(
+                    controller: _searchCtl,
+                    focusNode: _searchFocus,
+                    onChanged: _onSearchChanged,
+                  ),
                 ),
               ),
               if (_searchOpen)
@@ -1487,6 +1752,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         onSize: (size) {
           if (!mounted || size.height == _footerHeight) return;
           setState(() => _footerHeight = size.height);
+          _refitLoop();
         },
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1498,6 +1764,19 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                 child: _DrawStatusCard(
                   drawing: _drawing,
                   fidelity: _artFidelity,
+                ),
+              ),
+            if (_loopNotice case final notice?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ConstrainedBox(
+                  // A long list or a large text size scrolls inside the card,
+                  // so the map above always has room for the whole loop.
+                  constraints: BoxConstraints(maxHeight: _mapHeight * 0.4),
+                  child: _LoopNoticeCard(
+                    notice: notice,
+                    onUseShorterLoop: _useShorterQuietLoop,
+                  ),
                 ),
               ),
             if (modes != null && !sideways)
@@ -1542,6 +1821,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         onSize: (size) {
           if (!mounted || size.height == _creditHeight) return;
           setState(() => _creditHeight = size.height);
+          _refitLoop();
         },
         child: MapAttribution(darkBasemap: darkBasemap),
       ),
@@ -1973,6 +2253,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
   late final TextEditingController _ctl = TextEditingController(
     text: widget.unit == DistanceUnit.mi ? '3' : '5',
   );
+  LoopPreference? _preference;
 
   @override
   void dispose() {
@@ -1989,7 +2270,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
     final metres = widget.unit == DistanceUnit.mi
         ? v * 1609.344
         : v * 1000;
-    Navigator.pop(context, metres);
+    Navigator.pop(context, (metres: metres, preference: _preference));
   }
 
   @override
@@ -1998,8 +2279,10 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
     final label = widget.unit == DistanceUnit.mi ? 'mi' : 'km';
     return AlertDialog(
       title: Text(l10n.routeBuilderGenerateLoop),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             l10n.routeBuilderLoopDialogBody,
@@ -2017,6 +2300,37 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
               decoration: InputDecoration(suffixText: label),
               onSubmitted: (_) => _submit(),
             ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            l10n.routeBuilderLoopPreferenceLabel,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final option in <LoopPreference?>[
+                null,
+                ...LoopPreference.values,
+              ])
+                ChoiceChip(
+                  key: ValueKey('loop-preference-${option?.wire ?? 'none'}'),
+                  label: Text(switch (option) {
+                    null => l10n.routeBuilderLoopPreferenceNone,
+                    LoopPreference.quiet => l10n.routeBuilderLoopPreferenceQuiet,
+                    LoopPreference.scenic =>
+                      l10n.routeBuilderLoopPreferenceScenic,
+                    LoopPreference.culDeSac =>
+                      l10n.routeBuilderLoopPreferenceCulDeSac,
+                    LoopPreference.quietStrict =>
+                      l10n.routeBuilderLoopPreferenceQuietStrict,
+                  }),
+                  selected: _preference == option,
+                  onSelected: (_) => setState(() => _preference = option),
+                ),
+            ],
           ),
         ],
       ),
@@ -2086,6 +2400,113 @@ class _ModeToggle extends StatelessWidget {
           selected: mode,
           onChanged: onChanged,
         ),
+      ),
+    );
+  }
+}
+
+typedef _LoopChoice = ({double metres, LoopPreference? preference});
+
+class _LoopNotice {
+  const _LoopNotice({
+    this.crossings,
+    this.strictServed = false,
+    this.padded = false,
+    this.preferenceMissed = false,
+    this.reason,
+    this.shorterLoop,
+  });
+
+  final List<LoopCrossing>? crossings;
+  final bool strictServed;
+  final bool padded;
+  final bool preferenceMissed;
+  final StrictFallbackReason? reason;
+  final ServedLoop? shorterLoop;
+
+  bool get hasContent => strictServed || preferenceMissed || reason != null;
+}
+
+/// What the server said about the loop on the map: a quiet-streets loop's
+/// busy-road crossings, or why the preference was not followed and the
+/// shorter quiet loop on offer. Text wraps rather than truncates.
+class _LoopNoticeCard extends StatelessWidget {
+  const _LoopNoticeCard({required this.notice, required this.onUseShorterLoop});
+
+  final _LoopNotice notice;
+  final VoidCallback onUseShorterLoop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final crossings = notice.crossings;
+    final shorter = notice.shorterLoop;
+    final lines = <String>[
+      if (notice.preferenceMissed) l10n.routeBuilderLoopPreferenceNotFollowed,
+      if (notice.reason case final reason?)
+        switch (reason) {
+          StrictFallbackReason.startNotQuiet =>
+            l10n.routeBuilderLoopStrictStartNotQuiet,
+          StrictFallbackReason.crossingCap =>
+            l10n.routeBuilderLoopStrictCrossingCap,
+          StrictFallbackReason.distance => l10n.routeBuilderLoopStrictDistance,
+          StrictFallbackReason.undetermined ||
+          StrictFallbackReason.unavailable =>
+            l10n.routeBuilderLoopStrictUnavailable,
+        },
+      if (notice.strictServed)
+        crossings == null
+            ? l10n.routeBuilderLoopCrossingsUnknown
+            : l10n.routeBuilderLoopCrossings(crossings.length),
+      if (notice.strictServed && crossings != null)
+        for (final c in crossings)
+          l10n.routeBuilderLoopCrossingLine(
+            c.roadName ?? l10n.routeBuilderLoopCrossingUnnamedRoad,
+            switch (c.control) {
+              CrossingControl.signal => l10n.routeBuilderLoopCrossingSignal,
+              CrossingControl.stop => l10n.routeBuilderLoopCrossingStop,
+              CrossingControl.marked => l10n.routeBuilderLoopCrossingMarked,
+              CrossingControl.noneMapped =>
+                l10n.routeBuilderLoopCrossingNoneMapped,
+            },
+          ),
+      if (notice.strictServed && notice.padded) l10n.routeBuilderLoopPadded,
+      if (shorter != null)
+        l10n.routeBuilderLoopShorterOffer(
+            formatDistanceForPref(shorter.distanceM)),
+      if (shorter != null && shorter.padded)
+        l10n.routeBuilderLoopShorterPadded,
+    ];
+    return ListCard(
+      key: const Key('route-builder-loop-notice'),
+      margin: EdgeInsets.zero,
+      dense: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final line in lines)
+                    Text(line, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+          ),
+          if (shorter != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const Key('route-builder-use-shorter-loop'),
+                onPressed: onUseShorterLoop,
+                child: Text(l10n.routeBuilderLoopUseShorter),
+              ),
+            ),
+        ],
       ),
     );
   }
