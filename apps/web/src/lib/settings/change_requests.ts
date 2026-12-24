@@ -73,6 +73,7 @@ const KIND_KEYS: Record<string, MessageKey> = {
 	water_day: 'nutrition.water',
 	saved_meal: 'waiting.kindSavedMeal',
 	recipe: 'waiting.kindRecipe',
+	setting: 'waiting.kindSetting',
 };
 
 export function kindKey(kind: string): MessageKey {
@@ -330,8 +331,50 @@ function foodLines(before: ShownFood[], after: ShownFood[], w: Wording): ChangeT
 	return { lines, partial: partial || lines.length === 0 };
 }
 
+/// The display settings a connected app may ask to change, as the settings
+/// pages word them (decisions § 3255). The list is the database's
+/// (private.mcp_setting_choices); change_requests.test.ts holds the two together.
+export const APP_SETTINGS: Record<string, { label: MessageKey; values: Record<string, MessageKey | { text: string }> }> = {
+	default_activity_type: {
+		label: 'prefs.defaultActivity',
+		values: {
+			run: 'activityType.run',
+			walk: 'activityType.walk',
+			hike: 'activityType.hike',
+			cycle: 'activityType.cycle',
+			stroller: 'activityType.stroller',
+		},
+	},
+	preferred_unit: { label: 'prefs.distanceUnit', values: { km: 'prefs.kilometres', mi: 'prefs.miles' } },
+	units_pace_format: {
+		label: 'prefs.paceFormat',
+		values: { min_per_km: { text: 'min/km' }, min_per_mi: { text: 'min/mi' }, kph: { text: 'km/h' }, mph: { text: 'mph' } },
+	},
+	week_start_day: { label: 'prefs.weekStartsOn', values: { monday: 'prefs.monday', sunday: 'prefs.sunday' } },
+	weight_unit: { label: 'prefs.weightUnit', values: { kg: 'prefs.kilograms', lbs: 'prefs.pounds' } },
+};
+
+/// One line: the setting by its own name, and its value before and after. A
+/// setting or a value this build does not know is not put in words.
+function settingText(r: ChangeRequest, w: Wording): ChangeText {
+	const name = text(r.before.setting);
+	const known = name && Object.hasOwn(APP_SETTINGS, name) ? APP_SETTINGS[name] : null;
+	if (!known || r.after.setting !== name) return { lines: [], partial: true };
+	const say = (v: unknown): string[] | null => {
+		if (v === null || v === undefined) return [w.m('waiting.settingDefault')];
+		if (typeof v !== 'string' || !Object.hasOwn(known.values, v)) return null;
+		const label = known.values[v];
+		return [typeof label === 'string' ? w.m(label) : label.text];
+	};
+	const from = say(r.before.value);
+	const to = say(r.after.value);
+	if (!from || !to || same(from, to)) return { lines: [], partial: true };
+	return { lines: [{ label: w.m(known.label), before: from, after: to }], partial: r.partial };
+}
+
 /// What a waiting or applied edit changes, and nothing it leaves alone.
 export function changeText(r: ChangeRequest, w: Wording): ChangeText {
+	if (r.kind === 'setting') return settingText(r, w);
 	const lines: ChangeLine[] = [];
 	let partial = r.partial;
 	const keys = [...new Set([...FIELD_ORDER, ...Object.keys(r.before), ...Object.keys(r.after)])];

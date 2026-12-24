@@ -2305,6 +2305,8 @@ export const en = {
 	"waiting.kindOther": "Something you logged",
 	"waiting.kindSavedMeal": "Saved meal",
 	"waiting.kindRecipe": "Recipe",
+	"waiting.kindSetting": "Setting",
+	"waiting.settingDefault": "App default",
 	"waiting.kindDate": "{kind}, {date}",
 	"waiting.asksEdit": "{app} wants to change this.",
 	"waiting.asksEditRemoved": "An app you removed wants to change this.",
