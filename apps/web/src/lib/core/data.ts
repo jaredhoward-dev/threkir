@@ -3,7 +3,7 @@
  */
 import { supabase } from './supabase';
 import { edgeFunctionErrorCode, edgeFunctionErrorMessage } from './edge_function_error';
-import { DbError, dbError, isDuplicateKeyError, supabaseErrorFields, thrownMessage } from './supabase_error';
+import { DbError, dbError, isDuplicateKeyError, RunNotKeptError, supabaseErrorFields, thrownMessage } from './supabase_error';
 import { AppError } from './app_error';
 import {
 	singleEmbed,
@@ -1947,7 +1947,8 @@ export function isFoodConsentRequiredError(err: unknown): boolean {
 /// Insert a run from an importer (Strava zip, GPX bulk, etc). Uploads
 /// an optional `track` to the Storage bucket and stores the path in
 /// `track_url`. For callers without a GPS track, pass `track: undefined`
-/// and the row is saved without one.
+/// and the row is saved without one. Throws `RunNotKeptError` for a run the
+/// runner has in Recently deleted.
 export async function saveRun(input: {
 	started_at: string;
 	distance_m: number;
@@ -2020,8 +2021,9 @@ export async function saveRun(input: {
 		.from(TABLES.runs)
 		.insert(row)
 		.select('id')
-		.single();
+		.maybeSingle();
 	if (error) throw dbError(error);
+	if (!data) throw new RunNotKeptError();
 	const runId = data.id as string;
 
 	// Track upload runs as a separate transaction (no DB-level FK between

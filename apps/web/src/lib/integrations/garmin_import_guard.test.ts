@@ -41,3 +41,10 @@ test('a file with no start time is refused, not dated today', () => {
 	assert.doesNotMatch(source, /firstTs \?\? new Date/);
 	assert.match(source, /if \(firstTs === undefined\) throw new Error/);
 });
+
+test('a run in Recently deleted counts as skipped, from every kind of file', () => {
+	assert.match(source, /if \(err instanceof RunNotKeptError\) return 'skipped';/);
+	assert.match(source, /const importFitFile = skippingNotKept\(saveFitFile\);/);
+	assert.match(source, /const importRouteFile = skippingNotKept\(saveRouteFile\);/);
+	assert.equal((source.match(/\bsave(?:Fit|Route)File\b/g) ?? []).length, 4, 'a caller goes round it');
+});

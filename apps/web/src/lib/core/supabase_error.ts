@@ -29,6 +29,16 @@ export function isDuplicateKeyError(err: unknown): boolean {
 	return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === '23505';
 }
 
+/// The database took a run's insert and kept no row: the runner has that run in
+/// Recently deleted (decisions § 3224). Not a failure, so an importer counts it
+/// as one it left alone.
+export class RunNotKeptError extends Error {
+	constructor() {
+		super('the run was not kept');
+		this.name = 'RunNotKeptError';
+	}
+}
+
 /// A failed Supabase result, thrown. postgrest-js hands back `error` as the
 /// parsed JSON body — a plain object, not an `Error` — so throwing it raw gave
 /// Sentry "Object captured as exception" with no stack and made `instanceof

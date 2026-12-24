@@ -6,6 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { RunNotKeptError } from '../core/supabase_error';
 
 import JSZip from 'jszip';
 
@@ -255,6 +256,15 @@ test('a run another tab added first counts as already here', async () => {
 	await importStravaZip(file, account);
 	account.existingRuns = async () => [];
 	const out = await importStravaZip(file, account);
+	assert.deepEqual([out.imported, out.skipped, out.failed], [0, 1, 0]);
+});
+
+test('a run in Recently deleted is counted as skipped, not failed', async () => {
+	const account = new Account();
+	account.saveRun = async () => {
+		throw new RunNotKeptError();
+	};
+	const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1' }]) }), account);
 	assert.deepEqual([out.imported, out.skipped, out.failed], [0, 1, 0]);
 });
 

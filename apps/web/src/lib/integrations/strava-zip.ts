@@ -27,7 +27,7 @@ import {
 } from './garmin-fit';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
-import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
+import { isDuplicateKeyError, RunNotKeptError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
 import { gunzipBlob } from '../util/gunzip';
@@ -378,8 +378,8 @@ async function importOne(
 		});
 	} catch (err) {
 		// Another tab, or the connected account, added it since this import
-		// read the list.
-		if (isDuplicateKeyError(err)) {
+		// read the list. Or the runner has it in Recently deleted.
+		if (isDuplicateKeyError(err) || err instanceof RunNotKeptError) {
 			progress.skipped++;
 			return;
 		}

@@ -2535,3 +2535,11 @@ test('fetchPublicEventsInBbox reads the anon-safe RPC by GET with the p_* bbox n
 	assert.match(body, /if \(error\) \{[^}]*throw dbError\(error\);/s);
 	assert.doesNotMatch(body, /\.from\(/, 'events are read through the RPC, never the table');
 });
+
+test('an insert that keeps no row is told apart from a failure', () => {
+	// `.single()` answers PGRST116 there, which every importer counts as failed.
+	const source = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
+	const start = source.indexOf('export async function saveRun(input');
+	const body = source.slice(start, source.indexOf('// Track upload', start));
+	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*if \(!data\) throw new RunNotKeptError\(\);/);
+});

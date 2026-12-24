@@ -22,6 +22,7 @@
 import { openZip } from '../core/zip_archive';
 import { parseActivityFile, type TcxIndoorSummary } from './import';
 import { saveRun } from '../core/data';
+import { RunNotKeptError } from '../core/supabase_error';
 import type { JsonObject } from '../types';
 import { supabase } from '../core/supabase';
 import { TABLES, METADATA_KEYS } from '../core/schema';
@@ -303,8 +304,24 @@ export async function importGarminBundle(
 	return progress;
 }
 
+/// A run the runner has in Recently deleted is left alone, not failed.
+function skippingNotKept<A extends unknown[]>(
+	save: (...args: A) => Promise<'imported' | 'skipped'>,
+): (...args: A) => Promise<'imported' | 'skipped'> {
+	return async (...args) => {
+		try {
+			return await save(...args);
+		} catch (err) {
+			if (err instanceof RunNotKeptError) return 'skipped';
+			throw err;
+		}
+	};
+}
+const importFitFile = skippingNotKept(saveFitFile);
+const importRouteFile = skippingNotKept(saveRouteFile);
+
 /// Parse a FIT buffer, dedupe, and persist. Returns the disposition.
-async function importFitFile(
+async function saveFitFile(
 	buf: Uint8Array,
 	displayName: string,
 	seenIds: Set<string>,
@@ -408,7 +425,7 @@ async function importFitFile(
 /// originals in those formats. Synthesises a Run with the basic
 /// distance/duration/track, or, for a TCX recorded without GPS, from its
 /// laps. No FIT file_id, so dedupe is composite-key only.
-async function importRouteFile(
+async function saveRouteFile(
 	file: File,
 	seenComposite: Set<string>,
 	existingIdentities: RunIdentity[],
