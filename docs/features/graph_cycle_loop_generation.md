@@ -155,7 +155,7 @@ full recipe.
 One deploy covers one regional extract. What it would take to cover more than
 one, with memory estimates and prices, is in
 [graph_cycle_coverage_plan.md](graph_cycle_coverage_plan.md) (research, nothing
-built; [decisions § 3234](../architecture/decisions.md)).
+built; [decisions § 3247](../architecture/decisions.md)).
 
 ## Goal / success criteria
 
@@ -761,7 +761,7 @@ substitute: it comes from the unpreferenced search and may run along busy roads.
 
 The worked example behind the mode needed one connector: a collector street,
 busy by its class, that the runner was happy to use. `POST /cycle` now takes
-`allowedStreets` beside `preference: "quiet_strict"` (decisions § 3231).
+`allowedStreets` beside `preference: "quiet_strict"` (decisions § 3244).
 
 | Field | Where | Meaning |
 |---|---|---|
@@ -801,12 +801,12 @@ busy by its class, that the runner was happy to use. `POST /cycle` now takes
   every slice, so the graph stays immutable and nothing is copied per request.
 
 Tested on synthetic graphs only, not on a real map extract. The web server
-route and page send and show it (the web section, decisions § 3232); the phone
+route and page send and show it (the web section, decisions § 3245); the phone
 does not yet.
 
 ### Phone: generate through the server — BUILT (2026-12-23, mobile)
 
-The "Phone" line of issue #1646, [decisions § 3233](../architecture/decisions.md).
+The "Phone" line of issue #1646, [decisions § 3246](../architecture/decisions.md).
 Widget and unit tests only; not run on a device or against a live server.
 
 The phone's route builder (`route_builder_screen.dart`, "Generate loop" in the
@@ -859,7 +859,7 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
 
 The web half of the "Web: the option, the crossings list, the wording, the
 allow-a-street control" line of issue #1646,
-[decisions § 3232](../architecture/decisions.md). Not yet tried against a real
+[decisions § 3245](../architecture/decisions.md). Not yet tried against a real
 map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
 
 - **An edit withdraws the panel.** Any change to the line after a quiet-streets

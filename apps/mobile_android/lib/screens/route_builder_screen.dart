@@ -663,7 +663,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
   /// Generate a loop by target distance: the server generator first, with
   /// the runner's street preference, then [_generateLoopOnDevice] whenever
-  /// the server gives no loop (decisions § 3233).
+  /// the server gives no loop (decisions § 3246).
   Future<void> _generateLoop() async {
     if (_routing || _saving || _serverGenerating) return;
     final centre = _map.camera.center;

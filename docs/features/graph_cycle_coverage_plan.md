@@ -2,7 +2,7 @@
 
 Research for the "Coverage plan for street data beyond one region, with cost"
 line of [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646),
-[decisions § 3234](../architecture/decisions.md). Nothing here is built, and
+[decisions § 3247](../architecture/decisions.md). Nothing here is built, and
 nothing was started, deployed or downloaded to write it. The service it is about
 is the `graph_cycle` sidecar
 ([graph_cycle_loop_generation.md](graph_cycle_loop_generation.md),
