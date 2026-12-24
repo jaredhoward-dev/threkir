@@ -299,14 +299,19 @@ test.describe('OAuth consent and connected apps', () => {
 		// Approved, then gone before the level is saved.
 		const second = await open();
 		await second.page.getByRole('radio', { name: 'Read only' }).check();
-		await mockRoute(second.page, '**/rest/v1/rpc/record_connector_consent*', () => {});
-		const approved = second.page.waitForRequest('**/rest/v1/rpc/record_connector_consent*');
+		let reached = () => {};
+		const approved = new Promise<void>((resolve) => (reached = resolve));
+		await mockRoute(second.page, '**/rest/v1/rpc/record_connector_consent*', () => reached());
 		await second.page.getByTestId('oauth-consent-approve').click();
 		await approved;
 		await second.ctx.close();
 
 		const third = await open();
 		await expect(third.page.getByTestId('oauth-consent-level-now')).toContainText('Read only');
+		await third.page.goto('/settings/integrations');
+		await third.page.getByTestId('connected-app-revoke').click();
+		await third.page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
+		await expect(third.page.getByTestId('connected-apps-empty')).toBeVisible();
 		await third.ctx.close();
 	});
 

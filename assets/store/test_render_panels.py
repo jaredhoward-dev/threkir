@@ -127,12 +127,12 @@ class NumbersTest(unittest.TestCase):
 
     def test_session_claim_thresholds(self):
         claim = "session_plan_yoga_steps"
-        self.assertIsNone(self._claim_with(claim, "session", steps=8, steps_in_view=6))
-        self.assertIn("at least 8", self._claim_with(claim, "session", steps=7, steps_in_view=6))
-        self.assertIn("6 in view", self._claim_with(claim, "session", steps=11, steps_in_view=5))
-        self.assertIn("not the plan's rows", self._claim_with(claim, "session", steps=8, steps_in_view=9))
+        self.assertIsNone(self._claim_with(claim, "session", movements=6, movements_in_view=4))
+        self.assertIn("at least 6", self._claim_with(claim, "session", movements=5, movements_in_view=4))
+        self.assertIn("4 in view", self._claim_with(claim, "session", movements=7, movements_in_view=3))
+        self.assertIn("not the plan's rows", self._claim_with(claim, "session", movements=6, movements_in_view=7))
         self.assertIn("says yoga", self._claim_with(claim, "session", discipline="Pilates"))
-        self.assertIn("left and right", self._claim_with(claim, "session", sided_pair_in_view=False))
+        self.assertIn("each side", self._claim_with(claim, "session", each_side_in_view=False))
 
     def test_routine_claim_thresholds(self):
         claim = "routine_sets_planned"

@@ -35,7 +35,7 @@ Each capture is the pushed screen's own layer (`RenderRepaintBoundary.toImage`, 
 | `progress` | Progress, scrolled to the Race-time predictor | 360 dp at 2.667 / 3.258: its four columns need about 270 dp of row, which 320 cannot give | light | `predictor-card`, `predictor-row-{5k,10k,half,marathon}` |
 | `plan` | plan detail with "Plan progress" open | the device's width and ratio | light | `plan-header`, `plan-week`, `plan-progress` |
 | `coach` | the Coach on the seeded thread | the device's width and ratio | dark | `coach-context`, `coach-last-exchange` |
-| `session-plan` | the seeded yoga session plan (`SessionDetailScreen`), the screen as it opens: the title and the first steps | the device's width and ratio | light | `session-hero`, `session-first-step` |
+| `session-plan` | the seeded yoga session plan (`SessionDetailScreen`), the screen as it opens: the title and the first movements | the device's width and ratio | light | `session-hero`, `session-first-movement` |
 | `gym-routine` | the demo strength routine (`RoutineDetailScreen`), the screen as it opens, every exercise card on it | the device's width and ratio | dark | `routine-hero` |
 | `club` | the seeded club's feed (`ClubDetailScreen`) with its hero scrolled under the app bar, which then names the club: the next-event card and the members' posts | the device's width and ratio | light | `club-next-event` |
 | `park-course` | the seeded park course's leaderboard (`ParkCourseBoardScreen`) on this season | the device's width and ratio | light | `park-board-controls` |
@@ -172,7 +172,7 @@ A card that still leaves more than 200 px of bare ground is named in the render'
   - `progress`: `predictor-card` and `predictor-row-{5k,10k,half,marathon}`.
   - `plan`: `plan-header`, `plan-week`, and optionally `plan-progress`, which is "Plan progress" expanded.
   - `coach`: `coach-context`, which is the chip row, and `coach-last-exchange`, from the question bubble to the end of the answer bubble.
-  - `session-plan`: `session-hero` (the plan's title block) and `session-first-step`; the device panel shows the captured screen from its top.
+  - `session-plan`: `session-hero` (the plan's title block) and `session-first-movement`; the device panel shows the captured screen from its top.
   - `gym-routine`: `routine-hero` (the title and exercise count); the device panel shows the captured screen from its top.
   - `club`: `club-next-event` (the event's title); `park-course`: `park-board-controls`; `live-run`: `live-stats` (the stats panel). Each device panel shows its captured screen from the top.
 - **Width:** the run-detail captures are 320 dp wide and Progress 360, so the predictor's columns never wrap.
@@ -203,7 +203,7 @@ A card that still leaves more than 200 px of bare ground is named in the render'
   },
   "plan": { "weeks": 12, "goal": "1:45:00", "goal_distance_m": 21097.5, "vdot": "42.6", "race_name": "..." },
   "screens": {
-    "session": { "title": "...", "discipline": "Yoga", "steps": 11, "steps_in_view": 8, "sided_pair_in_view": true, "kinds": ["flow", "hold", "reps"] },
+    "session": { "title": "...", "discipline": "Yoga", "movements": 7, "movements_in_view": 5, "each_side_in_view": true, "kinds": ["flow", "hold", "reps"] },
     "routine": { "title": "...", "exercise_count": 4, "exercises": [ { "name": "Goblet squat", "modality": "weight_reps", "sets": 3, "sets_drawn": 3, "in_view": true } ] },
     "club": { "event": "Saturday long run", "event_in_view": true, "going": 5, "going_in_view": true, "posts": 3, "posts_in_view": 3 },
     "park_board": { "rows": 5, "rows_in_view": 5, "times_s": [2391, 2458, 2547, 2689, 2902] },
@@ -217,7 +217,7 @@ A card that still leaves more than 200 px of bare ground is named in the render'
 - **Verdicts** are `analysePacing`'s: `negative`, `even` or `positive`.
 - **`confidence`** is `high`, `moderate` or `low`. `confidence_label` is the chip's own text.
 - **`labels`** and the display strings are in the capture locale.
-- **`screens`** describes the whole-screen captures. `session` is the plan as `expandSessionSteps` expands it, a per-side item counting as a left and a right step, checked against the title in the hero. Every step row the screen built must read its step's label in order, or the capture fails; `steps_in_view` counts only the rows wholly inside the captured screen above the Start button (a row built in the list's cache area below the fold is not seen), and `sided_pair_in_view` says a movement's left and right steps are both among them. `routine` is the routine from the device's routine store, checked against the hero's title and exercise count; each exercise carries `sets_drawn`, the set rows its card draws (the capture fails when that differs from `sets`), and `in_view`, whether the card sits wholly in the captured screen above the Start button. `club` is the feed as drawn: the going count is the card's own `clubDetailGoingCount` text, and every post card must read one of the seeded posts (the composer card is skipped). `park_board` is each board row's time parsed back from the row, top to bottom; a row faster than the one above fails the capture. `live_run` is the stats panel's own strings and the map's track; the capture fails when the distance shown is more than a quarter (plus 50 m) off what the scripted fixes covered. It is optional to the loader; a claim that needs a screen fails without it.
+- **`screens`** describes the whole-screen captures. `session` is the plan as `outlineSession` lists it, a movement once however many sides it has, checked against the title in the hero. Every movement row the screen built must read its movement's name and amount in order, or the capture fails; `movements_in_view` counts only the rows wholly inside the captured screen above the Start button (a row built in the list's cache area below the fold is not seen), and `each_side_in_view` says a movement done on each side is among them. `routine` is the routine from the device's routine store, checked against the hero's title and exercise count; each exercise carries `sets_drawn`, the set rows its card draws (the capture fails when that differs from `sets`), and `in_view`, whether the card sits wholly in the captured screen above the Start button. `club` is the feed as drawn: the going count is the card's own `clubDetailGoingCount` text, and every post card must read one of the seeded posts (the composer card is skipped). `park_board` is each board row's time parsed back from the row, top to bottom; a row faster than the one above fails the capture. `live_run` is the stats panel's own strings and the map's track; the capture fails when the distance shown is more than a quarter (plus 50 m) off what the scripted fixes covered. It is optional to the loader; a claim that needs a screen fails without it.
 
 `test_fixtures/` holds a complete pair of these files.
 

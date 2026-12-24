@@ -63,6 +63,7 @@ const READ_TOOLS = [
   'get_goals',
   'get_run',
   'get_nutrition_targets',
+  'get_saved_meal',
   'get_session_plan',
   'get_training_load',
   'get_training_plan',
@@ -663,11 +664,15 @@ Deno.test({
         assertEquals([resumed.status, resumed.weeks_moved], ['active', 0], 'resumed the same day, no dates move');
         const rename = { plan_id, current_name: 'Connector e2e', new_name: 'Connector e2e renamed' };
         assertEquals(ok(await alexMcp.call('rename_training_plan', rename), 'rename_training_plan').previous_name, 'Connector e2e');
-        ok(await alexMcp.call('end_training_plan', { plan_id, end_as: 'completed' }), 'end_training_plan');
+        const end = { plan_id, end_as: 'completed' };
+        refused(await alexMcp.call('end_training_plan', end), 'end_training_plan by an app that may only add');
+        await setLevel(alex.token, clientId, 'edit');
+        ok(await alexMcp.call('end_training_plan', end), 'end_training_plan');
         refused(await alexMcp.call('end_training_plan', { plan_id, end_as: 'abandoned' }), 'end_training_plan on an ended plan');
         const plan = await app(`training_plans?select=name,status&id=eq.${plan_id}`);
         assertEquals(plan, { name: 'Connector e2e renamed', status: 'completed' }, 'the app reads the new name and the end');
       } finally {
+        await setLevel(alex.token, clientId, 'add');
         const gone = await rest(alex.token, `/rest/v1/training_plans?id=eq.${plan_id}`, { method: 'DELETE' });
         await gone.body?.cancel();
       }
@@ -834,7 +839,7 @@ Deno.test({
         assertEquals(res.status, 200, `first-party ${path.split('?')[0]}`);
         return await res.json();
       };
-      const [profile] = await app(`/rest/v1/user_profiles?select=health_data_consent_at&id=eq.${morgan.userId}`);
+      const [profile] = await app('/rest/v1/rpc/get_my_profile', {});
       const load = await morganMcp.call('get_training_load', {});
       if (profile.health_data_consent_at === null) refused(load, 'get_training_load without health data consent');
       else {
@@ -1099,7 +1104,7 @@ Deno.test({
     });
 
     await t.step('water is added once, shown as the app has it, and taken back', async () => {
-      const drink = { request_id: crypto.randomUUID(), amount: 500, unit: 'ml' };
+      const drink = { request_id: crypto.randomUUID(), date: isoDay(new Date()), amount: 500, unit: 'ml' };
       const added = ok(await alexMcp.call('add_water', drink), 'add_water');
       const inApp = async () => {
         const res = await rest(alex.token, `/rest/v1/water_intake?select=ml&user_id=eq.${alex.userId}&day=eq.${added.date}`);
