@@ -9858,6 +9858,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingFieldNotes => 'Notas';
 
   @override
+  String get waitingFieldComments => 'Comentarios';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Ejercicios';
 
   @override

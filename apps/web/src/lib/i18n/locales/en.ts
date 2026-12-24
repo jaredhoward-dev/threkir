@@ -2361,6 +2361,8 @@ export const en = {
 	"waiting.fieldStart": "Date and time",
 	"waiting.fieldLength": "Length",
 	"waiting.fieldNotes": "Notes",
+	"waiting.fieldComments": "Comments",
+	"waiting.fieldKudos": "Kudos",
 	"waiting.fieldSet": "{exercise}, set {n}",
 	"waiting.fieldServings": "Servings it makes",
 	"waiting.fieldPerServing": "One serving",

@@ -2340,6 +2340,8 @@ export const messages = {
 	"waiting.fieldStart": "日時",
 	"waiting.fieldLength": "時間",
 	"waiting.fieldNotes": "メモ",
+	"waiting.fieldComments": "コメント",
+	"waiting.fieldKudos": "応援",
 	"waiting.fieldSet": "{exercise}、セット{n}",
 	"waiting.fieldServings": "何人前",
 	"waiting.fieldPerServing": "1人前",

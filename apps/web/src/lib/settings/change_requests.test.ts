@@ -353,6 +353,33 @@ test('a delete says what the item holds, without repeating its name and date', (
 	assert.equal(deleteFacts(request({ action: 'delete', before: { sets: [1] } }), wording()).partial, true);
 });
 
+test('a run delete says how far it was and what goes with it', () => {
+	const held = {
+		title: null,
+		started_at: '2026-12-21T10:00:00Z',
+		duration_s: 1800,
+		distance_m: 5000,
+		activity_type: 'run',
+		photo_count: 2,
+		comment_count: 1,
+		kudos_count: 3,
+	};
+	const r = request({ item_kind: 'run', action: 'delete', after: null, before: held, item_name: null });
+	assert.deepEqual(deleteFacts(r, wording()), {
+		facts: [
+			{ label: 'Length', value: formatDuration(1800) },
+			{ label: 'Distance', value: formatShortDistance(5000, 'km', 'en') },
+			{ label: 'Activity type', value: 'Run' },
+			{ label: 'Photos', value: '2' },
+			{ label: 'Comments', value: '1' },
+			{ label: 'Kudos', value: '3' },
+		],
+		partial: false,
+	});
+	const bare = deleteFacts({ ...r, before: { title: null, duration_s: 1800, distance_m: 5000 } }, wording());
+	assert.deepEqual(bare.facts.map((f) => f.label), ['Length', 'Distance']);
+});
+
 test('every answer has a message of its own, and an unknown one has none', () => {
 	const said = [
 		answerSaid('applied', 'edit'),

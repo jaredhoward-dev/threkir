@@ -2344,6 +2344,8 @@ export const messages = {
 	"waiting.fieldStart": "Data e hora",
 	"waiting.fieldLength": "Duração",
 	"waiting.fieldNotes": "Notas",
+	"waiting.fieldComments": "Comentários",
+	"waiting.fieldKudos": "Kudos",
 	"waiting.fieldSet": "{exercise}, série {n}",
 	"waiting.fieldServings": "Porções que rende",
 	"waiting.fieldPerServing": "Uma porção",

@@ -2564,6 +2564,8 @@
   "waitingFieldStart": "日時",
   "waitingFieldLength": "時間",
   "waitingFieldNotes": "メモ",
+  "waitingFieldComments": "コメント",
+  "waitingFieldKudos": "称賛",
   "waitingFieldExercises": "種目",
   "waitingFieldSets": "セット",
   "waitingFieldSet": "{exercise}、セット{n}",

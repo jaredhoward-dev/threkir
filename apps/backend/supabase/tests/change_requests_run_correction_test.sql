@@ -13,9 +13,10 @@
 --   4. Asking changes nothing; the runner is shown before and after.
 --   5. Approve: the record, the plan tick and the challenge follow. Undo: the
 --      row, the record and the tick are back.
---   6. A change on the phone meanwhile is refused and not overwritten.
+--   6. A change on the phone meanwhile is refused and not overwritten, and so
+--      is a correction onto a run saved since the app asked.
 begin;
-select plan(41);
+select plan(45);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@runfix.local', '', now(), now()
@@ -226,6 +227,15 @@ insert into t select 'late', pg_temp.app(pg_temp.edit('0401', '{"distance_m": 50
 select pg_temp.phone_later('0401', 'duration_s = 1750');
 select is(pg_temp.answer((select v from t where k = 'late')), 'stale', 'a run changed on the phone since the app asked is refused');
 select is((select row(distance_m, duration_s)::text from runs where id = pg_temp.id('0401')), '(5000.00,1750)', 'and what the phone wrote is not overwritten');
+
+insert into t select 'moved', pg_temp.app(pg_temp.edit('0402', jsonb_build_object('started_at', pg_temp.day(13) || 'T07:00:00Z')));
+select is((select v ->> 'status' from t where k = 'moved'), 'waiting', 'a start no activity is at can be asked for');
+insert into runs (id, user_id, started_at, distance_m, duration_s, source) values
+  (pg_temp.id('0410'), pg_temp.id('00a1'), pg_temp.at(13, '07:00'), 3000, 1200, 'app');
+insert into t select 'run4', pg_temp.run('0402');
+select is(pg_temp.answer((select v from t where k = 'moved')), 'stale', 'a run saved at that time since then makes the request stale when the runner approves');
+select is(pg_temp.run('0402'), (select v from t where k = 'run4'), 'and the typed run stays where it was');
+select is(pg_temp.answer((select v from t where k = 'moved')), 'not_found', 'the request is closed');
 
 select * from finish();
 rollback;

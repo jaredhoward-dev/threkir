@@ -358,4 +358,35 @@ void main() {
     expect(changeRequestDate(r)!.toUtc(), DateTime.utc(2027, 1, 5, 8));
     expect(deleteFacts(_l10n, 'en', _edit(const {}, null)).partial, isTrue);
   });
+
+  test('a run delete says how far it was and what goes with it', () {
+    final r = _edit({
+      'title': null,
+      'started_at': '2027-01-05T08:00:00+00:00',
+      'duration_s': 1800,
+      'distance_m': 5000,
+      'activity_type': 'run',
+      'photo_count': 2,
+      'comment_count': 1,
+      'kudos_count': 3,
+    }, null, action: 'delete', kind: 'run');
+    final held = deleteFacts(_l10n, 'en', r);
+    expect([
+      for (final f in held.facts) '${f.label} ${f.value}'
+    ], [
+      'Length 30 min',
+      'Distance ${formatDistanceForPref(5000)}',
+      'Activity Run',
+      'Photos 2',
+      'Comments 1',
+      'Kudos 3',
+    ]);
+    expect(held.partial, isFalse);
+    final bare = deleteFacts(
+        _l10n,
+        'en',
+        _edit({'title': null, 'duration_s': 1800, 'distance_m': 5000}, null,
+            action: 'delete', kind: 'run'));
+    expect([for (final f in bare.facts) f.label], ['Length', 'Distance']);
+  });
 }

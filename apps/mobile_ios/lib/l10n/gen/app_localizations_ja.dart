@@ -9118,6 +9118,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingFieldNotes => 'メモ';
 
   @override
+  String get waitingFieldComments => 'コメント';
+
+  @override
+  String get waitingFieldKudos => '称賛';
+
+  @override
   String get waitingFieldExercises => '種目';
 
   @override

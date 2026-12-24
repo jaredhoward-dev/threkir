@@ -9877,6 +9877,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingFieldNotes => 'Notizen';
 
   @override
+  String get waitingFieldComments => 'Kommentare';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Übungen';
 
   @override

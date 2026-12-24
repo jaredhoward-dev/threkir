@@ -131,15 +131,16 @@ insert into t select 'ask', pg_temp.app(pg_temp.del('0401', 'pgtap-rundel-first'
 select is((select v - array['change_id', 'expires_at', 'started_at'] from t where k = 'ask'),
   jsonb_build_object('kind', 'run', 'run_id', pg_temp.id('0401'), 'action', 'delete', 'fields', null, 'status', 'waiting', 'repeated', false),
   'the app is told the run and that the delete is waiting');
-select ok((select v::text !~* 'knee|ibuprofen' from t where k = 'ask'), 'and no title or notes');
+select ok((select v::text !~* 'knee|ibuprofen|_count' from t where k = 'ask'), 'and no title or notes, nor a count of what goes with it');
 select is(pg_temp.run('0401'), (select v from t where k = 'run0'), 'asking deletes nothing');
 select is(pg_temp.public_reads('0401'), '1,1', 'and the run is still public');
 select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at', 'item_date'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'run', 'item_id', pg_temp.id('0401'), 'item_name', 'Sore knee tempo', 'action', 'delete', 'status', 'waiting',
     'before', jsonb_build_object('title', 'Sore knee tempo', 'started_at', (select started_at from runs where id = pg_temp.id('0401')),
-                                 'duration_s', 2700, 'activity_type', 'run'),
+                                 'duration_s', 2700, 'distance_m', (select distance_m from runs where id = pg_temp.id('0401')),
+                                 'activity_type', 'run', 'comment_count', 1, 'kudos_count', 1),
     'after', null),
-  'the runner is shown which run, by the app''s name');
+  'the runner is shown which run, how far it was and what goes with it (no photos, so none are counted), by the app''s name');
 select is(pg_temp.app(pg_temp.del('0401', 'pgtap-rundel-first')) - 'expires_at',
   (select (v - 'expires_at') || '{"repeated": true}' from t where k = 'ask'), 'the same request sent again asks nothing new');
 select is((select count from rate_limits where user_id = pg_temp.id('00a1') and bucket = 'mcp_run_delete_request_day'), 1, 'and spends nothing more');
