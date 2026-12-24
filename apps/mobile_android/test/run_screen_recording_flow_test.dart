@@ -4490,7 +4490,8 @@ void main() {
         geolocator.emit(_pos(metresEast: x, secondsFromStart: s));
         await tester.pump(const Duration(milliseconds: 50));
       }
-      tester.takeException();
+      expect(tester.takeException(), isNull,
+          reason: 'a card the run brings up must fit the screen it is on');
     }
 
     Future<void> unmount(WidgetTester tester) async {
@@ -4551,6 +4552,36 @@ void main() {
           lessThanOrEqualTo(
               tester.getTopLeft(find.byKey(const ValueKey('race-undo'))).dy),
           reason: 'the stack sits above the card');
+      await unmount(tester);
+    });
+
+    recordingWidgetTest('the race undo card fits a 320 dp phone at 2x text, its '
+        'Resume button inside it', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 800);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final social = _UndoableRaceSocial();
+      await pumpLined(tester, social, _SpokenCues());
+      await runEast(tester, 0, 96);
+      await pumpUntil(tester, () => social.submitted.isNotEmpty,
+          describe: 'the line finish to be filed');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull,
+          reason: 'the button drops under the sentence instead of overflowing');
+      final undo = tester.getRect(find.byKey(const ValueKey('race-undo')));
+      final resume =
+          tester.getRect(find.byKey(const ValueKey('race-undo-resume')));
+      expect(undo.top, greaterThanOrEqualTo(0),
+          reason: 'the card does not grow off the top of the screen');
+      expect(resume.left, greaterThanOrEqualTo(undo.left));
+      expect(resume.right, lessThanOrEqualTo(undo.right),
+          reason: 'the Resume button stays inside its card');
+      expect(tester.getSize(find.text('Race finish recorded')).width,
+          greaterThan(0),
+          reason: 'the button does not squeeze the sentence out');
       await unmount(tester);
     });
 
