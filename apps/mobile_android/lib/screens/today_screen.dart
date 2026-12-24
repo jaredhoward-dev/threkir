@@ -209,9 +209,14 @@ class _TodayScreenState extends State<TodayScreen>
   /// banner's retry affordance, nothing else.
   bool _isOnline = true;
 
-  /// The last hydrate of gym or food, when not switched off, failed: today's
-  /// lift and meals may be short.
+  /// The last hydrate of gym or food failed, and something on this page reads
+  /// it: today's lift and meals, or the readiness line, may be short.
   bool _modalityLoadFailed = false;
+
+  /// Whether the last hydrate got an answer about gym or runs. [_isOnline] is
+  /// false when either failed, so it cannot tell a phone that is offline from
+  /// one gym read that failed.
+  bool _serverAnswered = true;
 
   /// Active training plan + today's workout, used to render the
   /// `TodaysWorkoutCard` at the top of the dashboard. Null when
@@ -477,20 +482,26 @@ class _TodayScreenState extends State<TodayScreen>
     }
     var hasHistory = false;
     var online = true;
+    var answered = false;
     var modalityFailed = false;
     try {
       final fresh = await api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit);
       await widget.gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
       hasHistory = hasHistory || fresh.isNotEmpty;
+      answered = true;
     } catch (e) {
       debugPrint('dashboard gym hydrate failed: $e');
-      modalityFailed = widget.preferences.showGym != false;
+      // Switched off, gym still counts in the readiness line.
+      modalityFailed = widget.preferences.showGym != false ||
+          !excludesGymFromReadiness(widget.settingsSync);
       online = false;
     }
     try {
       // One row is the whole question: has this account ever recorded a run?
       // The runs themselves are SyncService's job, not this screen's.
-      hasHistory = hasHistory || (await api.getRuns(limit: 1)).isNotEmpty;
+      final anyRun = (await api.getRuns(limit: 1)).isNotEmpty;
+      hasHistory = hasHistory || anyRun;
+      answered = true;
     } catch (e) {
       debugPrint('dashboard run probe failed: $e');
       online = false;
@@ -501,6 +512,7 @@ class _TodayScreenState extends State<TodayScreen>
     if (mounted) {
       setState(() {
         _isOnline = online;
+        _serverAnswered = answered;
         // Offline with an empty disk resolves to `none` rather than staying
         // unknown: there is nothing to show either way, and the welcome
         // state's own actions (record, import) are the only useful thing
@@ -1613,7 +1625,11 @@ class _TodayScreenState extends State<TodayScreen>
     // What did load stays; a day with nothing to show says why. A phone that
     // is simply offline does not say it to someone who has only ever run.
     if (!_modalityLoadFailed ||
-        !(_isOnline || _gymShown || _nutritionShown)) {
+        !(_serverAnswered ||
+            _gymShown ||
+            _nutritionShown ||
+            (widget.gymStore.workouts.isNotEmpty &&
+                !excludesGymFromReadiness(widget.settingsSync)))) {
       return cards;
     }
     return Column(

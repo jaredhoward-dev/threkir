@@ -326,6 +326,14 @@
 	// separability the model already guarantees). The gym cards below are
 	// unaffected; only the fatigue/form math drops lifts.
 	let excludeGymFromReadiness = $state(false);
+	// With Gym switched off its sets still feed the load curve and its sessions
+	// today's food target, so a failed read is said wherever one of those shows.
+	let gymFailureShown = $derived(
+		gymShown
+			? gymWorkoutsFailed || gymSetsFailed
+			: (gymSetsFailed && !excludeGymFromReadiness) ||
+					(gymWorkoutsFailed && view === 'today' && nutritionShown && todaysFood.length > 0),
+	);
 	let readinessLifts = $derived(excludeGymFromReadiness ? [] : lifts);
 	// True when a gym session lands inside the ~fatigue-relevant window, so the
 	// "factored in" note only shows when gym is actually moving the curve.
@@ -1388,7 +1396,7 @@
 			</div>
 		{/snippet}
 		{#snippet gymReadFailed()}
-			{#if (gymWorkoutsFailed || gymSetsFailed) && gymShown}
+			{#if gymFailureShown}
 				{@render readFailed(m('gym.loadError'), retryGym, 'dash-gym-load-error')}
 			{/if}
 		{/snippet}

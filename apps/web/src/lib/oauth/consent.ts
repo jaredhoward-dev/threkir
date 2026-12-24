@@ -466,46 +466,24 @@ export async function setConnectorLevels(
 	return saved;
 }
 
-/// The apps this runner chose "Read only" for whose choice may not be saved,
-/// kept in this browser from before Auth approves one until the database has
-/// the choice or the approval is gone. Without it, a page closed or reloaded in
-/// between leaves an approval that reads as 'add', and Auth lets the app back
-/// in on a later request without asking again. The other two choices need no
-/// note: an unsaved one is 'add' or less. The key holds the user id, so
-/// forgetAccount() covers it.
-export type ReadOnlyOwed = { ids(): string[]; note(clientId: string): void; settle(clientIds: readonly string[]): void };
+type HoldReadOnly = (args: { p_authorization_id: string }) => PromiseLike<{ error: unknown }>;
 
-export function readOnlyOwed(
-	store: Pick<Storage, 'length' | 'key' | 'setItem' | 'removeItem'> | null,
-	userId: string,
-): ReadOnlyOwed {
-	const prefix = `threkir.connector_read_only_owed.${userId}.`;
-	return {
-		ids() {
-			const found: string[] = [];
-			for (let i = 0; i < (store?.length ?? 0); i++) {
-				const key = store!.key(i);
-				if (key?.startsWith(prefix)) found.push(key.slice(prefix.length));
-			}
-			return found;
-		},
-		// Throws when it cannot be kept, and then nothing is approved.
-		note(clientId) {
-			if (!store) throw new Error('no storage for the chosen level');
-			store.setItem(prefix + clientId, '1');
-		},
-		// One left behind only makes the app read-only again.
-		settle(clientIds) {
-			try {
-				for (const id of clientIds) store?.removeItem(prefix + id);
-			} catch (e) {
-				console.error('connected apps: saved level not noted', e);
-			}
-		},
-	};
+/// True only when the database answers that the app behind this request is
+/// read-only.
+export async function holdReadOnly(hold: HoldReadOnly, authorizationId: string): Promise<boolean> {
+	try {
+		const { error } = await hold({ p_authorization_id: authorizationId });
+		if (!error) return true;
+		console.error('oauth consent: read-only not held', error);
+	} catch (e) {
+		console.error('oauth consent: read-only not held', e);
+	}
+	return false;
 }
 
 type ConnectSteps = {
+	/// Resolves true once the database holds the app to read-only.
+	holdReadOnly: () => Promise<boolean>;
 	approve: () => Promise<string>;
 	recordPage: () => Promise<unknown>;
 	saveLevel: (level: ConnectorLevel) => Promise<boolean>;
@@ -516,49 +494,29 @@ type ConnectSteps = {
 /// carries the one-time code, comes back only once the level is in force; when
 /// it could not be saved the approval is taken back. `level` null is a runner
 /// with no levels to choose.
+///
+/// An approval with no level saved reads as 'add', and Auth lets the app back in
+/// on a later request without asking again. So 'read' is in the database before
+/// Auth is asked, wherever this page stops after that (decisions § 3236). The
+/// other two need no such step: an unsaved one is 'add' or less.
 export async function connectAtLevel(
 	steps: ConnectSteps,
-	owed: ReadOnlyOwed,
-	clientId: string,
 	level: ConnectorLevel | null,
 ): Promise<{ url: string } | { failure: 'levelNotSaved' | 'levelNotUndone' }> {
-	if (level === 'read') owed.note(clientId);
+	if (level === 'read' && !(await steps.holdReadOnly())) return { failure: 'levelNotSaved' };
 	const url = await steps.approve();
 	// The page first: the database refuses 'edit' to an app with none.
 	await steps.recordPage();
-	if (level === null || (await steps.saveLevel(level))) {
-		if (level !== null) owed.settle([clientId]);
-		return { url };
-	}
+	if (level === null || (await steps.saveLevel(level))) return { url };
 	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
 			await steps.revoke();
-			owed.settle([clientId]);
 			return { failure: 'levelNotSaved' };
 		} catch (e) {
 			console.error('oauth consent: approval not taken back', e);
 		}
 	}
 	return { failure: 'levelNotUndone' };
-}
-
-/// Saves what is still owed before an app approved earlier is let back in, and
-/// answers the levels then in force. Auth does not say which app is asking, so
-/// it is every connected one; `grants` is the request's own list. Throws when
-/// one cannot be saved, so the page offers no Allow.
-export async function settleOwed(
-	levels: readonly ConnectorGrantLevel[] | null,
-	grants: string | null,
-	owed: ReadOnlyOwed,
-	set: SetConnectorLevel,
-): Promise<readonly ConnectorGrantLevel[] | null> {
-	const ids = owed.ids().filter((id) => grants === null || grants.includes(JSON.stringify(id)));
-	if (ids.length === 0) return levels;
-	if (levels === null) throw new Error('a chosen level cannot be saved while levels are off');
-	const due = ids.filter((id) => levels.some((l) => l.clientId === id));
-	if (!(await setConnectorLevels(set, due, 'read'))) throw new Error('a chosen level is still not saved');
-	owed.settle(ids);
-	return levels.map((l) => (due.includes(l.clientId) ? { ...l, level: 'read' } : l));
 }
 
 /// One app row's level, over every connection behind it. `level` is null when

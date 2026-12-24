@@ -297,17 +297,17 @@ select set_config('threkir.restoring_run', '', true);
 select is_empty($$ select 1 from notifications where user_id = pg_temp.u('c3') and actor_id = pg_temp.u('a1') and kind = 'follow' $$,
   'nothing written during a restore tells anyone');
 rollback to savepoint quiet;
-select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'the run goes in before its owner loses payments');
 update instructor_payout_accounts set charges_enabled = false where user_id = pg_temp.u('a1');
-select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'restored');
+select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'the run comes back although its owner lost payments');
 select isnt_empty($$ select 1 from fundraisers where id = pg_temp.u('31') $$, 'a fundraiser comes back although its owner can no longer take payments');
 rollback to savepoint quiet;
 
 -- ── 4. A tick the runner changed since ──
 savepoint changed;
-select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'the run goes in before the runner ticks its workout');
 update plan_workouts set manually_completed = true where id = pg_temp.u('f3');
-select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'restored');
+select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'the run comes back after its workout was ticked by hand');
 select results_eq($$ select completed_run_id, manually_completed from plan_workouts where id = pg_temp.u('f3') $$,
   $$ values (null::uuid, true) $$, 'a workout ticked by hand meanwhile keeps that');
 rollback to savepoint changed;
@@ -320,15 +320,15 @@ insert into runs (id, user_id, started_at, duration_s, distance_m, source) value
   (pg_temp.u('5'), pg_temp.u('a1'), now() - interval '7 days', 2000, 6000, 'app'),
   (pg_temp.u('6'), pg_temp.u('a1'), now() - interval '7 days', 2000, 6300, 'app');
 select is((select completed_run_id from plan_workouts where id = pg_temp.u('f5')), pg_temp.u('5'), 'the closest run has the tick');
-select is(move_to_trash('run', pg_temp.u('5')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('5')), 'moved', 'the run with the automatic tick goes in');
 select is((select completed_run_id from plan_workouts where id = pg_temp.u('f5')), pg_temp.u('6'), 'the other run takes it while that one is in the trash');
-select is(restore_deleted_item('run', pg_temp.u('5')), 'restored', 'restored');
+select is(restore_deleted_item('run', pg_temp.u('5')), 'restored', 'the run with the automatic tick comes back');
 select is((select completed_run_id from plan_workouts where id = pg_temp.u('f5')), pg_temp.u('5'), 'and gives it back');
 rollback to savepoint matched;
 
 -- ── 3b. Something saved since ──
 savepoint taken;
-select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'the run goes in before it is imported again');
 update private.feature_flags set enabled = false where name = 'recently_deleted';
 insert into runs (id, user_id, started_at, duration_s, distance_m, source, external_id) values (pg_temp.u('7'), pg_temp.u('a1'), now(), 1500, 5000, 'strava', 'strava:77');
 update private.feature_flags set enabled = true where name = 'recently_deleted';
@@ -339,7 +339,7 @@ rollback to savepoint taken;
 
 -- ── 5 and 10. The other end has gone ──
 savepoint gone;
-select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'the run goes in before its gear, route and course are deleted');
 delete from gear where id = pg_temp.u('92');
 delete from routes where id = pg_temp.u('e1');
 delete from global_segments where id = pg_temp.u('e4');
@@ -362,16 +362,16 @@ rollback to savepoint gone;
 
 -- ── 8b. A rewritten file is measured again ──
 savepoint rewritten;
-select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'the run goes in before its track is rewritten');
 update storage.objects set version = 'v2' where name = pg_temp.u('a1') || '/' || pg_temp.u('1') || '.json.gz';
-select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'restored');
+select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'the run comes back after its track was rewritten');
 select ok((select array_agg(kind::text) from jobs where status = 'queued') @> array['map_match', 'segment_match', 'run_motion'],
   'a track rewritten in the meantime is measured again');
 rollback to savepoint rewritten;
 
 -- ── 9. Health-data consent ──
 savepoint withdrawn;
-select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'the run goes in before consent is withdrawn');
 select is((select array_agg(has_hr) from trashed_runs_for_health_erase(pg_temp.u('a1'))), array[true], 'its heart rate is in the trash');
 select withdraw_health_data_consent();
 select ok((select d.content::text !~* 'bpm|heart|\.hr\.' from deleted_items d where d.item_id = pg_temp.u('1')), 'withdrawing consent takes it out, with the note that mentions it');
@@ -380,14 +380,14 @@ select results_eq($$ select track_url, has_hr from trashed_runs_for_health_erase
 select pg_temp.become(null);
 update user_profiles set health_data_consent_at = now() where id = pg_temp.u('a1');
 select pg_temp.become(pg_temp.u('a1'));
-select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'restored');
+select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'the run comes back after consent is given again');
 select is((select metadata from runs where id = pg_temp.u('1')), '{"title": "Morning run", "steps": 6100}'::jsonb, 'no restore brings it back');
 rollback to savepoint withdrawn;
 
 savepoint withheld;
 insert into private.withheld_run_hr (run_id, user_id, hr) values (pg_temp.u('2'), pg_temp.u('a1'), '{"avg_bpm": 133}');
-select is(move_to_trash('run', pg_temp.u('2')), 'moved', 'moved');
-select is(restore_deleted_item('run', pg_temp.u('2')), 'restored', 'restored');
+select is(move_to_trash('run', pg_temp.u('2')), 'moved', 'the run with withheld heart rate goes in');
+select is(restore_deleted_item('run', pg_temp.u('2')), 'restored', 'the run with withheld heart rate comes back');
 select is((select metadata -> 'avg_bpm' from runs where id = pg_temp.u('2')), '133'::jsonb, 'heart rate withheld before consent is given back to a run restored after it');
 rollback to savepoint withheld;
 
@@ -412,7 +412,7 @@ select results_eq($$ select count(*)::int, count(distinct id)::int from read_ids
 rollback to savepoint pages;
 
 -- ── 8c. Gone for good ──
-select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'the run goes in to be deleted for good');
 delete from jobs;
 savepoint purged;
 update deleted_items set deleted_at = now() - interval '28 days' where item_id = pg_temp.u('1');
@@ -437,7 +437,7 @@ delete from storage.objects where name like pg_temp.u('a1') || '/' || pg_temp.u(
 select is_empty($$ select * from run_file_erase_paths() $$, 'erased files are not given again');
 select is((select count(*)::int from private.run_file_erasures), 0, 'and the run leaves the list');
 
-select is(move_to_trash('run', pg_temp.u('2')), 'moved', 'moved');
+select is(move_to_trash('run', pg_temp.u('2')), 'moved', 'the runner''s other run goes in before the account is deleted');
 select pg_temp.become(null);
 -- Rows written and unlinked in one transaction, which only a test does, trip
 -- their own foreign keys in the cascade.

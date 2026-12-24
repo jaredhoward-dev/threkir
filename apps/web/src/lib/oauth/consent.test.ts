@@ -21,18 +21,17 @@ import {
 	isFollowableRedirect,
 	listConnectedApps,
 	groupConnectedApps,
+	holdReadOnly,
 	hostNotice,
 	revokeConnectedAppGroup,
 	loadConsentRequest,
 	preselectedLevel,
 	readConnectorLevels,
-	readOnlyOwed,
 	recordConsentPage,
 	redirectHost,
 	retryable,
 	revokeConnectedApp,
 	setConnectorLevels,
-	settleOwed,
 	type OAuthServerClient,
 } from './consent';
 
@@ -688,81 +687,55 @@ test('a level is saved for every connection, and only the database\'s own answer
 	assert.equal(await setConnectorLevels(async () => { throw new Error('timed out'); }, ['a'], 'read'), false);
 });
 
-const memoryStore = () => {
-	const map = new Map<string, string>();
-	return {
-		get length() { return map.size; },
-		key: (i: number) => [...map.keys()][i] ?? null,
-		setItem: (k: string, v: string) => void map.set(k, v),
-		removeItem: (k: string) => void map.delete(k),
-	};
-};
-
 test('an app is let in at the level chosen for it, or its approval is taken back and the code kept', async (t) => {
 	t.mock.method(console, 'error', () => {});
-	const owed = readOnlyOwed(memoryStore(), 'u1');
 	const run = async (level: 'read' | 'add' | 'edit' | null, saves: boolean, revokeFailures = 0) => {
 		const calls: string[] = [];
 		const result = await connectAtLevel(
 			{
-				approve: async () => { calls.push(`approve, owed ${owed.ids().length}`); return 'https://x.example/cb?code=1'; },
+				holdReadOnly: async () => { calls.push('hold'); return true; },
+				approve: async () => { calls.push('approve'); return 'https://x.example/cb?code=1'; },
 				recordPage: async () => { calls.push('page'); },
 				saveLevel: async (l) => { calls.push(l); return saves; },
 				revoke: async () => { calls.push('revoke'); if (revokeFailures-- > 0) throw new Error('down'); },
 			},
-			owed, 'c1', level,
+			level,
 		);
 		return { result, calls };
 	};
 	const url = { url: 'https://x.example/cb?code=1' };
-	assert.deepEqual(await run('read', true), { result: url, calls: ['approve, owed 1', 'page', 'read'] });
-	assert.deepEqual(owed.ids(), []);
-	assert.deepEqual(await run(null, false), { result: url, calls: ['approve, owed 0', 'page'] });
+	assert.deepEqual(await run('read', true), { result: url, calls: ['hold', 'approve', 'page', 'read'] });
+	assert.deepEqual(await run('add', true), { result: url, calls: ['approve', 'page', 'add'] });
+	assert.deepEqual(await run(null, false), { result: url, calls: ['approve', 'page'] });
 	for (const level of ['read', 'add', 'edit'] as const) {
 		assert.deepEqual((await run(level, false)).result, { failure: 'levelNotSaved' }, level);
 		assert.deepEqual((await run(level, false, 1)).result, { failure: 'levelNotSaved' }, `${level}, second try`);
-		assert.deepEqual(owed.ids(), []);
+		assert.deepEqual((await run(level, false, 2)).result, { failure: 'levelNotUndone' }, `${level}, never`);
 	}
-	assert.deepEqual((await run('add', false, 2)).result, { failure: 'levelNotUndone' });
-	assert.deepEqual(owed.ids(), [], 'an unsaved add is no more than add');
-	assert.deepEqual((await run('read', false, 2)).result, { failure: 'levelNotUndone' });
-	assert.deepEqual(owed.ids(), ['c1'], 'read-only is still owed to an approval left behind');
-	assert.deepEqual(readOnlyOwed(memoryStore(), 'u2').ids(), []);
 });
 
-test('nothing is approved when a read-only choice could not be kept, and one whose answer is lost stays owed', async () => {
-	const steps = { approve: async () => assert.fail('approved'), recordPage: async () => {}, saveLevel: async () => true, revoke: async () => {} };
-	await assert.rejects(connectAtLevel(steps, readOnlyOwed(null, 'u1'), 'c1', 'read'), /no storage/);
-	const owed = readOnlyOwed(memoryStore(), 'u1');
-	await assert.rejects(connectAtLevel({ ...steps, approve: async () => { throw new Error('timed out'); } }, owed, 'c1', 'read'), /timed out/);
-	assert.deepEqual(owed.ids(), ['c1']);
-});
-
-test('a choice still owed is saved before an app approved before may be let back in', async (t) => {
+test('nothing is approved until the database holds a read-only choice', async (t) => {
 	t.mock.method(console, 'error', () => {});
-	const store = memoryStore();
-	const owed = readOnlyOwed(store, 'u1');
-	const levels = (await readLevels(levelRow('a', 'add'), levelRow('b', 'edit')))!;
-	const grants = JSON.stringify([['a', 't'], ['b', 't']]);
 	const sent: unknown[] = [];
-	const set = (ok: boolean) => async (args: { p_client_id: string }) => {
-		sent.push(args);
-		return { data: ok ? 'read' : null, error: ok ? null : { code: '500' } };
-	};
-	assert.equal(await settleOwed(levels, grants, owed, set(true)), levels);
-	readOnlyOwed(store, 'u2').note('b');
-	owed.note('gone');
-	assert.equal(await settleOwed(levels, grants, owed, set(true)), levels, 'an app no longer connected is owed nothing');
-	assert.deepEqual(sent, [], 'nor is another runner\'s choice applied');
-	owed.note('a');
-	await assert.rejects(settleOwed(levels, grants, owed, set(false)));
-	await assert.rejects(settleOwed(null, grants, owed, set(true)), /levels are off/);
-	assert.ok(owed.ids().includes('a'), 'still owed after a failure');
-	sent.length = 0;
-	const now = await settleOwed(levels, grants, owed, set(true));
-	assert.deepEqual(now?.map((l) => l.level), ['read', 'edit']);
-	assert.deepEqual(sent, [{ p_client_id: 'a', p_level: 'read' }]);
-	assert.ok(!owed.ids().includes('a'));
+	const answers = [
+		async () => ({ error: { code: '500' } }),
+		async () => { throw new Error('timed out'); },
+	];
+	for (const answer of answers) {
+		const result = await connectAtLevel(
+			{
+				holdReadOnly: () => holdReadOnly((args) => { sent.push(args); return answer(); }, 'a1'),
+				approve: async () => assert.fail('approved'),
+				recordPage: async () => {},
+				saveLevel: async () => true,
+				revoke: async () => {},
+			},
+			'read',
+		);
+		assert.deepEqual(result, { failure: 'levelNotSaved' });
+	}
+	assert.deepEqual(sent, [{ p_authorization_id: 'a1' }, { p_authorization_id: 'a1' }]);
+	assert.equal(await holdReadOnly(async () => ({ error: null }), 'a1'), true);
 });
 
 test('the database knows the version the page records', () => {

@@ -7331,6 +7331,8 @@
   "planAppChangeLineGoal": "目標タイム：{from} → {to}",
   "planAppChangeLineGoalPaces": "今後のワークアウトのペースもこれに合わせて変わります。",
   "planAppChangeGoalNone": "なし",
+  "planAppChangeRaceGoal": "目標タイム {time}",
+  "planAppChangeRacePriority": "優先度{priority}",
   "planAppChangeLineAdded": "追加：{line}",
   "planAppChangeLineSkipped": "スキップ：{line}",
   "planAppChangeLineUnskipped": "復元：{line}",

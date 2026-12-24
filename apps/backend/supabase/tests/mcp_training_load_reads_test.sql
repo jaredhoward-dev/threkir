@@ -13,12 +13,14 @@
 --      give them; a challenge a hidden activity counts toward keeps its
 --      figures back. No other runner's name or value is returned.
 --   5. A new runner gets empty answers, not errors.
---   6. The switch off, or the session gone, refuses all three; neither
+--   6. A workout a connected app logged gives the load the same workout typed
+--      into the app gives.
+--   7. The switch off, or the session gone, refuses all three; neither
 --      `authenticated` nor `anon` can call them.
 -- The load formula itself is held to the dashboard's in
 -- training_load_vectors_test.sql.
 begin;
-select plan(35);
+select plan(40);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -96,6 +98,8 @@ create function pg_temp.act_as(p_who text) returns void language sql as $$
   select set_config('request.jwt.claims', case p_who
     when 'reader' then '{"sub":"32030000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"32030000-0000-4000-8000-00000000005a","client_id":"c1"}'
     when 'new' then '{"sub":"32030000-0000-4000-8000-0000000000c3","role":"mcp_connector","session_id":"32030000-0000-4000-8000-00000000005c","client_id":"c1"}'
+    when 'logs' then '{"sub":"32030000-0000-4000-8000-0000000000d4","role":"mcp_connector","session_id":"32030000-0000-4000-8000-00000000005d","client_id":"c1"}'
+    when 'types' then '{"sub":"32030000-0000-4000-8000-0000000000e5","role":"mcp_connector","session_id":"32030000-0000-4000-8000-00000000005e","client_id":"c1"}'
   end, true);
 $$;
 
@@ -189,7 +193,67 @@ select throws_ok($$ select mcp_training_load() $$, 'MCPF1', 'Turn on health data
   'no consent: no load, and the reply names the setting');
 select lives_ok($$ select mcp_badges_and_streaks() $$, 'badges and streaks need no health-data consent');
 
--- ── 6. Gates ──
+-- ── 6. The same workout, logged by an app and typed in the app ──
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values
+  ('32030000-0000-4000-8000-0000000000d4', 'authenticated', 'authenticated', 'd@mcptl.local', '', now(), now()),
+  ('32030000-0000-4000-8000-0000000000e5', 'authenticated', 'authenticated', 'e@mcptl.local', '', now(), now());
+select tests.confirm_consent();
+update user_profiles set health_data_consent_at = now()
+ where id in ('32030000-0000-4000-8000-0000000000d4', '32030000-0000-4000-8000-0000000000e5');
+insert into user_settings (user_id, prefs) values
+  ('32030000-0000-4000-8000-0000000000d4', '{"time_zone":"UTC"}'),
+  ('32030000-0000-4000-8000-0000000000e5', '{"time_zone":"UTC"}')
+  on conflict (user_id) do update set prefs = excluded.prefs;
+insert into auth.sessions (id, user_id, created_at, updated_at) values
+  ('32030000-0000-4000-8000-00000000005d', '32030000-0000-4000-8000-0000000000d4', now(), now()),
+  ('32030000-0000-4000-8000-00000000005e', '32030000-0000-4000-8000-0000000000e5', now(), now());
+insert into private.feature_flags (name, enabled) values ('mcp_gym_log_write', true)
+  on conflict (name) do update set enabled = true, testers = false;
+
+select pg_temp.act_as('logs');
+set local role mcp_connector;
+select lives_ok($$ select mcp_log_gym_workout(jsonb_build_object(
+  'request_id', 'pgtap-load-0001', 'started_at', date_trunc('second', now() - interval '3 days'), 'duration_s', 3000, 'unit', 'lb',
+  'exercises', '[{"name": "Back squat", "sets": [{"set_type": "warmup", "reps": 10, "load": 45}, {"reps": 5, "load": 185.5, "rpe": 9.5}]},
+                 {"name": "Plank", "sets": [{"duration_s": 60}]}]'::jsonb)) $$, 'an app logs a workout in pounds');
+reset role;
+select pg_temp.act_as('types');
+set local role authenticated;
+insert into gym_workouts (id, user_id, started_at, duration_s) values
+  ('32030000-0000-4000-8000-000000000202', '32030000-0000-4000-8000-0000000000e5', date_trunc('second', now() - interval '3 days'), 3000);
+insert into gym_sets (workout_id, set_index, exercise_name, set_type, reps, weight_kg, rpe, duration_s) values
+  ('32030000-0000-4000-8000-000000000202', 0, 'Back squat', 'warmup', 10, 45 / 2.2046226218, null, null),
+  ('32030000-0000-4000-8000-000000000202', 1, 'Back squat', 'working', 5, 185.5 / 2.2046226218, 9.5, null),
+  ('32030000-0000-4000-8000-000000000202', 2, 'Plank', 'working', null, null, null, 60);
+reset role;
+select is((select count(distinct user_id)::int from gym_workouts
+            where user_id in ('32030000-0000-4000-8000-0000000000d4', '32030000-0000-4000-8000-0000000000e5')), 2,
+  'another runner types the same workout');
+
+create function pg_temp.series(p_user uuid) returns jsonb language sql as $$
+  select private.training_load_series(jsonb_build_object('time_zone', 'UTC', 'today', (now() at time zone 'UTC')::date,
+    'lifts', (select jsonb_agg(jsonb_build_object('started_at', g.started_at,
+                'sets', (select jsonb_agg(jsonb_build_object('reps', s.reps, 'weight_kg', s.weight_kg, 'rpe', s.rpe))
+                           from gym_sets s where s.workout_id = g.id)))
+                from gym_workouts g where g.user_id = p_user))) -> 'points';
+$$;
+select ok((pg_temp.series('32030000-0000-4000-8000-0000000000d4') -> -1 ->> 'fatigue')::numeric > 0, 'the logged workout adds training load');
+select is(pg_temp.series('32030000-0000-4000-8000-0000000000d4'), pg_temp.series('32030000-0000-4000-8000-0000000000e5'),
+  'on every day the same as the typed one');
+select pg_temp.act_as('logs');
+set local role mcp_connector;
+insert into mcptl values ('load_logged', mcp_training_load());
+reset role;
+select pg_temp.act_as('types');
+set local role mcp_connector;
+insert into mcptl values ('load_typed', mcp_training_load());
+reset role;
+select is((select v from mcptl where k = 'load_logged'), (select v from mcptl where k = 'load_typed'), 'and so is what get_training_load answers');
+
+-- ── 7. Gates ──
 reset role;
 update private.feature_flags set enabled = false where name = 'mcp_training_load_read';
 select pg_temp.act_as('reader');

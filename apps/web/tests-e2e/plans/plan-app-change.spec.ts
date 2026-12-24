@@ -119,6 +119,32 @@ test.describe('connected app changes on the plan page', () => {
 		expect(change.undone_at).not.toBeNull();
 	});
 
+	test('a race whose goal time or priority alone changed says which', async ({ page }) => {
+		const race = {
+			...image(easyId, browserDate(3)),
+			kind: 'race',
+			race_name: 'Harbour 5K',
+			target_distance_m: 5_000,
+			target_duration_seconds: 1_500,
+			race_priority: 'B',
+		};
+		const { error } = await admin
+			.from('plan_changes')
+			.update({
+				changes: [
+					{ id: easyId, before: race, after: { ...race, target_duration_seconds: 1_440 } },
+					{ id: easyId, before: race, after: { ...race, race_priority: 'C' } },
+				],
+			})
+			.eq('id', changeId);
+		expect(error).toBeNull();
+
+		await page.goto(`/plans/${planId}`);
+		const lines = page.getByTestId('plan-app-change').locator('.diff li');
+		await expect(lines.nth(0)).toContainText(/Goal 25:00 · Priority B → .*Goal 24:00 · Priority B/, { timeout: 10_000 });
+		await expect(lines.nth(1)).toContainText(/Goal 25:00 · Priority B → .*Goal 25:00 · Priority C/);
+	});
+
 	test('a goal time change shows both times, and Undo brings the old one back', async ({ page }) => {
 		const { error } = await admin.from('training_plans').update({ goal_time_seconds: 2700, vdot: 45.4 }).eq('id', planId);
 		expect(error).toBeNull();

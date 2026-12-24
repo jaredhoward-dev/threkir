@@ -18,20 +18,29 @@ import '../training_labels.dart';
 import 'confirm_destructive.dart';
 import 'top_banner.dart';
 
+/// A race's time is its goal, so it is said beside the distance; any other
+/// workout has one size.
 String _describe(
     AppLocalizations l10n, String tag, PlanAppWorkoutState s) {
   final day = formatDowDateShort(DateTime.parse(s.scheduledDate), tag);
   final kind = workoutKindLabel(l10n, workoutKindFromDb(s.kind));
   final distance = s.distanceM;
   final duration = s.durationS;
-  final size = distance != null
-      ? ' · ${fmtKm(distance)}'
-      : duration != null
-          ? ' · ${l10n.planChangeMinutes((duration / 60).round())}'
-          : '';
   final name = s.raceName;
-  final race = s.kind == 'race' && name != null ? ' · $name' : '';
-  return '$day · $kind$race$size';
+  final priority = s.racePriority;
+  return [
+    day,
+    kind,
+    if (s.kind == 'race') ...[
+      ?name,
+      if (distance != null) fmtKm(distance),
+      if (duration != null) l10n.planAppChangeRaceGoal(fmtHms(duration.round())),
+      if (priority != null) l10n.planAppChangeRacePriority(priority),
+    ] else if (distance != null)
+      fmtKm(distance)
+    else if (duration != null)
+      l10n.planChangeMinutes((duration / 60).round()),
+  ].join(' · ');
 }
 
 List<String> planAppChangeLineTexts(

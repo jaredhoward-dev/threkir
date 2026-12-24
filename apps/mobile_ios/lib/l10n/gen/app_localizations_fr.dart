@@ -27686,6 +27686,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get planAppChangeGoalNone => 'aucun';
 
   @override
+  String planAppChangeRaceGoal(String time) {
+    return 'Temps visé $time';
+  }
+
+  @override
+  String planAppChangeRacePriority(String priority) {
+    return 'Priorité $priority';
+  }
+
+  @override
   String planAppChangeLineAdded(String line) {
     return 'Ajoutée : $line';
   }

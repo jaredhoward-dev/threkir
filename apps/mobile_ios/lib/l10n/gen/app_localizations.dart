@@ -42497,6 +42497,18 @@ abstract class AppLocalizations {
   /// **'none'**
   String get planAppChangeGoalNone;
 
+  /// Plan screen, changes a connected app made or drafted, one race: its goal time. Same text as web planAppChange.raceGoal
+  ///
+  /// In en, this message translates to:
+  /// **'Goal {time}'**
+  String planAppChangeRaceGoal(String time);
+
+  /// Plan screen, changes a connected app made or drafted, one race: its priority, the letter A, B or C. Same text as web planAppChange.racePriority
+  ///
+  /// In en, this message translates to:
+  /// **'Priority {priority}'**
+  String planAppChangeRacePriority(String priority);
+
   /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineAdded. Same text as web planAppChange.lineAdded
   ///
   /// In en, this message translates to:

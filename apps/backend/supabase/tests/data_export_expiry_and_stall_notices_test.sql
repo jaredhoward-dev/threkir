@@ -19,13 +19,13 @@ delete from private.feature_flags where name = 'data_export_expired_notice';
 insert into data_export_jobs (user_id, format, status, object_path, finished_at, created_at)
 values (pg_temp.acct('09'), 'backup', 'ready', 'i.zip', now() - interval '8 days', now() - interval '8 days');
 select is(expire_stale_export_jobs(), 1, 'with no switch row an export still expires');
-select is(pg_temp.told('09', 'data_export_expired'), 0, 'and nothing is said');
+select is(pg_temp.told('09', 'data_export_expired'), 0, 'and with no switch row nothing is said');
 
 insert into private.feature_flags (name, enabled) values ('data_export_expired_notice', false);
 insert into data_export_jobs (user_id, format, status, object_path, finished_at, created_at)
 values (pg_temp.acct('10'), 'backup', 'ready', 'j.zip', now() - interval '8 days', now() - interval '8 days');
 select is(expire_stale_export_jobs(), 1, 'with the switch off an export still expires');
-select is(pg_temp.told('10', 'data_export_expired'), 0, 'and nothing is said');
+select is(pg_temp.told('10', 'data_export_expired'), 0, 'and with the switch off nothing is said');
 
 update private.feature_flags set enabled = true where name = 'data_export_expired_notice';
 
@@ -45,7 +45,7 @@ select is(pg_temp.told('09', 'data_export_expired') + pg_temp.told('10', 'data_e
 select is(pg_temp.told('02', 'data_export_expired'), 0, 'an export replaced by a newer one expires in silence');
 select is(pg_temp.told('03', 'data_export_expired'), 0, 'an export inside its week is left alone');
 select is(expire_stale_export_jobs(), 0, 'a second night finds nothing');
-select is(pg_temp.told('01', 'data_export_expired'), 1, 'and says nothing again');
+select is(pg_temp.told('01', 'data_export_expired'), 1, 'and the owner of an expired export is not told twice');
 select ok(
   exists (select 1 from jobs j join notifications n on n.id::text = j.payload ->> 'notification_id'
            where j.kind = 'notification_email' and n.user_id = pg_temp.acct('01')),
@@ -79,7 +79,7 @@ select is((select enabled from private.feature_flags where name = 'data_export_e
 select is(pg_temp.told('06', 'data_export_failed'), 1, 'the owner of an export nobody started is told');
 select is(pg_temp.told('08', 'data_export_failed'), 0, 'one that stalled long ago is closed in silence');
 select is(private.close_stalled_exports(), 0, 'a second tick finds nothing');
-select is(pg_temp.told('04', 'data_export_failed'), 1, 'and says nothing again');
+select is(pg_temp.told('04', 'data_export_failed'), 1, 'and the owner of a stalled export is not told twice');
 
 select is(
   (select schedule || ' ' || command from cron.job where jobname = 'close-stalled-exports'),

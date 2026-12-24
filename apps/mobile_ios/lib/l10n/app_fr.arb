@@ -7331,6 +7331,8 @@
   "planAppChangeLineGoal": "Temps visé : {from} → {to}",
   "planAppChangeLineGoalPaces": "Les allures des séances à venir s'y adaptent.",
   "planAppChangeGoalNone": "aucun",
+  "planAppChangeRaceGoal": "Temps visé {time}",
+  "planAppChangeRacePriority": "Priorité {priority}",
   "planAppChangeLineAdded": "Ajoutée : {line}",
   "planAppChangeLineSkipped": "Ignorée : {line}",
   "planAppChangeLineUnskipped": "Rétablie : {line}",

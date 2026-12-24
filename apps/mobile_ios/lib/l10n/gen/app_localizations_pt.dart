@@ -27623,6 +27623,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get planAppChangeGoalNone => 'nenhum';
 
   @override
+  String planAppChangeRaceGoal(String time) {
+    return 'Tempo-alvo $time';
+  }
+
+  @override
+  String planAppChangeRacePriority(String priority) {
+    return 'Prioridade $priority';
+  }
+
+  @override
   String planAppChangeLineAdded(String line) {
     return 'Adicionado: $line';
   }
@@ -55919,6 +55929,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planAppChangeGoalNone => 'nenhum';
+
+  @override
+  String planAppChangeRaceGoal(String time) {
+    return 'Tempo-alvo $time';
+  }
+
+  @override
+  String planAppChangeRacePriority(String priority) {
+    return 'Prioridade $priority';
+  }
 
   @override
   String planAppChangeLineAdded(String line) {

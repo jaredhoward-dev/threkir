@@ -225,7 +225,7 @@ update gym_workouts set notes = 'As planned', title = 'Session 3' where id = pg_
 
 -- ── 3. The same as in the app ──
 select is(pg_temp.answer((select v from t where k = 'ask'), true, 'c3'), 'not_found', 'another runner cannot answer it');
-select is(pg_temp.rows('a1'), (select v from t where k = 'rows0'), 'and nothing changed');
+select is(pg_temp.rows('a1'), (select v from t where k = 'rows0'), 'and another runner''s answer changed nothing');
 select is(pg_temp.answer((select v from t where k = 'ask'), true), 'applied', 'the runner says yes');
 -- As the web editor saves: the workout, then its sets deleted and written again.
 select pg_temp.act_as('b2');
@@ -295,7 +295,7 @@ insert into t select 'late', pg_temp.app(pg_temp.edit('021a', '{"title": "Too la
 update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'late');
 select is(pg_temp.listed(), '[]'::jsonb, 'unanswered for a day, it is no longer listed');
 select is(pg_temp.answer((select v from t where k = 'late'), true), 'expired', 'nor can it be approved');
-select is((select title from gym_workouts where id = pg_temp.id('021a')), 'Session 2', 'and nothing changed');
+select is((select title from gym_workouts where id = pg_temp.id('021a')), 'Session 2', 'and an answer after the day ran out changed nothing');
 insert into t select 'undo', pg_temp.app(pg_temp.edit('021a', '{"title": "Approved"}'));
 select is(pg_temp.answer((select v from t where k = 'undo'), true), 'applied', 'an edit of the title alone applies');
 update gym_workouts set notes = 'Changed after', last_modified_at = last_modified_at + interval '1 second' where id = pg_temp.id('021a');

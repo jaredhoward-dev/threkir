@@ -5948,6 +5948,8 @@ export const messages = {
 	"planAppChange.lineGoal": "Temps visé : {from} → {to}",
 	"planAppChange.lineGoalPaces": "Les allures des séances à venir s'y adaptent.",
 	"planAppChange.goalNone": "aucun",
+	"planAppChange.raceGoal": "Temps visé {time}",
+	"planAppChange.racePriority": "Priorité {priority}",
 	"planDraft.title": "Plans en attente de démarrage",
 	"planDraft.madeWith": "Brouillon fait avec {app}",
 	"planDraft.unnamed": "Plan sans nom",

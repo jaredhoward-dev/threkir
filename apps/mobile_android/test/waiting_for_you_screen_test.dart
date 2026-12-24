@@ -237,9 +237,22 @@ void main() {
     await _pump(tester, api);
     expect(find.text('Deleted by Claude'), findsOneWidget);
     expect(find.textContaining('28 days'), findsNothing);
+    registerActiveServerRefresh(ServerRefresh(
+      reads: {'runs': () async => true},
+      onServerReached: ({required forced}) =>
+          api.calls.add('readers, forced $forced'),
+      signedIn: () => true,
+    ));
+    addTearDown(() => registerActiveServerRefresh(null));
+    var answered = 0;
+    void onAnswered() => answered++;
+    changeRequestsAnswered.addListener(onAnswered);
+    addTearDown(() => changeRequestsAnswered.removeListener(onAnswered));
     api.onAct = () => api.requests = const [];
     await _tap(tester, _button('undo', 'd'));
-    expect(api.calls, ['prepare d', 'undo d', 'show d', 'list']);
+    expect(api.calls.take(3), ['prepare d', 'undo d', 'show d']);
+    expect(api.calls.skip(3), unorderedEquals(['readers, forced true', 'list']));
+    expect(answered, 1);
     expect(find.text('Push day is back to how it was.'), findsOneWidget);
     await _settleBanner(tester);
   });

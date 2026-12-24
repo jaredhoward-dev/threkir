@@ -82,7 +82,8 @@ export async function fetchDeletedItems(before: string | null): Promise<DeletedI
 /// Safe to send again after a lost reply: the second answer is
 /// `already_restored`.
 export async function restoreDeletedItem(item: DeletedItem): Promise<RestoreResult> {
-	markListsStale('history');
+	if (item.kind === 'run') markListsStale('runs', 'history', 'routes');
+	else markListsStale('history');
 	const { data, error } = await supabase.rpc('restore_deleted_item', { p_kind: item.kind, p_id: item.id });
 	if (error) throw dbError(error);
 	const result = parseRestoreResult(data);
