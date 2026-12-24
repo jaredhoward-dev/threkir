@@ -404,6 +404,15 @@ const handler = makeMcpHandler({
       return data as unknown as AskedChange;
     },
   },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3271).
+  runDeletes: {
+    requestRunDelete: async (token, runId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_run_delete', { p_run_id: runId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'run_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
+  },
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
   planUpkeep: {
     markWorkout: async (token, workoutId, done, confirmed) => {
