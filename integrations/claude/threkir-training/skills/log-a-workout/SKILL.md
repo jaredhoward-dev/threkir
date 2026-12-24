@@ -87,7 +87,7 @@ In one or two sentences: what was logged and for which day. For a gym workout, t
 
 If the run matches a workout in their plan for that day, Threkir links it by itself. If they did a planned workout and have no run to log, `mark_planned_workout` with `done` true ticks it, only when the runner says they did it.
 
-If something was logged wrong, the fix-a-mistake skill covers it: a gym workout can be taken back with `undo_gym_workout`; a run cannot be taken back from here. You can ask to change its title, notes, activity type or did-not-finish with `request_run_edit`, which waits for the runner's answer in Threkir; a wrong distance or time they correct in Threkir, where they can also delete the run.
+If something was logged wrong, the fix-a-mistake skill covers it: a gym workout can be taken back with `undo_gym_workout`; a run cannot be taken back from here. You can ask to change its title, notes, activity type or did-not-finish with `request_run_edit`, and for a run that was typed in also its distance, time or start; it waits for the runner's answer in Threkir, where they can also delete the run.
 
 ## Stay in your lane
 
