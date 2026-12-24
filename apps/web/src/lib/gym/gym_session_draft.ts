@@ -317,3 +317,46 @@ export function stripSessionDraft(metadata: unknown): JsonObject {
 	delete out[GYM_SESSION_DRAFT_KEY];
 	return out;
 }
+
+/// How long a draft write holds its turn. The save runs every 10 s and a
+/// request that never settles has no end of its own (the browser client sets
+/// no timeout), so past this the next writer goes ahead.
+export const DRAFT_WRITE_TURN_MS = 15_000;
+
+export interface WriteTurn {
+	/// True once a later write has started while this one was still out. A
+	/// write that finds it true on landing has to undo what it wrote late.
+	overtaken(): boolean;
+}
+
+/// Every write to a session's draft row, in the order asked for and one at a
+/// time. An autosave can still be on its way when the runner discards or
+/// finishes; the row it is creating has no id yet, so a discard that did not
+/// wait its turn deleted nothing and the row landed afterwards as a draft to
+/// resume (decisions § 3245). A write that fails does not hold up the next,
+/// and neither does one that stalls: after `turnMs` the next goes ahead, and
+/// the stalled one learns from `overtaken()` that it was passed.
+export function serialWrites(
+	turnMs: number = DRAFT_WRITE_TURN_MS,
+): <T>(write: (turn: WriteTurn) => Promise<T>) => Promise<T> {
+	let tail: Promise<void> = Promise.resolve();
+	let started = 0;
+	return (write) => {
+		const turn = tail.then(() => {
+			const mine = ++started;
+			return write({ overtaken: () => started > mine });
+		});
+		tail = tail.then(
+			() =>
+				new Promise<void>((next) => {
+					const timer = setTimeout(next, turnMs);
+					const settled = () => {
+						clearTimeout(timer);
+						next();
+					};
+					turn.then(settled, settled);
+				}),
+		);
+		return turn;
+	};
+}

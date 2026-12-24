@@ -14868,6 +14868,24 @@ abstract class AppLocalizations {
   /// **'Removed'**
   String get waitingRemoved;
 
+  /// Waiting for you: the app sent this field with the value it already has
+  ///
+  /// In en, this message translates to:
+  /// **'No change'**
+  String get waitingNoChange;
+
+  /// Waiting for you: a yes-or-no field, such as did not finish, is yes
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get waitingYes;
+
+  /// Waiting for you: a yes-or-no field, such as did not finish, is no
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get waitingNo;
+
   /// Waiting for you: a gym set with no reps, weight or time
   ///
   /// In en, this message translates to:
@@ -17850,6 +17868,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Speak splits, pace and other cues while you run, and each step of a session plan'**
   String get prefsAudioCuesSubtitle;
+
+  /// Title of the toggle for the session player's halfway call
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway call in sessions'**
+  String get prefsSessionHalfwayCall;
+
+  /// Subtitle of the toggle for the session player's halfway call
+  ///
+  /// In en, this message translates to:
+  /// **'Say \"Halfway\" once during a hold of 30 seconds or more in a session plan'**
+  String get prefsSessionHalfwayCallSubtitle;
 
   /// Toggle title for minimal voice cues
   ///
@@ -43325,6 +43355,30 @@ abstract class AppLocalizations {
   /// **'{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}'**
   String sessionRepeatBlockNoRest(int rounds);
 
+  /// Under a movement on the saved plan: how many times it is done
+  ///
+  /// In en, this message translates to:
+  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}'**
+  String sessionItemRepeats(int repeats);
+
+  /// Under a movement on the saved plan: how many times it is done and the rest between
+  ///
+  /// In en, this message translates to:
+  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}, resting {seconds} s in between'**
+  String sessionItemRepeatsRest(int repeats, int seconds);
+
+  /// Under a repeated movement with two sides: left, right, left, right
+  ///
+  /// In en, this message translates to:
+  /// **'Switch sides each time'**
+  String get sessionItemSidesAlternate;
+
+  /// Under a repeated movement with two sides: every repeat on the left, then every repeat on the right
+  ///
+  /// In en, this message translates to:
+  /// **'One side first, then the other'**
+  String get sessionItemSidesHalfway;
+
   /// Estimated minutes one block of a session plan takes
   ///
   /// In en, this message translates to:
@@ -43389,6 +43443,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hold'**
   String get sessionRunHold;
+
+  /// Spoken once at the midpoint of a long hold in the session player
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway'**
+  String get sessionRunHalfway;
 
   /// Which side the current step of a movement works
   ///
@@ -43671,6 +43731,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} run was deleted on another device, but has a change you made here. Open it to keep or delete it.} other{{count} runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.}}'**
   String historyDeletedElsewhere(int count);
+
+  /// Label above the street-preference choices in the generate-loop dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Streets to prefer'**
+  String get routeBuilderLoopPreferenceLabel;
+
+  /// Generate-loop street preference: none
+  ///
+  /// In en, this message translates to:
+  /// **'No preference'**
+  String get routeBuilderLoopPreferenceNone;
+
+  /// Generate-loop street preference: lean towards quieter roads
+  ///
+  /// In en, this message translates to:
+  /// **'Quieter roads'**
+  String get routeBuilderLoopPreferenceQuiet;
+
+  /// Generate-loop street preference: lean towards parks, water and green paths
+  ///
+  /// In en, this message translates to:
+  /// **'Scenic'**
+  String get routeBuilderLoopPreferenceScenic;
+
+  /// Generate-loop street preference: include dead-end streets
+  ///
+  /// In en, this message translates to:
+  /// **'Dead-end streets'**
+  String get routeBuilderLoopPreferenceCulDeSac;
+
+  /// Generate-loop street preference: never run along a busy road
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet streets only'**
+  String get routeBuilderLoopPreferenceQuietStrict;
+
+  /// Banner when the loop was built on the phone because the server could not be reached, so the chosen street preference was ignored
+  ///
+  /// In en, this message translates to:
+  /// **'Your street preference could not be used. This loop was built on your phone without it.'**
+  String get routeBuilderLoopPreferenceNotApplied;
+
+  /// Route builder notice when the server drew a loop but could not follow the chosen street preference
+  ///
+  /// In en, this message translates to:
+  /// **'No loop here follows your street preference, so this one does not.'**
+  String get routeBuilderLoopPreferenceNotFollowed;
+
+  /// Route builder notice: quiet streets only could not be kept because the start is not on a quiet street
+  ///
+  /// In en, this message translates to:
+  /// **'There is no quiet street at this start, so this loop may run along busy roads.'**
+  String get routeBuilderLoopStrictStartNotQuiet;
+
+  /// Route builder notice: quiet streets only could not be kept because every quiet loop crosses too many busy roads
+  ///
+  /// In en, this message translates to:
+  /// **'Every quiet loop from here crosses too many busy roads, so this loop may run along busy roads.'**
+  String get routeBuilderLoopStrictCrossingCap;
+
+  /// Route builder notice: quiet streets only could not be kept because no quiet loop is near the distance asked for
+  ///
+  /// In en, this message translates to:
+  /// **'No quiet loop from here is close to that distance, so this loop may run along busy roads.'**
+  String get routeBuilderLoopStrictDistance;
+
+  /// Route builder notice: quiet streets only could not be checked at all
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet streets could not be checked, so this loop may run along busy roads.'**
+  String get routeBuilderLoopStrictUnavailable;
+
+  /// Route builder notice on a quiet-streets loop: how many busy roads it crosses
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{This loop crosses no busy roads.} =1{This loop crosses 1 busy road.} other{This loop crosses {count} busy roads.}}'**
+  String routeBuilderLoopCrossings(int count);
+
+  /// Route builder notice on a quiet-streets loop whose busy-road crossings the server did not report
+  ///
+  /// In en, this message translates to:
+  /// **'This loop stays on quiet streets. Its busy-road crossings are not known.'**
+  String get routeBuilderLoopCrossingsUnknown;
+
+  /// One busy-road crossing on a quiet-streets loop: the road's name, then what helps a runner cross it
+  ///
+  /// In en, this message translates to:
+  /// **'{road}: {control}'**
+  String routeBuilderLoopCrossingLine(String road, String control);
+
+  /// Stands in for the road name of a busy-road crossing when the map has none
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed road'**
+  String get routeBuilderLoopCrossingUnnamedRoad;
+
+  /// What helps a runner cross a busy road: a traffic signal
+  ///
+  /// In en, this message translates to:
+  /// **'traffic signal'**
+  String get routeBuilderLoopCrossingSignal;
+
+  /// What helps a runner cross a busy road: a stop sign
+  ///
+  /// In en, this message translates to:
+  /// **'stop sign'**
+  String get routeBuilderLoopCrossingStop;
+
+  /// What helps a runner cross a busy road: a marked pedestrian crossing
+  ///
+  /// In en, this message translates to:
+  /// **'marked crossing'**
+  String get routeBuilderLoopCrossingMarked;
+
+  /// What helps a runner cross a busy road: nothing is on the map, which does not mean nothing is there
+  ///
+  /// In en, this message translates to:
+  /// **'no signal, stop sign or marked crossing on the map'**
+  String get routeBuilderLoopCrossingNoneMapped;
+
+  /// Route builder notice offering a shorter loop that stays on quiet streets; distance is already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'A loop of {distance} that stays on quiet streets is available from here.'**
+  String routeBuilderLoopShorterOffer(String distance);
+
+  /// Button that replaces the loop on the map with the shorter quiet-streets loop on offer
+  ///
+  /// In en, this message translates to:
+  /// **'Use the quiet loop'**
+  String get routeBuilderLoopUseShorter;
+
+  /// Route builder notice on a quiet-streets loop that was lengthened with out-and-back runs along dead-end streets
+  ///
+  /// In en, this message translates to:
+  /// **'This loop runs out and back along dead-end streets to make up the distance.'**
+  String get routeBuilderLoopPadded;
+
+  /// Route builder notice under the shorter quiet-streets loop on offer, when that loop is lengthened with out-and-back runs along dead-end streets
+  ///
+  /// In en, this message translates to:
+  /// **'The shorter loop runs out and back along dead-end streets to make up its distance.'**
+  String get routeBuilderLoopShorterPadded;
 }
 
 class _AppLocalizationsDelegate

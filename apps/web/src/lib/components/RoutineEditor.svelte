@@ -278,52 +278,57 @@
 
 		{#each exercises as ex, ei (ei)}
 			<div class="exercise-block item-card" data-testid="routine-exercise">
-				<div class="exercise-head">
-					<input
-						class="text-input"
-						type="text"
-						list="routine-exercise-names"
-						maxlength="120"
-						bind:value={exercises[ei].name}
-						placeholder={t('gym.editor.exercisePlaceholder')}
-						aria-label={t('gym.editor.exercisePlaceholder')}
-						data-testid="routine-exercise-name"
-						aria-describedby="{uid}-exercise-hint"
-					/>
-					<button
-						class="icon-btn"
-						type="button"
-						data-move="-1"
-						onclick={() => move(ei, -1)}
-						disabled={ei === 0}
-						aria-label={t('gym.routine.editor.moveUp')}
-						data-testid="routine-move-up"
-					>
-						<span class="material-symbols" aria-hidden="true">arrow_upward</span>
-					</button>
-					<button
-						class="icon-btn"
-						type="button"
-						data-move="1"
-						onclick={() => move(ei, 1)}
-						disabled={ei === exercises.length - 1}
-						aria-label={t('gym.routine.editor.moveDown')}
-						data-testid="routine-move-down"
-					>
-						<span class="material-symbols" aria-hidden="true">arrow_downward</span>
-					</button>
-					<button
-						class="icon-btn"
-						type="button"
-						onclick={() => removeExercise(ei)}
-						aria-label={t('gym.editor.removeExercise')}
-					>
-						<span class="material-symbols" aria-hidden="true">close</span>
-					</button>
+				<div class="field">
+					<label for="{uid}-exercise-{ei}">
+						<span class="section-label">{t('gym.editor.exerciseLabel')}</span>
+					</label>
+					<div class="exercise-head">
+						<input
+							id="{uid}-exercise-{ei}"
+							class="text-input"
+							type="text"
+							list="routine-exercise-names"
+							maxlength="120"
+							bind:value={exercises[ei].name}
+							placeholder={t('gym.editor.exercisePlaceholder')}
+							data-testid="routine-exercise-name"
+							aria-describedby="{uid}-exercise-hint"
+						/>
+						<button
+							class="icon-btn"
+							type="button"
+							data-move="-1"
+							onclick={() => move(ei, -1)}
+							disabled={ei === 0}
+							aria-label={t('gym.routine.editor.moveUp')}
+							data-testid="routine-move-up"
+						>
+							<span class="material-symbols" aria-hidden="true">arrow_upward</span>
+						</button>
+						<button
+							class="icon-btn"
+							type="button"
+							data-move="1"
+							onclick={() => move(ei, 1)}
+							disabled={ei === exercises.length - 1}
+							aria-label={t('gym.routine.editor.moveDown')}
+							data-testid="routine-move-down"
+						>
+							<span class="material-symbols" aria-hidden="true">arrow_downward</span>
+						</button>
+						<button
+							class="icon-btn"
+							type="button"
+							onclick={() => removeExercise(ei)}
+							aria-label={t('gym.editor.removeExercise')}
+						>
+							<span class="material-symbols" aria-hidden="true">close</span>
+						</button>
+					</div>
+					{#if ei === 0}
+						<span class="field-hint" id="{uid}-exercise-hint">{t('gym.routine.exerciseNameHint')}</span>
+					{/if}
 				</div>
-				{#if ei === 0}
-					<span class="field-hint" id="{uid}-exercise-hint">{t('gym.routine.exerciseNameHint')}</span>
-				{/if}
 
 				<div class="field inline-field">
 					<label>
@@ -702,12 +707,12 @@
 		gap: var(--space-lg);
 	}
 
-	/* The shared layer supplies field chrome; the set grid needs a fixed
+	/* The shared layer supplies field chrome; the set grid needs a shared
 	   control height + tabular numerals on top. */
 	.routine-editor input[type='text'],
 	.routine-editor input[type='number'],
 	.routine-editor select {
-		height: 2.4rem;
+		min-height: 2.4rem;
 		transition: border-color var(--transition-fast);
 	}
 	.routine-editor input[type='number'] {

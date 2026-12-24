@@ -53,6 +53,10 @@ export interface GraphCycleRequest {
 	/// actually managed to apply; an unrecognised value there means no preference,
 	/// never a refusal.
 	preference?: GeneratePreference;
+	/// Busier streets the runner allows a strict loop to run along. Sent only
+	/// with `quiet_strict` and only when non-empty: the sidecar's decoder rejects
+	/// a field it does not know, so one deployed before this field must not see it.
+	allowedStreets?: string[];
 	/// Shared secret sent as `X-Engine-Key`. The sidecar fails closed when its
 	/// own key is set and the header is missing/wrong, so omit only in dev where
 	/// the guard is permissive.
@@ -81,6 +85,48 @@ export interface GraphCycleResult {
 	strictFallbackReason: SidecarStrictReason | null;
 	quietNetwork: QuietNetworkDetail;
 	largestQuietLoop: LargestQuietLoop | null;
+	allowedStreets: AllowedStreetsDetail;
+}
+
+/// The most streets a runner may allow, and the longest a name may be once
+/// trimmed. The sidecar holds the same bounds.
+export const MAX_ALLOWED_STREETS = 3;
+export const MAX_ALLOWED_STREET_CHARS = 80;
+
+/// What became of the streets the runner allowed. Both absent when the sidecar
+/// said nothing readable, which is not the same as "none used".
+export interface AllowedStreetsDetail {
+	/// Names the served loop travels along.
+	allowedStreetsUsed?: string[];
+	/// Names that matched no street within reach of the start.
+	allowedStreetsNotFound?: string[];
+}
+
+/// Trim and bound a list of allowed street names. Pure. Null when it is not a
+/// list of at most MAX_ALLOWED_STREETS names of 1 to MAX_ALLOWED_STREET_CHARS
+/// characters each.
+export function normalizeAllowedStreets(raw: unknown): string[] | null {
+	if (!Array.isArray(raw) || raw.length > MAX_ALLOWED_STREETS) return null;
+	const out: string[] = [];
+	for (const v of raw) {
+		if (typeof v !== 'string') return null;
+		const name = v.trim();
+		if (name.length < 1 || [...name].length > MAX_ALLOWED_STREET_CHARS) return null;
+		out.push(name);
+	}
+	return out;
+}
+
+/// Parse the sidecar's report on the allowed streets. Pure. A list we can't
+/// read is dropped whole, so the page says "not known" instead of a partial answer.
+export function parseAllowedStreets(json: unknown): AllowedStreetsDetail {
+	const j = json as { allowedStreetsUsed?: unknown; allowedStreetsNotFound?: unknown } | null;
+	const out: AllowedStreetsDetail = {};
+	const used = normalizeAllowedStreets(j?.allowedStreetsUsed);
+	const notFound = normalizeAllowedStreets(j?.allowedStreetsNotFound);
+	if (used) out.allowedStreetsUsed = used;
+	if (notFound) out.allowedStreetsNotFound = notFound;
+	return out;
 }
 
 /// What the map says helps a runner over a busy road. `none_mapped` is no data,
@@ -362,6 +408,9 @@ export async function fetchGraphCycle(
 			targetDistanceM: req.targetDistanceM,
 		};
 		if (req.preference) payload.preference = req.preference;
+		if (req.preference === 'quiet_strict' && req.allowedStreets?.length) {
+			payload.allowedStreets = req.allowedStreets;
+		}
 		res = await fetcher(url, {
 			method: 'POST',
 			headers,
@@ -396,5 +445,6 @@ export async function fetchGraphCycle(
 		strictFallbackReason: parseStrictFallbackReason(json),
 		quietNetwork: parseQuietNetwork(json),
 		largestQuietLoop: parseLargestQuietLoop(json, req.targetDistanceM),
+		allowedStreets: parseAllowedStreets(json),
 	};
 }

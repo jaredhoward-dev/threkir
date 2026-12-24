@@ -72,6 +72,10 @@ test.describe('/runs/[id]', () => {
 		// editTitle prefills with the current title — clear + replace.
 		const titleInput = page.locator('input.edit-input');
 		await titleInput.fill(newTitle);
+		const editForm = page.locator('.edit-form');
+		await expect(editForm.getByText('Run title', { exact: true })).toBeVisible();
+		await expect(editForm.getByText('Notes', { exact: true })).toBeVisible();
+		await expect(editForm.getByLabel('Run title')).toHaveValue(newTitle);
 		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		// `saveEdit` awaits the network call before flipping
 		// `editing = false`; wait for the form to close so the reload

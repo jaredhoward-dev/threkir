@@ -41,6 +41,7 @@ enum PreferencesRow {
   showRawTrack(PreferencesPage.recording),
   audioCues(PreferencesPage.recording),
   vibrationCues(PreferencesPage.recording),
+  sessionHalfwayCall(PreferencesPage.recording),
   minimalVoiceCues(PreferencesPage.recording),
   turnByTurnCues(PreferencesPage.recording),
   splitInterval(PreferencesPage.recording),

@@ -4,6 +4,12 @@
 	import type { PacingPhase } from '#lib/social/session_pacing.ts';
 	import type { SessionStep } from '#lib/social/session_steps.ts';
 	import { sessionAmount } from '#lib/social/session_step_label.ts';
+	import {
+		sessionPhaseLabel,
+		sessionPhaseWord,
+		sessionRepeatLine,
+		type SessionPhaseWord
+	} from '#lib/components/session_phase_line.ts';
 
 	interface Props {
 		step: SessionStep;
@@ -52,20 +58,18 @@
 		s.side === 'left' ? m('session.run.leftSide') : s.side === 'right' ? m('session.run.rightSide') : '';
 	const amountOf = (s: SessionStep) => sessionAmount(m, { ...s, perSide: false });
 
-	const pill = $derived.by((): { icon: string; label: string; tone: string } => {
-		if (paused) return { icon: 'pause', label: m('session.run.paused'), tone: '' };
-		if (waiting) return { icon: 'pause', label: m('session.run.ready'), tone: '' };
-		if (phase === 'lead_in') return { icon: 'timer', label: m('session.run.getReady'), tone: 'go' };
-		if (phase === 'switching') {
-			return { icon: 'swap_horiz', label: m('session.run.switchSides'), tone: 'switch' };
-		}
-		if (isRest) return { icon: 'hourglass_empty', label: m('session.rest'), tone: 'rest' };
-		return {
-			icon: 'play_arrow',
-			label: step.kind === 'hold' ? m('session.run.hold') : m('session.run.go'),
-			tone: 'go'
-		};
-	});
+	const PILL: Record<SessionPhaseWord, { icon: string; tone: string }> = {
+		paused: { icon: 'pause', tone: '' },
+		ready: { icon: 'pause', tone: '' },
+		getReady: { icon: 'timer', tone: 'go' },
+		switchSides: { icon: 'swap_horiz', tone: 'switch' },
+		rest: { icon: 'hourglass_empty', tone: 'rest' },
+		hold: { icon: 'play_arrow', tone: 'go' },
+		go: { icon: 'play_arrow', tone: 'go' }
+	};
+	const word = $derived(sessionPhaseWord(step, phase, paused));
+	const pill = $derived({ ...PILL[word], label: sessionPhaseLabel(m, word) });
+	const repeatLine = $derived(sessionRepeatLine(m, step));
 
 	/// The one number on screen: what is counting down, or how much of the
 	/// movement there is to do before it starts.
@@ -119,15 +123,15 @@
 				{m('session.run.round', { round: step.round, total: step.roundCount })}
 			</p>
 		{/if}
-		{#if step.repeatCount > 1}
-			<p class="round" data-testid="session-repeat-count">
-				{m('session.run.repeat', { repeat: step.repeat, total: step.repeatCount })}
-			</p>
-		{/if}
 
-		<p class="phase {paused ? '' : pill.tone}" data-testid="session-phase">
-			<span class="material-symbols" aria-hidden="true">{pill.icon}</span>{pill.label}
-		</p>
+		<div class="status">
+			<p class="phase {pill.tone}" data-testid="session-phase">
+				<span class="material-symbols" aria-hidden="true">{pill.icon}</span>{pill.label}
+			</p>
+			{#if repeatLine}
+				<p class="repeat" data-testid="session-repeat-count">{repeatLine}</p>
+			{/if}
+		</div>
 
 		{#if clock}
 			<div
@@ -227,11 +231,24 @@
 	.cue {
 		max-width: 28rem;
 	}
+	.status {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-xs) var(--space-md);
+		margin-top: var(--space-xs);
+	}
+	.repeat {
+		margin: 0;
+		font-size: 1.125rem;
+		font-weight: 700;
+	}
 	.phase {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-sm);
-		margin: var(--space-xs) 0 0;
+		margin: 0;
 		padding: var(--space-xs) var(--space-md);
 		border: 1.5px solid var(--color-border);
 		border-radius: 999px;

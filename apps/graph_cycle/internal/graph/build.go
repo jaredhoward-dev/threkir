@@ -287,7 +287,7 @@ func assemble(kept []footWay, coords map[int64]Coord, gg *greenGrid, notes cross
 				if gg.contains((p.Lat+c.Lat)/2, (p.Lng+c.Lng)/2) {
 					attr |= attrGreen
 				}
-				b.addSegment(prev, id, attr)
+				b.addRoadSegment(prev, id, attr, w.road, w.name)
 			}
 			prev, prevOK = id, ok
 		}
@@ -412,6 +412,12 @@ type builder struct {
 	segLen   []float32
 	segAttr  []uint8
 	seenSeg  map[uint64]struct{}
+
+	// The busy segments, ascending, with the class and name of the road each
+	// belongs to.
+	busySeg  []int32
+	busyRoad []uint8
+	busyName []uint32
 }
 
 func newBuilder() *builder {
@@ -447,6 +453,20 @@ func (b *builder) addSegment(idA, idB int64, attr uint8) {
 	b.segAttr = append(b.segAttr, attr)
 }
 
+// addRoadSegment is addSegment for a way that knows its road: a busy segment
+// keeps the class and name its crossings report and an allowed street is
+// matched by.
+func (b *builder) addRoadSegment(idA, idB int64, attr, road uint8, name uint32) {
+	before := len(b.segFrom)
+	b.addSegment(idA, idB, attr)
+	if len(b.segFrom) == before || !busyAttr(attr) {
+		return
+	}
+	b.busySeg = append(b.busySeg, int32(before))
+	b.busyRoad = append(b.busyRoad, road)
+	b.busyName = append(b.busyName, name)
+}
+
 // finalize converts the accumulated undirected segments into a directed CSR
 // adjacency (each segment becomes two directed edges) and builds the spatial
 // index.
@@ -467,17 +487,25 @@ func (b *builder) finalize() *Graph {
 	edgeAttr := make([]uint8, total)
 	cursor := make([]int32, n)
 	copy(cursor, edgeHead[:n])
-	put := func(from, to int32, length float32, attr uint8) {
+	put := func(from, to int32, length float32, attr uint8) int32 {
 		pos := cursor[from]
 		edgeTo[pos] = to
 		edgeLen[pos] = length
 		edgeAttr[pos] = attr
 		cursor[from]++
+		return pos
 	}
+	busy := make([]busyRoadRow, 0, 2*len(b.busySeg))
+	next := 0
 	for i := range b.segFrom {
 		from, to, length, attr := b.segFrom[i], b.segTo[i], b.segLen[i], b.segAttr[i]
-		put(from, to, length, attr)
-		put(to, from, length, attr)
+		there := put(from, to, length, attr)
+		back := put(to, from, length, attr)
+		if next < len(b.busySeg) && b.busySeg[next] == int32(i) {
+			road, name := b.busyRoad[next], b.busyName[next]
+			busy = append(busy, busyRoadRow{there, name, road}, busyRoadRow{back, name, road})
+			next++
+		}
 	}
 	g := &Graph{
 		lat:      b.lat,
@@ -487,6 +515,7 @@ func (b *builder) finalize() *Graph {
 		edgeLen:  edgeLen,
 		edgeAttr: edgeAttr,
 	}
+	g.busyRoads = newBusyRoadTable(busy)
 	g.grid = buildGrid(b.lat, b.lng)
 	return g
 }

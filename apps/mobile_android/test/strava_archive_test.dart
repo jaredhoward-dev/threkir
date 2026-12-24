@@ -134,11 +134,12 @@ void main() {
       'activities/2.fit.gz': const [],
       'activities/3.fit.gz': gzip.encode(utf8.encode('not a fit file at all')),
     }));
-    expect(r.runs.single.metadata!['title'], 'Good');
-    expect(r.failures.items.map((f) => f.name),
-        ['Gone', 'Empty', 'Broken', 'Undated']);
+    expect(r.runs.map((x) => x.metadata!['title']), ['Empty', 'Good']);
+    expect(r.failures.items.map((f) => f.name), ['Gone', 'Broken', 'Undated']);
     expect(r.failures.items.map((f) => f.reason).toSet(),
         {ImportFailureReason.unparseable});
+    expect(r.unreadableMaps.items.map((f) => f.name), ['Empty'],
+        reason: 'a member that will not unpack still leaves the csv row');
   });
 
   test('a run already here is counted without reading its file', () async {

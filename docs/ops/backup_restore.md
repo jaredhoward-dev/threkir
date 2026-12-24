@@ -101,11 +101,22 @@ The server's archive (the Go worker's `backup` format, which the download
 screen calls "Everything") also carries three files for a person rather than
 for a restore ([decisions § 3082](../architecture/decisions.md)): `START-HERE.txt`,
 first in the zip, says what each part is for in the account's language;
-`runs.csv` is the runs as a list in the CSV export's columns; and `gpx/` holds
+`runs.csv` is the runs as a list in the server's own columns (`id, started_at,
+...`, not the columns of "A list of my runs"); and `gpx/` holds
 one GPX file per run whose track can be drawn, named
 `gpx/<date>-<time>-<title>.gpx` as in the GPX export, counted as `gpx` in the
 manifest. Restores read neither. The deprecated `export-data` Edge Function's
 archive does not carry them.
+
+The phone's Import > CSV reads the download's `runs.csv` as well as "A list of
+my runs": each run comes in as a summary (start, distance, time, source,
+activity, title, climb, average heart rate, did-not-finish, route, its external
+id and the whole `metadata` cell) with no map; the best-effort times, audience
+settings, finish time and event or race links in the file are not read, and a
+run the account already holds is skipped by its id, its external id, or its
+start, length and time. Pinned by
+`apps/mobile_android/test/csv_everything_export_import_test.dart`
+([decisions § 3240](../architecture/decisions.md)).
 
 Every key inside the archive is UTF-8 JSON. Tracks are pre-gzipped so the
 archive can be uploaded straight into the `runs` Storage bucket on restore

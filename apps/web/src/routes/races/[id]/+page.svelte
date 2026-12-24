@@ -415,7 +415,7 @@
 			{#if canImport}
 				<button
 					type="button"
-					class="btn btn-primary"
+					class="btn {chainHref || planHref ? 'btn-outline' : 'btn-primary'}"
 					onclick={() => (importing = race)}
 					data-testid="race-detail-import"
 				>

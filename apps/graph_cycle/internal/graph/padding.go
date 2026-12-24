@@ -59,11 +59,11 @@ type spur struct {
 func (g *Graph) streetEnd(n int32) bool {
 	only := int32(-1)
 	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
-		attr, v := g.edgeAttr[e], g.edgeTo[e]
-		if busyAttr(attr) {
+		v := g.edgeTo[e]
+		if g.busyEdge(e) {
 			return false
 		}
-		if !strictQuietAttr(attr) || v == only {
+		if !g.strictQuiet(e) || v == only {
 			continue
 		}
 		if only >= 0 {
@@ -271,7 +271,7 @@ func (g *Graph) findSpurs(ctx context.Context, loop []int32, maxOutM float64, de
 		busy := lu.prev >= 0 && g.busyNode(u)
 		for e := g.edgeHead[u]; e < g.edgeHead[u+1]; e++ {
 			v := g.edgeTo[e]
-			if !strictQuietAttr(g.edgeAttr[e]) || v == lu.prev {
+			if !g.strictQuiet(e) || v == lu.prev {
 				continue
 			}
 			next := label{dist: lu.dist + float64(g.edgeLen[e]), prev: u, branch: lu.branch, crossings: lu.crossings}

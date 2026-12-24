@@ -24,6 +24,24 @@ const PAIRS: [web: string, arb: string][] = [
 	['prefs.withdrawConsentMessage', 'bodyMetricsWithdrawBody'],
 	['nutrition.targets.metricsHint', 'nutritionTargetsMetricsHint'],
 	['nutrition.targets.emptyBody', 'nutritionTargetsEmptyBody'],
+	// The estimate mark, water and saved meals read the same in the Nutrition
+	// tab on both (decisions § 3251).
+	['nutrition.estimate', 'nutritionEstimate'],
+	['nutrition.estimateHint', 'nutritionEstimateHint'],
+	['nutrition.water', 'nutritionWater'],
+	['nutrition.waterAdd', 'nutritionWaterAdd'],
+	['nutrition.waterRemove', 'nutritionWaterRemove'],
+	['nutrition.waterGoalReached', 'nutritionWaterGoalReached'],
+	['nutrition.addUsual', 'nutritionAddUsual'],
+	['nutrition.saveAsMeal', 'nutritionMealSaveAsMeal'],
+	['nutrition.saveAsMealTitle', 'nutritionSaveAsMealTitle'],
+	['nutrition.saveTemplate', 'nutritionSaveTemplate'],
+	['nutrition.templateSaved', 'nutritionTemplateSaved'],
+	['nutrition.saveAsRecipe', 'nutritionMealSaveAsRecipe'],
+	['nutrition.saveAsRecipeTitle', 'nutritionSaveAsRecipeTitle'],
+	['nutrition.saveRecipe', 'nutritionSaveRecipe'],
+	['nutrition.recipeSaved', 'nutritionRecipeSaved'],
+	['nutrition.deleteFailed', 'nutritionDeleteFailed'],
 	// The pt reader-gender and ja rank fixes landed on the phone a round before
 	// web caught up (#1374 round 4, decisions § 2553).
 	['dash.readinessReason_fresh', 'readinessReasonFresh'],
@@ -41,6 +59,11 @@ const PAIRS: [web: string, arb: string][] = [
 	['runDetail.parkCourseRanks', 'runDetailParkCourseRanks'],
 	['runShare.courseMonthRank', 'shareCardCourseMonthRank'],
 	['runShare.courseRanks', 'shareCardCourseRanks'],
+	// What a connected app asks to change reads the same under Waiting for you
+	// on both: did-not-finish was Yes/No here and On/Off on the phone.
+	['compare.cellYes', 'waitingYes'],
+	['compare.cellNo', 'waitingNo'],
+	['waiting.noChange', 'waitingNoChange'],
 ];
 
 const ARB_FILE: Record<Locale, string> = {

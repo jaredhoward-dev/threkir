@@ -343,7 +343,19 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                 ),
               )
             else
-              TextButton(onPressed: _save, child: Text(l10n.privacyZonesSave)),
+              // A long Save at a large text size ran off the bar's end
+              // (French, 320 dp at 2x): the label shrinks to half the bar.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width / 2),
+                child: TextButton(
+                  onPressed: _save,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l10n.privacyZonesSave),
+                  ),
+                ),
+              ),
           ],
         ),
         header: Column(

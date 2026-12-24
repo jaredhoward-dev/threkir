@@ -198,7 +198,8 @@ select is(
   (select array_agg(t.tgname::text order by t.tgname::text collate "C") from pg_trigger t
     where t.tgrelid = 'public.runs'::regclass and not t.tgisinternal and (t.tgtype & 12) <> 0),
   array['runs_a_skip_held_activity', 'runs_a_skip_trashed', 'runs_auto_tag_default_gear', 'runs_award_achievements_delete',
-        'runs_award_achievements_insert', 'runs_clear_deletions', 'runs_enqueue_climb_insert', 'runs_enqueue_match_job_trigger',
+        'runs_award_achievements_insert', 'runs_clear_deletions', 'runs_drop_change_requests', 'runs_enqueue_climb_insert',
+        'runs_enqueue_match_job_trigger',
         'runs_enqueue_motion_insert', 'runs_enqueue_safety_finish', 'runs_enqueue_segment_match', 'runs_enqueue_watch_distance_recompute',
         'runs_health_hr_gate', 'runs_import_recompute_challenges_insert', 'runs_keep_import_provenance', 'runs_lock_caller',
         'runs_lock_owner', 'runs_maintain_route_run_count', 'runs_match_plan_workouts_delete', 'runs_match_plan_workouts_insert',

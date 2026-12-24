@@ -1832,6 +1832,14 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
           ),
           if (prefs.audioCues)
             ListRow.toggle(
+              title: l10n.prefsSessionHalfwayCall,
+              anchor: PreferencesRow.sessionHalfwayCall.name,
+              subtitle: l10n.prefsSessionHalfwayCallSubtitle,
+              value: prefs.sessionHalfwayCall,
+              onChanged: prefs.setSessionHalfwayCall,
+            ),
+          if (prefs.audioCues)
+            ListRow.toggle(
               title: l10n.prefsMinimalVoiceCues,
               anchor: PreferencesRow.minimalVoiceCues.name,
               subtitle: l10n.prefsMinimalVoiceCuesSubtitle,
@@ -2496,6 +2504,7 @@ String preferencesRowTitle(AppLocalizations l10n, PreferencesRow row) =>
       PreferencesRow.showRawTrack => l10n.prefsShowRawTrack,
       PreferencesRow.audioCues => l10n.prefsAudioCues,
       PreferencesRow.vibrationCues => l10n.phoneSurfaceVibrationCues,
+      PreferencesRow.sessionHalfwayCall => l10n.prefsSessionHalfwayCall,
       PreferencesRow.minimalVoiceCues => l10n.prefsMinimalVoiceCues,
       PreferencesRow.turnByTurnCues => l10n.prefTurnByTurnCues,
       PreferencesRow.splitInterval => l10n.prefsSplitInterval,

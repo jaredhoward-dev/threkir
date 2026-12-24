@@ -59,7 +59,7 @@ test.describe('gym lifecycle journey — log → PR → records → save-as-rout
 				await page.goto('/gym');
 				await page.getByTestId('gym-log').click();
 				await page.getByPlaceholder('e.g. Push day').fill(firstTitle);
-				await page.getByPlaceholder('Exercise name').first().fill(exercise);
+				await page.getByLabel('Exercise name').first().fill(exercise);
 				const setRow = page.locator('.set-row').first();
 				await setRow.locator('input[type="number"]').nth(0).fill('5'); // reps
 				await setRow.locator('input[type="number"]').nth(1).fill('100'); // weight kg
@@ -147,7 +147,7 @@ test.describe('gym lifecycle journey — log → PR → records → save-as-rout
 				await page.goto(`/gym/${firstWorkoutId}`);
 				await page.getByTestId('gym-repeat-last').click();
 				// GymEditor opens prefilled with the prior exercise.
-				await expect(page.getByPlaceholder('Exercise name').first()).toHaveValue(exercise, {
+				await expect(page.getByLabel('Exercise name').first()).toHaveValue(exercise, {
 					timeout: 10_000,
 				});
 				// Give the new session its own title + a heavier top set so it

@@ -9851,6 +9851,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingRemoved => 'Retiré';
 
   @override
+  String get waitingNoChange => 'Aucun changement';
+
+  @override
+  String get waitingYes => 'Oui';
+
+  @override
+  String get waitingNo => 'Non';
+
+  @override
   String get waitingEmptySet => 'Rien de saisi';
 
   @override
@@ -11849,6 +11858,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'Annonce les splits, l\'allure et d\'autres repères pendant la course, ainsi que chaque étape d\'un plan de séance';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Annonce de mi-parcours en séance';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dire « Moitié » une fois pendant un maintien de 30 secondes ou plus dans un plan de séance';
 
   @override
   String get prefsMinimalVoiceCues => 'Repères vocaux minimaux';
@@ -28341,6 +28357,34 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats fois',
+      one: '$repeats fois',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats fois',
+      one: '$repeats fois',
+    );
+    return '$_temp0, avec $seconds s de repos entre chaque';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Changez de côté à chaque fois';
+
+  @override
+  String get sessionItemSidesHalfway => 'Un côté en premier, puis le second';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -28384,6 +28428,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Tenez';
+
+  @override
+  String get sessionRunHalfway => 'Moitié';
 
   @override
   String get sessionRunLeftSide => 'Côté gauche';
@@ -28582,4 +28629,99 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Rues à privilégier';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Aucune préférence';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Routes plus calmes';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Pittoresque';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Impasses';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Rues calmes uniquement';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Votre préférence de rues n\'a pas pu être prise en compte. Cette boucle a été créée sur votre téléphone sans elle.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Aucune boucle ici ne suit votre préférence de rues, celle-ci non plus.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'Il n\'y a pas de rue calme à ce départ, cette boucle peut donc longer des axes fréquentés.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Toutes les boucles calmes à partir d\'ici traversent trop d\'axes fréquentés, cette boucle peut donc en longer.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Aucune boucle calme à partir d\'ici n\'approche cette distance, cette boucle peut donc longer des axes fréquentés.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Les rues calmes n\'ont pas pu être vérifiées, cette boucle peut donc longer des axes fréquentés.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cette boucle traverse $count axes fréquentés.',
+      one: 'Cette boucle traverse 1 axe fréquenté.',
+      zero: 'Cette boucle ne traverse aucun axe fréquenté.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Cette boucle reste sur des rues calmes. Ses traversées d\'axes fréquentés ne sont pas connues.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road : $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Route sans nom';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'feu de signalisation';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'panneau stop';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'passage piéton marqué';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'ni feu, ni panneau stop, ni passage marqué sur la carte';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Une boucle de $distance qui reste sur des rues calmes est disponible à partir d\'ici.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Utiliser la boucle calme';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Cette boucle fait des allers-retours dans des impasses pour atteindre la distance.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'La boucle plus courte fait des allers-retours dans des impasses pour atteindre sa distance.';
 }

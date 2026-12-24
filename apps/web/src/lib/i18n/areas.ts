@@ -55,6 +55,7 @@ export const AREAS = {
 	challenges: ['/challenges'],
 	recap: ['/recap'],
 	login: ['/login'],
+	compare: ['/compare'],
 	races: ['/races', '/course-alerts'],
 	admin: ['/admin'],
 } as const satisfies Record<string, readonly string[]>;

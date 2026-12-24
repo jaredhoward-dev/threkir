@@ -38,7 +38,13 @@
 		type LngLat,
 	} from '#lib/routes/route_art.ts';
 	import { motion } from '#lib/motion/motion.svelte.ts';
-	import type { RoutePreference } from '#lib/routes/generate/graphhopper.ts';
+	import type { GeneratePreference } from '#lib/routes/generate/graphhopper.ts';
+	import {
+		parseStrictOutcome,
+		STRICT_LOOPS_ONLY,
+		STRICT_UNAVAILABLE,
+		type StrictOutcome,
+	} from '#lib/routes/generate/strict_outcome.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { payloadSha256Hex } from '#lib/util/payload_hash.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
@@ -104,7 +110,8 @@
 		onbusy = (_busy: boolean) => {},
 		ongeneratemismatch = (_achievedM: number, _targetM: number, _largestLoopM?: number) => {},
 		onprorequired = () => {},
-		onpreferenceapplied = (_applied: RoutePreference | null) => {},
+		onpreferenceapplied = (_applied: GeneratePreference | null) => {},
+		onstrictoutcome = (_outcome: StrictOutcome | null) => {},
 		onrequestclear = (): boolean => false,
 		initialView = null
 	}: {
@@ -179,7 +186,14 @@
 		 * engine outage): the in-browser heuristic honours no preference at
 		 * all, so a fallback route is an unpreferenced route.
 		 */
-		onpreferenceapplied?: (applied: RoutePreference | null) => void;
+		onpreferenceapplied?: (applied: GeneratePreference | null) => void;
+		/**
+		 * Fires after a generation that asked for `quiet_strict`, with what the
+		 * server said about it: the crossings of a served strict loop, or why
+		 * none was served. Fires on a failed generation too when the server
+		 * answered, so a shorter quiet loop can still be offered. Null clears.
+		 */
+		onstrictoutcome?: (outcome: StrictOutcome | null) => void;
 		/**
 		 * Called when the Escape keyboard shortcut requests a clear. Return
 		 * `true` to signal the parent has taken ownership (e.g. opened a
@@ -209,7 +223,21 @@
 	/// top of every generateLoop and only ever raised by a 200 body that names
 	/// the very preference we asked for, so an absent field, an unknown value,
 	/// and a heuristic fallback all grade the same: not applied.
-	let servedPreference: RoutePreference | null = null;
+	let servedPreference: GeneratePreference | null = null;
+	/// What the server said about the last `quiet_strict` ask. Null when the
+	/// last generation did not ask for it.
+	let strictOutcome: StrictOutcome | null = null;
+	/// True while generateLoop or drawGeneratedLoop is building the line. Every
+	/// other change to the line withdraws what was said about the strict loop.
+	let generatingLoop = false;
+
+	/// The crossings, and the shorter loop on offer, describe the line the
+	/// generator drew. Once anything else redraws it they describe nothing.
+	function withdrawStrictOutcome() {
+		if (generatingLoop || !strictOutcome) return;
+		strictOutcome = null;
+		onstrictoutcome(null);
+	}
 	/// 0-based indices of waypoints flagged by the post-routing quality
 	/// pass — failed snaps, deviation outliers, or detour-segment
 	/// endpoints. These markers render in red so the user can see at a
@@ -1144,6 +1172,7 @@
 	// --- Stats ---
 
 	function emitUpdate() {
+		withdrawStrictOutcome();
 		const gain = calculateElevationGain(routeElevations);
 		let distance = 0;
 		for (let i = 1; i < routeCoordinates.length; i++) {
@@ -1732,7 +1761,8 @@
 		start: { lat: number; lng: number },
 		targetDistanceM: number,
 		startVersion: number,
-		preference?: RoutePreference,
+		preference?: GeneratePreference,
+		allowedStreets?: string[],
 	): Promise<boolean> {
 		// Server generation is a Pro perk: the endpoint wants the user JWT in
 		// `x-supabase-authorization` (CloudFront's OAC owns `Authorization`).
@@ -1747,8 +1777,9 @@
 		if (routeVersion !== startVersion) return false;
 		let res: Response;
 		try {
+			const ask = preference ? { start, targetDistanceM, preference } : { start, targetDistanceM };
 			const body = JSON.stringify(
-				preference ? { start, targetDistanceM, preference } : { start, targetDistanceM },
+				preference === 'quiet_strict' && allowedStreets?.length ? { ...ask, allowedStreets } : ask,
 			);
 			res = await fetch('/api/routes/generate', {
 				method: 'POST',
@@ -1776,6 +1807,17 @@
 				if (routeVersion === startVersion && body?.error === 'pro_required') onprorequired();
 			} catch {
 				/* malformed body — treat as a plain failed request */
+			}
+			return false;
+		}
+		if (res.status === 422 && preference === 'quiet_strict') {
+			// No loop of this length, but the body still says why strict was not
+			// served and whether a shorter quiet loop exists.
+			try {
+				const unserved = parseStrictOutcome(await res.json(), { targetDistanceM, allowedStreets });
+				if (routeVersion === startVersion && !unserved.served) strictOutcome = unserved;
+			} catch {
+				/* malformed body: the default "unavailable" outcome stands */
 			}
 			return false;
 		}
@@ -1808,28 +1850,7 @@
 				? data.largestLoopM
 				: undefined;
 
-		// Render the finished server polyline directly — no OSRM re-route.
-		markers.forEach((mk) => mk.remove());
-		markers = [];
-		routeCoordinates = polyline;
-
-		const { sampled } = sampleCoordinates(routeCoordinates, 100);
-		const elevations = await fetchElevations(sampled);
-		if (routeVersion !== startVersion) return false;
-		routeElevations =
-			sampled.length < routeCoordinates.length
-				? interpolateElevations(elevations, sampled.length, routeCoordinates.length)
-				: elevations;
-
-		updateRouteLine();
-		clearPreviewLine();
-		const wpSrc = getGeoJSONSource('waypoint-lines');
-		wpSrc?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } });
-		updateDistanceMarkers();
-		// Collapse to start + two sampled midpoints + close so a later
-		// manual Recalculate reproduces the loop; rebuilds visible markers
-		// and emits the routed update.
-		collapseGeneratedScaffolding(start, undefined);
+		if (!(await drawServedLoop(polyline, start, startVersion))) return false;
 
 		// Warn using the rendered polyline's own length (haversine sum) so
 		// the message matches the sidebar stat exactly. round_trip hits the
@@ -1859,7 +1880,65 @@
 			onerror(null);
 		}
 		servedPreference = appliedPreference;
+		if (preference === 'quiet_strict') {
+			strictOutcome = parseStrictOutcome(data, { targetDistanceM, allowedStreets });
+		}
 		return true;
+	}
+
+	/// Render a finished loop polyline directly, with no OSRM re-route. False,
+	/// with the caller left to restore, when a cancel lands during the fetch.
+	async function drawServedLoop(
+		polyline: [number, number][],
+		start: { lat: number; lng: number },
+		startVersion: number,
+	): Promise<boolean> {
+		markers.forEach((mk) => mk.remove());
+		markers = [];
+		routeCoordinates = polyline;
+
+		const { sampled } = sampleCoordinates(routeCoordinates, 100);
+		const elevations = await fetchElevations(sampled);
+		if (routeVersion !== startVersion) return false;
+		routeElevations =
+			sampled.length < routeCoordinates.length
+				? interpolateElevations(elevations, sampled.length, routeCoordinates.length)
+				: elevations;
+
+		updateRouteLine();
+		clearPreviewLine();
+		const wpSrc = getGeoJSONSource('waypoint-lines');
+		wpSrc?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } });
+		updateDistanceMarkers();
+		// Collapse to start + two sampled midpoints + close so a later
+		// manual Recalculate reproduces the loop; rebuilds visible markers
+		// and emits the routed update.
+		collapseGeneratedScaffolding(start, undefined);
+		return true;
+	}
+
+	/**
+	 * Draw a loop the server already returned (the shorter quiet-streets loop
+	 * offered beside an unserved ask) exactly as sent, with no second request.
+	 */
+	export async function drawGeneratedLoop(coordinates: [number, number][]): Promise<boolean> {
+		if (isRouting || !map || coordinates.length < 2) return false;
+		clearArt();
+		preRouteWaypoints = waypoints.map((w) => ({ ...w }));
+		isRouting = true;
+		generatingLoop = true;
+		let success = false;
+		const startVersion = routeVersion;
+		try {
+			const [lng, lat] = coordinates[0];
+			success = await drawServedLoop(coordinates, { lat, lng }, startVersion);
+			if (success) onerror(null);
+			return success;
+		} finally {
+			if (!success) restoreFromPreRouteSnapshot();
+			isRouting = false;
+			generatingLoop = false;
+		}
 	}
 
 	/**
@@ -1869,7 +1948,8 @@
 		targetDistanceM: number,
 		startFrom?: { lat: number; lng: number },
 		endAt?: { lat: number; lng: number },
-		preference?: RoutePreference
+		preference?: GeneratePreference,
+		allowedStreets?: string[],
 	): Promise<boolean> {
 		// Refuse re-entry. generateLoop overwrites waypoints + markers on
 		// every iteration; a second concurrent call would have its state
@@ -1933,12 +2013,14 @@
 		// the spinner. The try/finally below also guarantees the flag
 		// resets even if the iteration throws.
 		isRouting = true;
+		generatingLoop = true;
 		// Tracks whether the post-loop processing finished with a
 		// successful collapse. The finally below uses it to restore
 		// the pre-generate snapshot when the iteration bailed (cancel,
 		// mutation race, every attempt failed to route).
 		let success = false;
 		servedPreference = null;
+		strictOutcome = preference === 'quiet_strict' ? STRICT_UNAVAILABLE : null;
 		try {
 
 		// Loop case (no distinct end pin): try the server-side GraphHopper
@@ -1953,9 +2035,10 @@
 				{ lng: start.lng, lat: start.lat },
 				{ lng: endAt.lng, lat: endAt.lat },
 			) < NEAR_POINT_M;
+		if (!isLoopCase && preference === 'quiet_strict') strictOutcome = STRICT_LOOPS_ONLY;
 		if (isLoopCase) {
 			const startVersion = routeVersion;
-			const served = await generateLoopFromServer(start, targetDistanceM, startVersion, preference);
+			const served = await generateLoopFromServer(start, targetDistanceM, startVersion, preference, allowedStreets);
 			if (routeVersion !== startVersion) return false;
 			if (served) {
 				success = true;
@@ -2120,7 +2203,18 @@
 		} finally {
 			if (success) {
 				onpreferenceapplied(servedPreference);
+				onstrictoutcome(strictOutcome);
 			} else {
+				// A failed or cancelled run has no strict loop on the map, so only
+				// the server's own "not served" answer is worth passing on.
+				onstrictoutcome(
+					strictOutcome &&
+						!strictOutcome.served &&
+						strictOutcome !== STRICT_UNAVAILABLE &&
+						strictOutcome !== STRICT_LOOPS_ONLY
+						? strictOutcome
+						: null,
+				);
 				// Restore the pre-generate state — clears scaffolding
 				// markers, repopulates whatever waypoints the user had
 				// before (often none), and refreshes the preview line.
@@ -2130,6 +2224,7 @@
 				restoreFromPreRouteSnapshot();
 			}
 			isRouting = false;
+			generatingLoop = false;
 		}
 	}
 
@@ -2265,6 +2360,7 @@
 			geometry: { type: 'LineString', coordinates: coords }
 		});
 
+		withdrawStrictOutcome();
 		// Emit basic distance estimate from straight lines
 		let distance = 0;
 		for (let i = 1; i < coords.length; i++) {
@@ -2730,7 +2826,6 @@
 	   the label (the dot is still here but `display:none` on the
 	   parent .maplibregl-marker hides the whole element). */
 	:global(.waypoint-marker) {
-		position: relative;
 		cursor: pointer;
 	}
 	:global(.waypoint-marker-implicated .waypoint-marker-dot) {

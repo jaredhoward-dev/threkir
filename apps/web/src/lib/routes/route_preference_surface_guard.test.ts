@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ROUTE_PREFERENCES } from './generate/graphhopper';
+import { GENERATE_PREFERENCES, ROUTE_PREFERENCES } from './generate/graphhopper';
 import { en } from '../i18n/locales/en';
 
 const PAGE = 'src/routes/routes/new/+page.svelte';
@@ -36,7 +36,7 @@ test('the preference control is one radio group, so two preferences cannot be se
 	const radios = [...src.matchAll(/type="radio"\s*\n?\s*name="route-preference"/g)];
 	assert.equal(
 		radios.length,
-		ROUTE_PREFERENCES.length + 1,
+		GENERATE_PREFERENCES.length + 1,
 		`expected one radio per preference plus an explicit "no preference"; found ${radios.length}`,
 	);
 	// A checkbox bound to the preference is the shape this replaced: two of
@@ -50,7 +50,7 @@ test('the preference control is one radio group, so two preferences cannot be se
 
 test('every preference in the generator vocabulary has an option a runner can pick', () => {
 	const src = read(PAGE);
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		assert.match(
 			src,
 			new RegExp(`preference = '${pref}'`),
@@ -76,7 +76,7 @@ test('each option states its hint in visible text, not in a tooltip', () => {
 	assert.doesNotMatch(group, /title=/, 'a preference hint must not live in a tooltip');
 	assert.equal(
 		(group.match(/class="pref-hint"/g) ?? []).length,
-		ROUTE_PREFERENCES.length + 1,
+		GENERATE_PREFERENCES.length + 1,
 		'every preference AND the opt-out carries a visible hint',
 	);
 	// The hint describes the option, so it sits outside the <label> and the
@@ -206,17 +206,48 @@ test('the assistant\'s parsed preference drives the control, not just the summar
 test('the preference the assistant may set is the generator vocabulary and nothing wider', () => {
 	// `constraints.ts` validates against a set derived FROM the generator, so
 	// this pins the seam rather than the set: the page's own type is the
-	// generator's union, which makes a widened assistant vocabulary a build
+	// endpoint's union (the assistant's, plus `quiet_strict`, which only the
+	// radio group sets), which makes a widened assistant vocabulary a build
 	// error here rather than a token the generator cannot route.
 	const src = read(PAGE);
 	assert.match(
 		src,
-		/let preference = \$state<RoutePreference \| null>\(null\)/,
+		/let preference = \$state<GeneratePreference \| null>\(null\)/,
 		'the control holds the generator union, so nothing wider can reach the request',
 	);
 	assert.match(
 		src,
 		/preference: RoutePreference \| null;/,
 		'the applied summary is typed on the same union',
+	);
+});
+
+test('every redraw of the line outside the generator withdraws the quiet-streets panel', () => {
+	// The crossings list and the shorter-loop offer describe the line the
+	// generator drew. A map click, a drag, undo, a keyboard nudge, an art draw
+	// and a plain recalculation all reach the page through one of two emitters,
+	// so the withdrawal lives in both and nowhere else can forget it.
+	const src = read(BUILDER);
+	assert.match(
+		src,
+		/function emitUpdate\(\) \{\s*withdrawStrictOutcome\(\);/,
+		'emitUpdate must withdraw the strict outcome before it reports the new line',
+	);
+	const preview = src.match(/function updateStraightLine\(\)[\s\S]*?\n\t\}\n/)?.[0] ?? '';
+	assert.ok(preview.length > 0, 'updateStraightLine was not found');
+	assert.match(preview, /withdrawStrictOutcome\(\);/, 'the straight-line preview is a redraw too');
+	const direct = [...src.matchAll(/\bonupdate\(\{/g)].length;
+	assert.equal(direct, 2, 'a third place that reports a line must withdraw the outcome as well');
+	const withdraw = src.match(/function withdrawStrictOutcome\(\)[\s\S]*?\n\t\}\n/)?.[0] ?? '';
+	assert.match(withdraw, /if \(generatingLoop \|\| !strictOutcome\) return;/);
+	assert.match(withdraw, /onstrictoutcome\(null\)/);
+	// Both generator entry points hold the flag for their whole run, restore
+	// included, or their own redraws would withdraw what they are about to say.
+	assert.equal([...src.matchAll(/generatingLoop = true;/g)].length, 2);
+	assert.equal([...src.matchAll(/isRouting = false;\s*generatingLoop = false;/g)].length, 2);
+	assert.match(
+		read(PAGE),
+		/onstrictoutcome=\{\(outcome\) => \(strictOutcome = outcome\)\}/,
+		'the page clears the panel on the builder\'s word',
 	);
 });

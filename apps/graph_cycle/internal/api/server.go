@@ -16,7 +16,9 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jaredhoward-dev/threkir/apps/graph_cycle/internal/graph"
 )
@@ -168,6 +170,25 @@ type cycleRequest struct {
 	// silently rather than rejected — a stale knob on an older client must not
 	// be able to deny route generation.
 	Preference string `json:"preference"`
+	// Optional busier streets, by name, that a quiet_strict loop may run along.
+	// Checked whatever the preference, and used only under quiet_strict.
+	AllowedStreets []string `json:"allowedStreets"`
+}
+
+// maxStreetNameChars bounds one allowed street name, trimmed. The longest
+// street names on the map are well under it.
+const maxStreetNameChars = 80
+
+func validAllowedStreets(names []string) bool {
+	if len(names) > graph.MaxAllowedStreets {
+		return false
+	}
+	for _, n := range names {
+		if c := utf8.RuneCountInString(strings.TrimSpace(n)); c < 1 || c > maxStreetNameChars {
+			return false
+		}
+	}
+	return true
 }
 
 // loopJSON is the wire shape of one chosen/clean loop.
@@ -248,10 +269,21 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid targetDistanceM", http.StatusBadRequest)
 		return
 	}
+	if !validAllowedStreets(req.AllowedStreets) {
+		http.Error(w, "invalid allowedStreets", http.StatusBadRequest)
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), s.searchTimeout())
 	defer cancel()
-	res := s.g.SearchCycle(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, graph.ParsePreference(req.Preference))
+	var res graph.CycleResult
+	pref := graph.ParsePreference(req.Preference)
+	strict := pref == graph.PrefQuietStrict
+	if strict {
+		res = s.g.SearchQuietStrict(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, req.AllowedStreets)
+	} else {
+		res = s.g.SearchCycle(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, pref)
+	}
 	// An abandoned search must NOT come back as found=false. That flag is a
 	// product claim — "this neighbourhood has no loop", which the client turns
 	// into "the best loop near you is ~X km" — and a search that simply ran out
@@ -299,6 +331,14 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		resp["quietNetworkM"] = res.QuietNetwork.LengthM
 		if res.QuietNetwork.Capped {
 			resp["quietNetworkCapped"] = true
+		}
+	}
+	// Both are arrays even when empty once names were sent: a reader takes a
+	// missing field to mean the list was never looked at.
+	if strict && len(req.AllowedStreets) > 0 {
+		resp["allowedStreetsNotFound"] = append([]string{}, res.AllowedNotFound...)
+		if res.Best != nil && res.Applied == graph.PrefQuietStrict {
+			resp["allowedStreetsUsed"] = append([]string{}, res.AllowedUsed...)
 		}
 	}
 	if o := res.QuietOffer; o != nil {
