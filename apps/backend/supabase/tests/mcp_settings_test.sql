@@ -273,7 +273,7 @@ update private.connector_app_levels set level = 'add' where user_id = pg_temp.id
 select is(
   array[pg_temp.app_error(pg_temp.ask('week_start_day', 'sunday')) like 'MCPF1 The runner has not allowed this app%',
         pg_temp.app_error('mcp_list_settings()') is null],
-  array[true, true], 'an app the runner did not let edit can read the six and cannot ask');
+  array[true, true], 'an app the runner did not let edit can read the five and cannot ask');
 update private.connector_app_levels set level = 'edit' where user_id = pg_temp.id('00a1');
 update private.connector_consent_pages set page_version = 2 where user_id = pg_temp.id('00a1');
 select is(

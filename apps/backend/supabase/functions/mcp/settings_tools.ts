@@ -100,7 +100,7 @@ export function registerSettingsTools(
     {
       title: 'Display settings',
       description:
-        `Five of the runner's display settings in Threkir, and no others: ${LIST_TEXT}. "value" is what the runner chose, or null when they have not chosen, in which case the app uses "app_default" (for week_start_day a phone may show the usual day for the runner's region). One of the runner's devices can be set differently from this. No other setting can be read here: nothing about privacy, sharing, safety, notifications, health or the account.`,
+        `Five of the runner's display settings in Threkir, and no others: ${LIST_TEXT}. "value" is what the runner chose, or null when they have not chosen, in which case the app uses "app_default" (except that an unset week_start_day shows as the usual day for the runner's region, and an unset weight_unit follows the distance unit). One of the runner's devices can be set differently from this. No other setting can be read here: nothing about privacy, sharing, safety, notifications, health or the account.`,
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
