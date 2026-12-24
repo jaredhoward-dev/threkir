@@ -254,7 +254,7 @@ test.describe('deletes in the app and Recently deleted', () => {
 		const id = await food();
 		await mockRoute(page, MOVE, (route) => route.fulfill(BROKEN));
 		await removeFood();
-		await expect(page.getByTestId('toast-live-assertive')).toContainText('Delete failed');
+		await expect(page.getByTestId('toast-live-assertive')).toContainText('Couldn’t delete the entry');
 		await expect(page.getByRole('button', { name: 'Delete E2E trash porridge' })).toBeVisible();
 		expect(await live('food_log', id)).toBe(1);
 		const { error } = await getAdminClient().from('food_log').delete().eq('id', id);
