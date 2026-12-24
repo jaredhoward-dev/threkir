@@ -9770,6 +9770,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingKindRecipe => 'Receita';
 
   @override
+  String get waitingKindSetting => 'Definição';
+
+  @override
+  String get waitingSettingDefault => 'Predefinição da app';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Unidade de distância';
+
+  @override
+  String get waitingSettingPaceFormat => 'Formato de ritmo';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -38422,6 +38434,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get waitingKindRecipe => 'Receita';
+
+  @override
+  String get waitingKindSetting => 'Configuração';
+
+  @override
+  String get waitingSettingDefault => 'Padrão do app';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Unidade de distância';
+
+  @override
+  String get waitingSettingPaceFormat => 'Formato de ritmo';
 
   @override
   String waitingKindDate(String kind, String date) {

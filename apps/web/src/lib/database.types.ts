@@ -4105,6 +4105,7 @@ export type Database = {
         Row: {
           alert_id: string
           category: string
+          close_ready_at: string | null
           description: string
           first_seen_at: string
           gone_at: string | null
@@ -4125,6 +4126,7 @@ export type Database = {
         Insert: {
           alert_id: string
           category: string
+          close_ready_at?: string | null
           description?: string
           first_seen_at?: string
           gone_at?: string | null
@@ -4145,6 +4147,7 @@ export type Database = {
         Update: {
           alert_id?: string
           category?: string
+          close_ready_at?: string | null
           description?: string
           first_seen_at?: string
           gone_at?: string | null
@@ -9011,6 +9014,13 @@ export type Database = {
         Returns: string
       }
       clone_session_template: { Args: { template_id: string }; Returns: string }
+      close_park_courses_for_alerts: {
+        Args: { p_closes: Json; p_park_id: string }
+        Returns: {
+          closed: number
+          would_close: number
+        }[]
+      }
       club_logo_orphan_paths: { Args: { p_limit?: number }; Returns: string[] }
       club_verification_audit_log: {
         Args: { p_club_id: string }
@@ -10370,6 +10380,7 @@ export type Database = {
       mcp_list_gear: { Args: never; Returns: Json }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
+      mcp_list_settings: { Args: never; Returns: Json }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
@@ -10481,6 +10492,7 @@ export type Database = {
       mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_run_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_saved_meal_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_setting_change: { Args: { payload: Json }; Returns: Json }
       mcp_request_water_total: { Args: { payload: Json }; Returns: Json }
       mcp_resume_training_plan: {
         Args: { p_new_end_date?: string; p_plan_id: string }

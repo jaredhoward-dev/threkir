@@ -121,6 +121,70 @@ void main() {
     );
   });
 
+  test('a setting shows by its own name with its value before and after', () {
+    ChangeText setting(String name, Object? from, Object? to,
+            {String? other}) =>
+        changeText(
+            _l10n,
+            'en',
+            _edit({'setting': name, 'value': from},
+                {'setting': other ?? name, 'value': to},
+                kind: 'setting'));
+    expect(
+        changeRequestKind(_l10n, _edit(const {}, const {}, kind: 'setting')),
+        'Setting');
+    final week = setting('week_start_day', null, 'sunday');
+    expect(_lines(week), ['Week starts on: App default > Sunday']);
+    expect(week.partial, isFalse);
+    expect(_lines(setting('units_pace_format', 'min_per_km', 'mph')),
+        ['Pace format: Minutes per km > mph']);
+    expect(_lines(setting('preferred_unit', 'km', 'mi')),
+        ['Distance unit: km, m > mi, ft']);
+    expect(_lines(setting('weight_unit', 'lbs', null)),
+        ['Weight unit: Pounds (lbs) > App default']);
+    final unit = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'setting': 'preferred_unit',
+          'value': 'km',
+          'units_pace_format': null
+        }, {
+          'setting': 'preferred_unit',
+          'value': 'mi',
+          'units_pace_format': 'min_per_mi'
+        }, kind: 'setting'));
+    expect(_lines(unit), [
+      'Distance unit: km, m > mi, ft',
+      'Pace format: App default > Minutes per mile',
+    ]);
+    expect(unit.partial, isFalse);
+    final odd = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'setting': 'week_start_day',
+          'value': 'monday',
+          'units_pace_format': 'kph'
+        }, {
+          'setting': 'week_start_day',
+          'value': 'sunday',
+          'units_pace_format': 'furlongs'
+        }, kind: 'setting'));
+    expect(odd.partial, isTrue,
+        reason: 'a second change it cannot word is said to be there');
+    for (final t in [
+      setting('privacy_default', 'private', 'public'),
+      setting('week_start_day', 'monday', 'saturday'),
+      setting('week_start_day', 'monday', 7),
+      setting('week_start_day', 'monday', 'kg', other: 'weight_unit'),
+      setting('map_style', 'dark', 'streets'),
+    ]) {
+      expect(t.lines, isEmpty);
+      expect(t.partial, isTrue, reason: 'what it cannot name is not guessed');
+    }
+  });
+
   test('a day of water shows as that day, in litres, and a day with none says so',
       () {
     final r = _edit({'day': '2026-12-22', 'water_ml': null},

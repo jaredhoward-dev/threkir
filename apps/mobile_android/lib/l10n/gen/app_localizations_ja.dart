@@ -9017,6 +9017,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingKindRecipe => 'レシピ';
 
   @override
+  String get waitingKindSetting => '設定';
+
+  @override
+  String get waitingSettingDefault => 'アプリの既定値';
+
+  @override
+  String get waitingSettingDistanceUnit => '距離の単位';
+
+  @override
+  String get waitingSettingPaceFormat => 'ペースの表示形式';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind、$date';
   }

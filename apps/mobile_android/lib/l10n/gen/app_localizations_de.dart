@@ -9771,6 +9771,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingKindRecipe => 'Rezept';
 
   @override
+  String get waitingKindSetting => 'Einstellung';
+
+  @override
+  String get waitingSettingDefault => 'Standardwert der App';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Entfernungseinheit';
+
+  @override
+  String get waitingSettingPaceFormat => 'Tempoformat';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }

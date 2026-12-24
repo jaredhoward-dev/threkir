@@ -60,6 +60,8 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   get_saved_meal: 3,
   log_saved_meal: 3,
   list_saved_routes: 3,
+  list_settings: 3,
+  request_setting_change: 3,
   rename_route: 3,
   link_run_to_route: 3,
   search_race_calendar: 3,

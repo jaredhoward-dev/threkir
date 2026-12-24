@@ -38,6 +38,7 @@ String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
       'saved_meal' => l10n.waitingKindSavedMeal,
       'recipe' => l10n.waitingKindRecipe,
       'run' => l10n.recentlyDeletedKindRun,
+      'setting' => l10n.waitingKindSetting,
       _ => l10n.waitingKindOther,
     };
 
@@ -384,10 +385,93 @@ ChangeText _foodLines(
   return (lines: lines, partial: partial || lines.isEmpty);
 }
 
+/// A display setting's name and the word for one of its values, as the
+/// preferences screen says them (decisions § 3269). Null for a setting or a
+/// value this build does not know. The list is the database's
+/// (private.mcp_setting_choices).
+String? _settingLabel(AppLocalizations l10n, String setting) =>
+    switch (setting) {
+      'default_activity_type' => l10n.prefsDefaultActivity,
+      'preferred_unit' => l10n.waitingSettingDistanceUnit,
+      'units_pace_format' => l10n.waitingSettingPaceFormat,
+      'week_start_day' => l10n.prefsWeekStart,
+      'weight_unit' => l10n.prefsWeightUnit,
+      _ => null,
+    };
+
+String? _settingValue(AppLocalizations l10n, String setting, String value) =>
+    switch ((setting, value)) {
+      ('default_activity_type', 'run') => l10n.activityTypeRun,
+      ('default_activity_type', 'walk') => l10n.activityTypeWalk,
+      ('default_activity_type', 'hike') => l10n.activityTypeHike,
+      ('default_activity_type', 'cycle') => l10n.activityTypeCycle,
+      ('default_activity_type', 'stroller') => l10n.activityTypeStroller,
+      ('preferred_unit', 'km') => l10n.prefsUnitMetric,
+      ('preferred_unit', 'mi') => l10n.prefsUnitImperial,
+      ('units_pace_format', 'min_per_km') => l10n.prefsPaceFormatMinPerKm,
+      ('units_pace_format', 'min_per_mi') => l10n.prefsPaceFormatMinPerMi,
+      ('units_pace_format', 'kph') => l10n.prefsPaceFormatKph,
+      ('units_pace_format', 'mph') => l10n.prefsPaceFormatMph,
+      ('week_start_day', 'monday') => l10n.prefsWeekStartMonday,
+      ('week_start_day', 'sunday') => l10n.prefsWeekStartSunday,
+      ('weight_unit', 'kg') => l10n.prefsWeightUnitKg,
+      ('weight_unit', 'lbs') => l10n.prefsWeightUnitLbs,
+      _ => null,
+    };
+
+/// The setting by its own name, and its value before and after; for the
+/// distance unit also the pace format when that moves with it.
+ChangeText _settingText(AppLocalizations l10n, ChangeRequest r) {
+  const unknown = (lines: <ChangeLine>[], partial: true);
+  final setting = r.before['setting'];
+  final after = r.after;
+  if (setting is! String || after == null || after['setting'] != setting) {
+    return unknown;
+  }
+  final label = _settingLabel(l10n, setting);
+  String? say(Object? v) => switch (v) {
+        null => l10n.waitingSettingDefault,
+        final String s => _settingValue(l10n, setting, s),
+        _ => null,
+      };
+  final from = say(r.before['value']);
+  final to = say(after['value']);
+  if (label == null || from == null || to == null || from == to) {
+    return unknown;
+  }
+  final lines = <ChangeLine>[
+    (label: label, before: [from], after: [to])
+  ];
+  // The pace format the distance unit takes with it, as the unit picker does.
+  const pace = 'units_pace_format';
+  if (r.before.containsKey(pace) || after.containsKey(pace)) {
+    String? sayPace(Object? v) => switch (v) {
+          null => l10n.waitingSettingDefault,
+          final String s => _settingValue(l10n, pace, s),
+          _ => null,
+        };
+    final was = sayPace(r.before[pace]);
+    final becomes = sayPace(after[pace]);
+    if (setting != 'preferred_unit' ||
+        was == null ||
+        becomes == null ||
+        was == becomes) {
+      return (lines: lines, partial: true);
+    }
+    lines.add((
+      label: l10n.waitingSettingPaceFormat,
+      before: [was],
+      after: [becomes]
+    ));
+  }
+  return (lines: lines, partial: r.action != 'edit');
+}
+
 /// What a waiting or applied edit changes. What it leaves alone is left out,
 /// but for a field of a run the app asked to set to what it already is.
 ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
   final after = r.after ?? const <String, dynamic>{};
+  if (r.itemKind == 'setting') return _settingText(l10n, r);
   final lines = <ChangeLine>[];
   var partial = r.after == null || r.action != 'edit';
   for (final key in {..._fieldOrder, ...r.before.keys, ...after.keys}) {

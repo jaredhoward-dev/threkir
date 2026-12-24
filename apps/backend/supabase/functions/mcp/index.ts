@@ -42,6 +42,7 @@ import type { RaceSearchReply } from './race_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
 import type { AskedChange, WaitingChange } from './own_data_tools.ts';
+import type { SettingsRow } from './settings_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
 import type { AddedWater, CorrectedWater } from './water_tools.ts';
 
@@ -554,6 +555,19 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_link_run_to_route', { payload: change as unknown as Json });
       if (error) throw trainingWriteFailure(error, 'saved_route_link_failed');
       return data as unknown as RouteLinkReply;
+    },
+  },
+  // Off unless the `mcp_settings` feature flag is on (decisions § 3269).
+  settings: {
+    list: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_settings');
+      if (error) throw gymWriteFailure(error, 'settings_read_failed');
+      return data as unknown as SettingsRow;
+    },
+    requestChange: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_request_setting_change', { payload });
+      if (error) throw gymWriteFailure(error, 'setting_change_request_failed');
+      return data as unknown as AskedChange;
     },
   },
   // Off unless the `mcp_saved_meals` feature flag is on (decisions § 3228).

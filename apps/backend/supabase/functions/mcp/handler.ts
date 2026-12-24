@@ -142,6 +142,7 @@ import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tool
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
 import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
 import { registerRunEditTools, type RunEditDeps } from './run_edit_tools.ts';
+import { registerSettingsTools, type SettingsDeps } from './settings_tools.ts';
 import { registerWaterTools, type WaterDeps } from './water_tools.ts';
 import { type GearDeps, registerGearTools } from './gear_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
@@ -274,6 +275,10 @@ export interface McpDeps extends RunDetailDeps {
   /// rename_route and link_run_to_route are not registered; the functions read
   /// the same flag (decisions § 3218).
   savedRoutes?: SavedRouteDeps;
+  /// Absent, or the `settings` flag off, and list_settings is not registered;
+  /// request_setting_change needs `own_data_write` on as well, as its function
+  /// does (decisions § 3269).
+  settings?: SettingsDeps;
   /// Absent, or the `saved_meals` flag off, and list_saved_meals and
   /// get_saved_meal are not registered; log_saved_meal needs the `food_log` and `food_write` flags on
   /// as well, as its function does (decisions § 3228).
@@ -618,6 +623,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.saved_routes && deps.savedRoutes) {
     registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.settings && deps.settings) {
+    registerSettingsTools(server, deps.settings, flags.own_data_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.saved_meals && deps.savedMeals) {
     registerSavedMealTools(server, deps, deps.savedMeals, flags.food_log && flags.food_write ? deps.nutrition : undefined, now);

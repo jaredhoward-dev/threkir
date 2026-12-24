@@ -6,6 +6,7 @@
     "park_course_signal_quality_review": { "enabled": false },
     "park_course_attempt_closures": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/pull/1456" },
     "park_course_alert_reopen": { "enabled": false },
+    "park_course_alert_close": { "enabled": false },
     "park_course_records_verified": { "enabled": false },
     "park_course_line_survey": { "enabled": false },
     "saved_place": { "enabled": false },
@@ -30,7 +31,8 @@
     "recently_deleted_runs": { "enabled": false },
     "data_export_expired_notice": { "enabled": false },
     "mcp_gear": { "enabled": false },
-    "mcp_gear_edit": { "enabled": false }
+    "mcp_gear_edit": { "enabled": false },
+    "mcp_settings": { "enabled": false }
   },
   "function_env": {
     "MCP_CONNECTOR_ENABLED": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/issues/1650#issuecomment-7871055079" }

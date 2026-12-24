@@ -2316,6 +2316,8 @@ export const messages = {
 	"waiting.kindOther": "あなたの記録",
 	"waiting.kindSavedMeal": "保存した食事",
 	"waiting.kindRecipe": "レシピ",
+	"waiting.kindSetting": "設定",
+	"waiting.settingDefault": "アプリの既定値",
 	"waiting.kindDate": "{kind}、{date}",
 	"waiting.asksEdit": "{app} がこれを変更しようとしています。",
 	"waiting.asksEditRemoved": "連携を解除したアプリがこれを変更しようとしています。",

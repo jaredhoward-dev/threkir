@@ -154,7 +154,7 @@ select ok(
 -- ── 3. Each level against each tool ──
 select pg_temp.act_as('a1', 'c1');
 select ok(count(*) >= 17, 'the catalogue finds the connector''s writes') from pg_temp.writes(false);
-select is(array(select w from pg_temp.writes(true) w order by w), '{mcp_end_training_plan,mcp_link_run_to_route,mcp_rename_saved_route,mcp_request_gym_workout_delete,mcp_request_gym_workout_edit,mcp_request_run_edit,mcp_request_saved_meal_edit,mcp_request_water_total,mcp_retire_gear,mcp_tag_run_gear}'::text[],
+select is(array(select w from pg_temp.writes(true) w order by w), '{mcp_end_training_plan,mcp_link_run_to_route,mcp_rename_saved_route,mcp_request_gym_workout_delete,mcp_request_gym_workout_edit,mcp_request_run_edit,mcp_request_saved_meal_edit,mcp_request_setting_change,mcp_request_water_total,mcp_retire_gear,mcp_tag_run_gear}'::text[],
   'at add, only ending a plan, the two writes to saved routes, asking to change what the runner entered, retiring gear and tagging a run with it are refused for the level');
 select throws_ok($$ select private.mcp_require_level('edit') $$, 'MCPF1', null, 'but an edit or a delete is');
 

@@ -14784,6 +14784,30 @@ abstract class AppLocalizations {
   /// **'Recipe'**
   String get waitingKindRecipe;
 
+  /// Waiting for you: kind of item: one of the runner's display settings
+  ///
+  /// In en, this message translates to:
+  /// **'Setting'**
+  String get waitingKindSetting;
+
+  /// Waiting for you: the value of a setting the runner has not chosen, so the app's own default applies
+  ///
+  /// In en, this message translates to:
+  /// **'App default'**
+  String get waitingSettingDefault;
+
+  /// Waiting for you: name of the setting that chooses kilometres or miles
+  ///
+  /// In en, this message translates to:
+  /// **'Distance unit'**
+  String get waitingSettingDistanceUnit;
+
+  /// Waiting for you: name of the setting that chooses how pace or speed is shown
+  ///
+  /// In en, this message translates to:
+  /// **'Pace format'**
+  String get waitingSettingPaceFormat;
+
   /// Waiting for you: the kind of item and its date, in one line
   ///
   /// In en, this message translates to:
