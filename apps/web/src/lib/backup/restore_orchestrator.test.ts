@@ -479,6 +479,7 @@ function emptyResult(): RestoreResult {
 		gymWorkoutsImported: 0,
 		foodLogImported: 0,
 		runsAlreadyHere: 0,
+		runsInTrash: 0,
 		copied: false,
 		profileRestored: false,
 		warnings: [],
