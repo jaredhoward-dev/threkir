@@ -745,6 +745,16 @@ and install from there.
   `apps/backend/ops/prod_config.json`; turn it on only in a later release,
   after the new function is live and the sign-off is linked. No web or phone
   build depends on it.
+- **The connector's shoe and bike tools need `backend@*` before the `mcp`
+  function is used against it** (issue #1684 P5.4, [decisions
+  § 3198](../architecture/decisions.md)). Migration `20280412100000` adds
+  `mcp_list_gear`, `mcp_add_gear`, `mcp_retire_gear` and `mcp_tag_run_gear`
+  and the `gear` and `gear_edit` keys in `mcp_tool_flags()`. The release
+  applies migrations before it deploys functions, so no window misbehaves:
+  the previous `mcp` function never calls the new functions and ignores the
+  new keys. `mcp_gear` and `mcp_gear_edit` are off in
+  `apps/backend/ops/prod_config.json`, and the second is held off there.
+  No web or phone build depends on it.
 - **In the same release, the Claude connector misbehaves between the
   migrations and the `mcp` function deploy** (issue #1672, [decisions
   § 3105](../architecture/decisions.md)). The release applies migrations
