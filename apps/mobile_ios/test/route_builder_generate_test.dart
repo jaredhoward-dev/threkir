@@ -511,7 +511,8 @@ void main() {
         'pins placed while the phone builds its own loop are kept, '
         '${served ? 'after a strict refusal' : 'after a failed call'}',
         (tester) async {
-      final routes = Completer<void>();
+      final held = Completer<void>();
+      var holding = true;
       await pumpBuilder(
         tester,
         ({required start, required targetDistanceM, preference}) async => served
@@ -519,7 +520,7 @@ void main() {
                 strictFallbackReason: StrictFallbackReason.distance)
             : throw const SocketException('offline'),
         osrm: (url) async {
-          if (!url.path.contains('/nearest/')) await routes.future;
+          if (holding && !url.path.contains('/nearest/')) await held.future;
           return _stubOsrm(url);
         },
       );
@@ -528,21 +529,20 @@ void main() {
       expect(asked, hasLength(1));
       expect(draft, findsNothing);
 
-      final map = tester.getRect(find.byType(FlutterMap));
-      await tester.tapAt(map.center.translate(-60, 0));
-      await tester.pump(kDoubleTapTimeout);
-      await pumpUntil(
-          tester, () => pin('Point 1 of 1, start').evaluate().isNotEmpty,
-          describe: 'the tapped pin');
-      routes.complete();
+      holding = false;
+      await placeTwoPins(tester);
+      held.complete();
+      var said = false;
       for (var i = 0; i < 100; i++) {
         await tester.pump(const Duration(milliseconds: 100));
+        said = said ||
+            notice.evaluate().isNotEmpty ||
+            find.textContaining('street preference').evaluate().isNotEmpty;
       }
 
-      expect(pin('Point 1 of 1, start'), findsOneWidget);
-      expect(draft, findsNothing);
-      expect(notice, findsNothing);
-      expect(find.textContaining('street preference'), findsNothing);
+      expect(draftPoints(tester), 2);
+      expect(pin('Point 2 of 2, finish'), findsOneWidget);
+      expect(said, isFalse, reason: 'the phone\'s loop was never drawn');
     });
   }
 
