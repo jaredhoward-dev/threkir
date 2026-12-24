@@ -172,7 +172,7 @@ void main() {
 
     await tester.tap(find.text('Start it myself'));
     await tester.pumpAndSettle();
-    expect(find.text('Your coach will be told you started it yourself.'), findsOneWidget);
+    expect(find.text('Your coach won\'t get a message that you started it.'), findsOneWidget);
     expect(find.textContaining('Old plan'), findsOneWidget);
     await _confirm(tester, 'Start plan');
     expect(api.started, [('wp-1', true)]);
@@ -198,7 +198,7 @@ void main() {
     expect(find.text('Start it myself'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
     await tester.pumpAndSettle();
-    expect(find.text('Your coach will be told you started it yourself.'), findsNothing);
+    expect(find.text('Your coach won\'t get a message that you started it.'), findsNothing);
     await _confirm(tester, 'Start plan');
     expect(api.withoutCoach, [false]);
     await _settleBanner(tester);

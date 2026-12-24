@@ -42932,7 +42932,7 @@ abstract class AppLocalizations {
   /// Plans list: under a drafted plan that went to the runner's coach because it replaces the coach's plan. Same text as web planDraft.sentToCoachHint.
   ///
   /// In en, this message translates to:
-  /// **'This was sent to your coach, because it replaces a plan they gave you. You can start it yourself instead, and they\'ll be told.'**
+  /// **'This was sent to your coach, because it replaces a plan they gave you. You can start it yourself instead, but they won\'t get a message about it.'**
   String get planDraftSentToCoachHint;
 
   /// Button on that draft: starts it without waiting for the coach. Same text as web planDraft.startMyself.
@@ -42944,7 +42944,7 @@ abstract class AppLocalizations {
   /// Start dialog for that draft. Same text as web planDraft.startMyselfHint.
   ///
   /// In en, this message translates to:
-  /// **'Your coach will be told you started it yourself.'**
+  /// **'Your coach won\'t get a message that you started it.'**
   String get planDraftStartMyselfHint;
 
   /// Connected apps: the row under an app and the title of its level choice; {name} is the app

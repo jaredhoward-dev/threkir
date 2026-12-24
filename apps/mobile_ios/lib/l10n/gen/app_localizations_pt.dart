@@ -27958,14 +27958,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planDraftSentToCoachHint =>
-      'Foi enviado ao seu treinador porque substitui um plano que ele lhe deu. Pode iniciá-lo por si em vez disso, e ele será avisado.';
+      'Foi enviado ao seu treinador porque substitui um plano que ele lhe deu. Pode iniciá-lo por si em vez disso, mas ele não será avisado.';
 
   @override
   String get planDraftStartMyself => 'Iniciar eu próprio';
 
   @override
   String get planDraftStartMyselfHint =>
-      'O seu treinador será avisado de que o iniciou por si.';
+      'O seu treinador não será avisado de que o iniciou.';
 
   @override
   String connectedAppsLevelTitle(String name) {
@@ -56458,14 +56458,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planDraftSentToCoachHint =>
-      'Foi enviado ao seu treinador porque substitui um plano que ele te deu. Você pode começá-lo por conta própria, e ele será avisado.';
+      'Foi enviado ao seu treinador porque substitui um plano que ele te deu. Você pode começá-lo por conta própria, mas ele não será avisado.';
 
   @override
   String get planDraftStartMyself => 'Começar eu mesmo';
 
   @override
   String get planDraftStartMyselfHint =>
-      'Seu treinador será avisado de que você começou por conta própria.';
+      'Seu treinador não será avisado de que você começou.';
 
   @override
   String connectedAppsLevelTitle(String name) {

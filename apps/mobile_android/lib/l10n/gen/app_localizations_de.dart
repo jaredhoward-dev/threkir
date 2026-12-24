@@ -27948,14 +27948,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDraftSentToCoachHint =>
-      'Dieser Plan wurde an deinen Coach geschickt, weil er einen Plan von ihm ersetzt. Du kannst ihn stattdessen selbst starten; dein Coach wird informiert.';
+      'Dieser Plan wurde an deinen Coach geschickt, weil er einen Plan von ihm ersetzt. Du kannst ihn stattdessen selbst starten; dein Coach bekommt dazu keine Nachricht.';
 
   @override
   String get planDraftStartMyself => 'Selbst starten';
 
   @override
   String get planDraftStartMyselfHint =>
-      'Dein Coach wird informiert, dass du ihn selbst gestartet hast.';
+      'Dein Coach bekommt keine Nachricht, dass du ihn gestartet hast.';
 
   @override
   String connectedAppsLevelTitle(String name) {
