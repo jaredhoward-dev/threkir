@@ -1114,6 +1114,38 @@ Deno.test({
           assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', `${tool}: the runner undoes it`);
           assertEquals(await now(), before, `${tool}: the undo puts it back`);
         }
+        const typed = await add('runs', {
+          user_id: runner.userId,
+          started_at: '2019-03-02T08:00:00Z',
+          duration_s: 1800,
+          distance_m: 5000,
+          source: 'app',
+          activity_type: 'run',
+          metadata: { manual_entry: true },
+        });
+        try {
+          const figures = async () => {
+            const [r] = await read(`runs?select=distance_m,duration_s,started_at&id=eq.${typed.id}`);
+            return [r.distance_m, r.duration_s, Date.parse(r.started_at)];
+          };
+          const fix = (run_id: string, change: Record<string, unknown>) =>
+            runnerMcp.call('request_run_edit', { request_id: crypto.randomUUID(), run_id, ...change });
+          refused(await fix(run.id, { distance_m: 5100 }), "request_run_edit: a recorded run's distance");
+          refused(await fix(typed.id, { duration_s: 600 }), 'request_run_edit: a time no one runs');
+          refused(await fix(typed.id, { started_at: '2019-03-01T08:05:00Z' }), 'request_run_edit: a start on top of another run');
+          const asked = ok(
+            await fix(typed.id, { distance_m: 5100, duration_s: 1750, started_at: '2019-03-02T09:00:00Z' }),
+            'request_run_edit: a typed run corrected',
+          );
+          assertEquals([asked.status, [...asked.fields].sort()], ['waiting', ['distance_m', 'duration_s', 'started_at']]);
+          assertEquals(await figures(), [5000, 1800, Date.parse('2019-03-02T08:00:00Z')], 'asking for a correction changed nothing');
+          assertEquals(await answer('answer_change_request', { p_id: asked.change_id, p_approve: true }), 'applied', 'the runner approves the correction');
+          assertEquals(await figures(), [5100, 1750, Date.parse('2019-03-02T09:00:00Z')], 'approved, the figures are corrected');
+          assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', 'the runner undoes the correction');
+          assertEquals(await figures(), [5000, 1800, Date.parse('2019-03-02T08:00:00Z')], 'and the figures are back');
+        } finally {
+          await (await rest(runner.token, `/rest/v1/runs?id=eq.${typed.id}`, { method: 'DELETE' })).body?.cancel();
+        }
       } finally {
         await setLevel(runner.token, clientId, 'add');
         for (const path of [`runs?id=eq.${run.id}`, `meal_templates?id=eq.${meal.id}`]) {
