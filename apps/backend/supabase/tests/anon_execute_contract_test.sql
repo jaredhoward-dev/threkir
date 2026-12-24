@@ -273,6 +273,8 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_rename_training_plan', true),
   ('mcp_request_gym_workout_delete', true),
   ('mcp_request_gym_workout_edit', true),
+  ('mcp_request_food_entry_edit', true),
+  ('mcp_request_food_entry_delete', true),
   ('mcp_request_run_delete', true),
   ('mcp_request_run_edit', true),
   ('mcp_request_gym_routine_edit', true),

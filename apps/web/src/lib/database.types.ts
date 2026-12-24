@@ -10370,6 +10370,7 @@ export type Database = {
       mcp_list_gear: { Args: never; Returns: Json }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
+      mcp_log_body_weight: { Args: { payload: Json }; Returns: Json }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
@@ -10405,6 +10406,18 @@ export type Database = {
           repeated: boolean
         }[]
       }
+      mcp_log_session: {
+        Args: { payload: Json }
+        Returns: {
+          adherence: string
+          completed_steps: number
+          id: string
+          repeated: boolean
+          set_count: number
+          started_at: string
+          total_steps: number
+        }[]
+      }
       mcp_mark_planned_workout: {
         Args: { p_confirmed?: boolean; p_done: boolean; p_workout_id: string }
         Returns: Json
@@ -10417,6 +10430,7 @@ export type Database = {
           target_distance_m: number
         }[]
       }
+      mcp_nutrition_plan: { Args: never; Returns: Json }
       mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
       mcp_pause_training_plan: { Args: { p_plan_id: string }; Returns: Json }
       mcp_personal_records: {
@@ -10474,11 +10488,25 @@ export type Database = {
         Args: { p_current_name: string; p_new_name: string; p_plan_id: string }
         Returns: Json
       }
+      mcp_request_food_entry_delete: {
+        Args: { p_entry_id: string; p_request_id: string }
+        Returns: Json
+      }
+      mcp_request_food_entry_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_gym_routine_delete: {
+        Args: { p_request_id: string; p_routine_id: string }
+        Returns: Json
+      }
+      mcp_request_gym_routine_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_gym_workout_delete: {
         Args: { p_request_id: string; p_workout_id: string }
         Returns: Json
       }
       mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_run_delete: {
+        Args: { p_request_id: string; p_run_id: string }
+        Returns: Json
+      }
       mcp_request_run_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_saved_meal_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_water_total: { Args: { payload: Json }; Returns: Json }
@@ -10549,6 +10577,7 @@ export type Database = {
         }[]
       }
       mcp_set_goals: { Args: { payload: Json }; Returns: Json }
+      mcp_set_nutrition_plan: { Args: { payload: Json }; Returns: Json }
       mcp_spend_tool_call: {
         Args: never
         Returns: {
@@ -10850,6 +10879,16 @@ export type Database = {
         Args: never
         Returns: {
           done_at: string
+          park_id: string
+        }[]
+      }
+      park_usfs_sweep_targets: {
+        Args: never
+        Returns: {
+          centroid_lat: number
+          centroid_lng: number
+          courses: Json
+          name: string
           park_id: string
         }[]
       }

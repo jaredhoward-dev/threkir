@@ -77,10 +77,12 @@ insert into ids select 'eighty', id from mcp_log_session(pg_temp.session('pgtap-
 select is((select row(completed_steps, total_steps, adherence)::text
              from mcp_log_session(pg_temp.session('pgtap-slog-0002', '{"started_at": "2024-03-02T07:00:00Z"}'))),
   '(12,,completed)', 'a repeat reads the session back without the plan''s total');
+reset role;
 select is((select row(count(*) filter (where r ->> 'status' = 'completed'), 15, g.metadata ->> 'session_adherence')::text
              from gym_workouts g, jsonb_array_elements(g.metadata -> 'session_step_results') r
             where g.id = (select v from ids where k = 'eighty') group by g.id),
   '(12,15,completed)', 'exactly 80 % of the steps reads as completed');
+set local role mcp_connector;
 select is((select row(completed_steps, total_steps, adherence)::text from mcp_log_session(pg_temp.session('pgtap-slog-0003', '{
   "started_at": "2024-03-03T07:00:00Z",
   "steps": [{"item_id": "3d400000-0000-4000-8000-00000000030a", "completed": 11, "skipped": 1}]}'))),
