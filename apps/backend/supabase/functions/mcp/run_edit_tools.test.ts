@@ -123,8 +123,8 @@ Deno.test('an app approved on an older page is refused before the database is as
 Deno.test('a refusal reaches the app in the function\'s words, and a fault is not dressed up as one', async () => {
   assertStringIncludes(runEditErrorText(new GymWriteError('MCPN1', 'Why not.')) ?? '', 'Nothing was changed and nothing was asked: Why not.');
   assertEquals(runEditErrorText(new Error('57014')), null);
-  const { handler } = setup({ fail: new GymWriteError('MCPN1', 'The runner has no run of their own with that id; a deleted run cannot be changed.') });
+  const { handler } = setup({ fail: new GymWriteError('MCPN1', 'The runner has no finished run of their own that a connected app can read with that id; a deleted run cannot be changed.') });
   const res = await call(handler, EDIT);
   assert(res.isError);
-  assertStringIncludes(res.content[0].text, 'no run of their own');
+  assertStringIncludes(res.content[0].text, 'no finished run of their own');
 });

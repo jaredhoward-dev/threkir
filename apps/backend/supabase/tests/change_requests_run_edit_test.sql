@@ -11,7 +11,7 @@
 --   5. What may be asked: another runner's run, a deleted run, values the
 --      forms refuse, the switch and the level.
 begin;
-select plan(37);
+select plan(38);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7d000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@runasks.local', '', now(), now()
@@ -95,7 +95,8 @@ insert into runs (id, user_id, started_at, distance_m, duration_s, source, metad
   (pg_temp.id('0301'), pg_temp.id('00a1'), now() - interval '3 days', 8000, 2700, 'app',
    '{"title": "Sore knee tempo", "notes": "Took ibuprofen before", "weather": "rain"}'),
   (pg_temp.id('0302'), pg_temp.id('00a1'), now() - interval '5 days', 5000, 1800, 'app', null),
-  (pg_temp.id('0303'), pg_temp.id('00b2'), now() - interval '3 days', 5000, 1800, 'app', '{"title": "Theirs"}');
+  (pg_temp.id('0303'), pg_temp.id('00b2'), now() - interval '3 days', 5000, 1800, 'app', '{"title": "Theirs"}'),
+  (pg_temp.id('0304'), pg_temp.id('00a1'), now() - interval '6 days', 5000, 1800, 'strava', '{"title": "From Strava"}');
 insert into t select 'run0', pg_temp.run('0301');
 
 -- ── 1. Asking ──
@@ -163,7 +164,9 @@ select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 't
 select ok((select metadata is null from runs where id = pg_temp.id('0302')), 'and none of the three changed the run');
 
 -- ── 5. What may be asked ──
-select alike(pg_temp.app_error(pg_temp.edit('0303', '{"title": "Mine now"}')), 'MCPN1 The runner has no run of their own%', 'another runner''s run is refused');
+select alike(pg_temp.app_error(pg_temp.edit('0303', '{"title": "Mine now"}')), 'MCPN1 The runner has no finished run of their own%', 'another runner''s run is refused');
+select is(pg_temp.app_error(pg_temp.edit('0304', '{"title": "Renamed"}')), pg_temp.app_error(pg_temp.edit('0303', '{"title": "Renamed"}')),
+  'and an activity the app''s reads leave out is refused in the same words');
 select is((select metadata from runs where id = pg_temp.id('0303')), '{"title": "Theirs"}'::jsonb, 'and untouched');
 delete from runs where id = pg_temp.id('0302');
 select is((select count(*)::int from change_requests where item_id = pg_temp.id('0302')), 0, 'a deleted run takes its requests with it');

@@ -8,7 +8,8 @@
 -- plus the reply to the app and the trigger that drops requests.
 --
 --   * public.mcp_request_run_edit(payload): behind `mcp_own_data_write` and the
---     runner's "edit" level for the app. Nothing else of a run can be asked for.
+--     runner's "edit" level for the app. Nothing else of a run can be asked for,
+--     and only of a run the app's reads give it (private.mcp_source_hidden).
 --   * The app's own rule for a run changed in two places is a compare-and-swap
 --     on runs.updated_at (decisions § 2147), which the server stamps on every
 --     write. The fingerprint holds it, with the four fields, so any change to
@@ -322,9 +323,16 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtext('achievements:' || v_uid::text));
-  select r.* into v_run from public.runs r where r.id = (payload ->> 'run_id')::uuid and r.user_id = v_uid for update;
+  -- The runs the app's reads give it: not an activity from Apple Health, Health
+  -- Connect, Strava or Garmin, and not one still being recorded.
+  select r.* into v_run
+    from public.runs r
+   where r.id = (payload ->> 'run_id')::uuid and r.user_id = v_uid
+     and not private.mcp_source_hidden(r.source)
+     and (r.metadata -> 'in_progress') is distinct from 'true'::jsonb
+     for update;
   if not found then
-    raise exception 'The runner has no run of their own with that id; a deleted run cannot be changed.' using errcode = 'MCPN1';
+    raise exception 'The runner has no finished run of their own that a connected app can read with that id; a deleted run cannot be changed.' using errcode = 'MCPN1';
   end if;
 
   -- A title or note the app sent stays in the request whether or not it
