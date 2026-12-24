@@ -14,7 +14,7 @@ A direct-message feature already ships on web: the `direct_messages` table (migr
 
 Built exactly as specced, no migration, no new RLS, no new column — it is a normal DM whose body happens to be a route URL.
 
-1. A **"Send to a follower"** button on `/routes/[id]`, beside Share (`data-testid="route-send-dm-btn"`), gated to `auth.user && (is_public || isOwner)` so a non-owner can never offer a dead link — the same gate mobile's Share-link menu item carries (§298).
+1. A **"Send to a follower"** row in the actions menu of `/routes/[id]`, after Share (`data-testid="route-send-dm-btn"`; a button beside Share until 2026-12-24, issue #1631), gated to `auth.user && (is_public || isOwner)` so a non-owner can never offer a dead link — the same gate mobile's Share-link menu item carries (§298).
 2. It opens `SendRouteDialog.svelte`, which calls `sendDm(recipientId, shareLink)` with the public `/share/route/[id]` URL as the body — the *same* string the copy-link share bar shows, built once by `doShare` from `buildRouteShareCanonical`.
 3. **Ensure-public first, through the one shared step.** Both affordances call `runShare()`; a `shareIntent` flag records which asked, and a still-private route opens the existing `share-confirm-dialog` before anything is flipped. Cancelling leaves the route private *and* leaves the picker closed.
 4. The recipient sees the URL in their thread at `/messages/{sender}` and opens the share page from there.
