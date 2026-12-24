@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { insideIfBranch } from '../core/svelte_if_guard';
+import { formatShortDistance } from '../format/short_distance';
 import { formatDuration } from '../format/time';
 import { formatWeightKg, type WeightUnit } from '../format/weight';
 import { interpolate } from '../i18n/interpolate';
@@ -30,6 +31,7 @@ function wording(unit: WeightUnit = 'kg'): Wording {
 		weight: (kg) => formatWeightKg(kg, unit),
 		when: (iso) => `on ${iso}`,
 		duration: formatDuration,
+		distance: (metres) => formatShortDistance(metres, 'km', 'en'),
 	};
 }
 
@@ -91,6 +93,23 @@ test('a day of water shows as that day, in litres, and a day with none says so',
 	});
 	const cleared = changeText({ ...r, before: { water_ml: 3500 }, after: { water_ml: 0 } }, wording());
 	assert.deepEqual(cleared.lines, [{ label: 'Total for the day', before: ['3.5 L'], after: ['0 L'] }]);
+});
+
+test('a corrected run shows its distance in the runner\'s unit, its time and its start', () => {
+	const r = request({
+		item_kind: 'run',
+		before: { distance_m: 3000, duration_s: 1200, started_at: '2027-01-05T07:00:00+00:00' },
+		after: { distance_m: 8000, duration_s: 2700, started_at: '2027-01-05T08:00:00+00:00' },
+	});
+	const shown = changeText(r, wording());
+	assert.deepEqual(shown.lines, [
+		{ label: 'Date and time', before: ['on 2027-01-05T07:00:00+00:00'], after: ['on 2027-01-05T08:00:00+00:00'] },
+		{ label: 'Length', before: [formatDuration(1200)], after: [formatDuration(2700)] },
+		{ label: 'Distance', before: [formatShortDistance(3000, 'km', 'en')], after: [formatShortDistance(8000, 'km', 'en')] },
+	]);
+	assert.equal(shown.partial, false);
+	const close = changeText({ ...r, before: { distance_m: 5000 }, after: { distance_m: 5001 } }, wording());
+	assert.deepEqual([close.lines, close.partial], [[], true]);
 });
 
 test('a run edit shows its title, notes, activity type and did-not-finish in words', () => {

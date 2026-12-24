@@ -86,6 +86,7 @@ export interface Wording {
 	weight: (kg: number) => string;
 	when: (iso: string) => string;
 	duration: (seconds: number) => string;
+	distance: (metres: number) => string;
 }
 
 /// One thing that differs. A side with no lines had, or will have, nothing.
@@ -110,6 +111,7 @@ const FIELDS: Record<string, MessageKey> = {
 	water_ml: 'waiting.fieldWater',
 	started_at: 'waiting.fieldStart',
 	duration_s: 'waiting.fieldLength',
+	distance_m: 'runDetail.distance',
 	notes: 'waiting.fieldNotes',
 	activity_type: 'runs.activityTypeGroup',
 	is_dnf: 'liveEvent.didNotFinish',
@@ -172,6 +174,7 @@ function fieldText(key: string, v: unknown, w: Wording): string[] | null {
 	if (typeof v === 'boolean') return key === 'is_dnf' ? [w.m(v ? 'compare.cellYes' : 'compare.cellNo')] : null;
 	if (typeof v === 'number') {
 		if (key === 'duration_s') return [w.duration(v)];
+		if (key === 'distance_m') return [w.distance(v)];
 		if (key === 'water_ml') return [`${(v / 1000).toLocaleString(w.locale)} L`];
 		return [v.toLocaleString(w.locale)];
 	}

@@ -72,6 +72,7 @@ const _fieldOrder = [
   'water_ml',
   'started_at',
   'duration_s',
+  'distance_m',
   'notes',
   'activity_type',
   'is_dnf',
@@ -87,6 +88,7 @@ String _label(AppLocalizations l10n, String key) => switch (key) {
       'water_ml' => l10n.waitingFieldWater,
       'started_at' => l10n.waitingFieldStart,
       'duration_s' => l10n.waitingFieldLength,
+      'distance_m' => l10n.runDetailFieldDistance,
       'notes' => l10n.waitingFieldNotes,
       'activity_type' => l10n.addRunSectionActivity,
       'is_dnf' => l10n.planRecapRaceDnf,
@@ -150,6 +152,7 @@ List<String>? _fieldText(
     return switch (key) {
       'duration_s' => [formatSpokenDuration(l10n, spokenDuration(v))],
       'water_ml' => [_litres(v, tag)],
+      'distance_m' => [formatDistanceForPref(v.toDouble())],
       _ => [formatTrimmed(v.toDouble(), tag)],
     };
   }

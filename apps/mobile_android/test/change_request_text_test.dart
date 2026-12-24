@@ -2,6 +2,7 @@ import 'dart:ui' show Locale;
 
 import 'package:api_client/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/change_request_text.dart';
@@ -99,6 +100,36 @@ void main() {
       )),
       ['Order of exercises: Squat + Row > Row + Squat'],
     );
+  });
+
+  test('a corrected run shows its distance, its time and its start', () async {
+    await initializeDateFormatting();
+    final r = _edit(
+      {
+        'distance_m': 3000,
+        'duration_s': 1200,
+        'started_at': '2027-01-05T07:00:00+00:00',
+      },
+      {
+        'distance_m': 8000,
+        'duration_s': 2700,
+        'started_at': '2027-01-05T08:00:00+00:00',
+      },
+      kind: 'run',
+    );
+    final shown = changeText(_l10n, 'en', r);
+    expect([for (final l in shown.lines) l.label],
+        ['Date and time', 'Length', 'Distance']);
+    expect(shown.lines.last.before, [formatDistanceForPref(3000)]);
+    expect(shown.lines.last.after, [formatDistanceForPref(8000)]);
+    expect(shown.partial, isFalse);
+    final close = changeText(
+      _l10n,
+      'en',
+      _edit({'distance_m': 5000}, {'distance_m': 5001}, kind: 'run'),
+    );
+    expect(close.lines, isEmpty);
+    expect(close.partial, isTrue);
   });
 
   test('loads follow the unit the runner chose', () async {
