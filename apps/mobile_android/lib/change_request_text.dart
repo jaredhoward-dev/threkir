@@ -352,7 +352,9 @@ _Routine? _readRoutine(AppLocalizations l10n, String tag, Object? v) {
         text: parts.isEmpty
             ? l10n.waitingEmptySet
             : formatList(l10n, parts, kind: ListKind.plain),
-        raw: {...s, 'exercise': exercise},
+        // The app stores one rep target with no top; a connected app's has
+        // the top equal to it. They are the same set.
+        raw: {...s, 'exercise': exercise, 'target_reps_max': top ?? min},
       ));
     }
   }
@@ -368,7 +370,7 @@ ChangeText _routineLines(
   for (final exercise in {...before.notes.keys, ...after.notes.keys}) {
     final a = before.notes[exercise];
     final b = after.notes[exercise];
-    if (a == b || !there(before, exercise) || !there(after, exercise)) continue;
+    if (a == b || !there(after, exercise)) continue;
     lines.add((
       label: formatList(l10n, [exercise, l10n.waitingFieldNotes],
           kind: ListKind.plain),

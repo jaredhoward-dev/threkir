@@ -386,6 +386,48 @@ void main() {
     expect(t.partial, isFalse);
   });
 
+  test('an exercise a routine request adds shows its notes', () {
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Row', [routineSet(8, 40)])
+          ]
+        }, {
+          'exercises': [
+            exercise('Row', [routineSet(8, 40)]),
+            exercise('Push-up', [routineSet(10, null)],
+                notes: 'Chest to the floor', modality: 'bodyweight_reps'),
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), [
+      'Push-up:  > 10 reps',
+      'Push-up, Notes:  > Chest to the floor',
+    ]);
+    expect(t.partial, isFalse);
+  });
+
+  test('a routine made in the app, with no top to a rep target, loses one set',
+      () {
+    Map<String, dynamic> typed(int reps, num kg) =>
+        routineSet(reps, kg, {'target_reps_max': null});
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Back squat', [typed(5, 80), typed(5, 85), typed(5, 90)])
+          ]
+        }, {
+          'exercises': [
+            exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)])
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), ['Back squat, set 2: 5 × 85.0 kg > ']);
+    expect(t.partial, isFalse);
+  });
+
   test('a routine set says its range, percent, rest and a changed note', () {
     final t = changeText(
         _l10n,

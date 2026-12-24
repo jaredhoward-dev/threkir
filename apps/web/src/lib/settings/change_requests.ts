@@ -326,7 +326,9 @@ function readRoutine(v: unknown, w: Wording): ShownRoutine | null {
 			out.sets.push({
 				exercise,
 				text: parts.length ? formatList(parts, 'plain', w.locale) : w.m('waiting.emptySet'),
-				raw: { ...s, exercise },
+				// The app stores one rep target with no top; a connected app's has
+				// the top equal to it. They are the same set.
+				raw: { ...s, exercise, target_reps_max: s.target_reps_max ?? s.target_reps_min },
 			});
 		}
 	}
@@ -340,7 +342,7 @@ function routineLines(before: ShownRoutine, after: ShownRoutine, w: Wording): Ch
 	for (const exercise of new Set([...before.notes.keys(), ...after.notes.keys()])) {
 		const a = before.notes.get(exercise);
 		const b = after.notes.get(exercise);
-		if (a === b || !there(before, exercise) || !there(after, exercise)) continue;
+		if (a === b || !there(after, exercise)) continue;
 		lines.push({
 			label: formatList([exercise, w.m('waiting.fieldNotes')], 'plain', w.locale),
 			before: a ? [a] : [],
