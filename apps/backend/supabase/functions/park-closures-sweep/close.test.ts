@@ -145,10 +145,10 @@ Deno.test('a course named by the alert, with no trail closed, is not closed for 
 });
 
 Deno.test('what counts as a date', () => {
-  for (const yes of ['until March 14', 'through Dec. 15', 'JULY 6,2026', 'through December 2027', 'on 3 November', 'the 3rd of May', 'by 12/15/2026', 'until 3/4']) {
+  for (const yes of ['until March 14', 'through Dec. 15', 'JULY 6,2026', 'through December 2027', 'on 3 November', 'the 3rd of May', 'by 12/15/2026', 'until 3/4/27']) {
     assertEquals(givesDate(yes), true, yes);
   }
-  for (const no of ['until further notice', 'it may be closed', 'open 6 am-11 pm', 'in the fall', 'mile 14', 'March on', 'May 5 pm']) {
+  for (const no of ['until further notice', 'it may be closed', 'open 6 am-11 pm', 'in the fall', 'mile 14', 'March on', 'May 5 pm', 'closed 24/7', 'until 3/4']) {
     assertEquals(givesDate(no), false, no);
   }
 });

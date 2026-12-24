@@ -2901,7 +2901,8 @@ page check below.
      `Information`;
   3. the title, or the sentence the trail was found closed in
      (`matched_text`), gives a calendar date: a month with a day or a year,
-     or a numeric date. A date elsewhere in the description does not count;
+     or a numeric date with its year. A date elsewhere in the description
+     does not count;
   4. neither of those two speaks of a closure still to come ("will be
      closed", "starting", "scheduled", "weather permitting").
 

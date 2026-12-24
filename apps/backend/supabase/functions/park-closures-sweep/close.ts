@@ -16,8 +16,9 @@
 ///   * the title, or the sentence in which ./trails.ts found the trail
 ///     closed (the flag's `matched_text`, the title itself when the title
 ///     closes it), gives a calendar date: a month with a day or a year, or a
-///     numeric date. A date elsewhere in the description does not count: in
-///     the recorded answers it is as often about another trail.
+///     numeric date with its year ("24/7" is not one). A date elsewhere in
+///     the description does not count: in the recorded answers it is as often
+///     about another trail.
 ///   * neither of those two speaks of a closure still to come ("will be
 ///     closed", "starting", "scheduled"). The date is not parsed into a day:
 ///     most alerts leave the year out, and a guessed year would close a
@@ -43,7 +44,7 @@ const DATE = new RegExp(
   `\\b${MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?!\\s*(?:am|pm|a\\.m|p\\.m|:))` +
     `|\\b${MONTH}\\.?,?\\s+\\d{4}\\b` +
     `|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b` +
-    `|\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b`,
+    `|\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b`,
   'i',
 );
 
