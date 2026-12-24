@@ -43325,6 +43325,30 @@ abstract class AppLocalizations {
   /// **'{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}'**
   String sessionRepeatBlockNoRest(int rounds);
 
+  /// Under a movement on the saved plan: how many times it is done
+  ///
+  /// In en, this message translates to:
+  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}'**
+  String sessionItemRepeats(int repeats);
+
+  /// Under a movement on the saved plan: how many times it is done and the rest between
+  ///
+  /// In en, this message translates to:
+  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}, resting {seconds} s in between'**
+  String sessionItemRepeatsRest(int repeats, int seconds);
+
+  /// Under a repeated movement with two sides: left, right, left, right
+  ///
+  /// In en, this message translates to:
+  /// **'Switch sides each time'**
+  String get sessionItemSidesAlternate;
+
+  /// Under a repeated movement with two sides: every repeat on the left, then every repeat on the right
+  ///
+  /// In en, this message translates to:
+  /// **'One side first, then the other'**
+  String get sessionItemSidesHalfway;
+
   /// Estimated minutes one block of a session plan takes
   ///
   /// In en, this message translates to:
