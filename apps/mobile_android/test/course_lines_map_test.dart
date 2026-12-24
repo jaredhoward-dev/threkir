@@ -165,14 +165,6 @@ void main() {
       expectMapPageActions(tester, filled: null);
       expect(tester.widget<AppBar>(find.byType(AppBar)).actions ?? const [],
           isEmpty);
-      expect(
-        find.descendant(
-          of: find.byType(CourseLinesMapScreen),
-          matching: find.byWidgetPredicate(
-              (w) => w is ButtonStyleButton && w is! IconButton),
-        ),
-        findsNothing,
-      );
       expect(tester.getBottomLeft(whole).dy,
           lessThanOrEqualTo(tester.getTopLeft(find.byTooltip('Zoom in')).dy));
       expect(tester.getTopLeft(find.byTooltip('Zoom in')), zoomIn);

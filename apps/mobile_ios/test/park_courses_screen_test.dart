@@ -551,6 +551,14 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// Opens the course page's overflow menu and waits out its opening, so a
+/// row takes a tap.
+Future<void> _openCourseMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('park-course-menu')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 /// The tile layers' load and retry timers outlive the frame; unmount the maps
 /// and let them run out so the test ends with none pending.
 Future<void> _unmount(WidgetTester tester) async {
@@ -4222,8 +4230,7 @@ void main() {
         isA<FilledButton>(),
       );
       expect(find.byKey(const Key('park-course-share-gpx')), findsNothing);
-      await tester.tap(find.byKey(const Key('park-course-menu')));
-      await _settle(tester);
+      await _openCourseMenu(tester);
       expect(find.byKey(const Key('park-course-share-gpx')), findsOneWidget);
       await _unmount(tester);
     });
@@ -4606,7 +4613,7 @@ void main() {
     });
 
     testWidgets('Run this course is the one filled action when the course has a '
-        'route, with GPX beside it', (tester) async {
+        'route, with GPX in the overflow menu', (tester) async {
       tallView(tester);
       await tester.pumpWidget(
         _host(
@@ -4626,10 +4633,12 @@ void main() {
         findsOneWidget,
       );
       expect(find.byWidgetPredicate((w) => w is FilledButton), findsOneWidget);
+      expect(find.text('Share GPX'), findsNothing);
+      await _openCourseMenu(tester);
       expect(
-        find.ancestor(
-          of: find.text('Share GPX'),
-          matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+        find.descendant(
+          of: find.byKey(const Key('park-course-share-gpx')),
+          matching: find.text('Share GPX'),
         ),
         findsOneWidget,
       );
@@ -4666,10 +4675,8 @@ void main() {
         ),
       );
       await _settle(tester);
-      final menu = find.byKey(const Key('park-course-menu'));
       final row = find.byKey(const Key('park-course-share-gpx'));
-      await tester.tap(menu);
-      await _settle(tester);
+      await _openCourseMenu(tester);
       // The file is written for real, so the tap runs where I/O completes.
       await tester.runAsync(() async => tester.tap(row));
       await pumpUntil(
@@ -4677,16 +4684,15 @@ void main() {
         () => shares == 1,
         describe: 'the first Share GPX tap to open the share sheet',
       );
-      await _settle(tester);
-      await tester.tap(menu);
-      await _settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _openCourseMenu(tester);
       expect(tester.widget<PopupMenuItem<int>>(row).enabled, isFalse);
       // A disabled row starts nothing, so one frame is the whole answer.
       await tester.tap(row, warnIfMissed: false);
       await tester.pump();
       expect(shares, 1);
       await tester.tapAt(const Offset(4, 4));
-      await _settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
 
       sheetUp.complete();
       await pumpUntil(
@@ -4699,8 +4705,7 @@ void main() {
                 a.onPressed != null),
         describe: 'Share GPX to come back once the share sheet closes',
       );
-      await tester.tap(menu);
-      await _settle(tester);
+      await _openCourseMenu(tester);
       expect(tester.widget<PopupMenuItem<int>>(row).enabled, isTrue);
       await _unmount(tester);
     });
@@ -4817,12 +4822,11 @@ void main() {
       expect(find.byKey(const Key('park-course-closed')), findsOneWidget);
       // A closed course offers nothing to follow: the GPX and the guide
       // included.
-      await tester.tap(find.byKey(const Key('park-course-menu')));
-      await _settle(tester);
+      await _openCourseMenu(tester);
       expect(find.byKey(const Key('park-course-report')), findsOneWidget);
       expect(find.byKey(const Key('park-course-share-gpx')), findsNothing);
       await tester.tapAt(const Offset(4, 4));
-      await _settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('park-course-run')), findsNothing);
       expect(find.byKey(const Key('course-ends')), findsNothing);
       expect(find.byKey(const Key('course-ends-get-directions')), findsNothing);
@@ -4930,8 +4934,7 @@ void main() {
         ),
       );
       await _settle(tester);
-      await tester.tap(find.byKey(const Key('park-course-menu')));
-      await _settle(tester);
+      await _openCourseMenu(tester);
       await tester.tap(find.byKey(const Key('park-course-report')));
       await _settle(tester);
       await tester.pump(const Duration(milliseconds: 400));
@@ -4969,8 +4972,7 @@ void main() {
         ),
         findsNothing,
       );
-      await tester.tap(find.byKey(const Key('park-course-menu')));
-      await _settle(tester);
+      await _openCourseMenu(tester);
       for (final key in const ['park-course-share-gpx', 'park-course-report']) {
         expect(tester.widget(find.byKey(Key(key))), isA<PopupMenuItem<int>>());
       }

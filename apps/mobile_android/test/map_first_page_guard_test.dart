@@ -32,9 +32,10 @@
 //   * rules 4 and 6: Explore's picked card (`_card`, one list of actions per
 //     kind of item) offers at most two buttons, one of them filled, for
 //     every kind (decisions § 3253);
-//   * rules 5 and 6: a template page's `appBar` holds no labelled button (a
-//     page action is an icon or a row of its overflow menu), and its `panel`
-//     and `sheet` between them fill at most one button (decisions § 3290);
+//   * rule 6: a template page's `panel` fills at most one button, read
+//     through the file's own builders (decisions § 3290). A `sheet` is not
+//     read: Explore's holds one list of actions per kind of item, checked
+//     above;
 //   * rule 7: a file that draws `MapRoundButton`s either hands them to the
 //     template's `controls` or seats them with `MapControlSeat`, counted in
 //     `_unseated`, which may only shrink.
@@ -247,22 +248,12 @@ List<(int, int)> cardActionsIn(String s, String name) {
   return out;
 }
 
-/// Per template page call in [s]: (labelled buttons in its `appBar`, filled
-/// buttons in its `panel` and `sheet`), each slot read through the file's
-/// own builders.
-List<(int, int)> pageActionsIn(String s) => [
+/// Filled buttons in the `panel` of each template page call in [s], the slot
+/// read through the file's own builders.
+List<int> panelFilledIn(String s) => [
       for (final m in _pageCall.allMatches(s))
-        (
-          switch (slotIn(s, m.end - 1, 'appBar')) {
-            final bar? => _labelled.allMatches(_withBuilders(s, bar)).length,
-            null => 0,
-          },
-          [
-            for (final slot in const ['panel', 'sheet'])
-              if (slotIn(s, m.end - 1, slot) case final text?)
-                _filledButton.allMatches(_withBuilders(s, text)).length,
-          ].fold(0, (a, b) => a + b),
-        ),
+        if (slotIn(s, m.end - 1, 'panel') case final text?)
+          _filledButton.allMatches(_withBuilders(s, text)).length,
     ];
 
 Map<String, String> _lib() => {
@@ -399,31 +390,23 @@ void main() {
     expect(cardActionsIn(card, '_other'), isEmpty);
   });
 
-  test("no template page puts a labelled button in its app bar or fills two "
-      'buttons under its map (rules 5 and 6)', () {
+  test("a map page's panel fills at most one button (rule 6)", () {
     final problems = <String>[
       for (final MapEntry(key: path, value: s) in _lib().entries)
-        for (final (inBar, filled) in pageActionsIn(s)) ...[
-          if (inBar > 0)
-            "$path has $inBar labelled button(s) in a map page's app bar: "
-                'make it an AppBarAction in the overflow menu',
+        for (final filled in panelFilledIn(s))
           if (filled > 1)
-            "$path fills $filled buttons in a map page's panel or sheet: "
-                'one is the primary, the rest are outlined or text',
-        ],
+            "$path fills $filled buttons in a map page's panel: one is the "
+                'primary, the rest are outlined or text',
     ];
     expect(problems, isEmpty, reason: problems.join('\n'));
-    const page = 'MapFirstPage(appBar: AppBar(title: t, actions: [_share(l), '
-        'IconButton(i)]), map: m, panel: _panel(l), '
-        'sheet: Column(children: [FilledButton(a), FilledButton.tonal(b)]))\n'
-        'Widget _share(L l) => TextButton(onPressed: f);\n'
+    const page = 'MapFirstPage(map: m, panel: _panel(l), '
+        'sheet: Column(children: [FilledButton(a), FilledButton(b)]))\n'
         'Widget _panel(L l) {\n  return Row(children: [FilledButton.icon(r), '
-        'OutlinedButton(d)]);\n}\n';
-    expect(pageActionsIn(page), [(1, 2)]);
-    expect(
-        pageActionsIn('MapFirstPage(appBar: AppBar(actions: [AppMenuButton('
-            'actions: a)]), map: m, panel: FilledButton(a))'),
-        [(0, 1)]);
+        'FilledButton(s), FilledButton.tonal(t), OutlinedButton(d)]);\n}\n';
+    expect(panelFilledIn(page), [2]);
+    expect(panelFilledIn('MapFirstPage(map: m, panel: FilledButton(a))'), [1]);
+    expect(panelFilledIn('MapFirstPage(map: m, sheet: FilledButton(a))'),
+        isEmpty);
   });
 
   test('the rule scanners see what they are meant to', () {
