@@ -96,4 +96,25 @@ test.describe('/sessions/[id] - repeats inside a movement', () => {
 		);
 		expect(items).toEqual([{ repeats: 2, rest_s: 60, side_order: 'halfway' }]);
 	});
+
+	test('turning a repeating movement into a rest drops its repeats on save', async ({ page }) => {
+		const { id, title } = await seedPlan();
+		await page.goto(`/sessions/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-edit').click();
+		const modal = page.locator('.modal');
+		const card = modal.getByTestId('session-movement');
+		await card.getByTestId('session-movement-row').click();
+		await card.getByRole('radio', { name: 'Rest' }).check();
+		await modal.getByRole('button', { name: 'Save', exact: true }).click();
+		// The database refuses a rest with repeats, so a save that kept them
+		// would leave the editor open.
+		await expect(modal).toHaveCount(0, { timeout: 10_000 });
+		const items = await readRows(
+			'the saved plan items',
+			getAdminClient().from('session_plan_items').select('kind, repeats, rest_s').eq('plan_id', id)
+		);
+		expect(items).toEqual([{ kind: 'rest', repeats: 1, rest_s: null }]);
+	});
 });
