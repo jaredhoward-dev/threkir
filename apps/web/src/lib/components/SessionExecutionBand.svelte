@@ -211,7 +211,6 @@
 		display: grid;
 		place-items: center;
 		width: 100%;
-		max-height: 13rem;
 	}
 	.movement {
 		margin: 0;
