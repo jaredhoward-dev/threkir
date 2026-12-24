@@ -93,6 +93,29 @@ test('a day of water shows as that day, in litres, and a day with none says so',
 	assert.deepEqual(cleared.lines, [{ label: 'Total for the day', before: ['3.5 L'], after: ['0 L'] }]);
 });
 
+test('a run edit shows its title, notes, activity type and did-not-finish in words', () => {
+	const r = request({
+		item_kind: 'run',
+		item_name: 'Morning run',
+		before: { title: 'Morning run', notes: null, activity_type: 'run', is_dnf: false },
+		after: { title: 'River loop', notes: 'Cut short at the bridge', activity_type: 'hike', is_dnf: true },
+	});
+	assert.equal(en[kindKey(r.kind)], 'Run');
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Name', before: ['Morning run'], after: ['River loop'] },
+			{ label: 'Notes', before: [], after: ['Cut short at the bridge'] },
+			{ label: 'Activity type', before: ['Run'], after: ['Trail run'] },
+			{ label: 'Did not finish', before: ['No'], after: ['Yes'] },
+		],
+		partial: false,
+	});
+	const kept = changeText({ ...r, before: { title: 'Same', is_dnf: true }, after: { title: 'Same', is_dnf: false } }, wording());
+	assert.deepEqual(kept.lines, [{ label: 'Did not finish', before: ['Yes'], after: ['No'] }], 'a title sent unchanged is left out');
+	assert.equal(changeText({ ...r, before: { activity_type: 'run' }, after: { activity_type: 'swim' } }, wording()).lines[0].after[0], 'swim');
+	assert.equal(changeText({ ...r, before: { is_public: false }, after: { is_public: true } }, wording()).partial, true);
+});
+
 const food = (id: string | null, item_name: string, more: Record<string, unknown> = {}) => ({
 	id,
 	item_name,
