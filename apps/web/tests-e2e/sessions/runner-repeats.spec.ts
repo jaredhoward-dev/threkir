@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { doneOnceRunning, pressDone, saveSession } from '../fixtures/session-runner';
+import { readRows } from '../fixtures/db-read';
 
 /**
  * Repeats inside one movement (issue #1690): the player shows which repeat is
@@ -89,10 +90,10 @@ test.describe('/sessions/[id] - repeats inside a movement', () => {
 		await expect(page.getByRole('heading', { name: `${title} edited` })).toBeVisible({
 			timeout: 10_000
 		});
-		const { data } = await getAdminClient()
-			.from('session_plan_items')
-			.select('repeats, rest_s, side_order')
-			.eq('plan_id', id);
-		expect(data).toEqual([{ repeats: 2, rest_s: 60, side_order: 'halfway' }]);
+		const items = await readRows(
+			'the saved plan items',
+			getAdminClient().from('session_plan_items').select('repeats, rest_s, side_order').eq('plan_id', id)
+		);
+		expect(items).toEqual([{ repeats: 2, rest_s: 60, side_order: 'halfway' }]);
 	});
 });
