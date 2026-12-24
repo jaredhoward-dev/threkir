@@ -13,6 +13,8 @@
 --     would be: the bounds, an end in the future, the year 2000, slower than
 --     1 km an hour, the fastest plausible pace for the activity the run would
 --     have, and the overlap rule, which now leaves the run itself out.
+--   * The overlap is checked again when the runner approves, since a run saved
+--     meanwhile is not in the fingerprint; a hit makes the request stale.
 --   * An overlap is answered in a `refusal` key after one of the day's edit
 --     requests is spent, as mcp_log_manual_run does: a raise would roll the
 --     spend back and leave probing for a hidden activity's time free.
@@ -143,6 +145,16 @@ begin
     into v_original
     from public.runs r where r.id = p_request.item_id and r.user_id = p_request.user_id;
   if not found then
+    return null;
+  end if;
+  -- An activity saved since the app asked, a run the phone synced most of all,
+  -- is outside the fingerprint. Stale, as private.apply_gym_workout_edit has it.
+  if v_after ?| array['duration_s', 'started_at'] and exists (
+       select 1 from private.clashing_run(
+         p_request.user_id,
+         coalesce((v_after ->> 'started_at')::timestamptz, (v_original ->> 'started_at')::timestamptz),
+         coalesce((v_after ->> 'duration_s')::numeric, (v_original ->> 'duration_s')::numeric),
+         p_request.item_id)) then
     return null;
   end if;
   -- A title or note of null is cleared, which in a run is the key left out.
