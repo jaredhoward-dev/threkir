@@ -14,9 +14,13 @@
 --
 -- Locks (docs/backend/migration_locks.md): ADD COLUMN, nullable with no
 -- default, is catalogue-only under an instant ACCESS EXCLUSIVE on run_motion.
+-- The CHECK is added NOT VALID and validated in 20280525100200.
 -- CREATE OR REPLACE TRIGGER takes SHARE ROW EXCLUSIVE on runs for an instant.
 
 alter table public.run_motion add column if not exists axis_distance_m numeric(10, 2);
+alter table public.run_motion
+  add constraint run_motion_axis_distance_m_check
+    check (axis_distance_m is null or (axis_distance_m >= 0 and axis_distance_m <> 'NaN'::numeric)) not valid;
 
 comment on column public.run_motion.axis_distance_m is
   'The runs.distance_m the splits were scaled to; null for an import, whose '

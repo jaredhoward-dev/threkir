@@ -7170,6 +7170,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                           ),
                           FilledButton(
                             key: const ValueKey('race-undo-resume'),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 8),
+                            ),
                             onPressed: () => unawaited(_onRaceUndo()),
                             child: Text(l10n.runRaceUndoResume),
                           ),
