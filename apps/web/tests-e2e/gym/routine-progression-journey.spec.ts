@@ -75,7 +75,7 @@ test.describe('gym routine + progression-signal journey — log → save-as-rout
 		// type=number input → stored canonical kg.
 		async function logViaEditor(page: Page, title: string, reps: string, weightKg: string) {
 			await page.getByPlaceholder('e.g. Push day').fill(title);
-			await page.getByPlaceholder('Exercise name').first().fill(exercise);
+			await page.getByLabel('Exercise name').first().fill(exercise);
 			const setRow = page.locator('.set-row').first();
 			await setRow.locator('input[type="number"]').nth(0).fill(reps); // reps
 			await setRow.locator('input[type="number"]').nth(1).fill(weightKg); // weight kg
@@ -160,7 +160,7 @@ test.describe('gym routine + progression-signal journey — log → save-as-rout
 					await page.goto(`/gym/${workoutIds[0]}`);
 					await page.getByTestId('gym-repeat-last').click();
 					// GymEditor opens prefilled with session 1's exercise.
-					await expect(page.getByPlaceholder('Exercise name').first()).toHaveValue(exercise, {
+					await expect(page.getByLabel('Exercise name').first()).toHaveValue(exercise, {
 						timeout: 10_000,
 					});
 					// New title + heavier top set.
@@ -241,7 +241,7 @@ test.describe('gym routine + progression-signal journey — log → save-as-rout
 				await test.step('repeat-last again (120 kg) → session 3 cites session 2 (+10) and the progression climbs', async () => {
 					await page.goto(`/gym/${workoutIds[1]}`);
 					await page.getByTestId('gym-repeat-last').click();
-					await expect(page.getByPlaceholder('Exercise name').first()).toHaveValue(exercise, {
+					await expect(page.getByLabel('Exercise name').first()).toHaveValue(exercise, {
 						timeout: 10_000,
 					});
 					await page.getByPlaceholder('e.g. Push day').fill(s3Title);

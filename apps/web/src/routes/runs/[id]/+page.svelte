@@ -2423,8 +2423,14 @@
 
 		{#if editing}
 			<div class="edit-form">
-				<input type="text" bind:value={editTitle} placeholder={m('runDetail.runTitlePlaceholder')} class="edit-input" />
-				<textarea bind:value={editNotes} placeholder={m('runDetail.notesPlaceholder')} class="edit-textarea" rows="2"></textarea>
+				<label class="edit-field">
+					<span class="edit-label">{m('runDetail.titleLabel')}</span>
+					<input type="text" bind:value={editTitle} class="edit-input" />
+				</label>
+				<label class="edit-field">
+					<span class="edit-label">{m('runDetail.notesLabel')}</span>
+					<textarea bind:value={editNotes} class="edit-textarea" rows="2"></textarea>
+				</label>
 				<label class="edit-dnf">
 					<input type="checkbox" bind:checked={editIsDnf} data-testid="dnf-toggle" />
 					<span>
@@ -4569,6 +4575,18 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
+	}
+
+	.edit-field {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2xs);
+	}
+
+	.edit-label {
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--color-text);
 	}
 
 	.edit-input, .edit-textarea {

@@ -30,7 +30,7 @@ test.describe('/gym/records — per-exercise current bests', () => {
 		await page.goto('/gym');
 		await page.getByTestId('gym-log').click();
 		await page.getByPlaceholder('e.g. Push day').fill(title);
-		await page.getByPlaceholder('Exercise name').first().fill(exercise);
+		await page.getByLabel('Exercise name').first().fill(exercise);
 		const setRow = page.locator('.set-row').first();
 		await setRow.locator('input[type="number"]').nth(0).fill('5'); // reps
 		await setRow.locator('input[type="number"]').nth(1).fill('120'); // weight kg

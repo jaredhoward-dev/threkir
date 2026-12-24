@@ -326,40 +326,46 @@
 
 	{#each exercises as ex, ei (ei)}
 		<div class="exercise">
-			<div class="exercise-head">
-				<input
-					class="exercise-name"
-					type="text"
-					list="gym-exercise-suggestions"
-					bind:value={exercises[ei].name}
-					placeholder={t('gym.editor.exercisePlaceholder')}
-					aria-describedby="{uid}-exercise-hint"
-				/>
-				{#if entries.length > 0 || catalogueUnavailable}
+			<div class="field">
+				<label for="{uid}-exercise-{ei}">
+					<span class="section-label">{t('gym.editor.exerciseLabel')}</span>
+				</label>
+				<div class="exercise-head">
+					<input
+						id="{uid}-exercise-{ei}"
+						class="exercise-name"
+						type="text"
+						list="gym-exercise-suggestions"
+						bind:value={exercises[ei].name}
+						placeholder={t('gym.editor.exercisePlaceholder')}
+						aria-describedby="{uid}-exercise-hint"
+					/>
+					{#if entries.length > 0 || catalogueUnavailable}
+						<button
+							type="button"
+							class="icon-btn browse"
+							title={t('gym.catalogue.browse')}
+							aria-label={t('gym.catalogue.browse')}
+							onclick={() => openPicker(ei)}
+							data-testid="catalogue-browse"
+						>
+							<span class="material-symbols">menu_book</span>
+						</button>
+					{/if}
 					<button
 						type="button"
-						class="icon-btn browse"
-						title={t('gym.catalogue.browse')}
-						aria-label={t('gym.catalogue.browse')}
-						onclick={() => openPicker(ei)}
-						data-testid="catalogue-browse"
+						class="icon-btn"
+						title={t('gym.editor.removeExercise')}
+						aria-label={t('gym.editor.removeExercise')}
+						onclick={() => removeExercise(ei)}
 					>
-						<span class="material-symbols">menu_book</span>
+						<span class="material-symbols">delete</span>
 					</button>
+				</div>
+				{#if ei === 0}
+					<span class="field-hint" id="{uid}-exercise-hint">{t('gym.editor.exerciseHint')}</span>
 				{/if}
-				<button
-					type="button"
-					class="icon-btn"
-					title={t('gym.editor.removeExercise')}
-					aria-label={t('gym.editor.removeExercise')}
-					onclick={() => removeExercise(ei)}
-				>
-					<span class="material-symbols">delete</span>
-				</button>
 			</div>
-			{#if ei === 0}
-				<span class="field-hint" id="{uid}-exercise-hint">{t('gym.editor.exerciseHint')}</span>
-			{/if}
 			<div class="set-grid">
 				<!-- Every caption but RPE's is hidden from assistive tech, because each
 				     input carries its own name; RPE's stays exposed so its definition
