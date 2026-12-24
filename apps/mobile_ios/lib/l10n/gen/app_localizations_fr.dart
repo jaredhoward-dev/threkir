@@ -14489,7 +14489,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gymOlderLoadFailed =>
-      'Impossible de charger vos séances plus anciennes : des records et des séances peuvent manquer.';
+      'Impossible de charger vos séances plus anciennes : les records ne sont donc pas affichés.';
+
+  @override
+  String get gymWorkoutOpenFailed =>
+      'Impossible d’ouvrir cette séance. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get gymWorkoutGone => 'Cette séance a été supprimée.';
 
   @override
   String get gymExerciseEmpty => 'Aucun historique pour cet exercice.';

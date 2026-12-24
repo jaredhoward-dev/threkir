@@ -22026,8 +22026,20 @@ abstract class AppLocalizations {
   /// Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t load your older workouts, so some records and sessions may be missing.'**
+  /// **'Couldn\'t load your older workouts, so records are left out.'**
   String get gymOlderLoadFailed;
+
+  /// One exercise's history: the tapped session is not on this phone and could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this workout. Check your connection and try again.'**
+  String get gymWorkoutOpenFailed;
+
+  /// One exercise's history: the tapped session no longer exists on the server
+  ///
+  /// In en, this message translates to:
+  /// **'This workout has been deleted.'**
+  String get gymWorkoutGone;
 
   /// No description provided for @gymExerciseEmpty.
   ///

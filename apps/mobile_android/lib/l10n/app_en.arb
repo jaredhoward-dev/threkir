@@ -18677,9 +18677,17 @@
     }
   },
   "gymExerciseBack": "Back to records",
-  "gymOlderLoadFailed": "Couldn't load your older workouts, so some records and sessions may be missing.",
+  "gymOlderLoadFailed": "Couldn't load your older workouts, so records are left out.",
   "@gymOlderLoadFailed": {
     "description": "Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows."
+  },
+  "gymWorkoutOpenFailed": "Couldn't open this workout. Check your connection and try again.",
+  "@gymWorkoutOpenFailed": {
+    "description": "One exercise's history: the tapped session is not on this phone and could not be read"
+  },
+  "gymWorkoutGone": "This workout has been deleted.",
+  "@gymWorkoutGone": {
+    "description": "One exercise's history: the tapped session no longer exists on the server"
   },
   "gymExerciseEmpty": "No history for this exercise yet.",
   "gymSinceFirstUp": "up {delta} since first session",

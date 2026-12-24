@@ -3786,7 +3786,9 @@
     }
   },
   "gymExerciseBack": "Zurück zu Rekorden",
-  "gymOlderLoadFailed": "Deine älteren Trainings konnten nicht geladen werden. Einige Rekorde und Einheiten fehlen möglicherweise.",
+  "gymOlderLoadFailed": "Deine älteren Trainings konnten nicht geladen werden, deshalb werden keine Rekorde angezeigt.",
+  "gymWorkoutOpenFailed": "Dieses Training konnte nicht geöffnet werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "gymWorkoutGone": "Dieses Training wurde gelöscht.",
   "gymExerciseEmpty": "Noch kein Verlauf für diese Übung.",
   "gymSinceFirstUp": "+{delta} seit der ersten Einheit",
   "@gymSinceFirstUp": {

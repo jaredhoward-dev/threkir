@@ -14459,7 +14459,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymOlderLoadFailed =>
-      'Não foi possível carregar os seus treinos mais antigos, por isso alguns recordes e sessões podem não aparecer.';
+      'Não foi possível carregar os seus treinos mais antigos, por isso os recordes não aparecem.';
+
+  @override
+  String get gymWorkoutOpenFailed =>
+      'Não foi possível abrir este treino. Verifique a sua ligação e tente novamente.';
+
+  @override
+  String get gymWorkoutGone => 'Este treino foi eliminado.';
 
   @override
   String get gymExerciseEmpty => 'Ainda não há histórico deste exercício.';
@@ -42761,7 +42768,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymOlderLoadFailed =>
-      'Não foi possível carregar seus treinos mais antigos, então alguns recordes e sessões podem não aparecer.';
+      'Não foi possível carregar seus treinos mais antigos, então os recordes não aparecem.';
+
+  @override
+  String get gymWorkoutOpenFailed =>
+      'Não foi possível abrir este treino. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get gymWorkoutGone => 'Este treino foi excluído.';
 
   @override
   String get gymExerciseEmpty => 'Ainda não há histórico deste exercício.';

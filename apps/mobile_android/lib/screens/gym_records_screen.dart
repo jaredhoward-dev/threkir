@@ -88,39 +88,31 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
       filters: widget.views,
       body: contentColumn(
         context,
-        records.isEmpty
-            ? widget.store.olderSetsFailed
-                ? AppErrorState(
-                    message: l10n.gymOlderLoadFailed,
-                    onRetry: () => widget.store.retryOlderSets(widget.api),
-                  )
-                : EmptyState(
-                    icon: Icons.emoji_events,
-                    title: l10n.gymRecordsEmpty,
-                    ctaLabel: l10n.gymLog,
-                    onCta: _log,
-                  )
+        // A best judged on part of the history can be beaten by the rest.
+        widget.store.olderSetsFailed
+            ? AppErrorState(
+                message: l10n.gymOlderLoadFailed,
+                onRetry: () => widget.store.retryOlderSets(widget.api),
+              )
+            : widget.store.olderSetsMissing
+            ? ListSkeleton(label: l10n.commonLoading, hasLeading: false)
+            : records.isEmpty
+            ? EmptyState(
+                icon: Icons.emoji_events,
+                title: l10n.gymRecordsEmpty,
+                ctaLabel: l10n.gymLog,
+                onCta: _log,
+              )
             : ListView.separated(
                 padding: EdgeInsets.fromLTRB(
                     16, AppInsets.pageTop, 16, listEndClearance(context)),
                 itemCount: records.length + 1,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (_, i) => i == 0
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            l10n.gymRecordsSubtitle,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                          if (widget.store.olderSetsFailed)
-                            AppErrorState.inline(
-                              message: l10n.gymOlderLoadFailed,
-                              onRetry: () =>
-                                  widget.store.retryOlderSets(widget.api),
-                            ),
-                        ],
+                    ? Text(
+                        l10n.gymRecordsSubtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant),
                       )
                     : _card(records[i - 1], theme, l10n),
               ),

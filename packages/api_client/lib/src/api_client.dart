@@ -7782,6 +7782,33 @@ class ApiClient {
     ];
   }
 
+  /// Photos attached to the year's runs, and personal records set in the year.
+  /// Year bounds are UTC. Mirrors web `fetchRecapExtras`, a month recap's
+  /// whole-year counts included, so either client publishes the same numbers.
+  /// Throws on a failed read: a 0 would be published as the answer.
+  Future<({int photoCount, int personalRecordCount})> fetchRecapCounts(
+      int year) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('not signed in');
+    final start = DateTime.utc(year).toIso8601String();
+    final end = DateTime.utc(year + 1).toIso8601String();
+    final photos = await _client
+        .from(RunPhotoRow.table)
+        .select('id, runs!inner(started_at)')
+        .eq(RunPhotoRow.colOwnerId, uid)
+        .gte('runs.started_at', start)
+        .lt('runs.started_at', end)
+        .limit(1)
+        .count(CountOption.exact);
+    final records = await _client
+        .from(PersonalRecordRow.table)
+        .count(CountOption.exact)
+        .eq(PersonalRecordRow.colUserId, uid)
+        .gte(PersonalRecordRow.colAchievedAt, start)
+        .lt(PersonalRecordRow.colAchievedAt, end);
+    return (photoCount: photos.count, personalRecordCount: records);
+  }
+
   static const List<KeysetKey> _effortIdOrder = [
     KeysetKey(GlobalSegmentEffortRow.colId, ascending: true, nullsFirst: false),
   ];

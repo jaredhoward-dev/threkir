@@ -13350,8 +13350,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymExerciseBack => '記録に戻る';
 
   @override
-  String get gymOlderLoadFailed =>
-      '以前のトレーニングを読み込めなかったため、一部の記録やセッションが表示されない場合があります。';
+  String get gymOlderLoadFailed => '以前のトレーニングを読み込めなかったため、記録は表示していません。';
+
+  @override
+  String get gymWorkoutOpenFailed => 'このトレーニングを開けませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get gymWorkoutGone => 'このトレーニングは削除されました。';
 
   @override
   String get gymExerciseEmpty => 'この種目の履歴はまだありません。';

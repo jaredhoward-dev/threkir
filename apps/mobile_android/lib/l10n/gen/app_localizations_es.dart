@@ -14436,7 +14436,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get gymOlderLoadFailed =>
-      'No se pudieron cargar tus entrenamientos más antiguos, así que pueden faltar récords y sesiones.';
+      'No se pudieron cargar tus entrenamientos más antiguos, así que no se muestran los récords.';
+
+  @override
+  String get gymWorkoutOpenFailed =>
+      'No se pudo abrir este entrenamiento. Comprueba tu conexión e inténtalo de nuevo.';
+
+  @override
+  String get gymWorkoutGone => 'Este entrenamiento se ha eliminado.';
 
   @override
   String get gymExerciseEmpty => 'Aún no hay historial de este ejercicio.';
