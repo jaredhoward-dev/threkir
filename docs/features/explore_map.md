@@ -87,7 +87,7 @@ below is what the map does, these are where its parts sit.
 
 | Rule | The phone (`MapFirstPage`, `MapBrowsePage`) | Web (`MapControlStack`, `MapSheet`) |
 |---|---|---|
-| 1. Nothing under the system bars | The sheet's scroll view ends above the nav bar and its surface runs under it; the panel and the floating column stand on the bar. | `MapSheet` and a floating card pad `--safe-area-bottom`, the one read of `env(safe-area-inset-bottom)` (`app.css`); the credit stays above the sheet (`--sheet-cover`). |
+| 1. Nothing under the system bars | The sheet's scroll view ends above the nav bar and its surface runs under it; the panel's content ends above the bar as the sheet's does, its surface running on under it (decisions § 3253), and the floating column stands on the bar. | `MapSheet` and a floating card pad `--safe-area-bottom`, the one read of `env(safe-area-inset-bottom)` (`app.css`); the credit stays above the sheet (`--sheet-cover`). |
 | 2. Title in the app bar | The page's name is the `AppBar` title (`MapBarTitle`), whole in its tooltip, also when Explore is pushed on its own (decisions § 2997); the subtitle opens the sheet. No `header` holding a hero over the map. | One heading row with the back link; the meta line opens the list beside or under the map. |
 | 3. Only the round stack on the map | `controls` are `MapRoundButton`s: Locate me or Re-centre, Whole course (shown once the reader has moved the map), the zoom pair. No labelled button in `controls`, `footer` or `overlays`. | `MapControlStack`: the zoom pair, the round locate, and the round Whole course (`onwhole`) at its top while `wholeShown`. No `wholeViewControl` on a stack map. |
 | 4. Content in the sheet | A picked item is the sheet's card: at most two buttons, its title opens the details. | The same on the picked card. |
@@ -224,7 +224,7 @@ outlined (decisions § 3147). A recorded track's
 `RunMap` staying off the stack is the recorded exemption in § Page list, not
 an item.
 
-### Phone map pages (swept 2026-12-21, decisions § 3141)
+### Phone map pages (swept 2026-12-21, decisions § 3141; template pages measured 2026-12-23, decisions § 3253)
 
 Every phone screen that shows a map, read from the source: a file under
 `apps/mobile_android/lib` that builds `MapBrowsePage` or `MapFirstPage`, a
@@ -233,11 +233,16 @@ registers (`LiveRunMap`, `ParkCourseMap`, `ParkCoursesOverviewMap`,
 `CourseLinesMap`). `_mapPages` in
 `apps/mobile_android/test/map_baseline_guard_test.dart` is this table: a
 screen that shows a map and is not in it fails, as does an entry that no
-longer shows one, an entry not built on what it says, a stack with no seat
-test and no reason, and a seat test file in which no single widget test both
-names the page's widget and measures `MapControlSeat.end` (in its body or in a
-helper of the file it calls; `measuresSeatOn`, the phone twin of the web
-guard's rule, with its own self-test). What a page still owes is the guard's `_owed`, each
+longer shows one, an entry not built on what it says, a page on the template with no seat test (a reason in place of one is
+accepted only for a still glance, which has no stack), and a seat test file in
+which no single widget test both names the page's widget and measures the seat:
+`MapControlSeat.end` in its body or in a helper of the file it calls, or the
+shared `expectMapPageSeat` (`test/map_page_seat.dart`: the end inset, the gap
+under the stack, the floating column standing on the resting sheet, the panel
+or the bar, the sheet's or panel's scroll view ending above a 3-button bar and
+the credit above the map's foot), which the guard also reads so it cannot stop
+measuring them (`measuresSeatOn`, the phone twin of the web guard's rule, with
+its own self-test). What a page still owes is the guard's `_owed`, each
 entry with the source text that shows it is still there, so a fix must drop
 its entry and nothing joins. The counted allowances in
 `map_first_page_guard_test.dart` (`_handPlaced`, `_barWithoutTitle`,
@@ -250,15 +255,15 @@ claimed. Nothing here was seen on a device.
 
 | Screen | On | Floats (3) | Seat (7) | Bars (1) | Title (2) | Card / actions / primary (4-6) |
 |---|---|---|---|---|---|---|
-| Explore (`explore_screen.dart`) | `MapBrowsePage` | met (guard): no labelled button in `controls`, `footer` or `overlays` | the template's `controls`; not measured on this page | met (guard): the template owns the inset, the screen reads none | met (guard): `MapBarTitle` | the card and the layers are the sheet's (the template contract); not re-read |
+| Explore (`explore_screen.dart`) | `MapBrowsePage` | met (guard): no labelled button in `controls`, `footer` or `overlays` | met (test): `explore_screen_test.dart`, `expectMapPageSeat` above the resting sheet over a 3-button bar, and at 320 dp and 2x text in all seven languages | met (guard + test): the template owns the inset, the screen reads none; the sheet's list ends above the bar, same test | met (guard): `MapBarTitle` | met (guard, decisions § 3253): the picked card has at most two buttons, one filled, for every kind of item (`cardActionsIn` in `map_first_page_guard_test.dart`, read in source); rule 5 not read |
 | Park page (`park_courses_screen.dart`, `ParkScreen`) | `MapFirstPage` + `MapFirstSheet` | met (guard) | met (test): `park_courses_screen_test.dart` | met (guard); the file's one inset read is `ParkCourseScreen`'s action bar (`_readsInset`) | met (guard) | issue #1631's first pass (two buttons on the picked card, the website in the ⋮ menu); not re-read |
 | Course page (`park_courses_screen.dart`, `ParkCourseScreen` → `ParkCourseMap`) | a still map in a scrolling page | owed: the labelled Look around chip, the baseline's opener (a product choice) | no stack | not read | not read | not read |
-| Full-screen course map (`park_course_map_screen.dart`) | `MapFirstPage` | met (guard) | met (test): `park_course_map_screen_test.dart` | met (guard) | met (guard) | not read |
+| Full-screen course map (`park_course_map_screen.dart`) | `MapFirstPage` | met (guard) | met (test): `park_course_map_screen_test.dart`, and by `expectMapPageSeat` at 320 dp and 2x text in all seven languages (decisions § 3253) | met (guard + test), same test | met (guard) | not read |
 | Full-screen course lines (`course_lines_map_screen.dart`) | `MapFirstPage` | met (guard) | met (test): `course_lines_map_test.dart` | met (guard) | met (guard) | not read |
 | Event page (`event_detail_screen.dart` → `CourseLinesMap`, 160 dp) | a still glance in a scrolling page | owed: the labelled Look around chip (a product choice) | no stack | n/a: framed in the page | n/a | not read |
 | Route builder (`route_builder_screen.dart`) | `MapFirstPage` | met (test, decisions § 3146): the distance and climb, the next-tap hint and a picked point's Delete and Cancel are the status row in the pinned panel under the map, above the location note; no labelled button (guard); the place search is a field along the map's top edge, where Explore's is, clear of the stack's column (§ 3190) | met (test, § 3190): `route_builder_screen_test.dart`, the credit standing on the panel; the draw toggle tops the stack in the template's `controls`, and on a map too short for the column the four buttons are one row; measured at 320 dp upright and sideways beside a side bar and over a gesture bar, at 2x text in every locale | met (guard) | met (guard and test, § 3190): Build a route | not read |
-| Group run meeting point (`group_run_pin_screen.dart`) | `MapFirstPage` | met (guard) | the template's `controls`; not measured on this page | met (guard) | met (guard) | not read |
-| Privacy zones (`privacy_zones_screen.dart`) | `MapFirstPage` | met (guard) | the template's `controls`; not measured on this page | met (guard) | met (guard) | not read |
+| Group run meeting point (`group_run_pin_screen.dart`) | `MapFirstPage` | met (guard) | met (test): `group_run_pin_screen_test.dart`, `expectMapPageSeat` over a 3-button bar, and at 320 dp and 2x text in all seven languages | met (guard + test): the panel ends above the bar at rest; at 320 dp and 2x it rested with its lines under the bar until the template's panel was fixed (decisions § 3253) | met (guard) | not read |
+| Privacy zones (`privacy_zones_screen.dart`) | `MapFirstPage` | met (guard) | met (test): `privacy_zones_screen_test.dart`, `expectMapPageSeat` over a 3-button bar, and at 320 dp and 2x text in all seven languages | met (guard + test), same tests | met (guard); Save in the bar shrinks to fit at large text (it ran 13 dp off the end in French at 320 dp and 2x, decisions § 3253) | not read |
 | Spectator (`live_spectator_screen.dart`) | `MapFirstPage` + `LiveRunMap(controlStack: true)` | met (guard); the status badge in the top start corner is a note, not a button | met (test): `live_spectator_screen_test.dart`, over a 3-button bar, beside one and over a gesture bar | met (guard + test) | met (guard) | not read |
 | Full-screen Run page map (`run_glance_map_screen.dart`) | `MapFirstPage` + `MapFirstSheet` | met (guard) | met (test): `run_glance_map_insets_test.dart` | met (guard) | met (guard) | Show course markers and Open in Explore are in the ⋮ menu (decisions § 2988); not re-read |
 | Route detail (`route_detail_screen.dart`) | `LiveRunMap`, framed in the scrolling page; the map seats its own stack (decisions § 3146) | not read | met (test): `route_detail_screen_test.dart` | met (test), same test | the name is the hero under the map | not read |
@@ -267,6 +272,17 @@ claimed. Nothing here was seen on a device.
 | Public run (`public_run_screen.dart`) | the same | met: nothing but the stack over the map (read in source) | met since this sweep (test): `public_run_screen_test.dart`; the stack was 12 dp in | met (test): the page's last line ends above the navigation bar | the hero under the map | not read |
 | Run page idle glance (`pre_run_status.dart`) | a still `LiveRunMap` in the Run page; not touched this sweep | owed: the labelled Look around chip (a product choice) | no stack | not read | n/a | not read |
 | Recording page (`run_screen.dart`) | `LiveRunMap(controlStack: !isCountdown)` on `MapUnderPanel`, which places the stats panel and the cards and seats the stack over them (decisions § 3192) | not read | recording map met (test): `run_screen_recording_flow_test.dart`; the finished run's map (`LiveRunMap(track: track, followRunner: false)`) takes the seat with no change to the page, since the map seats its own stack (decisions § 3146; measured on that same bare call in `live_run_map_test.dart`, not on the finished screen itself) | met (test): the panel and the cards are `MapUnderPanel`'s; measured with the stats panel open and collapsed over a system bar, not inside the shell. The four placements left in the file are not over the recording map (`_handPlaced`) | not read | not read |
+
+Still owed on the phone (2026-12-23), honestly: the three labelled Look around
+chips on the still glances (the event page, the course page, the idle Run
+page; `_owed`, a product choice); the
+"not read" cells above (rules 4 to 6 on the course page, the two full-screen
+maps, the spectator, route detail, public route, run detail and public run,
+whose filled buttons were only counted in source: each has one outside its
+dialogs); and the framed pages (route, run, public route, public run) keep
+their own seat tests rather than the shared helper, because their stack is
+`LiveRunMap`'s own inside a scrolling page. Nothing here was seen on a
+device.
 
 Not map pages: the share cards (`RouteShareCard`, `RunShareCard`) are
 rasterised to a PNG, and list thumbnails are drawings with no map behind them.
