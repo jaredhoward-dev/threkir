@@ -136,13 +136,7 @@ class RestoredItems {
         await store.installRestored(
           StoredRoutine(
             row: json,
-            exercises: [
-              for (final e in found.exercises)
-                StoredRoutineExercise.fromJson({
-                  ...e.exercise.toJson(),
-                  'sets': [for (final s in e.sets) s.toJson()],
-                }),
-            ],
+            exercises: StoredRoutineExercise.fromDetail(found.exercises),
             syncState: SyncState.synced,
             lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
           ),

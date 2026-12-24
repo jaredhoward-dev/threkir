@@ -39,6 +39,16 @@ const _exempt = <String, ({int count, String why})>{
     count: 1,
     why: 'Rate opens the review dialog from a detail page',
   ),
+  'lib/screens/routine_detail_screen.dart': (
+    count: 1,
+    why: 'Save as a new routine answers a refused edit on a detail page, '
+        'which has no fields',
+  ),
+  'lib/widgets/routine_builder_sheet.dart': (
+    count: 1,
+    why: 'Save as is keeps an unfinished workout, not the routine the form '
+        'edits; its Save is pinned',
+  ),
   'lib/screens/session_detail_screen.dart': (
     count: 1,
     why: 'Save session closes the end summary, a review with no fields; it is '

@@ -47,7 +47,9 @@ import 'preferences.dart';
 import 'push_messaging_bridge.dart';
 import 'push_target.dart';
 import 'race_controller.dart';
+import 'gym_routine_edit_gate.dart';
 import 'routine_delete_refused.dart';
+import 'routine_edit_conflict.dart';
 import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -264,6 +266,8 @@ void main() async {
   final gymStore = LocalGymStore();
   LocalGymStore.app = gymStore;
   LocalRoutineStore.onDeleteRefused = showRoutineDeleteRefused;
+  LocalRoutineStore.onEditConflict = showRoutineEditConflict;
+  if (kDebugMode) gymRoutineEditGate.pinOn();
   final foodStore = LocalFoodStore();
   final prefs = Preferences();
   final watchQueue = WatchIngestQueue();

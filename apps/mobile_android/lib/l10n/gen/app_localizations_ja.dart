@@ -13804,6 +13804,74 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymRoutineEditorNeedExercise => '名前付きの種目を少なくとも1つ追加してください。';
 
   @override
+  String get gymRoutineEdit => '編集';
+
+  @override
+  String get gymRoutineEditorEditTitle => 'ルーティンを編集';
+
+  @override
+  String get gymRoutineEditorLoggedKept =>
+      'このルーティンですでに記録したワークアウトは、記録したときのまま変わりません。';
+
+  @override
+  String get gymRoutineEditorSharedNote =>
+      'このルーティンは共有されています。クラブ、公開ライブラリ、このルーティンを使うクラスに変更が表示されます。ほかの人がすでに作ったコピーは変わりません。';
+
+  @override
+  String get gymRoutineEditorNeedExerciseName =>
+      'すべての種目に名前を付けるか、その種目を削除してください。';
+
+  @override
+  String get gymRoutineEditorRepsRange => 'レップ数の範囲は、小さい数から大きい数の順に入力してください。';
+
+  @override
+  String get gymRoutineEditorMoveUp => '種目を上へ';
+
+  @override
+  String get gymRoutineEditorMoveDown => '種目を下へ';
+
+  @override
+  String gymRoutineEditorMoved(int position, int total) {
+    return '種目を$total件中$position番目に移動しました。';
+  }
+
+  @override
+  String get gymRoutineEditorChangedTitle => '編集中にこのルーティンが変更されました';
+
+  @override
+  String get gymRoutineEditorChangedBody =>
+      '開いた後に、接続済みのアプリ、別の端末、別のタブなど、ほかの場所で保存されました。入力した内容は残っています。自分の内容で上書き保存するか、新しいバージョンを読み込んで自分の変更を破棄してください。';
+
+  @override
+  String get gymRoutineEditorGoneTitle => '編集中にこのルーティンが削除されました';
+
+  @override
+  String get gymRoutineEditorGoneBody => '入力した内容は残っています。新しいルーティンとして保存できます。';
+
+  @override
+  String get gymRoutineEditorSaveAsNew => '新しいルーティンとして保存';
+
+  @override
+  String get gymRoutineEditorKeepMine => '自分の内容で上書き';
+
+  @override
+  String get gymRoutineEditorLoadNewer => '新しいバージョンを読み込む';
+
+  @override
+  String get gymRoutineEditorLoadNewerFailed =>
+      '新しいバージョンを読み込めませんでした。変更内容は残っています。';
+
+  @override
+  String gymRoutineEditorUnfinished(int sets) {
+    String _temp0 = intl.Intl.pluralLogic(
+      sets,
+      locale: localeName,
+      other: '$setsセット',
+    );
+    return 'このルーティンの未完了のワークアウトがあり、$_temp0記録されています。ルーティンを変更する前に、終了するかこのまま保存してください。古いバージョンのアプリを使っているスマートフォンでは、これらのセットが別の種目に入ってしまいます。';
+  }
+
+  @override
   String get gymRoutineSaveAsRoutine => 'ルーティンとして保存';
 
   @override

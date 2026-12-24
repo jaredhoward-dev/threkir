@@ -14963,6 +14963,79 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ajoutez au moins un exercice avec un nom.';
 
   @override
+  String get gymRoutineEdit => 'Modifier';
+
+  @override
+  String get gymRoutineEditorEditTitle => 'Modifier la routine';
+
+  @override
+  String get gymRoutineEditorLoggedKept =>
+      'Les entraînements déjà enregistrés avec cette routine restent exactement tels que vous les avez enregistrés.';
+
+  @override
+  String get gymRoutineEditorSharedNote =>
+      'Cette routine est partagée : votre club, la bibliothèque publique et les cours qui la suivent afficheront vos modifications. Les copies déjà faites ne changent pas.';
+
+  @override
+  String get gymRoutineEditorNeedExerciseName =>
+      'Donnez un nom à chaque exercice, ou supprimez-le.';
+
+  @override
+  String get gymRoutineEditorRepsRange =>
+      'Une plage de répétitions doit aller du plus petit nombre au plus grand.';
+
+  @override
+  String get gymRoutineEditorMoveUp => 'Monter l\'exercice';
+
+  @override
+  String get gymRoutineEditorMoveDown => 'Descendre l\'exercice';
+
+  @override
+  String gymRoutineEditorMoved(int position, int total) {
+    return 'Exercice déplacé en position $position sur $total.';
+  }
+
+  @override
+  String get gymRoutineEditorChangedTitle =>
+      'Cette routine a changé pendant que vous la modifiiez';
+
+  @override
+  String get gymRoutineEditorChangedBody =>
+      'Elle a été enregistrée ailleurs, par une application connectée, sur un autre appareil ou dans un autre onglet, après que vous l\'avez ouverte. Votre saisie est conservée : enregistrez votre version par-dessus, ou chargez la plus récente et abandonnez vos modifications.';
+
+  @override
+  String get gymRoutineEditorGoneTitle =>
+      'Cette routine a été supprimée pendant que vous la modifiiez';
+
+  @override
+  String get gymRoutineEditorGoneBody =>
+      'Votre saisie est conservée. Vous pouvez l\'enregistrer comme nouvelle routine.';
+
+  @override
+  String get gymRoutineEditorSaveAsNew => 'Enregistrer comme nouvelle routine';
+
+  @override
+  String get gymRoutineEditorKeepMine => 'Enregistrer ma version par-dessus';
+
+  @override
+  String get gymRoutineEditorLoadNewer => 'Charger la version plus récente';
+
+  @override
+  String get gymRoutineEditorLoadNewerFailed =>
+      'Impossible de charger la version plus récente. Vos modifications sont toujours là.';
+
+  @override
+  String gymRoutineEditorUnfinished(int sets) {
+    String _temp0 = intl.Intl.pluralLogic(
+      sets,
+      locale: localeName,
+      other: '$sets séries enregistrées',
+      one: '$sets série enregistrée',
+    );
+    return 'Vous avez un entraînement inachevé avec cette routine, avec $_temp0. Terminez-le ou enregistrez-le tel quel avant de modifier la routine : un téléphone doté d\'une ancienne version de l\'application placerait ces séries sous les mauvais exercices.';
+  }
+
+  @override
   String get gymRoutineSaveAsRoutine => 'Enregistrer comme routine';
 
   @override

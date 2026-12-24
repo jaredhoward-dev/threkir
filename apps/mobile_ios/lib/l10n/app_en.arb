@@ -19129,6 +19129,91 @@
   "gymRoutineEditorSave": "Save routine",
   "gymRoutineEditorNeedTitle": "Give the routine a name.",
   "gymRoutineEditorNeedExercise": "Add at least one exercise with a name.",
+  "gymRoutineEdit": "Edit",
+  "@gymRoutineEdit": {
+    "description": "Button and menu row that opens the form over a saved routine."
+  },
+  "gymRoutineEditorEditTitle": "Edit routine",
+  "@gymRoutineEditorEditTitle": {
+    "description": "Heading of the routine form when it edits a saved routine."
+  },
+  "gymRoutineEditorLoggedKept": "Workouts you already logged from this routine stay exactly as you logged them.",
+  "@gymRoutineEditorLoggedKept": {
+    "description": "Said at the top of the routine edit form."
+  },
+  "gymRoutineEditorSharedNote": "This routine is shared, so your club, the public library and any class that follows it show your changes. Copies people already made stay as they are.",
+  "@gymRoutineEditorSharedNote": {
+    "description": "Follows gymRoutineEditorLoggedKept when the routine is in a club or the public library."
+  },
+  "gymRoutineEditorNeedExerciseName": "Give every exercise a name, or remove it.",
+  "@gymRoutineEditorNeedExerciseName": {
+    "description": "Error on an exercise whose name was cleared."
+  },
+  "gymRoutineEditorRepsRange": "A rep range must go from the lower number to the higher one.",
+  "@gymRoutineEditorRepsRange": {
+    "description": "Error when a set's highest rep target is below its lowest."
+  },
+  "gymRoutineEditorMoveUp": "Move exercise up",
+  "@gymRoutineEditorMoveUp": {
+    "description": "Label of an arrow button in the routine form."
+  },
+  "gymRoutineEditorMoveDown": "Move exercise down",
+  "@gymRoutineEditorMoveDown": {
+    "description": "Label of an arrow button in the routine form."
+  },
+  "gymRoutineEditorMoved": "Exercise moved to position {position} of {total}.",
+  "@gymRoutineEditorMoved": {
+    "description": "Spoken by a screen reader after a move.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gymRoutineEditorChangedTitle": "This routine changed while you were editing",
+  "@gymRoutineEditorChangedTitle": {
+    "description": "The server refused an edit because the routine was saved elsewhere. Card title, list row and notice."
+  },
+  "gymRoutineEditorChangedBody": "It was saved somewhere else, by a connected app, on another device or in another tab, after you opened it. Nothing you typed is lost: save yours over it, or load the newer version and drop your changes.",
+  "@gymRoutineEditorChangedBody": {
+    "description": "Card body under gymRoutineEditorChangedTitle; the buttons are gymRoutineEditorKeepMine and gymRoutineEditorLoadNewer."
+  },
+  "gymRoutineEditorGoneTitle": "This routine was deleted while you were editing",
+  "@gymRoutineEditorGoneTitle": {
+    "description": "The server refused an edit because the routine was deleted elsewhere. Card title, list row and notice."
+  },
+  "gymRoutineEditorGoneBody": "Nothing you typed is lost. You can save it as a new routine.",
+  "@gymRoutineEditorGoneBody": {
+    "description": "Card body under gymRoutineEditorGoneTitle; the button is gymRoutineEditorSaveAsNew."
+  },
+  "gymRoutineEditorSaveAsNew": "Save as a new routine",
+  "@gymRoutineEditorSaveAsNew": {
+    "description": "Button that keeps an edit of a deleted routine."
+  },
+  "gymRoutineEditorKeepMine": "Save mine over it",
+  "@gymRoutineEditorKeepMine": {
+    "description": "Button that saves this phone's edit over the newer version."
+  },
+  "gymRoutineEditorLoadNewer": "Load the newer version",
+  "@gymRoutineEditorLoadNewer": {
+    "description": "Button that drops this phone's edit for the newer version."
+  },
+  "gymRoutineEditorLoadNewerFailed": "Could not load the newer version. Your changes are still here.",
+  "@gymRoutineEditorLoadNewerFailed": {
+    "description": "Notice when the newer version could not be read."
+  },
+  "gymRoutineEditorUnfinished": "You have an unfinished workout from this routine, with {sets, plural, one{{sets} set} other{{sets} sets}} logged. Finish it or save it as it is before you change the routine: a phone with an older version of the app would put those sets under the wrong exercises.",
+  "@gymRoutineEditorUnfinished": {
+    "description": "Said above the routine edit form; the button under it is gymDraftSave.",
+    "placeholders": {
+      "sets": {
+        "type": "int"
+      }
+    }
+  },
   "gymRoutineSaveAsRoutine": "Save as routine",
   "gymRoutineRepeatLast": "Repeat last",
   "gymRoutineTargetRepsMax": "to",

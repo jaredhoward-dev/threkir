@@ -9,6 +9,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
+import '../routine_edit_conflict.dart';
 import '../social_service.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
@@ -93,35 +94,7 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
           routine: r.toJson(),
           exercises: detail == null
               ? const []
-              : [
-                  for (final e in detail.exercises)
-                    StoredRoutineExercise(
-                      exerciseName: e.exercise.exerciseName,
-                      exerciseKey: e.exercise.exerciseKey,
-                      supersetGroup: e.exercise.supersetGroup,
-                      supersetOrder: e.exercise.supersetOrder,
-                      modality: e.exercise.modality,
-                      progression: e.exercise.progression,
-                      progressionParams: e.exercise.progressionParams is Map
-                          ? Map<String, dynamic>.from(
-                              e.exercise.progressionParams as Map)
-                          : const {},
-                      sets: [
-                        for (final s in e.sets)
-                          StoredRoutineSet(
-                            setType: s.setType,
-                            targetRepsMin: s.targetRepsMin,
-                            targetRepsMax: s.targetRepsMax,
-                            targetWeightKg: s.targetWeightKg,
-                            targetPercent1rm: s.targetPercent1rm,
-                            targetRpe: s.targetRpe,
-                            restS: s.restS,
-                            targetDurationS: s.targetDurationS,
-                            targetDistanceM: s.targetDistanceM,
-                          ),
-                      ],
-                    ),
-                ],
+              : StoredRoutineExercise.fromDetail(detail.exercises),
         ));
       }
       await widget.store.replaceFromServer(hydrated, fetchLimit: 100);
@@ -248,7 +221,9 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
             onTap: () => _open(r.id),
             chevron: true,
             title: r.title.isEmpty ? l10n.gymUntitled : r.title,
-            subtitle: formatDateMed(r.lastModifiedAt.toLocal(), tag),
+            subtitle: r.conflict == null
+                ? formatDateMed(r.lastModifiedAt.toLocal(), tag)
+                : routineConflictTitle(l10n, r.conflict!),
             meta: Text(
               l10n.gymRoutineExerciseCount(r.exerciseCount),
               style: theme.textTheme.bodySmall
