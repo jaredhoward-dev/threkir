@@ -74,6 +74,8 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   request_saved_meal_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_gym_routine_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_gym_routine_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_water_total: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
 
   // Each call makes a new draft and drops the open one, whose id then stops working.

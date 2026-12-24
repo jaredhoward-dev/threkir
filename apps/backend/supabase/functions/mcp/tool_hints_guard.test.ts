@@ -86,6 +86,8 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
   request_run_edit: { request_id: REQUEST, run_id: ID, title: 'River loop' },
   request_run_delete: { request_id: REQUEST, run_id: ID },
+  request_gym_routine_edit: { request_id: REQUEST, routine_id: ID, title: 'Legs' },
+  request_gym_routine_delete: { request_id: REQUEST, routine_id: ID },
   discard_training_plan_draft: { draft_id: ID },
 };
 

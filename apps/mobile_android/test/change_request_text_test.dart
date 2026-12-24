@@ -243,6 +243,8 @@ void main() {
     ]);
     expect(t.partial, isFalse);
     expect(changeRequestKind(_l10n, _edit({}, {}, kind: 'recipe')), 'Recipe');
+    expect(changeRequestKind(_l10n, _edit({}, {}, kind: 'gym_routine')),
+        'Gym routine');
   });
 
   test('what cannot be shown is said, never left out', () {

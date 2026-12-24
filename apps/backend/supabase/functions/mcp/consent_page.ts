@@ -48,6 +48,8 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   request_saved_meal_edit: 3,
   request_run_edit: 3,
   request_run_delete: 3,
+  request_gym_routine_edit: 3,
+  request_gym_routine_delete: 3,
   list_waiting_changes: 3,
   mark_planned_workout: 3,
   pause_training_plan: 3,

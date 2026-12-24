@@ -108,6 +108,8 @@ const WRITE_TOOLS = [
   'pause_training_plan',
   'rename_route',
   'rename_training_plan',
+  'request_gym_routine_delete',
+  'request_gym_routine_edit',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
   'request_run_delete',
@@ -1053,6 +1055,80 @@ Deno.test({
       assertEquals(await (await rpcAs(morgan.token, 'answer_change_request', { ...yes, p_id: gone.change_id })).json(), 'applied');
       assertEquals(await titles(), [], 'approved, the workout is gone');
       await level('add');
+    });
+
+    await t.step('a change to a routine the runner made waits for them, and a shared one is refused', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const post = async (path: string, body: unknown) => {
+        const res = await rest(morgan.token, `/rest/v1/${path}`, {
+          method: 'POST',
+          headers: { ...json, Prefer: 'return=representation' },
+          body: JSON.stringify(body),
+        });
+        assert(res.ok, `the runner's own ${path} (got ${res.status})`);
+        return await res.json();
+      };
+      const answer = async (fn: string, body: unknown) => await post(`rpc/${fn}`, body);
+      const [{ id: routine_id }] = await post('gym_routines?select=id', { author_id: morgan.userId, title: 'E2E typed routine', exercise_count: 1 });
+      const [{ id: exercise_id }] = await post('gym_routine_exercises?select=id', { routine_id, exercise_name: 'Back squat', position: 0 });
+      await post('gym_routine_sets?select=id', { routine_exercise_id: exercise_id, set_index: 0, target_reps_min: 5, target_reps_max: 5, target_weight_kg: 80 });
+      const stored = async () =>
+        await (await rest(
+          morgan.token,
+          `/rest/v1/gym_routines?select=title,exercises:gym_routine_exercises(exercise_name,sets:gym_routine_sets(target_weight_kg))&exercises.order=position&id=eq.${routine_id}`,
+        )).json();
+      const before = [{ title: 'E2E typed routine', exercises: [{ exercise_name: 'Back squat', sets: [{ target_weight_kg: 80 }] }] }];
+      const args = {
+        request_id: crypto.randomUUID(),
+        routine_id,
+        title: 'E2E corrected routine',
+        unit: 'kg',
+        exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 85 }] }, { name: 'Plank', modality: 'time', sets: [{ duration_s: 60 }] }],
+      };
+      refused(await morganMcp.call('request_gym_routine_edit', args), 'request_gym_routine_edit without the edit level');
+      await setLevel(morgan.token, clientId, 'edit');
+      try {
+        const asked = ok(await morganMcp.call('request_gym_routine_edit', args), 'request_gym_routine_edit');
+        assertEquals([asked.kind, asked.routine_id, asked.status, asked.fields], ['gym_routine', routine_id, 'waiting', ['exercises', 'title']]);
+        assertEquals(await stored(), before, 'asking changed nothing');
+        assertEquals(await answer('answer_change_request', { p_id: asked.change_id, p_approve: true }), 'applied', 'the runner approves');
+        assertEquals(await stored(), [{
+          title: 'E2E corrected routine',
+          exercises: [{ exercise_name: 'Back squat', sets: [{ target_weight_kg: 85 }] }, { exercise_name: 'Plank', sets: [{ target_weight_kg: null }] }],
+        }]);
+        assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone');
+        assertEquals(await stored(), before, 'the undo puts every exercise and set back');
+
+        const share = async (on: boolean) => {
+          const res = await rest(morgan.token, `/rest/v1/gym_routines?id=eq.${routine_id}`, {
+            method: 'PATCH',
+            headers: json,
+            body: JSON.stringify({ is_public_template: on }),
+          });
+          await res.body?.cancel();
+          assert(res.ok, `the runner ${on ? 'shares' : 'unshares'} the routine (got ${res.status})`);
+        };
+        await share(true);
+        refused(
+          await morganMcp.call('request_gym_routine_edit', { request_id: crypto.randomUUID(), routine_id, title: 'Shared, renamed' }),
+          'request_gym_routine_edit of a shared routine',
+        );
+        refused(
+          await morganMcp.call('request_gym_routine_delete', { request_id: crypto.randomUUID(), routine_id }),
+          'request_gym_routine_delete of a shared routine',
+        );
+        await share(false);
+
+        const gone = ok(
+          await morganMcp.call('request_gym_routine_delete', { request_id: crypto.randomUUID(), routine_id }),
+          'request_gym_routine_delete',
+        );
+        assertEquals((await stored()).length, 1, 'asking deleted nothing');
+        assertEquals(await answer('answer_change_request', { p_id: gone.change_id, p_approve: true }), 'applied');
+        assertEquals(await stored(), [], 'approved, the routine is in Recently deleted');
+      } finally {
+        await setLevel(morgan.token, clientId, 'add');
+      }
     });
 
     await t.step('a change to a run or a saved meal waits for the runner, and needs the edit level', async () => {

@@ -74,6 +74,7 @@ const KIND_KEYS: Record<string, MessageKey> = {
 	saved_meal: 'waiting.kindSavedMeal',
 	recipe: 'waiting.kindRecipe',
 	run: 'recentlyDeleted.kindRun',
+	gym_routine: 'recentlyDeleted.kindRoutine',
 };
 
 export function kindKey(kind: string): MessageKey {
