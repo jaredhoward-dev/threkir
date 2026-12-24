@@ -45,6 +45,45 @@ test('a missing member reads as null in every form', async () => {
 	assert.equal(await zip.blob('nope.json'), null);
 });
 
+async function backslashFixture(): Promise<Uint8Array> {
+	const zip = new JSZip();
+	zip.file('export_1\\', '');
+	zip.file('export_1\\activities.csv', 'Activity ID\n1\n');
+	zip.file('export_1\\activities\\1.gpx', '<gpx/>');
+	zip.file('export_1/media/a.jpg', 'a');
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+test('backslash member names are listed with slashes, and a folder written that way is no member', async () => {
+	const zip = await openZip(await backslashFixture());
+	assert.deepEqual([...zip.paths].sort(), [
+		'export_1/activities.csv',
+		'export_1/activities/1.gpx',
+		'export_1/media/a.jpg',
+	]);
+	assert.equal(zip.has('export_1/'), false);
+});
+
+test('a backslash-named member is found by either spelling, in every form', async () => {
+	const zip = await openZip(await backslashFixture());
+	for (const path of ['export_1/activities/1.gpx', 'export_1\\activities\\1.gpx', 'export_1\\activities/1.gpx']) {
+		assert.equal(zip.has(path), true, path);
+		assert.equal(await zip.text(path), '<gpx/>', path);
+		assert.deepEqual(await zip.bytes(path), new TextEncoder().encode('<gpx/>'), path);
+		assert.equal(await (await zip.blob(path))!.text(), '<gpx/>', path);
+	}
+	assert.equal(zip.has('export_1\\media\\a.jpg'), true, 'a slash-named member asked for with backslashes');
+});
+
+test('two members whose names differ only by separator are one path, and the first is read', async () => {
+	const zip = new JSZip();
+	zip.file('a/b.txt', 'first');
+	zip.file('a\\b.txt', 'second');
+	const archive = await openZip(await zip.generateAsync({ type: 'uint8array' }));
+	assert.deepEqual(archive.paths, ['a/b.txt']);
+	assert.equal(await archive.text('a\\b.txt'), 'first');
+});
+
 test('input that is not a zip rejects', async () => {
 	await assert.rejects(openZip(new TextEncoder().encode('not a zip at all')));
 });

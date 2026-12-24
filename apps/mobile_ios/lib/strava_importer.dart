@@ -92,15 +92,12 @@ Map<String, Uint8List> readStravaArchiveMembers(
   final input = InputFileStream(zipPath);
   try {
     final archive = ZipDecoder().decodeStream(input);
-    final list = StravaArchiveReader._findActivityList(archive);
-    final prefix = list == null
-        ? ''
-        : list.name.substring(
-            0, list.name.length - StravaArchiveReader._listName.length);
+    final prefix = StravaArchiveReader._prefixOf(
+        StravaArchiveReader._findActivityList(archive));
     final wanted = {for (final p in paths) '$prefix$p': p};
     final out = <String, Uint8List>{};
     for (final f in archive.files) {
-      final rel = wanted[f.name];
+      final rel = wanted[StravaArchiveReader._memberName(f)];
       if (rel == null || !f.isFile) continue;
       final bytes = f.readBytes();
       if (bytes != null) out[rel] = bytes;
@@ -136,6 +133,12 @@ class StravaArchiveBatch {
   final int photos;
   final List<ImportFailure> failures;
 
+  /// The [runs] whose own file is in the archive and will not unpack. The csv
+  /// row is still a whole run, so it is kept without its map and named here,
+  /// apart from [failures]: reading the archive again cannot help it. Web's
+  /// `unreadableMaps` (decisions § 3239).
+  final List<ImportFailure> unreadableMaps;
+
   /// The first row not yet read, where a later [StravaArchive.open] can start.
   final int nextRow;
 
@@ -147,6 +150,7 @@ class StravaArchiveBatch {
     required this.alreadyHere,
     required this.photos,
     required this.failures,
+    this.unreadableMaps = const [],
     required this.nextRow,
   });
 }
@@ -286,9 +290,10 @@ class StravaArchiveReader {
       throw const ImportRefused(ImportRefusalKind.notStravaExport,
           'Not a Strava export: no activities.csv found');
     }
-    _prefix = list.name.substring(0, list.name.length - _listName.length);
+    _prefix = _prefixOf(list);
     for (final f in archive.files) {
-      if (f.isFile) _members[f.name] = f;
+      final name = _memberName(f);
+      if (f.isFile && !name.endsWith('/')) _members[name] = f;
     }
     final rows = const CsvDecoder()
         .convert(utf8.decode(_read(list), allowMalformed: true))
@@ -331,8 +336,9 @@ class StravaArchiveReader {
   static ArchiveFile? _findActivityList(Archive archive) {
     ArchiveFile? nested;
     for (final f in archive.files) {
-      if (f.name == _listName) return f;
-      final parts = f.name.split('/');
+      final name = _memberName(f);
+      if (name == _listName) return f;
+      final parts = name.split('/');
       if (parts.length == 2 &&
           parts.last == _listName &&
           parts.first != '__MACOSX') {
@@ -340,6 +346,29 @@ class StravaArchiveReader {
       }
     }
     return nested;
+  }
+
+  /// A member's path with `/` as the only separator. Some Windows tools write
+  /// `\` when an unpacked export is zipped again, and the decoder keeps the
+  /// name as written.
+  static String _memberName(ArchiveFile file) => file.name.replaceAll(r'\', '/');
+
+  /// The folder `activities.csv` sits in, which every path in it is under.
+  static String _prefixOf(ArchiveFile? list) {
+    if (list == null) return '';
+    final name = _memberName(list);
+    return name.substring(0, name.length - _listName.length);
+  }
+
+  /// Whether [packed] ends in the length of what it unpacked to, as a whole
+  /// gzip stream does. `gzip.decode` hands back what it has of one cut short
+  /// and does not throw, so this is the only sign of it; a stream of several
+  /// members also fails this, which is why a file that still parses is kept.
+  static bool _gzipLengthHolds(Uint8List packed, int length) {
+    if (packed.length < 18) return false;
+    final stated = ByteData.sublistView(packed, packed.length - 4)
+        .getUint32(0, Endian.little);
+    return stated == length & 0xFFFFFFFF;
   }
 
   static Uint8List _read(ArchiveFile file) {
@@ -357,6 +386,7 @@ class StravaArchiveReader {
     final heartRate = <String, Uint8List>{};
     final leftOut = <StravaLeftOutKind, int>{};
     final failures = newImportFailureLog();
+    final unreadableMaps = newImportFailureLog();
     var alreadyHere = 0;
     var photos = 0;
     var points = 0;
@@ -389,7 +419,7 @@ class StravaArchiveReader {
           alreadyHere++;
           continue;
         }
-        final file = _parseTrack(row.filename);
+        final (:file, :unreadable) = _parseTrack(row.filename);
         final run =
             _runFrom(row, file, startedAt, externalId, kind.activityType!);
         runs.add(run);
@@ -412,10 +442,18 @@ class StravaArchiveReader {
         _known.add(externalId);
         _efforts.add(
             (startedAt: startedAt, distanceMetres: run.distanceMetres));
+        if (unreadable != null) {
+          recordImportFailure(
+            unreadableMaps,
+            name: row.name.isEmpty ? row.id : row.name,
+            startedAt: startedAt.toIso8601String(),
+            error: unreadable,
+          );
+        }
       } catch (e) {
         recordImportFailure(
           failures,
-          name: row.name,
+          name: row.name.isEmpty ? row.id : row.name,
           startedAt: row.startedAt?.toIso8601String(),
           error: e,
         );
@@ -429,6 +467,7 @@ class StravaArchiveReader {
       alreadyHere: alreadyHere,
       photos: photos,
       failures: failures.items,
+      unreadableMaps: unreadableMaps.items,
       nextRow: _nextRow,
     );
   }
@@ -490,7 +529,7 @@ class StravaArchiveReader {
         track: track,
         deviceDistancesMetres: stream,
         metadata: {
-          MetadataKeys.title: row.name.isEmpty ? 'Strava import' : row.name,
+          if (row.name.isNotEmpty) MetadataKeys.title: row.name,
           if (row.description.isNotEmpty) MetadataKeys.notes: row.description,
           MetadataKeys.activityType: activityType,
           MetadataKeys.stravaId: row.id,
@@ -513,11 +552,14 @@ class StravaArchiveReader {
     );
   }
 
-  /// The track a row names, or null when it names none: a manual entry or an
-  /// indoor run is the row alone. A named file that is missing or unreadable
-  /// throws, because the archive promised something it does not hold.
-  _ActivityFile? _parseTrack(String path) {
-    if (path.isEmpty) return null;
+  /// The track a row names, or no file when it names none: a manual entry or
+  /// an indoor run is the row alone. A named file that is missing, in a format
+  /// nothing reads or corrupt throws, because the archive promised something
+  /// it does not hold. One that is there and will not unpack is `unreadable`
+  /// instead, and the row still makes a run, as on web (`readTrack` in
+  /// strava-zip.ts).
+  ({_ActivityFile? file, Object? unreadable}) _parseTrack(String path) {
+    if (path.isEmpty) return (file: null, unreadable: null);
     final member = _members['$_prefix$path'];
     if (member == null) {
       throw FormatException(
@@ -528,15 +570,28 @@ class StravaArchiveReader {
     if (!const {'gpx', 'tcx', 'fit'}.contains(format)) {
       throw FormatException('Unsupported file format: $path');
     }
+    const corrupt = (
+      file: null,
+      unreadable: FormatException('Corrupt gzip member'),
+    );
+    var cutShort = false;
     try {
       var bytes = _read(member);
-      if (path.toLowerCase().endsWith('.gz') && bytes.isNotEmpty) {
-        bytes = Uint8List.fromList(gzip.decode(bytes));
+      if (path.toLowerCase().endsWith('.gz')) {
+        if (bytes.isEmpty) return corrupt;
+        final packed = bytes;
+        try {
+          bytes = Uint8List.fromList(gzip.decode(packed));
+        } on FormatException {
+          return corrupt;
+        }
+        cutShort = !_gzipLengthHolds(packed, bytes.length);
       }
       if (bytes.isEmpty) throw const FormatException('the file is empty');
+      final _ActivityFile file;
       switch (format) {
         case 'gpx':
-          return (
+          file = (
             route: RouteParser.fromGpx(utf8.decode(bytes)),
             distancesMetres: null,
             totalMetres: null,
@@ -546,7 +601,7 @@ class StravaArchiveReader {
         case 'tcx':
           final xml = utf8.decode(bytes);
           final tcx = RouteParser.tcxWithDistances(xml);
-          return (
+          file = (
             route: tcx.route,
             distancesMetres: tcx.distancesMetres,
             totalMetres: tcx.route.waypoints.length < 2
@@ -559,7 +614,7 @@ class StravaArchiveReader {
           );
         default:
           final fit = FitParser.parseActivity(bytes);
-          return (
+          file = (
             route: fit.route,
             distancesMetres: fit.distancesMetres,
             totalMetres: fit.sessionDistanceMetres,
@@ -567,7 +622,9 @@ class StravaArchiveReader {
             heartRate: fit.heartRateSeries,
           );
       }
+      return (file: file, unreadable: null);
     } catch (e) {
+      if (cutShort) return corrupt;
       throw FormatException('Could not parse $path: $e');
     } finally {
       // Not `closeSync`: every member shares the archive's one file handle.
