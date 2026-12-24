@@ -72,6 +72,8 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   // The runner's data is changed by their answer in Threkir, not by the request.
   request_gym_workout_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_gym_workout_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_session_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_session_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_saved_meal_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_water_total: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },

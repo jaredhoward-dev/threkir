@@ -113,6 +113,8 @@ const WRITE_TOOLS = [
   'request_gym_workout_edit',
   'request_run_edit',
   'request_saved_meal_edit',
+  'request_session_delete',
+  'request_session_edit',
   'request_water_total',
   'resume_training_plan',
   'retire_gear',
@@ -1049,6 +1051,9 @@ Deno.test({
       assert(JSON.stringify(session).includes(made.plan_id), 'the session reads back with its plan');
       const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public,metadata->>session_adherence&id=eq.${logged.workout_id}`);
       assertEquals(await row.json(), [{ is_public: false, session_adherence: 'completed' }], 'the app reads it, private');
+      const change = { request_id: crypto.randomUUID(), workout_id: logged.workout_id };
+      refused(await morganMcp.call('request_session_edit', { ...change, title: 'Renamed' }), 'request_session_edit without the edit level');
+      refused(await morganMcp.call('request_session_delete', change), 'request_session_delete without the edit level');
       const undone = ok(await morganMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), 'undo_gym_workout on a session');
       assertEquals(typeof undone.restorable_until, 'string', 'an undone session can be restored');
       const deleted = ok(await morganMcp.call('delete_session_plan', { plan_id: made.plan_id }), 'delete_session_plan');

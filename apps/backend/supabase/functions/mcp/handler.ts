@@ -137,7 +137,7 @@ import { type RaceDeps, registerRaceTools } from './race_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
 import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
-import { registerSessionLogTools, type SessionLogDeps } from './session_log_tools.ts';
+import { registerSessionChangeTools, registerSessionLogTools, type SessionLogDeps } from './session_log_tools.ts';
 import { type OwnDataDeps, registerOwnDataTools } from './own_data_tools.ts';
 import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tools.ts';
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
@@ -615,6 +615,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.plan_upkeep && deps.planUpkeep) {
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.own_data_write && deps.ownData) {
+    registerSessionChangeTools(server, deps.ownData, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.own_data_write && deps.ownData) {
     registerOwnDataTools(server, deps.ownData, { water: flags.water_write && flags.food_log, savedMeals: flags.saved_meals }, (auth) =>

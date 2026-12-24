@@ -5,13 +5,27 @@
 /// flag, the plan's owner and every count, and works out adherence; this file
 /// shapes what goes in and words what comes back. undo_gym_workout takes a
 /// logged session back.
+///
+/// request_session_edit and request_session_delete ask the runner to approve a
+/// change to any finished session of theirs, through the gym workout's own
+/// request functions (migration 20280604100100) behind `mcp_own_data_write`.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
 import { GYM_LOG_MAX_DURATION_S, GYM_LOGS_A_DAY } from './gym_log_tools.ts';
 import { GymWriteError } from './gym_tools.ts';
+import {
+  type AskedChange,
+  askedText,
+  OWN_CHANGES_WAITING,
+  OWN_DELETES_A_DAY,
+  OWN_EDITS_A_DAY,
+  type OwnDataDeps,
+  ownDataErrorText,
+  WHERE_TO_ANSWER,
+} from './own_data_tools.ts';
 import { type Adherence, isUuid, MAX_ITEM_REPEATS, PLAN_MAX_ITEMS, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
-import { isTimestampWithOffset, REQUEST_ID_SCHEMA, TIMESTAMP_WITH_OFFSET_PATTERN } from './training_writes.ts';
+import { isTimestampWithOffset, REQUEST_ID_PATTERN, REQUEST_ID_SCHEMA, TIMESTAMP_WITH_OFFSET_PATTERN } from './training_writes.ts';
 
 /// The most steps one item can make: 10 block rounds, its repeats, two sides.
 export const SESSION_LOG_MAX_ITEM_STEPS = 10 * MAX_ITEM_REPEATS * 2;
@@ -122,6 +136,95 @@ export function registerSessionLogTools(server: McpServer, deps: SessionLogDeps,
         if (refused === null) throw err;
         return refusal(refused);
       }
+    },
+  );
+}
+
+export type SessionEditRequest = {
+  request_id: string;
+  workout_id: string;
+  title?: string | null;
+  notes?: string | null;
+  started_at?: string;
+  duration_s?: number;
+};
+
+export type SessionChangeDeps = Pick<OwnDataDeps, 'requestWorkoutEdit' | 'requestWorkoutDelete'>;
+
+const ASKS = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const ASK_REQUEST_ID = {
+  type: 'string',
+  pattern: REQUEST_ID_PATTERN,
+  description:
+    'A new UUID you make up for this one request. Send the same request_id again only to retry the same call (after a timeout or a lost reply): a repeat answers how the first one stands and asks nothing new.',
+} as const;
+const SESSION_ID = { type: 'string', pattern: UUID_PATTERN, description: 'workout_id from list_workout_sessions.' } as const;
+const ONLY_ASKS =
+  `This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. A new request about the same session replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. A session you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered.`;
+
+async function ask(request: () => Promise<AskedChange>) {
+  try {
+    const body = await request();
+    return { content: [{ type: 'text' as const, text: askedText(body) }], structuredContent: body };
+  } catch (err) {
+    const refused = ownDataErrorText(err);
+    if (refused === null) throw err;
+    return refusal(refused);
+  }
+}
+
+export function registerSessionChangeTools(server: McpServer, deps: SessionChangeDeps, tokenOf: (authInfo: unknown) => string): void {
+  server.registerTool(
+    'request_session_edit',
+    {
+      title: 'Ask the runner to approve an edit to a finished session',
+      description:
+        `Asks the runner to approve a correction to one finished follow-along session in their history: its title, notes, start or length. Use it when the runner says one of those is wrong, and read the session with list_workout_sessions first. Send only what should change; a field you leave out stays as it is. The steps of a session, what was skipped and how it reads (completed or partial) come from its plan and cannot be changed: if those are wrong, the runner can delete the session and it can be logged again. ${ONLY_ASKS} Connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
+      inputSchema: strictInput<SessionEditRequest>({
+        type: 'object',
+        properties: {
+          request_id: ASK_REQUEST_ID,
+          workout_id: SESSION_ID,
+          title: { type: ['string', 'null'], maxLength: 120, description: 'The new title; null clears it. Heart rate is refused.' },
+          notes: { type: ['string', 'null'], maxLength: 1000, description: 'The new notes, whole; null clears them. Heart rate is refused.' },
+          started_at: {
+            type: 'string',
+            pattern: TIMESTAMP_WITH_OFFSET_PATTERN,
+            description: 'When it started, as an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.',
+          },
+          duration_s: { type: 'integer', minimum: 1, maximum: GYM_LOG_MAX_DURATION_S, description: 'Length of the whole session in seconds, rests included.' },
+        },
+        required: ['request_id', 'workout_id'],
+        additionalProperties: false,
+      }),
+      annotations: ASKS,
+    },
+    async (args, ctx) => {
+      if (!isUuid(args.workout_id)) return refusal('"workout_id" is not a session id.');
+      if (args.started_at !== undefined && !isTimestampWithOffset(args.started_at)) {
+        return refusal('"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.');
+      }
+      return await ask(() => deps.requestWorkoutEdit(tokenOf(ctx.http?.authInfo), args));
+    },
+  );
+
+  server.registerTool(
+    'request_session_delete',
+    {
+      title: 'Ask the runner to approve deleting a finished session',
+      description:
+        `Asks the runner to approve deleting one finished follow-along session from their history. Use it only when the runner says they want that session gone, and tell them which one you are asking about (its plan and date). Its plan is not touched. ${ONLY_ASKS} Once approved, the session goes to Recently deleted, where the runner can restore it for 28 days; if Recently deleted is not on for them, the request is refused and they can delete the session in Threkir. Connected apps can ask for at most ${OWN_DELETES_A_DAY} deletes a day.`,
+      inputSchema: strictInput<{ request_id: string; workout_id: string }>({
+        type: 'object',
+        properties: { request_id: ASK_REQUEST_ID, workout_id: SESSION_ID },
+        required: ['request_id', 'workout_id'],
+        additionalProperties: false,
+      }),
+      annotations: ASKS,
+    },
+    async (args, ctx) => {
+      if (!isUuid(args.workout_id)) return refusal('"workout_id" is not a session id.');
+      return await ask(() => deps.requestWorkoutDelete(tokenOf(ctx.http?.authInfo), args.workout_id, args.request_id));
     },
   );
 }

@@ -89,6 +89,8 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   undo_gym_workout: { workout_id: ID },
   request_gym_workout_edit: { request_id: REQUEST, workout_id: ID, title: 'Legs' },
   request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
+  request_session_edit: { request_id: REQUEST, workout_id: ID, title: 'Hips' },
+  request_session_delete: { request_id: REQUEST, workout_id: ID },
   request_water_total: { request_id: REQUEST, date: '2026-12-21', amount: 1000, unit: 'ml' },
   request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
   request_run_edit: { request_id: REQUEST, run_id: ID, title: 'River loop' },

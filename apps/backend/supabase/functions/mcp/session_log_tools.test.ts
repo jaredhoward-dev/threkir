@@ -7,7 +7,8 @@ import {
   type SessionStepResult,
 } from '../../../../web/src/lib/social/session_steps.ts';
 import { GymWriteError } from './gym_tools.ts';
-import { makeMcpHandler } from './handler.ts';
+import { makeMcpHandler, type McpDeps } from './handler.ts';
+import type { AskedChange } from './own_data_tools.ts';
 import { SESSION_LOG_MAX_ITEM_STEPS, type SessionLogDeps, sessionLogErrorText } from './session_log_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
@@ -178,4 +179,72 @@ Deno.test('the function clamps rounds and repeats where expandSessionSteps does,
   assertStringIncludes(sql, 'v_completed * 5 >= v_total * 4');
   assertStringIncludes(sql, "i.kind <> 'rest'");
   assertEquals(SESSION_LOG_MAX_ITEM_STEPS, MAX_SESSION_ROUNDS * MAX_SESSION_REPEATS * 2);
+});
+
+function asking() {
+  const calls: unknown[] = [];
+  const asked = (action: 'edit' | 'delete', fields: string[] | null): AskedChange => ({
+    change_id: '3d400000-0000-4000-8000-0000000000c1',
+    kind: 'gym_workout',
+    workout_id: WORKOUT_ID,
+    started_at: '2026-12-18T12:30:00+00:00',
+    action,
+    fields,
+    status: 'waiting',
+    expires_at: '2026-12-19T12:30:00+00:00',
+    repeated: false,
+  });
+  const ownData = {
+    requestWorkoutEdit: (token: string, payload: Record<string, unknown>) => {
+      calls.push({ dep: 'edit', token, payload });
+      return Promise.resolve(asked('edit', Object.keys(payload).filter((k) => k !== 'request_id' && k !== 'workout_id')));
+    },
+    requestWorkoutDelete: (token: string, workoutId: string, requestId: string) => {
+      calls.push({ dep: 'delete', token, workoutId, requestId });
+      return Promise.resolve(asked('delete', null));
+    },
+  } as unknown as McpDeps['ownData'];
+  const handler = (flags: Partial<ToolFlags>) =>
+    makeMcpHandler(testDeps({ ownData, readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, ...flags }) }));
+  return { handler, calls };
+}
+const callTool = (handler: (r: Request) => Promise<Response>, name: string, args: Record<string, unknown>) =>
+  rpc(handler, 'tools/call', { name, arguments: args });
+
+Deno.test('the two session requests are served only where an app may ask to change what the runner entered', async () => {
+  const names = async (flags: Partial<ToolFlags>) =>
+    (await rpc(asking().handler(flags), 'tools/list')).result.tools
+      .map((t: { name: string }) => t.name).filter((n: string) => n.startsWith('request_session_')).sort();
+  assertEquals(await names({ own_data_write: true }), ['request_session_delete', 'request_session_edit']);
+  assertEquals(await names({ gym_log_write: true, plan_write: true }), []);
+});
+
+Deno.test('request_session_edit asks for the title, notes, start and length, and never for steps or sets', async () => {
+  const { handler, calls } = asking();
+  const h = handler({ own_data_write: true });
+  const edit = { request_id: 'req-sedit-0001', workout_id: WORKOUT_ID, title: 'Morning pilates', duration_s: 1200 };
+  const res = await callTool(h, 'request_session_edit', edit);
+  assertEquals(res.result.structuredContent.fields, ['title', 'duration_s']);
+  assertStringIncludes(res.result.content[0].text, 'Nothing has changed yet');
+  assertEquals(calls, [{ dep: 'edit', token: TOKEN, payload: edit }]);
+  for (const field of ['exercises', 'unit', 'steps', 'adherence', 'session_adherence', 'is_public', 'plan_id']) {
+    assertStringIncludes(refusedText(await callTool(h, 'request_session_edit', { ...edit, [field]: 'x' })), field);
+  }
+  refusedText(await callTool(h, 'request_session_edit', { ...edit, workout_id: 'latest' }));
+  refusedText(await callTool(h, 'request_session_edit', { ...edit, started_at: '2026-12-18T07:30:00' }));
+  assertEquals(calls.length, 1);
+});
+
+Deno.test('request_session_delete asks, and says nothing is deleted yet', async () => {
+  const { handler, calls } = asking();
+  const res = await callTool(handler({ own_data_write: true }), 'request_session_delete', { request_id: 'req-sdel-0001', workout_id: WORKOUT_ID });
+  assertEquals([res.result.structuredContent.action, res.result.structuredContent.status], ['delete', 'waiting']);
+  assertStringIncludes(res.result.content[0].text, 'Nothing has changed yet');
+  assertEquals(calls, [{ dep: 'delete', token: TOKEN, workoutId: WORKOUT_ID, requestId: 'req-sdel-0001' }]);
+});
+
+Deno.test('a session may be asked about and its sets may not: the database agrees', async () => {
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280604100100_change_requests_session_workouts.sql', import.meta.url));
+  assert(!/not \(g\.metadata \? 'session_plan_id'\)/.test(sql), 'gym_workout_to_change no longer leaves sessions out');
+  assertStringIncludes(sql, "if v_workout.metadata ? 'session_plan_id' and payload ?| array['exercises', 'unit'] then");
 });
