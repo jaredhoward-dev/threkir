@@ -2,17 +2,18 @@
 -- nutrition plan read and set, and a body weight saved and never read back,
 -- by a connected app.
 --
---   1. A plan is made and followed from today, read back as the app has it,
---      replaced only at the edit level, within the plan form's bounds, and a
---      plan someone else wrote is refused.
+--   1. A plan is made and followed from today, within the plan form's bounds,
+--      and read back as the app has it. A plan the runner already follows,
+--      their own or someone else's, or one set to start later, is never
+--      changed or replaced, at any level.
 --   2. A weight entry is saved once per request id, in kg or lb, within the
 --      app's bounds, and the settings mirror follows. The targets follow it
 --      exactly as they follow a weight saved in the app.
---   3. No reply and no error of the weight function holds a weight, and no
---      stored request does.
+--   3. No reply and no error of the weight function holds a weight, no stored
+--      request does, and the targets function answers the role with none.
 --   4. The switches, the consent, the page and the session are all needed.
 begin;
-select plan(56);
+select plan(58);
 select tests.connector_on_newest_page();
 create or replace function private.mcp_app_level() returns text
   language sql stable security definer set search_path = '' as $$ select current_setting('test.level') $$;
@@ -79,25 +80,25 @@ set local role mcp_connector;
 select is(mcp_nutrition_plan(), jsonb_build_object('date', pg_temp.today(), 'following', false, 'plan', null,
     'following_since', null, 'written_by_runner', null), 'with no plan followed the read says so');
 select is(mcp_set_nutrition_plan('{"title":"  Base  ","target_calories":2400,"target_protein_g":140.04}'),
-  '{"created":true,"changed":true,"previous":null,"plan":{"title":"Base","notes":null,"goal_phase":"maintain","target_calories":2400.0,"target_protein_g":140.0,"target_carbs_g":null,"target_fat_g":null,"training_calories":null,"training_carbs_g":null}}'::jsonb,
-  'the first save makes a plan from the form''s fields');
+  '{"created":true,"changed":true,"plan":{"title":"Base","notes":null,"goal_phase":"maintain","target_calories":2400.0,"target_protein_g":140.0,"target_carbs_g":null,"target_fat_g":null,"training_calories":null,"training_carbs_g":null}}'::jsonb,
+  'with no plan followed, a save makes one from the form''s fields');
 select is(mcp_nutrition_plan() - 'plan', jsonb_build_object('date', pg_temp.today(), 'following', true,
     'following_since', pg_temp.today(), 'written_by_runner', true), 'and the runner follows it from today');
 select is((mcp_nutrition_targets(pg_temp.today()) ->> 'source'), 'nutrition_plan', 'the day''s targets come from it');
 select is((mcp_nutrition_targets(pg_temp.today()) #>> '{targets,calories,target}')::numeric, 2400::numeric, 'with its calories');
-select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":2600}') $$, 'MCPF1', null,
-  'changing a plan the runner follows needs the edit level');
+select is(mcp_set_nutrition_plan('{"title":"Base","target_calories":2400,"target_protein_g":140}') - 'plan',
+  '{"created":false,"changed":false}'::jsonb, 'the same plan sent again saves nothing twice');
+select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":2600}') $$, 'MCPN1',
+  'The runner already follows a nutrition plan, and a connected app cannot change or replace it. Tell them what you would change; they change it in Threkir, under Nutrition.',
+  'a plan the runner follows is not changed by a connected app');
 reset role;
 set local test.level = 'edit';
 set local role mcp_connector;
-select is(mcp_set_nutrition_plan('{"title":"Base","target_calories":2600,"goal_phase":"build","notes":"More on long days","training_calories":3000}')
-    - 'plan', '{"created":false,"changed":true,"previous":{"title":"Base","notes":null,"goal_phase":"maintain","target_calories":2400.0,"target_protein_g":140.0,"target_carbs_g":null,"target_fat_g":null,"training_calories":null,"training_carbs_g":null}}'::jsonb,
-  'at the edit level the plan is replaced and the reply holds what it was');
-select is(mcp_nutrition_plan() -> 'plan',
-  '{"title":"Base","notes":"More on long days","goal_phase":"build","target_calories":2600.0,"target_protein_g":null,"target_carbs_g":null,"target_fat_g":null,"training_calories":3000.0,"training_carbs_g":null}'::jsonb,
-  'a field left out is cleared, as the form saves every field');
-select is(mcp_set_nutrition_plan('{"title":"Base","target_calories":2600,"goal_phase":"build","notes":"More on long days","training_calories":3000}')
-    -> 'changed', 'false'::jsonb, 'the same plan again changes nothing');
+select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":2600}') $$, 'MCPN1', null,
+  'nor at the edit level');
+reset role;
+set local test.level = 'add';
+set local role mcp_connector;
 select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":1199}') $$, 'MCPV1', null, 'calories start where the form does');
 select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":12001}') $$, 'MCPV1', null, 'and end there');
 select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base"}') $$, 'MCPV1', null, 'calories are needed');
@@ -113,8 +114,9 @@ select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calor
 select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":2400,"author_id":"5d100000-0000-4000-8000-0000000000b2"}') $$, 'MCPV1', null, 'the owner cannot be named');
 select throws_ok($$ select mcp_set_nutrition_plan(null) $$, 'MCPV1', null, 'and a payload is needed');
 reset role;
-select is((select count(*)::int from nutrition_plans where author_id = '5d100000-0000-4000-8000-0000000000a1'), 1,
-  'no refusal left a plan, and the change made no second one');
+select is((select count(*) || '/' || max(n.title) || '/' || max(n.target_calories) from nutrition_plans n
+            where n.author_id = '5d100000-0000-4000-8000-0000000000a1'), '1/Base/2400.0',
+  'no refusal left a second plan or changed the first');
 
 -- Runner b follows a plan runner a wrote.
 insert into nutrition_plan_assignments (plan_id, client_id, assigned_by, start_date, status)
@@ -128,14 +130,27 @@ reset role;
 select is((select title from nutrition_plans where author_id = '5d100000-0000-4000-8000-0000000000a1'), 'Base', 'it stands');
 delete from nutrition_plan_assignments where client_id = '5d100000-0000-4000-8000-0000000000b2';
 
--- An older plan followed until today ends yesterday, as the app's Follow ends it.
+-- A plan set to start later would be removed by following a new one from today.
+update nutrition_plan_assignments set start_date = pg_temp.today() + 1
+ where client_id = '5d100000-0000-4000-8000-0000000000a1';
+select pg_temp.as_app();
+set local role mcp_connector;
+select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Taper","target_calories":2200}') $$, 'MCPN1',
+  'The runner has a nutrition plan set to start on a later day, and a connected app cannot replace it. They can change it in Threkir, under Nutrition.',
+  'with a plan set to start later nothing is saved');
+reset role;
+select is((select count(*) || '/' || min(a.start_date) || '/' || (select count(*) from nutrition_plans n where n.author_id = a.client_id)
+             from nutrition_plan_assignments a where a.client_id = '5d100000-0000-4000-8000-0000000000a1' and a.status = 'active'
+            group by a.client_id),
+  '1/' || (pg_temp.today() + 1) || '/1', 'and the plan waiting to start is still there, with no second plan');
+
+-- A plan that ended yesterday governs nothing today.
 update nutrition_plan_assignments set start_date = pg_temp.today() - 5, end_date = pg_temp.today() - 1, status = 'ended'
  where client_id = '5d100000-0000-4000-8000-0000000000a1';
 select pg_temp.as_app();
-set local test.level = 'add';
 set local role mcp_connector;
 select is(mcp_set_nutrition_plan('{"title":"Taper","target_calories":2200}') -> 'created', 'true'::jsonb,
-  'with no plan governing today a new one is made at the add level');
+  'with no plan governing today and none waiting, a new one is made');
 reset role;
 select is((select count(*)::int from nutrition_plan_assignments
             where client_id = '5d100000-0000-4000-8000-0000000000a1' and status = 'active' and start_date = pg_temp.today()), 1,
@@ -164,6 +179,10 @@ grant all on seen to public;
 select pg_temp.as_app();
 set local role mcp_connector;
 insert into seen select 'app', mcp_nutrition_targets(pg_temp.today()) -> 'targets';
+select ok(not exists (select 1 from jsonb_path_query(mcp_nutrition_targets(pg_temp.today()), '$.** ? (@.type() == "number")') as n(v)
+                       where (n.v #>> '{}')::numeric in (84.96, 187.3))
+  and mcp_nutrition_targets(pg_temp.today())::text !~* '"[a-z_]*(weight|height|age|sex|gender|birth)[a-z_]*" *:',
+  'called directly by the connector role after a save, the targets hold no weight, height, age or sex, only what follows from them');
 reset role;
 select pg_temp.forget_weights();
 select pg_temp.as_phone();

@@ -69,6 +69,8 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   log_gym_workout: { does: 'add', repeatable: true },
   log_session: { does: 'add', repeatable: true },
   log_saved_meal: { does: 'add', repeatable: true },
+  // No request_id: a second plan is refused while the first is followed, so a repeat is not hinted as safe.
+  set_nutrition_plan: { does: 'add', repeatable: false },
   // Its request_id is optional; without one a repeat overlaps the first run and is refused.
   log_manual_run: {
     does: 'add',
@@ -106,7 +108,6 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   // Each sets a state, so a repeat finds it set.
   retire_gear: { does: 'change', repeatable: true },
   set_goals: { does: 'change', repeatable: true },
-  set_nutrition_plan: { does: 'change', repeatable: true },
   tag_run_gear: { does: 'change', repeatable: true },
   undo_plan_change: { does: 'change', repeatable: true },
   update_food_entry: { does: 'change', repeatable: true },

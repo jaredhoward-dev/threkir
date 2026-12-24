@@ -1,6 +1,6 @@
 /// The nutrition plan and body weight from a connected app (issue #1684 P5.8,
-/// decisions § 3275): read and set the plan the runner follows, and save a
-/// weight entry that is never read back. Each tool is one SECURITY DEFINER
+/// decisions § 3275): read the plan the runner follows, save one when they
+/// follow none, and save a weight entry that is never read back. Each tool is one SECURITY DEFINER
 /// function (migration 20280606100000) that checks the switches, the consent
 /// page, the app's level, health data consent and the limits; this file
 /// describes the tools and words what comes back. Nothing here is given a
@@ -30,7 +30,7 @@ export type NutritionPlanRead = {
   following_since: string | null;
   written_by_runner: boolean | null;
 };
-export type NutritionPlanSaved = { created: boolean; changed: boolean; plan: NutritionPlan; previous: NutritionPlan | null };
+export type NutritionPlanSaved = { created: boolean; changed: boolean; plan: NutritionPlan };
 export type BodyWeightEntry = { request_id: string; amount: number; unit: 'kg' | 'lb' };
 export type BodyWeightSaved = { saved: true; repeated: boolean; date: string };
 
@@ -68,11 +68,8 @@ export function planReadText(r: NutritionPlanRead): string {
 }
 
 export function planSavedText(r: NutritionPlanSaved): string {
-  if (!r.changed) return `The plan "${r.plan.title}" already held exactly that; nothing was changed.`;
-  if (r.created) {
-    return `Saved the plan "${r.plan.title}" and the runner follows it from today: ${r.plan.target_calories} kcal a day. They can stop following it in Threkir, under Nutrition.`;
-  }
-  return `Changed the plan the runner follows to "${r.plan.title}": ${r.plan.target_calories} kcal a day. "previous" is what it held; sending that to set_nutrition_plan puts it back.`;
+  if (!r.created) return `The runner already follows the plan "${r.plan.title}" with exactly these fields; nothing was saved again.`;
+  return `Saved the plan "${r.plan.title}" and the runner follows it from today: ${r.plan.target_calories} kcal a day. You cannot change it from here; they change it or stop following it in Threkir, under Nutrition.`;
 }
 
 export function weightSavedText(r: BodyWeightSaved): string {
@@ -125,9 +122,9 @@ export function registerNutritionPlanTools(
   server.registerTool(
     'set_nutrition_plan',
     {
-      title: 'Set nutrition plan',
+      title: 'Save a nutrition plan',
       description:
-        'Sets the nutrition plan the runner follows, with the fields of the plan form in Threkir. Show the runner the whole plan and get their yes first. When they follow no plan, this saves one and they follow it from today. When they follow a plan they wrote, this replaces every field of it, so read it with get_nutrition_plan and send the fields that should stay as well; a field left out or null is cleared. That needs the runner to have allowed this app to edit. A plan someone else wrote cannot be changed. Only targets the runner asked for or agreed to: this is not medical or dietary advice, and never set a target to make someone eat less than they said they want to. "previous" in the reply is what the plan held; sending it back undoes the change. At most 10 changes a day. Needs health data consent turned on in Threkir.',
+        'Saves a nutrition plan for a runner who follows none, with the fields of the plan form in Threkir, and they follow it from today. It only adds: when the runner already follows a plan, or has one set to start later, nothing is saved and nothing is changed, and they change it themselves in Threkir, under Nutrition; read it with get_nutrition_plan and tell them what you would change. Show the runner the whole plan and get their yes first, because you cannot change or remove it afterwards. A field left out has no target. Only targets the runner asked for or agreed to: this is not medical or dietary advice, and never set a target to make someone eat less than they said they want to. The same plan sent again saves nothing twice. At most 10 plans a day. Needs health data consent turned on in Threkir.',
       inputSchema: strictInput<NutritionPlanInput>({
         type: 'object',
         properties: {
@@ -144,7 +141,7 @@ export function registerNutritionPlanTools(
         required: ['title', 'target_calories'],
         additionalProperties: false,
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     (args, ctx) => answer(() => deps.set(tokenOf(ctx.http?.authInfo), args), planSavedText),
   );

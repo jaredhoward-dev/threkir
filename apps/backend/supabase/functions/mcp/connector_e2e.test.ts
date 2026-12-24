@@ -1471,7 +1471,8 @@ Deno.test({
       assertEquals(plans.map((p: { target_calories: number }) => p.target_calories), [2500], 'the app holds the plan');
       const read = ok(await alexMcp.call('get_nutrition_plan', {}), 'get_nutrition_plan');
       assertEquals([read.following, read.plan.title, read.written_by_runner], [true, title, true], 'and the runner follows it');
-      refused(await alexMcp.call('set_nutrition_plan', { ...plan, target_calories: 2700 }), 'set_nutrition_plan over a followed plan without the edit level');
+      refused(await alexMcp.call('set_nutrition_plan', { ...plan, target_calories: 2700 }), 'set_nutrition_plan over a plan the runner follows');
+      assertEquals(ok(await alexMcp.call('set_nutrition_plan', plan), 'set_nutrition_plan again').created, false, 'the same plan again saves nothing twice');
 
       const entry = { request_id: crypto.randomUUID(), amount: 187.3, unit: 'lb' };
       const first = await alexMcp.call('log_body_weight', entry);

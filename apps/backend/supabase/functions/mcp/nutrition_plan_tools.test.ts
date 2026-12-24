@@ -27,7 +27,7 @@ const PLAN = {
   training_carbs_g: null,
 };
 const READ: NutritionPlanRead = { date: '2026-12-23', following: true, plan: PLAN, following_since: '2026-12-01', written_by_runner: true };
-const SAVED: NutritionPlanSaved = { created: true, changed: true, plan: PLAN, previous: null };
+const SAVED: NutritionPlanSaved = { created: true, changed: true, plan: PLAN };
 const WEIGHED: BodyWeightSaved = { saved: true, repeated: false, date: '2026-12-23' };
 
 /// Amounts whose digits appear in nothing else these tools say: no date, limit,
@@ -151,8 +151,8 @@ Deno.test('set_nutrition_plan sends the form\'s fields as given and refuses any 
     assert(res.error || res.result.isError, JSON.stringify(bad));
   }
   assertEquals(calls.length, 1, 'a refused plan never reaches the database');
-  assertStringIncludes(planSavedText({ ...SAVED, created: false, previous: PLAN }), 'puts it back');
-  assertStringIncludes(planSavedText({ ...SAVED, created: false, changed: false }), 'nothing was changed');
+  assertStringIncludes(planSavedText(SAVED), 'cannot change it from here');
+  assertStringIncludes(planSavedText({ ...SAVED, created: false, changed: false }), 'nothing was saved again');
 });
 
 Deno.test('a refusal the database raised is passed on in its own words, and anything else is not dressed up', async () => {

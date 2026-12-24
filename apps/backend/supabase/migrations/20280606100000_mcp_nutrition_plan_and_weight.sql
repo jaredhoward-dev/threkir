@@ -10,10 +10,11 @@
 --     latest start), or that there is none.
 --   * mcp_set_nutrition_plan(payload) takes the nine fields of the app's plan
 --     form, within the form's bounds (calories from 1200, where the column
---     allows 1000). With no plan governing today it makes one and follows it
---     from today, ending the others as the app's Follow does. With one the
---     runner wrote, it replaces that plan's fields, which needs the "add,
---     edit and delete" level. A plan someone else wrote is refused.
+--     allows 1000). It only adds: with no plan governing today and none set
+--     to start later, it makes one and follows it from today. A plan the
+--     runner already follows, their own or someone else's, is never changed
+--     or replaced here, and neither is one waiting to start; the runner does
+--     that in the app. The same plan sent again answers that it is there.
 --   * mcp_log_body_weight(payload) appends one body_metrics row and sets the
 --     settings mirror, as Settings, Body metrics does, so every target and
 --     calorie estimate follows it. No reply, error or stored request holds
@@ -254,7 +255,6 @@ declare
   v_training_carbs numeric;
   v_assignment public.nutrition_plan_assignments;
   v_plan public.nutrition_plans;
-  v_previous jsonb;
   v_new jsonb;
   v_allowed boolean;
 begin
@@ -296,42 +296,37 @@ begin
   v_training_calories := private.mcp_nutrition_plan_number(payload, 'training_calories', 1200, 12000);
   v_training_carbs := private.mcp_nutrition_plan_number(payload, 'training_carbs_g', 0, 2000);
 
-  v_assignment := private.mcp_governing_nutrition_assignment(v_uid, v_today);
-  if v_assignment.id is not null then
-    select n.* into v_plan from public.nutrition_plans n where n.id = v_assignment.plan_id for update;
-    if v_plan.author_id is distinct from v_uid then
-      raise exception 'The plan the runner follows was written by someone else, so a connected app cannot change it. The runner can follow another plan in Threkir.'
-        using errcode = 'MCPN1';
-    end if;
-    perform private.mcp_require_level('edit');
-    v_previous := private.mcp_nutrition_plan_json(v_plan);
-  end if;
-
   v_new := jsonb_build_object(
     'title', v_title, 'notes', v_notes, 'goal_phase', v_phase, 'target_calories', v_calories,
     'target_protein_g', v_protein, 'target_carbs_g', v_carbs, 'target_fat_g', v_fat,
     'training_calories', v_training_calories, 'training_carbs_g', v_training_carbs);
-  if v_previous is not null and v_previous = v_new then
-    return jsonb_build_object('created', false, 'changed', false, 'plan', v_previous, 'previous', null);
+
+  v_assignment := private.mcp_governing_nutrition_assignment(v_uid, v_today);
+  if v_assignment.id is not null then
+    select n.* into v_plan from public.nutrition_plans n where n.id = v_assignment.plan_id;
+    if v_plan.author_id is distinct from v_uid then
+      raise exception 'The plan the runner follows was written by someone else, so a connected app cannot change it. The runner can follow another plan in Threkir.'
+        using errcode = 'MCPN1';
+    end if;
+    -- A call sent again after the plan was made.
+    if private.mcp_nutrition_plan_json(v_plan) = v_new then
+      return jsonb_build_object('created', false, 'changed', false, 'plan', v_new);
+    end if;
+    raise exception 'The runner already follows a nutrition plan, and a connected app cannot change or replace it. Tell them what you would change; they change it in Threkir, under Nutrition.'
+      using errcode = 'MCPN1';
+  end if;
+  -- Following a new plan from today would remove a plan set to start later.
+  if exists (select 1 from public.nutrition_plan_assignments a
+              where a.client_id = v_uid and a.status = 'active' and a.start_date > v_today) then
+    raise exception 'The runner has a nutrition plan set to start on a later day, and a connected app cannot replace it. They can change it in Threkir, under Nutrition.'
+      using errcode = 'MCPN1';
   end if;
 
   select c.allowed into v_allowed
     from public.check_rate_limit(v_uid, 'mcp_nutrition_plan_day', c_saves_a_day, 86400) c;
   if not v_allowed then
-    raise exception 'Connected apps can change the nutrition plan at most % times a day; nothing was changed. The runner can change it in Threkir.', c_saves_a_day
+    raise exception 'Connected apps can save a nutrition plan at most % times a day; nothing was saved. The runner can do it in Threkir.', c_saves_a_day
       using errcode = 'MCPL1';
-  end if;
-
-  if v_previous is not null then
-    update public.nutrition_plans n
-       set title = v_title, notes = v_notes, goal_phase = v_phase, target_calories = v_calories,
-           target_protein_g = v_protein, target_carbs_g = v_carbs, target_fat_g = v_fat,
-           training_calories = v_training_calories, training_carbs_g = v_training_carbs,
-           last_modified_at = now()
-     where n.id = v_plan.id
-    returning n.* into v_plan;
-    return jsonb_build_object('created', false, 'changed', true,
-                              'plan', private.mcp_nutrition_plan_json(v_plan), 'previous', v_previous);
   end if;
 
   insert into public.nutrition_plans (author_id, title, notes, goal_phase, target_calories, target_protein_g,
@@ -339,19 +334,9 @@ begin
   values (v_uid, v_title, v_notes, v_phase, v_calories, v_protein, v_carbs, v_fat, v_training_calories,
           v_training_carbs, now())
   returning * into v_plan;
-  -- The app's Follow: an assignment starting today or later goes, an earlier
-  -- one ends yesterday.
-  delete from public.nutrition_plan_assignments a
-   where a.client_id = v_uid and a.status = 'active' and a.start_date >= v_today
-     and (a.end_date is null or a.end_date >= v_today);
-  update public.nutrition_plan_assignments a
-     set status = 'ended', end_date = v_today - 1, last_modified_at = now()
-   where a.client_id = v_uid and a.status = 'active' and a.start_date < v_today
-     and (a.end_date is null or a.end_date >= v_today);
   insert into public.nutrition_plan_assignments (plan_id, client_id, assigned_by, start_date, status, last_modified_at)
   values (v_plan.id, v_uid, v_uid, v_today, 'active', now());
-  return jsonb_build_object('created', true, 'changed', true,
-                            'plan', private.mcp_nutrition_plan_json(v_plan), 'previous', null);
+  return jsonb_build_object('created', true, 'changed', true, 'plan', private.mcp_nutrition_plan_json(v_plan));
 end;
 $$;
 
