@@ -5,27 +5,36 @@ import 'backend_timeout.dart';
 import 'local_gym_store.dart';
 import 'local_meal_template_store.dart';
 import 'local_recipe_store.dart';
+import 'local_run_store.dart';
+import 'missing_run_pull.dart';
+import 'preferences.dart';
 import 'saved_meal_reads.dart';
+import 'sync_service.dart';
 import 'water_days.dart';
 
 /// The phone's own copy around an answer in "Waiting for you" (issue #1684
-/// P3.4, decisions §§ 3223, 3235): workouts, a day's water, saved meals and
-/// recipes. For any other kind there is nothing to do.
+/// P3.4, decisions §§ 3223, 3235, 3248): workouts, a day's water, saved meals,
+/// recipes and runs. For any other kind there is nothing to do.
 class ChangedItems {
   ChangedItems({
     required this.api,
     LocalGymStore? gymStore,
     LocalMealTemplateStore? mealStore,
     LocalRecipeStore? recipeStore,
+    LocalRunStore? runStore,
+    this.preferences,
     this.timeout = kBackendLoadTimeout,
     this.sendWait = kLocalSaveSyncWait,
   })  : _gym = gymStore,
         _meals = mealStore,
-        _recipes = recipeStore;
+        _recipes = recipeStore,
+        _runs = runStore;
 
   final ApiClient? api;
   final Duration timeout;
   final Duration sendWait;
+  final Preferences? preferences;
+  final LocalRunStore? _runs;
   LocalGymStore? _gym;
   LocalMealTemplateStore? _meals;
   LocalRecipeStore? _recipes;
@@ -39,6 +48,9 @@ class ChangedItems {
   static bool _isWorkout(ChangeRequest r) =>
       r.itemKind == 'gym_workout' && r.itemId != null;
 
+  static bool _isRun(ChangeRequest r) =>
+      r.itemKind == 'run' && r.itemId != null;
+
   static String? _waterDay(ChangeRequest r) =>
       switch ((r.itemKind, r.before['day'])) {
         ('water_day', final String day) => day,
@@ -50,7 +62,8 @@ class ChangedItems {
   /// edit would land later on top of the change, or be lost with a workout the
   /// change deleted, and a tap would add to a total that had counted it.
   /// A saved meal or recipe is only made and deleted on the phone, never
-  /// edited, so nothing of one can be waiting.
+  /// edited, so nothing of one can be waiting. A run edited on this phone is
+  /// sent first, and the server then refuses the request as stale.
   Future<bool> prepare(ChangeRequest request) async {
     final api = this.api;
     if (api == null) return true;
@@ -58,6 +71,12 @@ class ChangedItems {
       final water = WaterDays.of(api);
       await water.send();
       return !water.waitingOf(day);
+    }
+    if (_isRun(request)) {
+      final runs = _runs ?? LocalRunStore.app;
+      if (runs == null) return true;
+      return pushPendingRunEdit(api, runs, request.itemId!)
+          .timeout(sendWait, onTimeout: () => false);
     }
     if (!_isWorkout(request)) return true;
     final store = await _gymStore();
@@ -72,6 +91,7 @@ class ChangedItems {
       'water_day' when _waterDay(request) != null => _showWater,
       'saved_meal' => _showMeals,
       'recipe' => _showRecipes,
+      'run' when request.itemId != null => _showRun,
       _ => null,
     };
     if (read == null) return true;
@@ -91,6 +111,16 @@ class ChangedItems {
       ApiClient api, ChangeRequest r, bool Function() sameReader) async {
     final store = await _gymStore();
     return await store.pullOne(api, r.itemId!, mayWrite: sameReader) != null;
+  }
+
+  /// Without the run store there is no copy here to bring up to date.
+  Future<bool> _showRun(
+      ApiClient api, ChangeRequest _, bool Function() sameReader) async {
+    final runs = _runs ?? LocalRunStore.app;
+    final prefs = preferences;
+    if (runs == null || prefs == null) return true;
+    await pullChangedRuns(api, runs, prefs, mayApply: sameReader);
+    return true;
   }
 
   Future<bool> _showWater(ApiClient api, ChangeRequest r, bool Function() _) =>

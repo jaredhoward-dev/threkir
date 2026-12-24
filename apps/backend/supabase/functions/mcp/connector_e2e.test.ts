@@ -109,6 +109,7 @@ const WRITE_TOOLS = [
   'rename_training_plan',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
+  'request_run_edit',
   'request_saved_meal_edit',
   'request_water_total',
   'resume_training_plan',

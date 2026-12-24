@@ -7,8 +7,10 @@ library;
 import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show parseIsoStrictValue;
+import 'package:core_models/core_models.dart'
+    show ActivityType, parseIsoStrictValue;
 
+import 'activity_type_labels.dart';
 import 'l10n/date_format.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/list_format.dart';
@@ -35,6 +37,7 @@ String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
       'water_day' => l10n.nutritionWater,
       'saved_meal' => l10n.waitingKindSavedMeal,
       'recipe' => l10n.waitingKindRecipe,
+      'run' => l10n.recentlyDeletedKindRun,
       _ => l10n.waitingKindOther,
     };
 
@@ -70,6 +73,8 @@ const _fieldOrder = [
   'started_at',
   'duration_s',
   'notes',
+  'activity_type',
+  'is_dnf',
   'exercise_count',
   'set_count',
 ];
@@ -83,6 +88,8 @@ String _label(AppLocalizations l10n, String key) => switch (key) {
       'started_at' => l10n.waitingFieldStart,
       'duration_s' => l10n.waitingFieldLength,
       'notes' => l10n.waitingFieldNotes,
+      'activity_type' => l10n.addRunSectionActivity,
+      'is_dnf' => l10n.planRecapRaceDnf,
       'exercise_count' => l10n.waitingFieldExercises,
       'set_count' => l10n.waitingFieldSets,
       _ => l10n.waitingFieldOther,
@@ -127,7 +134,17 @@ List<String>? _fieldText(
       return at == null ? null : [formatDateTime(at, tag)];
     }
     if (key == 'meal_slot') return [_slot(l10n, v)];
+    if (key == 'activity_type') {
+      return [
+        ActivityType.values.any((t) => t.name == v)
+            ? activityTypeLabelFor(l10n, v)
+            : v
+      ];
+    }
     return v.trim().isEmpty ? const [] : [v.trim()];
+  }
+  if (v is bool) {
+    return key == 'is_dnf' ? [v ? l10n.commonOn : l10n.commonOff] : null;
   }
   if (v is num) {
     return switch (key) {

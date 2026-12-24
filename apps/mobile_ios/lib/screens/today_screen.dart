@@ -310,7 +310,12 @@ class _TodayScreenState extends State<TodayScreen>
             settings: ScreenName.changeRequests.settings,
             builder: (_) => WaitingForYouScreen(
               api: api,
-              items: ChangedItems(api: api, gymStore: widget.gymStore),
+              items: ChangedItems(
+                api: api,
+                gymStore: widget.gymStore,
+                runStore: widget.runStore,
+                preferences: widget.preferences,
+              ),
             ),
           ),
         );

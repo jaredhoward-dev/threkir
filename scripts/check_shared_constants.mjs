@@ -703,7 +703,7 @@ export const SERVER_ONLY_BUCKETS = new Map([
 	['mcp_plan_draft_day', 'mcp_draft_plan_change() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client drafts through it (decisions § 3113)'],
 	['mcp_gym_routine_create_day', 'mcp_create_gym_routine() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client creates through it (decisions § 3118)'],
 	['mcp_gym_workout_create_day', 'mcp_log_gym_workout() refuses a connected app with its own MCPL1 message; the app\'s own gym log never spends it (decisions § 3201)'],
-	['mcp_own_edit_request_day', 'mcp_request_gym_workout_edit(), mcp_request_water_total() and mcp_request_saved_meal_edit() refuse a connected app with their own MCPL1 message; the app\'s own edits never spend it (decisions § 3221, § 3235)'],
+	['mcp_own_edit_request_day', 'mcp_request_gym_workout_edit(), mcp_request_water_total(), mcp_request_saved_meal_edit() and mcp_request_run_edit() refuse a connected app with their own MCPL1 message; the app\'s own edits never spend it (decisions § 3221, § 3235, § 3248)'],
 	['mcp_own_delete_request_day', 'mcp_request_gym_workout_delete() refuses a connected app with its own MCPL1 message; the app\'s own deletes never spend it (decisions § 3221)'],
 	['mcp_saved_route_write_day', 'mcp_rename_saved_route() and mcp_link_run_to_route() refuse a connected app with their own MCPL1 message; the app\'s own route edits never spend it (decisions § 3218)'],
 	['mcp_water_add_day', 'mcp_add_water() refuses a connected app with its own MCPL1 message; the app\'s own taps go through adjust_water_intake and never spend it (decisions § 3227)'],
