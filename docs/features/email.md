@@ -301,7 +301,9 @@ day. Count the 30 days from it.
    waits for that email.
 4. Start it with the link to the sign-off. It is refused before a test email has
    been sent.
-5. Read the progress until `state` is `sent`, then record `sent_on`.
+5. Read the progress until `state` is `sent`, then record `sent_on`: it goes
+   in each connector switch's `notice_sent_on` in `prod_config.json`, which
+   cannot be on for everyone until 30 full days after it (decisions § 3234).
 
 A 200-account batch goes in each minute, and no new batch is added while a full
 one waits, so check the mail provider's daily limit before starting. To hold it,

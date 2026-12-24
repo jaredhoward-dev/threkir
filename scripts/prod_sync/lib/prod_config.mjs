@@ -8,7 +8,7 @@
 // nothing.
 
 /**
- * @typedef {{ enabled: boolean, signoff: string | null }} Toggle
+ * @typedef {{ enabled: boolean, signoff: string | null, notice_sent_on?: string | null }} Toggle
  * @typedef {Toggle & { testers: boolean }} FeatureFlag
  * @typedef {{ minimum: string | null, recommended: string | null, signoff: string | null }} AppVersion
  * @typedef {{
@@ -102,6 +102,32 @@ const FUNCTION_DIR = /^[a-z][a-z0-9-]*$/;
 const SIGNOFF_URL = /^https:\/\/github\.com\/jaredhoward-dev\/[A-Za-z0-9_.-]+\/(issues|pull)\/[0-9]+(#(issuecomment|discussion_r|pullrequestreview)-?[0-9]+)?$/;
 const SIGNOFF_PATH = /^(reviews|docs)\/[A-Za-z0-9_./-]+\.md(#[a-z0-9-]+)?$/;
 
+/** The days the Privacy Policy promises between a notice and a material change. */
+export const NOTICE_DAYS = 30;
+
+/**
+ * Connector switches that were on for everyone before the notice rule. Only
+ * the connector's master switch, which opens the reads the live policy already
+ * described; what it gained since is behind a switch of its own.
+ */
+export const ON_BEFORE_NOTICE_RULE = ['MCP_CONNECTOR_ENABLED'];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ISO_DAY = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+/** @param {number} ms */
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * The first UTC day a switch may be on for everyone after a notice whose last
+ * message went out on `sentOn`. The day of sending does not count, because the
+ * notice may have gone out at its last minute: sent 2027-01-05, 2027-02-05.
+ *
+ * @param {string} sentOn a UTC day, `sent_on` in private.policy_notice_status
+ */
+export function noticeEndsOn(sentOn) {
+	return utcDay(Date.parse(`${sentOn}T00:00:00Z`) + (NOTICE_DAYS + 1) * DAY_MS);
+}
+
 /** @param {string} signoff */
 export function signoffProblem(signoff) {
 	if (SIGNOFF_URL.test(signoff)) return null;
@@ -113,15 +139,16 @@ export function signoffProblem(signoff) {
  * @param {unknown} value
  * @param {string} where
  * @param {string[]} problems
+ * @param {Date} now
  * @returns {Toggle | null}
  */
-function parseToggle(value, where, problems) {
+function parseToggle(value, where, problems, now) {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) {
-		problems.push(`${where} must be an object { enabled, signoff }`);
+		problems.push(`${where} must be an object { enabled, signoff, notice_sent_on }`);
 		return null;
 	}
 	const v = /** @type {Record<string, unknown>} */ (value);
-	const extra = Object.keys(v).filter((k) => k !== 'enabled' && k !== 'signoff');
+	const extra = Object.keys(v).filter((k) => k !== 'enabled' && k !== 'signoff' && k !== 'notice_sent_on');
 	if (extra.length > 0) problems.push(`${where} has unknown key(s) ${extra.join(', ')}`);
 	if (typeof v.enabled !== 'boolean') {
 		problems.push(`${where}.enabled must be true or false`);
@@ -140,7 +167,35 @@ function parseToggle(value, where, problems) {
 	if (v.enabled && signoff === null && v.signoff === undefined) {
 		problems.push(`${where} is enabled with no signoff; link the approval that allows it`);
 	}
-	return { enabled: v.enabled, signoff };
+	const noticeSentOn = parseNoticeDay(v.notice_sent_on, where, problems, now);
+	if (v.enabled && noticeSentOn !== null && utcDay(now.getTime()) < noticeEndsOn(noticeSentOn)) {
+		problems.push(
+			`${where} is on for everyone too soon: its notice went out on ${noticeSentOn}, so the first day is ${noticeEndsOn(noticeSentOn)} (UTC), after ${NOTICE_DAYS} full days`,
+		);
+	}
+	return { enabled: v.enabled, signoff, notice_sent_on: noticeSentOn };
+}
+
+/**
+ * @param {unknown} value
+ * @param {string} where
+ * @param {string[]} problems
+ * @param {Date} now
+ * @returns {string | null}
+ */
+function parseNoticeDay(value, where, problems, now) {
+	if (value === undefined) return null;
+	const ms = typeof value === 'string' && ISO_DAY.test(value) ? Date.parse(`${value}T00:00:00Z`) : NaN;
+	// Date.parse may roll 2027-02-30 over to March, so the day has to read back.
+	if (typeof value !== 'string' || Number.isNaN(ms) || utcDay(ms) !== value) {
+		problems.push(`${where}.notice_sent_on ${JSON.stringify(value)} is not a UTC day like 2027-01-05`);
+		return null;
+	}
+	if (value > utcDay(now.getTime())) {
+		problems.push(`${where}.notice_sent_on ${value} is in the future; write the day the notice finished sending`);
+		return null;
+	}
+	return value;
 }
 
 /**
@@ -151,15 +206,16 @@ function parseToggle(value, where, problems) {
  * @param {unknown} value
  * @param {string} where
  * @param {string[]} problems
+ * @param {Date} now
  * @returns {FeatureFlag | null}
  */
-function parseFeatureFlag(value, where, problems) {
+function parseFeatureFlag(value, where, problems, now) {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) {
-		problems.push(`${where} must be an object { enabled, testers, signoff }`);
+		problems.push(`${where} must be an object { enabled, testers, signoff, notice_sent_on }`);
 		return null;
 	}
 	const { testers = false, ...rest } = /** @type {Record<string, unknown>} */ (value);
-	const toggle = parseToggle(rest, where, problems);
+	const toggle = parseToggle(rest, where, problems, now);
 	if (typeof testers !== 'boolean') {
 		problems.push(`${where}.testers must be true or false`);
 		return null;
@@ -189,9 +245,10 @@ export function featureFlagState(flag) {
  * Parses the committed file and reports every shape problem at once.
  *
  * @param {unknown} json
+ * @param {Date} [now] the clock a notice date is read against
  * @returns {{ config: ProdConfig | null, problems: string[] }}
  */
-export function parseProdConfig(json) {
+export function parseProdConfig(json, now = new Date()) {
 	/** @type {string[]} */
 	const problems = [];
 	if (!json || typeof json !== 'object' || Array.isArray(json)) {
@@ -224,11 +281,11 @@ export function parseProdConfig(json) {
 			}
 			const where = `${section}.${name}`;
 			if (section === 'feature_flags') {
-				const flag = parseFeatureFlag(value, where, problems);
+				const flag = parseFeatureFlag(value, where, problems, now);
 				if (flag) config.feature_flags[name] = flag;
 				continue;
 			}
-			const toggle = parseToggle(value, where, problems);
+			const toggle = parseToggle(value, where, problems, now);
 			if (toggle) config[section][name] = toggle;
 		}
 	}
@@ -338,6 +395,7 @@ function parseAppVersion(value, where, problems) {
  * @param {{
  *   flagNames: Set<string>,
  *   testerFlagNames: Set<string>,
+ *   connectorFlagNames: Set<string>,
  *   functionEnvRead: Set<string>,
  *   webFlags: Set<string>,
  *   cronFunctions: Set<string>,
@@ -364,6 +422,7 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 		if (toggle.testers && !repo.testerFlagNames.has(name)) {
 			problems.push(`feature_flags.${name}: its gate does not ask private.feature_flag_on_for(), so testers would find it off; it can only be on for everyone or off`);
 		}
+		if (/^mcp_/.test(name) || repo.connectorFlagNames.has(name)) checkNotice(`feature_flags.${name}`, toggle, problems);
 		checkSignoffPath(`feature_flags.${name}`, toggle, repo, problems);
 	}
 
@@ -378,6 +437,7 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 		} else if (!allow.includes(name)) {
 			problems.push(`function_env.${name} is not on the allow-list of boolean Edge Function toggles (${allow.join(', ') || 'none'}); a function secret that is not a reviewed boolean toggle never goes in this file`);
 		}
+		if (/^(PUBLIC_)?MCP_/.test(name) && !ON_BEFORE_NOTICE_RULE.includes(name)) checkNotice(`function_env.${name}`, toggle, problems);
 		checkSignoffPath(`function_env.${name}`, toggle, repo, problems);
 	}
 
@@ -399,6 +459,7 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 		if (!repo.webFlags.has(name)) {
 			problems.push(`web_env.${name} is not a PUBLIC_* flag a *_flag.ts gate in apps/web/src/lib reads and release-web.yml writes`);
 		}
+		if (/^(PUBLIC_)?MCP_/.test(name) && !ON_BEFORE_NOTICE_RULE.includes(name)) checkNotice(`web_env.${name}`, toggle, problems);
 		checkSignoffPath(`web_env.${name}`, toggle, repo, problems);
 	}
 
@@ -428,6 +489,22 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 		}
 	}
 	return { problems, notices };
+}
+
+/**
+ * A connector switch goes on for everyone only once its notice has been sent;
+ * parseToggle holds the date itself to NOTICE_DAYS. Testers need none.
+ *
+ * @param {string} where
+ * @param {Toggle} toggle
+ * @param {string[]} problems
+ */
+function checkNotice(where, toggle, problems) {
+	if (toggle.enabled && !toggle.notice_sent_on) {
+		problems.push(
+			`${where} is a connector switch, on for everyone with no notice_sent_on; the Privacy Policy promises a notice ${NOTICE_DAYS} days before (docs/features/email.md § Policy change notice). "enabled": false with "testers": true needs none`,
+		);
+	}
 }
 
 /**
@@ -484,6 +561,32 @@ export function testerFlagNamesFromMigrations(migrationSources) {
 		}
 	}
 	return new Set([...asks].filter(([, on]) => on).map(([name]) => name));
+}
+
+/**
+ * The flags a connected app's access turns on: every flag a database function
+ * named for the connector (`mcp_*`, `*connector*`) asks about, through its gate,
+ * the shared check or the table. It finds what the `mcp_` prefix does not say,
+ * such as Recently deleted, which the connector's deletes go to. A flag one of
+ * them asked about in an older definition stays in: that errs towards a notice.
+ *
+ * @param {string[]} migrationSources
+ */
+export function connectorFlagNamesFromMigrations(migrationSources) {
+	/** @type {Set<string>} */
+	const names = new Set();
+	for (const raw of migrationSources) {
+		const src = raw.replace(/--[^\n]*/g, '');
+		for (const fn of src.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public|private)\.([a-z0-9_]+)\s*\([\s\S]*?(\$[a-z_]*\$)([\s\S]*?)\2/gi)) {
+			if (!/^mcp_|connector/.test(fn[1])) continue;
+			for (const m of fn[3].matchAll(
+				/private\.([a-z][a-z0-9_]*)_enabled\s*\(\s*\)|private\.feature_flag_on_for\(\s*'([a-z][a-z0-9_]*)'|private\.feature_flags(?:\s+(?!where\b)\w+)?\s+where\s+(?:\w+\.)?name\s*=\s*'([a-z][a-z0-9_]*)'/gi,
+			)) {
+				names.add(m[1] ?? m[2] ?? m[3]);
+			}
+		}
+	}
+	return names;
 }
 
 /**
