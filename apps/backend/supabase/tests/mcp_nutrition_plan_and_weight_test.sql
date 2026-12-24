@@ -12,7 +12,7 @@
 --      stored request does.
 --   4. The switches, the consent, the page and the session are all needed.
 begin;
-select plan(55);
+select plan(56);
 select tests.connector_on_newest_page();
 create or replace function private.mcp_app_level() returns text
   language sql stable security definer set search_path = '' as $$ select current_setting('test.level') $$;
@@ -152,7 +152,7 @@ select is(mcp_log_body_weight('{"request_id":"weigh-0001","amount":73.6,"unit":"
 select is(pg_temp.held(), '73.60/1/73.60', 'and saves nothing');
 select throws_like($$ select mcp_log_body_weight('{"request_id":"weigh-0001","amount":80,"unit":"kg"}') $$,
   'This request_id already saved a weight entry with another amount%', 'the same id for another amount is refused');
-select lives_ok($$ select mcp_log_body_weight('{"request_id":"weigh-0002","amount":187.3,"unit":"lb"}') $$, 'pounds are taken');
+select is(mcp_log_body_weight('{"request_id":"weigh-0002","amount":187.3,"unit":"lb"}') -> 'repeated', 'false'::jsonb, 'pounds are taken');
 select is(pg_temp.held(), '84.96/2/84.96', 'and kept as kilograms, a second entry in the series');
 reset role;
 
@@ -218,13 +218,15 @@ select ok(not has_table_privilege('mcp_connector', 'public.body_metrics', 'selec
 -- The limit of a day.
 select pg_temp.as_app();
 set local role mcp_connector;
-select lives_ok($$ select mcp_log_body_weight('{"request_id":"weigh-0004","amount":95,"unit":"kg"}') $$, 'a fourth entry');
-select lives_ok($$ select mcp_log_body_weight('{"request_id":"weigh-0005","amount":95,"unit":"kg"}') $$, 'and a fifth');
+select is(mcp_log_body_weight('{"request_id":"weigh-0004","amount":95,"unit":"kg"}') -> 'repeated', 'false'::jsonb, 'a fourth entry');
+select is(mcp_log_body_weight('{"request_id":"weigh-0005","amount":95,"unit":"kg"}') -> 'repeated', 'false'::jsonb, 'and a fifth');
 select throws_ok($$ select mcp_log_body_weight('{"request_id":"weigh-0006","amount":95,"unit":"kg"}') $$, 'MCPL1', null, 'the sixth of a day is refused');
 select is(mcp_log_body_weight('{"request_id":"weigh-0005","amount":95,"unit":"kg"}') -> 'repeated', 'true'::jsonb, 'a retry of a saved one still answers');
 
 -- ── 4. What it needs ──
 reset role;
+select is((select count(*)::int from body_metrics where user_id = '5d100000-0000-4000-8000-0000000000a1'), 4,
+  'each saved entry is a row of the series, and the refused sixth and the retry are not');
 select ok(not has_function_privilege('authenticated', 'public.mcp_log_body_weight(jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.mcp_set_nutrition_plan(jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.mcp_nutrition_plan()', 'execute')
