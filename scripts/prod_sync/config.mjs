@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
 	checkAgainstRepo,
 	checkTasks,
+	connectorFlagNamesFromMigrations,
 	cronFunctionsFromMigrations,
 	flagNamesFromMigrations,
 	functionEnvReads,
@@ -71,8 +72,9 @@ export function readTasks(root = REPO) {
  * nothing; the caller decides what a problem stops.
  *
  * @param {string} root
+ * @param {Date} [now]
  */
-export function checkProdConfig(root = REPO) {
+export function checkProdConfig(root = REPO, now = new Date()) {
 	const p = paths(root);
 	/** @type {string[]} */
 	const problems = [];
@@ -82,7 +84,7 @@ export function checkProdConfig(root = REPO) {
 	} catch (err) {
 		return { config: null, problems: [`${path.relative(root, p.config)}: ${err instanceof Error ? err.message : String(err)}`], notices: [], tasks: [] };
 	}
-	const parsed = parseProdConfig(json);
+	const parsed = parseProdConfig(json, now);
 	problems.push(...parsed.problems);
 	const tasks = readTasks(root);
 	problems.push(...checkTasks(tasks));
@@ -99,6 +101,7 @@ export function checkProdConfig(root = REPO) {
 		const repo = checkAgainstRepo(parsed.config, {
 			flagNames: flagNamesFromMigrations(migrations),
 			testerFlagNames: testerFlagNamesFromMigrations(migrations),
+			connectorFlagNames: connectorFlagNamesFromMigrations(migrations),
 			functionEnvRead: functionEnvReads(fnSources),
 			webFlags: webFlagsFrom(flagModules, read(p.releaseWeb)),
 			cronFunctions: cronFunctionsFromMigrations(migrations),
@@ -121,9 +124,10 @@ export function checkProdConfig(root = REPO) {
  * config fails its guard, so no stage runs.
  *
  * @param {string} root
+ * @param {Date} [now]
  */
-export function prodConfigStages(root = REPO) {
-	const checked = checkProdConfig(root);
+export function prodConfigStages(root = REPO, now = new Date()) {
+	const checked = checkProdConfig(root, now);
 	if (!checked.config) throw new Error(`apps/backend/ops/prod_config.json fails its guard:\n- ${checked.problems.join('\n- ')}`);
 	const { config, tasks } = checked;
 	return [
