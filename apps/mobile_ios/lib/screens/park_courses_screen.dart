@@ -2238,7 +2238,30 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           label: l10n.infoTipReadGuide,
           onPressed: () => openGuide(context, 'park-courses'),
         ),
+        if (canShare)
+          AppBarAction(
+            key: const Key('park-course-share-gpx'),
+            icon: const Icon(Icons.ios_share),
+            label: l10n.parksShareGpx,
+            menuOnly: true,
+            onPressed: _sharingGpx ? null : () => _shareGpx(context),
+          ),
+        if (api != null)
+          AppBarAction(
+            key: const Key('park-course-report'),
+            icon: const Icon(Icons.flag_outlined),
+            label: l10n.parkCourseReportAction,
+            menuOnly: true,
+            onPressed: () => showParkCourseReportSheet(
+              context,
+              api: api,
+              courseId: course.id,
+              courseName: segment.name,
+            ),
+          ),
       ],
+      moreTooltip: l10n.commonMore,
+      moreKey: const Key('park-course-menu'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
@@ -2423,21 +2446,6 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       primary: !canNavigate,
                     ),
                   ],
-                  if (canShare) ...[
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Builder(
-                        builder: (anchor) => OutlinedButton.icon(
-                          key: const Key('park-course-share-gpx'),
-                          onPressed:
-                              _sharingGpx ? null : () => _shareGpx(anchor),
-                          icon: const Icon(Icons.ios_share),
-                          label: Text(l10n.parksShareGpx),
-                        ),
-                      ),
-                    ),
-                  ],
                   if (elevationSeries(geometry) != null) ...[
                     const SizedBox(height: 20),
                     SectionHeader.title(label: l10n.parksElevationProfile),
@@ -2471,25 +2479,6 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     ),
                     sharedUse: parseSharedUse(course.sharedUse),
                   ),
-                  if (api != null) ...[
-                    const SizedBox(height: 24),
-                    // At the foot of the page, away from Navigate: it is for the
-                    // rare runner or land manager with a problem (decisions § 2449).
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
-                        key: const Key('park-course-report'),
-                        onPressed: () => showParkCourseReportSheet(
-                          context,
-                          api: api,
-                          courseId: course.id,
-                          courseName: segment.name,
-                        ),
-                        icon: const Icon(Icons.flag_outlined),
-                        label: Text(l10n.parkCourseReportAction),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

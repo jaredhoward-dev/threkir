@@ -21,7 +21,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
-import 'package:ui_kit/ui_kit.dart' show MapControlSeat, MapRoundButton;
+import 'package:ui_kit/ui_kit.dart'
+    show DetailPage, MapControlSeat, MapRoundButton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
@@ -4220,6 +4221,9 @@ void main() {
         tester.widget(find.byKey(const Key('course-ends-get-directions'))),
         isA<FilledButton>(),
       );
+      expect(find.byKey(const Key('park-course-share-gpx')), findsNothing);
+      await tester.tap(find.byKey(const Key('park-course-menu')));
+      await _settle(tester);
       expect(find.byKey(const Key('park-course-share-gpx')), findsOneWidget);
       await _unmount(tester);
     });
@@ -4662,30 +4666,42 @@ void main() {
         ),
       );
       await _settle(tester);
-      final button = find.byKey(const Key('park-course-share-gpx'));
-      await tester.ensureVisible(button);
+      final menu = find.byKey(const Key('park-course-menu'));
+      final row = find.byKey(const Key('park-course-share-gpx'));
+      await tester.tap(menu);
+      await _settle(tester);
       // The file is written for real, so the tap runs where I/O completes.
-      await tester.runAsync(() async => tester.tap(button));
+      await tester.runAsync(() async => tester.tap(row));
       await pumpUntil(
         tester,
         () => shares == 1,
         describe: 'the first Share GPX tap to open the share sheet',
       );
-      expect(
-        tester.widget<ButtonStyleButton>(button).onPressed,
-        isNull,
-      );
-      // A disabled button starts nothing, so one frame is the whole answer.
-      await tester.tap(button, warnIfMissed: false);
+      await _settle(tester);
+      await tester.tap(menu);
+      await _settle(tester);
+      expect(tester.widget<PopupMenuItem<int>>(row).enabled, isFalse);
+      // A disabled row starts nothing, so one frame is the whole answer.
+      await tester.tap(row, warnIfMissed: false);
       await tester.pump();
       expect(shares, 1);
+      await tester.tapAt(const Offset(4, 4));
+      await _settle(tester);
 
       sheetUp.complete();
       await pumpUntil(
         tester,
-        () => tester.widget<ButtonStyleButton>(button).onPressed != null,
+        () => tester
+            .widget<DetailPage>(find.byType(DetailPage))
+            .actions
+            .any((a) =>
+                a.key == const Key('park-course-share-gpx') &&
+                a.onPressed != null),
         describe: 'Share GPX to come back once the share sheet closes',
       );
+      await tester.tap(menu);
+      await _settle(tester);
+      expect(tester.widget<PopupMenuItem<int>>(row).enabled, isTrue);
       await _unmount(tester);
     });
 
@@ -4801,7 +4817,12 @@ void main() {
       expect(find.byKey(const Key('park-course-closed')), findsOneWidget);
       // A closed course offers nothing to follow: the GPX and the guide
       // included.
+      await tester.tap(find.byKey(const Key('park-course-menu')));
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-report')), findsOneWidget);
       expect(find.byKey(const Key('park-course-share-gpx')), findsNothing);
+      await tester.tapAt(const Offset(4, 4));
+      await _settle(tester);
       expect(find.byKey(const Key('park-course-run')), findsNothing);
       expect(find.byKey(const Key('course-ends')), findsNothing);
       expect(find.byKey(const Key('course-ends-get-directions')), findsNothing);
@@ -4909,15 +4930,17 @@ void main() {
         ),
       );
       await _settle(tester);
-      final entry = find.byKey(const Key('park-course-report'));
-      await tester.ensureVisible(entry);
-      await tester.tap(entry);
+      await tester.tap(find.byKey(const Key('park-course-menu')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('park-course-report')));
       await _settle(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('park-course-report-sheet')), findsOneWidget);
     }
 
-    testWidgets('sits at the foot of the page, after the notices; Run this course is pinned under the page', (
+    testWidgets('is a row in the bar\'s overflow menu beside Share GPX, not a '
+        'button on the page; Run this course, pinned under the page, is the '
+        'one filled button (rules 5 and 6)', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 4000);
@@ -4933,11 +4956,12 @@ void main() {
         ),
       );
       await _settle(tester);
-      final report = tester.getTopLeft(find.byKey(const Key('park-course-report')));
-      final run = tester.getTopLeft(find.byKey(const Key('park-course-run')));
-      final notices = tester.getTopLeft(find.byKey(const Key('park-course-notices')));
-      expect(report.dy, greaterThan(notices.dy));
-      expect(run.dy, greaterThan(report.dy));
+      expect(find.byKey(const Key('park-course-report')), findsNothing);
+      expect(find.byKey(const Key('park-course-share-gpx')), findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final filled = find.byWidgetPredicate((w) => w is FilledButton);
+      expect(filled, findsOneWidget);
+      expect(tester.widget(filled).key, const Key('park-course-run'));
       expect(
         find.ancestor(
           of: find.byKey(const Key('park-course-run')),
@@ -4945,7 +4969,34 @@ void main() {
         ),
         findsNothing,
       );
+      await tester.tap(find.byKey(const Key('park-course-menu')));
+      await _settle(tester);
+      for (final key in const ['park-course-share-gpx', 'park-course-report']) {
+        expect(tester.widget(find.byKey(Key(key))), isA<PopupMenuItem<int>>());
+      }
       expect(find.text('Report a problem with this course'), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('with no route to run, the way to the start is the one filled '
+        'button (rule 6)', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final filled = find.byWidgetPredicate((w) => w is FilledButton);
+      expect(filled, findsOneWidget);
+      expect(
+          tester.widget(filled).key, const Key('course-ends-get-directions'));
       await _unmount(tester);
     });
 
