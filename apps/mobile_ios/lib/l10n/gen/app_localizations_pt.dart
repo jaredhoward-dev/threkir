@@ -27812,7 +27812,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routeBuilderLoopPreferenceNone => 'Sem preferência';
 
   @override
-  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais calmas';
+  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais tranquilas';
 
   @override
   String get routeBuilderLoopPreferenceScenic => 'Paisagem';
@@ -27821,7 +27821,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routeBuilderLoopPreferenceCulDeSac => 'Ruas sem saída';
 
   @override
-  String get routeBuilderLoopPreferenceQuietStrict => 'Apenas ruas calmas';
+  String get routeBuilderLoopPreferenceQuietStrict => 'Só ruas tranquilas';
 
   @override
   String get routeBuilderLoopPreferenceNotApplied =>
@@ -27833,35 +27833,35 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
-      'Não há nenhuma rua calma nesta partida, por isso este circuito pode seguir por estradas movimentadas.';
+      'Não há nenhuma rua tranquila neste início, por isso este circuito pode seguir por vias movimentadas.';
 
   @override
   String get routeBuilderLoopStrictCrossingCap =>
-      'Todos os circuitos calmos a partir daqui atravessam demasiadas estradas movimentadas, por isso este circuito pode seguir por elas.';
+      'Todos os circuitos tranquilos a partir daqui atravessam demasiadas vias movimentadas, por isso este circuito pode seguir por elas.';
 
   @override
   String get routeBuilderLoopStrictDistance =>
-      'Nenhum circuito calmo a partir daqui se aproxima dessa distância, por isso este circuito pode seguir por estradas movimentadas.';
+      'Nenhum circuito tranquilo a partir daqui se aproxima dessa distância, por isso este circuito pode seguir por vias movimentadas.';
 
   @override
   String get routeBuilderLoopStrictUnavailable =>
-      'Não foi possível verificar as ruas calmas, por isso este circuito pode seguir por estradas movimentadas.';
+      'Não foi possível verificar as ruas tranquilas, por isso este circuito pode seguir por vias movimentadas.';
 
   @override
   String routeBuilderLoopCrossings(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Este circuito atravessa $count estradas movimentadas.',
-      one: 'Este circuito atravessa 1 estrada movimentada.',
-      zero: 'Este circuito não atravessa nenhuma estrada movimentada.',
+      other: 'Este circuito atravessa $count vias movimentadas.',
+      one: 'Este circuito atravessa 1 via movimentada.',
+      zero: 'Este circuito não atravessa nenhuma via movimentada.',
     );
     return '$_temp0';
   }
 
   @override
   String get routeBuilderLoopCrossingsUnknown =>
-      'Este circuito fica em ruas calmas. As suas travessias de estradas movimentadas não são conhecidas.';
+      'Este circuito fica em ruas tranquilas. As suas travessias de vias movimentadas não são conhecidas.';
 
   @override
   String routeBuilderLoopCrossingLine(String road, String control) {
@@ -27869,7 +27869,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get routeBuilderLoopCrossingUnnamedRoad => 'Estrada sem nome';
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Via sem nome';
 
   @override
   String get routeBuilderLoopCrossingSignal => 'semáforo';
@@ -27886,11 +27886,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
-    return 'Há um circuito de $distance a partir daqui que fica em ruas calmas.';
+    return 'Há um circuito de $distance a partir daqui que fica em ruas tranquilas.';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => 'Usar o circuito calmo';
+  String get routeBuilderLoopUseShorter => 'Usar o circuito tranquilo';
 
   @override
   String get routeBuilderLoopPadded =>
@@ -55684,7 +55684,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get routeBuilderLoopPreferenceNone => 'Sem preferência';
 
   @override
-  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais calmas';
+  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais tranquilas';
 
   @override
   String get routeBuilderLoopPreferenceScenic => 'Paisagem';
@@ -55693,7 +55693,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get routeBuilderLoopPreferenceCulDeSac => 'Ruas sem saída';
 
   @override
-  String get routeBuilderLoopPreferenceQuietStrict => 'Somente ruas calmas';
+  String get routeBuilderLoopPreferenceQuietStrict => 'Somente ruas tranquilas';
 
   @override
   String get routeBuilderLoopPreferenceNotApplied =>
@@ -55705,19 +55705,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
-      'Não há nenhuma rua calma nesta largada, então este circuito pode seguir por vias movimentadas.';
+      'Não há nenhuma rua tranquila neste início, então este circuito pode seguir por vias movimentadas.';
 
   @override
   String get routeBuilderLoopStrictCrossingCap =>
-      'Todos os circuitos calmos a partir daqui cruzam vias movimentadas demais, então este circuito pode seguir por elas.';
+      'Todos os circuitos tranquilos a partir daqui cruzam um número excessivo de vias movimentadas, então este circuito pode seguir por elas.';
 
   @override
   String get routeBuilderLoopStrictDistance =>
-      'Nenhum circuito calmo a partir daqui chega perto dessa distância, então este circuito pode seguir por vias movimentadas.';
+      'Nenhum circuito tranquilo a partir daqui chega perto dessa distância, então este circuito pode seguir por vias movimentadas.';
 
   @override
   String get routeBuilderLoopStrictUnavailable =>
-      'Não foi possível verificar as ruas calmas, então este circuito pode seguir por vias movimentadas.';
+      'Não foi possível verificar as ruas tranquilas, então este circuito pode seguir por vias movimentadas.';
 
   @override
   String routeBuilderLoopCrossings(int count) {
@@ -55733,7 +55733,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routeBuilderLoopCrossingsUnknown =>
-      'Este circuito fica em ruas calmas. Os cruzamentos com vias movimentadas não são conhecidos.';
+      'Este circuito fica em ruas tranquilas. Os cruzamentos com vias movimentadas não são conhecidos.';
 
   @override
   String routeBuilderLoopCrossingLine(String road, String control) {
@@ -55758,11 +55758,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
-    return 'Há um circuito de $distance a partir daqui que fica em ruas calmas.';
+    return 'Há um circuito de $distance a partir daqui que fica em ruas tranquilas.';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => 'Usar o circuito calmo';
+  String get routeBuilderLoopUseShorter => 'Usar o circuito tranquilo';
 
   @override
   String get routeBuilderLoopPadded =>

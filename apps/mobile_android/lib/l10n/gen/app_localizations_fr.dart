@@ -27894,35 +27894,35 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
-      'Il n\'y a pas de rue calme à ce départ, cette boucle peut donc longer des routes fréquentées.';
+      'Il n\'y a pas de rue calme à ce départ, cette boucle peut donc longer des axes fréquentés.';
 
   @override
   String get routeBuilderLoopStrictCrossingCap =>
-      'Toutes les boucles calmes d\'ici traversent trop de routes fréquentées, cette boucle peut donc en longer.';
+      'Toutes les boucles calmes à partir d\'ici traversent trop d\'axes fréquentés, cette boucle peut donc en longer.';
 
   @override
   String get routeBuilderLoopStrictDistance =>
-      'Aucune boucle calme d\'ici n\'approche cette distance, cette boucle peut donc longer des routes fréquentées.';
+      'Aucune boucle calme à partir d\'ici n\'approche cette distance, cette boucle peut donc longer des axes fréquentés.';
 
   @override
   String get routeBuilderLoopStrictUnavailable =>
-      'Les rues calmes n\'ont pas pu être vérifiées, cette boucle peut donc longer des routes fréquentées.';
+      'Les rues calmes n\'ont pas pu être vérifiées, cette boucle peut donc longer des axes fréquentés.';
 
   @override
   String routeBuilderLoopCrossings(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Cette boucle traverse $count routes fréquentées.',
-      one: 'Cette boucle traverse 1 route fréquentée.',
-      zero: 'Cette boucle ne traverse aucune route fréquentée.',
+      other: 'Cette boucle traverse $count axes fréquentés.',
+      one: 'Cette boucle traverse 1 axe fréquenté.',
+      zero: 'Cette boucle ne traverse aucun axe fréquenté.',
     );
     return '$_temp0';
   }
 
   @override
   String get routeBuilderLoopCrossingsUnknown =>
-      'Cette boucle reste sur des rues calmes. Ses traversées de routes fréquentées ne sont pas connues.';
+      'Cette boucle reste sur des rues calmes. Ses traversées d\'axes fréquentés ne sont pas connues.';
 
   @override
   String routeBuilderLoopCrossingLine(String road, String control) {
@@ -27947,7 +27947,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
-    return 'Une boucle de $distance qui reste sur des rues calmes est disponible d\'ici.';
+    return 'Une boucle de $distance qui reste sur des rues calmes est disponible à partir d\'ici.';
   }
 
   @override

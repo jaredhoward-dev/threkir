@@ -27793,7 +27793,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderLoopPreferenceLabel => 'Bevorzugte Straßen';
 
   @override
-  String get routeBuilderLoopPreferenceNone => 'Keine Vorliebe';
+  String get routeBuilderLoopPreferenceNone => 'Keine Präferenz';
 
   @override
   String get routeBuilderLoopPreferenceQuiet => 'Ruhigere Straßen';
@@ -27809,43 +27809,43 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeBuilderLoopPreferenceNotApplied =>
-      'Deine Straßenvorliebe konnte nicht berücksichtigt werden. Diese Runde wurde ohne sie auf deinem Handy erstellt.';
+      'Deine Straßenpräferenz konnte nicht berücksichtigt werden. Diese Runde wurde ohne sie auf deinem Handy erstellt.';
 
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
-      'Hier folgt keine Runde deiner Straßenvorliebe, auch diese nicht.';
+      'Hier folgt keine Runde deiner Straßenpräferenz, auch diese nicht.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
-      'An diesem Start gibt es keine ruhige Straße, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+      'An diesem Start gibt es keine ruhige Straße, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
 
   @override
   String get routeBuilderLoopStrictCrossingCap =>
-      'Jede ruhige Runde von hier überquert zu viele viel befahrene Straßen, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+      'Jede ruhige Runde von hier überquert zu viele stark befahrene Straßen, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
 
   @override
   String get routeBuilderLoopStrictDistance =>
-      'Keine ruhige Runde von hier kommt dieser Distanz nahe, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+      'Keine ruhige Runde von hier kommt dieser Distanz nahe, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
 
   @override
   String get routeBuilderLoopStrictUnavailable =>
-      'Ruhige Straßen konnten nicht geprüft werden, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+      'Ruhige Straßen konnten nicht geprüft werden, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
 
   @override
   String routeBuilderLoopCrossings(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Diese Runde überquert $count viel befahrene Straßen.',
-      one: 'Diese Runde überquert 1 viel befahrene Straße.',
-      zero: 'Diese Runde überquert keine viel befahrene Straße.',
+      other: 'Diese Runde überquert $count stark befahrene Straßen.',
+      one: 'Diese Runde überquert 1 stark befahrene Straße.',
+      zero: 'Diese Runde überquert keine stark befahrene Straße.',
     );
     return '$_temp0';
   }
 
   @override
   String get routeBuilderLoopCrossingsUnknown =>
-      'Diese Runde bleibt auf ruhigen Straßen. Ihre Querungen viel befahrener Straßen sind nicht bekannt.';
+      'Diese Runde bleibt auf ruhigen Straßen. Ihre Querungen stark befahrener Straßen sind nicht bekannt.';
 
   @override
   String routeBuilderLoopCrossingLine(String road, String control) {
@@ -27862,7 +27862,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderLoopCrossingStop => 'Stoppschild';
 
   @override
-  String get routeBuilderLoopCrossingMarked => 'markierter Überweg';
+  String get routeBuilderLoopCrossingMarked => 'markierter Übergang';
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>
@@ -27878,9 +27878,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeBuilderLoopPadded =>
-      'Diese Runde läuft in Sackgassen hinein und wieder zurück, um die Distanz zu erreichen.';
+      'Diese Runde führt in Sackgassen hinein und wieder zurück, um die Distanz zu erreichen.';
 
   @override
   String get routeBuilderLoopShorterPadded =>
-      'Die kürzere Runde läuft in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen.';
+      'Die kürzere Runde führt in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen.';
 }

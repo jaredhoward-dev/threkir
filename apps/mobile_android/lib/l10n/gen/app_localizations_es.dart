@@ -27805,7 +27805,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
-      'No hay ninguna calle tranquila en esta salida, así que este circuito puede ir por vías con mucho tráfico.';
+      'No hay ninguna calle tranquila en este punto de inicio, así que este circuito puede ir por vías con mucho tráfico.';
 
   @override
   String get routeBuilderLoopStrictCrossingCap =>
@@ -27850,7 +27850,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get routeBuilderLoopCrossingStop => 'señal de stop';
 
   @override
-  String get routeBuilderLoopCrossingMarked => 'paso de peatones marcado';
+  String get routeBuilderLoopCrossingMarked => 'paso de peatones señalizado';
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>

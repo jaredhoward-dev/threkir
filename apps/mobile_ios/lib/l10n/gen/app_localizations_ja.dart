@@ -25839,7 +25839,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderLoopPreferenceCulDeSac => '行き止まりの道';
 
   @override
-  String get routeBuilderLoopPreferenceQuietStrict => '静かな道のみ';
+  String get routeBuilderLoopPreferenceQuietStrict => '静かな通りのみ';
 
   @override
   String get routeBuilderLoopPreferenceNotApplied =>
@@ -25851,7 +25851,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
-      'このスタート地点には静かな道がないため、このループは交通量の多い道を通る場合があります。';
+      'このスタート地点には静かな通りがないため、このループは交通量の多い道を通る場合があります。';
 
   @override
   String get routeBuilderLoopStrictCrossingCap =>
@@ -25863,7 +25863,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeBuilderLoopStrictUnavailable =>
-      '静かな道を確認できなかったため、このループは交通量の多い道を通る場合があります。';
+      '静かな通りを確認できなかったため、このループは交通量の多い道を通る場合があります。';
 
   @override
   String routeBuilderLoopCrossings(int count) {
@@ -25878,7 +25878,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeBuilderLoopCrossingsUnknown =>
-      'このループは静かな道だけを通ります。交通量の多い道の横断箇所は不明です。';
+      'このループは静かな通りだけを通ります。交通量の多い道の横断箇所は不明です。';
 
   @override
   String routeBuilderLoopCrossingLine(String road, String control) {
@@ -25903,7 +25903,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
-    return 'ここからは、静かな道だけを通る$distanceのループがあります。';
+    return 'ここからは、静かな通りだけを通る$distanceのループがあります。';
   }
 
   @override
