@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { readRows } from '../fixtures/db-read';
 import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -393,10 +394,11 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 				.from('runs')
 				.insert({ ...row(RESTORE_ID_1, 'E2E deleted run'), user_id: USER_A.id });
 			expect(insertError).toBeNull();
-			const { data: moved } = await (await getUserClient(USER_A)).rpc('move_to_trash', {
+			const { data: moved, error: moveError } = await (await getUserClient(USER_A)).rpc('move_to_trash', {
 				p_kind: 'run',
 				p_id: RESTORE_ID_1
 			});
+			expect(moveError).toBeNull();
 			expect(moved).toBe('moved');
 
 			await page.goto('/settings/integrations');
@@ -415,10 +417,10 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 			await expect(note).toContainText('1 run was not added, because you deleted it.');
 			await expect(note.getByRole('link')).toHaveAttribute('href', '/settings/account/deleted');
 
-			const { data } = await getAdminClient()
-				.from('runs')
-				.select('id')
-				.in('id', [RESTORE_ID_1, RESTORE_ID_2]);
-			expect(data).toEqual([{ id: RESTORE_ID_2 }]);
+			const kept = await readRows(
+				'the restored runs',
+				getAdminClient().from('runs').select('id').in('id', [RESTORE_ID_1, RESTORE_ID_2])
+			);
+			expect(kept).toEqual([{ id: RESTORE_ID_2 }]);
 		});
 });

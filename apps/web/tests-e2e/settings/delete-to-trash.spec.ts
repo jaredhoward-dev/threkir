@@ -1,10 +1,10 @@
 import type { Page, Route } from '@playwright/test';
 
 import { noonOnBrowserDay } from '../fixtures/dates';
-import { readCount } from '../fixtures/db-read';
+import { readCount, readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { insertRun } from '../fixtures/simulate';
+import { deleteRun, insertRun } from '../fixtures/simulate';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { expect, test } from '../fixtures/test';
 
@@ -353,8 +353,11 @@ test.describe('deletes in the app and Recently deleted', () => {
 		return page.getByTestId('runs-delete-dialog');
 	}
 	async function clearRuns() {
-		const { error } = await getAdminClient().from('runs').delete().eq('user_id', user.id);
-		if (error) throw error;
+		const left = await readRows(
+			"the runner's own runs",
+			getAdminClient().from('runs').select('id').eq('user_id', user.id),
+		);
+		for (const { id } of left) await deleteRun(id);
 	}
 
 	test('bulk delete: every run can be restored, and each is told apart by its day', async () => {
