@@ -1391,6 +1391,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final details = [
       if (step.roundCount > 1)
         l10n.sessionRunRound(step.round, step.roundCount),
+      if (step.repeatCount > 1)
+        l10n.sessionRunRepeat(step.repeat, step.repeatCount),
       if (length != null) length,
       if (!repeat && cue != null && cue.isNotEmpty) cue,
     ];
@@ -1412,15 +1414,22 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
               shown == PacingPhase.running &&
               (!otherSide ||
                   _pacingSteps[index - 1].kind == SessionItemKind.rest)
-          ? l10n.sessionRunGo
+          ? _startWord(step)
           : _spokenName(step),
       ...details,
     ]));
   }
 
-  void _announceGo() {
+  // The word on screen for the same moment, from the step's kind.
+  String _startWord(SessionStep step) {
     final l10n = AppLocalizations.of(context);
-    _say(_sentences([l10n.sessionRunGo, ..._owed]));
+    return step.kind == SessionItemKind.hold
+        ? l10n.sessionRunHold
+        : l10n.sessionRunGo;
+  }
+
+  void _announceGo() {
+    _say(_sentences([_startWord(widget.steps[_pacing.index]), ..._owed]));
     _owed = const [];
   }
 
