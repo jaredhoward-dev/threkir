@@ -52,6 +52,13 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
     exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
   },
   log_manual_run: { request_id: REQUEST, started_at: '2026-12-21T07:30:00Z', distance_m: 5000, duration_s: 1800 },
+  log_session: {
+    request_id: REQUEST,
+    plan_id: ID,
+    started_at: '2026-12-21T18:00:00Z',
+    duration_s: 900,
+    steps: [{ item_id: ID, completed: 1 }],
+  },
   draft_plan_change: { operations: [{ op: 'skip', workout_id: ID }] },
   draft_training_plan: {
     request_id: REQUEST,

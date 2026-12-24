@@ -23,7 +23,7 @@ import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import type { RunMotion } from './run_tools.ts';
 import { EXCLUDED_RUN_SOURCES, parseAllowedOrigins, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
-import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
+import { type Adherence, planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
@@ -362,6 +362,33 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'gym_workout_undo_failed');
       const row = data as { id: string; started_at: string };
       return { workout_id: row.id, started_at: row.started_at, ...restorableOf(data) };
+    },
+  },
+  // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3273).
+  sessionLog: {
+    logSession: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_log_session', { payload: payload as unknown as Json })
+        .single();
+      if (error) throw gymWriteFailure(error, 'session_log_failed');
+      const row = data as {
+        id: string;
+        started_at: string;
+        adherence: Adherence;
+        completed_steps: number;
+        total_steps: number | null;
+        set_count: number;
+        repeated: boolean;
+      };
+      return {
+        workout_id: row.id,
+        started_at: row.started_at,
+        adherence: row.adherence,
+        completed_steps: row.completed_steps,
+        total_steps: row.total_steps,
+        set_count: row.set_count,
+        repeated: row.repeated === true,
+      };
     },
   },
   // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3221).

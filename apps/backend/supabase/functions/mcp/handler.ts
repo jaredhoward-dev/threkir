@@ -137,6 +137,7 @@ import { type RaceDeps, registerRaceTools } from './race_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
 import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
+import { registerSessionLogTools, type SessionLogDeps } from './session_log_tools.ts';
 import { type OwnDataDeps, registerOwnDataTools } from './own_data_tools.ts';
 import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tools.ts';
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
@@ -259,6 +260,9 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `gym_log_write` flag off, and log_gym_workout and
   /// undo_gym_workout are not registered at all (decisions § 3201).
   gymLog?: GymLogDeps;
+  /// Absent, or the `gym_log_write` flag off, and log_session is not
+  /// registered at all (decisions § 3273).
+  sessionLog?: SessionLogDeps;
   /// Absent, or the `plan_upkeep` flag off, and mark_planned_workout and the
   /// pause, resume, rename and end tools are not registered (decisions § 3219).
   planUpkeep?: PlanUpkeepDeps;
@@ -605,6 +609,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.gym_log_write && deps.gymLog) {
     registerGymLogTools(server, deps.gymLog, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.gym_log_write && deps.sessionLog) {
+    registerSessionLogTools(server, deps.sessionLog, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.plan_upkeep && deps.planUpkeep) {
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);

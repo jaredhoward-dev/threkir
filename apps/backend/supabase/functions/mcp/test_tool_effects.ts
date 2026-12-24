@@ -61,6 +61,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   },
   log_food: { does: 'add', repeatable: true },
   log_gym_workout: { does: 'add', repeatable: true },
+  log_session: { does: 'add', repeatable: true },
   log_saved_meal: { does: 'add', repeatable: true },
   // Its request_id is optional; without one a repeat overlaps the first run and is refused.
   log_manual_run: {
