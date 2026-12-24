@@ -16,6 +16,7 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/today_screen.dart';
+import '../lib/settings_sync.dart';
 import '../lib/training_service.dart';
 import '../lib/widgets/gym_summary_card.dart';
 import '../lib/widgets/pending_sync_banner.dart';
@@ -149,6 +150,53 @@ class _FoodFailsApi extends _HistoryApi {
   }
 }
 
+/// The gym read fails; with [offline] the run probe does too.
+class _GymFailsApi extends _HistoryApi {
+  _GymFailsApi({this.offline = false}) : super(runs: 1);
+
+  final bool offline;
+  int foodReads = 0;
+
+  @override
+  Future<List<
+      ({
+        Map<String, dynamic> workout,
+        List<Map<String, dynamic>> sets
+      })>> fetchGymWorkoutsWithSets({int limit = 50}) async =>
+      throw Exception('gym read failed');
+
+  @override
+  Future<List<Run>> getRuns({int limit = 50, DateTime? before}) =>
+      offline ? throw Exception('offline') : super.getRuns();
+
+  @override
+  Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async {
+    foodReads++;
+    return const [];
+  }
+}
+
+class _Settings extends SettingsService {
+  _Settings(this._values) : super(deviceId: 'test-device', platform: 'android');
+
+  final Map<String, dynamic> _values;
+
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      _values.containsKey(key) ? _values[key] as T? : fallback;
+}
+
+class _SettingsSync extends SettingsSyncService {
+  _SettingsSync(Map<String, dynamic> values)
+      : _service = _Settings(values),
+        super(preferences: Preferences());
+
+  final SettingsService _service;
+
+  @override
+  SettingsService? get service => _service;
+}
+
 /// A plan that starts in five days: nothing is due today, so only its
 /// "Starts in N days" card sits above the welcome block.
 class _NotStartedPlanTraining extends TrainingService {
@@ -246,6 +294,7 @@ Future<void> _pump(
   TrainingService? training,
   VoidCallback? onLogLift,
   Future<SourcedPlace?> Function()? nearYouPlace,
+  SettingsSyncService? settingsSync,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -261,6 +310,7 @@ Future<void> _pump(
         foodStore: s.foodStore,
         preferences: s.prefs,
         onLogLift: onLogLift,
+        settingsSync: settingsSync,
       ),
     ),
   );
@@ -315,6 +365,46 @@ void main() {
     await pumpUntilStoreWritesSettle(tester);
     await tester.pump();
     expect(find.text(message), findsNothing);
+  });
+
+  group('with Gym switched off, a failed gym read', () {
+    const message = "Couldn't load your lifts and meals";
+
+    Future<void> run(WidgetTester tester,
+        {required bool offline,
+        required bool lift,
+        required bool excluded,
+        required Matcher said}) async {
+      final s = await _stores();
+      await s.prefs.setShowGym(false);
+      if (lift) {
+        await tester.runAsync(() => s.gymStore
+            .createLocal(title: 'Push day', startedAt: DateTime.now()));
+      }
+      final api = _GymFailsApi(offline: offline);
+      await _pump(tester, s,
+          api: api,
+          settingsSync: _SettingsSync(
+              {SettingsKeys.excludeGymFromReadiness: excluded}));
+      await pumpUntil(tester, () => api.foodReads > 0,
+          describe: 'the food read, which follows the gym read');
+      await pumpUntilStoreWritesSettle(tester);
+      await tester.pump();
+      expect(find.text(message), said);
+    }
+
+    testWidgets('is said, since lifts count in the readiness line',
+        (tester) => run(tester,
+            offline: false, lift: false, excluded: false, said: findsOneWidget));
+    testWidgets('is said offline too, once the phone holds a lift',
+        (tester) => run(tester,
+            offline: true, lift: true, excluded: false, said: findsOneWidget));
+    testWidgets('is not said to a runner who is offline and never lifted',
+        (tester) => run(tester,
+            offline: true, lift: false, excluded: false, said: findsNothing));
+    testWidgets('is not said when the runner left gym out of readiness',
+        (tester) => run(tester,
+            offline: false, lift: true, excluded: true, said: findsNothing));
   });
 
   group('the runless welcome state', () {
