@@ -40485,7 +40485,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsSessionHalfwayCallSubtitle =>
-      'Dizer \"Metade\" uma vez durante uma posição mantida por 30 segundos ou mais em um plano de sessão';
+      'Dizer “Metade” uma vez durante uma posição mantida por 30 segundos ou mais em um plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';

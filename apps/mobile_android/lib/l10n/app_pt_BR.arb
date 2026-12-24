@@ -3082,7 +3082,7 @@
   "prefsAudioCues": "Avisos de áudio",
   "prefsAudioCuesSubtitle": "Anuncia parciais, ritmo e outros avisos enquanto você corre, e cada passo de um plano de sessão",
   "prefsSessionHalfwayCall": "Aviso de metade nas sessões",
-  "prefsSessionHalfwayCallSubtitle": "Dizer \"Metade\" uma vez durante uma posição mantida por 30 segundos ou mais em um plano de sessão",
+  "prefsSessionHalfwayCallSubtitle": "Dizer “Metade” uma vez durante uma posição mantida por 30 segundos ou mais em um plano de sessão",
   "prefsMinimalVoiceCues": "Avisos de voz mínimos",
   "prefsMinimalVoiceCuesSubtitle": "Pula os avisos tagarelas de meio de repetição e desvio de ritmo",
   "prefsKeepScreenOn": "Manter a tela ligada",
