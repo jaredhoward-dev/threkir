@@ -1,23 +1,42 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import {
-		COMPARE_SECTIONS,
 		COMPARE_HEADLINE,
-		type FeatureSupport,
+		visibleSections,
+		type CompareCell,
 	} from '#lib/settings/compare_features.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
+	import { routeGenEnabled } from '#lib/routes/route_gen_flag.ts';
+	import { platePhotoEnabled } from '#lib/nutrition/plate_photo_flag.ts';
 	import { donateUrl } from '#lib/billing/donate.ts';
+	import { formatPrice } from '#lib/format/format_price.ts';
 
-	// Drop the "AI Coach" explore link when the Coach is off (rock-bottom).
+	// A perk the deploy has switched off is not listed, and the "AI Coach"
+	// explore link goes with it (rock-bottom).
 	const coachOn = coachEnabled();
+	const sections = visibleSections({
+		coach: coachOn,
+		routeGen: routeGenEnabled(),
+		platePhoto: coachOn && platePhotoEnabled(),
+	});
 	// Straight to the Stripe Payment Link: /settings/upgrade is behind sign-in,
 	// and a visitor should not need an account to chip in.
 	const donateHref = donateUrl();
 
-	function cellLabel(v: FeatureSupport): string {
+	function cellLabel(v: CompareCell): string {
+		if (typeof v === 'number') return String(v);
 		return v === 'yes' ? m('compare.cellYes') : v === 'no' ? m('compare.cellNo') : m('compare.cellPartial');
+	}
+
+	function cellKind(v: CompareCell): string {
+		return typeof v === 'number' ? 'count' : v;
+	}
+
+	function cellIcon(v: CompareCell): string | null {
+		if (typeof v === 'number') return null;
+		return v === 'yes' ? 'check_circle' : v === 'partial' ? 'change_history' : 'remove';
 	}
 </script>
 
@@ -29,6 +48,19 @@
 	/>
 </svelte:head>
 
+{#snippet cell(v: CompareCell, col: string, ours: boolean)}
+	{@const icon = cellIcon(v)}
+	<td class="cell cell-{cellKind(v)}" class:ours data-col={col}>
+		{#if icon}
+			<span class="material-symbols" aria-hidden="true">{icon}</span>
+			<span class="sr-only">{cellLabel(v)}</span>
+			<span class="cell-mobile-label" aria-hidden="true">{cellLabel(v)}</span>
+		{:else}
+			<span class="cell-count">{cellLabel(v)}</span>
+		{/if}
+	</td>
+{/snippet}
+
 <div class="page">
 	<header class="hero">
 		<p class="kicker">{m('compare.kicker')}</p>
@@ -38,34 +70,28 @@
 		</p>
 
 		<div class="price-cards">
-			<div class="price-card us">
-				<span class="price-label">Threkir</span>
-				<span class="price">{COMPARE_HEADLINE.usPrice}</span>
+			<div class="price-card">
+				<span class="price-label">{m('upgrade.tierFree')}</span>
+				<span class="price">{formatPrice(0)}</span>
 				<span class="price-sub">{m('compare.forever')}</span>
 			</div>
-			<div class="price-card">
-				<span class="price-label">Strava Free</span>
-				<span class="price">{COMPARE_HEADLINE.stravaFreePrice}</span>
-				<span class="price-sub">{m('compare.stravaFreeSub')}</span>
-			</div>
-			<div class="price-card">
-				<span class="price-label">Strava Pro</span>
-				<span class="price">{COMPARE_HEADLINE.stravaProPrice}</span>
-				<span class="price-sub">{m('compare.stravaProSub')}</span>
+			<div class="price-card us">
+				<span class="price-label">Pro</span>
+				<span class="price">{formatPrice(COMPARE_HEADLINE.proMonthlyUsd)}</span>
+				<span class="price-sub">{m('upgrade.perMonth')}</span>
 			</div>
 		</div>
 	</header>
 
-	{#each COMPARE_SECTIONS as section (section.title)}
+	{#each sections as section (section.title)}
 		<section class="cmp-section">
 			<SectionHeader label={section.title} />
 			<table class="cmp-table">
 				<thead>
 					<tr>
 						<th class="feature-col">{m('compare.featureColumn')}</th>
-						<th>Threkir</th>
-						<th>Strava Free</th>
-						<th>Strava Pro</th>
+						<th>{m('upgrade.tierFree')}</th>
+						<th>Pro</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -77,27 +103,8 @@
 									<div class="feature-note">{row.note}</div>
 								{/if}
 							</td>
-							<td class="cell cell-{row.ours} ours" data-col="Threkir">
-								<span class="material-symbols">
-									{row.ours === 'yes' ? 'check_circle' : row.ours === 'partial' ? 'change_history' : 'remove'}
-								</span>
-								<span class="sr-only">{cellLabel(row.ours)}</span>
-								<span class="cell-mobile-label">{cellLabel(row.ours)}</span>
-							</td>
-							<td class="cell cell-{row.stravaFree}" data-col="Strava Free">
-								<span class="material-symbols">
-									{row.stravaFree === 'yes' ? 'check' : row.stravaFree === 'partial' ? 'change_history' : 'remove'}
-								</span>
-								<span class="sr-only">{cellLabel(row.stravaFree)}</span>
-								<span class="cell-mobile-label">{cellLabel(row.stravaFree)}</span>
-							</td>
-							<td class="cell cell-{row.stravaPro}" data-col="Strava Pro">
-								<span class="material-symbols">
-									{row.stravaPro === 'yes' ? 'check' : row.stravaPro === 'partial' ? 'change_history' : 'remove'}
-								</span>
-								<span class="sr-only">{cellLabel(row.stravaPro)}</span>
-								<span class="cell-mobile-label">{cellLabel(row.stravaPro)}</span>
-							</td>
+							{@render cell(row.free, m('upgrade.tierFree'), false)}
+							{@render cell(row.pro, 'Pro', true)}
 						</tr>
 					{/each}
 				</tbody>
@@ -120,12 +127,6 @@
 			<a href="/plans">{m('compare.linkTrainingPlans')}</a>
 			<span class="sep">&middot;</span>
 			<a href="/clubs">{m('compare.linkClubs')}</a>
-			<span class="sep">&middot;</span>
-			<a
-				href="https://www.strava.com/premium"
-				target="_blank"
-				rel="noopener noreferrer"
-			>{m('compare.linkStravaProPricing')}</a>
 		</p>
 	</footer>
 </div>
@@ -214,6 +215,7 @@
 	.cell-yes { color: var(--color-success-text); }
 	.cell-partial { color: var(--color-warning-text); }
 	.cell-no { color: var(--color-text-tertiary); }
+	.cell-count { font-size: 1rem; font-weight: 700; }
 	.cell.ours { background: color-mix(in srgb, var(--color-success) 5%, transparent); }
 	.sr-only {
 		position: absolute;
@@ -235,9 +237,9 @@
 	.cmp-links { margin-top: var(--space-sm); font-size: 0.85rem; }
 	.cmp-links .sep { margin: 0 0.3rem; color: var(--color-text-tertiary); }
 
-	/* Mobile collapse — at narrow widths the wide 4-col table is uncomfortable.
+	/* Mobile collapse — at narrow widths the wide table is uncomfortable.
 	   Switch to a card-per-row layout where each row stacks the feature name on
-	   top and renders the three providers as labelled chips below. */
+	   top and renders the two tiers as labelled chips below. */
 	@media (max-width: 640px) {
 		.hero h1 { font-size: 1.9rem; }
 		.cmp-table,
@@ -288,7 +290,7 @@
 	   page. Used for marketing handouts + the occasional partner deck. */
 	@media print {
 		.page { padding: 0; max-width: none; }
-		.price-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+		.price-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 		.price-card { padding: 0.5rem; box-shadow: none; background: white !important; border: 1px solid #ccc; }
 		.price-card.us { background: #f6fbf6 !important; }
 		.cmp-section { page-break-inside: avoid; margin-bottom: 1rem; }

@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-11-11';
+	const lastUpdated = '2026-12-24';
 
 	let { data } = $props();
 </script>
@@ -95,8 +95,8 @@
 	<ul>
 		<li>
 			Threkir is free to start. A paid "Pro" tier — currently <strong>US$9.99 per month</strong> —
-			unlocks the AI Coach's higher daily message cap, advanced training-load views, AI route
-			descriptions, server-side route generation, and the other features listed on the
+			unlocks the AI Coach's higher daily message cap, AI route descriptions, server-side route
+			generation, and the other features listed on the
 			<a href="/compare">/compare</a> page. Free accounts include a small daily AI Coach
 			allowance; both tiers are capped per day, and the current caps are shown on the compare
 			page and in the Coach itself.

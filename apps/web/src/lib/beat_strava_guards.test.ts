@@ -80,20 +80,20 @@ test('Dashboard links to /recap/{current year}', () => {
 
 // ─────────── /compare ───────────
 
-test('/compare reads sections from the shared COMPARE_SECTIONS constant', () => {
+test('/compare reads its rows from the shared compare_features module', () => {
 	// Reason: hard-coding the table inline would let the page drift
-	// from the unit-tested data. The unit tests enforce that no row
-	// claims "no" in our column; a drifted inline table sidesteps
-	// that contract.
+	// from the unit-tested data, which is held to the paywall and the
+	// Terms; a drifted inline table sidesteps that contract.
 	const source = read('src/routes/compare/+page.svelte');
-	assert.match(source, /COMPARE_SECTIONS/, 'page must read the shared constant');
+	assert.match(source, /visibleSections\(/, 'page must read the shared rows');
+	assert.match(source, /#lib\/settings\/compare_features\.ts/);
 });
 
 test('/compare iterates rows by section in the markup', () => {
 	const source = read('src/routes/compare/+page.svelte');
 	assert.match(
 		source,
-		/\{#each COMPARE_SECTIONS as section/,
+		/\{#each sections as section/,
 		'expected an each-block over sections',
 	);
 	assert.match(
