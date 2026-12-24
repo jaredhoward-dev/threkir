@@ -707,12 +707,12 @@
 		gap: var(--space-lg);
 	}
 
-	/* The shared layer supplies field chrome; the set grid needs a fixed
+	/* The shared layer supplies field chrome; the set grid needs a shared
 	   control height + tabular numerals on top. */
 	.routine-editor input[type='text'],
 	.routine-editor input[type='number'],
 	.routine-editor select {
-		height: 2.4rem;
+		min-height: 2.4rem;
 		transition: border-color var(--transition-fast);
 	}
 	.routine-editor input[type='number'] {

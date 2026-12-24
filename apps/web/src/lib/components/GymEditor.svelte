@@ -518,11 +518,11 @@
 		gap: var(--space-lg);
 	}
 	/* The shared layer supplies the field chrome; the set-grid spreadsheet
-	   needs a fixed control height + centred tabular numerals on top. */
+	   needs a shared control height + centred tabular numerals on top. */
 	.gym-editor input[type='text'],
 	.gym-editor input[type='number'],
 	.gym-editor select.set-type {
-		height: 2.4rem;
+		min-height: 2.4rem;
 		transition: border-color var(--transition-fast);
 	}
 	.gym-editor input[type='number'] {
