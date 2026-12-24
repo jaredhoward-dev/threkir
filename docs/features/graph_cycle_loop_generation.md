@@ -746,6 +746,48 @@ A page must say a loop is padded in either case.
 A street that ends in a loop (a mapped turning circle) is not a dead end here, as
 nobody turns round on it, so padding does not use it.
 
+### Strict quiet mode, allowed streets — BUILT (2026-12-23, sidecar only)
+
+The worked example behind the mode needed one connector: a collector street,
+busy by its class, that the runner was happy to use. `POST /cycle` now takes
+`allowedStreets` beside `preference: "quiet_strict"` (decisions § 3231).
+
+| Field | Where | Meaning |
+|---|---|---|
+| `allowedStreets` | request, optional | up to 3 street names, each 1 to 80 characters once trimmed. Absent, `null` or `[]` means none. More than 3, a non-string, or a blank or over-long name is a 400 under any preference. A well-formed list is ignored unless the preference is `quiet_strict` |
+| `allowedStreetsUsed` | strict loop served, and it travels at least one | the allowed names the loop travels, spelled as the request spelled them, each once, in running order |
+| `allowedStreetsNotFound` | strict asked for, served or not, and at least one name was not found | the allowed names no busy road within reach of the start carries, spelled as the request spelled them |
+
+- **Matching.** A name allows the busy roads whose map name (or `ref`, for a
+  road with no name) equals it after trimming, lower-casing and collapsing runs
+  of whitespace. The whole name must match; there is no substring or
+  abbreviation match, so `Elm St` does not allow `Elm Street`. Every busy road
+  with that name in the extract is allowed, not only the nearest.
+- **What allowing does.** For that request the street is a quiet street in every
+  strict rule. The loop may run along it. Running along it, turning on or off
+  it, or going straight over it spends no crossing. It counts in
+  `preferenceShare`, `quietNetworkM` and `largestQuietLoop`, and a start that
+  only it touches is a quiet start.
+- **What it does not do.** Every other busy road is as before: never travelled,
+  and a step through one of its nodes is a crossing, listed in `crossings[]` and
+  held to the cap of 2, whether the runner is on a quiet street or an allowed
+  one. A barred road (private, a car park aisle) stays barred under any name.
+- **Not found.** A name is not found when no busy road carries it, or when none
+  that does is on the quiet network measured from the start. When the network
+  could not be measured in time, only names the extract lacks altogether are
+  listed. A quiet street named in the list matches no busy road and is listed
+  too: it needed no allowing.
+- **A crossing made from an allowed street** takes its `roadName` and
+  `roadClass` from the busiest road at the node that is not allowed. Its
+  `control` is `none_mapped` where fewer than two quiet streets meet there,
+  because controls are worked out at build time for those nodes only.
+- **Cost.** One 9-byte row per busy directed edge, built in the same pass. A
+  request that allows a street searches a shallow copy of the graph that shares
+  every slice, so the graph stays immutable and nothing is copied per request.
+
+Tested on synthetic graphs only, not on a real map extract. The server route and
+the page do not send or show any of this yet.
+
 **For the page.** The three-way choice for a loop-poor start is the intended UI:
 "the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
 from its own `coordinates`, with no second request. `largestLoopM` is not a
