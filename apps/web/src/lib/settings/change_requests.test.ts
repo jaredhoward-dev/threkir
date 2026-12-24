@@ -74,6 +74,84 @@ test('a kind, an app or a name this build does not know is still shown', () => {
 	assert.equal(kindKey('gym_workout'), 'recentlyDeleted.kindWorkout');
 });
 
+test('a day of water shows as that day, in litres, and a day with none says so', () => {
+	const r = request({
+		item_kind: 'water_day',
+		item_name: null,
+		item_date: null,
+		before: { day: '2026-12-22', water_ml: null },
+		after: { day: '2026-12-22', water_ml: 1893 },
+	});
+	const at = new Date(r.date!);
+	assert.deepEqual([at.getFullYear(), at.getMonth(), at.getDate()], [2026, 11, 22], 'the runner’s own calendar day');
+	assert.equal(en[kindKey(r.kind)], 'Water');
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [{ label: 'Total for the day', before: [], after: ['1.893 L'] }],
+		partial: false,
+	});
+	const cleared = changeText({ ...r, before: { water_ml: 3500 }, after: { water_ml: 0 } }, wording());
+	assert.deepEqual(cleared.lines, [{ label: 'Total for the day', before: ['3.5 L'], after: ['0 L'] }]);
+});
+
+const food = (id: string | null, item_name: string, more: Record<string, unknown> = {}) => ({
+	id,
+	item_name,
+	calories: 100,
+	protein_g: null,
+	carbs_g: null,
+	fat_g: null,
+	...more,
+});
+
+test('a saved meal shows its foods by what they are, a renamed one as one change', () => {
+	const r = request({
+		item_kind: 'saved_meal',
+		item_name: 'Oats',
+		item_date: null,
+		before: {
+			name: 'Oats',
+			meal_slot: 'breakfast',
+			per_serving: { calories: 300, protein_g: 10.6, carbs_g: null, fat_g: null },
+			foods: [food('a', 'Rolled oats', { protein_g: 10.6 }), food('b', 'Gel', { meal_slot: 'snack' }), food('c', 'Honey')],
+		},
+		after: {
+			name: 'Big oats',
+			meal_slot: null,
+			per_serving: { calories: 1420, protein_g: 34.6, carbs_g: null, fat_g: null },
+			foods: [food('b', 'Gel', { meal_slot: 'snack' }), food('a', 'Jumbo oats', { protein_g: 12 }), food(null, 'Whey', { protein_g: 24 })],
+		},
+	});
+	assert.equal(kindKey(r.kind), 'waiting.kindSavedMeal');
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Name', before: ['Oats'], after: ['Big oats'] },
+			{ label: 'Meal', before: ['Breakfast'], after: [] },
+			{ label: 'One serving', before: ['300 kcal', '10.6 g protein'], after: ['1,420 kcal', '34.6 g protein'] },
+			{ label: 'Rolled oats', before: ['Rolled oats', '100 kcal, 10.6 g protein'], after: ['Jumbo oats', '100 kcal, 12 g protein'] },
+			{ label: 'Honey', before: ['100 kcal'], after: [] },
+			{ label: 'Whey', before: [], after: ['100 kcal, 24 g protein'] },
+			{ label: 'Order of foods', before: ['Rolled oats', 'Gel'], after: ['Gel', 'Jumbo oats'] },
+		],
+		partial: false,
+	});
+});
+
+test('a recipe shows its servings and how much of each ingredient goes in', () => {
+	const r = request({
+		item_kind: 'recipe',
+		before: { servings: 2, foods: [food('a', 'Mince', { quantity: 1.5 }), food('b', 'Salt', { quantity: 1, calories: null })] },
+		after: { servings: 4, foods: [food('a', 'Mince', { quantity: 2 }), food('b', 'Salt', { quantity: 3, calories: null })] },
+	});
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Servings it makes', before: ['2'], after: ['4'] },
+			{ label: 'Mince', before: ['1.5 × (100 kcal)'], after: ['2 × (100 kcal)'] },
+			{ label: 'Salt', before: ['Nothing entered'], after: ['3 × (Nothing entered)'] },
+		],
+		partial: false,
+	});
+});
+
 test('a broken before or after, or an unknown action, is shown and marked as partly unreadable', () => {
 	for (const over of [{ before: null }, { after: null }, { after: [1] }, { action: 'merge' }]) {
 		assert.equal(request(over).partial, true, JSON.stringify(over));
@@ -152,6 +230,10 @@ test('a difference that cannot be shown is never passed over in silence', () => 
 		['an object field', { place: { gym: 1 } }, { place: { gym: 2 } }],
 		['a date that is no date', { started_at: 'soon' }, { started_at: '2026-12-22T10:00:00Z' }],
 		['nothing at all', {}, {}],
+		['a food field added later', { foods: [food('a', 'Egg', { fiber_g: 1 })] }, { foods: [food('a', 'Eggs')] }],
+		['an amount that rounds to the same text', { foods: [food('a', 'Egg')] }, { foods: [food('a', 'Egg', { calories: 100.0001 })] }],
+		['foods in another shape', { foods: 'two' }, { foods: [] }],
+		['a serving with more than its amounts', { per_serving: { calories: 1, fiber_g: 1 } }, { per_serving: { calories: 2 } }],
 	];
 	for (const [what, before, after] of cases) {
 		assert.equal(changeText(request({ before, after }), wording()).partial, true, what);

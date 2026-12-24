@@ -141,7 +141,7 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 	});
 
 	for (const [answer, said] of [
-		['stale', 'was edited after the app asked'],
+		['stale', 'Something changed after the app asked'],
 		['expired', 'The time to answer ran out'],
 		['not_found', 'This request is no longer waiting'],
 	]) {
@@ -171,7 +171,7 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 		await expect(page.getByTestId('waiting-applied').nth(1)).toContainText('Deleted by Claude');
 
 		await page.getByRole('button', { name: 'Undo E2E push day', exact: true }).click();
-		await expect(page.getByText('was edited again since').first()).toBeAttached();
+		await expect(page.getByText('Something has changed since').first()).toBeAttached();
 		await expect(page.getByTestId('waiting-applied')).toHaveCount(2);
 
 		answer = 'undone';
