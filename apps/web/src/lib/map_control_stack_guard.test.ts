@@ -795,6 +795,26 @@ test("the route page's heading actions fill no button, so an open form's submit 
 	assert.doesNotMatch(row, /btn-primary/, 'Share and its neighbours are outlined: sharing is a page action, not the page\'s primary (rule 5)');
 });
 
+test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {
+	const cards: [string, string, string, string][] = [
+		['routes/explore/+page.svelte', 'data-testid="explore-card-title-link"', 'data-testid="explore-card-open"', '{/snippet}'],
+		['routes/parks/[region]/[park]/+page.svelte', 'data-testid="park-course-preview-open"', 'data-testid="park-course-preview-directions"', '</section>'],
+	];
+	for (const [path, title, last, close] of cards) {
+		const source = byPath.get(path);
+		assert.ok(source);
+		const start = source.indexOf(title);
+		const end = source.indexOf(close, source.indexOf(last, start));
+		assert.ok(start > 0 && end > start, `${path} no longer has the picked card this test reads`);
+		const head = source.slice(source.lastIndexOf('<a', start), start);
+		assert.match(head, /<a\s[^>]*href=/, `${path}: the picked card's name is a link to the details`);
+		const card = source.slice(start, end);
+		const shown = card.replace(/\{:else\}[\s\S]*?\{\/if\}/g, '{/if}');
+		const buttons = shown.match(/class="btn[\s"]/g)?.length ?? 0;
+		assert.ok(buttons >= 1 && buttons <= 2, `${path}: the picked card shows ${buttons} buttons, at most two`);
+	}
+});
+
 test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
 	const source = byPath.get('routes/runs/[id]/+page.svelte');
 	assert.ok(source);
