@@ -38,6 +38,7 @@ String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
       'saved_meal' => l10n.waitingKindSavedMeal,
       'recipe' => l10n.waitingKindRecipe,
       'run' => l10n.recentlyDeletedKindRun,
+      'food' => l10n.recentlyDeletedKindFood,
       _ => l10n.waitingKindOther,
     };
 
@@ -66,6 +67,7 @@ DateTime? changeRequestDay(ChangeRequest r) {
 const _fieldOrder = [
   'title',
   'name',
+  'item_name',
   'meal_slot',
   'servings',
   'per_serving',
@@ -77,10 +79,20 @@ const _fieldOrder = [
   'is_dnf',
   'exercise_count',
   'set_count',
+  'calories',
+  'protein_g',
+  'carbs_g',
+  'fat_g',
+  'fiber_g',
+  'sugar_g',
+  'sodium_mg',
+  'saturated_fat_g',
+  'cholesterol_mg',
+  'is_estimate',
 ];
 
 String _label(AppLocalizations l10n, String key) => switch (key) {
-      'title' || 'name' => l10n.waitingFieldName,
+      'title' || 'name' || 'item_name' => l10n.waitingFieldName,
       'meal_slot' => l10n.nutritionMealSlot,
       'servings' => l10n.waitingFieldServings,
       'per_serving' => l10n.waitingFieldPerServing,
@@ -92,6 +104,16 @@ String _label(AppLocalizations l10n, String key) => switch (key) {
       'is_dnf' => l10n.planRecapRaceDnf,
       'exercise_count' => l10n.waitingFieldExercises,
       'set_count' => l10n.waitingFieldSets,
+      'calories' => l10n.nutritionCalories,
+      'protein_g' => l10n.nutritionProtein,
+      'carbs_g' => l10n.nutritionCarbs,
+      'fat_g' => l10n.nutritionFat,
+      'fiber_g' => l10n.nutritionFiber,
+      'sugar_g' => l10n.nutritionSugar,
+      'sodium_mg' => l10n.nutritionSodium,
+      'saturated_fat_g' => l10n.nutritionSaturatedFat,
+      'cholesterol_mg' => l10n.nutritionCholesterol,
+      'is_estimate' => l10n.nutritionEstimate,
       _ => l10n.waitingFieldOther,
     };
 
@@ -144,12 +166,17 @@ List<String>? _fieldText(
     return v.trim().isEmpty ? const [] : [v.trim()];
   }
   if (v is bool) {
-    return key == 'is_dnf' ? [v ? l10n.waitingYes : l10n.waitingNo] : null;
+    return key == 'is_dnf' || key == 'is_estimate'
+        ? [v ? l10n.waitingYes : l10n.waitingNo]
+        : null;
   }
   if (v is num) {
     return switch (key) {
       'duration_s' => [formatSpokenDuration(l10n, spokenDuration(v))],
       'water_ml' => [_litres(v, tag)],
+      'calories' => ['${formatTrimmed(v.toDouble(), tag)} ${l10n.runUnitKcal}'],
+      _ when key.endsWith('_mg') => ['${formatTrimmed(v.toDouble(), tag)} mg'],
+      _ when key.endsWith('_g') => ['${formatTrimmed(v.toDouble(), tag)} g'],
       _ => [formatTrimmed(v.toDouble(), tag)],
     };
   }

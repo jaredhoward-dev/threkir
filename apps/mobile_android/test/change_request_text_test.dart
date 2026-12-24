@@ -135,6 +135,35 @@ void main() {
     expect(changeRequestDate(_edit({'day': 'soon'}, const {})), isNull);
   });
 
+  test('a food entry shows its name, meal and amounts in words', () {
+    final r = _edit({
+      'item_name': 'Porridge',
+      'meal_slot': 'breakfast',
+      'calories': 300,
+      'protein_g': 10,
+      'sodium_mg': null,
+      'is_estimate': false,
+    }, {
+      'item_name': 'Porridge with honey',
+      'meal_slot': 'lunch',
+      'calories': 420,
+      'protein_g': null,
+      'sodium_mg': 120,
+      'is_estimate': true,
+    }, kind: 'food');
+    expect(changeRequestKind(_l10n, r), 'Food entry');
+    final t = changeText(_l10n, 'en', r);
+    expect(_lines(t), [
+      'Name: Porridge > Porridge with honey',
+      'Meal: Breakfast > Lunch',
+      'Calories: 300 kcal > 420 kcal',
+      'Protein: 10 g > ',
+      'Sodium:  > 120 mg',
+      'Estimate: No > Yes',
+    ]);
+    expect(t.partial, isFalse);
+  });
+
   test('a run edit shows its title, notes, activity and did-not-finish in words',
       () {
     final r = _edit({
