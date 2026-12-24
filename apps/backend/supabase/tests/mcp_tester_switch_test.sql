@@ -40,12 +40,12 @@ insert into food_log (user_id, item_name, meal_slot, calories, started_at, is_pu
 
 delete from private.feature_flags
  where name in ('mcp_food_log', 'mcp_food_write', 'mcp_gear', 'mcp_gear_edit', 'mcp_goal_write', 'mcp_gym_log_write', 'mcp_gym_write', 'mcp_plan_upkeep', 'mcp_plan_write',
-                'mcp_own_data_write', 'mcp_race_write', 'mcp_saved_meals', 'mcp_saved_routes',
+                'mcp_own_data_write', 'mcp_race_write', 'mcp_saved_meals', 'mcp_saved_routes', 'mcp_settings',
                 'mcp_training_load_read', 'mcp_training_write', 'mcp_water_write');
 insert into private.feature_flags (name, enabled)
   select 'mcp_' || k, false
     from unnest(array['food_log', 'food_write', 'gear', 'gear_edit', 'goal_write', 'gym_log_write', 'gym_write', 'own_data_write', 'plan_upkeep', 'plan_write',
-                      'race_write', 'saved_meals', 'saved_routes', 'training_load_read', 'training_write', 'water_write']) k;
+                      'race_write', 'saved_meals', 'saved_routes', 'settings', 'training_load_read', 'training_write', 'water_write']) k;
 
 create function pg_temp.act_as(p_who text) returns void language sql as $$
   select set_config('request.jwt.claims', case p_who
@@ -62,7 +62,7 @@ create function pg_temp.gates() returns boolean[] language sql as $$
     private.mcp_goal_write_enabled(),
     private.mcp_gym_log_write_enabled(), private.mcp_gym_write_enabled(), private.mcp_own_data_write_enabled(), private.mcp_plan_upkeep_enabled(),
     private.mcp_plan_write_enabled(), private.mcp_race_write_enabled(), private.mcp_saved_meals_enabled(), private.mcp_saved_routes_enabled(),
-    private.mcp_training_load_read_enabled(), private.mcp_training_write_enabled(), private.mcp_water_write_enabled()];
+    private.mcp_settings_enabled(), private.mcp_training_load_read_enabled(), private.mcp_training_write_enabled(), private.mcp_water_write_enabled()];
 $$;
 
 -- pgTAP lives in `extensions`, which the role is (rightly) not granted;
@@ -71,26 +71,26 @@ grant usage on schema extensions to mcp_connector;
 
 -- ── 1. Off ──
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array_fill(false, array[16]), 'off: every gate is shut for a tester');
+select is(pg_temp.gates(), array_fill(false, array[17]), 'off: every gate is shut for a tester');
 set local role mcp_connector;
 select is(mcp_tool_flags(),
-  '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb,
+  '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "settings": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb,
   'off: a tester sees no gated tool');
 select throws_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0001", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
   'MCPF1', 'Creating gym routines from a connected app is not switched on.', 'off: a tester''s write is refused');
 reset role;
 select pg_temp.act_as('other');
-select is(pg_temp.gates(), array_fill(false, array[16]), 'off: every gate is shut for a non-tester');
+select is(pg_temp.gates(), array_fill(false, array[17]), 'off: every gate is shut for a non-tester');
 
 -- ── 2. On for testers ──
 update private.feature_flags set testers = true where name like 'mcp\_%';
 
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array_fill(true, array[16]), 'testers: every gate is open for a tester');
+select is(pg_temp.gates(), array_fill(true, array[17]), 'testers: every gate is open for a tester');
 set local role mcp_connector;
 select is(mcp_tool_flags(),
-  '{"food_log": true, "food_write": true, "gear": true, "gear_edit": true, "goal_write": true, "gym_log_write": true, "gym_write": true, "own_data_write": true, "plan_upkeep": true, "plan_write": true, "race_write": true, "saved_meals": true, "saved_routes": true, "training_load_read": true, "training_write": true, "water_write": true}'::jsonb,
+  '{"food_log": true, "food_write": true, "gear": true, "gear_edit": true, "goal_write": true, "gym_log_write": true, "gym_write": true, "own_data_write": true, "plan_upkeep": true, "plan_write": true, "race_write": true, "saved_meals": true, "saved_routes": true, "settings": true, "training_load_read": true, "training_write": true, "water_write": true}'::jsonb,
   'testers: a tester sees every gated tool');
 select lives_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0002", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
@@ -101,10 +101,10 @@ reset role;
 select is((select count(*)::int from gym_routines where author_id = '3a580000-0000-4000-8000-0000000000a1'), 1,
   'testers: the tester''s routine is stored');
 select pg_temp.act_as('other');
-select is(pg_temp.gates(), array_fill(false, array[16]), 'testers: every gate is shut for a non-tester');
+select is(pg_temp.gates(), array_fill(false, array[17]), 'testers: every gate is shut for a non-tester');
 set local role mcp_connector;
 select is(mcp_tool_flags(),
-  '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb,
+  '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "settings": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb,
   'testers: a non-tester sees no gated tool');
 select throws_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0003", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
@@ -144,7 +144,7 @@ select is(
 -- ── 3. Taken off the list ──
 delete from app_admins where user_id = '3a580000-0000-4000-8000-0000000000a1';
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array_fill(false, array[16]), 'removed: every gate shuts at once');
+select is(pg_temp.gates(), array_fill(false, array[17]), 'removed: every gate shuts at once');
 set local role mcp_connector;
 select is(mcp_tool_flags() -> 'gym_write', 'false'::jsonb, 'removed: the tool is no longer listed on the same token');
 select throws_ok(
