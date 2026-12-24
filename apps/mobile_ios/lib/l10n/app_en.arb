@@ -993,13 +993,13 @@
       }
     }
   },
-  "importHealthSubtitleIos": "Pull workouts you've recorded on Apple Watch, Nike Run Club, Strava, and other apps that write to Apple Health",
+  "importHealthSubtitleIos": "Pull workouts you've recorded on Apple Watch and other apps that write to Apple Health",
   "@importHealthSubtitleIos": {
-    "description": "iOS subtitle naming apps that write to Apple Health"
+    "description": "iOS subtitle: workouts from Apple Watch and other apps that write to Apple Health; names no other company"
   },
-  "importHealthSubtitleAndroid": "Pull workouts that Samsung Health, Garmin, Fitbit and other apps save to Health Connect",
+  "importHealthSubtitleAndroid": "Pull workouts that other apps save to Health Connect",
   "@importHealthSubtitleAndroid": {
-    "description": "Android subtitle naming apps that write to Health Connect"
+    "description": "Android subtitle: workouts other apps save to Health Connect; names no other company"
   },
   "importHealthDescriptionIos": "Reads workout summaries (date, distance, duration, type) from the last year. Apple Health doesn't expose GPS routes recorded by third-party apps — runs imported this way won't have a map trace.",
   "@importHealthDescriptionIos": {
@@ -2916,13 +2916,13 @@
   "@setupImportHint": {
     "description": "Setup wizard import step hint. Records = personal records (PRs). Tapping a source opens that existing import screen; closing it returns to this step"
   },
-  "setupImportHealthAndroid": "Runs from any app that syncs to Health Connect, including Garmin and Samsung",
+  "setupImportHealthAndroid": "Runs from any app that syncs to Health Connect",
   "@setupImportHealthAndroid": {
-    "description": "Setup wizard import step, Android: subtitle under the Health Connect row. Health Connect, Garmin and Samsung are product names, keep them untranslated"
+    "description": "Setup wizard import step, Android: subtitle under the Health Connect row. Names no company but Health Connect, as Google names it in this locale"
   },
-  "setupImportHealthIos": "Workouts from Apple Watch and any app that saves to Apple Health, including Garmin",
+  "setupImportHealthIos": "Workouts from Apple Watch and any app that saves to Apple Health",
   "@setupImportHealthIos": {
-    "description": "Setup wizard import step, iOS: subtitle under the Apple Health row. Apple Watch, Apple Health and Garmin are product names, keep them untranslated"
+    "description": "Setup wizard import step, iOS: subtitle under the Apple Health row. Apple Watch is a product name; Apple Health as Apple names it in this locale; names no other company"
   },
   "setupImportStravaDesc": "Upload the archive Strava emails you, with every activity you've logged",
   "@setupImportStravaDesc": {
@@ -12376,7 +12376,7 @@
   "@settingsAccountImportRuns": {
     "description": "Account > Your data row: the import screen"
   },
-  "settingsAccountImportRunsSubtitle": "From Strava, Garmin, or a copy you saved",
+  "settingsAccountImportRunsSubtitle": "From another app, or a copy you saved",
   "@settingsAccountImportRunsSubtitle": {
     "description": "Subtitle of the Import runs row"
   },
@@ -13201,7 +13201,7 @@
   "@settingsAccountSectionSignIn": {
     "description": "Group heading on the Account page over email, password, sign out and delete account"
   },
-  "settingsAccountImportSubtitle": "Strava export, health app, CSV or backup",
+  "settingsAccountImportSubtitle": "Another app's export, health app, CSV or backup",
   "@settingsAccountImportSubtitle": {
     "description": "Subtitle of the Import tile"
   },
@@ -13740,7 +13740,7 @@
   "@integrationsHealthConnectTitle": {
     "description": "Toggle title for writing runs to Health Connect (Android)"
   },
-  "integrationsHealthConnectSubtitle": "Send each finished run to Health Connect so it appears in Google Fit, Samsung Health, Fitbit and others.",
+  "integrationsHealthConnectSubtitle": "Send each finished run to Health Connect so it appears in other apps that read it.",
   "@integrationsHealthConnectSubtitle": {
     "description": "Subtitle of the Health Connect write toggle"
   },
@@ -18638,7 +18638,7 @@
   "@settingsTabAccountSubtitle": {
     "description": "Settings landing: Account tile subtitle when signed out"
   },
-  "settingsTabIntegrationsSubtitle": "Strava, race calendar, heart-rate strap, treadmill, watch",
+  "settingsTabIntegrationsSubtitle": "Other apps, race calendar, heart-rate strap, treadmill, watch",
   "@settingsTabIntegrationsSubtitle": {
     "description": "Settings landing: Integrations tile subtitle"
   },
@@ -34204,7 +34204,7 @@
   "@historyAddPastRunDescription": {
     "description": "Menu row description under Add past run"
   },
-  "dashboardImportRunsDescription": "From Strava, Garmin, Health or GPX files",
+  "dashboardImportRunsDescription": "From another app, your health app or GPX files",
   "@dashboardImportRunsDescription": {
     "description": "Menu row description under Import runs"
   },

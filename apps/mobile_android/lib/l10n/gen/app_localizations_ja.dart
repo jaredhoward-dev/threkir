@@ -745,11 +745,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importHealthSubtitleIos =>
-      'Apple Watch、Nike Run Club、Strava など、ヘルスケアに書き込む各アプリで記録したワークアウトを取り込みます';
+      'Apple Watch など、ヘルスケアに書き込む各アプリで記録したワークアウトを取り込みます';
 
   @override
-  String get importHealthSubtitleAndroid =>
-      'Samsung Health、Garmin、Fitbit などのアプリがヘルスコネクトに保存したワークアウトを取り込みます';
+  String get importHealthSubtitleAndroid => '他のアプリがヘルスコネクトに保存したワークアウトを取り込みます';
 
   @override
   String get importHealthDescriptionIos =>
@@ -2202,12 +2201,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'ほかのアプリでランを記録していますか？取り込めば、ダッシュボード、自己ベスト、バッジが最初から充実します。いずれかを選ぶとそのインポート画面が開き、終わるとここに戻ります。';
 
   @override
-  String get setupImportHealthAndroid =>
-      'GarminやSamsungを含む、ヘルスコネクトに同期するすべてのアプリからランを取り込みます';
+  String get setupImportHealthAndroid => 'ヘルスコネクトに同期するすべてのアプリからランを取り込みます';
 
   @override
   String get setupImportHealthIos =>
-      'Apple Watchと、Garminを含め、ヘルスケアに保存するすべてのアプリからワークアウトを取り込みます';
+      'Apple Watchと、ヘルスケアに保存するすべてのアプリからワークアウトを取り込みます';
 
   @override
   String get setupImportStravaDesc =>
@@ -8837,7 +8835,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountImportRuns => 'ランを取り込む';
 
   @override
-  String get settingsAccountImportRunsSubtitle => 'Strava、Garmin、または保存したコピーから';
+  String get settingsAccountImportRunsSubtitle => '別のアプリ、または保存したコピーから';
 
   @override
   String get settingsAccountDownloadMyData => 'データをダウンロード';
@@ -9412,8 +9410,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountSectionSignIn => 'サインイン';
 
   @override
-  String get settingsAccountImportSubtitle =>
-      'Strava のエクスポート、健康管理アプリ、CSV、バックアップ';
+  String get settingsAccountImportSubtitle => '別のアプリのエクスポート、健康管理アプリ、CSV、バックアップ';
 
   @override
   String get settingsAccountAccountExport => 'アカウントのエクスポート';
@@ -9799,7 +9796,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsHealthConnectSubtitle =>
-      '完了した各ランをヘルスコネクトに送信し、Google Fit、Samsung Health、Fitbitなどに表示します。';
+      '完了した各ランをヘルスコネクトに送信し、それを読み取る他のアプリに表示します。';
 
   @override
   String get integrationsHealthConnectDenied =>
@@ -13280,7 +13277,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsTabIntegrationsSubtitle =>
-      'Strava、レースカレンダー、心拍ベルト、トレッドミル、ウォッチ';
+      '他のアプリ、レースカレンダー、心拍ベルト、トレッドミル、ウォッチ';
 
   @override
   String get settingsTabDevicesSubtitle =>
@@ -24768,7 +24765,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get historyAddPastRunDescription => 'アプリなしで走ったラン';
 
   @override
-  String get dashboardImportRunsDescription => 'Strava、Garmin、ヘルスケア、GPXファイルから';
+  String get dashboardImportRunsDescription => '別のアプリ、健康管理アプリ、GPXファイルから';
 
   @override
   String get coachHistoryDescription => '以前の会話';

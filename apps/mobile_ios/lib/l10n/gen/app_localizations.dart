@@ -1049,16 +1049,16 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 activity was imported without its heart rate} other{{count} activities were imported without their heart rate}}: Threkir keeps heart rate only with your health-data consent.'**
   String importHeartRateNotKept(int count);
 
-  /// iOS subtitle naming apps that write to Apple Health
+  /// iOS subtitle: workouts from Apple Watch and other apps that write to Apple Health; names no other company
   ///
   /// In en, this message translates to:
-  /// **'Pull workouts you\'ve recorded on Apple Watch, Nike Run Club, Strava, and other apps that write to Apple Health'**
+  /// **'Pull workouts you\'ve recorded on Apple Watch and other apps that write to Apple Health'**
   String get importHealthSubtitleIos;
 
-  /// Android subtitle naming apps that write to Health Connect
+  /// Android subtitle: workouts other apps save to Health Connect; names no other company
   ///
   /// In en, this message translates to:
-  /// **'Pull workouts that Samsung Health, Garmin, Fitbit and other apps save to Health Connect'**
+  /// **'Pull workouts that other apps save to Health Connect'**
   String get importHealthSubtitleAndroid;
 
   /// iOS body copy explaining what is imported from Apple Health and the no-track caveat
@@ -3647,16 +3647,16 @@ abstract class AppLocalizations {
   /// **'Already log runs somewhere else? Bring them in so your dashboard, records and badges start full. Each one opens its import, and you come back here after.'**
   String get setupImportHint;
 
-  /// Setup wizard import step, Android: subtitle under the Health Connect row. Health Connect, Garmin and Samsung are product names, keep them untranslated
+  /// Setup wizard import step, Android: subtitle under the Health Connect row. Names no company but Health Connect, as Google names it in this locale
   ///
   /// In en, this message translates to:
-  /// **'Runs from any app that syncs to Health Connect, including Garmin and Samsung'**
+  /// **'Runs from any app that syncs to Health Connect'**
   String get setupImportHealthAndroid;
 
-  /// Setup wizard import step, iOS: subtitle under the Apple Health row. Apple Watch, Apple Health and Garmin are product names, keep them untranslated
+  /// Setup wizard import step, iOS: subtitle under the Apple Health row. Apple Watch is a product name; Apple Health as Apple names it in this locale; names no other company
   ///
   /// In en, this message translates to:
-  /// **'Workouts from Apple Watch and any app that saves to Apple Health, including Garmin'**
+  /// **'Workouts from Apple Watch and any app that saves to Apple Health'**
   String get setupImportHealthIos;
 
   /// Setup wizard import step: subtitle under the Strava row. The archive is the ZIP export Strava emails on request. Strava is a product name
@@ -14511,7 +14511,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Import runs row
   ///
   /// In en, this message translates to:
-  /// **'From Strava, Garmin, or a copy you saved'**
+  /// **'From another app, or a copy you saved'**
   String get settingsAccountImportRunsSubtitle;
 
   /// Account > Your data row: the download screen
@@ -15387,7 +15387,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Import tile
   ///
   /// In en, this message translates to:
-  /// **'Strava export, health app, CSV or backup'**
+  /// **'Another app\'s export, health app, CSV or backup'**
   String get settingsAccountImportSubtitle;
 
   /// Tile title for the queued server-built GDPR Art 20 export
@@ -15976,7 +15976,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Health Connect write toggle
   ///
   /// In en, this message translates to:
-  /// **'Send each finished run to Health Connect so it appears in Google Fit, Samsung Health, Fitbit and others.'**
+  /// **'Send each finished run to Health Connect so it appears in other apps that read it.'**
   String get integrationsHealthConnectSubtitle;
 
   /// Banner shown when the Health Connect write permission is denied
@@ -21888,7 +21888,7 @@ abstract class AppLocalizations {
   /// Settings landing: Integrations tile subtitle
   ///
   /// In en, this message translates to:
-  /// **'Strava, race calendar, heart-rate strap, treadmill, watch'**
+  /// **'Other apps, race calendar, heart-rate strap, treadmill, watch'**
   String get settingsTabIntegrationsSubtitle;
 
   /// Settings landing: Devices tile subtitle when signed in
@@ -40928,7 +40928,7 @@ abstract class AppLocalizations {
   /// Menu row description under Import runs
   ///
   /// In en, this message translates to:
-  /// **'From Strava, Garmin, Health or GPX files'**
+  /// **'From another app, your health app or GPX files'**
   String get dashboardImportRunsDescription;
 
   /// Coach menu row description under Chat history

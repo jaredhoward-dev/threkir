@@ -839,11 +839,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get importHealthSubtitleIos =>
-      'Importe treinos gravados no Apple Watch, Nike Run Club, Strava e outras apps que gravam na app Saúde';
+      'Importe treinos gravados no Apple Watch e noutras apps que gravam na app Saúde';
 
   @override
   String get importHealthSubtitleAndroid =>
-      'Importe os treinos que o Samsung Health, a Garmin, a Fitbit e outras apps guardam na Conexão Saúde';
+      'Importe os treinos que outras apps guardam na Conexão Saúde';
 
   @override
   String get importHealthDescriptionIos =>
@@ -2372,11 +2372,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get setupImportHealthAndroid =>
-      'Corridas de qualquer app que sincronize com a Conexão Saúde, incluindo Garmin e Samsung';
+      'Corridas de qualquer app que sincronize com a Conexão Saúde';
 
   @override
   String get setupImportHealthIos =>
-      'Treinos do Apple Watch e de qualquer app que grave na app Saúde, incluindo Garmin';
+      'Treinos do Apple Watch e de qualquer app que grave na app Saúde';
 
   @override
   String get setupImportStravaDesc =>
@@ -9580,7 +9580,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountImportRunsSubtitle =>
-      'Do Strava, do Garmin ou de uma cópia que guardou';
+      'De outra app ou de uma cópia que guardou';
 
   @override
   String get settingsAccountDownloadMyData => 'Transferir os meus dados';
@@ -10207,7 +10207,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountImportSubtitle =>
-      'Exportação do Strava, app de saúde, CSV ou cópia de segurança';
+      'Exportação de outra app, app de saúde, CSV ou cópia de segurança';
 
   @override
   String get settingsAccountAccountExport => 'Exportação da conta';
@@ -10627,7 +10627,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get integrationsHealthConnectSubtitle =>
-      'Envia cada corrida concluída à Conexão Saúde para que apareça no Google Fit, Samsung Health, Fitbit e outros.';
+      'Envia cada corrida concluída à Conexão Saúde para que apareça noutras apps que a leem.';
 
   @override
   String get integrationsHealthConnectDenied =>
@@ -14391,7 +14391,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsTabIntegrationsSubtitle =>
-      'Strava, calendário de provas, cinta cardíaca, passadeira, relógio';
+      'Outras apps, calendário de provas, cinta cardíaca, passadeira, relógio';
 
   @override
   String get settingsTabDevicesSubtitle =>
@@ -26657,7 +26657,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dashboardImportRunsDescription =>
-      'Do Strava, Garmin, Saúde ou ficheiros GPX';
+      'De outra app, da sua app de saúde ou de ficheiros GPX';
 
   @override
   String get coachHistoryDescription => 'As suas conversas anteriores';
@@ -29502,11 +29502,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get importHealthSubtitleIos =>
-      'Importe treinos gravados no Apple Watch, Nike Run Club, Strava e outros apps que gravam no app Saúde';
+      'Importe treinos gravados no Apple Watch e em outros apps que gravam no app Saúde';
 
   @override
   String get importHealthSubtitleAndroid =>
-      'Importe os treinos que o Samsung Health, a Garmin, a Fitbit e outros apps salvam na Conexão Saúde';
+      'Importe os treinos que outros apps salvam na Conexão Saúde';
 
   @override
   String get importHealthDescriptionIos =>
@@ -31035,11 +31035,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get setupImportHealthAndroid =>
-      'Corridas de qualquer app que sincronize com a Conexão Saúde, incluindo Garmin e Samsung';
+      'Corridas de qualquer app que sincronize com a Conexão Saúde';
 
   @override
   String get setupImportHealthIos =>
-      'Treinos do Apple Watch e de qualquer app que salve no app Saúde, incluindo Garmin';
+      'Treinos do Apple Watch e de qualquer app que salve no app Saúde';
 
   @override
   String get setupImportStravaDesc =>
@@ -38234,7 +38234,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsAccountImportRunsSubtitle =>
-      'Do Strava, do Garmin ou de uma cópia que você salvou';
+      'De outro app ou de uma cópia que você salvou';
 
   @override
   String get settingsAccountDownloadMyData => 'Baixar meus dados';
@@ -38862,7 +38862,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsAccountImportSubtitle =>
-      'Exportação do Strava, app de saúde, CSV ou backup';
+      'Exportação de outro app, app de saúde, CSV ou backup';
 
   @override
   String get settingsAccountAccountExport => 'Exportação da conta';
@@ -39279,7 +39279,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get integrationsHealthConnectSubtitle =>
-      'Envia cada corrida concluída à Conexão Saúde para que apareça no Google Fit, Samsung Health, Fitbit e outros.';
+      'Envia cada corrida concluída à Conexão Saúde para que apareça em outros apps que a leem.';
 
   @override
   String get integrationsHealthConnectDenied =>
@@ -43044,7 +43044,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsTabIntegrationsSubtitle =>
-      'Strava, calendário de provas, cinta cardíaca, esteira, relógio';
+      'Outros apps, calendário de provas, cinta cardíaca, esteira, relógio';
 
   @override
   String get settingsTabDevicesSubtitle =>
@@ -55299,7 +55299,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get dashboardImportRunsDescription =>
-      'Do Strava, Garmin, Saúde ou arquivos GPX';
+      'De outro app, do seu app de saúde ou de arquivos GPX';
 
   @override
   String get coachHistoryDescription => 'Suas conversas anteriores';
