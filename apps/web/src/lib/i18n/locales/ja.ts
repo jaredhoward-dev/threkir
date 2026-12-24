@@ -2594,6 +2594,7 @@ export const messages = {
 	"settingsIntegrations.stravaErrAlreadyLinked": "この Strava アカウントはすでに別のアカウントに連携されています。先にそちらで連携を解除するか、別の Strava アカウントを連携してください。",
 	"settingsIntegrations.stravaErrCodeRejected": "Strava がサインインを受け付けませんでした。もう一度連携してください。",
 	"settingsIntegrations.stravaErrReconnect": "Strava がこの連携を受け付けなくなりました。連携を解除してから、もう一度連携してください。",
+	"settingsIntegrations.stravaErrUnavailable": "現在 Strava に接続できませんでした。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。",
 	"settingsIntegrations.stravaErrDenied": "Strava でアクセスが許可されませんでした。",
 	"settingsIntegrations.stravaErrStateMismatch": "サインインを確認できませんでした。設定からやり直してください。繰り返し発生する場合は、ブラウザがこのタブのストレージをブロックしている可能性があります。",
 	"settingsIntegrations.stravaNotConfigured": "このビルドでは Strava が設定されていません（PUBLIC_STRAVA_CLIENT_ID がありません）。",

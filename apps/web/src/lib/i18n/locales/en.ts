@@ -2615,6 +2615,7 @@ export const en = {
 	"settingsIntegrations.stravaErrAlreadyLinked": "This Strava account is already connected to a different account. Disconnect it there first, or connect another Strava account.",
 	"settingsIntegrations.stravaErrCodeRejected": "Strava didn't accept the sign-in. Try connecting again.",
 	"settingsIntegrations.stravaErrReconnect": "Strava no longer accepts this connection. Disconnect Strava, then connect it again.",
+	"settingsIntegrations.stravaErrUnavailable": "Strava couldn't be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.",
 	"settingsIntegrations.stravaErrDenied": "Access wasn't allowed on Strava.",
 	"settingsIntegrations.stravaErrStateMismatch": "The sign-in couldn't be verified. Start again from Settings; if it keeps happening, your browser may be blocking storage for this tab.",
 	"settingsIntegrations.stravaNotConfigured": "Strava is not configured on this build (missing PUBLIC_STRAVA_CLIENT_ID).",
