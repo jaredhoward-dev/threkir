@@ -283,11 +283,11 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     );
     if (choice == null) return;
     final forGood = choice == DeleteChoice.forGood;
-    await widget.store.deleteLocal(r.id, forGood: forGood);
+    await widget.store.deleteLocal(r.id, promise: choice.promise);
     final synced = await _maybeSync(r.id);
     if (!mounted) return;
-    // The server refused it: the store put it back and has said so itself
-    // (LocalRoutineStore.onDeleteRefused).
+    // Not deleted: the store put it back and has said so itself
+    // (LocalRoutineStore.onDeleteRefused, OfflineSyncStore.onDeleteNotKept).
     if (widget.store.byId(r.id) != null) return;
     final title = r.title.trim();
     final name = title.isEmpty ? l10n.recentlyDeletedKindRoutine : title;

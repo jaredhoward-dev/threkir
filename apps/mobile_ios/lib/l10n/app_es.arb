@@ -2588,6 +2588,7 @@
   "waitingOff": "Esta página no está disponible en este momento.",
   "recentlyDeletedChoice": "Pasa a Eliminados recientemente, donde puedes restaurarlo durante 28 días. «Eliminar definitivamente» lo borra ahora y no podrás recuperarlo.",
   "recentlyDeletedMoved": "Se ha eliminado {name}. Puedes restaurarlo durante 28 días.",
+  "recentlyDeletedNotDeleted": "{name} ha vuelto. No se pudo mover a Eliminados recientemente, así que no se eliminó.",
   "dataDownloadTitle": "Descargar mis datos",
   "dataDownloadSubtitle": "Una copia de lo que Threkir guarda sobre ti.",
   "dataDownloadEverything": "Todo",

@@ -424,9 +424,9 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     if (choice == null) return;
     try {
       final forGood = choice == DeleteChoice.forGood;
-      await widget.store.deleteLocal(w.id, forGood: forGood);
+      await widget.store.deleteLocal(w.id, promise: choice.promise);
       final synced = await _maybeSync(w.id);
-      if (!mounted) return;
+      if (!mounted || widget.store.byId(w.id) != null) return;
       final title = (w.row['title'] as String?)?.trim() ?? '';
       final name = title.isEmpty ? l10n.recentlyDeletedKindWorkout : title;
       if (!synced) {

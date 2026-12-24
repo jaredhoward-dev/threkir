@@ -2588,6 +2588,7 @@
   "waitingOff": "Cette page n'est pas disponible pour le moment.",
   "recentlyDeletedChoice": "L'élément va dans Supprimés récemment, où vous pouvez le restaurer pendant 28 jours. « Supprimer définitivement » l'efface tout de suite, et vous ne pourrez plus le récupérer.",
   "recentlyDeletedMoved": "Supprimé : {name}. Vous pouvez restaurer cet élément pendant 28 jours.",
+  "recentlyDeletedNotDeleted": "{name} est de retour. Impossible de déplacer cet élément vers Supprimés récemment : il n'a donc pas été supprimé.",
   "dataDownloadTitle": "Télécharger mes données",
   "dataDownloadSubtitle": "Une copie de ce que Threkir conserve à votre sujet.",
   "dataDownloadEverything": "Tout",

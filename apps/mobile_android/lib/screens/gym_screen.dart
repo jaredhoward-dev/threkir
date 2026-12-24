@@ -496,8 +496,7 @@ class _GymScreenState extends State<GymScreen>
     );
     if (choice == null) return;
     try {
-      await widget.store
-          .deleteLocal(draft.id, forGood: choice == DeleteChoice.forGood);
+      await widget.store.deleteLocal(draft.id, promise: choice.promise);
       await _maybeSync();
     } catch (e) {
       debugPrint('gym_screen: draft discard failed: $e');

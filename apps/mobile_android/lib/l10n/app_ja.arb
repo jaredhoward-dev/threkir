@@ -2588,6 +2588,7 @@
   "waitingOff": "このページは現在利用できません。",
   "recentlyDeletedChoice": "「最近削除した項目」に移動し、28日間は元に戻せます。「完全に削除」を選ぶとすぐに削除され、元に戻せません。",
   "recentlyDeletedMoved": "{name} を削除しました。28日間は元に戻せます。",
+  "recentlyDeletedNotDeleted": "{name} は元に戻りました。「最近削除した項目」に移動できなかったため、削除されていません。",
   "dataDownloadTitle": "データをダウンロード",
   "dataDownloadSubtitle": "Threkir が保存しているあなたのデータのコピーです。",
   "dataDownloadEverything": "すべて",

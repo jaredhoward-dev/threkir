@@ -9864,6 +9864,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedNotDeleted(String name) {
+    return '$name is back. It couldn\'t go to Recently deleted, so it wasn\'t deleted.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Download my data';
 
   @override

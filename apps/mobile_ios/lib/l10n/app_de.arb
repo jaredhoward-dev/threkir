@@ -2588,6 +2588,7 @@
   "waitingOff": "„Wartet auf dich“ ist gerade nicht verfügbar.",
   "recentlyDeletedChoice": "Es kommt unter „Zuletzt gelöscht“, wo du es 28 Tage lang wiederherstellen kannst. „Endgültig löschen“ entfernt es sofort, und du kannst es nicht mehr zurückholen.",
   "recentlyDeletedMoved": "{name} ist gelöscht. Du kannst es 28 Tage lang wiederherstellen.",
+  "recentlyDeletedNotDeleted": "{name} ist wieder da. Der Eintrag konnte nicht nach „Zuletzt gelöscht“ verschoben werden und wurde deshalb nicht gelöscht.",
   "dataDownloadTitle": "Meine Daten herunterladen",
   "dataDownloadSubtitle": "Eine Kopie dessen, was Threkir über dich speichert.",
   "dataDownloadEverything": "Alles",

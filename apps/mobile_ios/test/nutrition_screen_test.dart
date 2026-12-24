@@ -85,7 +85,8 @@ class _FakePathProvider extends PathProviderPlatform
 
 class _ThrowingDeleteFoodStore extends LocalFoodStore {
   @override
-  Future<void> deleteLocal(String id, {bool forGood = false}) async {
+  Future<void> deleteLocal(String id,
+      {DeletePromise promise = DeletePromise.none}) async {
     throw StateError('disk full');
   }
 }
@@ -647,6 +648,23 @@ void main() {
             find.text('Oats is deleted. You can restore it for 28 days.')),
         describe: 'the page to say where it went');
     expect(api.deleted, isEmpty);
+  }));
+
+  testWidgets(
+      'food the bar offered to delete for good or keep comes back when the '
+      'trash has gone', _diary((tester, store) async {
+    addTearDown(() => recentlyDeletedSwitch.debugSet(null, null));
+    recentlyDeletedSwitch.debugSet('u1', true);
+    final api = _DiaryApi()..serve('u1', 'oats', 'Oats');
+    await _openToday(tester, api, store, headline: '2,210 kcal left');
+    await _tapDelete(tester, 'Oats');
+    expect(find.text('Delete for good'), findsOneWidget);
+    expect(find.text('Oats'), findsNothing);
+    await tester.pump(const Duration(seconds: 9));
+    await pumpUntil(tester, () => tester.any(find.text('Oats')),
+        describe: 'the food to be back on the page');
+    expect(api.deleted, isEmpty);
+    expect(store.hasPending, isFalse);
   }));
 
   testWidgets('Delete for good asks first, then skips the trash',

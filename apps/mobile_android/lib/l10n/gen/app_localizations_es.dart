@@ -9961,6 +9961,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedNotDeleted(String name) {
+    return '$name ha vuelto. No se pudo mover a Eliminados recientemente, así que no se eliminó.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Descargar mis datos';
 
   @override

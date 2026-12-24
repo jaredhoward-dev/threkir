@@ -2588,6 +2588,7 @@
   "waitingOff": "Esta página não está disponível no momento.",
   "recentlyDeletedChoice": "O item vai para Excluídos recentemente, onde você pode restaurá-lo por 28 dias. “Excluir de vez” apaga o item agora, e não dá para recuperá-lo.",
   "recentlyDeletedMoved": "{name}: item excluído. Você pode restaurá-lo por 28 dias.",
+  "recentlyDeletedNotDeleted": "{name} está de volta. Não foi possível mover este item para Excluídos recentemente, por isso ele não foi excluído.",
   "dataDownloadTitle": "Baixar meus dados",
   "dataDownloadSubtitle": "Uma cópia do que o Threkir guarda sobre você.",
   "dataDownloadEverything": "Tudo",

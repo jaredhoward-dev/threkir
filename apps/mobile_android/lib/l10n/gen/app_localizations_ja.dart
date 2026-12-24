@@ -9213,6 +9213,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedNotDeleted(String name) {
+    return '$name は元に戻りました。「最近削除した項目」に移動できなかったため、削除されていません。';
+  }
+
+  @override
   String get dataDownloadTitle => 'データをダウンロード';
 
   @override
