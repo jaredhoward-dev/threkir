@@ -6327,6 +6327,7 @@ export type Database = {
       }
       run_motion: {
         Row: {
+          axis_distance_m: number | null
           computed_at: string
           moving_time_s: number | null
           run_id: string
@@ -6337,6 +6338,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          axis_distance_m?: number | null
           computed_at?: string
           moving_time_s?: number | null
           run_id: string
@@ -6347,6 +6349,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          axis_distance_m?: number | null
           computed_at?: string
           moving_time_s?: number | null
           run_id?: string
@@ -11216,6 +11219,7 @@ export type Database = {
       }
       record_run_motion: {
         Args: {
+          p_axis_distance_m: number
           p_moving_time_s: number
           p_run_id: string
           p_splits_km: Json

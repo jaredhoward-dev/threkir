@@ -1,4 +1,4 @@
--- Pins migration 20280522100000 (issue #1684 P5.9, decisions § 3269): a
+-- Pins migration 20280527100000 (issue #1684 P5.9, decisions § 3269): a
 -- connected app reads five display settings and asks to change one, and only the
 -- runner's answer changes it. What every kind of request shares (expiry, the
 -- daily limit, purge) is change_requests_test.sql's.

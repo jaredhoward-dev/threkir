@@ -762,7 +762,7 @@ and install from there.
 - **The connector's settings tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.9,
   [decisions § 3269](../architecture/decisions.md)). Migration
-  `20280522100000` adds `mcp_list_settings` and `mcp_request_setting_change`,
+  `20280527100000` adds `mcp_list_settings` and `mcp_request_setting_change`,
   a `settings` key in `mcp_tool_flags()` and the `setting` kind of
   `change_requests`; it goes after `20280507100000`, whose four kind
   functions it replaces. The previous `mcp` function never calls them and
@@ -914,6 +914,15 @@ and install from there.
   with a new ops task of the same body, which skips runs already done.
   `20280331100100_backfill_run_motion_after_worker` is that restart for
   `backend@1.0.57`, which went out ahead of the worker.
+- **The job_worker that sends `p_axis_distance_m` ships before the `backend@*`
+  release carrying `20280525100000`** ([decisions
+  § 3262](../architecture/decisions.md)). The migration replaces
+  `record_run_motion` with one that takes that argument, so an older worker's
+  call answers 404 and its `run_motion` jobs fail. The new worker stores against
+  either database. The kind is not new, so the release check does not catch this
+  order. The release's ops task `20280525100100_backfill_run_motion_axis` works
+  the older rows out again; until its walk reaches a recorded run, the connector
+  answers that run without moving time or splits.
 - **The job_worker that knows the route coverage payloads ships before the
   `backend@*` release carrying `20280216110000`–`…110500`** (issue #1636 § 11,
   [decisions § 3011](../architecture/decisions.md)). The migrations queue

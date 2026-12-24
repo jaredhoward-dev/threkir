@@ -439,6 +439,10 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(l10n.planDraftStartBody),
+                  if (d.sentToCoach) ...[
+                    const SizedBox(height: 12),
+                    Text(l10n.planDraftStartMyselfHint),
+                  ],
                   if (reasons.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(l10n.planDraftStartReasons),
@@ -473,8 +477,11 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     if (!ok || !mounted) return;
     setState(() => _busy = d.id);
     try {
-      final result =
-          await widget.api.startWholePlan(d.id, confirmed: d.needsYes);
+      final result = await widget.api.startWholePlan(
+        d.id,
+        confirmed: d.needsYes || d.sentToCoach,
+        applyWithoutCoach: d.sentToCoach,
+      );
       unawaited(refreshAfterServerChange());
       if (!mounted) return;
       showTopBanner(
@@ -561,6 +568,15 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                       ].join(' · '),
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (d.sentToCoach)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.planDraftSentToCoachHint,
+                          key: ValueKey('whole-plan-sent-to-coach-${d.id}'),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -568,7 +584,9 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                         FilledButton(
                           key: ValueKey('whole-plan-start-${d.id}'),
                           onPressed: _busy == null ? () => _start(d) : null,
-                          child: Text(l10n.planDraftStart),
+                          child: Text(d.sentToCoach
+                              ? l10n.planDraftStartMyself
+                              : l10n.planDraftStart),
                         ),
                         TextButton(
                           key: ValueKey('whole-plan-discard-${d.id}'),

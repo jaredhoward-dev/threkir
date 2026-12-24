@@ -1,4 +1,4 @@
--- Pins 20280521100000 (issue #1647, decisions § 3268): a course is closed for
+-- Pins 20280526100000 (issue #1647, decisions § 3268): a course is closed for
 -- an NPS alert with nobody reading it only when the sweep's rule passed the
 -- alert and the database agrees.
 --

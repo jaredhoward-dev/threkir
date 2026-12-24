@@ -27985,6 +27985,17 @@ class AppLocalizationsPt extends AppLocalizations {
   String get planDraftDiscarded => 'Plano descartado.';
 
   @override
+  String get planDraftSentToCoachHint =>
+      'Foi enviado ao seu treinador porque substitui um plano que ele lhe deu. Pode iniciá-lo por si em vez disso, mas ele não será avisado.';
+
+  @override
+  String get planDraftStartMyself => 'Iniciar eu próprio';
+
+  @override
+  String get planDraftStartMyselfHint =>
+      'O seu treinador não será avisado de que o iniciou.';
+
+  @override
   String connectedAppsLevelTitle(String name) {
     return 'Quanto $name pode alterar';
   }
@@ -56626,6 +56637,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planDraftDiscarded => 'Plano descartado.';
+
+  @override
+  String get planDraftSentToCoachHint =>
+      'Foi enviado ao seu treinador porque substitui um plano que ele te deu. Você pode começá-lo por conta própria, mas ele não será avisado.';
+
+  @override
+  String get planDraftStartMyself => 'Começar eu mesmo';
+
+  @override
+  String get planDraftStartMyselfHint =>
+      'Seu treinador não será avisado de que você começou.';
 
   @override
   String connectedAppsLevelTitle(String name) {

@@ -2891,7 +2891,7 @@ page check below.
   stopped listing is stamped `gone_at` and kept. A park whose request failed
   is not recorded at all, so an outage never reads as an alert gone.
 - **Closing with no review** (`park-closures-sweep/close.ts`,
-  `close_park_courses_for_alerts`, migration `20280521100000`, decisions
+  `close_park_courses_for_alerts`, migration `20280526100000`, decisions
   § 3268). After the record, the sweep sends the database the flags that pass
   all six of these, one per course:
   1. the match is `trail`: a trail the course walks is what a sentence closes,

@@ -122,7 +122,7 @@ test('a setting shows by its own name with its value before and after, as the se
 });
 
 test('the settings it can word are the ones the database lets an app ask about, value for value', () => {
-	const sql = readFileSync(resolve('../backend/supabase/migrations/20280522100000_mcp_settings.sql'), 'utf8');
+	const sql = readFileSync(resolve('../backend/supabase/migrations/20280527100000_mcp_settings.sql'), 'utf8');
 	const body = sql.slice(sql.indexOf('function private.mcp_setting_choices()'));
 	const rows = [...body.slice(0, body.indexOf('$$;')).matchAll(/\('([a-z_]+)', array\[([^\]]+)\], '[a-z_]+'\)/g)];
 	assert.deepEqual(

@@ -69,7 +69,7 @@ class _FakeApi implements PlanAppChangeApi {
   Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async => const [];
 
   @override
-  Future<PlanDraftStartResult?> startWholePlan(String draftId, {required bool confirmed}) async => null;
+  Future<PlanDraftStartResult?> startWholePlan(String draftId, {required bool confirmed, bool applyWithoutCoach = false}) async => null;
 
   @override
   Future<void> discardWholePlan(String draftId) async {}

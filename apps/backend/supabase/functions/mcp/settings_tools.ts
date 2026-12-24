@@ -1,7 +1,7 @@
 /// Five display settings (issue #1684 P5.9, decisions § 3269), behind the
 /// `mcp_settings` flag: list_settings reads them, and request_setting_change
 /// asks the runner to approve a new value for one. The database holds the list
-/// and refuses every other setting by name (migration 20280522100000,
+/// and refuses every other setting by name (migration 20280527100000,
 /// private.mcp_setting_choices); SETTINGS below is the same list, and
 /// settings_tools.test.ts fails when the two differ.
 ///

@@ -6,7 +6,7 @@ import { NO_DEFAULT, SETTING_NAMES, settingRefusal, valueRefusal, SETTINGS, type
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
-const MIGRATION = new URL('../../migrations/20280522100000_mcp_settings.sql', import.meta.url);
+const MIGRATION = new URL('../../migrations/20280527100000_mcp_settings.sql', import.meta.url);
 const REGISTRY = new URL('../../../../../docs/backend/settings.md', import.meta.url);
 const REQUEST = 'settings-test-1';
 const ASK = { request_id: REQUEST, setting: 'week_start_day', value: 'sunday' };
