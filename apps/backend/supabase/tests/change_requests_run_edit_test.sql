@@ -169,7 +169,7 @@ select is(pg_temp.answer((select v from t where k = 'elsewhere')), 'stale', 'sti
 select is(pg_temp.run('0301'), (select v from t where k = 'run2'), 'and nothing is changed');
 
 insert into t select 'undo-elsewhere', pg_temp.app(pg_temp.edit('0301', '{"notes": "App note"}'));
-select is(pg_temp.answer((select v from t where k = 'undo-elsewhere')), 'applied', 'an edit is applied');
+select is(pg_temp.answer((select v from t where k = 'undo-elsewhere')), 'applied', 'a note the app asked to add is applied');
 select pg_temp.phone_later('0301', 'distance_m = 8100');
 insert into t select 'run3', pg_temp.run('0301');
 select is(pg_temp.undo((select v from t where k = 'undo-elsewhere')), 'stale', 'and is not undone after the phone corrected the distance');
