@@ -608,7 +608,13 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // The 7 were not split by feature. CI reads the same build as 3016 (run
 // 51500127070): the local figures above come from a Mac, whose gzip packs it
 // 7 KB tighter, so take the ceiling from CI. 3016 + 6.
-export const MAX_CODE_KB = 3022;
+// Raised for session repeats on the edit form, run edit requests from a
+// connected app and the quiet streets option (PRs #1705 and #1706). Route-level
+// code only, no dependency change; the largest chunk still reads 299 KB. Local
+// builds of each: 3009 KB across 722 files before them and 3018 across 723
+// after. With the same 7 KB between this Mac and CI, 3025 + 6. The growth was
+// not split by feature.
+export const MAX_CODE_KB = 3031;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
