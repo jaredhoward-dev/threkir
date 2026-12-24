@@ -16,9 +16,8 @@ package internal
 // spent. So the absence is asserted rather than left to the copy.
 
 import (
-	"os"
-	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -122,17 +121,35 @@ func TestDataExportNotification_TheInboxRowIsNeverWithheld(t *testing.T) {
 	}
 }
 
-// The window is SQL's (expire_stale_export_jobs); the messages about it have to
-// name the same number, in the push as well as the email.
-func TestDataExportNotification_SaysHowLongTheArchiveIsKept(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(migrationsDir(t), "20280423100200_export_expiry_and_stall_notices.sql"))
+// sqlExportWindowDays reads the day count out of the definition of fn that is
+// live after every migration, so a later migration that moves the window is
+// the one the copy is held to.
+func sqlExportWindowDays(t *testing.T, fn, column string) int {
+	t.Helper()
+	ms, err := readMigrations(migrationsDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`finished_at < now\(\) - interval '(\d+) days'`).FindStringSubmatch(string(raw))
-	if m == nil {
-		t.Fatal("no retention window in expire_stale_export_jobs")
+	file, body, ok := lastFunctionBody(ms, fn)
+	if !ok {
+		t.Fatalf("no migration defines %s", fn)
 	}
+	m := regexp.MustCompile(regexp.QuoteMeta(column) + ` < now\(\) - interval '(\d+) days'`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no retention window on %s in %s (%s)", column, fn, file)
+	}
+	days, err := strconv.Atoi(m[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return days
+}
+
+// The window is SQL's (expire_stale_export_jobs); the messages about it have to
+// name the same number, in the push as well as the email.
+func TestDataExportNotification_SaysHowLongTheArchiveIsKept(t *testing.T) {
+	days := strconv.Itoa(sqlExportWindowDays(t, "expire_stale_export_jobs", "d.finished_at"))
+	named := regexp.MustCompile(`(^|\D)` + days + `(\D|$)`)
 	for loc, catalogue := range emailCatalogue {
 		ready, expired := catalogue["data_export_ready"], catalogue["data_export_expired"]
 		for name, text := range map[string]string{
@@ -140,10 +157,24 @@ func TestDataExportNotification_SaysHowLongTheArchiveIsKept(t *testing.T) {
 			"ready body":                      strings.Join(ready.body, " "),
 			"expired body":                    strings.Join(expired.body, " "),
 		} {
-			if !strings.Contains(text, m[1]) {
-				t.Errorf("%s %s does not say %s days: %q", loc, name, m[1], text)
+			if !named.MatchString(text) {
+				t.Errorf("%s %s does not say %s days: %q", loc, name, days, text)
 			}
 		}
+	}
+}
+
+// The row expires, the bytes are swept and the reaper erases on three separate
+// statements of the window. A message can only name one number, so they are
+// held to each other here.
+func TestDataExportNotification_TheRowAndTheBytesShareOneWindow(t *testing.T) {
+	row := sqlExportWindowDays(t, "expire_stale_export_jobs", "d.finished_at")
+	bytes := sqlExportWindowDays(t, "cleanup_stale_export_blobs", "created_at")
+	if row != bytes {
+		t.Errorf("the row expires after %d days and the SQL sweep deletes after %d", row, bytes)
+	}
+	if ExportReapRetentionDays != row {
+		t.Errorf("ExportReapRetentionDays = %d, the row expires after %d days", ExportReapRetentionDays, row)
 	}
 }
 
