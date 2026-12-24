@@ -326,7 +326,7 @@ void main() {
         pixelRatio: deviceDpr,
         sections: {
           'session-hero': [StoreSelectors.sessionHero],
-          'session-first-step': [StoreSelectors.sessionStepRows.first],
+          'session-first-movement': [StoreSelectors.sessionMovementRows.first],
         }));
     await close();
 

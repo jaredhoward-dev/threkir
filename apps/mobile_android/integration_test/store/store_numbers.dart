@@ -19,10 +19,12 @@ import '../../lib/screens/run_screen.dart' show LiveStatsOverlay;
 import '../../lib/widgets/live_run_map.dart' show LiveRunMap;
 import '../../lib/run_stats.dart';
 import '../../lib/screens/session_detail_screen.dart' show sessionKindFromString;
+import '../../lib/session_outline.dart';
 import '../../lib/session_step_label.dart';
 import '../../lib/session_steps.dart';
 import '../../lib/training.dart' show PredictionConfidence, fmtHms;
 import '../../lib/training_service.dart';
+import '../../lib/widgets/pinned_action_bar.dart';
 import '../../lib/widgets/race_predictor_card.dart' show raceLadderSlug;
 import 'demo_data.dart';
 import 'store_capture_kit.dart';
@@ -232,32 +234,32 @@ Future<Map<String, Object?>> planNumbers(
 }
 
 /// The part of the captured screen a viewer of the panel sees clear: the
-/// view, down to the top of the page's floating action button.
+/// view, down to the top of the page's floating button or pinned action bar.
 Rect _clearView(WidgetTester tester) {
   final view =
       Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
-  final fab = find.byType(FloatingActionButton);
-  final bottom = fab.evaluate().isEmpty
+  final over = find.byWidgetPredicate(
+      (w) => w is FloatingActionButton || w is PinnedActionBar);
+  final bottom = over.evaluate().isEmpty
       ? view.bottom
-      : math.min(view.bottom, tester.getRect(fab.first).top);
+      : math.min(view.bottom, tester.getRect(over.first).top);
   return Rect.fromLTRB(view.left, view.top, view.right, bottom);
 }
 
 bool _fullyIn(Rect clear, Rect r) =>
     r.top >= clear.top - 0.5 && r.bottom <= clear.bottom + 0.5;
 
-/// Read while the session-plan capture is on screen. The steps are the plan
-/// as the screen expands it (`expandSessionSteps`, a per-side item becoming a
-/// left and a right step); every step row the screen built must read that
-/// step's label, in order, or the capture fails. `steps_in_view` counts only
-/// the rows wholly inside the captured screen above the Start button, which
-/// is what the panel shows: a row in the list's cache area below the fold is
-/// built but not seen.
+/// Read while the session-plan capture is on screen. The movements are the
+/// plan as the screen outlines it (`outlineSession`): every movement row the
+/// screen built must read that movement's name and amount, in order, or the
+/// capture fails. `movements_in_view` counts only the rows wholly inside the
+/// captured screen above the Start button, which is what the panel shows: a
+/// row in the list's cache area below the fold is built but not seen.
 Future<Map<String, Object?>> sessionPlanNumbers(
     WidgetTester tester, ApiClient api, String planId, AppLocalizations l10n) async {
   final data = await api.fetchSessionPlan(planId);
   if (data == null) fail('the demo session plan $planId did not load');
-  final steps = expandSessionSteps(SessionPlanInput(
+  final outline = outlineSession(SessionPlanInput(
     blocks: [
       for (final b in data.blocks)
         SessionPlanBlockInput(
@@ -287,38 +289,39 @@ Future<Map<String, Object?>> sessionPlanNumbers(
           sideOrder: sessionSideOrderFromString(it.sideOrder),
         ),
     ],
-  )).steps;
-  if (steps.isEmpty) fail('the demo session plan expands to no steps');
+  ));
+  final movements = [for (final b in outline) ...b.items];
+  if (movements.isEmpty) fail('the demo session plan has no movements');
   final hero = textsUnder(tester, StoreSelectors.sessionHero);
   if (!hero.contains(data.plan.title)) {
     fail('the session hero reads "${hero.join(' | ')}", not "${data.plan.title}"');
   }
   final clear = _clearView(tester);
-  final rows = StoreSelectors.sessionStepRows;
+  final rows = StoreSelectors.sessionMovementRows;
   final built = rows.evaluate().length;
-  if (built > steps.length) {
-    fail('the screen drew $built step rows for a plan of ${steps.length} steps');
+  if (built == 0) fail('the screen drew no movement rows');
+  if (built > movements.length) {
+    fail('the screen drew $built rows for a plan of ${movements.length} movements');
   }
-  final inView = <int>[];
+  final inView = <SessionPlanItemInput>[];
   for (var i = 0; i < built; i++) {
-    final label = sessionStepLabel(l10n, steps[i]);
+    final m = movements[i];
+    final amount = sessionAmount(l10n,
+        kind: m.kind, durationS: m.durationS, reps: m.reps, perSide: m.perSide);
     final texts = textsUnder(tester, rows.at(i));
-    if (!texts.contains(label)) {
-      fail('step row ${i + 1} reads "${texts.join(' | ')}", the plan says "$label"');
+    if (!texts.contains(m.movementName) || !texts.contains(amount)) {
+      fail('movement row ${i + 1} reads "${texts.join(' | ')}", '
+          'the plan says "${m.movementName}", "$amount"');
     }
-    if (_fullyIn(clear, tester.getRect(rows.at(i)))) inView.add(i);
+    if (_fullyIn(clear, tester.getRect(rows.at(i)))) inView.add(m);
   }
-  final sidedPairInView = inView.any((i) =>
-      inView.contains(i + 1) &&
-      steps[i].side == SessionSide.left &&
-      steps[i + 1].side == SessionSide.right);
   return {
     'title': data.plan.title,
     'discipline': data.plan.discipline,
-    'steps': steps.length,
-    'steps_in_view': inView.length,
-    'sided_pair_in_view': sidedPairInView,
-    'kinds': ({for (final s in steps) s.kind.name}.toList()..sort()),
+    'movements': movements.length,
+    'movements_in_view': inView.length,
+    'each_side_in_view': inView.any((m) => m.perSide),
+    'kinds': ({for (final m in movements) m.kind.name}.toList()..sort()),
   };
 }
 

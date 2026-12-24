@@ -652,6 +652,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           ],
           for (final (i, item) in block.items.indexed)
             MergeSemantics(
+              key: ValueKey('session-movement-${item.id}'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                 child: Row(

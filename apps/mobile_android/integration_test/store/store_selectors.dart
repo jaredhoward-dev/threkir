@@ -109,8 +109,11 @@ abstract final class StoreSelectors {
   static Finder get sessionHero => find.descendant(
       of: find.byType(SessionDetailScreen), matching: find.byType(DetailHero));
   /// One row per expanded step (a per-side hold is two rows).
-  static Finder get sessionStepRows => find.descendant(
-      of: find.byType(SessionDetailScreen), matching: find.byType(ListTile));
+  static Finder get sessionMovementRows => find.byWidgetPredicate((w) {
+        final key = w.key;
+        return key is ValueKey<String> &&
+            key.value.startsWith('session-movement-');
+      });
 
   /// The gym-routine capture: the demo routine's page, as the Gym tab's
   /// routine library pushes it.
