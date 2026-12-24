@@ -849,11 +849,12 @@ Moderation runs through the web admin surface `/admin/reports` (web-only back-of
 - `park_course_alert_closures (id bigint identity, park_course_id → park_courses cascade, flag_id → park_course_nps_alerts cascade, close_action_id → park_course_status_actions cascade unique, reopens_on date, ready_at, ready_reason 'alert_ended' | 'end_date', reopen_action_id → park_course_status_actions set null, created_at)` (migration `20280422140000`, decisions § 3207): a closure made for an alert. RLS on, no client grant; no personal data. Written by `private.link_park_course_alert_closure(p_flag_id, p_reopens_on)` in the transaction that closes the course, and by the settle call below.
 - `park_alert_watch_targets()` → the shape of `park_nps_sweep_targets()` plus `trail_names`, for courses closed for an alert and not acted on since. Service role only.
 - `settle_park_alert_closures(p_park_id, p_seen_alert_ids text[], p_complete boolean, p_alerts jsonb [{id, title, description, category}])` → `(reopened, would_reopen)`. Service role only, after each park's `record_park_nps_alerts`. First stores the listed text of each alert tied to an open closure; a change sends it back to `pending`, and the trigger `park_course_nps_alerts_text_changed` nulls the closure's `reopens_on` on any text change. A seen alert clears `missing_since` / `missing_reads`; only a complete read advances them for the rest. Then reopens each course whose alert is over and that nothing else holds closed, logged with a null actor, or stamps `ready_at` while the `park_course_alert_reopen` flag is off. `22023` for a null list or a park that is not an active `nps` one. The holds are listed in [park_courses.md](../features/park_courses.md#reports-and-closures).
+- `close_park_courses_for_alerts(p_park_id, p_closes jsonb [{course_id, alert_id}])` → `(closed, would_close)` (migration `20280512100000`, decisions § 3254). SECURITY DEFINER, service role only, after each park's `record_park_nps_alerts` and before the settle call, with the pairs the sweep's rule passed (`park-closures-sweep/close.ts`: a whole walked trail closed, a `Park Closure`, a date in the title or the closing sentence, nothing still to come). Keeps a pair only when its flag is this park's, has `match = 'trail'`, is a `Park Closure`, is `pending`, not `gone_at` or `missing_since`, and has no `park_course_alert_closures` row ever, and the course is `open`; stamps `park_course_nps_alerts.close_ready_at` (nullable `timestamptz`, a catalog-only add) the first time. With `private.feature_flags` `park_course_alert_close` on (seeded off) it then sets the course `closed` with a `status_note` in our words naming the source and its address (the alert's `url`, else the park's `nps.gov/<code>/planyourvisit/conditions.htm`; never the alert's text), logs a `close` in `park_course_status_actions` with a null actor and that note, ties it to the flag through `private.link_park_course_alert_closure` (no reopening day, so the settle call reopens it when the alert leaves the feed), and files the flag `reviewed` with no reviewer. With it off it only counts `would_close` and the flag stays in the queue. `22023` for closures that are not a list or a park that is not an active `nps` park with a code.
 - `admin_park_alert_open_closures()` → `(flag_id, reopens_on)` for closures nothing has followed. Admin-only (`42501`).
 - `admin_park_alert_activity(p_days default 30)` → jsonb `{reopen_enabled, outcomes, changes, held}` over the last 1 to 365 days. Admin-only (`42501`); `22023` outside that range. Changes are the `park_course_status_actions` rows with no actor.
 - `invoke_park_closures_sweep()` + pg_cron `park-closures-sweep` daily at 11:41 UTC, calling nothing until the Vault entries `park_closures_sweep_url` and `cron_secret` exist.
 
-pgTAP `park_course_nps_alerts_test.sql`, `park_course_alert_reopen_test.sql`.
+pgTAP `park_course_nps_alerts_test.sql`, `park_course_alert_reopen_test.sql`, `park_course_alert_close_test.sql`.
 
 #### `app_admins` + the moderation RPCs
 
@@ -2809,10 +2810,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 416 migrations write a function-level `from public, anon` revoke
-today (391 as `revoke execute`, 37 as `revoke all`); it is the house form for
+trigger calls). 417 migrations write a function-level `from public, anon` revoke
+today (392 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1059 migrations in version order and fails the PR on
+keeps it — it replays all 1060 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

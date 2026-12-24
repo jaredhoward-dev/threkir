@@ -4105,6 +4105,7 @@ export type Database = {
         Row: {
           alert_id: string
           category: string
+          close_ready_at: string | null
           description: string
           first_seen_at: string
           gone_at: string | null
@@ -4125,6 +4126,7 @@ export type Database = {
         Insert: {
           alert_id: string
           category: string
+          close_ready_at?: string | null
           description?: string
           first_seen_at?: string
           gone_at?: string | null
@@ -4145,6 +4147,7 @@ export type Database = {
         Update: {
           alert_id?: string
           category?: string
+          close_ready_at?: string | null
           description?: string
           first_seen_at?: string
           gone_at?: string | null
@@ -9008,6 +9011,13 @@ export type Database = {
         Returns: string
       }
       clone_session_template: { Args: { template_id: string }; Returns: string }
+      close_park_courses_for_alerts: {
+        Args: { p_closes: Json; p_park_id: string }
+        Returns: {
+          closed: number
+          would_close: number
+        }[]
+      }
       club_logo_orphan_paths: { Args: { p_limit?: number }; Returns: string[] }
       club_verification_audit_log: {
         Args: { p_club_id: string }

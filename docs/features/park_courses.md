@@ -40,7 +40,7 @@ decisions § 2383.
 | Start and end lines; loop courses | Shipped (#1308, migration `20271122002402`, decisions § 2402 / § 2403). See *Matching* |
 | Badges (`park_courses` / `park_complete` / `park_passport`), passport challenge metric, recap entries, course share sticker | Shipped (migration `20271123002404`, decisions § 2404 / § 2405); see *Collections*. The `parks` metric and `park_collection_id` scope: migration `20280130110000`, decisions § 2903 |
 | "Report a problem with this course" (issue #1346, migrations `20271213000001`..`005`, decisions § 2449): signed in or signed out, on web and mobile, reviewed and acted on from `/admin/reports`. See *Reports and closures* | Shipped |
-| NPS closures job (`park-closures-sweep`, migrations `20271214131302` + `20271214131303`, decisions § 2454): a daily read of NPS alerts that flags courses for operator review at `/admin/park-alerts`, never closing one itself. Inert until `NPS_API_KEY` is set and the schedule is armed. See *Reports and closures* | Shipped (code); waits on the NPS key |
+| NPS closures job (`park-closures-sweep`, migrations `20271214131302` + `20271214131303`, decisions § 2454): a daily read of NPS alerts that flags courses for operator review at `/admin/park-alerts`, closing one itself only for an alert that leaves nothing to weigh and only with `park_course_alert_close` on (decisions § 3254). Inert until `NPS_API_KEY` is set and the schedule is armed. See *Reports and closures* | Shipped (code); waits on the NPS key |
 | Closure pages of parks with no feed (issue #1647, decisions § 3205): a daily read of the pages each park's spec cites, which opens a draft pull request when a notice changed, never closing a course. See *Closure pages of parks with no feed* | Shipped (code); the workflow has not run yet |
 | Run detail park course chips: the owner sees each park course the run completed, its time and its place on that season's board, linking to the course (web + mobile). A course the run started and got no time on gets a card below the chips saying which rule it missed (stopped short, a missed checkpoint, too far off the course, the wrong way round) with a bar of how far along it got, linking to the course; owner only, and a failed read leaves the cards out (web `RunParkCourseAttempts.svelte` over `fetchParkCourseAttempts`, issue #1446) | Shipped |
 | Run detail park course attempts, mobile half (#1446): the owner sees one card per park course the run started but got no time on, the one sentence saying which rule it missed (stopped short, missed checkpoint n of count, off the course, wrong way round) and a bar of how far along it got in their unit, opening the course; a failed read leaves the section out (`RunParkCourseAttempts`, `get_run_park_course_attempts`) | Shipped on mobile |
@@ -2844,9 +2844,11 @@ reply; a rights-holder request must leave one.
 pg_cron Edge Function, reads `developer.nps.gov/api/v1/alerts` for every active
 `nps` park with an `nps_park_code` and a course not closed (ten parks a request,
 the key in the `X-Api-Key` header, a second between requests) and records each
-alert that may affect a course as a row in `park_course_nps_alerts`. It never
-closes a course: alerts are free text written for visitors. It can reopen one
-that was closed for an alert (below).
+alert that may affect a course as a row in `park_course_nps_alerts`. Alerts
+are free text written for visitors, so nearly every one waits for a person. It
+closes a course itself only for an alert that leaves nothing to weigh, behind
+a flag that is off (*Closing with no review*, below), and it can reopen a
+course that was closed for an alert (below).
 Which other land managers publish closures a job could read, and what share
 of the catalogue each covers, is researched in
 [park_closure_feeds.md](park_closure_feeds.md) (issue #1647; a proposal,
@@ -2888,6 +2890,52 @@ page check below.
   course and alert; an alert whose text changed goes back to pending; one NPS
   stopped listing is stamped `gone_at` and kept. A park whose request failed
   is not recorded at all, so an outage never reads as an alert gone.
+- **Closing with no review** (`park-closures-sweep/close.ts`,
+  `close_park_courses_for_alerts`, migration `20280512100000`, decisions
+  § 3254). After the record, the sweep sends the database the flags that pass
+  all four of these, one per course:
+  1. the match is `trail`: a trail the course walks is what a sentence closes,
+     whole. `trail_unclear`, `park_wide` and `named` (the course's name with
+     no sentence closing a trail) never pass;
+  2. the alert's category is `Park Closure`, not `Caution`, `Danger` or
+     `Information`;
+  3. the title, or the sentence the trail was found closed in
+     (`matched_text`), gives a calendar date: a month with a day or a year,
+     or a numeric date with its year. A date elsewhere in the description
+     does not count;
+  4. neither of those two speaks of a closure still to come ("will be
+     closed", "starting", "scheduled", "weather permitting").
+
+  NPS gives an alert no date fields, so the date is read from the words and
+  never turned into a day: most alerts leave the year out. No reopening day is
+  recorded either; the course reopens when the alert leaves the feed. The
+  rule is strict on purpose and few alerts pass it. Of the 217 recorded alerts
+  in the function's fixtures none does: against the live courses none is a
+  whole-trail match at all, and of the nine read by hand as closing a trail
+  outright, four are a `Park Closure` with no date and five are filed as
+  `Information` or `Caution` (`close.test.ts` pins each). Every flag that
+  does not pass stays in the queue exactly as before.
+
+  The database checks what it can see again: the flag is this park's, a
+  `trail` match, a `Park Closure`, pending, still listed, and has never closed
+  the course; the course is `open` (a seasonal or closed course is left
+  alone). It stamps `park_course_nps_alerts.close_ready_at`, and with the
+  `park_course_alert_close` flag off (seeded off) does nothing more: the flag
+  stays in the queue and the sweep's log counts it as `would_close`. With it
+  on, the course is closed, the closure is logged in
+  `park_course_status_actions` with no actor and tied to the alert
+  (`park_course_alert_closures`), so *Reopening* below applies to it, and the
+  flag is filed as reviewed by nobody. The course page shows the closure's
+  note the way it shows an operator's: "Closed: the National Park Service
+  lists the <trail> as closed. Source: National Park Service, <address>",
+  where the address is the alert's own link or, when it has none, the park's
+  conditions page on nps.gov. The note is ours and never carries the alert's
+  title or text ([park_closure_feeds.md](park_closure_feeds.md) § Needs
+  counsel or an agreement); it is English, as every closure note is, and the
+  address is shown as text, not yet as a link. An admin who reopens such a
+  course is not overruled: the same alert never closes it again.
+  `/admin/park-alerts/activity` lists these closures under the changes no
+  person made, with the alert as their source.
 - **Review** at `/admin/park-alerts` (web, admins; linked from `/admin/reports`
   with the pending count): *Close course* closes it with the note the course
   page shows, through `admin_set_park_course_status` (logged in

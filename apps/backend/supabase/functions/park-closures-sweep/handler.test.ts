@@ -41,6 +41,8 @@ function harness(opts: {
   settled?: { reopened: number; would_reopen: number };
   recordError?: boolean;
   settleError?: boolean;
+  closed?: { closed: number; would_close: number };
+  closeError?: boolean;
 } = {}) {
   const rpcs: Array<{ name: string; args: Record<string, unknown> }> = [];
   const requests: Array<{ url: URL; headers: Headers }> = [];
@@ -61,6 +63,13 @@ function harness(opts: {
       if (name === 'record_park_nps_alerts') {
         return Promise.resolve(
           opts.recordError ? { data: null, error: { code: '57014' } } : { data: [{ created: 0, seen: 0, gone: 0 }], error: null },
+        );
+      }
+      if (name === 'close_park_courses_for_alerts') {
+        return Promise.resolve(
+          opts.closeError
+            ? { data: null, error: { code: '57014' } }
+            : { data: [opts.closed ?? { closed: 0, would_close: 0 }], error: null },
         );
       }
       if (name === 'settle_park_alert_closures') {
@@ -93,7 +102,8 @@ function harness(opts: {
   });
   const records = () => rpcs.filter((r) => r.name === 'record_park_nps_alerts');
   const settles = () => rpcs.filter((r) => r.name === 'settle_park_alert_closures');
-  return { handler, rpcs, records, settles, requests, sleeps };
+  const closes = () => rpcs.filter((r) => r.name === 'close_park_courses_for_alerts');
+  return { handler, rpcs, records, settles, closes, requests, sleeps };
 }
 
 const cron = (bearer = SECRET) =>
@@ -147,6 +157,8 @@ Deno.test('one request for both parks, the key in its header, each park recorded
     requests: 1,
     alerts: 11,
     flagged: 3,
+    closed: 0,
+    would_close: 0,
     reopened: 0,
     would_reopen: 0,
     failed_parks: 0,
@@ -364,4 +376,82 @@ Deno.test('the schedule is daily, fail-closed on its Vault entries, and the gate
   assertMatch(SQL, /name = 'park_closures_sweep_url'/);
   assertMatch(SQL, /if v_url is null or v_secret is null then\s+return null;/);
   assertMatch(CONFIG, /\[functions\.park-closures-sweep\]\s+verify_jwt = false/);
+});
+
+const LIMBERLOST: Target = {
+  park_id: 'park-shen',
+  nps_park_code: 'shen',
+  courses: [
+    { id: 'limberlost', name: 'Shenandoah National Park, Limberlost 5 km', trail_names: ['Limberlost Trail'] },
+    { id: 'stony-man', name: 'Shenandoah National Park, Stony Man 5 km', trail_names: ['Stony Man Trail'] },
+  ],
+};
+const closure = (id: string, title: string, description = '', category = 'Park Closure') => ({ id, parkCode: 'shen', title, description, category });
+
+Deno.test('only a flag that leaves nothing to weigh is sent to be closed, after it is recorded and before the park is settled', async () => {
+  const h = harness({
+    targets: [LIMBERLOST],
+    npsAnswer: answer([
+      closure('A', 'Limberlost Trail closed through March 14, 2027'),
+      closure('B', 'Trail closure', 'The Stony Man Trail is closed until further notice.'),
+    ]),
+    closed: { closed: 1, would_close: 0 },
+  });
+  const res = await h.handler(cron());
+  assertEquals(res.status, 200);
+  const recorded = h.records()[0].args.p_flags as Array<{ course_id: string; match: string }>;
+  assertEquals(recorded.map((f) => [f.course_id, f.match]), [
+    ['limberlost', 'trail'],
+    ['stony-man', 'trail'],
+  ]);
+  assertEquals(h.closes().map((c) => c.args), [
+    { p_park_id: 'park-shen', p_closes: [{ course_id: 'limberlost', alert_id: 'A' }] },
+  ]);
+  assertEquals(
+    h.rpcs.map((r) => r.name).filter((n) => n !== 'park_nps_sweep_targets' && n !== 'park_alert_watch_targets'),
+    ['record_park_nps_alerts', 'close_park_courses_for_alerts', 'settle_park_alert_closures'],
+  );
+  const body = await res.json();
+  assertEquals([body.flagged, body.closed, body.would_close], [2, 1, 0]);
+});
+
+Deno.test('a sweep with nothing to close never calls the close, and the recorded answer has nothing to close', async () => {
+  const h = harness();
+  const res = await h.handler(cron());
+  assertEquals(res.status, 200);
+  assert(h.records().length > 0);
+  assertEquals(h.closes().length, 0);
+});
+
+Deno.test('with the switch off the sweep reports what it would have closed', async () => {
+  const h = harness({
+    targets: [LIMBERLOST],
+    npsAnswer: answer([closure('A', 'Limberlost Trail closed through March 14, 2027')]),
+    closed: { closed: 0, would_close: 1 },
+  });
+  const body = await (await h.handler(cron())).json();
+  assertEquals([body.closed, body.would_close], [0, 1]);
+});
+
+Deno.test('a close that fails is an error, and the park is still settled with its flags in the queue', async () => {
+  const h = harness({
+    targets: [LIMBERLOST],
+    npsAnswer: answer([closure('A', 'Limberlost Trail closed through March 14, 2027')]),
+    closeError: true,
+  });
+  const res = await h.handler(cron());
+  assertEquals(res.status, 502);
+  const body = await res.json();
+  assertEquals([body.errors, body.closed, body.flagged], [1, 0, 1]);
+  assertEquals(h.settles().length, 1);
+});
+
+Deno.test('a park whose flags could not be recorded closes nothing', async () => {
+  const h = harness({
+    targets: [LIMBERLOST],
+    npsAnswer: answer([closure('A', 'Limberlost Trail closed through March 14, 2027')]),
+    recordError: true,
+  });
+  await h.handler(cron());
+  assertEquals(h.closes().length, 0);
 });
