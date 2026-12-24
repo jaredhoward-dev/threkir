@@ -9763,6 +9763,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingFieldNotes => 'Notes';
 
   @override
+  String get waitingFieldComments => 'Comments';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercises';
 
   @override

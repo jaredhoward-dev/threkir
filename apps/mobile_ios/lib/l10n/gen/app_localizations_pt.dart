@@ -9873,6 +9873,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingFieldNotes => 'Notas';
 
   @override
+  String get waitingFieldComments => 'Comentários';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercícios';
 
   @override
@@ -38528,6 +38534,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get waitingFieldNotes => 'Notas';
+
+  @override
+  String get waitingFieldComments => 'Comentários';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
 
   @override
   String get waitingFieldExercises => 'Exercícios';

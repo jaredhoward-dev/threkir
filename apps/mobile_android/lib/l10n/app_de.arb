@@ -2564,6 +2564,8 @@
   "waitingFieldStart": "Datum und Uhrzeit",
   "waitingFieldLength": "Dauer",
   "waitingFieldNotes": "Notizen",
+  "waitingFieldComments": "Kommentare",
+  "waitingFieldKudos": "Kudos",
   "waitingFieldExercises": "Übungen",
   "waitingFieldSets": "Sätze",
   "waitingFieldSet": "{exercise}, Satz {n}",

@@ -12787,6 +12787,14 @@
   "@waitingFieldNotes": {
     "description": "Waiting for you: field: notes"
   },
+  "waitingFieldComments": "Comments",
+  "@waitingFieldComments": {
+    "description": "Waiting for you: how many comments go with a run an app asked to delete"
+  },
+  "waitingFieldKudos": "Kudos",
+  "@waitingFieldKudos": {
+    "description": "Waiting for you: how many kudos go with a run an app asked to delete"
+  },
   "waitingFieldExercises": "Exercises",
   "@waitingFieldExercises": {
     "description": "Waiting for you: field of an item to delete: how many exercises"

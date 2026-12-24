@@ -9901,6 +9901,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingFieldNotes => 'Notes';
 
   @override
+  String get waitingFieldComments => 'Commentaires';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercices';
 
   @override

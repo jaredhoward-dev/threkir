@@ -249,9 +249,15 @@ begin
   v_request.item_name := left(nullif(btrim(v_run.metadata ->> 'title'), ''), 120);
   v_request.item_date := v_run.started_at;
   v_request.action := 'delete';
+  -- What goes with the run is counted for the runner's card, and only what
+  -- there is some of. The app's reply holds none of it.
   v_request.before := jsonb_build_object(
     'title', v_run.metadata -> 'title', 'started_at', v_run.started_at, 'duration_s', v_run.duration_s,
-    'activity_type', v_run.activity_type);
+    'distance_m', v_run.distance_m, 'activity_type', v_run.activity_type)
+    || jsonb_strip_nulls(jsonb_build_object(
+         'photo_count', nullif((select count(*) from public.run_photos p where p.run_id = v_run.id), 0),
+         'comment_count', nullif((select count(*) from public.run_comments c where c.run_id = v_run.id), 0),
+         'kudos_count', nullif((select count(*) from public.run_kudos k where k.run_id = v_run.id), 0)));
   v_request.fingerprint := private.change_item_fingerprint(v_request);
   return private.store_change_request(v_request);
 end;

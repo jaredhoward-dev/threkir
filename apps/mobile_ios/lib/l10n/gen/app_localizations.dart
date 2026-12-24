@@ -14940,6 +14940,18 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get waitingFieldNotes;
 
+  /// Waiting for you: how many comments go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get waitingFieldComments;
+
+  /// Waiting for you: how many kudos go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Kudos'**
+  String get waitingFieldKudos;
+
   /// Waiting for you: field of an item to delete: how many exercises
   ///
   /// In en, this message translates to:
