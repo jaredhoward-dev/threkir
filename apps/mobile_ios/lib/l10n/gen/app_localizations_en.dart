@@ -28175,4 +28175,99 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Streets to prefer';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'No preference';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Quieter roads';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Scenic';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Dead-end streets';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Quiet streets only';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Your street preference could not be used. This loop was built on your phone without it.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'No loop here follows your street preference, so this one does not.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'There is no quiet street at this start, so this loop may run along busy roads.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Every quiet loop from here crosses too many busy roads, so this loop may run along busy roads.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'No quiet loop from here is close to that distance, so this loop may run along busy roads.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Quiet streets could not be checked, so this loop may run along busy roads.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This loop crosses $count busy roads.',
+      one: 'This loop crosses 1 busy road.',
+      zero: 'This loop crosses no busy roads.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'This loop stays on quiet streets. Its busy-road crossings are not known.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Unnamed road';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'traffic signal';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'stop sign';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'marked crossing';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'no signal, stop sign or marked crossing on the map';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'A loop of $distance that stays on quiet streets is available from here.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Use the quiet loop';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'This loop runs out and back along dead-end streets to make up the distance.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'The shorter loop runs out and back along dead-end streets to make up its distance.';
 }

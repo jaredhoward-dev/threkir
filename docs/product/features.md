@@ -296,6 +296,8 @@ Drag-to-reshape: users can drag any point on the route polyline to redirect it, 
 
 Draw a shape (route art, #1273 item 6): with "Draw a shape" on, a drag on the map draws a freehand line — a heart, a letter, a logo — instead of panning. On release the stroke is simplified, densified and matched to roads and paths in batches inside the OSRM proxy's limits, and the sidebar shows how closely the result follows the drawing ("Matches your drawing: 87 % · Close match"). A match under 60 % is refused with that score rather than saved as a different shape. A kept drawing becomes the route with a few draggable pins, and dragging one re-routes only the pieces beside it. Placing points by click is unchanged with the toggle off. See [decisions § 2263](../architecture/decisions.md).
 
+Generate a route by distance: pick a start and a distance and the server draws a loop back to it (Pro); without the server the browser builds one itself, which follows no street preference. One preference can be chosen: quiet roads, quiet streets, scenic, or quiet dead ends. **Quiet streets** (issue #1646) never runs along a busy road. The page lists each busy-road crossing with the road's name and the signal, stop sign or marking the map has there, and says when the list is not known. Up to three busier streets can be allowed by name, and the page says which were used, not needed or not found. When no quiet loop fits, it names the reason, warns that the route shown may run along busy roads, and offers the shorter quiet loop. Editing the line withdraws all of it. For loops only. See [graph_cycle_loop_generation.md](../features/graph_cycle_loop_generation.md) and [decisions § 3255](../architecture/decisions.md).
+
 Saved routes appear immediately in the mobile apps on next open.
 
 **Done when:**
@@ -378,6 +380,8 @@ A simplified version of the web route builder, optimised for touch:
 Gesture UX: pinch to zoom, long-press to undo last waypoint, double-tap to finish.
 
 Draw a shape: the gesture button at the top of the map's control stack turns one-finger drags into drawing (turn it off to pan again). The stroke is matched to roads and paths with the same shared helpers as web (`route_art.dart`), and a card above the controls shows the score and verdict; a match under 60 % is refused with a banner naming the score.
+
+Generate loop (the overflow menu): choose a distance and one street preference, the same ones web offers. The phone asks the server first (Pro) and draws what it returns; when the server gives nothing it builds a loop on the phone and says the preference could not be used. A quiet streets loop shows a card with its busy-road crossings, or the reason no quiet loop fits and a button for the shorter one. An edit withdraws the card, and pins placed while a loop is being built are kept. The phone cannot allow a named busier street yet. See [decisions § 3256](../architecture/decisions.md).
 
 **Done when:**
 - User can plan a 5km loop in under 3 minutes on a phone

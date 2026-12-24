@@ -26488,4 +26488,97 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => '優先する道';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => '指定なし';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => '交通量の少ない道';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => '景色のよい道';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => '行き止まりの道';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => '静かな通りのみ';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      '道の希望を反映できませんでした。このループは希望なしでスマートフォン上で作成しました。';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'この場所には道の希望に沿うループがないため、このループも沿っていません。';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'このスタート地点には静かな通りがないため、このループは交通量の多い道を通る場合があります。';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'ここからの静かなループはどれも交通量の多い道を横断する回数が多すぎるため、このループは交通量の多い道を通る場合があります。';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'ここからはその距離に近い静かなループがないため、このループは交通量の多い道を通る場合があります。';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      '静かな通りを確認できなかったため、このループは交通量の多い道を通る場合があります。';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'このループは交通量の多い道を$count回横断します。',
+      zero: 'このループは交通量の多い道を横断しません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'このループは静かな通りだけを通ります。交通量の多い道の横断箇所は不明です。';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road：$control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => '名称のない道';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => '信号機';
+
+  @override
+  String get routeBuilderLoopCrossingStop => '一時停止標識';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => '横断歩道';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      '地図上に信号機、一時停止の標識、横断歩道のいずれもなし';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'ここからは、静かな通りだけを通る$distanceのループがあります。';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => '静かなループを使う';
+
+  @override
+  String get routeBuilderLoopPadded => 'このループは距離を補うため、行き止まりの通りを往復します。';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      '短いほうのループは距離を補うため、行き止まりの通りを往復します。';
 }

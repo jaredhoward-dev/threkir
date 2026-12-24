@@ -28487,4 +28487,99 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Calles preferidas';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Sin preferencia';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Calles más tranquilas';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Con paisaje';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Calles sin salida';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Solo calles tranquilas';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'No se pudo usar tu preferencia de calles. Este circuito se creó en tu teléfono sin ella.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Ningún circuito aquí sigue tu preferencia de calles, y este tampoco.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'No hay ninguna calle tranquila en este punto de inicio, así que este circuito puede ir por vías con mucho tráfico.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Todos los circuitos tranquilos desde aquí cruzan demasiadas vías con mucho tráfico, así que este circuito puede ir por ellas.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Ningún circuito tranquilo desde aquí se acerca a esa distancia, así que este circuito puede ir por vías con mucho tráfico.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'No se pudieron comprobar las calles tranquilas, así que este circuito puede ir por vías con mucho tráfico.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Este circuito cruza $count vías con mucho tráfico.',
+      one: 'Este circuito cruza 1 vía con mucho tráfico.',
+      zero: 'Este circuito no cruza ninguna vía con mucho tráfico.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Este circuito va por calles tranquilas. No se conocen sus cruces de vías con mucho tráfico.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Vía sin nombre';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'semáforo';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'señal de stop';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'paso de peatones señalizado';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'sin semáforo, señal de stop ni paso señalizado en el mapa';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Desde aquí hay un circuito de $distance que va solo por calles tranquilas.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Usar el circuito tranquilo';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Este circuito entra y sale de calles sin salida para completar la distancia.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'El circuito más corto entra y sale de calles sin salida para completar su distancia.';
 }

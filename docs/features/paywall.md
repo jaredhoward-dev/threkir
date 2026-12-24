@@ -66,6 +66,9 @@ What the Pro tier changes:
   one-line "Enhance with AI (Pro)" upsell linking to `/settings/upgrade`.
 
 - **Server-side route generation** ([decisions.md §204](../architecture/decisions.md#204-server-side-route-generation-is-the-second-pro-perk-the-free-tier-keeps-the-in-browser-heuristic)).
+  The phone's route builder calls the same endpoint since 2026-12-23
+  (decisions § 3256): a 403 falls back to its on-device loop with no upsell,
+  and a banner only when a preference was chosen.
   The engine-backed "Generate a route by distance" path
   (`/api/routes/generate` → graph_cycle + GraphHopper) requires a user
   JWT and a true `is_pro()` in the shared handler
@@ -238,7 +241,7 @@ dropped); reviving transparent funding later is a one-page revert.
 
 | Tier | How you get it | What it unlocks |
 |---|---|---|
-| `free` | Default for every new account | Every screen in the app. AI Coach capped at 2 messages/day. Standard request priority. Route generation via the in-browser heuristic. |
+| `free` | Default for every new account | Every screen in the app. AI Coach capped at 2 messages/day. Standard request priority. Route generation via the in-browser heuristic on web and the on-device loop on the phone, neither of which follows a street preference (quiet streets included). |
 | `pro` | RevenueCat subscription: $9.99 / month (`pro_monthly`, package `$rc_monthly`) or $79.99 / year (`pro_annual`, package `$rc_annual`), both in offering `default` and both granting entitlement `threkir_pro` | Everything free users get + AI Coach capped at 10 messages/day (5× the free cap) + priority processing (wider context budget, longer responses) + AI route descriptions + server-side route generation (real street-graph loops, decisions §204). |
 | `lifetime` | RevenueCat one-time purchase (not currently sold) | Same as `pro`. |
 

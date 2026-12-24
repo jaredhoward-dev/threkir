@@ -160,6 +160,8 @@ test('mobile POST seams to the CloudFront Lambda behaviors send the sigv4 payloa
 		'../mobile_ios/lib/screens/coach_screen.dart',
 		'../mobile_android/lib/route_describe_client.dart',
 		'../mobile_ios/lib/route_describe_client.dart',
+		'../mobile_android/lib/route_generate_client.dart',
+		'../mobile_ios/lib/route_generate_client.dart',
 	]) {
 		const source = read(path);
 		assert.match(

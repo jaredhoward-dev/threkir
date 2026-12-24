@@ -193,11 +193,30 @@ type crossingTable struct {
 func (g *Graph) crossable(n int32) bool {
 	quiet := 0
 	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
-		if strictQuietAttr(g.edgeAttr[e]) {
+		if g.strictQuiet(e) {
 			quiet++
 		}
 	}
 	return quiet >= 2 && g.busyNode(n)
+}
+
+// crossableWhenAllowed is whether n can be crossed only once a request allows a
+// street: busy roads of different names meet there, so with one allowed the
+// runner on it steps over the other. Such a node gets a row for its control,
+// which cannot be worked out after the build.
+func (g *Graph) crossableWhenAllowed(n int32) bool {
+	first, seen, differ := uint32(0), false, false
+	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
+		if !busyAttr(g.edgeAttr[e]) {
+			continue
+		}
+		name, _ := g.busyRoads.at(e)
+		if seen && name != first {
+			differ = true
+		}
+		first, seen = name, true
+	}
+	return differ && !g.crossable(n)
 }
 
 // buildCrossings fills the graph's crossing table. idx maps an OSM node id to
@@ -205,7 +224,7 @@ func (g *Graph) crossable(n int32) bool {
 func (g *Graph) buildCrossings(kept []footWay, idx map[int64]int32, notes crossingNotes) {
 	rows := 0
 	for n := int32(0); n < int32(g.NumNodes()); n++ {
-		if g.crossable(n) {
+		if g.crossable(n) || g.crossableWhenAllowed(n) {
 			rows++
 		}
 	}
@@ -218,7 +237,7 @@ func (g *Graph) buildCrossings(kept []footWay, idx map[int64]int32, notes crossi
 		names:   notes.names,
 	}
 	for n := int32(0); n < int32(g.NumNodes()); n++ {
-		if g.crossable(n) {
+		if g.crossable(n) || g.crossableWhenAllowed(n) {
 			t.node = append(t.node, n)
 			t.control = append(t.control, uint8(g.controlAt(n, controls)))
 		}
@@ -454,6 +473,15 @@ func (g *Graph) crossingAt(n int32) Crossing {
 		c.RoadName = g.crossings.names[g.crossings.name[row]]
 		c.RoadClass = busyClasses[g.crossings.class[row]]
 		c.Control = Control(g.crossings.control[row])
+	}
+	if g.allowed != nil {
+		c.RoadName, c.RoadClass = g.busiestRoadAt(n)
+		// controlAt credits a crosswalk on any busy arm. Where one arm is an
+		// allowed street the crosswalk may lie over that, not over the road
+		// being crossed, so markings are not claimed.
+		if c.Control == ControlMarked && g.touchesAllowed(n) {
+			c.Control = ControlNoneMapped
+		}
 	}
 	return c
 }

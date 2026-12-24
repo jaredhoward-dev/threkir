@@ -36692,5 +36692,119 @@
         "type": "int"
       }
     }
+  },
+  "routeBuilderLoopPreferenceLabel": "Streets to prefer",
+  "@routeBuilderLoopPreferenceLabel": {
+    "description": "Label above the street-preference choices in the generate-loop dialog"
+  },
+  "routeBuilderLoopPreferenceNone": "No preference",
+  "@routeBuilderLoopPreferenceNone": {
+    "description": "Generate-loop street preference: none"
+  },
+  "routeBuilderLoopPreferenceQuiet": "Quieter roads",
+  "@routeBuilderLoopPreferenceQuiet": {
+    "description": "Generate-loop street preference: lean towards quieter roads"
+  },
+  "routeBuilderLoopPreferenceScenic": "Scenic",
+  "@routeBuilderLoopPreferenceScenic": {
+    "description": "Generate-loop street preference: lean towards parks, water and green paths"
+  },
+  "routeBuilderLoopPreferenceCulDeSac": "Dead-end streets",
+  "@routeBuilderLoopPreferenceCulDeSac": {
+    "description": "Generate-loop street preference: include dead-end streets"
+  },
+  "routeBuilderLoopPreferenceQuietStrict": "Quiet streets only",
+  "@routeBuilderLoopPreferenceQuietStrict": {
+    "description": "Generate-loop street preference: never run along a busy road"
+  },
+  "routeBuilderLoopPreferenceNotApplied": "Your street preference could not be used. This loop was built on your phone without it.",
+  "@routeBuilderLoopPreferenceNotApplied": {
+    "description": "Banner when the loop was built on the phone because the server could not be reached, so the chosen street preference was ignored"
+  },
+  "routeBuilderLoopPreferenceNotFollowed": "No loop here follows your street preference, so this one does not.",
+  "@routeBuilderLoopPreferenceNotFollowed": {
+    "description": "Route builder notice when the server drew a loop but could not follow the chosen street preference"
+  },
+  "routeBuilderLoopStrictStartNotQuiet": "There is no quiet street at this start, so this loop may run along busy roads.",
+  "@routeBuilderLoopStrictStartNotQuiet": {
+    "description": "Route builder notice: quiet streets only could not be kept because the start is not on a quiet street"
+  },
+  "routeBuilderLoopStrictCrossingCap": "Every quiet loop from here crosses too many busy roads, so this loop may run along busy roads.",
+  "@routeBuilderLoopStrictCrossingCap": {
+    "description": "Route builder notice: quiet streets only could not be kept because every quiet loop crosses too many busy roads"
+  },
+  "routeBuilderLoopStrictDistance": "No quiet loop from here is close to that distance, so this loop may run along busy roads.",
+  "@routeBuilderLoopStrictDistance": {
+    "description": "Route builder notice: quiet streets only could not be kept because no quiet loop is near the distance asked for"
+  },
+  "routeBuilderLoopStrictUnavailable": "Quiet streets could not be checked, so this loop may run along busy roads.",
+  "@routeBuilderLoopStrictUnavailable": {
+    "description": "Route builder notice: quiet streets only could not be checked at all"
+  },
+  "routeBuilderLoopCrossings": "{count, plural, =0{This loop crosses no busy roads.} =1{This loop crosses 1 busy road.} other{This loop crosses {count} busy roads.}}",
+  "@routeBuilderLoopCrossings": {
+    "description": "Route builder notice on a quiet-streets loop: how many busy roads it crosses",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routeBuilderLoopCrossingsUnknown": "This loop stays on quiet streets. Its busy-road crossings are not known.",
+  "@routeBuilderLoopCrossingsUnknown": {
+    "description": "Route builder notice on a quiet-streets loop whose busy-road crossings the server did not report"
+  },
+  "routeBuilderLoopCrossingLine": "{road}: {control}",
+  "@routeBuilderLoopCrossingLine": {
+    "description": "One busy-road crossing on a quiet-streets loop: the road's name, then what helps a runner cross it",
+    "placeholders": {
+      "road": {
+        "type": "String"
+      },
+      "control": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopCrossingUnnamedRoad": "Unnamed road",
+  "@routeBuilderLoopCrossingUnnamedRoad": {
+    "description": "Stands in for the road name of a busy-road crossing when the map has none"
+  },
+  "routeBuilderLoopCrossingSignal": "traffic signal",
+  "@routeBuilderLoopCrossingSignal": {
+    "description": "What helps a runner cross a busy road: a traffic signal"
+  },
+  "routeBuilderLoopCrossingStop": "stop sign",
+  "@routeBuilderLoopCrossingStop": {
+    "description": "What helps a runner cross a busy road: a stop sign"
+  },
+  "routeBuilderLoopCrossingMarked": "marked crossing",
+  "@routeBuilderLoopCrossingMarked": {
+    "description": "What helps a runner cross a busy road: a marked pedestrian crossing"
+  },
+  "routeBuilderLoopCrossingNoneMapped": "no signal, stop sign or marked crossing on the map",
+  "@routeBuilderLoopCrossingNoneMapped": {
+    "description": "What helps a runner cross a busy road: nothing is on the map, which does not mean nothing is there"
+  },
+  "routeBuilderLoopShorterOffer": "A loop of {distance} that stays on quiet streets is available from here.",
+  "@routeBuilderLoopShorterOffer": {
+    "description": "Route builder notice offering a shorter loop that stays on quiet streets; distance is already formatted with its unit",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopUseShorter": "Use the quiet loop",
+  "@routeBuilderLoopUseShorter": {
+    "description": "Button that replaces the loop on the map with the shorter quiet-streets loop on offer"
+  },
+  "routeBuilderLoopPadded": "This loop runs out and back along dead-end streets to make up the distance.",
+  "@routeBuilderLoopPadded": {
+    "description": "Route builder notice on a quiet-streets loop that was lengthened with out-and-back runs along dead-end streets"
+  },
+  "routeBuilderLoopShorterPadded": "The shorter loop runs out and back along dead-end streets to make up its distance.",
+  "@routeBuilderLoopShorterPadded": {
+    "description": "Route builder notice under the shorter quiet-streets loop on offer, when that loop is lengthened with out-and-back runs along dead-end streets"
   }
 }

@@ -760,7 +760,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,145 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,147 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1741,7 +1741,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,105 declared tests across 766 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,111 declared tests across 766 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3553,6 +3553,10 @@ The web half: every `maplibregl.Map(` site under `src/` is registered, a registr
 
 Rule 2 ([decisions § 2997](../architecture/decisions.md)): a map screen names itself in its bar with `MapBarTitle`, with no exemption left (`_barWithoutTitle`, empty since § 3190). The map-page layout guard (issue #1374, and the seven rules of issue #1631, [decisions § 2989](../architecture/decisions.md), [conventions.md § Map pages](../architecture/conventions.md#map-pages--seven-layout-rules-issue-1631)). Hand-placed bottom controls on map screens only go down (`_handPlaced`); a migrated screen builds the template and reads no inset. Rule 3: no labelled button in a `MapFirstPage` / `MapBrowsePage`'s `controls`, `footer` or `overlays` (read through the file's own builders one level deep), per file in `_labelledOverMap`, which may only shrink (the route builder's locate note is what is left). Rule 1: no screen that builds the template reads a system inset or builds its own `DraggableScrollableSheet` (`_readsInset`, may only shrink). Rule 7: a file drawing `MapRoundButton`s hands them to the template's `controls` or seats them with `MapControlSeat` (`_unseated`, empty). Two cases pin the scanners against what they must and must not count. The sheet clearing the nav bar is measured in `packages/ui_kit/test/map_first_page_test.dart` (no resting row under a 48 dp bar), and each page's seat in its own suite (`park_courses_screen_test.dart`, `park_course_map_screen_test.dart`, `course_lines_map_test.dart`). iOS twin byte-identical.
 
+### `apps/web/src/lib/map_marker_position_guard.test.ts` — 4 tests
+
+Every MapLibre marker given an element is registered with that element's classes; no rule or inline style gives one a `position` other than `absolute` (decisions § 3258); the reader is checked against the rule that misplaced the route pins.
+
 ### `apps/web/src/lib/map_control_stack_guard.test.ts` — 25 tests
 
 Every web map a reader pans draws `MapControlStack` and no `NavigationControl` beside it (a map that keeps MapLibre's group is listed with its reason), no hand-drawn zoom or locate button, every stack map held north-up by `lockNorthUp`, the floating search bar and the sheet frame are `MapSearchBar` and `MapSheet`, a park course's `RunMap` is on the stack, the maps on the sheet lift the stack and the credit by what it covers, the live page's sheet holds its runner and cards and names its grip in every locale, and a tool map off the sheet says why. Since issue #1631 ([decisions § 2989](../architecture/decisions.md)): the stack takes one seat at the map's foot (`TOP_SEAT`, empty, may only shrink) and a stack map goes back to its frame through the stack's round Whole course rather than a MapLibre corner button (`WHOLE_VIEW_OFF_STACK`, empty, may only shrink). The pages are measured in e2e: `parks/parks-map-first.spec.ts` (the park map's stack 1rem in from the end, at the foot over the credit, clear of the preview, and Whole course joining at its top without moving the zoom pair), `live/event-zoom.spec.ts` and `routes/course-preview-3d.spec.ts` (Show everyone and Whole course in the stack).
@@ -3810,3 +3814,25 @@ New. A disconnect drops the tokens and stamps the link and deletes no row anywhe
 ### `apps/backend/supabase/tests/strava_repair_caps_test.sql` — 40 tests
 
 New, `plan(40)`; pins migration `20280520100000` ([decisions § 3241](../architecture/decisions.md)): the hold's limit, `held` and `remaining` down to zero, dry runs write nothing, the indoor repair clears `distance_map_matched_m` and its track version for marked and already-indoor runs, one hold signature, grants. `hold_misfiled_strava_activities_test.sql` keeps its 22; its privilege assertion now names the `(boolean, integer)` signature.
+
+## Quiet streets, on the route service, web and phone (#1646, 2026-12-23)
+
+A loop that never runs along a busy road, the crossings it reports and the busier streets a runner may allow ([decisions § 3254 to § 3256](../architecture/decisions.md)). Synthetic graphs, a mocked endpoint and faked replies only: nothing here has met a real map extract.
+
+### `apps/graph_cycle/internal/graph/allowed_test.go` — 10 tests
+
+Allowed streets under `quiet_strict`: an allowed street is travelled without spending a crossing and opens no other busy road; names match whole, folded and trimmed; the quiet network counts it; a served loop reports the names used and not found; one that was not needed is not called missing, nor is one beyond a capped network or from a start that is not quiet. A crosswalk over the allowed street is not claimed for the road crossed, with and without quiet streets at the junction, and stands when nothing there is allowed. A crossing is named after the road crossed even when the allowed street is the busier one.
+
+### `apps/web/src/lib/routes/generate/allowed_streets.test.ts` — 18 tests
+
+The handler's `allowedStreets` rules (validation, `quiet_strict` only, the retry without the list) and `parseStrictOutcome`: crossings that are none against not known, allowed streets used, not needed, not found and not reported, padding (`padding: null` from the handler still reads as padded), an unserved ask with its reason and shorter loop, and never a strict claim the body does not make.
+
+### `apps/mobile_android/test/route_generate_client_test.dart` — 9 tests
+
+The phone's request body and its reading of the reply: the preference sent, a 422 that says something about a strict ask against one that does not, unknown reasons, unreadable crossings, padding, and the shorter loop.
+
+### `apps/mobile_android/test/route_builder_generate_test.dart` — 22 tests
+
+Generate loop on the builder screen with the server call faked: the crossings card, crossings not known, a soft preference not followed, a strict ask served another loop or none (the phone's own loop stays beside the reason and the shorter loop), the padded lines, the fallback banner, and silence when no preference was chosen. Edits: pins placed while the server call is out, or while the phone builds its own loop, are kept; a map tap, Undo and a drawing each withdraw the card. The camera (decisions § 3258): with the app's font on a 360 x 780 phone, every point of the loop and its pin stand between the search field and the card and clear of the buttons, at 1x and 1.5x text, for the crossings card, the reason card, the shorter loop, the phone's own loop and a side bar; a new text size frames it again until a zoom or a drag, an undo moves nothing, and a long crossings list scrolls inside the card.
+
+`apps/web/tests-e2e/routes/generate-loop.spec.ts` gains six cases: the crossings list with allowed streets, the panel withdrawn on edit, a strict ask not kept (200) and one with no loop at all (422, the browser's own route beside the reason and the offer), the lines for what is not known, and loops only with a separate end point.

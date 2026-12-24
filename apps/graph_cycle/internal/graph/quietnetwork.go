@@ -81,7 +81,7 @@ func (g *Graph) quietNetwork(ctx context.Context, src int32, maxCrossings int, c
 		busy := g.busyNode(u.node)
 
 		for e := g.edgeHead[u.node]; e < g.edgeHead[u.node+1]; e++ {
-			if !strictQuietAttr(g.edgeAttr[e]) {
+			if !g.strictQuiet(e) {
 				continue
 			}
 			v, used := g.edgeTo[e], u.used
