@@ -28679,6 +28679,28 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       'O circuito mais curto entra e sai de becos sem saída para completar a sua distância.';
+
+  @override
+  String get exerciseDemoHowTo => 'Como fazer';
+
+  @override
+  String get exerciseDemoSetup => 'Preparação';
+
+  @override
+  String get exerciseDemoFeel => 'O que deve sentir';
+
+  @override
+  String get exerciseDemoAvoid => 'A evitar';
+
+  @override
+  String get exerciseDemoEasier => 'Mais fácil';
+
+  @override
+  String get exerciseDemoSides => 'Lados';
+
+  @override
+  String get exerciseDemoNotReviewed =>
+      'Ainda não verificado por uma pessoa qualificada';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -57333,4 +57355,26 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routeBuilderLoopShorterPadded =>
       'O circuito mais curto entra e sai de ruas sem saída para completar sua distância.';
+
+  @override
+  String get exerciseDemoHowTo => 'Como fazer';
+
+  @override
+  String get exerciseDemoSetup => 'Preparação';
+
+  @override
+  String get exerciseDemoFeel => 'Você deve sentir';
+
+  @override
+  String get exerciseDemoAvoid => 'Evite';
+
+  @override
+  String get exerciseDemoEasier => 'Mais fácil';
+
+  @override
+  String get exerciseDemoSides => 'Lados';
+
+  @override
+  String get exerciseDemoNotReviewed =>
+      'Ainda não verificado por uma pessoa qualificada';
 }

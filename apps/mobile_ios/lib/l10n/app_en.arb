@@ -36887,5 +36887,33 @@
   "routeBuilderLoopShorterPadded": "The shorter loop runs out and back along dead-end streets to make up its distance.",
   "@routeBuilderLoopShorterPadded": {
     "description": "Route builder notice under the shorter quiet-streets loop on offer, when that loop is lengthened with out-and-back runs along dead-end streets"
+  },
+  "exerciseDemoHowTo": "How to do it",
+  "@exerciseDemoHowTo": {
+    "description": "Button under an exercise demonstration figure in the session player that opens the how-to text for the movement"
+  },
+  "exerciseDemoSetup": "Set up",
+  "@exerciseDemoSetup": {
+    "description": "Heading above the starting position in an exercise's how-to text"
+  },
+  "exerciseDemoFeel": "You should feel",
+  "@exerciseDemoFeel": {
+    "description": "Heading above the muscles or sensation an exercise should produce, in its how-to text"
+  },
+  "exerciseDemoAvoid": "Avoid",
+  "@exerciseDemoAvoid": {
+    "description": "Heading above the common mistakes to avoid in an exercise's how-to text"
+  },
+  "exerciseDemoEasier": "Easier",
+  "@exerciseDemoEasier": {
+    "description": "Heading above an easier version of the exercise in its how-to text"
+  },
+  "exerciseDemoSides": "Sides",
+  "@exerciseDemoSides": {
+    "description": "Heading above the note on left and right sides in an exercise's how-to text"
+  },
+  "exerciseDemoNotReviewed": "Not yet checked by someone qualified",
+  "@exerciseDemoNotReviewed": {
+    "description": "Line shown with an exercise's how-to text until a qualified person has checked the form"
   }
 }

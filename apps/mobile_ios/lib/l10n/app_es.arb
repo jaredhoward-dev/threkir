@@ -7566,5 +7566,12 @@
   "routeBuilderLoopShorterOffer": "Desde aquí hay un circuito de {distance} que va solo por calles tranquilas.",
   "routeBuilderLoopUseShorter": "Usar el circuito tranquilo",
   "routeBuilderLoopPadded": "Este circuito entra y sale de calles sin salida para completar la distancia.",
-  "routeBuilderLoopShorterPadded": "El circuito más corto entra y sale de calles sin salida para completar su distancia."
+  "routeBuilderLoopShorterPadded": "El circuito más corto entra y sale de calles sin salida para completar su distancia.",
+  "exerciseDemoHowTo": "Cómo se hace",
+  "exerciseDemoSetup": "Preparación",
+  "exerciseDemoFeel": "Deberías sentir",
+  "exerciseDemoAvoid": "Evita",
+  "exerciseDemoEasier": "Más fácil",
+  "exerciseDemoSides": "Lados",
+  "exerciseDemoNotReviewed": "Aún no revisado por una persona cualificada"
 }

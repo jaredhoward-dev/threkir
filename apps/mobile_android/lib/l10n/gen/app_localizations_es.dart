@@ -28652,4 +28652,26 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       'El circuito más corto entra y sale de calles sin salida para completar su distancia.';
+
+  @override
+  String get exerciseDemoHowTo => 'Cómo se hace';
+
+  @override
+  String get exerciseDemoSetup => 'Preparación';
+
+  @override
+  String get exerciseDemoFeel => 'Deberías sentir';
+
+  @override
+  String get exerciseDemoAvoid => 'Evita';
+
+  @override
+  String get exerciseDemoEasier => 'Más fácil';
+
+  @override
+  String get exerciseDemoSides => 'Lados';
+
+  @override
+  String get exerciseDemoNotReviewed =>
+      'Aún no revisado por una persona cualificada';
 }
