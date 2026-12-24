@@ -17,7 +17,11 @@ everyone.** No drawing or text has been checked by someone qualified. The
 | How-to text, one file per movement | `apps/web/src/lib/exercise_demos/howto/en/<id>.json` |
 | Skeleton, interpolation, strokes (TS) | `apps/web/src/lib/exercise_demos/pose.ts` |
 | The same in Dart | `apps/mobile_android/lib/exercise_demo_pose.dart` |
-| Cases both halves must agree on | `fixtures/exercise_demo_cases.json` |
+| Cases both halves must agree on | `fixtures/exercise_demo_cases.json`, written from `pose.ts` by `pnpm gen:exercise-demo-cases`; `pose.test.ts` fails when the committed file is not what the module computes |
+| Matching and loading (web) | `apps/web/src/lib/exercise_demos/match.ts`, `load.ts` (the gate read and a lazy import of `library.ts`, so nothing is downloaded while the gate is off) |
+| Figure and how-to text (web) | `apps/web/src/lib/components/ExerciseDemo.svelte` |
+| Bundle, matching and gate (phone) | `apps/mobile_android/lib/exercise_demos.dart`, `exercise_demo_gate.dart` |
+| Figure and how-to sheet (phone) | `apps/mobile_android/lib/exercise_demonstration.dart` |
 | The copy the phone bundles | `apps/mobile_android/assets/exercise_demos/exercise_demos.json` (and the iOS twin): every pose and how-to file in one, written by `pnpm gen:exercise-demos` |
 | Checker and size budget | `scripts/check_exercise_demos.mjs` |
 | Contact sheet for authoring | `scripts/exercise_demos/preview.mjs` |
@@ -125,10 +129,45 @@ while it is off or the read fails. It is turned on in
    text asks for.
 4. `node scripts/check_exercise_demos.mjs`, then `pnpm gen:exercise-demos`.
 
-Budget: 10 kB a pose file, 1 MB for the folder.
+Budget: 10 kB a pose file, 1 MB for the folder and for the phone's bundle
+(10,000 and 1,000,000 bytes). The first 14 drawings are 1.4 to 4.1 kB each and
+the bundle is 30 kB.
+
+## In the session player
+
+The figure sits in the player's demonstration slot, above the movement's name.
+During a rest it shows the movement the rest leads to. With no match, or the
+gate off, the player is laid out as it was before.
+
+- **Web:** the how-to text is a closed "How to do it" disclosure under the
+  figure. The animation stops while the figure is off screen or the tab is
+  hidden.
+- **Phone:** "How to do it" under the figure opens the text in a bottom sheet,
+  so the countdown and controls do not move. The gate is read with the home
+  screen's plan overview, and the bundle is read only when the gate is on.
+- With reduced motion (web) or animations off (phone) the figure holds
+  `still_at` and nothing animates.
+- A file that cannot be read or drawn counts as no match. A failure while
+  drawing is caught and logged, and the player carries on without the figure.
+
+## What the first drawings cannot show
+
+A side view has no depth, and the skeleton's proportions are fixed. Known
+limits of the first 14, for whoever checks the form:
+
+- Curl-up: the hands under the low back cannot be seen.
+- Side plank: the supporting forearm is drawn along the floor.
+- World's greatest stretch: the chest turn is suggested only by the raised arm.
+- Leg swings, side to side: the wall the runner holds is not drawn.
+- Cat-cow and bird dog: the back slopes up to the shoulders, because the arm
+  is longer than the thigh.
+- A head resting on the floor is tilted so the circle does not cut the floor.
+- The head cannot take the accent colour.
 
 ## Still owed
 
 On #1692: the form check by a qualified person, the rest of the catalogue,
-equipment (barbell, cable, machine), translation of the how-to text, and the
-figure wherever a movement is picked outside the session player.
+equipment (barbell, cable, machine), translation of the how-to text, the
+figure wherever a movement is picked outside the session player, and a first
+look at the figures moving in a browser and on a phone (none has been seen
+outside the contact sheets).
