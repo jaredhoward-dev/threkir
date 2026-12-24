@@ -1798,6 +1798,17 @@ are mobile-specific:
   gone self-heals. All three are pinned per call site by the
   `deferred-commit undo outlives its surface` group in
   `architecture_guards_test.dart`.
+- **Every delete dialog is `confirmDestructive`** (`lib/widgets/confirm_destructive.dart`),
+  which scrolls; a plain `AlertDialog` cuts its body off at 320 dp and 2x text.
+  A dialog with more than a yes and a no (a field, a third way out) builds its
+  own with `scrollable: true`. `delete_dialog_guard_test.dart` fails anything
+  else.
+- **An item Recently deleted can keep** (a gym workout, an unfinished session, a
+  routine) asks through `confirmDeleteItem` (`lib/widgets/delete_item_dialog.dart`):
+  a choice between two deletes, one of which cannot be reversed, so a dialog
+  and no undo. A food entry keeps its undo, with Delete for good as a second
+  button on the bar that asks before it runs. Neither says an item can be
+  restored, or cannot, unless the phone knows (decisions § 3226).
 
 ### Where a whole-entity delete lives — never the primary slot
 
