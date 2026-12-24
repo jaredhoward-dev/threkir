@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
 	expandSessionSteps,
 	computeSessionAdherence,
@@ -7,6 +10,14 @@ import {
 	type SessionStep,
 	type SessionStepResult
 } from './session_steps';
+
+// The case table mobile's session_steps_test.dart reads too.
+const cases = JSON.parse(
+	readFileSync(
+		join(dirname(fileURLToPath(import.meta.url)), '../../../../../fixtures/session_steps_cases.json'),
+		'utf8'
+	)
+);
 
 function item(over: Partial<SessionPlanInput['items'][number]> = {}) {
 	return {
@@ -18,6 +29,9 @@ function item(over: Partial<SessionPlanInput['items'][number]> = {}) {
 		duration_s: 30,
 		reps: null,
 		per_side: false,
+		repeats: 1,
+		rest_s: null,
+		side_order: 'alternate',
 		tempo: null,
 		cue: null,
 		...over
@@ -442,4 +456,53 @@ test('adherence: rest steps and rest results are not counted', () => {
 	assert.equal(out.completedSteps, 1);
 	assert.equal(out.adherencePct, 0.5);
 	assert.equal(out.verdict, 'partial');
+});
+
+test('a plan saved before items had repeats keeps exactly its old steps', () => {
+	assert.ok(cases.unchanged.length > 30);
+	for (const c of cases.unchanged) {
+		const out = expandSessionSteps(c.plan);
+		assert.deepEqual(
+			out.steps.map((s) => cases.columns.map((k: keyof SessionStep) => s[k])),
+			c.steps
+		);
+		assert.equal(out.totalS, c.totalS);
+		assert.ok(out.steps.every((s) => s.repeat === 1 && s.repeatCount === 1));
+	}
+});
+
+test("a movement's time and steps: repeats, rests and side switches", () => {
+	for (const c of cases.repeats) {
+		const out = expandSessionSteps({
+			blocks: [],
+			items: [item({ id: 'i', ...c.item })]
+		});
+		assert.deepEqual(
+			out.steps.map((s) => [s.key, s.side, s.durationS, s.cumulativeS, s.repeat]),
+			c.steps,
+			c.name
+		);
+		assert.equal(out.totalS, c.totalS, c.name);
+	}
+});
+
+test('repeats: clamped to 1..20, inside a circuit, every key unique', () => {
+	const count = (repeats: number) =>
+		expandSessionSteps({ blocks: [], items: [item({ repeats })] }).steps.length;
+	assert.deepEqual([0, -3, 1, 20, 21].map(count), [1, 1, 1, 20, 20]);
+
+	const out = expandSessionSteps({
+		blocks: [{ id: 'b', position: 0, name: null, rounds: 2, rest_between_s: 15 }],
+		items: [
+			item({ id: 'a', block_id: 'b', position: 0, repeats: 3, rest_s: 10, per_side: true }),
+			item({ id: 'c', block_id: 'b', position: 1 })
+		]
+	});
+	const keys = out.steps.map((s) => s.key);
+	assert.equal(new Set(keys).size, keys.length);
+	assert.deepEqual(
+		out.steps.filter((s) => s.kind === 'rest' && s.round === 1).map((s) => s.itemId),
+		['a:rest', 'a:rest', 'b:rest', 'b:rest']
+	);
+	assert.ok(out.steps.every((s) => s.roundCount === 2));
 });

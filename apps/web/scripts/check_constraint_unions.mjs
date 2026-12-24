@@ -1450,6 +1450,22 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'session_plan_items.side_order',
+		clients: [
+			{ file: TS_TYPES, decl: 'SessionSideOrder', shape: 'union' },
+			{
+				file: 'apps/web/src/lib/social/session_steps.ts',
+				decl: 'SessionSideOrder',
+				shape: 'union',
+			},
+			{
+				file: 'apps/mobile_android/lib/session_steps.dart',
+				decl: 'SessionSideOrder',
+				shape: 'enum',
+			},
+		],
+	},
+	{
 		tableColumn: 'mcp_tool_calls.outcome',
 		clients: [{ file: 'apps/backend/supabase/functions/mcp/audit.ts', decl: 'ToolCallOutcome', shape: 'union' }],
 	},

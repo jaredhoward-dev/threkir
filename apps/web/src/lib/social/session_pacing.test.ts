@@ -9,6 +9,7 @@ import {
 	type PacingConfig,
 	type PacingStep
 } from './session_pacing';
+import { expandSessionSteps } from './session_steps';
 
 function step(over: Partial<PacingStep> = {}): PacingStep {
 	return { kind: 'hold', durationS: 30, side: null, itemId: 'a', round: 1, ...over };
@@ -285,6 +286,43 @@ test('a per-side repeat switches sides in both directions with no wait', () => {
 	s = tickPacing(s, steps, 26_000, WAIT);
 	assert.deepEqual([s.index, s.phase], [2, 'switching']);
 	assert.equal(tickPacing(s, steps, 52_000, WAIT).phase, 'done');
+});
+
+test('a movement with repeats plays through on one Start, for as long as its estimate', () => {
+	const base = {
+		block_id: null,
+		movement_name: 'Bird dog',
+		kind: 'hold' as const,
+		duration_s: 10,
+		reps: null,
+		tempo: null,
+		cue: null
+	};
+	for (const [per_side, side_order] of [
+		[false, 'alternate'],
+		[true, 'alternate'],
+		[true, 'halfway']
+	] as const) {
+		const { steps, totalS } = expandSessionSteps({
+			blocks: [],
+			items: [
+				{ ...base, id: 'a', position: 0, per_side, side_order, repeats: 3, rest_s: 10 },
+				{ ...base, id: 'b', position: 1, per_side: false, side_order, repeats: 1, rest_s: null }
+			]
+		});
+		const last = steps.length - 1;
+		const endMs = (WAIT.leadInS + totalS - 10) * 1000;
+		let s = tapPacing(startPacing(steps, 0, WAIT), steps, 'start', 0, WAIT);
+		const phases = new Set<string>();
+		for (let t = 0; t < endMs; t += 1000) {
+			s = tickPacing(s, steps, t, WAIT);
+			phases.add(s.phase);
+			assert.ok(s.index < last && s.phase !== 'waiting', `${side_order} at ${t}`);
+		}
+		assert.equal(phases.has('switching'), per_side);
+		s = tickPacing(s, steps, endMs, WAIT);
+		assert.deepEqual([s.index, s.phase], [last, 'waiting']);
+	}
 });
 
 test('an empty plan is done at once and ignores taps', () => {

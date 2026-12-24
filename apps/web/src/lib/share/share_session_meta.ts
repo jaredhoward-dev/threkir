@@ -47,6 +47,9 @@ export function sessionEstimatedMinutes(session: SharedSession | null | undefine
 			per_side: it.per_side,
 			tempo: it.tempo,
 			cue: it.cue,
+			repeats: it.repeats,
+			rest_s: it.rest_s,
+			side_order: it.side_order,
 		})),
 	});
 	return Math.round(totalS / 60);

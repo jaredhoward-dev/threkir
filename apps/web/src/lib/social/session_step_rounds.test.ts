@@ -13,6 +13,9 @@ function item(id: string, blockId: string | null, position: number, name: string
 		duration_s: null,
 		reps: 10,
 		per_side: false,
+		repeats: 1,
+		rest_s: null,
+		side_order: 'alternate',
 		tempo: null,
 		cue: null
 	};
