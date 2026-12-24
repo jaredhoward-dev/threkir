@@ -85,6 +85,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   request_water_total: { request_id: REQUEST, date: '2026-12-21', amount: 1000, unit: 'ml' },
   request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
   request_run_edit: { request_id: REQUEST, run_id: ID, title: 'River loop' },
+  request_run_delete: { request_id: REQUEST, run_id: ID },
   discard_training_plan_draft: { draft_id: ID },
 };
 

@@ -91,6 +91,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   planUpkeep: {} as McpDeps['planUpkeep'],
   ownData: {} as McpDeps['ownData'],
   runEdits: {} as McpDeps['runEdits'],
+  runDeletes: {} as McpDeps['runDeletes'],
   savedMeals: {} as McpDeps['savedMeals'],
   savedRoutes: {} as McpDeps['savedRoutes'],
   water: {} as McpDeps['water'],

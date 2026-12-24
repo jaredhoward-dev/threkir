@@ -110,6 +110,7 @@ const WRITE_TOOLS = [
   'rename_training_plan',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
+  'request_run_delete',
   'request_run_edit',
   'request_saved_meal_edit',
   'request_water_total',
@@ -1119,6 +1120,55 @@ Deno.test({
         for (const path of [`runs?id=eq.${run.id}`, `meal_templates?id=eq.${meal.id}`]) {
           await (await rest(runner.token, `/rest/v1/${path}`, { method: 'DELETE' })).body?.cancel();
         }
+      }
+    });
+
+    await t.step('a run an app asks to delete leaves public reads when the runner approves, and comes back on undo', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const made = await rest(runner.token, '/rest/v1/runs', {
+        method: 'POST',
+        headers: { ...json, Prefer: 'return=representation' },
+        body: JSON.stringify({
+          user_id: runner.userId,
+          started_at: '2019-03-02T08:00:00Z',
+          duration_s: 1800,
+          distance_m: 5000,
+          source: 'app',
+          activity_type: 'run',
+          is_public: true,
+          metadata: { title: 'Typed in the app, public' },
+        }),
+      });
+      assertEquals(made.status, 201, 'the runner adds a public run');
+      const [{ id: run_id }] = await made.json();
+      const answer = async (fn: string, body: unknown) =>
+        await (await rest(runner.token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) })).json();
+      const count = async (token: string, table: string) => (await (await rest(token, `/rest/v1/${table}?select=id&id=eq.${run_id}`)).json()).length;
+      const seen = async () => [await count(runner.token, 'runs'), await count(alex.token, 'public_runs')];
+      const args = { request_id: crypto.randomUUID(), run_id };
+      try {
+        refused(await runnerMcp.call('request_run_delete', args), 'request_run_delete without the edit level');
+        await setLevel(runner.token, clientId, 'edit');
+        const asked = ok(await runnerMcp.call('request_run_delete', args), 'request_run_delete');
+        assertEquals([asked.status, asked.action, asked.fields, asked.run_id, asked.repeated], ['waiting', 'delete', null, run_id, false]);
+        const again = ok(await runnerMcp.call('request_run_delete', args), 'request_run_delete sent twice');
+        assertEquals([again.change_id, again.repeated], [asked.change_id, true], 'a retry asks nothing new');
+        assertEquals(await seen(), [1, 1], 'asking deleted nothing');
+        const yes = { p_id: asked.change_id, p_approve: true };
+        const byApp = await rest(runnerMcp.token, '/rest/v1/rpc/answer_change_request', { method: 'POST', headers: json, body: JSON.stringify(yes) });
+        await byApp.body?.cancel();
+        assert(byApp.status === 401 || byApp.status === 403, `a connector token cannot approve (got ${byApp.status})`);
+        assertEquals(await answer('answer_change_request', yes), 'applied', 'the runner approves');
+        assertEquals(await seen(), [0, 0], 'approved, the run is gone for its owner and from public reads at once');
+        refused(
+          await runnerMcp.call('request_run_edit', { request_id: crypto.randomUUID(), run_id, activity_type: 'walk' }),
+          'request_run_edit on a run in Recently deleted',
+        );
+        assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', 'the runner restores it');
+        assertEquals(await seen(), [1, 1], 'restored, it is public again');
+      } finally {
+        await setLevel(runner.token, clientId, 'add');
+        await (await rest(runner.token, `/rest/v1/runs?id=eq.${run_id}`, { method: 'DELETE' })).body?.cancel();
       }
     });
 
