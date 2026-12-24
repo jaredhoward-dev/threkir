@@ -16,6 +16,7 @@
 		autoOpen = false,
 		requireExplicitConsent = false,
 		officialDistanceM = null,
+		primary = false,
 	}: {
 		points: PathPoint[];
 		title: string;
@@ -33,6 +34,8 @@
 		requireExplicitConsent?: boolean;
 		/// The route's official distance, which the dialog's distances scale to.
 		officialDistanceM?: number | null;
+		/// The page's one filled button (conventions § Every screen).
+		primary?: boolean;
 	} = $props();
 
 	// The dialog carries the 3D map engine, so it loads on the first click
@@ -74,7 +77,7 @@
 {#if available}
 	<button
 		type="button"
-		class="btn btn-outline btn-sm"
+		class="btn btn-sm {primary ? 'btn-primary' : 'btn-outline'}"
 		data-testid="course-preview-open"
 		aria-haspopup="dialog"
 		aria-busy={loading}
