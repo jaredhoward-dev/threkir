@@ -22,13 +22,6 @@ export const withEater = (base: typeof Test) => base.extend<{ eater: SagaUser }>
 	},
 });
 
-/// The page's read of past food behind the usual and recent shortcuts. Every
-/// food read pages by 1,000 rows, so the size cannot tell them apart; only this
-/// one asks for the newest first.
-export function isFoodHistoryRead(url: URL): boolean {
-	return url.pathname.endsWith('/rest/v1/food_log') && url.searchParams.get('order') === 'started_at.desc';
-}
-
 export type SeededFood = { item: string; slot: string; day: number; hour: number; kcal: number | null };
 
 export async function seedFood(user: SagaUser, rows: SeededFood[]): Promise<void> {
