@@ -385,14 +385,14 @@ test.describe('/nutrition — meals first', () => {
 		await add.click();
 		await expect(page.getByTestId('food-consent-notice')).toBeVisible();
 
-		await page.route('**/rest/v1/food_log*limit=1000*', (route) =>
+		await page.route('**/rest/v1/food_log*order=started_at.desc*', (route) =>
 			route.fulfill({
 				status: 500,
 				contentType: 'application/json',
 				body: JSON.stringify({ message: 'simulated failure' }),
 			}),
 		);
-		const historyRead = page.waitForResponse(/food_log.*limit=1000/);
+		const historyRead = page.waitForResponse(/food_log.*order=started_at\.desc/);
 		await page.goto('/nutrition');
 		await historyRead;
 		await expect(row(page, wrap)).toBeVisible();
