@@ -15,6 +15,7 @@ import '../lib/widgets/loading_skeletons.dart';
 import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'shell_harness.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -241,6 +242,27 @@ void main() {
       expect(start.top, greaterThanOrEqualTo(map.bottom),
           reason: 'nothing of the page floats over its map');
       expect(find.byType(FloatingActionButton), findsNothing);
+      await _drain(tester);
+    });
+
+    testWidgets('no page action floats over the map, and Start run stays the '
+        'one filled button with the conditions composer open', (tester) async {
+      await _pumpLoaded(tester, _OwnerApi());
+      expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('public-route-start-run')]);
+
+      await tester.tap(find.text('Report condition'));
+      await tester.pump();
+      expect(
+          find.ancestor(
+              of: find.text('Report condition'),
+              matching: find.byWidgetPredicate((w) => w is FilledButton)),
+          findsOneWidget,
+          reason: 'the composer is open');
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('public-route-start-run')]);
       await _drain(tester);
     });
   });
