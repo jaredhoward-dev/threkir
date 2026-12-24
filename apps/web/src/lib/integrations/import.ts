@@ -75,9 +75,9 @@ export async function parseRouteFile(file: File): Promise<ImportedRoute[]> {
 
 /** An activity file read as a recording rather than as a route. */
 export interface ActivityFile {
-	/** Null when the file is sound but was recorded without GPS. */
+	/** Null when the file is sound but holds no line: recorded without GPS, or with a single fix. */
 	route: ImportedRoute | null;
-	/** Heart rate from points that carry no position; empty when `route` is set. */
+	/** Heart rate from every point of a file with no line; empty when `route` is set. */
 	hrSeries: { bpm: number; ts?: string }[];
 	/** A TCX recorded without GPS: what its laps say. Null otherwise. */
 	indoor: TcxIndoorSummary | null;
@@ -157,7 +157,11 @@ export async function parseActivityFile(file: File): Promise<ActivityFile> {
 	}
 	const doc = parseXml(await file.text());
 	const routes = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
-	if (routes.length > 0) return { route: routes[0], hrSeries: [], indoor: null };
+	// One fix is not a line: a treadmill session that caught a stray position
+	// is still read from its laps and its heart rate.
+	if (routes.length > 0 && routes[0].waypoints.length >= 2) {
+		return { route: routes[0], hrSeries: [], indoor: null };
+	}
 	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
 	if (doc.documentElement?.localName !== root || doc.querySelector('parsererror')) {
 		throw new Error(`Malformed ${ext.toUpperCase()} file`);

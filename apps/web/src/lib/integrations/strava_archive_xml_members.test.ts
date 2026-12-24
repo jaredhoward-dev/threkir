@@ -1,0 +1,337 @@
+// GPX and TCX members of a Strava archive, read by the real importer:
+//   npx tsx --test src/lib/integrations/strava_archive_xml_members.test.ts
+//
+// node has no DOMParser, so `installDomParser` supplies jsdom's. The browser's
+// own is covered by tests-e2e/settings/strava-archive-import.spec.ts.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
+
+import JSZip from 'jszip';
+
+import { parseActivityFile, parseRouteFile } from './import';
+import { importStravaZip, type StravaArchiveStore, type StravaRunInput } from './strava-zip';
+import { installDomParser } from './xml_test_dom';
+
+installDomParser();
+
+const HEADER =
+	'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Activity Gear,Filename,Elapsed Time,Distance,Elapsed Time,Moving Time,Distance,Elevation Gain,Media';
+
+interface Row {
+	id: string;
+	file: string;
+	/// Strava's own distance for the activity; omitted, the file's stands.
+	metres?: number;
+}
+
+function csv(rows: Row[]): string {
+	return [
+		HEADER,
+		...rows.map((r) =>
+			[
+				r.id,
+				`"Mar ${9 + Number(r.id)}, 2019, 1:15:00 AM"`,
+				`Run ${r.id}`,
+				'Run',
+				'',
+				'',
+				r.file,
+				2400,
+				r.metres === undefined ? '' : (r.metres / 1000).toFixed(2),
+				2400,
+				1800,
+				r.metres ?? '',
+				42,
+				'',
+			].join(','),
+		),
+		'',
+	].join('\n');
+}
+
+async function zipOf(files: Record<string, string | Uint8Array>): Promise<Blob> {
+	const zip = new JSZip();
+	for (const [path, body] of Object.entries(files)) zip.file(path, body);
+	return new Blob([(await zip.generateAsync({ type: 'uint8array' })) as BlobPart]);
+}
+
+class Account implements StravaArchiveStore {
+	saved: StravaRunInput[] = [];
+	signedIn = () => true;
+	existingRuns = async () => [];
+	shoes = async () => [];
+	saveRun = async (input: StravaRunInput) => {
+		this.saved.push(input);
+		return { id: `run-${this.saved.length}`, trackUploaded: input.track !== undefined, heartRateDropped: false };
+	};
+	attachTrack = async () => {};
+	addPhoto = async () => {};
+	setPendingPhotos = async () => {};
+	setShoe = async () => {};
+	run = (id: string) => this.saved.find((r) => r.external_id === `strava:${id}`)!;
+}
+
+// Four points 0.001 degrees of latitude apart: three hops of 111.2 m.
+const POINTS = [0, 1, 2, 3].map((i) => ({
+	lat: (51.5 + i * 0.001).toFixed(3),
+	lng: '-0.1278',
+	ele: 10 + i,
+	time: `2019-03-10T01:15:${String(i * 30).padStart(2, '0')}Z`,
+	bpm: 140 + i,
+}));
+
+// As Strava writes a phone recording: GPX 1.1 with Garmin's heart-rate extension.
+const GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx creator="StravaGPX" version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+ <metadata><time>2019-03-10T01:15:00Z</time></metadata>
+ <trk>
+  <name>Morning Run</name>
+  <type>9</type>
+  <trkseg>
+${POINTS.map(
+	(p) => `   <trkpt lat="${p.lat}" lon="${p.lng}">
+    <ele>${p.ele}</ele>
+    <time>${p.time}</time>
+    <extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${p.bpm}</gpxtpx:hr><gpxtpx:cad>85</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions>
+   </trkpt>`,
+).join('\n')}
+  </trkseg>
+ </trk>
+</gpx>
+`;
+
+// The watch's own cumulative distance at each point, starting before its first fix.
+const DEVICE_M = [12, 112, 215, 320];
+
+const tcxPoint = (i: number, position = true) => `     <Trackpoint>
+      <Time>${POINTS[i].time}</Time>
+${position ? `      <Position><LatitudeDegrees>${POINTS[i].lat}</LatitudeDegrees><LongitudeDegrees>${POINTS[i].lng}</LongitudeDegrees></Position>\n      <AltitudeMeters>${POINTS[i].ele}</AltitudeMeters>\n` : ''}      <DistanceMeters>${DEVICE_M[i]}</DistanceMeters>
+      <HeartRateBpm><Value>${POINTS[i].bpm}</Value></HeartRateBpm>
+      <Cadence>85</Cadence>
+     </Trackpoint>`;
+
+// As Strava writes one: ten spaces ahead of the declaration, two laps, and the
+// device's `<Creator><Name>` after them.
+const tcx = (position = true) => `          <?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
+ <Activities>
+  <Activity Sport="Running">
+   <Id>2019-03-10T01:15:00Z</Id>
+   <Lap StartTime="2019-03-10T01:15:00Z">
+    <TotalTimeSeconds>30</TotalTimeSeconds>
+    <DistanceMeters>112</DistanceMeters>
+    <Track>
+${[0, 1].map((i) => tcxPoint(i, position)).join('\n')}
+    </Track>
+   </Lap>
+   <Lap StartTime="2019-03-10T01:15:30Z">
+    <TotalTimeSeconds>60</TotalTimeSeconds>
+    <DistanceMeters>208</DistanceMeters>
+    <Track>
+${[2, 3].map((i) => tcxPoint(i, position)).join('\n')}
+    </Track>
+   </Lap>
+   <Creator><Name>Forerunner 245</Name></Creator>
+  </Activity>
+ </Activities>
+</TrainingCenterDatabase>
+`;
+
+const xyz = (track: StravaRunInput['track']) => track?.map((p) => [p.lat, p.lng, p.ele]);
+const PLACES = [
+	[51.5, -0.1278, 10],
+	[51.501, -0.1278, 11],
+	[51.502, -0.1278, 12],
+	[51.503, -0.1278, 13],
+];
+const TIMES = POINTS.map((p) => p.time);
+const BPM = [140, 141, 142, 143];
+
+test('GPX and TCX members, plain and gzipped, import with their points, times and heart rate', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.gpx' },
+				{ id: '2', file: 'activities/2.gpx.gz' },
+				{ id: '3', file: 'activities/3.tcx' },
+				{ id: '4', file: 'activities/4.tcx.gz' },
+			]),
+			'activities/1.gpx': GPX,
+			'activities/2.gpx.gz': gzipSync(GPX),
+			'activities/3.tcx': tcx(),
+			'activities/4.tcx.gz': gzipSync(tcx()),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed, out.unreadableMaps.items.length], [4, 0, 0]);
+
+	for (const id of ['1', '2', '3', '4']) {
+		const run = account.run(id);
+		assert.deepEqual(xyz(run.track), PLACES, `run ${id} places`);
+		assert.deepEqual(run.track!.map((p) => p.ts), TIMES, `run ${id} times`);
+		assert.deepEqual(run.track!.map((p) => p.bpm), BPM, `run ${id} heart rate`);
+		assert.equal(run.hrSeries, undefined, `run ${id}: heart rate rides on the track`);
+	}
+
+	// A GPX has no distance of its own: the hop-sum of its positions.
+	for (const id of ['1', '2']) {
+		assert.equal(account.run(id).distance_m, 334);
+		assert.ok(account.run(id).track!.every((p) => p.distM === undefined));
+	}
+	// A TCX has the watch's: its last reading is the run, and each point
+	// carries it counted from the first positioned one.
+	for (const id of ['3', '4']) {
+		assert.equal(account.run(id).distance_m, 320);
+		assert.deepEqual(account.run(id).track!.map((p) => p.distM), [0, 100, 203, 308]);
+	}
+});
+
+test("Strava's own distance for the activity stands over the file's", async () => {
+	const account = new Account();
+	await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.gpx', metres: 350 },
+				{ id: '2', file: 'activities/2.tcx.gz', metres: 350 },
+			]),
+			'activities/1.gpx': GPX,
+			'activities/2.tcx.gz': gzipSync(tcx()),
+		}),
+		account,
+	);
+	assert.deepEqual(account.saved.map((r) => r.distance_m), [350, 350]);
+	assert.deepEqual(account.saved.map((r) => r.track?.length), [4, 4]);
+});
+
+test('a TCX recorded without GPS is kept with its lap distance and its heart rate', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.tcx.gz' }]),
+			'activities/1.tcx.gz': gzipSync(tcx(false)),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed, out.unreadableMaps.items.length], [1, 0, 0]);
+	const run = account.run('1');
+	assert.equal(run.track, undefined);
+	assert.equal(run.distance_m, 320);
+	assert.deepEqual(
+		run.hrSeries,
+		POINTS.map((p) => ({ bpm: p.bpm, ts: p.time })),
+	);
+});
+
+test('a treadmill TCX that caught one stray fix is still read from its laps', async () => {
+	const account = new Account();
+	const oneFix = tcx(false).replace(
+		'<DistanceMeters>12</DistanceMeters>',
+		'<Position><LatitudeDegrees>51.5</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><DistanceMeters>12</DistanceMeters>',
+	);
+	assert.notEqual(oneFix, tcx(false));
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.tcx' }]),
+			'activities/1.tcx': oneFix,
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed], [1, 0]);
+	const run = account.run('1');
+	assert.equal(run.track, undefined);
+	assert.equal(run.distance_m, 320);
+	assert.deepEqual(run.hrSeries?.map((h) => h.bpm), BPM);
+
+	const read = await parseActivityFile(new File([oneFix], '1.tcx'));
+	assert.equal(read.route, null);
+	assert.deepEqual(read.indoor, {
+		sport: 'Running',
+		startedAt: '2019-03-10T01:15:00Z',
+		durationS: 90,
+		distanceM: 320,
+	});
+});
+
+test('a GPX whose points carry no position is kept without a map, with its heart rate', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.gpx', metres: 5000 }]),
+			'activities/1.gpx': GPX.replace(/ lat="[^"]*" lon="[^"]*"/g, ''),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed], [1, 0]);
+	assert.equal(account.run('1').track, undefined);
+	assert.equal(account.run('1').distance_m, 5000);
+	assert.deepEqual(
+		account.run('1').hrSeries,
+		POINTS.map((p) => ({ bpm: p.bpm, ts: p.time })),
+	);
+});
+
+test('a member that is not readable XML fails its own activity and no other', async () => {
+	const account = new Account();
+	const cut = GPX.slice(0, GPX.indexOf('<trkpt', GPX.indexOf('<trkpt') + 1) + 20);
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.gpx', metres: 5000 },
+				{ id: '2', file: 'activities/2.tcx', metres: 5000 },
+				{ id: '3', file: 'activities/3.gpx.gz', metres: 5000 },
+				{ id: '4', file: 'activities/4.gpx', metres: 5000 },
+			]),
+			'activities/1.gpx': cut,
+			'activities/2.tcx': 'not xml at all',
+			'activities/3.gpx.gz': gzipSync(cut),
+			'activities/4.gpx': GPX,
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed], [1, 3]);
+	assert.deepEqual(account.saved.map((r) => r.external_id), ['strava:4']);
+	assert.deepEqual(
+		out.failures.items.map((f) => [f.name, f.reason, f.detail]),
+		[
+			['Run 1', 'unparseable', 'Malformed GPX file'],
+			['Run 2', 'unparseable', 'Malformed TCX file'],
+			['Run 3', 'unparseable', 'Malformed GPX file'],
+		],
+	);
+});
+
+test('a gzipped member that cannot be unpacked keeps its run, without a map', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.gpx.gz', metres: 5000 }]),
+			'activities/1.gpx.gz': gzipSync(GPX).subarray(0, 40),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed], [1, 0]);
+	assert.equal(account.run('1').track, undefined);
+	assert.deepEqual(out.unreadableMaps.items.map((f) => f.name), ['Run 1']);
+});
+
+test('a GPX or TCX read as an activity file is the same recording a route import reads', async () => {
+	for (const [name, body] of [
+		['run.gpx', GPX],
+		['run.tcx', tcx()],
+	] as const) {
+		const activity = await parseActivityFile(new File([body], name));
+		const [route] = await parseRouteFile(new File([body], name));
+		assert.deepEqual(activity.route, route);
+		assert.equal(route.waypoints.length, 4);
+		assert.equal(route.distance_m, 333.58);
+	}
+	const [gpx] = await parseRouteFile(new File([GPX], 'run.gpx'));
+	assert.equal(gpx.name, 'Morning Run');
+	assert.equal(gpx.distance_stream, null);
+	const [fromTcx] = await parseRouteFile(new File([tcx()], 'run.tcx'));
+	assert.equal(fromTcx.name, 'Imported Route', "the watch's name is not the run's");
+	assert.deepEqual(fromTcx.distance_stream, DEVICE_M);
+});
