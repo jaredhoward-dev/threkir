@@ -144,6 +144,17 @@ class GymRoutineDeleteRefused implements Exception {
   String toString() => 'GymRoutineDeleteRefused($routineId)';
 }
 
+/// What [ApiClient.saveGymRoutine] did. Only [saved] wrote anything.
+enum GymRoutineSaveStatus {
+  saved,
+
+  /// Someone else saved the routine since the version named was read.
+  changed,
+
+  /// It was deleted, or is not this runner's to edit.
+  gone,
+}
+
 /// What [ApiClient.moveToTrash] did.
 enum TrashMove {
   moved,
@@ -10318,6 +10329,40 @@ class ApiClient {
         .eq(GymRoutineRow.colId, id)
         .select(GymRoutineRow.colId);
     if (removed.isEmpty) await requireGymRoutineGone(id);
+  }
+
+  /// Saves an edit of a routine whole or not at all, over the version it was
+  /// made on (`save_gym_routine`, decisions § 3161). Mirrors web
+  /// `data.ts#updateGymRoutine`.
+  ///
+  /// [expectedLastModifiedAt] is the `last_modified_at` text that version was
+  /// read with. [exercises] go as the function takes them: `id`,
+  /// `exercise_name`, `superset_group`, `superset_order`, `modality`,
+  /// `progression`, `progression_params` and `sets`, in the order to store. An
+  /// exercise or set sent with its id keeps the columns no form shows (an
+  /// exercise's notes, a set's tempo).
+  Future<({GymRoutineSaveStatus status, String? lastModifiedAt})>
+      saveGymRoutine({
+    required String id,
+    required String expectedLastModifiedAt,
+    required String title,
+    String? notes,
+    required List<Map<String, dynamic>> exercises,
+  }) async {
+    final res = await _client.rpc('save_gym_routine', params: {
+      'p_id': id,
+      'p_expected_last_modified_at': expectedLastModifiedAt,
+      'payload': {'title': title, 'notes': notes, 'exercises': exercises},
+    });
+    final row = (res as List).cast<Map<String, dynamic>>().single;
+    final status = GymRoutineSaveStatus.values.asNameMap()[row['status']];
+    if (status == null) {
+      throw FormatException('save_gym_routine: unknown answer ${row['status']}');
+    }
+    return (
+      status: status,
+      lastModifiedAt: row['last_modified_at'] as String?,
+    );
   }
 
   /// Throws [GymRoutineDeleteRefused] when a routine that a delete did not
