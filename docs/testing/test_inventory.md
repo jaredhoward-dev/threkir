@@ -3647,15 +3647,15 @@ A seeded runner with runs on `/dashboard`, the place a remembered Explore map vi
 
 ## Strava archive on the phone, linked account, zip names, repair caps (#1638, 2026-12-23)
 
-Decisions § 3238 to § 3242. The Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
+Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
 
 ### `apps/web/src/lib/core/zip_archive.test.ts` — 8 tests
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
-### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 26 tests
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 28 tests
 
-One added (25 to 26): an archive whose member names use backslashes imports what the same archive with slashes does.
+Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone.
 
 ### `apps/mobile_android/test/strava_archive_audit_test.dart` — 14 tests
 
@@ -3677,4 +3677,4 @@ New. A disconnect drops the tokens and stamps the link and deletes no row anywhe
 
 ### `apps/backend/supabase/tests/strava_repair_caps_test.sql` — 40 tests
 
-New, `plan(40)`; pins migration `20280520100000` ([decisions § 3241](../architecture/decisions.md)): the hold's limit, `held` and `remaining` down to zero, dry runs write nothing, the indoor repair clears `distance_map_matched_m` and its track version for marked and already-indoor runs, one hold signature, grants. Written without a local stack and first run in CI. `hold_misfiled_strava_activities_test.sql` keeps its 22; its privilege assertion now names the `(boolean, integer)` signature.
+New, `plan(40)`; pins migration `20280520100000` ([decisions § 3241](../architecture/decisions.md)): the hold's limit, `held` and `remaining` down to zero, dry runs write nothing, the indoor repair clears `distance_map_matched_m` and its track version for marked and already-indoor runs, one hold signature, grants. `hold_misfiled_strava_activities_test.sql` keeps its 22; its privilege assertion now names the `(boolean, integer)` signature.
