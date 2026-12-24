@@ -375,8 +375,8 @@ The cheap half shipped as a `round_trip` custom-model variant, no v3 required:
   (engine rejects the model, or no loop), the handler **retries the whole race once
   without the preference**. A preference is an enhancement, never a way to deny a
   buildable route.
-- **Out of scope** — mobile (route generation is a web-canonical surface, no mobile
-  route builder); and the harder preference set below, which needs v3.
+- **Out of scope** — the harder preference set below, which needs v3. The phone
+  passes the preference since 2026-12-23 (§ Phone: generate through the server).
 
 ### Scenic, cul-de-sac mode + multi-objective ranking — BUILT (2026-08-30, sidecar)
 
@@ -460,8 +460,8 @@ and the scoring:
   shipped before this change. No runner sees a failure; the cost is that the
   preference is served by the weaker generator until the sidecar deploys, and that
   log line is the signal it has not.
-- **Out of scope** — mobile (route generation is web-canonical, no mobile route
-  builder).
+- **Mobile** passes these preferences since 2026-12-23 (§ Phone: generate
+  through the server).
 
 ### Strict quiet mode, graph and search half — BUILT (2026-12-22, sidecar)
 
@@ -752,7 +752,7 @@ A page must say a loop is padded in either case.
 A street that ends in a loop (a mapped turning circle) is not a dead end here, as
 nobody turns round on it, so padding does not use it.
 
-### Strict quiet mode, allowed streets — BUILT (2026-12-23, sidecar only)
+### Strict quiet mode, allowed streets — BUILT (2026-12-23, sidecar)
 
 The worked example behind the mode needed one connector: a collector street,
 busy by its class, that the runner was happy to use. `POST /cycle` now takes
@@ -791,8 +791,54 @@ busy by its class, that the runner was happy to use. `POST /cycle` now takes
   request that allows a street searches a shallow copy of the graph that shares
   every slice, so the graph stays immutable and nothing is copied per request.
 
-Tested on synthetic graphs only, not on a real map extract. The server route and
-the page do not send or show any of this yet.
+Tested on synthetic graphs only, not on a real map extract. The web server
+route and page send and show it (the web section, decisions § 3232); the phone
+does not yet.
+
+### Phone: generate through the server — BUILT (2026-12-23, mobile)
+
+The "Phone" line of issue #1646, [decisions § 3233](../architecture/decisions.md).
+Widget and unit tests only; not run on a device or against a live server.
+
+The phone's route builder (`route_builder_screen.dart`, "Generate loop" in the
+toolbar overflow) now asks `POST /api/routes/generate` first and keeps the
+on-device loop (four scaffold points through OSRM, `route_loop.dart`) as the
+fallback underneath it. `route_generate_client.dart` is the network glue: the
+same body as the web page (`start`, `targetDistanceM`, optional `preference`),
+the session token in `x-supabase-authorization`, the payload hash CloudFront
+needs, and one 25 s bound on the whole call. The server route was not changed.
+
+- **The choice.** The distance dialog carries one single-choice row: no
+  preference, quieter roads (`quiet`), scenic, dead-end streets (`cul_de_sac`)
+  and quiet streets only (`quiet_strict`), as the web page offers. The phone has
+  no allow-a-street control yet.
+- **A served loop** is drawn as the server sent it, with four pins sampled from
+  it (`selectLoopAnchors`), so it is not routed again through OSRM. Moving a pin
+  afterwards re-routes through OSRM as any edit does, and clears the notice
+  below because it no longer describes the line.
+- **A quiet-streets loop the server vouches for** (`preferenceApplied` is
+  `quiet_strict` and there is no `strictFallbackReason`) shows a notice under
+  the map: how many busy roads it crosses, then one line per crossing with the
+  road's name and its control. `none_mapped` reads "no signal or crossing on the
+  map", never "none". Absent `crossings` reads "not known".
+- **A quiet-streets ask that was not served** shows why, in the runner's words,
+  beside whatever loop is on the map: no quiet street at the start
+  (`start_not_quiet`), too many busy-road crossings (`crossing_cap`), no quiet
+  loop near the distance (`distance`), or not checked (`undetermined`,
+  `unavailable`, and any reason a later server adds). Each says the loop "may
+  run along busy roads". When `largestQuietLoop` is present the notice offers it
+  by its own distance, and one tap replaces the loop with it and shows its
+  crossings. On a 422 the map gets the on-device loop and the same notice.
+- **A soft preference the server could not follow** (no matching
+  `preferenceApplied`) says so in the notice.
+- **Basics always work.** Signed out, not Pro (403), rate limited, an engine
+  that is unconfigured or down, a timeout, no network, or a body the phone
+  cannot read: the call is caught and logged in its own `try`, and the
+  on-device loop is built exactly as before. If a preference was chosen, a
+  banner says it could not be used. With no preference the fallback is silent.
+- **Not built on the phone:** `largestLoopM` (the loop-poor three-way choice),
+  `runOnceShare`, `turnArounds`, `padding`, `quietNetworkM`, and the crossings
+  drawn as markers on the map. The phone shows no Pro upsell on a 403.
 
 **For the page.** The three-way choice for a loop-poor start is the intended UI:
 "the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn

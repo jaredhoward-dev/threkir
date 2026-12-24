@@ -27804,6 +27804,93 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Ruas a preferir';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Sem preferência';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais calmas';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Paisagem';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Ruas sem saída';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Apenas ruas calmas';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Não foi possível usar a sua preferência de ruas. Este circuito foi criado no seu telemóvel sem ela.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Nenhum circuito aqui segue a sua preferência de ruas, e este também não.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'Não há nenhuma rua calma nesta partida, por isso este circuito pode seguir por estradas movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Todos os circuitos calmos a partir daqui atravessam demasiadas estradas movimentadas, por isso este circuito pode seguir por elas.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Nenhum circuito calmo a partir daqui se aproxima dessa distância, por isso este circuito pode seguir por estradas movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Não foi possível verificar as ruas calmas, por isso este circuito pode seguir por estradas movimentadas.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Este circuito atravessa $count estradas movimentadas.',
+      one: 'Este circuito atravessa 1 estrada movimentada.',
+      zero: 'Este circuito não atravessa nenhuma estrada movimentada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Este circuito fica em ruas calmas. As suas travessias de estradas movimentadas não são conhecidas.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Estrada sem nome';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'semáforo';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'sinal de stop';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'passadeira marcada';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'sem semáforo nem passadeira no mapa';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Há um circuito de $distance a partir daqui que fica em ruas calmas.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Usar o circuito calmo';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -55581,4 +55668,91 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Ruas a preferir';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Sem preferência';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais calmas';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Paisagem';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Ruas sem saída';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Somente ruas calmas';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Não foi possível usar sua preferência de ruas. Este circuito foi criado no seu celular sem ela.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Nenhum circuito aqui segue sua preferência de ruas, e este também não.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'Não há nenhuma rua calma nesta largada, então este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Todos os circuitos calmos a partir daqui cruzam vias movimentadas demais, então este circuito pode seguir por elas.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Nenhum circuito calmo a partir daqui chega perto dessa distância, então este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Não foi possível verificar as ruas calmas, então este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Este circuito cruza $count vias movimentadas.',
+      one: 'Este circuito cruza 1 via movimentada.',
+      zero: 'Este circuito não cruza nenhuma via movimentada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Este circuito fica em ruas calmas. Os cruzamentos com vias movimentadas não são conhecidos.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Via sem nome';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'semáforo';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'placa de pare';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'faixa de pedestres';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'sem semáforo nem faixa de pedestres no mapa';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Há um circuito de $distance a partir daqui que fica em ruas calmas.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Usar o circuito calmo';
 }
