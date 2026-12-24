@@ -52,6 +52,14 @@ void main() {
     }
   });
 
+  test('a rest that ends into a wait for Start says so', () {
+    expect(change(at(2, PacingPhase.running), 3, PacingPhase.waiting),
+        SessionChange.start);
+    expect(change(at(2, PacingPhase.running), 3, PacingPhase.leadIn), isNull,
+        reason: 'the start follows in three seconds');
+    expect(change(at(3, PacingPhase.waiting), 3, PacingPhase.waiting), isNull);
+  });
+
   test('nothing to act on says nothing', () {
     expect(change(null, 0, PacingPhase.waiting), isNull);
     expect(change(null, 0, PacingPhase.leadIn), isNull);
