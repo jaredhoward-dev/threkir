@@ -634,7 +634,9 @@ function gpsFit({ session: withSession = true } = {}): Uint8Array {
 
 const RIDE_ID = '9000000005';
 
-async function englishArchive(): Promise<Blob> {
+/// `memberPath` rewrites each member's name; the csv keeps naming its files
+/// with `/`, as Strava wrote it.
+async function englishArchive(memberPath = (path: string) => path): Promise<Blob> {
 	const run = (n: number, extra: Partial<FullRow> = {}): FullRow => ({
 		id: `90000000${String(n).padStart(2, '0')}`,
 		date: `Mar ${n}, 2024, 6:30:00 AM`,
@@ -642,7 +644,7 @@ async function englishArchive(): Promise<Blob> {
 		type: 'Run',
 		...extra,
 	});
-	return zipOf({
+	const files: Record<string, string | Uint8Array> = {
 		'activities.csv': fullCsv([
 			run(1, {
 				name: 'Morning Run',
@@ -688,7 +690,8 @@ async function englishArchive(): Promise<Blob> {
 		'activities/9000000017.fit.gz': 'this is not gzip',
 		'activities/9000000020.fit': gpsFit({ session: false }),
 		'media/a1.jpg': 'a',
-	});
+	};
+	return zipOf(Object.fromEntries(Object.entries(files).map(([path, data]) => [memberPath(path), data])));
 }
 
 function accountWithHistory(): Account {
@@ -770,6 +773,33 @@ test('a whole English archive: what is added, left out, already here and failed'
 	assert.equal(saved['9000000003'].input.metadata.indoor, true);
 	assert.equal(saved['9000000019'].input.metadata.indoor, true);
 	assert.equal('indoor' in saved['9000000004'].input.metadata, false);
+});
+
+test('an archive whose member names use backslashes imports what the same archive with slashes does', async () => {
+	const withBackslashes = (path: string) => path.replaceAll('/', '\\');
+	const summary = async (archive: Blob) => {
+		const account = accountWithHistory();
+		const filled: string[] = [];
+		account.attachTrack = async (id) => {
+			filled.push(id);
+		};
+		const out = await importStravaZip(archive, account);
+		return {
+			counts: [out.total, out.imported, out.skipped, out.failed, out.filledMaps],
+			leftOut: out.leftOut,
+			failures: out.failures.items.map((f) => [f.name, f.reason]),
+			unreadableMaps: out.unreadableMaps.items.map((f) => [f.name, f.reason]),
+			missingMaps: out.missingMaps.items.map((f) => f.name),
+			filled,
+			runs: account.runs.map((r) => [r.input.metadata.strava_id, r.track, r.input.distance_m, r.photos]),
+		};
+	};
+	const slashes = await summary(await englishArchive());
+	assert.deepEqual(await summary(await englishArchive(withBackslashes)), slashes);
+	assert.deepEqual(slashes.counts, [20, 9, 2, 3, 1]);
+
+	const nested = await summary(await englishArchive((path) => withBackslashes(`export_1/${path}`)));
+	assert.deepEqual(nested, slashes, 'one folder down, as a re-zipped export is');
 });
 
 test('a run keeps what its csv row says: times, climb, heart rate, cadence, notes, shoe, photo', async () => {

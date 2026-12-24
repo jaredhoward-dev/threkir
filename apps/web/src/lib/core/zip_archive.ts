@@ -5,6 +5,11 @@
 ///
 /// A missing member reads as null rather than throwing, so each caller decides
 /// what an absent file means for its format.
+///
+/// Member paths are compared with `/` as the only separator. The zip format
+/// asks for `/`, but some Windows tools write `\`, which would turn every
+/// folder into part of one flat file name. A path is normalised when it is
+/// listed and again when it is looked up, so either spelling finds the member.
 
 import {
 	BlobReader,
@@ -17,7 +22,7 @@ import {
 } from '@zip.js/zip.js';
 
 export interface ZipArchive {
-	/** Every file member's path in archive order; directory entries are left out. */
+	/** Every file member's path in archive order, `/`-separated; directory entries are left out. */
 	readonly paths: readonly string[];
 	has(path: string): boolean;
 	text(path: string): Promise<string | null>;
@@ -35,17 +40,22 @@ export async function openZip(input: Blob | Uint8Array | ArrayBuffer): Promise<Z
 	const entries = await new ZipReader(reader).getEntries();
 	const files = new Map<string, FileEntry>();
 	for (const entry of entries) {
-		if (!entry.directory && !files.has(entry.filename)) files.set(entry.filename, entry);
+		const path = withSlashes(entry.filename);
+		if (!entry.directory && !path.endsWith('/') && !files.has(path)) files.set(path, entry);
 	}
 	const read = async <T>(path: string, get: (entry: FileEntry) => Promise<T>): Promise<T | null> => {
-		const entry = files.get(path);
+		const entry = files.get(withSlashes(path));
 		return entry ? get(entry) : null;
 	};
 	return {
 		paths: [...files.keys()],
-		has: (path) => files.has(path),
+		has: (path) => files.has(withSlashes(path)),
 		text: (path) => read(path, (e) => e.getData(new TextWriter())),
 		bytes: (path) => read(path, (e) => e.getData(new Uint8ArrayWriter())),
 		blob: (path) => read(path, (e) => e.getData(new BlobWriter())),
 	};
+}
+
+function withSlashes(path: string): string {
+	return path.replaceAll('\\', '/');
 }
