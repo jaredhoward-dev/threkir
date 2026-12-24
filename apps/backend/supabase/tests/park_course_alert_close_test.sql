@@ -13,7 +13,7 @@
 -- the alert is over.
 
 begin;
-select plan(31);
+select plan(33);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -75,6 +75,10 @@ select pg_temp.mk(9, 'shut', p_status => 'closed');
 select pg_temp.mk(10, 'elsewhere', p_park => 'pac-other');
 select pg_temp.mk(11, 'reopen');
 select pg_temp.mk(12, 'missing');
+select pg_temp.mk(13, 'dismissed');
+-- A link of 490 characters: with it the note would run past 500.
+select pg_temp.mk(14, 'longlink', p_url => 'https://www.nps.gov/zzyc/' || repeat('a', 465));
+update park_course_nps_alerts set review_status = 'dismissed', reviewed_at = now() where alert_id = 'A-dismissed';
 update park_course_nps_alerts set review_status = 'reviewed', reviewed_at = now() where alert_id = 'A-reviewed';
 update park_course_nps_alerts set gone_at = now() where alert_id = 'A-gone';
 update park_course_nps_alerts set missing_since = now(), missing_reads = 1 where alert_id = 'A-missing';
@@ -122,19 +126,19 @@ select throws_ok(
 insert into t_result select 1, * from close_park_courses_for_alerts('d3254222-0000-0000-0000-000000000001', (select pairs from t_pairs));
 reset role;
 
-select is((select (closed, would_close)::text from t_result where n = 1), '(0,3)',
-  'with the flag off nothing closes and three would have');
+select is((select (closed, would_close)::text from t_result where n = 1), '(0,4)',
+  'with the flag off nothing closes and four would have');
 select is(pg_temp.statuses(),
   'plain:open,linked:open,named:open,caution:open,unclear:open,reviewed:open,gone:open,seasonal:seasonal,shut:closed,'
-  || 'elsewhere:open,reopen:open,missing:open',
+  || 'elsewhere:open,reopen:open,missing:open,dismissed:open,longlink:open',
   'every course stands as it did');
 select is(
   (select string_agg(alert_id, ',' order by alert_id) from park_course_nps_alerts
     where alert_id like 'A-%' and close_ready_at is not null),
-  'A-linked,A-plain,A-reopen',
+  'A-linked,A-longlink,A-plain,A-reopen',
   'the would-be closures are recorded: a whole trail, a Park Closure, listed, unreviewed, on an open course of this park');
 select is(
-  (select string_agg(distinct review_status, ',') from park_course_nps_alerts where alert_id in ('A-linked', 'A-plain', 'A-reopen')),
+  (select string_agg(distinct review_status, ',') from park_course_nps_alerts where alert_id in ('A-linked', 'A-longlink', 'A-plain', 'A-reopen')),
   'pending', 'and they stay in the review queue');
 select is(
   (select count(s.id)::int + count(c.id)::int
@@ -151,11 +155,11 @@ set local role service_role;
 insert into t_result select 2, * from close_park_courses_for_alerts('d3254222-0000-0000-0000-000000000001', (select pairs from t_pairs));
 reset role;
 
-select is((select (closed, would_close)::text from t_result where n = 2), '(3,0)', 'with the flag on all three close');
+select is((select (closed, would_close)::text from t_result where n = 2), '(4,0)', 'with the flag on all four close');
 select is(pg_temp.statuses(),
   'plain:closed,linked:closed,named:open,caution:open,unclear:open,reviewed:open,gone:open,seasonal:seasonal,shut:closed,'
-  || 'elsewhere:open,reopen:closed,missing:open',
-  'and no other: not a named course, a Caution, part of a trail, a reviewed, gone or missing alert, a seasonal course or another park''s');
+  || 'elsewhere:open,reopen:closed,missing:open,dismissed:open,longlink:closed',
+  'and no other: not a named course, a Caution, part of a trail, a reviewed, dismissed, gone or missing alert, a seasonal course or another park''s');
 select is(
   (select status_note from park_courses where slug = 'pac-plain'),
   'Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, '
@@ -167,9 +171,19 @@ select is(
   || 'https://www.nps.gov/zzyc/learn/news/limberlost.htm',
   'and by the alert''s own link when it has one');
 select is(
+  (select pc.status_note || ' ' || char_length(a.url) from park_courses pc join park_course_nps_alerts a on a.park_course_id = pc.id
+    where pc.slug = 'pac-longlink'),
+  'Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, '
+  || 'https://www.nps.gov/zzyc/planyourvisit/conditions.htm 490',
+  'a link too long to fit whole gives way to the park''s conditions page, never a cut address');
+select is(
+  (select a.review_status || ':' || (a.close_ready_at is null)::text || ':' || pc.status
+     from park_course_nps_alerts a join park_courses pc on pc.id = a.park_course_id where a.alert_id = 'A-dismissed'),
+  'dismissed:true:open', 'a flag an admin dismissed before the sweep stays dismissed, and its course open');
+select is(
   (select bool_or(pc.status_note like '%' || a.title || '%' or pc.status_note like '%' || a.matched_text || '%')
      from park_courses pc join park_course_nps_alerts a on a.park_course_id = pc.id
-    where pc.slug in ('pac-plain', 'pac-linked', 'pac-reopen')),
+    where pc.slug in ('pac-plain', 'pac-linked', 'pac-reopen', 'pac-longlink')),
   false, 'the note never carries the alert''s own words');
 select is(
   (select string_agg(s.action || ':' || s.status_before || ':' || s.reports_resolved || ':' || (s.actor_id is null)::text
@@ -199,7 +213,7 @@ set local role service_role;
 select is(
   (select string_agg(c ->> 'name', ',' order by c ->> 'name')
      from park_alert_watch_targets() w, jsonb_array_elements(w.courses) c where w.nps_park_code = 'zzyc'),
-  'PAC linked,PAC plain,PAC reopen', 'the closed courses stay in the sweep, so the alert ending is seen');
+  'PAC linked,PAC longlink,PAC plain,PAC reopen', 'the closed courses stay in the sweep, so the alert ending is seen');
 
 -- ── A second sweep, and an admin's word ─────────────────────────────────────
 
@@ -209,7 +223,7 @@ select is((select (closed, would_close)::text from t_result where n = 3), '(0,0)
 select is(
   (select count(*)::int from park_course_status_actions s join park_courses pc on pc.id = s.park_course_id
     where pc.slug like 'pac-%'),
-  3, 'and logs nothing more');
+  4, 'and logs nothing more');
 
 select pg_temp.act_as_admin(true);
 select public.admin_set_park_course_status(pg_temp.course_id(1), 'open', null);
@@ -233,7 +247,7 @@ grant insert on t_settled to service_role;
 set local role service_role;
 insert into t_settled select * from settle_park_alert_closures(
   'd3254222-0000-0000-0000-000000000001',
-  array['A-plain', 'A-linked', 'A-named', 'A-caution', 'A-unclear', 'A-reviewed', 'A-gone', 'A-seasonal', 'A-shut'],
+  array['A-plain', 'A-linked', 'A-named', 'A-caution', 'A-unclear', 'A-reviewed', 'A-gone', 'A-seasonal', 'A-shut', 'A-dismissed', 'A-longlink'],
   true, '[]');
 reset role;
 select is((select (reopened, would_reopen)::text from t_settled), '(1,0)', 'a course closed this way reopens when its alert is over');
@@ -246,7 +260,7 @@ select is(
   'close:true,reopen:true', 'both changes logged with no actor');
 select is(pg_temp.statuses(),
   'plain:open,linked:closed,named:open,caution:open,unclear:open,reviewed:open,gone:open,seasonal:seasonal,shut:closed,'
-  || 'elsewhere:open,reopen:open,missing:open',
+  || 'elsewhere:open,reopen:open,missing:open,dismissed:open,longlink:closed',
   'a course whose alert is still listed stays closed');
 
 set local role service_role;
@@ -262,7 +276,7 @@ select is(
   (select string_agg(x ->> 'course_slug' || ':' || (x ->> 'source') || ':' || (x ->> 'action'), ','
                      order by x ->> 'course_slug', x ->> 'action')
      from jsonb_array_elements(admin_park_alert_activity(30) -> 'changes') x where x ->> 'park_slug' = 'pac-main'),
-  'pac-linked:alert:close,pac-plain:alert:close,pac-reopen:alert:close,pac-reopen:alert:reopen',
+  'pac-linked:alert:close,pac-longlink:alert:close,pac-plain:alert:close,pac-reopen:alert:close,pac-reopen:alert:reopen',
   'the activity page lists each closure and reopening with the alert as its source');
 select pg_temp.act_as_admin(false);
 
