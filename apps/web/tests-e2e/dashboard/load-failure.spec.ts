@@ -71,6 +71,34 @@ test.describe('/dashboard — a failed read is not an empty account', () => {
 		await expect(page.getByTestId('dash-gym-load-error')).toHaveCount(0);
 	});
 
+	test('with Gym switched off, a failed gym read is still said while it lowers the load curve', async ({ page }) => {
+		await page.route('**/rest/v1/gym_sets?*', async (route) => {
+			if (route.request().method() !== 'GET') return route.fallback();
+			await route.fulfill({ status: 500, body: 'boom' });
+		});
+		let excluded = false;
+		await page.route('**/rest/v1/user_settings?*', async (route) => {
+			if (route.request().method() !== 'GET') return route.fallback();
+			const response = await route.fetch();
+			const body = await response.json();
+			const off = (row: { prefs?: object }) => ({
+				...row,
+				prefs: { ...row.prefs, show_gym: false, exclude_gym_from_readiness: excluded },
+			});
+			await route.fulfill({ response, json: Array.isArray(body) ? [off(body[0] ?? {})] : off(body) });
+		});
+
+		for (const path of ['/dashboard', '/dashboard/progress']) {
+			await page.goto(path);
+			await expect(page.getByTestId('dash-gym-load-error')).toBeVisible({ timeout: 15_000 });
+		}
+
+		excluded = true;
+		await page.goto('/dashboard/progress');
+		await expect(page.locator('.stat-card').first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('dash-gym-load-error')).toHaveCount(0);
+	});
+
 	test('a failed food read is said in the place of the card, and Retry clears it', async ({ page }) => {
 		// `select=*` is the day's read; the one-row presence read asks for `id`.
 		await page.route('**/rest/v1/food_log?select=*&*', async (route) => {

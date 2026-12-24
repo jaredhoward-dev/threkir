@@ -318,6 +318,14 @@
 	// card's own data check: an explicit Off hides a card even when data exists.
 	let gymShown = $derived(modalityVisible('gym'));
 	let nutritionShown = $derived(modalityVisible('nutrition'));
+	// With Gym switched off its sets still feed the load curve and its sessions
+	// today's food target, so a failed read is said wherever one of those shows.
+	let gymFailureShown = $derived(
+		gymShown
+			? gymWorkoutsFailed || gymSetsFailed
+			: (gymSetsFailed && !excludeGymFromReadiness) ||
+					(gymWorkoutsFailed && view === 'today' && nutritionShown && todaysFood.length > 0),
+	);
 	let nutritionTargets = $state<NutritionTargets | null>(null);
 	let nutritionConsumed = $derived(sumMacros(todaysFood));
 	// Opt-out: a runner who wants a pure run-only readiness curve can exclude
@@ -1388,7 +1396,7 @@
 			</div>
 		{/snippet}
 		{#snippet gymReadFailed()}
-			{#if (gymWorkoutsFailed || gymSetsFailed) && gymShown}
+			{#if gymFailureShown}
 				{@render readFailed(m('gym.loadError'), retryGym, 'dash-gym-load-error')}
 			{/if}
 		{/snippet}
