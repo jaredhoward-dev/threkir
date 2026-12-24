@@ -15299,6 +15299,14 @@
   "@prefsAudioCuesSubtitle": {
     "description": "Subtitle of the audio-cues toggle"
   },
+  "prefsSessionHalfwayCall": "Halfway call in sessions",
+  "@prefsSessionHalfwayCall": {
+    "description": "Title of the toggle for the session player's halfway call"
+  },
+  "prefsSessionHalfwayCallSubtitle": "Say \"Halfway\" once during a hold of 30 seconds or more in a session plan",
+  "@prefsSessionHalfwayCallSubtitle": {
+    "description": "Subtitle of the toggle for the session player's halfway call"
+  },
   "prefsMinimalVoiceCues": "Minimal voice cues",
   "@prefsMinimalVoiceCues": {
     "description": "Toggle title for minimal voice cues"
@@ -36497,6 +36505,10 @@
   "sessionRunHold": "Hold",
   "@sessionRunHold": {
     "description": "Phase shown in the player while a held position is being timed"
+  },
+  "sessionRunHalfway": "Halfway",
+  "@sessionRunHalfway": {
+    "description": "Spoken once at the midpoint of a long hold in the session player"
   },
   "sessionRunLeftSide": "Left side",
   "@sessionRunLeftSide": {

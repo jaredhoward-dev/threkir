@@ -10938,6 +10938,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'ラン中のスプリットやペースなどと、セッションプランの各ステップを音声で読み上げます';
 
   @override
+  String get prefsSessionHalfwayCall => 'セッションの中間コール';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'セッションプランで30秒以上のキープ中に一度「半分」と読み上げます';
+
+  @override
   String get prefsMinimalVoiceCues => '最小限の音声キュー';
 
   @override
@@ -26337,6 +26344,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'キープ';
+
+  @override
+  String get sessionRunHalfway => '半分';
 
   @override
   String get sessionRunLeftSide => '左側';

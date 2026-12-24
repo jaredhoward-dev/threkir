@@ -11817,6 +11817,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Splits, Tempo und weitere Hinweise während des Laufs ansagen, ebenso jeden Schritt eines Session-Plans';
 
   @override
+  String get prefsSessionHalfwayCall => 'Halbzeit-Ansage in Sessions';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Bei einem Halten von 30 Sekunden oder mehr in einem Session-Plan einmal „Halbzeit“ ansagen';
+
+  @override
   String get prefsMinimalVoiceCues => 'Minimale Sprachhinweise';
 
   @override
@@ -28337,6 +28344,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Halten';
+
+  @override
+  String get sessionRunHalfway => 'Halbzeit';
 
   @override
   String get sessionRunLeftSide => 'Linke Seite';
