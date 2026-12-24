@@ -492,8 +492,9 @@ City's property-level notices and every page re-read are free text.
 
 What is built for NPS alerts (decisions § 3254) holds to that: the sweep
 closes a course with no review only when the alert's own words close a whole
-trail the course walks, the alert is filed as a `Park Closure`, and the title
-or that sentence gives a date and speaks of nothing still to come. None of
+trail the course walks, the alert is filed as a `Park Closure`, that sentence
+gives a date that is not already past, and nothing in the alert speaks of a
+closure still to come or of one for part of the day or week. None of
 the 217 recorded NPS alerts passes, so for NPS the queue stays the rule and
 the automatic close the exception. The database function behind it
 (`close_park_courses_for_alerts`) and its default-off flag
