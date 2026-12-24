@@ -116,7 +116,7 @@ select is((select count(*)::int from food_log), 0, 'testers: a non-tester reads 
 reset role;
 update private.feature_flags set testers = (name = 'mcp_gym_write') where name like 'mcp\_%';
 select pg_temp.act_as('tester');
-select is(pg_temp.gates(), array[false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false], 'each switch has its own state');
+select is(pg_temp.gates(), array[false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false], 'each switch has its own state');
 
 -- ── 6. Nobody can read who the testers are ──
 set local role mcp_connector;
@@ -155,7 +155,7 @@ select throws_ok(
 reset role;
 update private.feature_flags set testers = false, enabled = true where name = 'mcp_gym_write';
 select pg_temp.act_as('other');
-select is(pg_temp.gates(), array[false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false], 'everyone: the gate is open for a non-tester');
+select is(pg_temp.gates(), array[false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false], 'everyone: the gate is open for a non-tester');
 set local role mcp_connector;
 select is(mcp_tool_flags() -> 'gym_write', 'true'::jsonb, 'everyone: a non-tester sees the tool');
 select lives_ok(

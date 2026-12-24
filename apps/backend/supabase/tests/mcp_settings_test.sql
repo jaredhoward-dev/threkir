@@ -17,6 +17,8 @@ insert into auth.users (id, aud, role, email, encrypted_password, created_at, up
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@settings.local', '', now(), now()
   from unnest(array['a1', 'b2']) k;
 select tests.confirm_consent();
+-- body_weight_kg below is refused without it (20271229001390).
+update user_profiles set health_data_consent_at = now() where id::text like '7e000000-%';
 insert into user_settings (user_id, prefs)
 select id, '{"time_zone": "UTC", "map_style": "dark", "units_pace_format": "kph", "weight_unit": "stone", "privacy_default": "public", "body_weight_kg": 71.5, "resting_hr_bpm": 48}'
   from auth.users where email like '%@settings.local'
@@ -136,7 +138,7 @@ select is(
 select is(
   (select array_agg(c.setting order by c.setting) from private.mcp_setting_choices() c where c.setting = any (pg_temp.other_settings())),
   null, 'and none of the registry''s other settings is on it');
-select is(mcp_tool_flags() -> 'settings', 'true'::jsonb, 'the switch is one of the connector''s');
+select is(pg_temp.app('public.mcp_tool_flags()') -> 'settings', 'true'::jsonb, 'the switch is one of the connector''s');
 
 -- ── 2. Reading ──
 select is(pg_temp.app('mcp_list_settings()'),
