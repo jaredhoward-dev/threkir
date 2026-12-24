@@ -158,8 +158,16 @@ func (w *Worker) handleDataExport(ctx context.Context, job *Job) error {
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	if err := w.Backend.MarkDataExportRunning(ctx, p.ExportJobID, now); err != nil {
+	started, err := w.Backend.MarkDataExportRunning(ctx, p.ExportJobID, now)
+	if err != nil {
 		return err
+	}
+	if !started {
+		// The row was closed between the read above and this stamp, most
+		// likely as stalled by the ten-minute sweep or a replacing request,
+		// whose owner has been told it could not be made.
+		logger.Info("data export closed before the build started; dropping job")
+		return nil
 	}
 
 	art, buildErr := w.DataExport.BuildExportArtifact(ctx, p.UserID, p.Format)
@@ -179,15 +187,22 @@ func (w *Worker) handleDataExport(ctx context.Context, job *Job) error {
 	// costs one orphaned archive that the 7-day sweep collects; the
 	// alternative, swallowing the error, would leave the subject
 	// watching a `running` row whose export is sitting in Storage.
-	if err := w.Backend.FinishDataExportJob(ctx, p.ExportJobID, ExportJobResult{
+	recorded, err := w.Backend.FinishDataExportJob(ctx, p.ExportJobID, ExportJobResult{
 		Status:     "ready",
 		ObjectPath: &art.ObjectPath,
 		RunCount:   &art.Runs,
 		TotalRuns:  &art.TotalRuns,
 		Complete:   &art.Complete,
 		FinishedAt: now,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
+	}
+	if !recorded {
+		// Closed while it was building. The archive stays unreferenced until
+		// the 7-day reap; a retry would only upload another.
+		logger.Info("data export closed while it was building; archive left for the reap")
+		return nil
 	}
 
 	w.announceExportReady(ctx, p.ExportJobID, logger)
@@ -221,7 +236,7 @@ func (w *Worker) recordExportFailure(ctx context.Context, exportJobID, code stri
 	// that is the failure most worth recording.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	err := w.Backend.FinishDataExportJob(ctx, exportJobID, ExportJobResult{
+	recorded, err := w.Backend.FinishDataExportJob(ctx, exportJobID, ExportJobResult{
 		Status:     "failed",
 		ErrorCode:  &code,
 		FinishedAt: time.Now().UTC().Format(time.RFC3339Nano),
@@ -231,6 +246,10 @@ func (w *Worker) recordExportFailure(ctx context.Context, exportJobID, code stri
 		// staleness derivation is what stops that reading as "still
 		// building" for ever.
 		logger.Error("data export: recording the failure failed", "err", err, "code", code)
+		return
+	}
+	if !recorded {
+		logger.Info("data export already closed; failure not recorded", "code", code)
 		return
 	}
 	// Only once the row says failed, because that is what the notice claims.

@@ -2636,6 +2636,7 @@ export const messages = {
 	"importRefusal.stravaZipNoRows": "L'activities.csv de cet export ne contient aucune ligne : il n'y a rien à importer.",
 	"importRefusal.stravaZipMissingColumns": "Il manque à l'activities.csv de cet export des colonnes nécessaires à l'import : {columns}. Demandez un nouvel export à Strava et réessayez.",
 	"importRefusal.garminUnsupportedFile": "Choisissez un fichier .fit ou une archive .zip — aucun autre type de fichier ne peut être importé ici.",
+	"importRefusal.threkirDownload": "Ce zip est un téléchargement Threkir, pas un export d'une autre appli : rien n'a été importé. Pour récupérer ses courses, utilisez Restaurer une copie sur cette page avec un téléchargement Tout ou une sauvegarde complète.",
 	"settingsIntegrations.garminHrZonesImported": "Vos zones de fréquence cardiaque ont été importées depuis Garmin.",
 	"settingsIntegrations.stravaSyncComplete": "Synchro Strava terminée. {imported} nouvelles, {skipped} déjà présentes.",
 	"settingsIntegrations.stravaSyncCompleteWithFailed": "Synchro Strava terminée. {imported} nouvelles, {skipped} déjà présentes, {failed} échouées.",

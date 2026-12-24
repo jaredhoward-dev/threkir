@@ -51,6 +51,7 @@ import {
 	type ImportFailureLog,
 } from './import_failures';
 import { ImportRefusedError } from './import_refusal';
+import { ownDownloadFormat } from './own_download';
 
 /// Most photos kept for one activity.
 const MAX_PHOTOS_PER_ACTIVITY = 10;
@@ -185,7 +186,10 @@ export async function importStravaZip(
 
 	const zip = await openZip(file);
 	const root = stravaArchiveRoot(zip.paths);
-	if (root === null) throw new ImportRefusedError('strava_zip_not_an_export');
+	if (root === null) {
+		if ((await ownDownloadFormat(zip)) !== null) throw new ImportRefusedError('threkir_download');
+		throw new ImportRefusedError('strava_zip_not_an_export');
+	}
 	const rows = parseCsv((await zip.text(`${root}activities.csv`)) ?? '').filter(
 		(r) => r.length > 1 || r[0].trim() !== '',
 	);
