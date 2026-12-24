@@ -446,8 +446,7 @@ begin
   v_request.item_date := v_entry.started_at;
   v_request.action := 'delete';
   v_request.before := jsonb_build_object(
-    'item_name', v_entry.item_name, 'started_at', v_entry.started_at, 'meal_slot', v_entry.meal_slot,
-    'calories', v_entry.calories);
+    'started_at', v_entry.started_at, 'meal_slot', v_entry.meal_slot, 'calories', v_entry.calories);
   v_request.fingerprint := private.change_item_fingerprint(v_request);
   return private.store_change_request(v_request);
 end;
