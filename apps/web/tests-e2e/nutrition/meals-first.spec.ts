@@ -3,7 +3,7 @@ import { expect, test as base } from '../fixtures/test';
 import { browserDate, browserDayStart } from '../fixtures/dates';
 import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { seedFood as seed, withEater } from '../fixtures/eater';
+import { isFoodHistoryRead, seedFood as seed, withEater } from '../fixtures/eater';
 import type { SagaUser } from '../fixtures/saga-users';
 
 const test = withEater(base);
@@ -385,14 +385,14 @@ test.describe('/nutrition — meals first', () => {
 		await add.click();
 		await expect(page.getByTestId('food-consent-notice')).toBeVisible();
 
-		await page.route('**/rest/v1/food_log*limit=1000*', (route) =>
+		await page.route(isFoodHistoryRead, (route) =>
 			route.fulfill({
 				status: 500,
 				contentType: 'application/json',
 				body: JSON.stringify({ message: 'simulated failure' }),
 			}),
 		);
-		const historyRead = page.waitForResponse(/food_log.*limit=1000/);
+		const historyRead = page.waitForResponse((res) => isFoodHistoryRead(new URL(res.url())));
 		await page.goto('/nutrition');
 		await historyRead;
 		await expect(row(page, wrap)).toBeVisible();
