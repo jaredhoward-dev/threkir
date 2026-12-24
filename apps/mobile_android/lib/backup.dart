@@ -112,9 +112,9 @@ bool _namesAPath(String id) => id.contains('/') || id.contains('\\');
 final _membersBySlashedName = Expando<Map<String, ArchiveFile>>();
 
 /// The file member of [archive] at [path], whichever separator either is
-/// written with, as web's `openZip` reads one. The first of two members that
-/// fold to one name wins and folder entries are left out. Nothing else is
-/// folded: case and `..` segments match only as written.
+/// written with. The first of two members that fold to one name wins and
+/// folder entries are left out. Nothing else is folded: case and `..`
+/// segments match only as written.
 ArchiveFile? _member(Archive archive, String path) {
   var members = _membersBySlashedName[archive];
   if (members == null) {

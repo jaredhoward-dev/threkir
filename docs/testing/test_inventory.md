@@ -3783,9 +3783,13 @@ Imports uploaded late are compared with the account, and wait when it cannot be 
 
 A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`, parsed through jsdom's `DOMParser` (`xml_test_dom.ts`, decisions § 3255): points, times and heart rate; Strava's own distance over the file's; a TCX without GPS kept from its laps, and one that caught a single fix read the same way; a GPX with no positions kept without a map; unreadable XML failing only its own activity; a gzip that will not unpack keeping its run; and the activity read matching the route read.
 
-### `apps/web/src/lib/integrations/own_download.test.ts` — 7 tests
+### `apps/web/src/lib/integrations/own_download.test.ts` — 8 tests
 
-`ownDownloadFormat` (decisions § 3257): the format list against every manifest format the worker, the export Edge Function and the phone write (web's is the list's own constant); each format recognised (one declaration, run once per format), at the root and one folder down; a Garmin export, another program's manifest and a manifest two folders down left alone; and source checks that the Garmin import refuses before it lists a member and the Strava import names the download as one.
+`ownDownloadFormat` (decisions § 3257): the format list against every manifest format the worker, the export Edge Function and the phone write (web's is the list's own constant); each format recognised (one declaration, run once per format), at the root and one folder down; a Garmin export, another program's manifest and a manifest two folders down left alone; a source check that the Garmin import refuses before it lists a member; and the Strava import called on each format, at the root and one folder down, refusing with `threkir_download` and saving nothing, while another program's manifest is still refused as not a Strava export.
+
+### `apps/web/src/lib/integrations/activity_file_trackless.test.ts` — 7 tests
+
+`parseActivityFile` and `tracklessActivityKind` through jsdom: a file with one position and no lap totals is a lone fix (the Garmin import skips it), one with lap totals is read from its laps, one with no position at all is empty; and a source check that the Garmin import maps the three kinds to skip, laps and fail.
 
 ### `packages/api_client/test/strava_disconnect_call_test.dart` — 4 tests
 
