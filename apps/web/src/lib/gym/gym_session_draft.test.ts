@@ -16,6 +16,7 @@ import {
 	hasSessionDraft,
 	restoreSessionDraft,
 	resumedStartedAt,
+	serialWrites,
 	stripSessionDraft,
 } from './gym_session_draft';
 
@@ -317,4 +318,58 @@ test('a routine counts as changed unless it was last saved before the session be
 	assert.equal(routineChangedSince('2026-12-01T10:00:01Z', '2026-12-01T10:00:00Z'), true);
 	assert.equal(routineChangedSince(null, '2026-12-01T10:00:00Z'), true);
 	assert.equal(routineChangedSince('2026-12-01T10:00:00Z', undefined), true);
+});
+
+test('a discard asked for while the first autosave is in flight deletes the row it made', async () => {
+	const inTurn = serialWrites();
+	const rows = new Set<string>();
+	let draftId: string | null = null;
+	let abandoned = false;
+	let landed = () => {};
+	const insert = new Promise<void>((resolve) => (landed = resolve));
+
+	const autosave = inTurn(async () => {
+		if (abandoned) return;
+		await insert;
+		rows.add('w1');
+		draftId = 'w1';
+	});
+	abandoned = true;
+	const discard = inTurn(async () => {
+		const id = draftId;
+		draftId = null;
+		if (id) rows.delete(id);
+	});
+	const late = inTurn(async () => {
+		if (abandoned) return;
+		rows.add('w2');
+	});
+
+	landed();
+	await Promise.all([autosave, discard, late]);
+	assert.deepEqual([...rows], [], 'no draft row outlives the discard');
+	assert.equal(draftId, null);
+});
+
+test('writes run one at a time in the order asked, and a failed one does not block the next', async () => {
+	const inTurn = serialWrites();
+	const seen: string[] = [];
+	const slow = inTurn(async () => {
+		seen.push('a start');
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		seen.push('a end');
+		return 1;
+	});
+	const failing = inTurn(async () => {
+		seen.push('b');
+		throw new Error('offline');
+	});
+	const last = inTurn(async () => {
+		seen.push('c');
+		return 3;
+	});
+	assert.equal(await slow, 1);
+	await assert.rejects(failing, /offline/);
+	assert.equal(await last, 3);
+	assert.deepEqual(seen, ['a start', 'a end', 'b', 'c']);
 });

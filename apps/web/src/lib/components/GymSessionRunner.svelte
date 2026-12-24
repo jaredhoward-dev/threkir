@@ -17,7 +17,12 @@
 	} from '#lib/gym/gym_adherence.ts';
 	import GymExecutionBand from './GymExecutionBand.svelte';
 	import type { EnteredSet, StepOutcome } from '#lib/gym/gym_session_types.ts';
-	import { draftMetadata, restoreSessionDraft, resumedStartedAt } from '#lib/gym/gym_session_draft.ts';
+	import {
+		draftMetadata,
+		restoreSessionDraft,
+		resumedStartedAt,
+		serialWrites,
+	} from '#lib/gym/gym_session_draft.ts';
 	import RestTimer from './RestTimer.svelte';
 	import Modal from './Modal.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
@@ -58,6 +63,10 @@
 	let leaveTarget: string | null = null;
 	let abandoned = false;
 	let departing = false;
+	// The autosave, the discard and the finish all write one row. Each waits
+	// for the one before, so none acts on a draft id an earlier write is still
+	// about to set (decisions § 3245).
+	const inTurn = serialWrites();
 
 	// Resuming continues from the last durable save rather than billing the time
 	// the tab was gone, matching resumeSession's elapsed semantics on the run side.
@@ -216,7 +225,12 @@
 	// for the autosave. When the runner has explicitly ASKED to keep the draft
 	// and walk away, a swallowed failure loses the whole session silently — so
 	// that caller checks the result.
-	async function durableSave(): Promise<boolean> {
+	function durableSave(): Promise<boolean> {
+		if (abandoned || saving) return Promise.resolve(true);
+		return inTurn(writeDraft);
+	}
+
+	async function writeDraft(): Promise<boolean> {
 		if (abandoned || saving) return true;
 		const sets = buildSets();
 		if (sets.length === 0 && draftId === null) return true;
@@ -300,16 +314,17 @@
 	async function discardSession() {
 		const target = leaveTarget;
 		abandoned = true;
-		const id = draftId;
-		draftId = null;
-		if (id) {
+		await inTurn(async () => {
+			const id = draftId;
+			draftId = null;
+			if (!id) return;
 			try {
 				if ((await deleteGymWorkout(id)) === 'trashed') toastMovedToTrash('gym_workout', routine.title);
 			} catch (e) {
 				console.error('gym session draft discard failed', e);
 				showToast(t('gym.deleteFailed'), 'error');
 			}
-		}
+		});
 		await departTo(target);
 	}
 
@@ -322,8 +337,11 @@
 			// is no longer in flight.
 			const metadata = buildMetadata();
 			const sets = buildSets();
-			let id = draftId;
-			if (id === null) {
+			const id = await inTurn(async () => {
+				if (draftId !== null) {
+					await updateGymWorkout(draftId, { duration_s: durationS(), metadata }, sets);
+					return draftId;
+				}
 				const workout = await createGymWorkout({
 					title: routine.title,
 					started_at: startedAt,
@@ -331,11 +349,9 @@
 					sets,
 					metadata,
 				});
-				id = workout.id;
-				draftId = id;
-			} else {
-				await updateGymWorkout(id, { duration_s: durationS(), metadata }, sets);
-			}
+				draftId = workout.id;
+				return workout.id;
+			});
 			abandoned = true;
 			onfinish(id);
 		} catch (e) {

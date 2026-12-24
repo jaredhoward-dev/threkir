@@ -115,6 +115,17 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   String? _draftId;
   bool _finished = false;
   bool _abandoned = false;
+  // The periodic save, the discard and the finish all write one draft row.
+  // Each waits for the one before, so none acts on a draft id an earlier
+  // write is still about to set (decisions § 3245).
+  Future<void> _writes = Future.value();
+
+  Future<T> _inTurn<T>(Future<T> Function() write) {
+    final turn = _writes.then((_) => write());
+    _writes = turn.then<void>((_) {}, onError: (_) {});
+    return turn;
+  }
+
   bool _saving = false;
   bool _confirmingLeave = false;
 
@@ -655,7 +666,10 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   /// correct for the periodic tick; when the runner has explicitly ASKED to
   /// keep the draft and walk away, a swallowed failure loses the whole
   /// session silently, so that caller checks the result.
-  Future<bool> _durableSave({bool force = false}) async {
+  Future<bool> _durableSave({bool force = false}) =>
+      _inTurn(() => _writeDraft(force: force));
+
+  Future<bool> _writeDraft({required bool force}) async {
     if (_abandoned || (_finished && !force)) return true;
     final sets = _buildSets();
     if (sets.isEmpty && _draftId == null) return true;
@@ -684,14 +698,18 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     }
   }
 
-  Future<void> _discardDraft() async {
-    final id = _draftId;
-    if (id == null) return;
-    try {
-      await widget.gymStore.deleteLocal(id);
-    } catch (e) {
-      debugPrint('gym session draft discard failed: $e');
-    }
+  Future<void> _discardDraft() {
+    _abandoned = true;
+    return _inTurn(() async {
+      final id = _draftId;
+      _draftId = null;
+      if (id == null) return;
+      try {
+        await widget.gymStore.deleteLocal(id);
+      } catch (e) {
+        debugPrint('gym session draft discard failed: $e');
+      }
+    });
   }
 
   Future<void> _finishAndSave() async {
@@ -701,23 +719,25 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     try {
       final metadata = _metadataTrio();
       final sets = _buildSets();
-      if (_draftId == null) {
-        final stored = await widget.gymStore.createLocal(
-          title: widget.routine.title,
-          startedAt: _startedAt,
-          durationS: _durationS(),
-          sets: sets,
-          metadata: metadata,
-        );
-        _draftId = stored.id;
-      } else {
-        await widget.gymStore.updateLocal(
-          _draftId!,
-          durationS: _durationS(),
-          sets: sets,
-          metadata: metadata,
-        );
-      }
+      await _inTurn(() async {
+        if (_draftId == null) {
+          final stored = await widget.gymStore.createLocal(
+            title: widget.routine.title,
+            startedAt: _startedAt,
+            durationS: _durationS(),
+            sets: sets,
+            metadata: metadata,
+          );
+          _draftId = stored.id;
+        } else {
+          await widget.gymStore.updateLocal(
+            _draftId!,
+            durationS: _durationS(),
+            sets: sets,
+            metadata: metadata,
+          );
+        }
+      });
       // The workout is saved on the phone; wait only briefly for it to sync,
       // and say which happened (issue #1374 FS-15).
       final api = widget.api;

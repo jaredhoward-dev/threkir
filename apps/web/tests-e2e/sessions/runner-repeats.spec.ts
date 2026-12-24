@@ -60,6 +60,7 @@ test.describe('/sessions/[id] - repeats inside a movement', () => {
 		const side = runner.getByTestId('session-side');
 		const repeat = runner.getByTestId('session-repeat-count');
 		const start = runner.getByTestId('session-start-step');
+		const status = runner.getByTestId('session-phase-status');
 
 		await expect(start).toBeVisible();
 		for (const which of ['Left side', 'Right side']) {
@@ -71,6 +72,9 @@ test.describe('/sessions/[id] - repeats inside a movement', () => {
 			await expect(side).toHaveText(which);
 			await expect(repeat).toHaveText('Repeat 2 of 2');
 			await expect(start).toBeHidden();
+			// Nothing asks for a tap here, so the status region says the phase
+			// and the repeat for a screen reader.
+			await expect(status).toHaveText(/, Repeat 2 of 2$/);
 			await doneOnceRunning(runner);
 		}
 		await saveSession(runner);

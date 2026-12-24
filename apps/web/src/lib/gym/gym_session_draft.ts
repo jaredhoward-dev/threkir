@@ -317,3 +317,17 @@ export function stripSessionDraft(metadata: unknown): JsonObject {
 	delete out[GYM_SESSION_DRAFT_KEY];
 	return out;
 }
+
+/// Every write to a session's draft row, in the order asked for and one at a
+/// time. An autosave can still be on its way when the runner discards or
+/// finishes; the row it is creating has no id yet, so a discard that did not
+/// wait its turn deleted nothing and the row landed afterwards as a draft to
+/// resume (decisions § 3245). A write that fails does not hold up the next.
+export function serialWrites(): <T>(write: () => Promise<T>) => Promise<T> {
+	let tail: Promise<unknown> = Promise.resolve();
+	return (write) => {
+		const turn = tail.then(write);
+		tail = turn.catch(() => undefined);
+		return turn;
+	};
+}
