@@ -189,18 +189,6 @@ const OWED: Record<string, Owed[]> = {
 			why: "MapLibre's own locate button in the map's top corner, beside the stack whose locate seat is Re-centre; where the viewer's own place goes is a product choice",
 		},
 	],
-	'lib/components/RunMap.svelte': [
-		{
-			rule: 3,
-			still: /\.replay-btn\s*\{\s*position:\s*absolute/,
-			why: 'a labelled Replay button over a recorded track; the track pages have no sheet or stack to move it to yet',
-		},
-		{
-			rule: 3,
-			still: /\.pace-control\s*\{\s*position:\s*absolute/,
-			why: 'the labelled Pace colours chip and its legend over a recorded track',
-		},
-	],
 };
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
@@ -708,6 +696,29 @@ test('what the sweep left against the rules is still there, and MapLibre\'s loca
 		assert.ok(
 			OWED[path]?.some((item) => item.still.test('new maplibregl.GeolocateControl(')),
 			`${path} adds MapLibre's GeolocateControl; the reader's place is the stack's round locate button (rule 3)`,
+		);
+	}
+});
+
+test("a recorded track's Replay and Pace colours are a row under the map, and nothing of RunMap's own is positioned over it (rule 3, decisions § 3252)", () => {
+	const source = byPath.get('lib/components/RunMap.svelte');
+	assert.ok(source);
+	const start = source.indexOf('<div bind:this={mapContainer}');
+	const tools = source.indexOf('<div class="track-tools"');
+	assert.ok(start > 0 && tools > start, 'RunMap no longer has the map container and the tools row this test reads');
+	const canvas = source.slice(start, tools);
+	assert.doesNotMatch(canvas, /<(button|a|p|span)\b/, "the map container holds the map and the round stack alone; a labelled control goes in the tools row");
+	for (const id of ['run-map-replay', 'run-map-pace']) {
+		assert.ok(source.indexOf(`data-testid="${id}"`) > tools, `${id} stands in the tools row under the map`);
+	}
+	const style = source.slice(source.indexOf('<style>'));
+	for (const rule of style.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g) ?? []) {
+		if (!/position:\s*(absolute|fixed|sticky)/.test(rule)) continue;
+		const selector = rule.slice(0, rule.indexOf('{')).trim();
+		assert.match(
+			selector,
+			/^:global\(\.course-pin/,
+			`RunMap positions ${selector} over the track; only a marker MapLibre places on its own point may be positioned (rule 3)`,
 		);
 	}
 });

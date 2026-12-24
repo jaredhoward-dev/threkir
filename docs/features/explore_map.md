@@ -194,13 +194,13 @@ that rule, so nothing is claimed.
 | `/events/[id]` (a group run's edit form) | `MapPointPicker` (in `GroupRunForm`) | as above | not measured on this page: the same form is measured on `/group-runs/new` | n/a | not read |
 | `/clubs/[slug]/events/[id]` | `CourseLinesMap` (course lines editor) | met (guard): the stack with its Whole course | met (e2e): `clubs/event-course-lines.spec.ts` | n/a: framed in the editor | not read |
 | `/clubs/[slug]/events/new`, `/clubs/[slug]` | `CourseLinesMap` through `EventEditor` | as above | not measured on these pages: the same editor is measured on the event page | n/a | not read |
-| `/routes/[id]` | `RunMap` (recorded track) and the `CoursePreview3D` dialog | the track map keeps MapLibre's group and `wholeViewControl` (a recorded track is not a tool map); no Replay, no chip | 3D dialog met (e2e): `routes/course-preview-3d.spec.ts`; the track map has no stack | n/a | met (rule 6, 2026-12-21) in the 3D dialog: Play is the one filled button and Save video is tonal (`btn-secondary`) once a video is ready (guard) |
+| `/routes/[id]` | `RunMap` (recorded track) and the `CoursePreview3D` dialog | the track map keeps MapLibre's group and `wholeViewControl` (a recorded track is not a tool map); no Replay, no chip | 3D dialog met (e2e): `routes/course-preview-3d.spec.ts`; the track map has no stack | n/a | met (rule 6, 2026-12-21) in the 3D dialog: Play is the one filled button and Save video is tonal (`btn-secondary`) once a video is ready (guard). Owed on the page (read 2026-12-23): rule 5, the heading's row of labelled actions (Drive, GPX, KML, GPX with markers, the audience button, Compare, Share) is not an `ActionMenu`; rule 6, Share in that row and Submit under the reviews are both filled |
 | `/share/route/[id]` | the same two | as `/routes/[id]` | 3D dialog not measured on this page: `routes/course-preview-3d.spec.ts` opens it here and never measures the stack (measured on `/routes/[id]`, in the one test that needs WebGL2); the track map has no stack | n/a | met (rule 6, 2026-12-21): the sign-up ask under the stats is the one filled button and the card at the foot repeats it outlined (guard, `share/route.spec.ts`) |
-| `/runs/[id]` | `RunMap` (recorded track, `animatable`, pace colours) and the 3D dialog | owed: the labelled Replay button and the Pace colours chip float over the track | 3D dialog not measured on this page (measured on `/routes/[id]`); the track map has no stack | n/a | met (rule 4, 2026-12-21): the map-match status with Re-match is a line under the key stats in the info pane, and the picked stretch's stats card opens at the top of the pane's Preview section, scrolled into view on a pick, with its Close button; nothing but `RunMap`'s own Replay and Pace colours stands over the track (`map_control_stack_guard.test.ts`; not seen in a browser) |
-| `/races/[id]` | the `CoursePreview3D` dialog (the page's own course is a still `RouteTrackPreview`) | met (guard) in the dialog | not measured on this page (measured on `/routes/[id]`) | n/a | rule 6 as the dialog above; the page not read |
+| `/runs/[id]` | `RunMap` (recorded track, `animatable`, pace colours) and the 3D dialog | met since 2026-12-23 (decisions § 3252): Replay and Pace colours with its key are a row under the map (`run-map-tools`), inside `RunMap` and outside its map container, so nothing labelled stands over the track (guard; e2e `runs/track-map-tools.spec.ts`, written and not yet run) | 3D dialog not measured on this page (measured on `/routes/[id]`); the track map has no stack | n/a | met (rule 4, 2026-12-21): the map-match status with Re-match is a line under the key stats in the info pane, and the picked stretch's stats card opens at the top of the pane's Preview section, scrolled into view on a pick, with its Close button; nothing stands over the track (`map_control_stack_guard.test.ts`; not seen in a browser); rules 5 and 6 not read for the header |
+| `/races/[id]` | the `CoursePreview3D` dialog (the page's own course is a still `RouteTrackPreview`) | met (guard) in the dialog | not measured on this page (measured on `/routes/[id]`) | n/a | rule 6 as the dialog above, and on the page's action row since 2026-12-23: one button is filled (Add to season, else Build a plan, else Import result), where a race today used to fill two (guard); rules 4 and 5 not read |
 | `/segments/[id]` | `RunMap` (recorded track) | MapLibre's group and `wholeViewControl`, kept; no Replay, no chip | no stack | n/a | not read |
 | `/share/course/[region]/[park]/[course]` | `RunMap` (recorded track; no `courseJump`) | as `/segments/[id]` | no stack | n/a | met (rule 6, 2026-12-21): See the boards is the one filled button and the sign-up card at the foot is outlined (guard, `share/course.spec.ts`) |
-| `/share/run/[id]`, `/u/[id]` (a run opened on a profile) | `RunMap` through `RunShareView` | owed: the Pace colours chip floats over the track (`RunShareView` passes `activity`); no Replay | no stack | n/a | not read |
+| `/share/run/[id]`, `/u/[id]` (a run opened on a profile) | `RunMap` through `RunShareView` | met since 2026-12-23 in source (decisions § 3252): Pace colours is the row under the map, as on `/runs/[id]`; no Replay. Not measured on these two pages: the map waits behind Load map, and no spec opens it there | no stack | n/a | not read |
 
 Not map pages: the thumbnails on `/routes`, `/runs`, `/segments`, `/races`,
 the feed, a profile and a club are `TrackPreview` drawings or
@@ -208,7 +208,17 @@ the feed, a profile and a club are `TrackPreview` drawings or
 
 Left for the next round: the live tracker's `GeolocateControl` (a product
 choice: the stack's one locate seat is Re-centre, so the viewer's own place
-needs a second seat in the stack, a row in the sheet, or goes). On the share
+needs a second seat in the stack, a row in the sheet, or goes); the route
+page's heading actions into an `ActionMenu` with one filled button (rules 5
+and 6, a change to most of `tests-e2e/routes`, so it wants a browser run);
+and every cell above that still says "not read", which claims nothing.
+
+A recorded track's labelled controls (2026-12-23, decisions § 3252): `RunMap`
+is a column, the map over a tools row that shows only when there is a Replay
+or a pace key to offer, so the row takes its height from the block the page
+gives the map and the map keeps the rest. The guard fails on a button, link
+or text inside the map container, and on any rule of `RunMap`'s own that is
+positioned, other than a marker's label on its own point. On the share
 pages the action under the title leads and the sign-up card at the foot is
 outlined (decisions § 3147). A recorded track's
 `RunMap` staying off the stack is the recorded exemption in § Page list, not
