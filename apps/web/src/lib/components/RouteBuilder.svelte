@@ -41,6 +41,7 @@
 	import type { GeneratePreference } from '#lib/routes/generate/graphhopper.ts';
 	import {
 		parseStrictOutcome,
+		STRICT_LOOPS_ONLY,
 		STRICT_UNAVAILABLE,
 		type StrictOutcome,
 	} from '#lib/routes/generate/strict_outcome.ts';
@@ -226,6 +227,17 @@
 	/// What the server said about the last `quiet_strict` ask. Null when the
 	/// last generation did not ask for it.
 	let strictOutcome: StrictOutcome | null = null;
+	/// True while generateLoop or drawGeneratedLoop is building the line. Every
+	/// other change to the line withdraws what was said about the strict loop.
+	let generatingLoop = false;
+
+	/// The crossings, and the shorter loop on offer, describe the line the
+	/// generator drew. Once anything else redraws it they describe nothing.
+	function withdrawStrictOutcome() {
+		if (generatingLoop || !strictOutcome) return;
+		strictOutcome = null;
+		onstrictoutcome(null);
+	}
 	/// 0-based indices of waypoints flagged by the post-routing quality
 	/// pass — failed snaps, deviation outliers, or detour-segment
 	/// endpoints. These markers render in red so the user can see at a
@@ -1160,6 +1172,7 @@
 	// --- Stats ---
 
 	function emitUpdate() {
+		withdrawStrictOutcome();
 		const gain = calculateElevationGain(routeElevations);
 		let distance = 0;
 		for (let i = 1; i < routeCoordinates.length; i++) {
@@ -1913,6 +1926,7 @@
 		clearArt();
 		preRouteWaypoints = waypoints.map((w) => ({ ...w }));
 		isRouting = true;
+		generatingLoop = true;
 		let success = false;
 		const startVersion = routeVersion;
 		try {
@@ -1923,6 +1937,7 @@
 		} finally {
 			if (!success) restoreFromPreRouteSnapshot();
 			isRouting = false;
+			generatingLoop = false;
 		}
 	}
 
@@ -1998,6 +2013,7 @@
 		// the spinner. The try/finally below also guarantees the flag
 		// resets even if the iteration throws.
 		isRouting = true;
+		generatingLoop = true;
 		// Tracks whether the post-loop processing finished with a
 		// successful collapse. The finally below uses it to restore
 		// the pre-generate snapshot when the iteration bailed (cancel,
@@ -2019,6 +2035,7 @@
 				{ lng: start.lng, lat: start.lat },
 				{ lng: endAt.lng, lat: endAt.lat },
 			) < NEAR_POINT_M;
+		if (!isLoopCase && preference === 'quiet_strict') strictOutcome = STRICT_LOOPS_ONLY;
 		if (isLoopCase) {
 			const startVersion = routeVersion;
 			const served = await generateLoopFromServer(start, targetDistanceM, startVersion, preference, allowedStreets);
@@ -2191,7 +2208,10 @@
 				// A failed or cancelled run has no strict loop on the map, so only
 				// the server's own "not served" answer is worth passing on.
 				onstrictoutcome(
-					strictOutcome && !strictOutcome.served && strictOutcome !== STRICT_UNAVAILABLE
+					strictOutcome &&
+						!strictOutcome.served &&
+						strictOutcome !== STRICT_UNAVAILABLE &&
+						strictOutcome !== STRICT_LOOPS_ONLY
 						? strictOutcome
 						: null,
 				);
@@ -2204,6 +2224,7 @@
 				restoreFromPreRouteSnapshot();
 			}
 			isRouting = false;
+			generatingLoop = false;
 		}
 	}
 
@@ -2339,6 +2360,7 @@
 			geometry: { type: 'LineString', coordinates: coords }
 		});
 
+		withdrawStrictOutcome();
 		// Emit basic distance estimate from straight lines
 		let distance = 0;
 		for (let i = 1; i < coords.length; i++) {

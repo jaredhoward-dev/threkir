@@ -252,6 +252,7 @@ test('parseStrictOutcome reads a served strict loop: crossings, padding and the 
 		served: true,
 		padded: true,
 		allowedStreetsUnreported: false,
+		allowedStreetsNotNeeded: false,
 		crossings: [
 			{ point: [0.01, 0], roadName: 'High Street', roadClass: 'secondary', control: 'signal' },
 			{ point: [0, 0.01], control: 'none_mapped' },
@@ -277,6 +278,48 @@ test('parseStrictOutcome flags allowed streets the answer says nothing about', (
 	assert.ok(asked.served && notAsked.served);
 	assert.equal(asked.allowedStreetsUnreported, true);
 	assert.equal(notAsked.allowedStreetsUnreported, false);
+});
+
+test('both lists present and empty reads as every street found and none needed', () => {
+	const served = { coordinates: LOOP, distanceM: TARGET, preferenceApplied: 'quiet_strict', crossings: [] };
+	const out = parseStrictOutcome(
+		{ ...served, allowedStreetsUsed: [], allowedStreetsNotFound: [] },
+		{ targetDistanceM: TARGET, allowedStreets: ['Main Street'] },
+	);
+	assert.deepEqual(out, {
+		served: true,
+		padded: false,
+		allowedStreetsUnreported: false,
+		allowedStreetsNotNeeded: true,
+		crossings: [],
+	});
+});
+
+test('"not needed" is said only of a street that was found', () => {
+	const served = { coordinates: LOOP, distanceM: TARGET, preferenceApplied: 'quiet_strict', crossings: [] };
+	const ask = { targetDistanceM: TARGET, allowedStreets: ['Main Street', 'Nowhere Lane'] };
+	const noneFound = parseStrictOutcome(
+		{ ...served, allowedStreetsUsed: [], allowedStreetsNotFound: ['Main Street', 'Nowhere Lane'] },
+		ask,
+	);
+	const oneFound = parseStrictOutcome(
+		{ ...served, allowedStreetsUsed: [], allowedStreetsNotFound: ['Nowhere Lane'] },
+		ask,
+	);
+	const oneUsed = parseStrictOutcome(
+		{ ...served, allowedStreetsUsed: ['Main Street'], allowedStreetsNotFound: ['Nowhere Lane'] },
+		ask,
+	);
+	const ignored = parseStrictOutcome(served, ask);
+	const notAsked = parseStrictOutcome({ ...served, allowedStreetsUsed: [] }, { targetDistanceM: TARGET });
+	assert.ok(noneFound.served && oneFound.served && oneUsed.served && ignored.served && notAsked.served);
+	assert.equal(noneFound.allowedStreetsNotNeeded, false);
+	assert.equal(oneFound.allowedStreetsNotNeeded, true);
+	assert.equal(oneUsed.allowedStreetsNotNeeded, false);
+	assert.equal(ignored.allowedStreetsNotNeeded, false);
+	assert.equal(ignored.allowedStreetsUnreported, true);
+	assert.equal(notAsked.allowedStreetsNotNeeded, false);
+	for (const out of [noneFound, oneFound, oneUsed]) assert.equal(out.allowedStreetsUnreported, false);
 });
 
 test('parseStrictOutcome reads an unserved ask: the reason, the network and the shorter loop', () => {
@@ -305,6 +348,7 @@ test('parseStrictOutcome reads an unserved ask: the reason, the network and the 
 		served: true,
 		padded: false,
 		allowedStreetsUnreported: false,
+		allowedStreetsNotNeeded: false,
 		crossings: [],
 		allowedStreetsNotFound: ['Nowhere Lane'],
 	});

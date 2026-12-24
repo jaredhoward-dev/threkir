@@ -1544,6 +1544,83 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(outcome).toHaveText('');
 	});
 
+	test('editing the line withdraws the crossings list and the shorter-loop offer', async ({
+		page,
+		mockRoute
+	}) => {
+		// Both describe the line the generator drew. Once the runner changes the
+		// line they would be claims about a route that is no longer on the map.
+		let served = true;
+		await page.unroute('**/api/routes/generate');
+		await mockRoute(page, '**/api/routes/generate', async (route: Route) => {
+			const body = route.request().postDataJSON() as {
+				start: { lat: number; lng: number };
+				targetDistanceM: number;
+			};
+			const coordinates = loopPolyline(body.start, body.targetDistanceM);
+			let distanceM = 0;
+			for (let i = 1; i < coordinates.length; i++) {
+				distanceM += haversineM(
+					{ lng: coordinates[i - 1][0], lat: coordinates[i - 1][1] },
+					{ lng: coordinates[i][0], lat: coordinates[i][1] },
+				);
+			}
+			const shorterM = 3000;
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(
+					served
+						? { coordinates, distanceM, preferenceApplied: 'quiet_strict', crossings: [] }
+						: {
+								coordinates,
+								distanceM,
+								strictFallbackReason: 'distance',
+								largestQuietLoop: {
+									coordinates: loopPolyline(body.start, shorterM),
+									distanceM: shorterM,
+									shortfallM: body.targetDistanceM - shorterM,
+									crossings: [],
+								},
+							},
+				),
+			});
+		});
+		const editLine = () =>
+			page.evaluate((p) => {
+				(
+					window as unknown as {
+						__routeBuilder: { addWaypoint: (p: { lat: number; lng: number }) => void };
+					}
+				).__routeBuilder.addWaypoint(p);
+			}, { lat: FIELD_START.lat + 0.01, lng: FIELD_START.lng + 0.01 });
+
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await setStartViaHook(page, FIELD_START);
+		await page.getByTestId('route-pref-quiet-strict').check();
+		const generate = page.getByRole('button', { name: /Generate .* loop/i });
+		const outcome = page.getByTestId('route-strict-outcome');
+
+		await generate.click();
+		await expect(page.getByTestId('route-crossings-none')).toBeVisible();
+		await editLine();
+		await expect(outcome).toHaveText('');
+
+		served = false;
+		await generate.click();
+		await expect(page.getByTestId('route-shorter-quiet-loop')).toBeVisible();
+		await editLine();
+		await expect(page.getByTestId('route-shorter-quiet-loop')).toHaveCount(0);
+		await expect(outcome).toHaveText('');
+
+		// The same after the shorter loop is taken: its crossings go with it.
+		await generate.click();
+		await page.getByTestId('route-shorter-quiet-loop').click();
+		await expect(page.getByTestId('route-crossings-none')).toBeVisible();
+		await editLine();
+		await expect(outcome).toHaveText('');
+	});
+
 	test('quiet streets that could not be kept names the rule and offers the shorter quiet loop', async ({
 		page,
 		mockRoute
