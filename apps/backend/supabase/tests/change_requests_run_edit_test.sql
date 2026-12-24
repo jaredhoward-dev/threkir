@@ -6,12 +6,13 @@
 --   1. Asking: nothing changes, the reply names fields and holds no text, and
 --      the runner is shown before and after.
 --   2. Approve and undo: the row is back exactly.
---   3. A change on the phone meanwhile is refused and not overwritten.
+--   3. A change on the phone meanwhile is refused and not overwritten, also
+--      when it touched none of the four fields and only updated_at tells.
 --   4. Expired, reused and refused requests change nothing.
 --   5. What may be asked: another runner's run, a deleted run, values the
 --      forms refuse, the switch and the level.
 begin;
-select plan(38);
+select plan(45);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7d000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@runasks.local', '', now(), now()
@@ -89,6 +90,15 @@ $$;
 create function pg_temp.run(p text) returns jsonb language sql as $$
   select to_jsonb(r) - 'updated_at' from public.runs r where r.id = pg_temp.id(p);
 $$;
+-- One transaction has one now(), so runs_stamp_updated_at would stamp a later
+-- write with the time the run already holds. This is a write a second later.
+create function pg_temp.phone_later(p text, p_set text) returns void language plpgsql as $$
+begin
+  alter table runs disable trigger runs_stamp_updated_at;
+  execute format('update runs set %s, updated_at = updated_at + interval ''1 second'' where id = %L', p_set, pg_temp.id(p));
+  alter table runs enable trigger runs_stamp_updated_at;
+end;
+$$;
 create temporary table t (k text primary key, v jsonb) on commit drop;
 
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata) values
@@ -149,6 +159,22 @@ select is(pg_temp.answer((select v from t where k = 'undo-late')), 'applied', 'a
 update runs set metadata = metadata || '{"title": "Phone title"}' where id = pg_temp.id('0301');
 select is(pg_temp.undo((select v from t where k = 'undo-late')), 'stale', 'but not undone over a later change on the phone');
 select is((select row(metadata ->> 'title', activity_type)::text from runs where id = pg_temp.id('0301')), '("Phone title",walk)', 'which stands');
+
+insert into t select 'elsewhere', pg_temp.app(pg_temp.edit('0301', '{"is_dnf": true}'));
+select pg_temp.phone_later('0301', $$metadata = metadata || '{"weather": "sun"}'$$);
+insert into t select 'run2', pg_temp.run('0301');
+select is((select row(v ->> 'title', v ->> 'notes', v ->> 'activity_type', v ->> 'is_dnf')::text from t where k = 'run2'),
+  '("Phone title","Phone wrote this",walk,false)', 'a later change on the phone that touches none of the four fields');
+select is(pg_temp.answer((select v from t where k = 'elsewhere')), 'stale', 'still makes the request stale, by the time the run was last changed');
+select is(pg_temp.run('0301'), (select v from t where k = 'run2'), 'and nothing is changed');
+
+insert into t select 'undo-elsewhere', pg_temp.app(pg_temp.edit('0301', '{"notes": "App note"}'));
+select is(pg_temp.answer((select v from t where k = 'undo-elsewhere')), 'applied', 'an edit is applied');
+select pg_temp.phone_later('0301', 'distance_m = 8100');
+insert into t select 'run3', pg_temp.run('0301');
+select is(pg_temp.undo((select v from t where k = 'undo-elsewhere')), 'stale', 'and is not undone after the phone corrected the distance');
+select is(pg_temp.run('0301'), (select v from t where k = 'run3'), 'which leaves the run as the phone has it');
+select is((select row(v -> 'metadata' ->> 'notes', v ->> 'distance_m')::text from t where k = 'run3'), '("App note",8100.00)', 'the app''s note and the new distance');
 
 -- ── 4. Expired, reused, refused ──
 insert into t select 'old', pg_temp.app(pg_temp.edit('0302', '{"title": "Too late"}', 'pgtap-runs-old'));
