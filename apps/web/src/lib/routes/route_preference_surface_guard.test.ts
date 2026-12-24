@@ -206,12 +206,13 @@ test('the assistant\'s parsed preference drives the control, not just the summar
 test('the preference the assistant may set is the generator vocabulary and nothing wider', () => {
 	// `constraints.ts` validates against a set derived FROM the generator, so
 	// this pins the seam rather than the set: the page's own type is the
-	// generator's union, which makes a widened assistant vocabulary a build
+	// endpoint's union (the assistant's, plus `quiet_strict`, which only the
+	// radio group sets), which makes a widened assistant vocabulary a build
 	// error here rather than a token the generator cannot route.
 	const src = read(PAGE);
 	assert.match(
 		src,
-		/let preference = \$state<RoutePreference \| null>\(null\)/,
+		/let preference = \$state<GeneratePreference \| null>\(null\)/,
 		'the control holds the generator union, so nothing wider can reach the request',
 	);
 	assert.match(
