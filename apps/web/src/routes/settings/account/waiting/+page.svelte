@@ -207,7 +207,7 @@
 				<p class="line">{m(r.applied ? 'waiting.undoUntil' : 'waiting.answerBy', { when: when(r.expiresAt) })}</p>
 			{/if}
 			{#if problem?.id === r.id}
-				<p class="problem" role="alert" data-testid="waiting-problem">{problem.text}</p>
+				<p class="item-problem" role="alert" data-testid="waiting-problem">{problem.text}</p>
 			{/if}
 			{#snippet actions()}
 				{#if r.applied}
@@ -290,7 +290,7 @@
 	.name,
 	.line,
 	.ask,
-	.problem,
+	.item-problem,
 	dl,
 	dd {
 		margin: 0;
@@ -301,7 +301,7 @@
 		font-weight: 600;
 	}
 	.line,
-	.problem {
+	.item-problem {
 		margin-top: var(--space-2xs);
 		font-size: 0.875rem;
 		color: var(--color-text-secondary);
@@ -347,7 +347,7 @@
 		font-style: italic;
 		color: var(--color-text-secondary);
 	}
-	.problem {
+	.item-problem {
 		color: var(--color-danger-text);
 	}
 	.tall {

@@ -213,7 +213,7 @@
 							<span class="line">{m('recentlyDeleted.on', { date: formatDate(item.deletedAt) })}</span>
 							<span class="line left" data-testid="deleted-time-left">{m('recentlyDeleted.daysLeft', { days: daysLeft(item.expiresAt, now) })}</span>
 							{#if problem?.key === item.key}
-								<span class="problem" role="alert" data-testid="deleted-problem">{problem.text}</span>
+								<span class="item-problem" role="alert" data-testid="deleted-problem">{problem.text}</span>
 							{/if}
 							{#snippet actions()}
 								<button
@@ -245,7 +245,7 @@
 				{/each}
 			</ul>
 			{#if moreError}
-				<p class="problem" role="alert" data-testid="deleted-more-error">{moreError}</p>
+				<p class="item-problem" role="alert" data-testid="deleted-more-error">{moreError}</p>
 			{/if}
 			{#if before !== null}
 				<button
@@ -289,7 +289,7 @@
 	}
 	.name,
 	.line,
-	.problem {
+	.item-problem {
 		display: block;
 		overflow-wrap: anywhere;
 	}
@@ -304,7 +304,7 @@
 	.left {
 		color: var(--color-text);
 	}
-	.problem {
+	.item-problem {
 		margin: var(--space-sm) 0 0;
 		font-size: 0.875rem;
 		color: var(--color-danger-text);
