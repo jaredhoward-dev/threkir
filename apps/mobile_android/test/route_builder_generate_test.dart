@@ -6,19 +6,22 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_map/flutter_map.dart' show FlutterMap, PolylineLayer;
+import 'package:flutter_map/flutter_map.dart'
+    show FlutterMap, MapCamera, PolylineLayer, TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/route_generate_client.dart';
 import '../lib/screens/route_builder_screen.dart';
 import '../lib/widgets/top_banner.dart' show kTopBannerMaxDuration;
+import 'app_font.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
 
@@ -116,6 +119,7 @@ void main() {
     WidgetTester tester,
     RouteGenerateFn generate, {
     Future<String> Function(Uri url) osrm = _stubOsrm,
+    ThemeData? theme,
   }) async {
     asked.clear();
     final store = LocalRouteStore();
@@ -123,6 +127,7 @@ void main() {
         overrideDirectory: Directory(p.join(tmpDir.path, 'routes'))));
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: SizedBox(
@@ -614,5 +619,241 @@ void main() {
 
     expect(find.textContaining('Matches your drawing'), findsOneWidget);
     expect(notice, findsNothing);
+  });
+
+  group('the camera frames a generated loop', () {
+    void phone(WidgetTester tester, double textScale) {
+      tester.view.physicalSize = const Size(720, 1560);
+      tester.view.devicePixelRatio = 2;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    MapCamera camera(WidgetTester tester) =>
+        MapCamera.of(tester.element(draft));
+
+    /// Every point of the drawn loop, its start pin's whole disc included,
+    /// stands between the search field and [below], clear of the buttons.
+    void expectLoopClear(WidgetTester tester, Finder below) {
+      final origin = tester.getTopLeft(find.byType(FlutterMap));
+      final cam = camera(tester);
+      final points = [
+        for (final p
+            in tester.widget<PolylineLayer>(draft).polylines.last.points)
+          origin + cam.latLngToScreenOffset(p),
+      ];
+      final top = tester.getRect(find.byType(TextField)).bottom;
+      final foot = tester.getRect(below).top;
+      final side = tester
+          .getRect(find.byKey(const ValueKey('route-builder-zoom-in')))
+          .left;
+      for (final at in points) {
+        expect(at.dy - 18, greaterThanOrEqualTo(top), reason: '$at, field');
+        expect(at.dy + 18, lessThanOrEqualTo(foot), reason: '$at, foot');
+        expect(at.dx - 18, greaterThanOrEqualTo(origin.dx), reason: '$at');
+        expect(at.dx + 18, lessThanOrEqualTo(side), reason: '$at, buttons');
+      }
+    }
+
+    Future<RouteGenerateReply> crossed({
+      required LatLng start,
+      required double targetDistanceM,
+      LoopPreference? preference,
+    }) async =>
+        const RouteGenerateReply(
+          preferenceApplied: true,
+          loop: ServedLoop(
+            coordinates: _served,
+            distanceM: 4200,
+            crossings: [
+              LoopCrossing(
+                point: LatLng(51.50, -0.09),
+                roadName: 'High Street',
+                control: CrossingControl.signal,
+              ),
+              LoopCrossing(
+                point: LatLng(51.51, -0.09),
+                control: CrossingControl.noneMapped,
+              ),
+            ],
+          ),
+        );
+
+    for (final scale in [1.0, 1.5]) {
+      testWidgets('above the crossings card at ${scale}x text', (tester) async {
+        await loadAppFont();
+        phone(tester, scale);
+        await pumpBuilder(tester, crossed, theme: AppTheme.light);
+        await generate(tester, preference: 'quiet_strict');
+        await settle(tester);
+        expect(notice, findsOneWidget);
+        expectLoopClear(tester, notice);
+      });
+
+      testWidgets(
+          'above the reason card, and again when the shorter loop is taken, '
+          'at ${scale}x text', (tester) async {
+        await loadAppFont();
+        phone(tester, scale);
+        await pumpBuilder(
+          tester,
+          ({required start, required targetDistanceM, preference}) async =>
+              const RouteGenerateReply(
+            loop: ServedLoop(coordinates: _served, distanceM: 4200),
+            strictFallbackReason: StrictFallbackReason.distance,
+            shorterQuietLoop: ServedLoop(
+              coordinates: _shorter,
+              distanceM: 1500,
+              crossings: [],
+            ),
+          ),
+          theme: AppTheme.light,
+        );
+        await generate(tester, preference: 'quiet_strict');
+        await settle(tester);
+        expectLoopClear(tester, notice);
+        final wide = camera(tester).zoom;
+
+        await tester
+            .tap(find.byKey(const Key('route-builder-use-shorter-loop')));
+        await settle(tester);
+        expect(draftPoints(tester), _shorter.length);
+        expectLoopClear(tester, notice);
+        expect(camera(tester).zoom, greaterThan(wide));
+      });
+    }
+
+    testWidgets('clear of a side bar the map runs under', (tester) async {
+      phone(tester, 1);
+      tester.view.padding = const FakeViewPadding(left: 96);
+      tester.view.viewPadding = const FakeViewPadding(left: 96);
+      await pumpBuilder(tester, crossed, theme: AppTheme.light);
+      await generate(tester, preference: 'quiet_strict');
+      await settle(tester);
+      expectLoopClear(tester, notice);
+      final left = [
+        for (final p
+            in tester.widget<PolylineLayer>(draft).polylines.last.points)
+          camera(tester).latLngToScreenOffset(p).dx,
+      ].reduce((a, b) => a < b ? a : b);
+      expect(left - 18, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('built on the phone, with no card', (tester) async {
+      phone(tester, 1);
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) =>
+            throw StateError('not_authenticated'),
+      );
+      final before = MapCamera.of(tester.element(find.byType(TileLayer)));
+      await generate(tester);
+      await advanceUntil(tester, () => draft.evaluate().isNotEmpty,
+          describe: 'the on-device loop');
+      await tester.pump(const Duration(seconds: 20));
+      await settle(tester);
+      expect(notice, findsNothing);
+      expectLoopClear(tester, find.text('Trail'));
+      expect(camera(tester).center, isNot(before.center));
+    });
+
+    testWidgets('until the runner moves the map: a zoom is kept when the '
+        'text grows', (tester) async {
+      await loadAppFont();
+      phone(tester, 1);
+      await pumpBuilder(tester, crossed, theme: AppTheme.light);
+      await generate(tester, preference: 'quiet_strict');
+      await settle(tester);
+      final framed = camera(tester);
+
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      await settle(tester);
+      final again = camera(tester);
+      expect(again.center, isNot(framed.center));
+      expectLoopClear(tester, notice);
+
+      await tester.tap(find.byKey(const ValueKey('route-builder-zoom-in')));
+      await settle(tester);
+      final own = camera(tester);
+      expect(own.zoom, greaterThan(again.zoom));
+      tester.platformDispatcher.textScaleFactorTestValue = 1;
+      await settle(tester);
+      expect(camera(tester).zoom, own.zoom);
+      expect(camera(tester).center, own.center);
+    });
+
+    testWidgets('a drag while the camera is still easing stops it',
+        (tester) async {
+      phone(tester, 1);
+      await pumpBuilder(tester, crossed, theme: AppTheme.light);
+      await generate(tester, preference: 'quiet_strict');
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the crossings notice');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.dragFrom(const Offset(120, 300), const Offset(60, 0));
+      await tester.pump();
+      final own = camera(tester);
+      await settle(tester);
+      expect(camera(tester).zoom, own.zoom);
+      expect(camera(tester).center, own.center);
+    });
+
+    testWidgets('an undo leaves the camera alone', (tester) async {
+      phone(tester, 1);
+      await pumpBuilder(tester, crossed, theme: AppTheme.light);
+      await generate(tester, preference: 'quiet_strict');
+      await settle(tester);
+      final framed = camera(tester);
+      await tester.tap(find.byTooltip('Undo'));
+      await tester.pump(const Duration(seconds: 1));
+      await advanceUntil(tester, () => notice.evaluate().isEmpty,
+          describe: 'the notice withdrawn by the undo');
+      await tester.pump(const Duration(seconds: 20));
+      await settle(tester);
+      expect(camera(tester).zoom, framed.zoom);
+      expect(camera(tester).center, framed.center);
+    });
+  
+    testWidgets('and a list too long for the map scrolls inside its card',
+        (tester) async {
+      phone(tester, 1.5);
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) async =>
+            RouteGenerateReply(
+          preferenceApplied: true,
+          loop: ServedLoop(
+            coordinates: _served,
+            distanceM: 4200,
+            crossings: [
+              for (var i = 1; i <= 20; i++)
+                LoopCrossing(
+                  point: const LatLng(51.50, -0.09),
+                  roadName: 'Road $i',
+                  control: CrossingControl.noneMapped,
+                ),
+            ],
+          ),
+        ),
+        theme: AppTheme.light,
+      );
+      await generate(tester, preference: 'quiet_strict');
+      await settle(tester);
+      expectLoopClear(tester, notice);
+      final last = find.textContaining('Road 20:');
+      await tester.scrollUntilVisible(last, 200,
+          scrollable: find.descendant(
+              of: notice, matching: find.byType(Scrollable)));
+      expect(tester.getRect(last).bottom,
+          lessThanOrEqualTo(tester.getRect(notice).bottom));
+    });
   });
 }
