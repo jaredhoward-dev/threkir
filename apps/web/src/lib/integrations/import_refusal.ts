@@ -19,7 +19,8 @@ export type ImportRefusalReason =
 	| 'strava_zip_not_an_export'
 	| 'strava_zip_no_rows'
 	| 'strava_zip_missing_columns'
-	| 'garmin_unsupported_file';
+	| 'garmin_unsupported_file'
+	| 'threkir_download';
 
 export const IMPORT_REFUSAL_REASONS: readonly ImportRefusalReason[] = [
 	'not_signed_in',
@@ -28,6 +29,7 @@ export const IMPORT_REFUSAL_REASONS: readonly ImportRefusalReason[] = [
 	'strava_zip_no_rows',
 	'strava_zip_missing_columns',
 	'garmin_unsupported_file',
+	'threkir_download',
 ];
 
 export interface ImportRefusalData {
