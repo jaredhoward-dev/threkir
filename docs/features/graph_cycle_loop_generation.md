@@ -152,6 +152,11 @@ Until step 5's `GRAPH_CYCLE_URL` is set, `handleGenerate` simply skips graph-cyc
 and serves round_trip — no regression. See `apps/graph_cycle/README.md` for the
 full recipe.
 
+One deploy covers one regional extract. What it would take to cover more than
+one, with memory estimates and prices, is in
+[graph_cycle_coverage_plan.md](graph_cycle_coverage_plan.md) (research, nothing
+built; [decisions § 3234](../architecture/decisions.md)).
+
 ## Goal / success criteria
 
 - Trace a **real loop on the local street network** of length ≈ ±10% of target,
