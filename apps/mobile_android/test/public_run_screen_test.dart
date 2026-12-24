@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show DetailHero, MapControlSeat;
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton, DetailHero, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_broadcast.dart';
 import '../lib/screens/live_spectator_screen.dart';
@@ -37,6 +37,13 @@ class _FakeApi extends ApiClient {
 
   @override
   Future<List<Waypoint>> fetchClippedTrackForRun(String runId) async => track;
+}
+
+class _ViewerApi extends _FakeApi {
+  _ViewerApi({required super.run, required super.author});
+
+  @override
+  String? get userId => 'viewer';
 }
 
 RunRow _run() => RunRow(safetyAudience: false, 
@@ -372,5 +379,21 @@ void main() {
             filled == 1 ? findsOneWidget : findsNothing);
       });
     }
+
+    testWidgets('Report is a row of the app bar menu, not a button',
+        (tester) async {
+      await _pumpApi(tester, _ViewerApi(run: _run(), author: _author('Al')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.text(l10n.runDetailReportRun), findsNothing);
+      expect(find.byTooltip(l10n.runDetailReportRun), findsNothing);
+
+      await tester.tap(find.descendant(
+          of: find.byType(AppBar), matching: find.byType(AppMenuButton)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.runDetailReportRun), findsOneWidget);
+    });
   });
 }

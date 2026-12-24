@@ -265,6 +265,18 @@ void main() {
           [const Key('public-route-start-run')]);
       await _drain(tester);
     });
+
+    testWidgets('Save is an action in the app bar', (tester) async {
+      await _pumpLoaded(tester, _ViewerApi());
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(
+          find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byTooltip(l10n.routeDetailBookmarkRoute)),
+          findsOneWidget);
+      await _drain(tester);
+    });
   });
 }
 
@@ -324,4 +336,12 @@ class _OwnerApi extends ApiClient {
         ),
         ownerId: 'owner',
       );
+}
+
+class _ViewerApi extends _OwnerApi {
+  @override
+  String? get userId => 'viewer';
+
+  @override
+  Future<bool> isRouteBookmarked(String routeId) async => false;
 }
