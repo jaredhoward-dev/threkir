@@ -2289,6 +2289,8 @@ export const messages = {
 	"waiting.kindOther": "Un élément que vous avez enregistré",
 	"waiting.kindSavedMeal": "Repas enregistré",
 	"waiting.kindRecipe": "Recette",
+	"waiting.kindSetting": "Réglage",
+	"waiting.settingDefault": "Valeur par défaut de l'app",
 	"waiting.kindDate": "{kind}, {date}",
 	"waiting.asksEdit": "{app} veut modifier cet élément.",
 	"waiting.asksEditRemoved": "Une app que vous avez retirée veut modifier cet élément.",

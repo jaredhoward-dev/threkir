@@ -2289,6 +2289,8 @@ export const messages = {
 	"waiting.kindOther": "Ein Eintrag von dir",
 	"waiting.kindSavedMeal": "Gespeicherte Mahlzeit",
 	"waiting.kindRecipe": "Rezept",
+	"waiting.kindSetting": "Einstellung",
+	"waiting.settingDefault": "Standardwert der App",
 	"waiting.kindDate": "{kind}, {date}",
 	"waiting.asksEdit": "{app} möchte das ändern.",
 	"waiting.asksEditRemoved": "Eine App, die du entfernt hast, möchte das ändern.",

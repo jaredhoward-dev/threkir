@@ -80,6 +80,7 @@ const READ_TOOLS = [
   'list_saved_meals',
   'list_saved_routes',
   'list_session_plans',
+  'list_settings',
   'list_upcoming_races',
   'list_waiting_changes',
   'list_workout_sessions',
@@ -111,6 +112,7 @@ const WRITE_TOOLS = [
   'request_gym_workout_delete',
   'request_gym_workout_edit',
   'request_saved_meal_edit',
+  'request_setting_change',
   'request_water_total',
   'resume_training_plan',
   'retire_gear',
@@ -1033,6 +1035,54 @@ Deno.test({
       assertEquals((await titles()).length, 1, 'asking deleted nothing');
       assertEquals(await (await rpcAs(morgan.token, 'answer_change_request', { ...yes, p_id: gone.change_id })).json(), 'applied');
       assertEquals(await titles(), [], 'approved, the workout is gone');
+      await level('add');
+    });
+
+    await t.step('display settings are read, one is changed only by the runner\'s answer, and every other setting is refused', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const rpcAs = (token: string, fn: string, body: unknown) =>
+        rest(token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      const prefs = async () =>
+        (await (await rest(morgan.token, `/rest/v1/user_settings?select=prefs&user_id=eq.${morgan.userId}`)).json())[0]?.prefs ?? {};
+      const before = await prefs();
+      const listed = ok(await morganMcp.call('list_settings', {}), 'list_settings').settings;
+      assertEquals(
+        // deno-lint-ignore no-explicit-any
+        listed.map((s: any) => s.setting),
+        ['default_activity_type', 'preferred_unit', 'units_pace_format', 'week_start_day', 'weight_unit'],
+        'the five settings and no other',
+      );
+      // deno-lint-ignore no-explicit-any
+      const held = listed.find((s: any) => s.setting === 'week_start_day').value;
+      const value = held === 'sunday' ? 'monday' : 'sunday';
+      const ask = (setting: string, to: string | null) =>
+        morganMcp.call('request_setting_change', { request_id: crypto.randomUUID(), setting, value: to });
+
+      for (const setting of ['privacy_default', 'privacy_zones', 'body_weight_kg', 'hr_zones', 'push_notifications', 'safety_overdue_minutes', 'map_style', 'not_a_setting']) {
+        refused(await ask(setting, 'private'), `request_setting_change for ${setting}`);
+      }
+      refused(await ask('week_start_day', 'saturday'), 'request_setting_change with a value off the list');
+      refused(await ask('week_start_day', value), 'request_setting_change without the edit level');
+      const direct = await rpcAs(morganMcp.token, 'mcp_request_setting_change', {
+        payload: { request_id: crypto.randomUUID(), setting: 'privacy_default', value: 'public' },
+      });
+      await direct.body?.cancel();
+      assert(direct.status >= 400, `the database refuses another setting to the app's own token (got ${direct.status})`);
+
+      const level = (to: string) => setLevel(morgan.token, clientId, to);
+      await level('edit');
+      refused(await ask('privacy_default', 'public'), 'request_setting_change for privacy_default at the edit level');
+      const asked = ok(await ask('week_start_day', value), 'request_setting_change');
+      assertEquals([asked.status, asked.setting], ['waiting', 'week_start_day']);
+      assertEquals(await prefs(), before, 'asking changed nothing');
+      const yes = { p_id: asked.change_id, p_approve: true };
+      const byApp = await rpcAs(morganMcp.token, 'answer_change_request', yes);
+      await byApp.body?.cancel();
+      assert(byApp.status === 401 || byApp.status === 403, `a connector token cannot approve (got ${byApp.status})`);
+      assertEquals(await (await rpcAs(morgan.token, 'answer_change_request', yes)).json(), 'applied', 'the runner approves');
+      assertEquals(await prefs(), { ...before, week_start_day: value }, 'that setting changed and no other');
+      assertEquals(await (await rpcAs(morgan.token, 'undo_change_request', { p_id: asked.change_id })).json(), 'undone');
+      assertEquals(await prefs(), before, 'the undo puts it back');
       await level('add');
     });
 

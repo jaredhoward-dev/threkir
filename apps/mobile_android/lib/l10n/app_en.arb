@@ -12635,6 +12635,22 @@
   "@waitingKindRecipe": {
     "description": "Waiting for you: kind of item: a recipe the runner saved"
   },
+  "waitingKindSetting": "Setting",
+  "@waitingKindSetting": {
+    "description": "Waiting for you: kind of item: one of the runner's display settings"
+  },
+  "waitingSettingDefault": "App default",
+  "@waitingSettingDefault": {
+    "description": "Waiting for you: the value of a setting the runner has not chosen, so the app's own default applies"
+  },
+  "waitingSettingDistanceUnit": "Distance unit",
+  "@waitingSettingDistanceUnit": {
+    "description": "Waiting for you: name of the setting that chooses kilometres or miles"
+  },
+  "waitingSettingPaceFormat": "Pace format",
+  "@waitingSettingPaceFormat": {
+    "description": "Waiting for you: name of the setting that chooses how pace or speed is shown"
+  },
   "waitingKindDate": "{kind}, {date}",
   "@waitingKindDate": {
     "description": "Waiting for you: the kind of item and its date, in one line",

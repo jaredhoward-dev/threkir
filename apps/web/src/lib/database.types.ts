@@ -10377,6 +10377,7 @@ export type Database = {
       mcp_list_gear: { Args: never; Returns: Json }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
+      mcp_list_settings: { Args: never; Returns: Json }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
@@ -10487,6 +10488,7 @@ export type Database = {
       }
       mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_saved_meal_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_setting_change: { Args: { payload: Json }; Returns: Json }
       mcp_request_water_total: { Args: { payload: Json }; Returns: Json }
       mcp_resume_training_plan: {
         Args: { p_new_end_date?: string; p_plan_id: string }

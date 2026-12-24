@@ -215,6 +215,14 @@ need a notarised log of changes prior to a specific date, email
 * **Activation date**: not set.
 * **Opt-out path**: withdraw health-data consent, or disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 
+## Planned — AI assistants a runner connects — display settings (no new sub-processor)
+
+* **What changes** (issue #1684 P5.9, decisions § 3255): with `mcp_settings` on, a connected assistant reads five display settings (distance unit, pace format, weight unit, first day of the week, default activity) and, for an app the runner lets edit, asks to change one. Nothing changes until the runner approves the request in Threkir, where they can also undo it.
+* **Nothing else of the settings**: privacy, sharing, safety, notification, health, payment and account settings, and anything set per device, are neither read nor changed; the database refuses each by name. The weight unit is a unit, never a weight.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen already names "your units, first day of the week and default activity" (decisions § 3157); no wording was added.
+* **Activation date**: not set.
+
 ## Planned — AI assistants a runner connects — saved routes (no new sub-processor)
 
 * **What changes** (issue #1684 P5.5, decisions § 3218): with `mcp_saved_routes` on, a connected assistant reads the name and distance of the runner's own saved routes, and nothing else about them. Once the runner lets that app edit, which is not possible yet, it can also rename a route only the runner can see and link one of their runs to a route.

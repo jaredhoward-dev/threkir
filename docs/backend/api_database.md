@@ -3549,6 +3549,13 @@ Pinned by `mcp_goals_test.sql`.
 
 Pinned by `mcp_saved_routes_test.sql`.
 
+**Display settings from a connected app (migration `20280513100000`, decisions § 3255).** Two SECURITY DEFINER functions, EXECUTE for `mcp_connector` and `service_role` only, behind the `mcp_settings` switch and the consent page capability `settings` (page 3, a read). `private.mcp_setting_choices()` is the whole list, each setting with the values it takes and the app's default: `default_activity_type`, `preferred_unit`, `units_pace_format`, `week_start_day` and `weight_unit`. Every other key of `user_settings.prefs` is refused by name (`MCPV1`).
+
+- `mcp_list_settings()` → jsonb `{settings: [{setting, value, choices, app_default}]}`: those five and nothing else of the bag. `value` is the runner's choice, or null for none and for a stored value that is none of the choices.
+- `mcp_request_setting_change(payload jsonb)` → the reply every change request gives, plus `setting`. Takes `request_id`, `setting` and `value` (one of the choices, or null for the app's default), one setting a call. Passes `private.mcp_own_data_write_gate()`, `private.mcp_require_level('edit')`, the `mcp_settings` switch and the page, then stores a `change_requests` row of kind `setting` (`before` and `after` are `{setting, value}`) and changes nothing. The runner's `answer_change_request` applies it through `private.apply_setting_edit()`, which writes that one key (and `user_profiles.preferred_unit` for the distance unit, as the app's picker does); `undo_change_request` puts back exactly what was stored. The item's fingerprint is that one key, so only the runner changing the same setting makes a request stale.
+
+Pinned by `mcp_settings_test.sql`, which walks every other key of [settings.md](settings.md).
+
 **Saved meals from a connected app (migration `20280503100000`, decisions § 3228).** Three SECURITY DEFINER functions, EXECUTE for `mcp_connector` and `service_role` only; the role still holds no grant on `meal_templates`, `recipes` or their items. All need a live session, the `mcp_saved_meals` switch, a consent page that listed the capability (`saved_meals` to read, `saved_meal_log` to log) and health-data consent (`MCPF1`), and touch only `auth.uid()`'s rows.
 
 - `mcp_list_saved_meals()` → jsonb `{saved_meals, truncated}`: the caller's saved meals and recipes, last changed first, at most 200, each `{saved_meal_id, kind ('meal'|'recipe'), name, meal_slot, foods, makes_servings, per_serving {calories, protein_g, carbs_g, fat_g}, missing, is_estimate}`. `missing` names the nutrients some food has no figure for. A name `private.mcp_mentions_heart_rate()` matches is null.

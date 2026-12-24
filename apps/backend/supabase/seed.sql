@@ -3395,7 +3395,8 @@ insert into private.feature_flags (name, enabled) values ('mcp_training_load_rea
 -- its own sign-off. Local stacks and CI open them so the tools and the pgtap
 -- suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_saved_routes', true), ('mcp_plan_upkeep', true),
-  ('mcp_own_data_write', true), ('mcp_race_write', true), ('mcp_saved_meals', true), ('mcp_water_write', true)
+  ('mcp_own_data_write', true), ('mcp_race_write', true), ('mcp_saved_meals', true), ('mcp_water_write', true),
+  ('mcp_settings', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
 -- ─────────────── Levels per connected app (20280426100000) ───────────────

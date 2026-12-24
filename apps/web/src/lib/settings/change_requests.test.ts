@@ -13,6 +13,7 @@ import { interpolate } from '../i18n/interpolate';
 import { en } from '../i18n/locales/en';
 import {
 	answerSaid,
+	APP_SETTINGS,
 	changeText,
 	deleteFacts,
 	kindKey,
@@ -72,6 +73,47 @@ test('a kind, an app or a name this build does not know is still shown', () => {
 	assert.equal(r.name, null);
 	assert.equal(kindKey(r.kind), 'waiting.kindOther');
 	assert.equal(kindKey('gym_workout'), 'recentlyDeleted.kindWorkout');
+});
+
+test('a setting shows by its own name with its value before and after, as the settings pages word them', () => {
+	const ask = (setting: string, from: unknown, to: unknown) =>
+		request({ item_kind: 'setting', item_name: null, item_date: null, before: { setting, value: from }, after: { setting, value: to } });
+	const week = ask('week_start_day', null, 'sunday');
+	assert.equal(en[kindKey(week.kind)], 'Setting');
+	assert.deepEqual(changeText(week, wording()), {
+		lines: [{ label: 'Week Starts On', before: ['App default'], after: ['Sunday'] }],
+		partial: false,
+	});
+	assert.deepEqual(changeText(ask('units_pace_format', 'min_per_km', 'mph'), wording()).lines, [
+		{ label: 'Pace Format', before: ['min/km'], after: ['mph'] },
+	]);
+	assert.deepEqual(changeText(ask('weight_unit', 'lbs', null), wording()).lines, [
+		{ label: 'Weight Unit', before: ['Pounds'], after: ['App default'] },
+	]);
+	for (const r of [
+		ask('privacy_default', 'private', 'public'),
+		ask('week_start_day', 'monday', 'saturday'),
+		ask('week_start_day', 'monday', 7),
+		request({ item_kind: 'setting', before: { setting: 'week_start_day', value: 'monday' }, after: { setting: 'weight_unit', value: 'kg' } }),
+		ask('map_style', 'dark', 'streets'),
+	]) {
+		assert.deepEqual(changeText(r, wording()), { lines: [], partial: true }, 'what this build cannot name is not guessed at');
+	}
+});
+
+test('the settings it can word are the ones the database lets an app ask about, value for value', () => {
+	const sql = readFileSync(resolve('../backend/supabase/migrations/20280513100000_mcp_settings.sql'), 'utf8');
+	const body = sql.slice(sql.indexOf('function private.mcp_setting_choices()'));
+	const rows = [...body.slice(0, body.indexOf('$$;')).matchAll(/\('([a-z_]+)', array\[([^\]]+)\], '[a-z_]+'\)/g)];
+	assert.deepEqual(
+		Object.fromEntries(rows.map((m) => [m[1], m[2].split(',').map((v) => v.trim().replace(/'/g, ''))])),
+		Object.fromEntries(Object.entries(APP_SETTINGS).map(([name, s]) => [name, Object.keys(s.values)])),
+	);
+	for (const s of Object.values(APP_SETTINGS)) {
+		for (const key of [s.label, ...Object.values(s.values).filter((v) => typeof v === 'string')]) {
+			assert.ok(en[key as keyof typeof en], `${key} is a message`);
+		}
+	}
 });
 
 test('a day of water shows as that day, in litres, and a day with none says so', () => {
