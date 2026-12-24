@@ -1467,8 +1467,8 @@ class ApiClient {
   /// try again for 28 days (decisions § 3237).
   ///
   /// An imported copy is given up like one the account already has. Any other
-  /// run is parked, so the runner says whether to keep it. A check that fails
-  /// leaves [outcome] as it was.
+  /// run is parked, so the runner says whether to keep it. When the check
+  /// fails, a run that cannot be found on the account waits for the next sync.
   Future<RunPushOutcome> _noteTrashed(
       List<Run> sent, RunPushOutcome outcome) async {
     if (sent.isEmpty) return outcome;
@@ -1494,6 +1494,7 @@ class ApiClient {
       }
     } catch (e) {
       debugPrint('runs in the trash not checked: ${safeErrorLabel(e)}');
+      return _withUnseenRetried(sent, outcome);
     }
     if (trashed.isEmpty) return outcome;
     final imports = {
@@ -1518,6 +1519,32 @@ class ApiClient {
       },
       holdsMore: outcome.holdsMore,
       inTrash: imports,
+    );
+  }
+
+  /// [outcome] with every member of [sent] it counts as saved, and the account
+  /// does not show, back among the ones to try again.
+  Future<RunPushOutcome> _withUnseenRetried(
+      List<Run> sent, RunPushOutcome outcome) async {
+    final unseen = {
+      for (final r in sent)
+        if (!outcome.failedIds.contains(r.id) &&
+            !outcome.alreadyStored.containsKey(r.id))
+          r.id,
+    };
+    if (unseen.isEmpty) return outcome;
+    try {
+      unseen.removeAll((await fetchRunOwners(unseen.toList())).keys);
+    } catch (e) {
+      debugPrint('saved runs not confirmed: ${safeErrorLabel(e)}');
+    }
+    return RunPushOutcome(
+      retryable: {...outcome.retryable, ...unseen},
+      blocked: outcome.blocked,
+      refused: outcome.refused,
+      alreadyStored: outcome.alreadyStored,
+      holdsMore: outcome.holdsMore,
+      inTrash: outcome.inTrash,
     );
   }
 
@@ -2881,6 +2908,12 @@ class ApiClient {
             upsert: true,
           ),
         );
+  }
+
+  /// Take back files [uploadTrackBytes] and [uploadHrSeriesBytes] put up for a
+  /// run that was then not saved. Nothing else names them.
+  Future<void> removeRunFiles(List<String> paths) async {
+    await _client.storage.from(StorageBuckets.runs).remove(paths);
   }
 
   /// Give an imported run already on the server the heart-rate series of its

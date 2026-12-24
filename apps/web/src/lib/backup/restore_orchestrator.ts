@@ -190,6 +190,7 @@ export interface RestoreBackend {
 	uploadTrack(path: string, bytes: Uint8Array): Promise<void>;
 	/** Called only for an account with health-data consent. */
 	uploadHeartRate(path: string, bytes: Uint8Array): Promise<void>;
+	removeRunFiles(paths: string[]): Promise<void>;
 	/** What the destination account holds now, read whole or rejected. */
 	fetchOwned(): Promise<OwnedRows>;
 	upsertGymWorkout(row: JsonObject): Promise<void>;
@@ -515,6 +516,16 @@ export async function restoreOrchestrate(
 					// Storage refuses a trashed run's files, which is no problem to report.
 					result.warnings.length = warningsBefore;
 					if (trackUrl !== undefined) result.tracksUploaded--;
+					// Found by its external id, so these went up under an id that no
+					// run or deleted run has, and nothing else would ever erase them.
+					const orphans = [trackUrl, hrSeriesUrl].filter((p) => p !== undefined);
+					if (!here && orphans.length > 0) {
+						try {
+							await backend.removeRunFiles(orphans);
+						} catch (e) {
+							warn(result, { kind: 'track', itemId: origId, error: e });
+						}
+					}
 				}
 			} catch (e) {
 				warn(result, { kind: 'run', itemId: origId, error: e });

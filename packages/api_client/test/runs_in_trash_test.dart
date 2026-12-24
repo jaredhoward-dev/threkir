@@ -16,6 +16,7 @@ class _FakeServer extends http.BaseClient {
   final stored = <String>{};
   final asked = <String>[];
   bool switchedOff = false;
+  bool trashDown = false;
   Object? restoreAnswer = 'restored';
 
   @override
@@ -30,6 +31,7 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.contains('/rpc/')) {
       asked.add(name);
+      if (trashDown) return _json(const {'message': 'down'}, 500, request);
       if (switchedOff) return _json(_off, 400, request);
       if (name == 'restore_deleted_item') {
         return _json(restoreAnswer, 200, request);
@@ -152,6 +154,16 @@ void main() {
       expect(out.isEmpty, isTrue);
       expect(out.alreadyStored, isEmpty);
     }
+  });
+
+  test('when the trash cannot be read, a run the account does not show waits',
+      () async {
+    fake
+      ..trashDown = true
+      ..trashed.add('gone');
+    final out = await api.saveRunsBatch([_run('gone'), _run('here')]);
+    expect(out.retryable, {'gone'});
+    expect(out.blocked, isEmpty);
   });
 
   test('the trashed runs are read past one page', () async {

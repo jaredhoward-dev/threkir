@@ -108,6 +108,9 @@ class _Account extends ApiClient {
           required Uint8List gzippedBytes}) async =>
       db.files.add('$userId/$runId.hr.json.gz');
   @override
+  Future<void> removeRunFiles(List<String> paths) async =>
+      db.files.removeAll(paths);
+  @override
   Future<void> upsertRouteRowRaw(_Row row) async => db.put(db.routes, row, uid);
   @override
   Future<bool> upsertRunRowRaw(_Row row) async {
@@ -295,6 +298,8 @@ void main() {
     final res = await into(db, _alice);
     expect(res.runsInTrash, 2);
     expect(res.runsImported, 1);
+    expect(db.files.where((f) => f.contains(_run(3))), isEmpty,
+        reason: 'nothing names a file sent for a run that was not saved');
   });
 
   test('a run the account did not hold is marked as brought back, one it holds '

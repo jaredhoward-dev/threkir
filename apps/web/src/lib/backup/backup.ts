@@ -319,6 +319,10 @@ function supabaseRestoreBackend(): RestoreBackend {
 			});
 			if (error) throw dbError(error);
 		},
+		async removeRunFiles(paths) {
+			const { error } = await supabase.storage.from(BUCKETS.runs).remove(paths);
+			if (error) throw dbError(error);
+		},
 		async fetchOwned() {
 			const userId = auth.user?.id;
 			if (!userId) throw new Error('Not authenticated');

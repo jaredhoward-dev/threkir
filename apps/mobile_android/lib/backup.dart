@@ -1002,6 +1002,17 @@ class BackupService {
             // report.
             result.warnings.length = warningsBefore;
             if (trackUrl != null) result.tracksUploaded--;
+            // Found by its external id, so these went up under an id that no
+            // run or deleted run has, and nothing else would ever erase them.
+            final orphans = [?trackUrl, ?hrSeriesUrl];
+            if (!here && orphans.isNotEmpty) {
+              try {
+                await apiNonNull.removeRunFiles(orphans);
+              } catch (e) {
+                result.warn(RestoreWarning(RestoreWarningKind.track,
+                    itemId: origId, error: e));
+              }
+            }
           }
         } catch (e) {
           result.warn(

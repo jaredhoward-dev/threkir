@@ -88,6 +88,9 @@ function makeFakeBackend(): FakeBackend {
 		async uploadHeartRate(path, bytes) {
 			calls.push({ method: 'uploadHeartRate', arg: { path, byteLength: bytes.length } });
 		},
+		async removeRunFiles(paths) {
+			calls.push({ method: 'removeRunFiles', arg: paths });
+		},
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
@@ -614,6 +617,24 @@ test('a run in Recently deleted is left alone, not counted as restored or as a p
 	assert.deepEqual(
 		[result.runsImported, result.runsInTrash, result.tracksUploaded, result.warnings],
 		[1, 1, 1, []]
+	);
+});
+
+test('files sent for a run skipped by its external id are taken back', async () => {
+	const backend = makeFakeBackend();
+	backend.skipped.add('r-other-id');
+	const result = await restoreOrchestrate(
+		makeParsedBackup({
+			runs: [{ id: 'r-other-id', external_id: 'strava:3' }, { id: 'r-1' }],
+			tracks: { 'r-other-id': new Uint8Array([1]), 'r-1': new Uint8Array([1]) }
+		}),
+		'uid',
+		backend
+	);
+	assert.deepEqual([result.runsInTrash, result.tracksUploaded, result.warnings], [1, 1, []]);
+	assert.deepEqual(
+		backend.calls.filter((c) => c.method === 'removeRunFiles').map((c) => c.arg),
+		[['uid/r-other-id.json.gz']]
 	);
 });
 
