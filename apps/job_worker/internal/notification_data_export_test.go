@@ -16,6 +16,9 @@ package internal
 // spent. So the absence is asserted rather than left to the copy.
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -116,5 +119,42 @@ func TestDataExportNotification_TheInboxRowIsNeverWithheld(t *testing.T) {
 		if strings.Contains(src, banned) {
 			t.Errorf("the export handler consults %q; the inbox row is not the mute's scope", banned)
 		}
+	}
+}
+
+// The window is SQL's (expire_stale_export_jobs); the messages about it have to
+// name the same number, in the push as well as the email.
+func TestDataExportNotification_SaysHowLongTheArchiveIsKept(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(migrationsDir(t), "20280423100200_export_expiry_and_stall_notices.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`finished_at < now\(\) - interval '(\d+) days'`).FindStringSubmatch(string(raw))
+	if m == nil {
+		t.Fatal("no retention window in expire_stale_export_jobs")
+	}
+	for loc, catalogue := range emailCatalogue {
+		ready, expired := catalogue["data_export_ready"], catalogue["data_export_expired"]
+		for name, text := range map[string]string{
+			"ready preheader (the push body)": ready.preheader,
+			"ready body":                      strings.Join(ready.body, " "),
+			"expired body":                    strings.Join(expired.body, " "),
+		} {
+			if !strings.Contains(text, m[1]) {
+				t.Errorf("%s %s does not say %s days: %q", loc, name, m[1], text)
+			}
+		}
+	}
+}
+
+func TestDataExportNotification_TheExpiredNoticeSharesTheExportMute(t *testing.T) {
+	const kind = "data_export_expired"
+	all := map[string]interface{}{"email_notifications": emailModeAll, "push_notifications": pushModeAll}
+	if !shouldEmail(kind, all) || !shouldPush(kind, all) {
+		t.Error("someone who asked for everything is not told")
+	}
+	all["notify_data_export_ready"] = "off"
+	if shouldEmail(kind, all) || shouldPush(kind, all) {
+		t.Error("the export mute does not cover the expired notice")
 	}
 }

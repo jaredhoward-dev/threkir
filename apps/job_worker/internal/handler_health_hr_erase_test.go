@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"sort"
 	"strings"
 	"testing"
@@ -16,6 +18,7 @@ import (
 
 type fakeHealthErase struct {
 	runs    []HealthEraseRun
+	trashed []HealthEraseRun
 	objects map[string][]byte
 	listErr error
 	// uploads records each rewritten path, in order.
@@ -44,6 +47,15 @@ func (f *fakeBackend) HealthDataConsented(_ context.Context, userID string) (boo
 	return f.healthConsented[userID], nil
 }
 
+func (f *fakeBackend) ListTrashedRunsForHealthErase(_ context.Context, _ string, afterID string, limit int) ([]HealthEraseRun, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.healthErase == nil {
+		return nil, errors.New("fakeBackend: no healthErase state")
+	}
+	return pageHealthErase(f.healthErase.trashed, afterID, limit), nil
+}
+
 func (f *fakeBackend) ListRunsForHealthErase(_ context.Context, _ string, afterID string, limit int) ([]HealthEraseRun, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -53,7 +65,11 @@ func (f *fakeBackend) ListRunsForHealthErase(_ context.Context, _ string, afterI
 	if f.healthErase.listErr != nil {
 		return nil, f.healthErase.listErr
 	}
-	runs := append([]HealthEraseRun(nil), f.healthErase.runs...)
+	return pageHealthErase(f.healthErase.runs, afterID, limit), nil
+}
+
+func pageHealthErase(all []HealthEraseRun, afterID string, limit int) []HealthEraseRun {
+	runs := append([]HealthEraseRun(nil), all...)
 	sort.Slice(runs, func(i, j int) bool { return runs[i].ID < runs[j].ID })
 	var out []HealthEraseRun
 	for _, r := range runs {
@@ -64,7 +80,7 @@ func (f *fakeBackend) ListRunsForHealthErase(_ context.Context, _ string, afterI
 			break
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (f *fakeBackend) DownloadRunsObject(_ context.Context, path string) ([]byte, error) {
@@ -156,6 +172,76 @@ func TestHealthHrErase_StripsBpmAndDeletesSidecars(t *testing.T) {
 	want := []string{heUser + "/r1.hr.json.gz", heUser + "/r2.hr.json.gz", heUser + "/r3.hr.json.gz"}
 	if len(b.storageDeleted) != 1 || strings.Join(b.storageDeleted[0], ",") != strings.Join(want, ",") {
 		t.Fatalf("sidecar deletes = %v; want %v", b.storageDeleted, want)
+	}
+}
+
+// A run in Recently deleted has no row in runs, and its files stay for a
+// restore, so the erase asks for it by itself.
+func TestHealthHrErase_CoversRunsInTheTrash(t *testing.T) {
+	path := heUser + "/t1.json.gz"
+	b := &fakeBackend{storageObjects: map[string][]StorageObject{}, healthErase: &fakeHealthErase{
+		trashed: []HealthEraseRun{{ID: "t1", TrackURL: strp(path)}, {ID: "t2", HasHR: true}},
+		objects: map[string][]byte{path: gz(t, `[{"lat":1,"lng":2,"bpm":150}]`)},
+	}}
+	if err := newTestWorker(b, nil).dispatch(context.Background(), healthEraseJob(t, heUser)); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if got := ungz(t, b.healthErase.objects[path]); strings.Contains(got, "bpm") {
+		t.Fatalf("track of a trashed run = %s", got)
+	}
+	for _, call := range b.storageDeleted {
+		if strings.Join(call, ",") != heUser+"/t1.hr.json.gz" {
+			t.Fatalf("sidecar deletes = %v; want the trashed run's alone, not one that holds heart rate again", b.storageDeleted)
+		}
+	}
+	if len(b.storageDeleted) == 0 {
+		t.Fatal("the trashed run's sidecar was not deleted")
+	}
+}
+
+// PostgREST cuts an answer at 1000 rows, so a runner with more runs than that
+// in the trash is read page by page.
+func TestHealthHrErase_PagesThroughTheTrash(t *testing.T) {
+	const n = 2*healthErasePage + 1
+	fake := &fakeHealthErase{objects: map[string][]byte{}}
+	for i := 0; i < n; i++ {
+		id := fmt.Sprintf("t%04d", i)
+		path := heUser + "/" + id + ".json.gz"
+		fake.trashed = append(fake.trashed, HealthEraseRun{ID: id, TrackURL: strp(path)})
+		fake.objects[path] = gz(t, `[{"lat":1,"lng":2,"bpm":150}]`)
+	}
+	b := &fakeBackend{storageObjects: map[string][]StorageObject{}, healthErase: fake}
+	if err := newTestWorker(b, nil).dispatch(context.Background(), healthEraseJob(t, heUser)); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if len(fake.uploads) != n {
+		t.Fatalf("rewrote %d tracks of %d", len(fake.uploads), n)
+	}
+}
+
+func TestListTrashedRunsForHealthErase_AsksForOnePage(t *testing.T) {
+	var got []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rest/v1/rpc/trashed_runs_for_health_erase" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		got = append(got, body)
+		fmt.Fprint(w, `[{"id":"t1","track_url":null,"has_hr":true}]`)
+	}))
+	defer srv.Close()
+	c := NewSupabaseClient(srv.URL, "test")
+	for _, after := range []string{"", "t0"} {
+		runs, err := c.ListTrashedRunsForHealthErase(context.Background(), heUser, after, 200)
+		if err != nil || len(runs) != 1 || !runs[0].HasHR {
+			t.Fatalf("runs = %v, err = %v", runs, err)
+		}
+	}
+	if _, sent := got[0]["p_after"]; sent || got[0]["p_limit"] != 200.0 || got[1]["p_after"] != "t0" {
+		t.Fatalf("params = %v", got)
 	}
 }
 

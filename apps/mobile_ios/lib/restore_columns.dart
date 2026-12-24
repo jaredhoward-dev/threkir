@@ -54,6 +54,15 @@ const Set<String> kRunRestoreColumns = <String>{
   'user_id',
 };
 
+/// Who may see a row. A run or route the account still holds keeps the
+/// audience it has now: an old file must not show again what its owner has
+/// hidden since (decisions § 3211). A row the restore adds takes the file's.
+const Set<String> kAudienceColumns = <String>{
+  'is_public',
+  'followers_only',
+  'safety_audience',
+};
+
 const Set<String> kRouteRestoreColumns = <String>{
   'club_id',
   'created_at',

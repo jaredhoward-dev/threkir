@@ -416,6 +416,7 @@
 			const runs = await fetchRuns({
 				columns: BACKFILL_RUN_COLUMNS,
 				startedAtFrom: new Date(sinceMs).toISOString(),
+				throwOnError: true,
 			});
 			const candidates = gearBackfillCandidates({
 				gearKind: created.kind,

@@ -39,6 +39,7 @@ test('reads one plan\'s blocks and items in order, by named columns', async () =
 		assert.deepEqual(r.order, ['position', { ascending: true }]);
 		assert.ok(!r.select.includes('*'));
 	}
+	assert.match(reads[1].select, /repeats, rest_s, side_order/);
 });
 
 test('a failed read throws instead of returning a plan with no moves', async () => {

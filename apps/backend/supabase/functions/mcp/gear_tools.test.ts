@@ -42,6 +42,7 @@ const SHOE: GearRow = {
   target_distance_m: 800_000,
   total_distance_m: 812_345,
   run_count: 91,
+  details_withheld: false,
   some_runs_not_included: false,
 };
 
@@ -167,6 +168,12 @@ Deno.test('an item with activities from another service says its figure leaves s
   assertEquals('not_included_note' in body.gear[1], false);
   assert(!/\d/.test(GEAR_NOT_INCLUDED_NOTE), 'the note carries no figure');
   assertEquals(gearView({ ...partial, total_distance_m: 800_000 }).past_target, true, 'a partial figure past the target is past it');
+});
+
+Deno.test('a shoe linked to Strava says why it has no name', async () => {
+  const linked = { ...SHOE, name: null, brand: null, model: null, details_withheld: true };
+  const body = (await call(setup({ rows: [linked, SHOE] }).handler, 'list_gear', {})).result.structuredContent;
+  assertEquals(body.gear.map((g: Record<string, unknown>) => 'details_withheld_note' in g), [true, false]);
 });
 
 Deno.test('taking a retired item off a run answers how to put it back in place of an undo', async () => {

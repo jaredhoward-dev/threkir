@@ -208,14 +208,15 @@ select is_empty(
         and p.proname not in ('connector_age_state', 'has_health_data_consent', 'mcp_tool_flags', 'mcp_consent_page',
                               'mcp_spend_tool_call', 'mcp_record_tool_call')
         and p.prosrc !~ 'private\.mcp_(page_lists|require_page)\(''[a-z_]+''\)'
-        and p.prosrc !~ 'private\.mcp_(food|gym|plan|training)_write_gate\(\)' $$,
+        and p.prosrc !~ 'private\.mcp_[a-z_]+_gate\(\)' $$,
   'every function the role can call asks the consent page, itself or through its write gate');
-select is(
-  (select count(*)::int from pg_proc p
-    where p.pronamespace = 'private'::regnamespace
-      and p.proname in ('mcp_food_write_gate', 'mcp_gym_write_gate', 'mcp_plan_write_gate', 'mcp_training_write_gate')
-      and p.prosrc ~ 'perform private\.mcp_require_page\(''[a-z_]+''\)'),
-  4, 'and each write gate does');
+select is_empty(
+  $$ select p.proname::text
+       from pg_proc p
+      where p.pronamespace = 'private'::regnamespace
+        and p.proname ~ '^mcp_[a-z_]+_gate$'
+        and p.prosrc !~ 'perform private\.mcp_require_page\(''[a-z_]+''\)' $$,
+  'and every gate does');
 select is_empty(
   $$ select distinct m.cap[1]
        from (select prosrc as body from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace)

@@ -2679,9 +2679,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '構成プランはここで終了しますが、記録はフリーランとして続きます。いつでも停止して、これまでの内容を保存できます。';
 
   @override
-  String get runCancel => 'キャンセル';
-
-  @override
   String get runAbandon => '中止';
 
   @override
@@ -3202,9 +3199,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get historyDeleteConfirmBody => 'この操作は元に戻せません。';
-
-  @override
-  String get historyCancel => 'キャンセル';
 
   @override
   String get historyDelete => '削除';
@@ -5844,14 +5838,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNotifEffortBackOnBoard => 'あなたのタイムがランキングに戻りました。';
 
   @override
-  String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます';
+  String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます。保存期間は7日間です';
 
   @override
   String get profileNotifDataExportFailed => 'データのエクスポートを作成できませんでした';
 
   @override
+  String get profileNotifDataExportExpired =>
+      'データのエクスポートの保存期間が終了しました。必要な場合はもう一度リクエストしてください';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
+
+  @override
+  String get profileNotifPolicyNotice =>
+      '接続するAIアシスタントについて、プライバシーポリシーを変更します。開いて変更内容をお読みください。';
+
+  @override
+  String get profileNotifUnknown => '新しい通知があります';
 
   @override
   String profileNotifGeneric(String name) {
@@ -8107,6 +8112,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'イージーな強度で長時間動き続けよう。目標はペースではなく時間です。レース当日の補給を練習しましょう。';
 
   @override
+  String get workoutAdviceBackToBack =>
+      '明日もロング走です。今日は楽なペースで走り、余力を残して終えましょう。明日、疲れた脚で長く走ることがこの2日間の目的です。';
+
+  @override
   String get workoutAdviceUltraRace => '感覚で走り、早めに補給を。タイムは後からついてきます。';
 
   @override
@@ -8835,6 +8844,465 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAccountDownloadMyDataSubtitle => 'すべてをエクスポート、またはランの一覧だけ';
+
+  @override
+  String get recentlyDeletedTitle => '最近削除した項目';
+
+  @override
+  String get recentlyDeletedSubtitle => '項目を元に戻す、または完全に削除する';
+
+  @override
+  String get recentlyDeletedIntro =>
+      'ここにある項目は、期限が切れるまで元に戻せます。期限が過ぎると完全に削除されます。';
+
+  @override
+  String get recentlyDeletedEmptyTitle => '項目はありません';
+
+  @override
+  String get recentlyDeletedEmptyBody => 'まだ元に戻せる項目が、削除後28日間ここに表示されます。';
+
+  @override
+  String get recentlyDeletedKindFood => '食事の記録';
+
+  @override
+  String get recentlyDeletedKindWorkout => 'ジムワークアウト';
+
+  @override
+  String get recentlyDeletedKindRoutine => 'ジムルーティン';
+
+  @override
+  String get recentlyDeletedKindSessionPlan => 'セッションプラン';
+
+  @override
+  String get recentlyDeletedKindRun => 'ラン';
+
+  @override
+  String recentlyDeletedOn(String date) {
+    return '$date に削除';
+  }
+
+  @override
+  String recentlyDeletedDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '残り$days日',
+      zero: '残り1日未満',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRestore => '元に戻す';
+
+  @override
+  String get recentlyDeletedRestoring => '元に戻しています…';
+
+  @override
+  String recentlyDeletedRestoreLabel(String name) {
+    return '$name を元に戻す';
+  }
+
+  @override
+  String get recentlyDeletedForGood => '完全に削除';
+
+  @override
+  String recentlyDeletedForGoodLabel(String name) {
+    return '$name を完全に削除';
+  }
+
+  @override
+  String recentlyDeletedConfirmTitle(String name) {
+    return '$name を完全に削除しますか？';
+  }
+
+  @override
+  String get recentlyDeletedConfirmBody => 'この操作のあとは元に戻せません。';
+
+  @override
+  String recentlyDeletedRestored(String name) {
+    return '$name を元に戻しました。';
+  }
+
+  @override
+  String recentlyDeletedAlreadyRestored(String name) {
+    return '$name はすでに元に戻されています。';
+  }
+
+  @override
+  String recentlyDeletedRestoredNotShown(String name) {
+    return '$name はアカウントに戻りましたが、このスマートフォンで読み込めませんでした。該当するページを更新してください。';
+  }
+
+  @override
+  String recentlyDeletedRestoreGone(String name) {
+    return '$name は元に戻せません。「最近削除した項目」にはもうありません。';
+  }
+
+  @override
+  String recentlyDeletedConflict(String name) {
+    return 'あとから追加した項目と重なるため、$name は元に戻せません。期限が切れるまでここに残ります。';
+  }
+
+  @override
+  String recentlyDeletedRestoreFailed(String name) {
+    return '$name を元に戻せませんでした。もう一度お試しください。';
+  }
+
+  @override
+  String recentlyDeletedDeletedForGood(String name) {
+    return '$name を完全に削除しました。';
+  }
+
+  @override
+  String recentlyDeletedAlreadyGone(String name) {
+    return '$name は「最近削除した項目」にもうありません。別の端末で元に戻されたか、削除された可能性があります。';
+  }
+
+  @override
+  String recentlyDeletedDeleteFailed(String name) {
+    return '$name を削除できませんでした。もう一度お試しください。';
+  }
+
+  @override
+  String get recentlyDeletedLoadFailed => '最近削除した項目を読み込めませんでした。';
+
+  @override
+  String get recentlyDeletedLoadMoreFailed => '続きを読み込めませんでした。';
+
+  @override
+  String get recentlyDeletedOff => '「最近削除した項目」は現在利用できません。';
+
+  @override
+  String get waitingTitle => 'あなたの確認待ち';
+
+  @override
+  String get waitingIntro => '連携アプリがあなたの記録を変更しようとしたとき、ここで決められます。';
+
+  @override
+  String get waitingSubtitle => '連携アプリによる変更を承認、または取り消し';
+
+  @override
+  String waitingCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件の変更が回答を待っています',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingHomeHint => '承認するまで何も変わりません。';
+
+  @override
+  String get waitingEmptyTitle => '確認待ちはありません';
+
+  @override
+  String get waitingEmptyBody => '連携アプリがあなたの記録を変更または削除しようとすると、まずここに表示されます。';
+
+  @override
+  String get waitingAskedHeading => '回答が必要';
+
+  @override
+  String get waitingDoneHeading => '変更済み';
+
+  @override
+  String get waitingKindOther => 'あなたの記録';
+
+  @override
+  String get waitingKindSavedMeal => '保存した食事';
+
+  @override
+  String get waitingKindRecipe => 'レシピ';
+
+  @override
+  String waitingKindDate(String kind, String date) {
+    return '$kind、$date';
+  }
+
+  @override
+  String waitingAsksEdit(String app) {
+    return '$app がこれを変更しようとしています。';
+  }
+
+  @override
+  String get waitingAsksEditRemoved => '連携を解除したアプリがこれを変更しようとしています。';
+
+  @override
+  String waitingAsksDelete(String app) {
+    return '$app がこれを削除しようとしています。';
+  }
+
+  @override
+  String get waitingAsksDeleteRemoved => '連携を解除したアプリがこれを削除しようとしています。';
+
+  @override
+  String waitingChangedBy(String app) {
+    return '$app が変更';
+  }
+
+  @override
+  String get waitingChangedByRemoved => '連携を解除したアプリが変更';
+
+  @override
+  String waitingDeletedBy(String app) {
+    return '$app が削除';
+  }
+
+  @override
+  String get waitingDeletedByRemoved => '連携を解除したアプリが削除';
+
+  @override
+  String get waitingNow => '現在';
+
+  @override
+  String get waitingNew => '変更後';
+
+  @override
+  String get waitingBefore => '変更前';
+
+  @override
+  String get waitingNone => 'なし';
+
+  @override
+  String get waitingRemoved => '削除';
+
+  @override
+  String get waitingEmptySet => '入力なし';
+
+  @override
+  String waitingProtein(String n) {
+    return 'たんぱく質 $n g';
+  }
+
+  @override
+  String waitingCarbs(String n) {
+    return '炭水化物 $n g';
+  }
+
+  @override
+  String waitingFat(String n) {
+    return '脂質 $n g';
+  }
+
+  @override
+  String waitingReps(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countレップ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingFieldName => '名前';
+
+  @override
+  String get waitingFieldStart => '日時';
+
+  @override
+  String get waitingFieldLength => '時間';
+
+  @override
+  String get waitingFieldNotes => 'メモ';
+
+  @override
+  String get waitingFieldExercises => '種目';
+
+  @override
+  String get waitingFieldSets => 'セット';
+
+  @override
+  String waitingFieldSet(String exercise, int n) {
+    return '$exercise、セット$n';
+  }
+
+  @override
+  String get waitingFieldServings => '何人前';
+
+  @override
+  String get waitingFieldPerServing => '1人前';
+
+  @override
+  String get waitingFieldWater => '1日の合計';
+
+  @override
+  String get waitingFieldOrder => '種目の順番';
+
+  @override
+  String get waitingFieldFoodOrder => '食品の順番';
+
+  @override
+  String get waitingFieldOther => 'その他の項目';
+
+  @override
+  String get waitingPartial => 'この変更の一部はここに表示できません。';
+
+  @override
+  String get waitingTrashNote => '承認すると「最近削除した項目」に移り、28日間は元に戻せます。';
+
+  @override
+  String waitingAnswerBy(String when) {
+    return '$when までに回答しない場合、何も変わりません。';
+  }
+
+  @override
+  String waitingUndoUntil(String when) {
+    return '$when まで取り消せます。';
+  }
+
+  @override
+  String get waitingApprove => '承認';
+
+  @override
+  String get waitingRefuse => '拒否';
+
+  @override
+  String get waitingUndo => '取り消す';
+
+  @override
+  String get waitingSending => '送信中…';
+
+  @override
+  String waitingApplied(String name) {
+    return '$name を変更しました。ここで取り消せます。';
+  }
+
+  @override
+  String waitingAppliedDelete(String name) {
+    return '$name を削除しました。ここで取り消せます。';
+  }
+
+  @override
+  String waitingRefused(String name) {
+    return '$name はそのままです。';
+  }
+
+  @override
+  String waitingStale(String name) {
+    return 'アプリの依頼後に記録が変わったため、$name はそのままにしました。';
+  }
+
+  @override
+  String waitingExpired(String name) {
+    return '回答の期限が切れたため、$name は変更していません。';
+  }
+
+  @override
+  String get waitingGone => 'この依頼はもう確認待ちではありません。別の端末で回答した可能性があります。';
+
+  @override
+  String waitingUnsent(String name) {
+    return '$name には、まだアカウントに反映されていない変更がこのスマートフォンにあります。同期後にもう一度お試しください。';
+  }
+
+  @override
+  String get waitingAnswerFailed => '回答を確認できませんでした。もう一度お試しください。';
+
+  @override
+  String waitingUndone(String name) {
+    return '$name を前の状態に戻しました。';
+  }
+
+  @override
+  String waitingUndoStale(String name) {
+    return 'その後に記録が変わったため、$name は今は元に戻せません。';
+  }
+
+  @override
+  String waitingUndoExpired(String name) {
+    return '取り消しの期限が切れたため、$name は変更していません。';
+  }
+
+  @override
+  String get waitingUndoGone => 'もう取り消せません。別の端末で取り消した可能性があります。';
+
+  @override
+  String get waitingUndoFailed => '取り消しを確認できませんでした。もう一度お試しください。';
+
+  @override
+  String get waitingUnsure => '確認できませんでした。この一覧は現在の状態を示しています。';
+
+  @override
+  String waitingNotOnPhone(String name) {
+    return '$name はアカウントでは最新ですが、このスマートフォンに読み込めませんでした。「今日」を下に引いて更新してください。';
+  }
+
+  @override
+  String get waitingLoadFailed => '確認待ちの項目を読み込めませんでした。';
+
+  @override
+  String get waitingOff => 'このページは現在利用できません。';
+
+  @override
+  String get recentlyDeletedChoice =>
+      '「最近削除した項目」に移動し、28日間は元に戻せます。「完全に削除」を選ぶとすぐに削除され、元に戻せません。';
+
+  @override
+  String get recentlyDeletedChoiceMany =>
+      '「最近削除した項目」に移動し、28日間は元に戻せます。「完全に削除」を選ぶとすぐに削除され、元に戻せません。';
+
+  @override
+  String recentlyDeletedRunsNeverSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランはまだアップロードされていないため、元に戻せません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunBody => 'ランを地図や写真ごと削除します。';
+
+  @override
+  String get recentlyDeletedRunsBody => '選択したランを地図や写真ごと削除します。';
+
+  @override
+  String recentlyDeletedRunsMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランを削除しました。28日間は元に戻せます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunInUse =>
+      'このランは今は削除できません。まだ記録中か、募金ページに寄付が集まっています。';
+
+  @override
+  String recentlyDeletedRunsInUse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランは、記録中か、募金ページに寄付が集まっているため、削除しませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recentlyDeletedRunsNotAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランは、削除済みのため追加しませんでした。「最近削除した項目」から元に戻せます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recentlyDeletedMoved(String name) {
+    return '$name を削除しました。28日間は元に戻せます。';
+  }
+
+  @override
+  String recentlyDeletedNotDeleted(String name) {
+    return '$name は元に戻りました。「最近削除した項目」に移動できなかったため、削除されていません。';
+  }
 
   @override
   String get dataDownloadTitle => 'データをダウンロード';
@@ -10466,7 +10934,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefsAudioCues => '音声キュー';
 
   @override
-  String get prefsAudioCuesSubtitle => 'ラン中にスプリット・ペースなどの音声を読み上げます';
+  String get prefsAudioCuesSubtitle =>
+      'ラン中のスプリットやペースなどと、セッションプランの各ステップを音声で読み上げます';
 
   @override
   String get prefsMinimalVoiceCues => '最小限の音声キュー';
@@ -11532,9 +12001,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get goalEditorDeleteMessage => 'この目標と進捗の記録が削除されます。いつでも新しく作成できます。';
 
   @override
-  String get goalEditorCancel => 'キャンセル';
-
-  @override
   String get goalEditorSave => '保存';
 
   @override
@@ -11916,9 +12382,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get workoutEditErrRaceGoalTime => '目標タイムは 6:30:00 の形式で入力してください';
-
-  @override
-  String get workoutEditCancel => 'キャンセル';
 
   @override
   String get workoutEditSave => '保存';
@@ -12979,6 +13442,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymExerciseBack => '記録に戻る';
 
   @override
+  String get gymOlderLoadFailed => '以前のトレーニングを読み込めなかったため、記録は表示していません。';
+
+  @override
+  String get gymWorkoutOpenFailed => 'このトレーニングを開けませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get gymWorkoutGone => 'このトレーニングは削除されました。';
+
+  @override
   String get gymExerciseEmpty => 'この種目の履歴はまだありません。';
 
   @override
@@ -13007,6 +13479,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymDeleteConfirmBody => 'ワークアウトとそのセットが完全に削除されます。';
+
+  @override
+  String get gymDeleteUnsureBody => 'ワークアウトとそのセットを削除します。';
 
   @override
   String get clubEventMembersOnly => 'メンバー限定';
@@ -13106,9 +13581,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymEditorShare => 'フィードに共有';
-
-  @override
-  String get gymEditorCancel => 'キャンセル';
 
   @override
   String get gymEditorSave => 'ワークアウトを保存';
@@ -13344,6 +13816,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'ルーティンを完全に削除します。記録済みのワークアウトには影響しません。';
 
   @override
+  String get gymRoutineDeleteUnsureBody => 'ルーティンを削除します。記録済みのワークアウトには影響しません。';
+
+  @override
   String get gymRoutineDeleted => 'ルーティンを削除しました';
 
   @override
@@ -13382,13 +13857,78 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymRoutineEditorSave => 'ルーティンを保存';
 
   @override
-  String get gymRoutineEditorCancel => 'キャンセル';
-
-  @override
   String get gymRoutineEditorNeedTitle => 'ルーティンに名前を付けてください。';
 
   @override
   String get gymRoutineEditorNeedExercise => '名前付きの種目を少なくとも1つ追加してください。';
+
+  @override
+  String get gymRoutineEdit => '編集';
+
+  @override
+  String get gymRoutineEditorEditTitle => 'ルーティンを編集';
+
+  @override
+  String get gymRoutineEditorLoggedKept =>
+      'このルーティンですでに記録したワークアウトは、記録したときのまま変わりません。';
+
+  @override
+  String get gymRoutineEditorSharedNote =>
+      'このルーティンは共有されています。クラブ、公開ライブラリ、このルーティンを使うクラスに変更が表示されます。ほかの人がすでに作ったコピーは変わりません。';
+
+  @override
+  String get gymRoutineEditorNeedExerciseName =>
+      'すべての種目に名前を付けるか、その種目を削除してください。';
+
+  @override
+  String get gymRoutineEditorRepsRange => 'レップ数の範囲は、小さい数から大きい数の順に入力してください。';
+
+  @override
+  String get gymRoutineEditorMoveUp => '種目を上へ';
+
+  @override
+  String get gymRoutineEditorMoveDown => '種目を下へ';
+
+  @override
+  String gymRoutineEditorMoved(int position, int total) {
+    return '種目を$total件中$position番目に移動しました。';
+  }
+
+  @override
+  String get gymRoutineEditorChangedTitle => '編集中にこのルーティンが変更されました';
+
+  @override
+  String get gymRoutineEditorChangedBody =>
+      '開いた後に、接続済みのアプリ、別の端末、別のタブなど、ほかの場所で保存されました。入力した内容は残っています。自分の内容で上書き保存するか、新しいバージョンを読み込んで自分の変更を破棄してください。';
+
+  @override
+  String get gymRoutineEditorGoneTitle => '編集中にこのルーティンが削除されました';
+
+  @override
+  String get gymRoutineEditorGoneBody => '入力した内容は残っています。新しいルーティンとして保存できます。';
+
+  @override
+  String get gymRoutineEditorSaveAsNew => '新しいルーティンとして保存';
+
+  @override
+  String get gymRoutineEditorKeepMine => '自分の内容で上書き';
+
+  @override
+  String get gymRoutineEditorLoadNewer => '新しいバージョンを読み込む';
+
+  @override
+  String get gymRoutineEditorLoadNewerFailed =>
+      '新しいバージョンを読み込めませんでした。変更内容は残っています。';
+
+  @override
+  String gymRoutineEditorUnfinished(int sets) {
+    String _temp0 = intl.Intl.pluralLogic(
+      sets,
+      locale: localeName,
+      other: '$setsセット',
+    );
+    return 'このルーティンの未完了のワークアウトがあり、$_temp0記録されています。ルーティンを変更する前に、終了するかこのまま保存してください。古いバージョンのアプリを使っているスマートフォンでは、これらのセットが別の種目に入ってしまいます。';
+  }
 
   @override
   String get gymRoutineSaveAsRoutine => 'ルーティンとして保存';
@@ -14546,6 +15086,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String sessionRunRound(int round, int total) {
     return 'ラウンド $round / $total';
+  }
+
+  @override
+  String sessionRunRepeat(int repeat, int total) {
+    return 'セット $repeat / $total';
   }
 
   @override
@@ -20654,7 +21199,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'ワークアウトのステップが切り替わったとき、ワークアウトの終了時、ペースアラートのときに、画面がオフでも振動します。';
+      'ワークアウトのステップが切り替わったとき、ワークアウトの終了時、ペースアラートのときに、画面がオフでも振動します。セッションプランでは、開始、休憩、左右の切り替え、終了のたびに振動します。';
 
   @override
   String get phoneSurfaceWidgetHeader => '今日';
@@ -25243,6 +25788,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get planAppChangeUndoRefusedGoal => '元に戻せません：プランの目標タイムはその後再び変更されています。';
+
+  @override
   String get planAppChangeUndoRefusedRemoved =>
       '元に戻せません：含まれるワークアウトがその後削除されています。';
 
@@ -25265,6 +25813,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planAppChangeLoadFailed => '連携アプリがこのプランに行った変更を読み込めませんでした。';
+
+  @override
+  String planAppChangeLineGoal(String from, String to) {
+    return '目標タイム：$from → $to';
+  }
+
+  @override
+  String get planAppChangeLineGoalPaces => '今後のワークアウトのペースもこれに合わせて変わります。';
+
+  @override
+  String get planAppChangeGoalNone => 'なし';
+
+  @override
+  String planAppChangeRaceGoal(String time) {
+    return '目標タイム $time';
+  }
+
+  @override
+  String planAppChangeRacePriority(String priority) {
+    return '優先度$priority';
+  }
 
   @override
   String planAppChangeLineAdded(String line) {
@@ -25398,6 +25967,96 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'プランを破棄しました。';
+
+  @override
+  String connectedAppsLevelTitle(String name) {
+    return '$nameが変更できる範囲';
+  }
+
+  @override
+  String get connectedAppsLevelRead => '閲覧のみ';
+
+  @override
+  String get connectedAppsLevelReadHint => 'トレーニングを閲覧できますが、何も変更できません。';
+
+  @override
+  String get connectedAppsLevelAdd => '新しい記録の追加';
+
+  @override
+  String get connectedAppsLevelAddHint =>
+      '「変更できるもの」に挙げた操作と、アプリ自身が追加したものの取り消しができます。';
+
+  @override
+  String get connectedAppsLevelEdit => '追加・編集・削除';
+
+  @override
+  String get connectedAppsLevelEditHint =>
+      '上記のすべてに加えて、あなた自身が記録したものの編集と削除ができます。ただし、Threkirが有効にした場合のみです。その場合は、変更のたびにThrekirがあなたに確認します。';
+
+  @override
+  String connectedAppsLevelEditConfirmTitle(String name) {
+    return '$nameに編集と削除を許可しますか？';
+  }
+
+  @override
+  String connectedAppsLevelEditConfirmBody(String name) {
+    return '$nameは、あなた自身が記録したラン、ワークアウト、食事などを編集、削除できるようになります。ただし、Threkirが有効にした場合のみです。その場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは28日間復元できます。';
+  }
+
+  @override
+  String get connectedAppsLevelEditConfirm => '許可';
+
+  @override
+  String connectedAppsLevelSaved(String name, String level) {
+    return '$nameを「$level」に設定しました。';
+  }
+
+  @override
+  String get connectedAppsLevelFailed => '保存できませんでした。もう一度お試しください。';
+
+  @override
+  String connectedAppsLevelReconnect(String name) {
+    return '「追加・編集・削除」を選ぶには、先に$nameからもう一度接続してください。';
+  }
+
+  @override
+  String get connectedAppsLevelSaving => '保存中…';
+
+  @override
+  String connectedAppsLevelMixed(String name) {
+    return '$nameの接続ごとに設定が異なります。すべてに使う設定を1つ選んでください。';
+  }
+
+  @override
+  String connectedAppsLevelPartial(String name) {
+    return '$nameの接続の一部にだけ保存されました。もう一度お試しください。';
+  }
+
+  @override
+  String connectedAppsRevokePartial(String name) {
+    return '$nameの接続の一部は、まだアクセスできます。もう一度お試しください。';
+  }
+
+  @override
+  String connectedAppsConnections(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countか所から接続されています。',
+    );
+    return '$_temp0接続したアプリやコンピューターごとに個別にサインインします。アクセスを削除するとすべて切断されます。';
+  }
+
+  @override
+  String get connectedAppsLevelUnknown => '不明です。タップして選択してください。';
+
+  @override
+  String get connectedAppsLevelsLoadFailed => '各アプリが変更できる範囲を読み込めませんでした。';
+
+  @override
+  String connectedAppsOlderPage(String name) {
+    return 'このアプリは、下記の項目の一部がThrekirに追加される前に接続されたため、閲覧・変更できるものが少なくなっています。残りも許可するには、$nameからもう一度接続してください。';
+  }
 
   @override
   String get connectedAppsAccessHeading => '接続済みのアプリが閲覧・変更できるもの';
@@ -25777,7 +26436,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、完了したフォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、接続するときや、後から設定で、アプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
+      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、完了したフォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、接続するときや、後から設定で、アプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは28日間復元できます。';
+
+  @override
+  String get runDetailAlreadyInAccountTitle => 'すでにアカウントにあります';
+
+  @override
+  String get runDetailAlreadyInAccountBody =>
+      'このランは別の取り込み元からすでにアカウントに入っています。このスマートフォンのコピーには、もう一方にない可能性のある地図、ルート、メモ、変更があるため、アップロードせずにここに残しました。このコピーを削除するか、もう一方のランを削除してから「再試行」をタップしてこちらをアップロードしてください。';
 
   @override
   String get runDetailDeletedElsewhereTitle => '別のデバイスで削除されました';

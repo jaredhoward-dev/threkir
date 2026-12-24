@@ -36,6 +36,8 @@ import { loggableMessage } from '../util/loggable_message';
 import { isEntityId } from '../core/entity_id';
 import { withoutHealthConsentPrefs } from '../settings/settings_write';
 import { routeLinePoints } from '../routes/route_line_points';
+import { METADATA_KEYS } from '../core/schema';
+import { isCrossProviderDuplicate, type RunIdentity } from '../integrations/garmin_dedupe';
 
 export interface RestoreProgress {
 	stage: 'reading' | 'profile' | 'tracks' | 'runs' | 'routes' | 'logs' | 'done';
@@ -86,8 +88,10 @@ export interface RestoreResult {
 	tracksUploaded: number;
 	gymWorkoutsImported: number;
 	foodLogImported: number;
-	/** Runs the account already has under another id, left as they are. */
+	/** Runs the account already has under another id or in Recently deleted, left as they are. */
 	runsAlreadyHere: number;
+	/** Runs the runner deleted and can still restore. Not added again. */
+	runsInTrash: number;
 	/** The archive came from another account, so its rows got new ids. */
 	copied: boolean;
 	profileRestored: boolean;
@@ -130,8 +134,14 @@ export function noteIncompleteArchive(
 /** The rows an account already has, which decide the id a restored row gets. */
 export interface OwnedRows {
 	runIds: ReadonlySet<string>;
+	/** Runs in Recently deleted, by the id they had. */
+	trashedRunIds: ReadonlySet<string>;
 	/** `external_id` → run id, for the per-account unique index on it. */
 	runIdByExternalId: ReadonlyMap<string, string>;
+	/** Start and distance of every run, to tell one that came by another way. */
+	runIdentities: readonly RunIdentity[];
+	/** When a backup brought each run back, for the runs one did. */
+	restoredAtByRunId: ReadonlyMap<string, string>;
 	routeIds: ReadonlySet<string>;
 	gymWorkoutIds: ReadonlySet<string>;
 	foodIds: ReadonlySet<string>;
@@ -148,7 +158,7 @@ export function deadRunLink(error: unknown): 'route_id' | 'race_listing_id' | 'e
 	return m ? (m[1] as 'route_id' | 'race_listing_id' | 'event_id') : null;
 }
 
-async function upsertRunWithoutDeadLinks(backend: RestoreBackend, row: JsonObject): Promise<void> {
+async function upsertRunWithoutDeadLinks(backend: RestoreBackend, row: JsonObject): Promise<boolean> {
 	let next = row;
 	for (;;) {
 		try {
@@ -180,12 +190,17 @@ export interface RestoreBackend {
 	uploadTrack(path: string, bytes: Uint8Array): Promise<void>;
 	/** Called only for an account with health-data consent. */
 	uploadHeartRate(path: string, bytes: Uint8Array): Promise<void>;
+	removeRunFiles(paths: string[]): Promise<void>;
 	/** What the destination account holds now, read whole or rejected. */
 	fetchOwned(): Promise<OwnedRows>;
 	upsertGymWorkout(row: JsonObject): Promise<void>;
 	upsertGymSets(rows: JsonObject[]): Promise<void>;
 	upsertFood(rows: JsonObject[]): Promise<void>;
-	upsertRun(row: JsonObject): Promise<void>;
+	/**
+	 * False when the database skipped the run because it is in Recently
+	 * deleted, found by its id or by its `external_id`.
+	 */
+	upsertRun(row: JsonObject): Promise<boolean>;
 	upsertRoute(row: JsonObject): Promise<void>;
 	/**
 	 * Returns the subset of `ids` that exist in the destination
@@ -258,7 +273,10 @@ export interface RestoreOrchestrateOptions {
 
 const NOTHING_OWNED: OwnedRows = {
 	runIds: new Set(),
+	trashedRunIds: new Set(),
 	runIdByExternalId: new Map(),
+	runIdentities: [],
+	restoredAtByRunId: new Map(),
 	routeIds: new Set(),
 	gymWorkoutIds: new Set(),
 	foodIds: new Set()
@@ -282,6 +300,7 @@ export async function restoreOrchestrate(
 		gymWorkoutsImported: 0,
 		foodLogImported: 0,
 		runsAlreadyHere: 0,
+		runsInTrash: 0,
 		copied: false,
 		profileRestored: false,
 		warnings: [],
@@ -388,6 +407,7 @@ export async function restoreOrchestrate(
 
 		let i = 0;
 		const droppedRunColumns = new Set<string>();
+		const restoredAt = new Date().toISOString();
 		for (const r of runs) {
 			onProgress?.({ stage: 'runs', current: i, total: runs.length });
 			if (!isRowObject(r)) {
@@ -399,8 +419,23 @@ export async function restoreOrchestrate(
 			const newId = await idFor(origId, owned.runIds);
 			const holder =
 				typeof r.external_id === 'string' ? owned.runIdByExternalId.get(r.external_id) : undefined;
-			if (holder !== undefined && holder !== newId) {
+			const here = owned.runIds.has(newId);
+			const cameAnotherWay =
+				!here &&
+				isCrossProviderDuplicate(
+					{ startedAtMs: Date.parse(String(r.started_at)), distanceM: Number(r.distance_m ?? 0) },
+					owned.runIdentities
+				);
+			if ((holder !== undefined && holder !== newId) || cameAnotherWay) {
 				result.runsAlreadyHere++;
+				i++;
+				continue;
+			}
+
+			const warningsBefore = result.warnings.length;
+			// Before its files: Storage refuses those of a run in the trash.
+			if (!here && owned.trashedRunIds.has(newId)) {
+				result.runsInTrash++;
 				i++;
 				continue;
 			}
@@ -435,7 +470,14 @@ export async function restoreOrchestrate(
 					? r.event_id
 					: null;
 
-			const { activity_type, metadata } = coalesceRunActivity(r);
+			const { activity_type, metadata: archived } = coalesceRunActivity(r);
+			// The database announces a run it has not seen before. Stamped, one
+			// brought back is treated as an import instead (`run_is_import`).
+			// The upsert replaces the whole bag, so a stamp the account's own row
+			// has is carried: an archive made before then does not know it.
+			const stamp = here ? owned.restoredAtByRunId.get(newId) : restoredAt;
+			const metadata =
+				stamp === undefined ? archived : { ...archived, [METADATA_KEYS.restored_at]: stamp };
 			const row: JsonObject = {
 				...r,
 				id: newId,
@@ -467,8 +509,24 @@ export async function restoreOrchestrate(
 			for (const name of known.dropped) droppedRunColumns.add(name);
 
 			try {
-				await upsertRunWithoutDeadLinks(backend, known.row);
-				result.runsImported++;
+				if (await upsertRunWithoutDeadLinks(backend, known.row)) {
+					result.runsImported++;
+				} else {
+					result.runsInTrash++;
+					// Storage refuses a trashed run's files, which is no problem to report.
+					result.warnings.length = warningsBefore;
+					if (trackUrl !== undefined) result.tracksUploaded--;
+					// Found by its external id, so these went up under an id that no
+					// run or deleted run has, and nothing else would ever erase them.
+					const orphans = [trackUrl, hrSeriesUrl].filter((p) => p !== undefined);
+					if (!here && orphans.length > 0) {
+						try {
+							await backend.removeRunFiles(orphans);
+						} catch (e) {
+							warn(result, { kind: 'track', itemId: origId, error: e });
+						}
+					}
+				}
 			} catch (e) {
 				warn(result, { kind: 'run', itemId: origId, error: e });
 			}

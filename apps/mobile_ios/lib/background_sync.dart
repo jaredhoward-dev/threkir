@@ -164,7 +164,8 @@ Future<void> runBackgroundSyncCycle(
       .where((r) => !pendingDeleteIds.contains(r.id))
       .toList();
   if (stop()) return;
-  if (unsynced.isNotEmpty) {
+  final userId = api.userId;
+  if (unsynced.isNotEmpty && userId != null) {
     try {
       final outcome = await api.saveRunsBatch(unsynced);
       // Park before marking: a run left in neither set drains again next cycle,
@@ -172,12 +173,17 @@ Future<void> runBackgroundSyncCycle(
       // has already refused (decisions § 1070).
       if (outcome.blocked.isNotEmpty) await store.markBlocked(outcome.blocked);
       await store.noteRefused(outcome.refused);
+      final stored = outcome.alreadyStored;
+      await store.yieldToStored(stored,
+          owner: userId, holdsMore: outcome.holdsMore);
       final failed = outcome.failedIds;
-      await store.markManySynced(
-        unsynced.where((r) => !failed.contains(r.id)),
-      );
+      final landed = [
+        for (final r in unsynced)
+          if (!failed.contains(r.id) && !stored.containsKey(r.id)) r,
+      ];
+      await store.markManySynced(landed);
       debugPrint(
-        'Background sync: pushed ${unsynced.length - failed.length} '
+        'Background sync: pushed ${landed.length} '
         '(${outcome.retryable.length} deferred, '
         '${outcome.blocked.length} parked)',
       );

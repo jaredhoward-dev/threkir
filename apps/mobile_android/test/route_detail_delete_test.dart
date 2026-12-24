@@ -201,7 +201,7 @@ void main() {
       final store = await _pump(tester, api);
       await _openDelete(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       await tester.pump();
       await pumpUntil(
         tester,
@@ -234,7 +234,7 @@ void main() {
         final store = await _pump(tester, api);
         await _openDelete(tester);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
         await tester.pump();
         await pumpUntil(
           tester,

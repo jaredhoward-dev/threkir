@@ -468,6 +468,31 @@ void main() {
       expect(advice(tester), startsWith('Time on feet at easy effort'));
     });
 
+    testWidgets('the first of two long days says tomorrow is long too',
+        (tester) async {
+      PlanWorkoutRow longRun(String? advice) => PlanWorkoutRow(
+            id: 'fake-workout-id',
+            weekId: 'week-1',
+            scheduledDate: DateTime(2027, 2, 6),
+            kind: 'long',
+            targetDistanceM: 17000,
+            targetDurationSeconds: 7200,
+            manuallyCompleted: false,
+            advice: advice,
+          );
+      await pumpRow(tester, longRun('back_to_back'));
+      expect(advice(tester), startsWith('Time on feet at easy effort'));
+      expect(
+          tester
+              .widget<Text>(find.byKey(const Key('workoutDetailBackToBack')))
+              .data,
+          startsWith('Tomorrow is a long run too.'));
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpRow(tester, longRun(null));
+      expect(find.byKey(const Key('workoutDetailBackToBack')), findsNothing);
+    });
+
     testWidgets('a race past the marathon is run by effort', (tester) async {
       await pumpRow(
           tester,

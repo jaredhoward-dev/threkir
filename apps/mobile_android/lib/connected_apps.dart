@@ -6,6 +6,10 @@
 /// and `revokeGrant`): `GET` and `DELETE /auth/v1/user/oauth/grants`. The Dart
 /// SDK has no wrapper for them, so they go over HTTP with the session's token.
 ///
+/// How much each app may change is Threkir's own setting, not Auth's (issue
+/// #1684 P3.2): `list_connector_levels` and `set_connector_level`, which the
+/// database enforces.
+///
 /// Web twin: `apps/web/src/lib/components/ConnectedAppsCard.svelte`.
 library;
 
@@ -17,8 +21,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'backend_timeout.dart';
 import 'client_name.dart';
 
-class ConnectedApp {
-  const ConnectedApp({
+/// One client's approval, as Auth lists it.
+class ConnectedGrant {
+  const ConnectedGrant({
     required this.clientId,
     required this.name,
     required this.grantedAt,
@@ -26,28 +31,72 @@ class ConnectedApp {
 
   final String clientId;
 
-  /// The client's registered name, or its id when it registered none.
-  final String name;
+  /// What the client registered, unread text from a stranger until
+  /// [groupConnectedApps] cleans it.
+  final Object? name;
   final DateTime? grantedAt;
 }
 
-/// Duplicate rows for one client are shown once (N4).
-List<ConnectedApp> parseConnectedApps(Object? body) {
+/// One row on the screen. An app registers a new client for each place it
+/// connects from, so one runner can hold several grants all named "Claude".
+/// They are one app to the runner, and what is set or removed on the row is
+/// set or removed on every one.
+class ConnectedApp {
+  const ConnectedApp({
+    required this.name,
+    required this.clientIds,
+    required this.latestGrantedAt,
+  });
+
+  /// The registered name, or the client's id when it registered none.
+  final String name;
+  final List<String> clientIds;
+  final DateTime? latestGrantedAt;
+}
+
+int _newestFirst(DateTime? a, DateTime? b) {
+  if (a == null || b == null) {
+    return a == b ? 0 : (a == null ? 1 : -1);
+  }
+  return b.compareTo(a);
+}
+
+/// Parity pair: `groupConnectedApps` in `apps/web/src/lib/oauth/consent.ts`.
+List<ConnectedApp> groupConnectedApps(Iterable<ConnectedGrant> grants) {
+  final byName = <String, ConnectedApp>{};
+  for (final g in grants) {
+    final name = clientDisplayName(g.name) ?? g.clientId;
+    final key = name.toLowerCase();
+    final app = byName[key];
+    byName[key] = ConnectedApp(
+      name: app?.name ?? name,
+      clientIds: [...?app?.clientIds, g.clientId],
+      latestGrantedAt:
+          app != null && _newestFirst(app.latestGrantedAt, g.grantedAt) <= 0
+          ? app.latestGrantedAt
+          : g.grantedAt,
+    );
+  }
+  return byName.values.toList()
+    ..sort((a, b) => _newestFirst(a.latestGrantedAt, b.latestGrantedAt));
+}
+
+/// Duplicate rows for one client are read once.
+List<ConnectedGrant> parseConnectedGrants(Object? body) {
   if (body is! List) return const [];
   final seen = <String>{};
-  final out = <ConnectedApp>[];
+  final out = <ConnectedGrant>[];
   for (final g in body) {
     if (g is! Map) continue;
     final client = g['client'];
     if (client is! Map) continue;
     final id = client['id'];
     if (id is! String || id.isEmpty || !seen.add(id)) continue;
-    final name = clientDisplayName(client['name']) ?? id;
     final granted = g['granted_at'];
     out.add(
-      ConnectedApp(
+      ConnectedGrant(
         clientId: id,
-        name: name,
+        name: client['name'],
         grantedAt: granted is String ? DateTime.tryParse(granted) : null,
       ),
     );
@@ -55,9 +104,113 @@ List<ConnectedApp> parseConnectedApps(Object? body) {
   return out;
 }
 
+/// How much a connected app may change, least first. The names are the
+/// server's values.
+enum ConnectorLevel { read, add, edit }
+
+/// Null for anything the server could send that this build does not know, so
+/// a new level is never shown as one of these.
+ConnectorLevel? parseConnectorLevel(Object? value) {
+  for (final level in ConnectorLevel.values) {
+    if (level.name == value) return level;
+  }
+  return null;
+}
+
+/// The first consent page that offered [ConnectorLevel.edit]; web's
+/// `EDIT_LEVEL_PAGE`. The server refuses it to an app approved before.
+const kEditLevelPage = 3;
+
+class ConnectorAccess {
+  const ConnectorAccess({
+    required this.level,
+    this.canEdit = false,
+    this.olderPage = false,
+  });
+
+  /// Null when the server's level is not one this build knows.
+  final ConnectorLevel? level;
+
+  final bool canEdit;
+
+  /// The app was approved on an earlier consent page, so it gets only what
+  /// that page listed (decisions § 3189).
+  final bool olderPage;
+}
+
+Map<String, ConnectorAccess> parseConnectorLevels(Object? body) {
+  if (body is! List) return const {};
+  final out = <String, ConnectorAccess>{};
+  for (final row in body) {
+    if (row is! Map) continue;
+    final id = row['client_id'];
+    if (id is! String || id.isEmpty) continue;
+    final page = row['page_version'];
+    out[id] = ConnectorAccess(
+      level: parseConnectorLevel(row['level']),
+      canEdit: page is int && page >= kEditLevelPage,
+      olderPage: row['page_is_current'] == false,
+    );
+  }
+  return out;
+}
+
+/// One row's access, over every connection behind it.
+class AppLevel {
+  const AppLevel({
+    required this.level,
+    required this.mixed,
+    required this.canEdit,
+    required this.olderPage,
+  });
+
+  /// Null when the connections differ, or the server's level is not one this
+  /// build knows.
+  final ConnectorLevel? level;
+  final bool mixed;
+  final bool canEdit;
+  final bool olderPage;
+}
+
+/// Null when the server listed none of [clientIds]. A connection it does not
+/// list yet is not guessed at, and keeps editing from being offered.
+///
+/// Parity pair: `appLevel` in `apps/web/src/lib/oauth/consent.ts`.
+AppLevel? appLevel(
+  Map<String, ConnectorAccess> levels,
+  List<String> clientIds,
+) {
+  final own = [for (final id in clientIds) ?levels[id]];
+  if (own.isEmpty) return null;
+  final mixed = own.any((a) => a.level != own.first.level);
+  return AppLevel(
+    level: mixed ? null : own.first.level,
+    mixed: mixed,
+    canEdit: own.length == clientIds.length && own.every((a) => a.canEdit),
+    olderPage: own.any((a) => a.olderPage),
+  );
+}
+
 abstract class ConnectedAppsApi {
-  Future<List<ConnectedApp>> list();
+  /// Newest first.
+  Future<List<ConnectedGrant>> list();
   Future<void> revoke(String clientId);
+
+  /// By client id. Throws [ConnectorLevelsUnavailable] while the feature is
+  /// off.
+  Future<Map<String, ConnectorAccess>> levels();
+
+  /// Returns the level now in force, which the server decides; null when it
+  /// is one this build does not know.
+  Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level);
+}
+
+/// The levels are switched off (0A000), or this server has no such functions
+/// yet (PGRST202).
+class ConnectorLevelsUnavailable implements Exception {
+  const ConnectorLevelsUnavailable();
+  @override
+  String toString() => 'ConnectorLevelsUnavailable';
 }
 
 class ConnectedAppsException implements Exception {
@@ -65,6 +218,14 @@ class ConnectedAppsException implements Exception {
   final int status;
   @override
   String toString() => 'ConnectedAppsException($status)';
+}
+
+/// The server refused `edit` (55000): the app was approved on a consent page
+/// that did not offer it, so it has to be connected again first.
+class ConnectorReconnectRequired implements Exception {
+  const ConnectorReconnectRequired();
+  @override
+  String toString() => 'ConnectorReconnectRequired';
 }
 
 class SupabaseConnectedAppsApi implements ConnectedAppsApi {
@@ -119,15 +280,48 @@ class SupabaseConnectedAppsApi implements ConnectedAppsApi {
   }
 
   @override
-  Future<List<ConnectedApp>> list() async {
+  Future<List<ConnectedGrant>> list() async {
     final (status, body) = await _send('GET', _grants());
     if (status != 200) throw ConnectedAppsException(status);
-    return parseConnectedApps(jsonDecode(body));
+    return parseConnectedGrants(jsonDecode(body))
+      ..sort((a, b) => _newestFirst(a.grantedAt, b.grantedAt));
   }
 
   @override
   Future<void> revoke(String clientId) async {
     final (status, _) = await _send('DELETE', _grants({'client_id': clientId}));
     if (status < 200 || status >= 300) throw ConnectedAppsException(status);
+  }
+
+  @override
+  Future<Map<String, ConnectorAccess>> levels() => _levelCall(() async {
+    final rows = await _client.rpc<Object?>(
+      'list_connector_levels',
+      params: const {},
+      get: true,
+    );
+    return parseConnectorLevels(rows);
+  });
+
+  @override
+  Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level) =>
+      _levelCall(() async {
+        final now = await _client.rpc<Object?>(
+          'set_connector_level',
+          params: {'p_client_id': clientId, 'p_level': level.name},
+        );
+        return parseConnectorLevel(now);
+      });
+
+  Future<T> _levelCall<T>(Future<T> Function() call) async {
+    try {
+      return await call().timeout(timeout);
+    } on PostgrestException catch (e) {
+      if (e.code == '0A000' || e.code == 'PGRST202') {
+        throw const ConnectorLevelsUnavailable();
+      }
+      if (e.code == '55000') throw const ConnectorReconnectRequired();
+      rethrow;
+    }
   }
 }

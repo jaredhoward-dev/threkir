@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { getAdminClient } from '../fixtures/local-supabase';
+import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { readRow, readRows } from '../fixtures/db-read';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -126,6 +126,26 @@ test.describe('Strava archive import', () => {
 		await expect(result).toBeVisible({ timeout: 10_000 });
 		await result.getByRole('button', { name: 'Dismiss' }).click();
 		await expect(result).toHaveCount(0);
+	});
+
+	test('a run the runner deleted is not added again, and the page says where it is', async () => {
+		const id = newStravaId();
+		const archive = await buildStravaArchive([{ id, startedAt: daysAgo(2), name: 'Deleted since' }], {});
+		await page.goto('/settings/integrations');
+		await expect(await importArchive(page, archive)).toContainText('1 run added');
+		const [run] = await storedRuns(saga.id);
+		const client = await getUserClient(saga);
+		const { error } = await client.rpc('move_to_trash', { p_kind: 'run', p_id: run.id });
+		if (error) throw error;
+
+		await page.reload();
+		const again = await importArchive(page, archive);
+		await expect(again).toContainText('0 runs added');
+		await expect(again.getByTestId('runs-in-trash')).toContainText('1 run was not added, because you deleted it.');
+		await expect(again.getByTestId('import-failure-report')).toHaveCount(0);
+		expect(await storedRuns(saga.id)).toHaveLength(0);
+		await again.getByRole('link', { name: 'Recently deleted' }).click();
+		await expect(page.getByTestId('deleted-item')).toContainText('Deleted since');
 	});
 
 	test('a treadmill file gives the distance when the csv row has none', async () => {

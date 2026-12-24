@@ -16,7 +16,7 @@
 	} from '#lib/core/data.ts';
 	import type { ClubWithMeta } from '#lib/types.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
-	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import GymRoutineHistory from '#lib/components/GymRoutineHistory.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -120,18 +120,6 @@
 		if (!auth.user) return;
 		await load();
 	});
-
-	async function doDelete() {
-		try {
-			await deleteGymRoutine(routineId);
-			showToast(t('gym.routine.deleted'), 'success');
-			goto('/gym/routines');
-		} catch (e) {
-			console.error('routine delete failed', e);
-			confirmingDelete = false;
-			showToast(t('gym.routine.deleteFailed'), 'error');
-		}
-	}
 
 	function repLabel(s: { target_reps_min: number | null; target_reps_max: number | null }): string {
 		if (s.target_reps_min == null) return '—';
@@ -332,14 +320,19 @@
 	{/if}
 </div>
 
-<ConfirmDialog
-	open={confirmingDelete}
+<DeleteItemDialog
+	bind:open={confirmingDelete}
+	kind="gym_routine"
+	name={detail?.routine.title}
 	title={t('gym.routine.deleteConfirm.title')}
 	message={t('gym.routine.deleteConfirm.body')}
 	confirmLabel={t('gym.routine.delete')}
-	danger
-	onconfirm={doDelete}
-	oncancel={() => (confirmingDelete = false)}
+	failed={t('gym.routine.deleteFailed')}
+	deleted={t('gym.routine.deleted')}
+	mine={isOwner}
+	remove={(choice) => deleteGymRoutine(routineId, choice)}
+	ondeleted={() => goto('/gym/routines')}
+	data-testid="routine-delete-dialog"
 />
 
 <style>

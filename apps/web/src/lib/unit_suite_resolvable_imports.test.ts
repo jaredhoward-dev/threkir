@@ -90,11 +90,19 @@ function resolveFrom(dir: string, specifier: string): string | null {
 	return null;
 }
 
+/// Tests that replace the virtual modules themselves, through `registerHooks`,
+/// before importing what reaches them. Not walked: one that misses a module
+/// fails on its own import.
+const REPLACES_VIRTUAL_MODULES: Record<string, string> = {
+	'src/lib/core/capped_reads.test.ts': 'runs the shipped reads in data.ts against a capped PostgREST',
+};
+
 /// Every module the unit suite loads, each with the first test that reaches it.
 function loadedModules(): Map<string, string> {
 	const reachedFrom = new Map<string, string>();
 	for (const root of unitSuiteRoots()) {
 		for (const testFile of unitTestFiles(root)) {
+			if (relative(WEB_ROOT, testFile) in REPLACES_VIRTUAL_MODULES) continue;
 			const queue = [testFile];
 			while (queue.length > 0) {
 				const file = queue.pop()!;
@@ -137,6 +145,12 @@ test('importSites reads a multi-line clause and skips a type-only one', () => {
 		{ specifier: './side_effect', typeOnly: false },
 		{ specifier: '../lazy', typeOnly: false },
 	]);
+});
+
+test('each test exempted for replacing the virtual modules still does', () => {
+	for (const file of Object.keys(REPLACES_VIRTUAL_MODULES)) {
+		assert.match(readFileSync(join(WEB_ROOT, file), 'utf-8'), /\bregisterHooks\(/, `${file}: drop the exemption`);
+	}
 });
 
 test('the suite roots come from the test:unit script', () => {

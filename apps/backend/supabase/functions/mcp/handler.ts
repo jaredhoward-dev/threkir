@@ -133,10 +133,19 @@ import {
   trainingWriteErrorText,
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
+import { type RaceDeps, registerRaceTools } from './race_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
+import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
+import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
+import { type OwnDataDeps, registerOwnDataTools } from './own_data_tools.ts';
+import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tools.ts';
+import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
+import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
+import { registerWaterTools, type WaterDeps } from './water_tools.ts';
 import { type GearDeps, registerGearTools } from './gear_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
+import { type Restorable, RESTORE_NOTICE, restoreText } from './trash.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -230,19 +239,50 @@ export interface McpDeps extends RunDetailDeps {
   trainingWrites?: TrainingWriteDeps;
   /// Same flag: the draft, save and undo tools (decisions § 3113).
   planChanges?: PlanChangeDeps;
+  /// Absent, or the `race_write` flag off, and search_race_calendar is not
+  /// registered; draft_race_change needs `planChanges` too, which saves what it
+  /// drafts (decisions § 3229).
+  races?: RaceDeps;
   /// get_goals, and set_goals while the `goal_write` flag is on (decisions § 3119).
   goals?: GoalDeps;
+  /// Absent, or the `training_load_read` flag off, and get_training_load,
+  /// list_badges_and_streaks and list_challenges are not registered; the
+  /// functions read the same flag (decisions § 3203).
+  progress?: ProgressDeps;
   /// Absent, and list_gym_workouts and list_gym_routines are not registered
   /// (decisions § 3118).
   gym?: GymReadDeps;
   /// Absent, or the `gym_write` flag off, and the gym routine write tools are
   /// not registered at all; the functions read the same flag.
   gymWrites?: GymWriteDeps;
+  /// Absent, or the `gym_log_write` flag off, and log_gym_workout and
+  /// undo_gym_workout are not registered at all (decisions § 3201).
+  gymLog?: GymLogDeps;
+  /// Absent, or the `plan_upkeep` flag off, and mark_planned_workout and the
+  /// pause, resume, rename and end tools are not registered (decisions § 3219).
+  planUpkeep?: PlanUpkeepDeps;
+  /// Absent, or the `own_data_write` flag off, and request_gym_workout_edit,
+  /// request_gym_workout_delete and list_waiting_changes are not registered
+  /// (decisions § 3221). request_water_total also needs `water_write` and
+  /// `food_log`, and request_saved_meal_edit `saved_meals` (decisions § 3235).
+  ownData?: OwnDataDeps;
+  /// Absent, or the `saved_routes` flag off, and list_saved_routes,
+  /// rename_route and link_run_to_route are not registered; the functions read
+  /// the same flag (decisions § 3218).
+  savedRoutes?: SavedRouteDeps;
+  /// Absent, or the `saved_meals` flag off, and list_saved_meals and
+  /// get_saved_meal are not registered; log_saved_meal needs the `food_log` and `food_write` flags on
+  /// as well, as its function does (decisions § 3228).
+  savedMeals?: SavedMealDeps;
+  /// Absent, or the `water_write` flag off, and add_water and
+  /// correct_added_water are not registered; the functions read the same flag
+  /// (decisions § 3227).
+  water?: WaterDeps;
   /// Absent, or the `gear` flag off for the request, and no shoe or bike tool
   /// is registered; retire_gear and tag_run_gear need `gear_edit` too
   /// (decisions § 3198).
   gear?: GearDeps;
-  /// Same flag: drafting a whole plan, which only the app starts (§ 3115).
+  /// The `training_write` flag: drafting a whole plan, which only the app starts (§ 3115).
   planDrafts?: PlanDraftDeps;
   now?: () => number;
 }
@@ -256,7 +296,7 @@ export interface FoodWriteDeps {
   updateFoodEntry: (token: string, entryId: string, changes: FoodChanges) => Promise<{ entry: FoodLogRow; previous: FoodLogRow }>;
   /// Resolves to the row as it was; `repeated` when an earlier call within the
   /// day deleted it and this one changed nothing.
-  deleteFoodEntry: (token: string, entryId: string) => Promise<{ deleted: FoodLogRow; repeated: boolean }>;
+  deleteFoodEntry: (token: string, entryId: string) => Promise<{ deleted: FoodLogRow; repeated: boolean } & Restorable>;
 }
 
 export interface TrainingWriteDeps {
@@ -535,13 +575,48 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.training_write && deps.trainingWrites) registerTrainingWriteTools(server, deps.trainingWrites);
   if (flags.training_write && deps.planChanges) {
-    registerPlanChangeTools(server, deps.planChanges, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerPlanChangeTools(
+      server,
+      deps.planChanges,
+      (auth) => connectorAuth(auth as AuthInfo | undefined).token,
+      flags.race_write && deps.races !== undefined,
+    );
+  }
+  if (flags.race_write && deps.races) {
+    registerRaceTools(
+      server,
+      deps.races,
+      flags.training_write && deps.planChanges !== undefined,
+      (auth) => connectorAuth(auth as AuthInfo | undefined).token,
+    );
   }
   if (deps.goals) {
     registerGoalTools(server, deps.goals, flags.goal_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
   }
+  if (flags.training_load_read && deps.progress) {
+    registerProgressTools(server, deps.progress, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
+  }
   if (flags.gym_write && deps.gymWrites) {
     registerGymWriteTools(server, deps.gymWrites, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
+  }
+  if (flags.gym_log_write && deps.gymLog) {
+    registerGymLogTools(server, deps.gymLog, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.plan_upkeep && deps.planUpkeep) {
+    registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.own_data_write && deps.ownData) {
+    registerOwnDataTools(server, deps.ownData, { water: flags.water_write && flags.food_log, savedMeals: flags.saved_meals }, (auth) =>
+      connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.saved_routes && deps.savedRoutes) {
+    registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.saved_meals && deps.savedMeals) {
+    registerSavedMealTools(server, deps, deps.savedMeals, flags.food_log && flags.food_write ? deps.nutrition : undefined, now);
+  }
+  if (flags.water_write && deps.water) {
+    registerWaterTools(server, deps.water, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.gear && deps.gear) {
     registerGearTools(server, deps.gear, flags.gear_edit, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
@@ -830,7 +905,8 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
     {
       title: 'Delete a session plan',
       description:
-        'Deletes one of your own personal session plans for good: there is no undo. First name the plan to the runner (its title, and when it was last followed) and delete it only after they say yes in this conversation. Follow-along sessions already done with it stay in your history. Club plans, plans shared publicly and plans a club class follows cannot be deleted.',
+        'Deletes one of your own personal session plans. First name the plan to the runner (its title, and when it was last followed) and delete it only after they say yes in this conversation. Follow-along sessions already done with it stay in your history. Club plans, plans shared publicly and plans a club class follows cannot be deleted. ' +
+        RESTORE_NOTICE,
       inputSchema: fromJsonSchema<{ plan_id: string }>({
         type: 'object',
         properties: {
@@ -846,7 +922,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       if (!isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
       return await planWriteCall(
         () => writes.deletePlan(auth.token, args.plan_id),
-        (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : ''),
+        (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : '') + ` ${restoreText(r)}`,
       );
     },
   );

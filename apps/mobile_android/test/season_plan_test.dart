@@ -143,6 +143,26 @@ void main() {
     expect(last.targetDurationSeconds, 2700);
   });
 
+  test("a season and a fitted plan keep each week's advice", () {
+    final spring = _race('Spring Marathon', '2027-05-15', 42195, _a);
+    final weeks = _ok(_build([spring], 5)).plans.single.generated.weeks;
+    expect([
+      for (var i = 0; i < weeks.length; i++)
+        if (weeks[i].advice == 'step_back') i
+    ], [3, 7, 11]);
+
+    final generated = generatePlan(GeneratePlanInput(
+        goalEvent: GoalEvent.distanceFull,
+        startDate: DateTime(2027, 1, 24),
+        daysPerWeek: 5,
+        weeks: 16));
+    final fitted = fitPlanToRaceDay(generated, spring, 42195);
+    expect(identical(fitted, generated), isFalse);
+    expect([for (final w in fitted.weeks) w.advice],
+        [for (final w in generated.weeks) w.advice]);
+    expect(fitted.weeks.map((w) => w.advice), contains('step_back'));
+  });
+
   test(
       'an A race off a Sunday moves the race to race day and drops the days after it',
       () {

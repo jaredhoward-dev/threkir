@@ -93,7 +93,7 @@
             "items": [
               "Só quando o Threkir ativar, você escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e excluir. Se depois o Threkir ativar algo que não constava na tela de consentimento de um app conectado, isso fica desativado para esse app até você conectá-lo de novo ou permitir.",
               "O Threkir pergunta a você antes de cada uma dessas alterações, na conversa ou no Threkir. Se você não responder, nada muda.",
-              "O que o app exclui fica 30 dias em “Excluídos recentemente”. Você pode restaurar, ou excluir de vez a qualquer momento.",
+              "O que o app exclui fica 28 dias em **Excluídos recentemente**, em **Conta**, nas Configurações. Você pode restaurar, ou excluir de vez a qualquer momento. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]].",
               "As atividades da Saúde da Apple, da Conexão Saúde, do Strava e da Garmin ficam como estão. O mesmo vale para a distância e o tempo de uma corrida que você gravou.",
               "Com o último nível, ele também pode alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição, unidades, primeiro dia da semana e atividade padrão."
             ]
@@ -591,6 +591,32 @@
               "**Outros formatos** tem as opções anteriores: um backup feito no seu aparelho, suas corridas em JSON na web e os arquivos GPX sozinhos. Contas gratuitas podem pedir um download ao nosso servidor duas vezes por hora; contas Pro, oito vezes.",
               "Para trazer uma cópia de volta, abra **Importar corridas** em **Seus dados** e escolha **Restaurar uma cópia**."
             ]
+          }
+        ]
+      },
+      {
+        "heading": "Restaurar algo que você excluiu",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Só quando o Threkir ativar: um registro alimentar, um treino de academia, uma rotina de academia ou um plano de sessão que você excluir vai para **Excluídos recentemente** e fica lá por 28 dias. Depois disso, a exclusão é definitiva. Enquanto não estiver ativado, tudo o que você excluir é apagado de vez na hora."
+          },
+          {
+            "type": "steps",
+            "items": [
+              "Na web, abra **Conta** em Configurações e depois **Excluídos recentemente** em **Seus dados**. No app para celular, fica em **Conta**, na aba **Você**.",
+              "Selecione **Restaurar** para recuperar um item. A página mostra quanto tempo resta para cada um.",
+              "Para apagar um item antes, selecione **Excluir de vez** e confirme. Na web, você também pode escolher **Excluir de vez** ao excluir um treino de academia, uma rotina de academia ou um plano de sessão."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Se uma aula de um clube usar uma rotina de academia ou um plano de sessão que você excluir, a aula o perde na hora. Ao restaurar, ele só volta para a aula se você ainda a organizar e se nada mais tiver sido associado desde então."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "As corridas são ativadas separadamente. Depois disso, uma corrida restaurada volta com o mapa, as fotos, os kudos e os comentários. Se o Threkir disser que a exclusão não pode ser desfeita, a corrida é apagada de vez na hora."
           }
         ]
       },

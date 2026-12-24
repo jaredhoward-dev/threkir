@@ -24,9 +24,10 @@
 		planAppChangeLines,
 		type PlanAppChangeLine,
 		type PlanAppChangeLines,
+		type PlanAppGoalChange,
 		type PlanAppWorkoutState,
 	} from '#lib/training/plan_app_change.ts';
-	import { parseISO } from '#lib/training/training.ts';
+	import { fmtHms, parseISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 
 	interface Props {
@@ -53,14 +54,14 @@
 				appNameFor(clientId, clientName, appNames) ?? m('planAppChange.unknownApp');
 			cards = [
 				...drafts.map(
-					(row): Card => ({ kind: 'plan-draft', row, app: name(row.client_id, null), lines: planAppChangeLines(row.changes) }),
+					(row): Card => ({ kind: 'plan-draft', row, app: name(row.client_id, null), lines: planAppChangeLines(row.changes, row.goal) }),
 				),
 				...changes.map(
 					(row): Card => ({
 						kind: 'saved',
 						row,
 						app: name(row.client_id, row.client_name),
-						lines: planAppChangeLines(row.changes),
+						lines: planAppChangeLines(row.changes, row.goal),
 					}),
 				),
 			];
@@ -97,14 +98,27 @@
 		});
 	}
 
+	/// A race's time is its goal, so it is said beside the distance; any other
+	/// workout has one size.
 	function describe(s: PlanAppWorkoutState): string {
-		const size =
-			s.distanceM != null
-				? ` · ${fmtKm(s.distanceM)}`
-				: s.durationS != null
-					? ` · ${m('planChange.minutes', { n: Math.round(s.durationS / 60) })}`
-					: '';
-		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
+		const parts: (string | null)[] = [dayLabel(s.scheduledDate), workoutKindLabel(s.kind)];
+		const distance = s.distanceM === null ? null : fmtKm(s.distanceM);
+		if (s.kind === 'race') {
+			parts.push(
+				s.raceName,
+				distance,
+				s.durationS === null ? null : m('planAppChange.raceGoal', { time: fmtHms(s.durationS) }),
+				s.racePriority === null ? null : m('planAppChange.racePriority', { priority: s.racePriority }),
+			);
+		} else {
+			parts.push(distance ?? (s.durationS === null ? null : m('planChange.minutes', { n: Math.round(s.durationS / 60) })));
+		}
+		return parts.filter((p) => p !== null).join(' · ');
+	}
+
+	function goalText(g: PlanAppGoalChange): string {
+		const time = (s: number | null) => (s === null ? m('planAppChange.goalNone') : fmtHms(s));
+		return m('planAppChange.lineGoal', { from: time(g.beforeS), to: time(g.afterS) });
 	}
 
 	function lineText(l: PlanAppChangeLine): string {
@@ -192,6 +206,12 @@
 					<time datetime={card.row.created_at}>{when(card.row.created_at)}</time>
 				</p>
 				<ul class="diff">
+					{#if card.lines.goal}
+						<li data-testid="plan-app-change-goal">{goalText(card.lines.goal)}</li>
+						{#if card.lines.goal.pacesFollow}
+							<li>{m('planAppChange.lineGoalPaces')}</li>
+						{/if}
+					{/if}
 					{#each card.lines.lines as l, i (i)}
 						<li>{lineText(l)}</li>
 					{/each}

@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import {
 		fetchRunsForRecap,
 		fetchRecapExtras,
+		type RecapCounts,
 		fetchRecapParkCourses,
 		publishRecap,
 		type RecapRun
@@ -16,19 +17,22 @@
 	import { recapCardText } from '#lib/share/recap_card_text.ts';
 	import { recapCardLayout, type RecapCardAspect } from '#lib/share/recap_card_layout.ts';
 	import { buildRecapShareCanonical } from '#lib/share/share_recap_meta.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import RecapView from '#lib/components/RecapView.svelte';
 	import { rasterizeSvgToPng } from '#lib/format/svg_raster.ts';
 	import { fmtKm, getUnit } from '#lib/format/units.svelte.ts';
+	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { Run } from '#lib/types.ts';
 
 	let runs = $state<RecapRun[]>([]);
-	let extras = $state<{ photoCount: number; personalRecordCount: number }>({
+	let extras = $state<RecapCounts>({
 		photoCount: 0,
 		personalRecordCount: 0
 	});
 	let loading = $state(true);
+	let loadError = $state<string | null>(null);
 	let parkSummary = $state<RecapParkSummary>(recapParkSummary([]));
 	let recap = $state<YearInRunningRecap | null>(null);
 	let publishing = $state(false);
@@ -39,7 +43,11 @@
 	const videoRequested = $derived(page.url.searchParams.get('video') === '1');
 	let valid = $derived(!Number.isNaN(year) && year >= 2010 && year <= 2100);
 
-	onMount(async () => {
+	onMount(load);
+
+	async function load() {
+		loading = true;
+		loadError = null;
 		await auth.ready();
 		if (!auth.user) {
 			loading = false;
@@ -53,17 +61,26 @@
 				.then((rows) => (parkSummary = recapParkSummary(rows)))
 				.catch((e) => console.warn('recap park courses read failed', e));
 		}
-		[runs, extras] = await Promise.all([
-			valid ? fetchRunsForRecap(yr) : Promise.resolve([] as RecapRun[]),
-			valid ? fetchRecapExtras(yr) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
-		]);
+		try {
+			[runs, extras] = await Promise.all([
+				valid ? fetchRunsForRecap(yr) : Promise.resolve([] as RecapRun[]),
+				valid ? fetchRecapExtras(yr) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
+			]);
+		} catch (e) {
+			loadError = errorCopy(e, t, 'recap: loadError');
+		}
 		loading = false;
-	});
+	}
+
+	async function reloadExtras() {
+		extras = await fetchRecapExtras(year);
+	}
 
 	$effect(() => {
 		if (!valid) return;
 		recap = buildYearInRunningRecap(runs, year, {
-			...extras,
+			photoCount: extras.photoCount ?? undefined,
+			personalRecordCount: extras.personalRecordCount ?? undefined,
 			parkCourseCount: parkSummary.courseCount,
 			parkCount: parkSummary.parkCount
 		});
@@ -123,6 +140,16 @@
 		if (!recap || publishing) return;
 		publishing = true;
 		try {
+			// A published snapshot is frozen, so a count nobody could read must
+			// not go out as a zero.
+			if (extras.photoCount === null || extras.personalRecordCount === null) {
+				await reloadExtras();
+				await tick();
+				if (extras.photoCount === null || extras.personalRecordCount === null) {
+					showToast(t('recap.publishFailed'), 'error');
+					return;
+				}
+			}
 			const id = await publishRecap('year', String(recap.year), recap);
 			if (!id) {
 				showToast(t('recap.publishFailed'), 'error');
@@ -159,6 +186,21 @@
 		<p class="muted">{t('recap.loadingYear')}</p>
 	{:else if !auth.user}
 		<p class="muted">{t('recap.signInPrompt')}</p>
+	{:else if loadError}
+		<EmptyState
+			icon="error"
+			tone="danger"
+			title={t('runs.loadFailed')}
+			text={loadError}
+			role="alert"
+			data-testid="recap-load-error"
+		>
+			{#snippet actions()}
+				<button type="button" class="btn btn-primary" data-testid="recap-load-retry" onclick={load}>
+					{t('runs.retry')}
+				</button>
+			{/snippet}
+		</EmptyState>
 	{:else if recap == null || recap.runCount === 0}
 		<header class="hero-empty">
 			<p class="kicker">{year}</p>
@@ -176,6 +218,8 @@
 			onsharestory={() => shareRecap('story')}
 			onpublish={publishAndShareLink}
 			{publishing}
+			unread={{ photos: extras.photoCount === null, records: extras.personalRecordCount === null }}
+			onretryunread={reloadExtras}
 			parks={parkSummary.parks}
 			video={{
 				title: t('recap.shareTitle', { year: recap.year }),

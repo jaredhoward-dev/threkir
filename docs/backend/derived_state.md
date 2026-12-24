@@ -255,7 +255,7 @@ retention cron referenced in a comment that was never created.
 - **What it caches:** the exercise grouping key for one logged set —
   `normalise_exercise_name(exercise_name)`. Every RPC that groups a lifter's
   history (`gym_exercise_names`, `gym_exercise_records`,
-  `gym_exercise_set_history`, `gym_exercise_set_history_batch`,
+  `gym_exercise_set_history`, `gym_exercise_set_history_batch`, `gym_exercise_sets`,
   `gym_workout_summaries`) folded the name once per `gym_sets` row inside its
   own scan until `20270706000002`; they read the column now. Measured on a
   15,000-set history the same aggregate went from 66-74 ms to 4.9-5.4 ms, and
@@ -687,6 +687,16 @@ TS route coverage measure over a stored track (issue #1636,
 ## `run_deletions`
 
 Not a cache of another table: the runs it names are gone, so nothing can rebuild it. The contract is with `runs`: a runner's id is in `run_deletions` or in `runs`, never both. `runs_record_deletions` (AFTER DELETE) and `runs_clear_deletions` (AFTER INSERT), both statement triggers in the deleting or inserting transaction, keep it. A phone deletes its copies on it, so a row left behind for a live run would matter; the phone therefore checks `runs` too. Kept 365 days. Migration `20280329100000`, [decisions § 3160](../architecture/decisions.md); pgtap `run_deletions_test.sql`.
+
+## `deleted_items`
+
+Not a cache: the rows it holds are gone from their own tables, and nothing may derive a total, record or list from it. What it owes the caches is on restore. Rows go back through ordinary inserts, so `gym_workouts.set_count` / `volume_kg` are recomputed by `gym_sets_maintain_totals` and the exercise keys are stamped again, and the result equals what was deleted. `gym_routines.exercise_count` is client-stamped and comes back as stored. Kept 28 days. Migration `20280422110000`, [decisions § 3202](../architecture/decisions.md); pgtap `deleted_items_test.sql`.
+
+A run (migration `20280501100000`, [decisions § 3224](../architecture/decisions.md)) touches more of them. `private.run_references()` names every column that points at one and says what happens to it: rows that record something are kept and put back as they were (segment and course times with their moderation state, improvements, matched track, extents, coverage, motion, shoes, photos, kudos and comments), and what is worked out is left to its own trigger (`personal_records`, `routes.run_count`, challenge totals) or linked again (`plan_workouts`, `event_results`). During a restore `threkir.restoring_run` is set for the transaction: nothing goes into `notifications` or `jobs`, and the triggers that judge a new row leave the saved one alone. A new table that points at a run, or a new insert or delete trigger on `runs`, fails `deleted_runs_test.sql` until it is added there.
+
+## `change_requests`
+
+Not a cache: what connected apps asked to change, until the runner answers or can no longer undo it, and nothing may derive a total from it. An approved edit updates `gym_workouts` and replaces its `gym_sets` with ordinary statements, so `gym_sets_maintain_totals` recomputes `set_count` / `volume_kg`; its undo puts the same rows back, ids included. A delete and its undo go through `deleted_items`. An approved water total is written to `water_intake` with `app_ml` capped at it, and a saved meal's or recipe's foods are replaced with their count; each undo puts back what was there. Triggers remove a request when its workout, saved meal or recipe goes, or a workout leaves `deleted_items`; another closes an app's waiting requests when its row in `private.connector_app_levels` goes or is no longer `edit`. Kept 28 days at most. Migrations `20280430100000` and `20280507100000`, [decisions § 3221, § 3235](../architecture/decisions.md); pgtap `change_requests_test.sql`, `change_requests_water_and_meals_test.sql`.
 
 ## Adding a new derived cache
 

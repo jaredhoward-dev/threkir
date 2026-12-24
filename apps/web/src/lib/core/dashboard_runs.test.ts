@@ -7,14 +7,14 @@
 // shape — pinned by the source guard in data.test.ts). What MUST be
 // proven is the risk the window introduces: that no dashboard card
 // computation silently goes blank or wrong when it only sees the last
-// ~2 years instead of all runs ever. Every consumer here is recency-
-// scoped (90-day load curve, this-week goal, recency-weighted race
+// ~2 years instead of all runs ever. The consumers checked here are
+// recency-scoped (90-day load curve, this-week goal, recency-weighted race
 // predictor, day streak), so the windowed set must produce the SAME
-// answer the full history would — that's the safety contract.
+// answer the full history would — that's the safety contract. That the
+// window arrives whole, past PostgREST's row cap, is `capped_reads.test.ts`.
 //
-// Runs with cwd = apps/web (`test:unit`). data.ts can't be imported here
-// (it pulls the supabase singleton + `$app/env`), so the window contract is
-// imported from the pure `./dashboard_runs` sibling that data.ts uses.
+// Runs with cwd = apps/web (`test:unit`). The window contract is imported
+// from the pure `./dashboard_runs` sibling that data.ts uses.
 
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';

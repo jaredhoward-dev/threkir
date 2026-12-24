@@ -72,6 +72,32 @@ export const guide: Guide = {
 			],
 		},
 		{
+			heading: 'Restore something you deleted',
+			blocks: [
+				{
+					type: 'p',
+					text: 'Only once Threkir switches it on: a food entry, gym workout, gym routine or session plan you delete goes to **Recently deleted** and stays there for 28 days. After that it is deleted for good. While it is not switched on, anything you delete is gone for good straight away.',
+				},
+				{
+					type: 'steps',
+					items: [
+						'On the web, open **Account** in Settings, then **Recently deleted** under **Your data**. In the phone app, it is under **Account** in the **You** tab.',
+						'Select **Restore** to put an item back. The page shows how long each item has left.',
+						'To remove an item sooner, select **Delete for good** and confirm. On the web, you can also choose **Delete for good** when you delete a gym workout, gym routine or session plan.',
+					],
+				},
+				{
+					type: 'p',
+					text: 'If a club class uses a gym routine or session plan you delete, the class loses it straight away. Restoring puts it back on the class only if you still organise the class and nothing else was attached to it since.',
+				},
+				{
+					type: 'note',
+					tone: 'caution',
+					text: 'Runs are switched on separately. Once they are, a run you restore comes back with its map, photos, kudos and comments. If Threkir says a delete can\'t be undone, the run is gone for good straight away.',
+				},
+			],
+		},
+		{
 			heading: 'Delete your account',
 			blocks: [
 				{

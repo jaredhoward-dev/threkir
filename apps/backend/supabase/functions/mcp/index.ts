@@ -27,15 +27,23 @@ import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type Se
 import type { FoodLogRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
+import { restorableOf } from './trash.ts';
 import { parseConsentPage } from './consent_page.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
+import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_route_tools.ts';
+import { savedMealLogRow, type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
+import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import type { GearAddReply, GearRetireReply, GearRow, GearTagReply } from './gear_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
+import type { RaceSearchReply } from './race_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
+import type { AskedChange, WaitingChange } from './own_data_tools.ts';
+import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
+import type { AddedWater, CorrectedWater } from './water_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -330,7 +338,100 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_delete_gym_routine', { p_id: routineId }).single();
       if (error) throw gymWriteFailure(error, 'gym_routine_delete_failed');
       const row = data as { id: string; title: string; workouts_kept: number };
-      return { routine_id: row.id, title: row.title, workouts_kept: row.workouts_kept };
+      return { routine_id: row.id, title: row.title, workouts_kept: row.workouts_kept, ...restorableOf(data) };
+    },
+  },
+  // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3201).
+  gymLog: {
+    logWorkout: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_log_gym_workout', { payload: payload as unknown as Json })
+        .single();
+      if (error) throw gymWriteFailure(error, 'gym_workout_create_failed');
+      const row = data as { id: string; started_at: string; set_count: number; volume_kg: number; repeated: boolean };
+      return {
+        workout_id: row.id,
+        started_at: row.started_at,
+        set_count: row.set_count,
+        volume_kg: row.volume_kg,
+        repeated: row.repeated === true,
+      };
+    },
+    undoWorkout: async (token, workoutId) => {
+      const { data, error } = await userClient(token).rpc('mcp_undo_gym_workout', { p_id: workoutId }).single();
+      if (error) throw gymWriteFailure(error, 'gym_workout_undo_failed');
+      const row = data as { id: string; started_at: string };
+      return { workout_id: row.id, started_at: row.started_at, ...restorableOf(data) };
+    },
+  },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3221).
+  ownData: {
+    requestWorkoutEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_workout_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'gym_workout_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestWorkoutDelete: async (token, workoutId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_workout_delete', { p_workout_id: workoutId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'gym_workout_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestWaterTotal: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_request_water_total', { payload });
+      if (error) throw gymWriteFailure(error, 'water_total_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestSavedMealEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_saved_meal_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'saved_meal_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+    waitingChanges: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_waiting_changes');
+      if (error) throw gymWriteFailure(error, 'waiting_changes_read_failed');
+      return data as unknown as WaitingChange[];
+    },
+  },
+  // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
+  planUpkeep: {
+    markWorkout: async (token, workoutId, done, confirmed) => {
+      const { data, error } = await userClient(token).rpc('mcp_mark_planned_workout', {
+        p_workout_id: workoutId,
+        p_done: done,
+        p_confirmed: confirmed,
+      });
+      if (error) throw trainingWriteFailure(error, 'planned_workout_mark_failed');
+      return data as unknown as MarkedWorkout;
+    },
+    pause: async (token, planId) => {
+      const { data, error } = await userClient(token).rpc('mcp_pause_training_plan', { p_plan_id: planId });
+      if (error) throw trainingWriteFailure(error, 'training_plan_pause_failed');
+      return data as unknown as UpkeptPlan;
+    },
+    resume: async (token, planId, newEndDate) => {
+      const { data, error } = await userClient(token).rpc('mcp_resume_training_plan', {
+        p_plan_id: planId,
+        ...(newEndDate === null ? {} : { p_new_end_date: newEndDate }),
+      });
+      if (error) throw trainingWriteFailure(error, 'training_plan_resume_failed');
+      return data as unknown as ResumedPlan;
+    },
+    rename: async (token, planId, currentName, newName) => {
+      const { data, error } = await userClient(token).rpc('mcp_rename_training_plan', {
+        p_plan_id: planId,
+        p_current_name: currentName,
+        p_new_name: newName,
+      });
+      if (error) throw trainingWriteFailure(error, 'training_plan_rename_failed');
+      return data as unknown as RenamedPlan;
+    },
+    end: async (token, planId, endAs) => {
+      const { data, error } = await userClient(token).rpc('mcp_end_training_plan', { p_plan_id: planId, p_end_as: endAs });
+      if (error) throw trainingWriteFailure(error, 'training_plan_end_failed');
+      return data as unknown as UpkeptPlan;
     },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
@@ -356,7 +457,7 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_delete_session_plan', { p_id: planId }).single();
       if (error) throw planWriteFailure(error, 'session_plan_delete_failed');
       const row = data as { id: string; title: string; sessions_kept: number };
-      return { plan_id: row.id, title: row.title, sessions_kept: row.sessions_kept } satisfies PlanDeleteResult;
+      return { plan_id: row.id, title: row.title, sessions_kept: row.sessions_kept, ...restorableOf(data) } satisfies PlanDeleteResult;
     },
   },
   // Off unless both `mcp_food_write` and `mcp_food_log` are on (decisions
@@ -378,7 +479,11 @@ const handler = makeMcpHandler({
     deleteFoodEntry: async (token, entryId) => {
       const { data, error } = await userClient(token).rpc('mcp_delete_food_entry', { p_id: entryId });
       if (error) throw foodWriteFailure(error);
-      return { deleted: foodRow(data), repeated: (data as { repeated?: unknown } | null)?.repeated === true };
+      return {
+        deleted: foodRow(data),
+        repeated: (data as { repeated?: unknown } | null)?.repeated === true,
+        ...restorableOf(data),
+      };
     },
   },
   // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):
@@ -404,6 +509,78 @@ const handler = makeMcpHandler({
         visibility: runVisibility(row.is_public, row.followers_only),
         repeated: row.repeated === true,
       } satisfies ManualRunResult;
+    },
+  },
+  // While `mcp_training_load_read` is on (decisions § 3203).
+  progress: {
+    trainingLoad: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_training_load');
+      if (error) throw trainingWriteFailure(error, 'training_load_read_failed');
+      return data as unknown as TrainingLoadRow;
+    },
+    badges: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_badges_and_streaks');
+      if (error) throw trainingWriteFailure(error, 'badges_read_failed');
+      return data as unknown as BadgesRow;
+    },
+    challenges: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_challenges');
+      if (error) throw trainingWriteFailure(error, 'challenges_read_failed');
+      return data as unknown as ChallengesRow;
+    },
+  },
+  // Off unless the `mcp_saved_routes` feature flag is on (decisions § 3218).
+  savedRoutes: {
+    list: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_saved_routes');
+      if (error) throw trainingWriteFailure(error, 'saved_routes_read_failed');
+      return data as unknown as SavedRoutesRow;
+    },
+    rename: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_rename_saved_route', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'saved_route_rename_failed');
+      return data as unknown as RouteRenameReply;
+    },
+    linkRun: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_link_run_to_route', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'saved_route_link_failed');
+      return data as unknown as RouteLinkReply;
+    },
+  },
+  // Off unless the `mcp_saved_meals` feature flag is on (decisions § 3228).
+  savedMeals: {
+    list: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_saved_meals');
+      if (error) throw foodWriteFailure(error);
+      return data as unknown as SavedMealsRow;
+    },
+    get: async (token, savedMealId) => {
+      const { data, error } = await userClient(token).rpc('mcp_get_saved_meal', { p_id: savedMealId });
+      if (error) throw foodWriteFailure(error);
+      return data as unknown as SavedMealFoodsRow;
+    },
+    log: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_log_saved_meal', { payload });
+      if (error) throw foodWriteFailure(error);
+      const rows = data ?? [];
+      return { logged: rows.map((r) => savedMealLogRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
+    },
+  },
+  // Off unless the `mcp_water_write` feature flag is on (decisions § 3227).
+  water: {
+    add: async (token, water) => {
+      const { data, error } = await userClient(token).rpc('mcp_add_water', { payload: water });
+      if (error) throw trainingWriteFailure(error, 'water_add_failed');
+      return data as unknown as AddedWater;
+    },
+    correct: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_correct_added_water', {
+        p_addition_id: change.addition_id,
+        p_amount: change.amount,
+        p_unit: change.unit,
+      });
+      if (error) throw trainingWriteFailure(error, 'water_correct_failed');
+      return data as unknown as CorrectedWater;
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions
@@ -469,6 +646,29 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_undo_plan_change', { p_change_id: changeId });
       if (error) throw trainingWriteFailure(error, 'plan_change_undo_failed');
       return data as unknown as UndoReply;
+    },
+  },
+  // Off unless the `mcp_race_write` feature flag is on (decisions § 3229).
+  races: {
+    search: async (token, search) => {
+      const { data, error } = await userClient(token).rpc('mcp_search_races', {
+        p_name: search.name,
+        p_place: search.place,
+        p_distance: search.distance,
+        p_from: search.from,
+        p_to: search.to,
+        p_limit: search.limit,
+      });
+      if (error) throw trainingWriteFailure(error, 'race_search_failed');
+      return data as unknown as RaceSearchReply;
+    },
+    draft: async (token, change, planId) => {
+      const { data, error } = await userClient(token).rpc('mcp_draft_race_change', {
+        p_change: change as unknown as Json,
+        ...(planId === null ? {} : { p_plan_id: planId }),
+      });
+      if (error) throw trainingWriteFailure(error, 'race_change_draft_failed');
+      return data as unknown as DraftReply;
     },
   },
   // Same flag (decisions § 3115): a whole plan is drafted here and started

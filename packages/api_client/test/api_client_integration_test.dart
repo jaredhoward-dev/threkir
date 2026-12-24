@@ -781,6 +781,9 @@ void main() {
           perSide: false,
           tempo: null,
           cue: null,
+          repeats: 1,
+          restS: null,
+          sideOrder: 'alternate',
         ),
       ];
       await api.createSessionPlan(

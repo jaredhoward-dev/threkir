@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show TextLane;
 
+import '../lib/deleted_items.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/screens/gym_detail_screen.dart';
@@ -42,7 +43,8 @@ class _CountingGymStore extends LocalGymStore {
 
 class _ThrowingDeleteGymStore extends LocalGymStore {
   @override
-  Future<void> deleteLocal(String id) async {
+  Future<void> deleteLocal(String id,
+      {DeletePromise promise = DeletePromise.none}) async {
     throw StateError('disk full');
   }
 }

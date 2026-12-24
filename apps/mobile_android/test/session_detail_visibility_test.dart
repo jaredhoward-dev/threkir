@@ -29,6 +29,8 @@ SessionPlanItemRow _item() => SessionPlanItemRow(
       kind: 'hold',
       durationS: 30,
       perSide: false,
+      repeats: 1,
+      sideOrder: 'alternate',
     );
 
 class _FakeApi extends ApiClient {

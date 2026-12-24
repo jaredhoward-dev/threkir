@@ -40,6 +40,8 @@ interface StubOptions {
   existingRuns?: Array<{ id: string; started_at: string | null; distance_m: number | null } & Record<string, unknown>>;
   rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown } | undefined;
   failInsertFor?: (row: Record<string, unknown>) => boolean;
+  /// Inserts the database takes and keeps no row for: a run in the trash.
+  notKept?: (row: Record<string, unknown>) => boolean;
   /// The row a read of one held Strava run answers with.
   heldRun?: Record<string, unknown>;
 }
@@ -125,6 +127,8 @@ function dbStub(opts: StubOptions = {}): Stub {
             return chain(
               fails
                 ? { data: null, error: { code: '23505', message: 'duplicate' } }
+                : opts.notKept?.(row) === true
+                ? { data: null, error: null }
                 : { data: { id: `run_${++insertSeq}` }, error: null },
             );
           },
@@ -734,4 +738,15 @@ Deno.test('each shoe is looked up once, and a run here without one is linked', a
   );
   const linked = stub.rpcs.filter((r) => r.name === 'link_strava_gear').map((r) => r.args.p_run_id);
   assertEquals(linked, ['run_1', 'run_1', 'run_2', 'old']);
+});
+
+Deno.test('a run in Recently deleted is counted as skipped, and the sync still finishes', async () => {
+  const stub = dbStub({ notKept: (row) => row.external_id === 'strava:1' });
+  await withStrava(
+    (url) => url.includes('/streams') ? reply({}, 404) : reply([activity({ id: 1 }), activity({ id: 2 })]),
+    async () => {
+      const res = await backfill(stub.client, 'u1', 'tok', 90, { client: stub.client, callerId: 'u1' });
+      assertEquals([res.imported, res.skipped, res.failed, res.complete], [1, 1, 0, true]);
+    },
+  );
 });

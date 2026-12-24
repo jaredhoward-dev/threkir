@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'backend_timeout.dart';
+import 'deleted_items.dart';
 
 /// Sync state for a single offline-first row. Mirrors the lifecycle of an
 /// offline CRUD entry: a freshly-created row is `pendingCreate` until the
@@ -247,10 +248,59 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   static const _createSentKey = 'create_sent';
 
+  /// What the runner was told about each tombstone, so the drain keeps to it
+  /// however much later it is sent.
+  final Map<String, DeletePromise> _promises = {};
+
+  static const _promiseKey = 'delete_promise';
+
+  @protected
+  DeletePromise deletePromiseOf(String id) =>
+      _promises[id] ?? DeletePromise.none;
+
+  /// What each tombstone changed in its row's record, so the row can come back
+  /// with its clock and its unsent edit.
+  final Map<String, Map<String, dynamic>> _beforeDelete = {};
+
+  static const _beforeDeleteKey = 'before_delete';
+
+  /// Told of each item a drain put back because it was promised as restorable
+  /// and there was no trash to take it. Static because the answer can reach any
+  /// store, long after the screen that deleted the item has gone.
+  static void Function(DeletedItemKind kind, String name)? onDeleteNotKept;
+
+  /// Rows whose delete the server answered by putting them in Recently
+  /// deleted, for the screen that asked to say so.
+  final Set<String> _trashed = <String>{};
+
+  bool wentToTrash(String id) =>
+      _trashed.contains(id) && !rowsById.containsKey(id);
+
+  @protected
+  void noteDeleteAnswer(String id, TrashMove answer) =>
+      answer == TrashMove.moved ? _trashed.add(id) : _trashed.remove(id);
+
+  /// Whether the server holds row [id]. False for a row never sent and for one
+  /// whose INSERT has no answer yet.
+  bool isOnServer(String id) => switch (rowsById[id]?.syncState) {
+        SyncState.synced || SyncState.pendingUpdate => true,
+        _ => false,
+      };
+
+  /// Whether nothing of row [id] has left this phone, so deleting it leaves no
+  /// copy anywhere.
+  bool isOnlyHere(String id) =>
+      rowsById[id]?.syncState == SyncState.pendingCreate &&
+      !_createSent.contains(id);
+
   Map<String, dynamic> _recordOf(S stored) => {
         ...stored.toJson(),
         if (stored.syncState == SyncState.pendingCreate)
           _createSentKey: _createSent.contains(stored.id),
+        if (stored.isTombstone) ...{
+          _promiseKey: ?_promises[stored.id]?.wire,
+          _beforeDeleteKey: ?_beforeDelete[stored.id],
+        },
       };
 
   int _wipes = 0;
@@ -342,7 +392,36 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     if (!dir!.existsSync()) {
       dir!.createSync(recursive: true);
     }
+    _registerOpen();
     await loadAll();
+  }
+
+  /// Every live store over each directory. Several screens own an instance
+  /// over the same files (the routine stores), and each keeps its own rows in
+  /// memory, so a tombstone dropped from the files alone is still pushed by the
+  /// next drain of another instance. Weak, because a screen drops its instance
+  /// without disposing it.
+  static final Map<String, List<WeakReference<OfflineSyncStore>>> _open = {};
+
+  void _registerOpen() {
+    for (final stores in _open.values) {
+      stores.removeWhere((r) => r.target == null || identical(r.target, this));
+    }
+    _open.removeWhere((_, stores) => stores.isEmpty);
+    (_open[_chainKey] ??= []).add(WeakReference(this));
+  }
+
+  Iterable<OfflineSyncStore<S>> get _peers sync* {
+    for (final ref in [...?_open[_chainKey]]) {
+      final store = ref.target;
+      if (store is OfflineSyncStore<S> && !identical(store, this)) yield store;
+    }
+  }
+
+  @override
+  void dispose() {
+    _open[_chainKey]?.removeWhere((r) => identical(r.target, this));
+    super.dispose();
   }
 
   Future<void> loadAll() => _serialised(_loadAll);
@@ -352,6 +431,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _summaries.clear();
     _writtenJson.clear();
     _createSent.clear();
+    _promises.clear();
+    _beforeDelete.clear();
     _indexDirty = false;
     final d = dir;
     if (d == null) return;
@@ -375,6 +456,13 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         if (stored.syncState == SyncState.pendingCreate &&
             json[_createSentKey] != false) {
           _createSent.add(stored.id);
+        }
+        if (stored.isTombstone) {
+          _promises[stored.id] = DeletePromise.fromWire(json[_promiseKey]);
+          final before = json[_beforeDeleteKey];
+          if (before is Map<String, dynamic>) {
+            _beforeDelete[stored.id] = before;
+          }
         }
         // Baseline for the rewriteAll diff: the bytes actually on disk. If a
         // later rewrite's serialized form matches this, the write is skipped;
@@ -545,7 +633,14 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
               drained++;
               break;
             case SyncState.pendingDelete:
-              await pushDelete(api, stored);
+              try {
+                await pushDelete(api, stored);
+              } on DeleteNotKept catch (e) {
+                if (await _putBack(stored)) _sayNotKept(e.kind, stored);
+                break;
+              } finally {
+                _deletesOut.remove(id)?.complete();
+              }
               await dropIfUnchanged(stored);
               drained++;
               break;
@@ -570,6 +665,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// before the request leaves, so it outlives the app being killed mid-push.
   Future<S?> _claimForPush(String id) => _serialised(() async {
         final stored = rowsById[id];
+        if (stored != null && stored.isTombstone) {
+          _deletesOut[id] = Completer<void>();
+        }
         if (stored != null &&
             stored.syncState == SyncState.pendingCreate &&
             _createSent.add(id) &&
@@ -583,10 +681,70 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         return stored;
       });
 
+  /// The DELETEs a drain has claimed and not yet heard back about, by row id.
+  final Map<String, Completer<void>> _deletesOut = {};
+
+  /// Take back a delete of row [id] that has not reached the server, in every
+  /// open store over these files, before the server is asked to restore it.
+  ///
+  /// A tombstone left behind would delete the restored row for good on the next
+  /// drain, and until then hide it: a refresh keeps every pending row over the
+  /// server's copy. A DELETE already on the wire can land after the restore, so
+  /// this waits for its answer, and throws a [TimeoutException] when none comes
+  /// within [wait]: the caller must not restore then.
+  Future<void> forgetDelete(
+    String id, {
+    Duration wait = kBackendLoadTimeout,
+  }) async {
+    requireInitialised('forgetDelete');
+    final stores = [this, ..._peers];
+    await _serialised(() async {
+      for (final store in stores) {
+        if (store.rowsById[id]?.isTombstone ?? false) await store._dropRow(id);
+      }
+    });
+    await Future.wait([
+      for (final store in stores) ?store._deletesOut[id]?.future,
+    ]).timeout(wait);
+  }
+
+  /// Show [restored], a row the server has just put back, in every open store
+  /// over these files. Unsent work on the same row, a delete made since
+  /// included, is newer than the restore and stays.
+  Future<void> installRestored(S restored) async {
+    requireInitialised('installRestored');
+    await _serialised(() async {
+      for (final store in [..._peers, this]) {
+        final held = store.rowsById[restored.id];
+        if (held != null && held.syncState != SyncState.synced) continue;
+        await store._persistRow(restored);
+        await store._persistIndex();
+        store.notifyListeners();
+      }
+    });
+  }
+
+  /// Drop row [id] from every open store over these files, because the server
+  /// no longer has it. A row with unsent work is kept: that work exists nowhere
+  /// else.
+  Future<void> dropGone(String id) async {
+    requireInitialised('dropGone');
+    await _serialised(() async {
+      for (final store in [..._peers, this]) {
+        if (store.rowsById[id]?.syncState != SyncState.synced) continue;
+        await store._dropRow(id);
+      }
+    });
+  }
+
   /// Delete row [id]: at once when the server cannot have it, otherwise as the
-  /// tombstone [tombstoneOf] builds, so the next drain issues the DELETE.
+  /// tombstone [tombstoneOf] builds, so the next drain sends the delete.
   @protected
-  Future<void> deleteRow(String id, S Function(S existing) tombstoneOf) =>
+  Future<void> deleteRow(
+    String id,
+    S Function(S existing) tombstoneOf, {
+    DeletePromise promise = DeletePromise.none,
+  }) =>
       _serialised(() async {
         final existing = rowsById[id];
         if (existing == null) return;
@@ -595,8 +753,91 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           await dropRow(id);
           return;
         }
-        await persist(tombstoneOf(existing));
+        final tombstone = tombstoneOf(existing);
+        final promised = _promises[id];
+        _promises[id] = promise;
+        if (promise == DeletePromise.restorable && !existing.isTombstone) {
+          final after = tombstone.toJson();
+          _beforeDelete[id] = {
+            for (final MapEntry(:key, :value) in existing.toJson().entries)
+              if (jsonEncode(value) != jsonEncode(after[key])) key: value,
+          };
+        }
+        try {
+          await persist(tombstone);
+        } catch (_) {
+          if (promised == null) {
+            _promises.remove(id);
+          } else {
+            _promises[id] = promised;
+          }
+          if (!existing.isTombstone) _beforeDelete.remove(id);
+          rethrow;
+        }
       });
+
+  /// Replace row [id] with what [change] makes of it as it stands when this
+  /// write's turn comes (null when it is not here), in every open store over
+  /// these files: another one's refresh would otherwise write its older copy
+  /// over the file. A peer holding other unsent work on the row keeps it.
+  /// Answers null, with nothing written, when [change] does.
+  @protected
+  Future<S?> changeRow(String id, S? Function(S? existing) change) {
+    requireInitialised('changeRow');
+    return _serialised(() async {
+      final existing = rowsById[id];
+      final next = change(existing);
+      if (next == null) return null;
+      for (final store in [..._peers, this]) {
+        if (!identical(store, this)) {
+          final held = store.rowsById[id];
+          if (held == null) {
+            // Only the store that made a row knows whether it was sent.
+            if (next.syncState == SyncState.pendingCreate) continue;
+          } else if (!identical(held, existing) &&
+              held.syncState != SyncState.synced) {
+            continue;
+          }
+        }
+        await store._persistRow(next);
+        await store._persistIndex();
+        store.notifyListeners();
+      }
+      return next;
+    });
+  }
+
+  /// Undo the delete [pushed] stands for, in every open store over these files,
+  /// because it could not be done as promised. The row returns as it was before
+  /// the delete, so nothing is left to send but an edit already waiting then.
+  /// Answers false when the runner has done something else with it meanwhile.
+  Future<bool> _putBack(S pushed) => _serialised(() async {
+        final id = pushed.id;
+        if (!identical(rowsById[id], pushed)) return false;
+        final before = _beforeDelete[id];
+        final kept = before == null
+            ? asSynced(pushed)
+            : entryFromJson({...pushed.toJson(), ...before});
+        await persist(kept);
+        for (final store in _peers) {
+          if (store.rowsById[id]?.isTombstone != true ||
+              store.deletePromiseOf(id) != DeletePromise.restorable) {
+            continue;
+          }
+          await store.persist(kept);
+        }
+        return true;
+      });
+
+  void _sayNotKept(DeletedItemKind kind, S item) {
+    final row = item.toJson()['row'];
+    final name = row is Map ? row['title'] ?? row['item_name'] : null;
+    try {
+      onDeleteNotKept?.call(kind, name is String ? name.trim() : '');
+    } catch (e) {
+      debugPrint('$debugLabel: delete-not-kept notice failed: $e');
+    }
+  }
 
   /// Drains for at most [wait], then answers whether row [id] has reached the
   /// server (a deleted row counts once it is gone). The drain keeps running
@@ -704,6 +945,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> _dropRow(String id) async {
     rowsById.remove(id);
     _createSent.remove(id);
+    _promises.remove(id);
+    _beforeDelete.remove(id);
     _writtenJson.remove(id);
     final file = File('${dir!.path}/$id.json');
     if (file.existsSync()) file.deleteSync();
@@ -737,6 +980,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     requireInitialised('persist');
     final previous = rowsById[stored.id];
     rowsById[stored.id] = stored;
+    _trashed.remove(stored.id);
     try {
       await _writeRow(stored);
     } catch (_) {
@@ -749,6 +993,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         notifyListeners();
       }
       rethrow;
+    }
+    // Only once the row is written: a tombstone that stays must keep its word.
+    if (!stored.isTombstone) {
+      _promises.remove(stored.id);
+      _beforeDelete.remove(stored.id);
     }
     if (stored.isTombstone) {
       if (_summaries.remove(stored.id) != null) _indexDirty = true;
@@ -921,15 +1170,33 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// §72) isn't available here — these stores aren't user-namespaced on disk —
   /// so sign-out clears them outright. Idempotent; tolerates a per-file delete
   /// failure so one undeletable file can't strand the rest still on disk.
-  Future<void> clear() => _serialised(_clear);
+  ///
+  /// Every open store over these files is emptied with it. Sign-out clears
+  /// through an instance of its own, and a screen still holding the departed
+  /// account's rows would write them back for the next one.
+  Future<void> clear() => _serialised(() async {
+        for (final store in _peers.toList()) {
+          store
+            .._forget()
+            ..notifyListeners();
+        }
+        await _clear();
+      });
 
-  Future<void> _clear() async {
+  void _forget() {
     _wipes++;
     rowsById.clear();
     _createSent.clear();
+    _promises.clear();
+    _beforeDelete.clear();
+    _trashed.clear();
     _summaries.clear();
     _writtenJson.clear();
     _indexDirty = false;
+  }
+
+  Future<void> _clear() async {
+    _forget();
     final d = dir;
     if (d != null && d.existsSync()) {
       // Delete EVERY file, not just `*.json`. The store owns this directory

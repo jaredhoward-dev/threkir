@@ -32,6 +32,7 @@ class MetadataKeys {
   static const String distanceStepOverChordM = 'distance_step_over_chord_m';
   static const String distanceSegments = 'distance_segments';
   static const String elevationM = 'elevation_m';
+  static const String editedHere = 'edited_here';
   static const String event = 'event';
   static const String eventId = 'event_id';
   static const String expectedReturnAt = 'expected_return_at';
@@ -73,6 +74,7 @@ class MetadataKeys {
   static const String raceUndoneFinishAt = 'race_undone_finish_at';
   static const String recoveredFromCrash = 'recovered_from_crash';
   static const String recoveredUnfinished = 'recovered_unfinished';
+  static const String restoredAt = 'restored_at';
   static const String routineId = 'routine_id';
   static const String runningDynamics = 'running_dynamics';
   static const String runNumber = 'run_number';

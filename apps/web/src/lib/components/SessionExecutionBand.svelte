@@ -119,6 +119,11 @@
 				{m('session.run.round', { round: step.round, total: step.roundCount })}
 			</p>
 		{/if}
+		{#if step.repeatCount > 1}
+			<p class="round" data-testid="session-repeat-count">
+				{m('session.run.repeat', { repeat: step.repeat, total: step.repeatCount })}
+			</p>
+		{/if}
 
 		<p class="phase {paused ? '' : pill.tone}" data-testid="session-phase">
 			<span class="material-symbols" aria-hidden="true">{pill.icon}</span>{pill.label}

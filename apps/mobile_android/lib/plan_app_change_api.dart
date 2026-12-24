@@ -98,7 +98,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
   Future<List<PlanAppChangeRow>> changes(String planId) async {
     final rows = await _client
         .from('plan_changes')
-        .select('id, client_name, changes, created_at, undone_at')
+        .select('id, client_name, changes, goal, created_at, undone_at')
         .eq('plan_id', planId)
         .order('created_at', ascending: false)
         .limit(kPlanAppChangesShown);
@@ -110,7 +110,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
             appName: clientDisplayName(r['client_name']),
             createdAt: at,
             undoneAt: _time(r['undone_at']),
-            lines: planAppChangeLines(r['changes']),
+            lines: planAppChangeLines(r['changes'], r['goal']),
           ),
     ];
   }
@@ -139,7 +139,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
   Future<List<PlanAppDraftRow>> openDrafts(String planId, DateTime now) async {
     final rows = await _client
         .from('plan_change_drafts')
-        .select('id, client_id, changes, created_at')
+        .select('id, client_id, changes, goal, created_at')
         .eq('plan_id', planId)
         .eq('status', 'open')
         .gt('expires_at', now.toUtc().toIso8601String())
@@ -155,7 +155,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
             id: id,
             appName: appNameFor(_str(r['client_id']), null, names),
             createdAt: at,
-            lines: planAppChangeLines(r['changes']),
+            lines: planAppChangeLines(r['changes'], r['goal']),
           ),
     ];
   }

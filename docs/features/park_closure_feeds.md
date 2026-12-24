@@ -12,8 +12,14 @@ missed (New York City Parks and the Forest Preserves of Cook County). Its
 order of work is recorded in decisions § 3199. Every finding below carries the
 day it was checked; a finding marked 12-21 was not read again on 12-23.
 
-Nothing here is built. The only closure feed wired in today is the NPS alerts
-sweep described in [park_courses.md § Reports and closures](park_courses.md#reports-and-closures).
+Of the recommendations, the page re-read for managers with no feed is built
+(items 3 and 4, decisions § 3205; see
+[park_courses.md § Closure pages of parks with no feed](park_courses.md#closure-pages-of-parks-with-no-feed)).
+The only closure feed wired in today is the NPS alerts sweep described in [park_courses.md § Reports and closures](park_courses.md#reports-and-closures).
+
+Separate from any feed, a weekly job re-reads the pages a dated closure cites
+and proposes a new reopening date when one clearly states it
+([park_courses.md](park_courses.md), The weekly closure dates check).
 
 ## What the catalogue holds
 
@@ -519,6 +525,22 @@ City's property-level notices and every page re-read are free text.
   when a course there is in doubt, since no job can.
 - No key or sign-up is needed for the New York City, Boulder, Cook County or
   Forest Service services.
+
+### What the page re-read found (2026-12-23)
+
+Single requests with the check's own user agent:
+
+- **Virginia DCR** answers it, and its robots.txt allows the park pages. The
+  `#alert` box is present when empty, so a park with no alert can be told from
+  a page whose layout changed.
+- **The Forest Service site refused it** (HTTP 403, robots.txt included), from
+  one home connection. If it also refuses the workflow's runner, the forest's
+  four parks are reported as not checked, and the forest-site `openstatus`
+  layer in item 5 becomes the only automated source for them.
+- **North Carolina State Parks and Portland** answer it, with validators for
+  conditional requests.
+- The other sites were not tried. The first run's report lists each one that
+  refuses.
 
 ## Not confirmed
 

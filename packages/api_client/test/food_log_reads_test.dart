@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show kPostgrestMaxRows;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
@@ -85,7 +86,8 @@ void main() {
       'gte.${from.toUtc().toIso8601String()}',
       'lt.${to.toUtc().toIso8601String()}',
     ]);
-    expect(url.queryParameters.containsKey('limit'), isFalse);
+    expect(url.queryParameters['limit'], '$kPostgrestMaxRows',
+        reason: 'one page of a walk, not a cap on the day');
   });
 
   test('the recent read takes the newest entries of any date', () async {

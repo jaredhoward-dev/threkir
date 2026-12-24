@@ -59,6 +59,22 @@ void setUndoOwner(String? userId) {
 
 final ValueNotifier<PendingUndo?> _pending = ValueNotifier<PendingUndo?>(null);
 
+/// A second way out of the pending offer, one that cannot be undone, so
+/// [confirm] asks first. [choose] runs before the held commit does.
+class UndoAlternative {
+  const UndoAlternative({
+    required this.label,
+    required this.confirm,
+    required this.choose,
+  });
+
+  final String label;
+  final Future<bool> Function(BuildContext context) confirm;
+  final void Function() choose;
+}
+
+UndoAlternative? _alternative;
+
 OverlayState? _overlay;
 OverlayEntry? _entry;
 
@@ -100,7 +116,11 @@ void _onChange(PendingUndo? next) {
 /// [destruction.commit] and [destruction.restore] outlive the calling
 /// widget: capture app-scoped services (the api client, a store) and never a
 /// [BuildContext], and resolve [destruction.message] before the call.
-void deferDestructive(BuildContext context, DeferredDestruction destruction) {
+void deferDestructive(
+  BuildContext context,
+  DeferredDestruction destruction, {
+  UndoAlternative? alternative,
+}) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay != null) _overlay = overlay;
   final anchor = _overlay;
@@ -109,6 +129,7 @@ void deferDestructive(BuildContext context, DeferredDestruction destruction) {
   // pill is the non-transient of the two — it carries the only affordance
   // for an action the user may still want to take back.
   hideTopBanner();
+  _alternative = alternative;
   undoQueue.defer(destruction);
 }
 
@@ -157,6 +178,7 @@ void debugResetUndo() {
   _entry = null;
   if (entry != null && entry.mounted) entry.remove();
   _overlay = null;
+  _alternative = null;
   _pending.value = null;
   _windowS = kDefaultUndoWindowS;
   _topInset = 0;
@@ -178,6 +200,9 @@ class _UndoPillState extends State<_UndoPill>
   late final AppLifecycleListener _lifecycle;
   int? _armedFor;
 
+  /// The [UndoAlternative] is asking. The pill steps aside for its dialog.
+  bool _asking = false;
+
   @override
   void initState() {
     super.initState();
@@ -186,7 +211,9 @@ class _UndoPillState extends State<_UndoPill>
     // or a notification tap must not silently burn the offer down.
     _lifecycle = AppLifecycleListener(
       onPause: undoQueue.pause,
-      onRestart: undoQueue.resume,
+      onRestart: () {
+        if (!_asking) undoQueue.resume();
+      },
     );
     _sync();
   }
@@ -218,6 +245,25 @@ class _UndoPillState extends State<_UndoPill>
     super.dispose();
   }
 
+  Future<void> _takeAlternative(UndoAlternative alternative, int id) async {
+    setState(() => _asking = true);
+    undoQueue.pause();
+    var ok = false;
+    try {
+      ok = await alternative.confirm(context);
+    } finally {
+      _asking = false;
+      if (mounted) setState(() {});
+    }
+    if (widget.pending.value?.id != id) return;
+    if (!ok) {
+      undoQueue.resume();
+      return;
+    }
+    alternative.choose();
+    await undoQueue.flush();
+  }
+
   void _undo(AppLocalizations l10n) {
     // Banner first: `undo()` publishes a null pending, which removes this
     // entry and unmounts the context the banner needs.
@@ -233,7 +279,18 @@ class _UndoPillState extends State<_UndoPill>
     return ValueListenableBuilder<PendingUndo?>(
       valueListenable: widget.pending,
       builder: (context, p, _) {
-        if (p == null) return const SizedBox.shrink();
+        if (p == null || _asking) return const SizedBox.shrink();
+        final alternative = _alternative;
+        // Large text beside the message leaves neither enough width.
+        final stacked = alternative != null ||
+            MediaQuery.textScalerOf(context).scale(14) > 18;
+        final undo = TextButton(
+          onPressed: () => _undo(l10n),
+          child: Text(
+            l10n.undoAction,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        );
         return Positioned(
           top: _topInset,
           left: 16,
@@ -277,15 +334,7 @@ class _UndoPillState extends State<_UndoPill>
                             ),
                           ),
                           const SizedBox(width: 8),
-                          TextButton(
-                            onPressed: () => _undo(l10n),
-                            child: Text(
-                              l10n.undoAction,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
+                          if (!stacked) undo,
                           IconButton(
                             tooltip: l10n.undoDismiss,
                             onPressed: () => unawaited(undoQueue.flush()),
@@ -294,6 +343,23 @@ class _UndoPillState extends State<_UndoPill>
                         ],
                       ),
                     ),
+                    if (stacked)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                        child: Wrap(
+                          children: [
+                            undo,
+                            if (alternative != null)
+                              TextButton(
+                                onPressed: () => unawaited(
+                                    _takeAlternative(alternative, p.id)),
+                                style: TextButton.styleFrom(
+                                    foregroundColor: cs.error),
+                                child: Text(alternative.label),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (p.windowMs > 0)
                       ExcludeSemantics(
                         child: AnimatedBuilder(

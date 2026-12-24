@@ -4,8 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/plan_resume.dart';
 
-ResumeShift? _shift(String? pausedOn, String today) => resumeShift(
-    startIso: '2026-06-01', pausedOnIso: pausedOn, todayIso: today, weekCount: 12);
+ResumeShift? _shift(String? pausedOn, String today, {int last = 11}) =>
+    resumeShift(
+        startIso: '2026-06-01',
+        pausedOnIso: pausedOn,
+        todayIso: today,
+        lastWeekIndex: last);
 
 void main() {
   test('paused in week 2, resumed three weeks later: weeks 3 on move back three weeks',
@@ -31,6 +35,21 @@ void main() {
 
   test('a pause in the last week has no later week to move', () {
     expect(_shift('2026-08-18', '2026-09-15'), isNull);
+  });
+
+  test(
+      'a second pause past the number of weeks still moves the weeks an earlier resume pushed out',
+      () {
+    // Twelve weeks, the last nine moved back three: indexes 0 to 2 and 6 to 14.
+    expect(_shift('2026-08-26', '2026-09-09', last: 14),
+        const ResumeShift(fromWeekIndex: 13, weeks: 2));
+    expect(_shift('2026-09-02', '2026-09-09', last: 14),
+        const ResumeShift(fromWeekIndex: 14, weeks: 1));
+    expect(_shift('2026-09-09', '2026-09-23', last: 14), isNull);
+  });
+
+  test('a plan with no weeks offers nothing', () {
+    expect(_shift('2026-06-02', '2026-06-22', last: -1), isNull);
   });
 
   test('a very long pause is capped at 52 weeks', () {

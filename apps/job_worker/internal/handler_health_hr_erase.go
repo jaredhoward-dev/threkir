@@ -49,46 +49,69 @@ func (w *Worker) handleHealthHrErase(ctx context.Context, job *Job) error {
 		return fmt.Errorf("payload user_id %q is not a uuid", p.UserID)
 	}
 
-	after := ""
 	scrubbed, sidecars := 0, 0
-	for {
-		runs, err := w.Backend.ListRunsForHealthErase(ctx, p.UserID, after, healthErasePage)
-		if err != nil {
-			return fmt.Errorf("list runs: %w", err)
-		}
-		if len(runs) == 0 {
-			break
-		}
-		var paths []string
-		for _, r := range runs {
-			if r.HasHR {
-				continue
-			}
-			paths = append(paths, p.UserID+"/"+r.ID+".hr.json.gz")
-			if r.TrackURL == nil || *r.TrackURL == "" {
-				continue
-			}
-			changed, err := w.scrubTrackHeartRate(ctx, r.ID, *r.TrackURL)
+	type lister func(ctx context.Context, userID, afterID string, limit int) ([]HealthEraseRun, error)
+	eraseAll := func(what string, list lister) error {
+		after := ""
+		for {
+			runs, err := list(ctx, p.UserID, after, healthErasePage)
 			if err != nil {
-				return fmt.Errorf("run %s track: %w", r.ID, err)
+				return fmt.Errorf("list %s: %w", what, err)
 			}
-			if changed {
-				scrubbed++
+			if len(runs) == 0 {
+				return nil
 			}
-		}
-		if len(paths) > 0 {
-			if err := w.Backend.DeleteStorageObjects(ctx, schema.BucketRuns, paths); err != nil {
-				return fmt.Errorf("delete sidecars: %w", err)
+			if err := w.eraseRunHeartRate(ctx, p.UserID, runs, &scrubbed, &sidecars); err != nil {
+				return err
 			}
-			sidecars += len(paths)
+			if len(runs) < healthErasePage {
+				return nil
+			}
+			after = runs[len(runs)-1].ID
 		}
-		after = runs[len(runs)-1].ID
-		if len(runs) < healthErasePage {
-			break
-		}
+	}
+
+	// The trash is read before the live runs and again after, so a run
+	// restored or deleted while this works is in one of the reads.
+	if err := eraseAll("trashed runs", w.Backend.ListTrashedRunsForHealthErase); err != nil {
+		return err
+	}
+	if err := eraseAll("runs", w.Backend.ListRunsForHealthErase); err != nil {
+		return err
+	}
+	if err := eraseAll("trashed runs", w.Backend.ListTrashedRunsForHealthErase); err != nil {
+		return err
 	}
 	w.Log.Info("health heart rate erased from storage",
 		"user_id", p.UserID, "tracks_rewritten", scrubbed, "sidecar_paths_cleared", sidecars)
+	return nil
+}
+
+func (w *Worker) eraseRunHeartRate(ctx context.Context, userID string, runs []HealthEraseRun, scrubbed, sidecars *int) error {
+	var paths []string
+	for _, r := range runs {
+		if r.HasHR {
+			continue
+		}
+		paths = append(paths, userID+"/"+r.ID+".hr.json.gz")
+		if r.TrackURL == nil || *r.TrackURL == "" {
+			continue
+		}
+		changed, err := w.scrubTrackHeartRate(ctx, r.ID, *r.TrackURL)
+		if err != nil {
+			return fmt.Errorf("run %s track: %w", r.ID, err)
+		}
+		if changed {
+			*scrubbed++
+		}
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	if err := w.Backend.DeleteStorageObjects(ctx, schema.BucketRuns, paths); err != nil {
+		return fmt.Errorf("delete sidecars: %w", err)
+	}
+	*sidecars += len(paths)
 	return nil
 }
 

@@ -242,6 +242,29 @@ test.describe('/u/[me]?tab=notifications — club_post render (persona #38)', ()
 	});
 });
 
+/** The policy change notice opens the section it is about (decisions § 3204). */
+test.describe('/u/[me]?tab=notifications — policy change notice', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	test('the notice reads as one and opens the connected-apps section', async ({ page }) => {
+		await clearNotifications(USER_B.id);
+		const { error } = await getAdminClient()
+			.from('notifications')
+			.insert({ user_id: USER_B.id, kind: 'policy_notice' });
+		expect(error).toBeNull();
+		try {
+			await page.goto(`/u/${USER_B.id}?tab=notifications`);
+			const verb = page.locator('.item-wrap .verb', { hasText: 'changing our Privacy Policy' });
+			await expect(verb).toHaveCount(1, { timeout: 10_000 });
+			await verb.click();
+			await expect(page).toHaveURL(/\/privacy#ai-connectors$/);
+			await expect(page.locator('#ai-connectors')).toBeInViewport();
+		} finally {
+			await clearNotifications(USER_B.id);
+		}
+	});
+});
+
 /**
  * Undo on the inbox dismiss (decisions § 514, round 12).
  *

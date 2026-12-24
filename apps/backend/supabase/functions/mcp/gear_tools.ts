@@ -23,13 +23,16 @@ export const GEAR_TEXT_NOTICE =
 export type GearRow = {
   gear_id: string;
   kind: (typeof GEAR_KINDS)[number];
-  /// Null when it mentions heart rate; brand and model likewise.
+  /// Null when it mentions heart rate or came from Strava; brand and model
+  /// likewise.
   name: string | null;
   brand: string | null;
   model: string | null;
   purchased_at: string | null;
   retired: boolean;
   retired_at: string | null;
+  /// True for a shoe linked to Strava, whose details stay out of this reply.
+  details_withheld: boolean;
   is_default: boolean;
   target_distance_m: number | null;
   /// Both leave out activities from other services (decisions § 3035).
@@ -85,9 +88,13 @@ const km = (m: number) => Math.round(m / 10) / 100;
 export const GEAR_NOT_INCLUDED_NOTE =
   'Some activities tagged with this item came from another service and are not included in its distance or run count, so the figure in Threkir is higher.';
 
+export const GEAR_DETAILS_WITHHELD_NOTE =
+  'This shoe is linked to Strava, so its name, brand, model and retired date are not shown here. The runner can see them in Threkir under Settings, Gear.';
+
 export function gearView(row: GearRow) {
   return {
     ...row,
+    ...(row.details_withheld ? { details_withheld_note: GEAR_DETAILS_WITHHELD_NOTE } : {}),
     ...(row.some_runs_not_included ? { not_included_note: GEAR_NOT_INCLUDED_NOTE } : {}),
     total_distance_km: km(row.total_distance_m),
     target_distance_km: row.target_distance_m === null ? null : km(row.target_distance_m),
@@ -146,7 +153,7 @@ export function registerGearTools(
     {
       title: 'Shoes and bikes',
       description:
-        'The runner\'s shoes and bikes, those in use first: gear_id, kind (shoe or bike), name, brand, model, the date they got it (purchased_at), whether it is retired and since when, whether it is the default that new runs are tagged with, the distance it has covered (total_distance_m, the sum of the runs tagged with it) over run_count runs, and target_distance_m, the distance the runner set to replace it at (null when none); past_target is true once the distance reaches it. Activities that came from another service are never counted here: when an item carries any, some_runs_not_included is true, its distance and run count are lower than the ones Threkir shows the runner, and past_target is null while the counted distance is under the target; say so and do not guess the difference. A name that mentions heart rate is null.',
+        'The runner\'s shoes and bikes, those in use first: gear_id, kind (shoe or bike), name, brand, model, the date they got it (purchased_at), whether it is retired and since when, whether it is the default that new runs are tagged with, the distance it has covered (total_distance_m, the sum of the runs tagged with it) over run_count runs, and target_distance_m, the distance the runner set to replace it at (null when none); past_target is true once the distance reaches it. Activities that came from another service are never counted here: when an item carries any, some_runs_not_included is true, its distance and run count are lower than the ones Threkir shows the runner, and past_target is null while the counted distance is under the target; say so and do not guess the difference. A name that mentions heart rate is null. When details_withheld is true the shoe is linked to Strava and its name, brand, model and retired date are null; say so and let the runner tell you which shoe it is.',
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: { ...HINTS, readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     },

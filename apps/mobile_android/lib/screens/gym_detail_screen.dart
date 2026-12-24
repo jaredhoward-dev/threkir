@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +17,7 @@ import 'package:ui_kit/ui_kit.dart'
         TextLane;
 
 import '../auth_error.dart';
+import '../deleted_items.dart';
 import '../exercise_history.dart';
 import '../exercise_records.dart' show DatedGymSet;
 import '../gym_progression.dart';
@@ -27,17 +30,20 @@ import '../local_gym_store.dart';
 import '../local_routine_store.dart';
 import '../metrics.dart';
 import '../next_target_hints.dart';
+import '../offline_sync_store.dart' show parseServerTimestamp;
 import '../preferences.dart';
 import '../progression_prefill.dart';
+import '../widgets/error_state.dart';
 import '../widgets/next_target_chip.dart';
 import '../widgets/gym_compose_sheet.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'gym_exercise_screen.dart';
-import 'gym_screen.dart' show gymExerciseSuggestions, gymSetHistory;
+import 'gym_screen.dart' show gymExerciseSuggestions, gymFullSetHistory;
 import '../screen_names.dart';
 import '../widgets/visibility_icon.dart';
+import '../widgets/delete_item_dialog.dart';
 
 typedef _SetRef = ({int index, Map<String, dynamic> set});
 typedef _Block = ({String name, List<_SetRef> sets});
@@ -86,7 +92,14 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
-    _ensureLoaded().then((_) => _loadNextTargets());
+    unawaited(recentlyDeletedSwitch.ask(widget.api));
+    // Before the first build, so no chip is drawn on a history known to be
+    // short; again after the fetch, which may be what finds it is.
+    widget.store.ensureOlderSets(widget.api);
+    _ensureLoaded().then((_) {
+      widget.store.ensureOlderSets(widget.api);
+      return _loadNextTargets();
+    });
     _initRoutines();
   }
 
@@ -106,7 +119,9 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   }
 
   void _onStoreChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    widget.store.keepOlderSets(widget.api);
+    setState(() {});
   }
 
   /// When reached via a deep link (G5 future) the store may be empty — pull
@@ -120,8 +135,8 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     }
     if (widget.store.byId(widget.workoutId) != null) return;
     try {
-      final fresh = await api.fetchGymWorkoutsWithSets(limit: 100);
-      await widget.store.replaceFromServer(fresh, fetchLimit: 100);
+      final fresh = await api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit);
+      await widget.store.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
     } catch (e) {
       _isOnline = false;
       debugPrint('gym_detail_screen: load failed: $e');
@@ -398,32 +413,32 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
 
   Future<void> _deleteInner(StoredGymWorkout w) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.gymDeleteConfirmTitle),
-            content: Text(l10n.gymDeleteConfirmBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.gymEditorCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.gymDelete),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ok) return;
+    final choice = await confirmDeleteItem(
+      context,
+      api: widget.api,
+      store: widget.store,
+      id: w.id,
+      title: l10n.gymDeleteConfirmTitle,
+      permanentBody: l10n.gymDeleteConfirmBody,
+      unsureBody: l10n.gymDeleteUnsureBody,
+      confirmLabel: l10n.gymDelete,
+    );
+    if (choice == null) return;
     try {
-      await widget.store.deleteLocal(w.id);
+      final forGood = choice == DeleteChoice.forGood;
+      await widget.store.deleteLocal(w.id, promise: choice.promise);
       final synced = await _maybeSync(w.id);
-      if (!mounted) return;
-      if (!synced) showTopBanner(context, l10n.commonDeletedOnPhone);
+      if (!mounted || widget.store.byId(w.id) != null) return;
+      final title = (w.row['title'] as String?)?.trim() ?? '';
+      final name = title.isEmpty ? l10n.recentlyDeletedKindWorkout : title;
+      if (!synced) {
+        showTopBanner(context, l10n.commonDeletedOnPhone);
+      } else if (forGood) {
+        showTopBanner(context, l10n.recentlyDeletedDeletedForGood(name));
+      } else if (widget.store.wentToTrash(w.id)) {
+        showTopBanner(context, l10n.recentlyDeletedMoved(name),
+            duration: kTopBannerMaxDuration);
+      }
       Navigator.pop(context);
     } catch (e) {
       debugPrint('gym delete failed: $e');
@@ -445,8 +460,15 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   /// PR kinds this workout achieved, per (normalised) exercise, judged
   /// against every set the user logged in an earlier workout.
   Map<String, List<PrKind>> _prByExercise(StoredGymWorkout w) {
+    // Judged on part of the history, a set that beat nothing gets a badge.
+    if (widget.store.olderSetsMissing) return const {};
     final startedAt = w.startedAt;
     final prior = <GymSetLike>[];
+    for (final s in widget.store.olderSets) {
+      final at = parseServerTimestamp(s.startedAt);
+      if (startedAt != null && at != null && !at.isBefore(startedAt)) continue;
+      prior.add(s);
+    }
     for (final o in widget.store.workouts) {
       if (o.id == w.id) continue;
       final ot = o.startedAt;
@@ -476,7 +498,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     // whole flat history (every set across every workout) to filter for that
     // one exercise — O(exercises × all-sets) on every detail-screen open.
     // Grouping once makes each lookup scan only its own exercise's sets.
-    final history = gymSetHistory(widget.store.workouts);
+    final history = gymFullSetHistory(widget.store);
     final byExercise = <String, List<DatedGymSet>>{};
     for (final s in history) {
       (byExercise[normaliseExerciseName(s.exerciseName)] ??= <DatedGymSet>[]).add(s);
@@ -670,6 +692,11 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
           ],
         ),
         const SizedBox(height: 16),
+        if (widget.store.olderSetsFailed)
+          AppErrorState.inline(
+            message: l10n.gymOlderLoadFailed,
+            onRetry: () => widget.store.retryOlderSets(widget.api),
+          ),
         for (final block in blocks)
           _exerciseBlock(block, prByExercise, prevByExercise, theme, l10n),
         if (_nextTargets.isNotEmpty) _nextTargetsSection(theme, l10n),

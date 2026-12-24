@@ -78,7 +78,7 @@ function setup(o: { write?: boolean; workouts?: GymWorkoutRow[]; routines?: GymR
     },
     deleteRoutine: (token, id) => {
       calls.push({ dep: 'delete', token, args: id });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ routine_id: id, title: 'Strength A', workouts_kept: 2 });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ routine_id: id, title: 'Strength A', workouts_kept: 2, restorable_until: null });
     },
   };
   const deps = testDeps({

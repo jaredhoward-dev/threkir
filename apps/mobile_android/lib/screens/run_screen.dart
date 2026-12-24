@@ -178,6 +178,7 @@ import '../widgets/top_banner.dart';
 import '../widgets/workout_execution_band.dart';
 import 'explore_screen.dart';
 import '../widgets/activity_chips.dart';
+import '../widgets/confirm_destructive.dart';
 
 /// Whether the recording view should darken the live map's tiles to save
 /// battery (issue #271), leaving the route, track, dot and controls bright.
@@ -2721,6 +2722,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       builder: (ctx) {
         final l10n = AppLocalizations.of(ctx);
         return AlertDialog(
+          scrollable: true,
           title: Text(l10n.runNoDistanceTitle),
           content: Text(l10n.runNoDistanceBody),
           actions: [
@@ -3982,6 +3984,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(_l10n.runResumeDialogTitle),
         content:
             Text(_l10n.runResumeDialogBody(stats.distance, stats.duration)),
@@ -5898,28 +5901,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _confirmDiscardMidRun() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.runDiscardDialogTitle),
-        content: Text(_l10n.runDiscardDialogBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(_l10n.runKeepRunning),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSemanticColors.of(ctx).danger,
-              foregroundColor: AppSemanticColors.of(ctx).onDanger,
-            ),
-            child: Text(_l10n.runDiscard),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: _l10n.runDiscardDialogTitle,
+      body: _l10n.runDiscardDialogBody,
+      confirmLabel: _l10n.runDiscard,
+      cancelLabel: _l10n.runKeepRunning,
     );
-    if (ok == true) _discard();
+    if (ok) _discard();
   }
 
   void _discard() {
@@ -6390,27 +6379,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   void _onAbandonWorkout() async {
     final r = _workoutRunner;
     if (r == null) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.runAbandonWorkoutTitle),
-        content: Text(_l10n.runAbandonWorkoutBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(_l10n.runCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            child: Text(_l10n.runAbandon),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: _l10n.runAbandonWorkoutTitle,
+      body: _l10n.runAbandonWorkoutBody,
+      confirmLabel: _l10n.runAbandon,
     );
-    if (ok == true) {
+    if (ok) {
       r.abandon();
       _workoutBand.value = WorkoutBandState(
         step: null,

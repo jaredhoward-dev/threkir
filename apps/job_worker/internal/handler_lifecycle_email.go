@@ -48,6 +48,9 @@ func (w *Worker) handleLifecycleEmail(ctx context.Context, job *Job) error {
 	if p.UserID == "" || p.Template == "" {
 		return errors.New("payload missing user_id or template")
 	}
+	if p.Template == policyNoticeTemplate {
+		return w.handlePolicyNoticeEmail(ctx, p)
+	}
 
 	// Locale is best-effort: a prefs read error falls back to English
 	// rather than failing the welcome over a non-critical detail.

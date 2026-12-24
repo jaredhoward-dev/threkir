@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_routine_store.dart';
+import '../lib/offline_sync_store.dart';
 import '../lib/widgets/routine_builder_sheet.dart';
 import 'pump_until.dart';
 
@@ -271,5 +272,149 @@ void main() {
     } finally {
       f.dir.deleteSync(recursive: true);
     }
+  });
+
+  group('editing a saved routine', () {
+    StoredRoutine saved() => StoredRoutine(
+          row: const {
+            'id': 'r-1',
+            'author_id': 'me',
+            'title': 'Pull day',
+            'notes': 'Slow',
+            'exercise_count': 2,
+            'last_modified_at': '2026-05-01T10:00:00.000Z',
+          },
+          syncState: SyncState.synced,
+          exercises: [
+            StoredRoutineExercise(
+              id: 'e1',
+              exerciseName: 'Row',
+              exerciseKey: 'row',
+              supersetGroup: 1,
+              supersetOrder: 0,
+              progression: 'five_by_five',
+              progressionParams: const {'incrementKg': 2.5, 'deloadFactor': 0.8},
+              sets: [
+                StoredRoutineSet(
+                    id: 's1',
+                    targetRepsMin: 5,
+                    targetPercent1rm: 72.5,
+                    restS: 90),
+              ],
+            ),
+            StoredRoutineExercise(
+              id: 'e2',
+              exerciseName: 'Curl',
+              exerciseKey: 'curl',
+              supersetGroup: 1,
+              supersetOrder: 1,
+              sets: [
+                StoredRoutineSet(
+                    id: 's2', targetRepsMin: 8, targetWeightKg: 12.25),
+              ],
+            ),
+          ],
+        );
+
+    Future<({LocalRoutineStore store, bool Function() persisted})> open(
+      WidgetTester tester, {
+      int unfinished = 0,
+      Future<bool> Function()? onSaveUnfinished,
+    }) async {
+      final f = await _store('edit');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final r = saved();
+      await tester.runAsync(
+          () => f.store.upsertFromServer(r.row, r.exercises));
+      var writes = 0;
+      f.store.addListener(() => writes++);
+      tester.view.physicalSize = const Size(1200, 6000);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: RoutineBuilderSheet(
+            store: f.store,
+            existing: f.store.byId('r-1'),
+            unfinishedSets: unfinished,
+            onSaveUnfinished: onSaveUnfinished,
+          ),
+        ),
+      ));
+      await tester.pump();
+      return (store: f.store, persisted: () => writes > 0);
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Save routine'));
+      await tester.pump();
+      await tester.tap(find.text('Save routine'));
+      await tester.pump();
+    }
+
+    testWidgets('opens filled in, and a rename keeps everything else exactly',
+        (tester) async {
+      final f = await open(tester);
+      expect(find.widgetWithText(TextField, 'Pull day'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Row'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Slow'), findsOneWidget);
+      expect(find.textContaining('72.5% of your max'), findsWidgets);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Pull day'), 'Back day');
+      await save(tester);
+      await pumpUntil(tester, f.persisted, describe: 'the edit on disk');
+      final r = f.store.byId('r-1')!;
+      expect(r.title, 'Back day');
+      expect(r.notes, 'Slow');
+      expect(r.syncState, SyncState.pendingUpdate);
+      expect([for (final e in r.exercises) e.toJson()],
+          [for (final e in saved().exercises) e.toJson()]);
+    });
+
+    testWidgets('an unchanged save writes nothing', (tester) async {
+      final f = await open(tester);
+      await save(tester);
+      await tester.runAsync(f.store.debugWritesSettled);
+      expect(f.persisted(), isFalse);
+      expect(f.store.byId('r-1')!.syncState, SyncState.synced);
+    });
+
+    testWidgets('an exercise moves with its own sets and ids', (tester) async {
+      final f = await open(tester);
+      await tester.tap(find.byTooltip('Move exercise down').first);
+      await tester.pump();
+      await save(tester);
+      await pumpUntil(tester, f.persisted, describe: 'the edit on disk');
+      final moved = f.store.byId('r-1')!.exercises;
+      expect(moved.map((e) => e.id), ['e2', 'e1']);
+      expect(moved.map((e) => e.sets.single.id), ['s2', 's1']);
+    });
+
+    testWidgets('a cleared name is asked about, not taken as a delete',
+        (tester) async {
+      final f = await open(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Curl'), '');
+      await save(tester);
+      expect(find.text('Give every exercise a name, or remove it.'),
+          findsOneWidget);
+      expect(f.persisted(), isFalse);
+    });
+
+    testWidgets('an unfinished workout is offered to be kept first',
+        (tester) async {
+      var kept = 0;
+      await open(tester, unfinished: 3, onSaveUnfinished: () async {
+        kept++;
+        return true;
+      });
+      expect(find.textContaining('with 3 sets logged'), findsOneWidget);
+      await tester.tap(find.text('Save as is'));
+      await tester.pump();
+      await tester.pump();
+      expect(kept, 1);
+      expect(find.textContaining('with 3 sets logged'), findsNothing);
+    });
   });
 }

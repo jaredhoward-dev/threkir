@@ -4463,12 +4463,6 @@ abstract class AppLocalizations {
   /// **'The structured plan stops here; the recorder keeps running as a free run. You can stop anytime to save what you did.'**
   String get runAbandonWorkoutBody;
 
-  /// Generic cancel action in run-screen dialogs
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get runCancel;
-
   /// Confirm action on the abandon-workout dialog
   ///
   /// In en, this message translates to:
@@ -5350,12 +5344,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This cannot be undone.'**
   String get historyDeleteConfirmBody;
-
-  /// Cancel action in the bulk-delete confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get historyCancel;
 
   /// Confirm action in the bulk-delete confirmation dialog
   ///
@@ -9604,7 +9592,7 @@ abstract class AppLocalizations {
   /// Notification text for the user's own Art 20 data export finishing its build
   ///
   /// In en, this message translates to:
-  /// **'Your data export is ready to download'**
+  /// **'Your data export is ready to download. It is kept for 7 days'**
   String get profileNotifDataExportReady;
 
   /// Inbox line when an account export could not be made.
@@ -9613,11 +9601,29 @@ abstract class AppLocalizations {
   /// **'Your data export couldn\'t be made'**
   String get profileNotifDataExportFailed;
 
+  /// Notification line for a finished data export that was removed after 7 days
+  ///
+  /// In en, this message translates to:
+  /// **'Your data export has expired. Ask for another if you still need it'**
+  String get profileNotifDataExportExpired;
+
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
   /// In en, this message translates to:
   /// **'A refund we started couldn\'t be completed. The money is still with us and we\'ll arrange another way to return it.'**
   String get profileNotifRefundFailed;
+
+  /// Inbox line for a coming Privacy Policy change. A tap opens the policy section on the web.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'re changing our Privacy Policy on AI assistants you connect. Open this to read what changes.'**
+  String get profileNotifPolicyNotice;
+
+  /// Inbox line for a notification kind this version of the app does not know, with nobody behind it.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a new notification'**
+  String get profileNotifUnknown;
 
   /// Fallback notification text for unknown kinds
   ///
@@ -13327,6 +13333,12 @@ abstract class AppLocalizations {
   /// **'Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.'**
   String get workoutAdviceTimeOnFeet;
 
+  /// Second advice line on the first of two long runs on consecutive days (an ultra back-to-back); shown under the time-on-feet line
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow is a long run too. Keep today easy and finish with something left: the point of these two days is running long tomorrow on tired legs.'**
+  String get workoutAdviceBackToBack;
+
   /// Advice text for an ultra-distance race day
   ///
   /// In en, this message translates to:
@@ -14513,6 +14525,672 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export everything, or just a list of your runs'**
   String get settingsAccountDownloadMyDataSubtitle;
+
+  /// Recently deleted: page title and the Settings, Account row that opens it
+  ///
+  /// In en, this message translates to:
+  /// **'Recently deleted'**
+  String get recentlyDeletedTitle;
+
+  /// Settings, Account row: what the Recently deleted page is for
+  ///
+  /// In en, this message translates to:
+  /// **'Restore an item, or delete it for good'**
+  String get recentlyDeletedSubtitle;
+
+  /// Recently deleted: line under the title
+  ///
+  /// In en, this message translates to:
+  /// **'You can restore anything here until its time runs out. After that it is deleted for good.'**
+  String get recentlyDeletedIntro;
+
+  /// Recently deleted: heading when the list is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here'**
+  String get recentlyDeletedEmptyTitle;
+
+  /// Recently deleted: text when the list is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Items you can still restore show here for 28 days after they are deleted.'**
+  String get recentlyDeletedEmptyBody;
+
+  /// Recently deleted: kind of item, one entry in the food log
+  ///
+  /// In en, this message translates to:
+  /// **'Food entry'**
+  String get recentlyDeletedKindFood;
+
+  /// Recently deleted: kind of item
+  ///
+  /// In en, this message translates to:
+  /// **'Gym workout'**
+  String get recentlyDeletedKindWorkout;
+
+  /// Recently deleted: kind of item
+  ///
+  /// In en, this message translates to:
+  /// **'Gym routine'**
+  String get recentlyDeletedKindRoutine;
+
+  /// Recently deleted: kind of item, a yoga or pilates session plan
+  ///
+  /// In en, this message translates to:
+  /// **'Session plan'**
+  String get recentlyDeletedKindSessionPlan;
+
+  /// Recently deleted: kind of item, one recorded run
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get recentlyDeletedKindRun;
+
+  /// Recently deleted: when an item was deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {date}'**
+  String recentlyDeletedOn(String date);
+
+  /// Recently deleted: whole days until an item is deleted for good; 0 in the last 24 hours
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Less than a day left} one{{days} day left} other{{days} days left}}'**
+  String recentlyDeletedDaysLeft(int days);
+
+  /// Recently deleted: button that puts an item back
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get recentlyDeletedRestore;
+
+  /// Recently deleted: the Restore button while it works
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring…'**
+  String get recentlyDeletedRestoring;
+
+  /// Recently deleted: screen reader label of the Restore button; name is the item
+  ///
+  /// In en, this message translates to:
+  /// **'Restore {name}'**
+  String recentlyDeletedRestoreLabel(String name);
+
+  /// Recently deleted: button that removes an item permanently, and the same button in its confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for good'**
+  String get recentlyDeletedForGood;
+
+  /// Recently deleted: screen reader label of the Delete for good button; name is the item
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} for good'**
+  String recentlyDeletedForGoodLabel(String name);
+
+  /// Recently deleted: confirmation title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} for good?'**
+  String recentlyDeletedConfirmTitle(String name);
+
+  /// Recently deleted: confirmation text
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t get it back after this.'**
+  String get recentlyDeletedConfirmBody;
+
+  /// Recently deleted: result, the item is back
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is restored.'**
+  String recentlyDeletedRestored(String name);
+
+  /// Recently deleted: result, the item had been restored before this
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was already restored.'**
+  String recentlyDeletedAlreadyRestored(String name);
+
+  /// Recently deleted: result, the item is back on the server but this phone could not read it
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is restored in your account, but this phone couldn\'t load it. Refresh the page it belongs to.'**
+  String recentlyDeletedRestoredNotShown(String name);
+
+  /// Recently deleted: result of Restore when the item expired or was deleted for good
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can\'t be restored. It is no longer in Recently deleted.'**
+  String recentlyDeletedRestoreGone(String name);
+
+  /// Recently deleted: result of Restore when a newer item uses its place; it stays in the list
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can\'t be restored, because something you added later took its place. It stays here until its time runs out.'**
+  String recentlyDeletedConflict(String name);
+
+  /// Recently deleted: result, Restore failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t restore {name}. Please try again.'**
+  String recentlyDeletedRestoreFailed(String name);
+
+  /// Recently deleted: result, the item is deleted for good
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is deleted for good.'**
+  String recentlyDeletedDeletedForGood(String name);
+
+  /// Recently deleted: result of Delete for good when the item had left the list already
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer in Recently deleted. It may have been restored or deleted on another device.'**
+  String recentlyDeletedAlreadyGone(String name);
+
+  /// Recently deleted: result, Delete for good failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete {name}. Please try again.'**
+  String recentlyDeletedDeleteFailed(String name);
+
+  /// Recently deleted: the list could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your recently deleted items.'**
+  String get recentlyDeletedLoadFailed;
+
+  /// Recently deleted: the next page of the list could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load more.'**
+  String get recentlyDeletedLoadMoreFailed;
+
+  /// Recently deleted: shown when the feature is switched off while the page is open
+  ///
+  /// In en, this message translates to:
+  /// **'Recently deleted isn\'t available right now.'**
+  String get recentlyDeletedOff;
+
+  /// Waiting for you: page title, the Settings, Account row that opens it, and the name of the Today card
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get waitingTitle;
+
+  /// Waiting for you: line under the title
+  ///
+  /// In en, this message translates to:
+  /// **'When a connected app wants to change something you logged, you decide here.'**
+  String get waitingIntro;
+
+  /// Waiting for you: Settings, Account row: what the page is for while nothing waits
+  ///
+  /// In en, this message translates to:
+  /// **'Approve or undo what connected apps change'**
+  String get waitingSubtitle;
+
+  /// Waiting for you: how many requests wait: the card on Today, and the Settings, Account row
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} change is waiting for your answer} other{{count} changes are waiting for your answer}}'**
+  String waitingCount(num count);
+
+  /// Waiting for you: card on Today, second line
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changes until you approve it.'**
+  String get waitingHomeHint;
+
+  /// Waiting for you: heading when nothing waits
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is waiting for you'**
+  String get waitingEmptyTitle;
+
+  /// Waiting for you: text when nothing waits
+  ///
+  /// In en, this message translates to:
+  /// **'If a connected app wants to change or delete something you logged, it shows here first.'**
+  String get waitingEmptyBody;
+
+  /// Waiting for you: section of requests that wait
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your answer'**
+  String get waitingAskedHeading;
+
+  /// Waiting for you: section of changes already made, which can be undone
+  ///
+  /// In en, this message translates to:
+  /// **'Already changed'**
+  String get waitingDoneHeading;
+
+  /// Waiting for you: kind of item this version of the app has no name for
+  ///
+  /// In en, this message translates to:
+  /// **'Something you logged'**
+  String get waitingKindOther;
+
+  /// Waiting for you: kind of item: a meal the runner saved to log again
+  ///
+  /// In en, this message translates to:
+  /// **'Saved meal'**
+  String get waitingKindSavedMeal;
+
+  /// Waiting for you: kind of item: a recipe the runner saved
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe'**
+  String get waitingKindRecipe;
+
+  /// Waiting for you: the kind of item and its date, in one line
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}, {date}'**
+  String waitingKindDate(String kind, String date);
+
+  /// Waiting for you: a request to edit; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'{app} wants to change this.'**
+  String waitingAsksEdit(String app);
+
+  /// Waiting for you: a request to edit, from an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'An app you removed wants to change this.'**
+  String get waitingAsksEditRemoved;
+
+  /// Waiting for you: a request to delete; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'{app} wants to delete this.'**
+  String waitingAsksDelete(String app);
+
+  /// Waiting for you: a request to delete, from an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'An app you removed wants to delete this.'**
+  String get waitingAsksDeleteRemoved;
+
+  /// Waiting for you: a change already made; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by {app}'**
+  String waitingChangedBy(String app);
+
+  /// Waiting for you: a change already made, by an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by an app you removed'**
+  String get waitingChangedByRemoved;
+
+  /// Waiting for you: a delete already made; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by {app}'**
+  String waitingDeletedBy(String app);
+
+  /// Waiting for you: a delete already made, by an app no longer connected
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by an app you removed'**
+  String get waitingDeletedByRemoved;
+
+  /// Waiting for you: label of the current value, in a waiting change and in one already made
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get waitingNow;
+
+  /// Waiting for you: label of the value a field gets if the runner approves
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get waitingNew;
+
+  /// Waiting for you: label of the value a field had before a change already made
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get waitingBefore;
+
+  /// Waiting for you: the field had no value before
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get waitingNone;
+
+  /// Waiting for you: the field has no value after the change
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get waitingRemoved;
+
+  /// Waiting for you: a gym set with no reps, weight or time
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing entered'**
+  String get waitingEmptySet;
+
+  /// Waiting for you: protein in one food or serving
+  ///
+  /// In en, this message translates to:
+  /// **'{n} g protein'**
+  String waitingProtein(String n);
+
+  /// Waiting for you: carbohydrates in one food or serving
+  ///
+  /// In en, this message translates to:
+  /// **'{n} g carbs'**
+  String waitingCarbs(String n);
+
+  /// Waiting for you: fat in one food or serving
+  ///
+  /// In en, this message translates to:
+  /// **'{n} g fat'**
+  String waitingFat(String n);
+
+  /// Waiting for you: repetitions in one gym set
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} rep} other{{count} reps}}'**
+  String waitingReps(num count);
+
+  /// Waiting for you: field: the title of the item
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get waitingFieldName;
+
+  /// Waiting for you: field: when it started
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time'**
+  String get waitingFieldStart;
+
+  /// Waiting for you: field: how long it took
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get waitingFieldLength;
+
+  /// Waiting for you: field: notes
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get waitingFieldNotes;
+
+  /// Waiting for you: field of an item to delete: how many exercises
+  ///
+  /// In en, this message translates to:
+  /// **'Exercises'**
+  String get waitingFieldExercises;
+
+  /// Waiting for you: field of an item to delete: how many sets
+  ///
+  /// In en, this message translates to:
+  /// **'Sets'**
+  String get waitingFieldSets;
+
+  /// Waiting for you: field: one set of an exercise; n is its number within the exercise
+  ///
+  /// In en, this message translates to:
+  /// **'{exercise}, set {n}'**
+  String waitingFieldSet(String exercise, int n);
+
+  /// Waiting for you: field of a recipe: how many servings it makes
+  ///
+  /// In en, this message translates to:
+  /// **'Servings it makes'**
+  String get waitingFieldServings;
+
+  /// Waiting for you: field: calories and macros of one serving of a saved meal or recipe
+  ///
+  /// In en, this message translates to:
+  /// **'One serving'**
+  String get waitingFieldPerServing;
+
+  /// Waiting for you: field: all the water logged for one day
+  ///
+  /// In en, this message translates to:
+  /// **'Total for the day'**
+  String get waitingFieldWater;
+
+  /// Waiting for you: field: the order the exercises are done in
+  ///
+  /// In en, this message translates to:
+  /// **'Order of exercises'**
+  String get waitingFieldOrder;
+
+  /// Waiting for you: field: the order the foods of a saved meal are listed in
+  ///
+  /// In en, this message translates to:
+  /// **'Order of foods'**
+  String get waitingFieldFoodOrder;
+
+  /// Waiting for you: field this version of the app has no name for
+  ///
+  /// In en, this message translates to:
+  /// **'Another detail'**
+  String get waitingFieldOther;
+
+  /// Waiting for you: shown when something about the change cannot be shown
+  ///
+  /// In en, this message translates to:
+  /// **'Part of this change can\'t be shown here.'**
+  String get waitingPartial;
+
+  /// Waiting for you: under a request to delete: where the item goes
+  ///
+  /// In en, this message translates to:
+  /// **'If you approve, it goes to Recently deleted, where you can restore it for 28 days.'**
+  String get waitingTrashNote;
+
+  /// Waiting for you: when a waiting request runs out; when is a date and time
+  ///
+  /// In en, this message translates to:
+  /// **'If you don\'t answer by {when}, nothing changes.'**
+  String waitingAnswerBy(String when);
+
+  /// Waiting for you: until when a change can be undone; when is a date and time
+  ///
+  /// In en, this message translates to:
+  /// **'You can undo this until {when}.'**
+  String waitingUndoUntil(String when);
+
+  /// Waiting for you: button that lets the change happen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get waitingApprove;
+
+  /// Waiting for you: button that turns the change down
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse'**
+  String get waitingRefuse;
+
+  /// Waiting for you: button that takes a change back
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get waitingUndo;
+
+  /// Waiting for you: the pressed button while it works
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get waitingSending;
+
+  /// Waiting for you: result of Approve on a request to edit
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is changed. You can undo it here.'**
+  String waitingApplied(String name);
+
+  /// Waiting for you: result of Approve on a request to delete
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is deleted. You can undo it here.'**
+  String waitingAppliedDelete(String name);
+
+  /// Waiting for you: result of Refuse
+  ///
+  /// In en, this message translates to:
+  /// **'{name} stays as it is.'**
+  String waitingRefused(String name);
+
+  /// Waiting for you: result of Approve or Refuse, the item, or what it would now clash with, changed meanwhile
+  ///
+  /// In en, this message translates to:
+  /// **'Something changed after the app asked, so {name} was left as it is.'**
+  String waitingStale(String name);
+
+  /// Waiting for you: result of Approve or Refuse, the request had run out
+  ///
+  /// In en, this message translates to:
+  /// **'The time to answer ran out, so {name} was not changed.'**
+  String waitingExpired(String name);
+
+  /// Waiting for you: result of Approve or Refuse, it was already answered
+  ///
+  /// In en, this message translates to:
+  /// **'This request is no longer waiting. You may have answered it on another device.'**
+  String get waitingGone;
+
+  /// Waiting for you: Approve or Undo held back: this phone has an edit of the same item that is not in the account yet
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has a change on this phone that isn\'t in your account yet. Try again once it has synced.'**
+  String waitingUnsent(String name);
+
+  /// Waiting for you: Approve or Refuse failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm your answer. Please try again.'**
+  String get waitingAnswerFailed;
+
+  /// Waiting for you: result of Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is back to how it was.'**
+  String waitingUndone(String name);
+
+  /// Waiting for you: result of Undo, the item, or what it would now clash with, changed since
+  ///
+  /// In en, this message translates to:
+  /// **'Something has changed since, so {name} can\'t be put back now.'**
+  String waitingUndoStale(String name);
+
+  /// Waiting for you: result of Undo, it came too late
+  ///
+  /// In en, this message translates to:
+  /// **'The time to undo this ran out, so {name} was not changed.'**
+  String waitingUndoExpired(String name);
+
+  /// Waiting for you: result of Undo, nothing was left to undo
+  ///
+  /// In en, this message translates to:
+  /// **'This can no longer be undone. You may have undone it on another device.'**
+  String get waitingUndoGone;
+
+  /// Waiting for you: Undo failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm the undo. Please try again.'**
+  String get waitingUndoFailed;
+
+  /// Waiting for you: the answer failed but the list has changed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm that. This list shows how things stand now.'**
+  String get waitingUnsure;
+
+  /// Waiting for you: result, the change is made but this phone could not read it
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is up to date in your account, but this phone couldn\'t load it. Pull down on Today to refresh.'**
+  String waitingNotOnPhone(String name);
+
+  /// Waiting for you: the list could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load what is waiting for you.'**
+  String get waitingLoadFailed;
+
+  /// Waiting for you: shown when the feature is switched off while the page is open
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you isn\'t available right now.'**
+  String get waitingOff;
+
+  /// Delete dialog for a workout, routine or unfinished session while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)
+  ///
+  /// In en, this message translates to:
+  /// **'It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can\'t get it back.'**
+  String get recentlyDeletedChoice;
+
+  /// Delete dialog for several runs while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)
+  ///
+  /// In en, this message translates to:
+  /// **'They go to Recently deleted, where you can restore them for 28 days. “Delete for good” removes them now, and you can\'t get them back.'**
+  String get recentlyDeletedChoiceMany;
+
+  /// Added to recentlyDeletedChoiceMany when some of the runs being deleted are only on this phone
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was never uploaded, so it can\'t be restored.} other{{count} runs were never uploaded, so they can\'t be restored.}}'**
+  String recentlyDeletedRunsNeverSent(int count);
+
+  /// Delete dialog body for a run while the phone does not know if it can be restored afterwards
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the run with its map and photos.'**
+  String get recentlyDeletedRunBody;
+
+  /// Delete dialog body for several runs while the phone does not know if they can be restored afterwards
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the runs with their maps and photos.'**
+  String get recentlyDeletedRunsBody;
+
+  /// Banner after runs went to Recently deleted
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Deleted {count} run. You can restore it for 28 days.} other{Deleted {count} runs. You can restore them for 28 days.}}'**
+  String recentlyDeletedRunsMoved(int count);
+
+  /// Shown when the account refuses to delete one run, for one of the two reasons named
+  ///
+  /// In en, this message translates to:
+  /// **'This run can\'t be deleted right now. It is still being recorded, or its fundraiser has received donations.'**
+  String get recentlyDeletedRunInUse;
+
+  /// Added after a bulk delete: how many runs the account refused to delete
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was kept, because it is still being recorded or its fundraiser has received donations.} other{{count} runs were kept, because they are still being recorded or their fundraisers have received donations.}}'**
+  String recentlyDeletedRunsInUse(int count);
+
+  /// After an import or a restored backup: how many of its runs were left out because the runner deleted them. Names the page recentlyDeletedTitle
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was not added, because you deleted it. You can restore it from Recently deleted.} other{{count} runs were not added, because you deleted them. You can restore them from Recently deleted.}}'**
+  String recentlyDeletedRunsNotAdded(int count);
+
+  /// Banner after an item went to Recently deleted
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is deleted. You can restore it for 28 days.'**
+  String recentlyDeletedMoved(String name);
+
+  /// Banner when a deleted item is put back in its list, because Recently deleted was not available to keep it
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is back. It couldn\'t go to Recently deleted, so it wasn\'t deleted.'**
+  String recentlyDeletedNotDeleted(String name);
 
   /// Download my data screen title
   ///
@@ -17170,7 +17848,7 @@ abstract class AppLocalizations {
   /// Subtitle of the audio-cues toggle
   ///
   /// In en, this message translates to:
-  /// **'Speak splits, pace and other cues while you run'**
+  /// **'Speak splits, pace and other cues while you run, and each step of a session plan'**
   String get prefsAudioCuesSubtitle;
 
   /// Toggle title for minimal voice cues
@@ -18999,12 +19677,6 @@ abstract class AppLocalizations {
   /// **'This goal and its progress tracking will be removed. You can create a new one anytime.'**
   String get goalEditorDeleteMessage;
 
-  /// Button to cancel the goal editor
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get goalEditorCancel;
-
   /// Button to save the goal
   ///
   /// In en, this message translates to:
@@ -19700,12 +20372,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Goal time must look like 6:30:00'**
   String get workoutEditErrRaceGoalTime;
-
-  /// Button to cancel the workout edit sheet
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get workoutEditCancel;
 
   /// Button to save the workout
   ///
@@ -21465,6 +22131,24 @@ abstract class AppLocalizations {
   /// **'Back to records'**
   String get gymExerciseBack;
 
+  /// Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your older workouts, so records are left out.'**
+  String get gymOlderLoadFailed;
+
+  /// One exercise's history: the tapped session is not on this phone and could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this workout. Check your connection and try again.'**
+  String get gymWorkoutOpenFailed;
+
+  /// One exercise's history: the tapped session no longer exists on the server
+  ///
+  /// In en, this message translates to:
+  /// **'This workout has been deleted.'**
+  String get gymWorkoutGone;
+
   /// No description provided for @gymExerciseEmpty.
   ///
   /// In en, this message translates to:
@@ -21512,6 +22196,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This permanently removes the workout and its sets.'**
   String get gymDeleteConfirmBody;
+
+  /// Delete workout dialog body when the phone does not know whether the workout can be restored afterwards, so it says neither
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the workout and its sets.'**
+  String get gymDeleteUnsureBody;
 
   /// Badge on an event detail page shown when the event is members-only (events.is_public = false).
   ///
@@ -21686,12 +22376,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share to feed'**
   String get gymEditorShare;
-
-  /// No description provided for @gymEditorCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get gymEditorCancel;
 
   /// No description provided for @gymEditorSave.
   ///
@@ -22101,6 +22785,12 @@ abstract class AppLocalizations {
   /// **'This permanently removes the routine. Logged workouts are unaffected.'**
   String get gymRoutineDeleteConfirmBody;
 
+  /// Delete routine dialog body when the phone does not know whether the routine can be restored afterwards, so it says neither
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the routine. Logged workouts are unaffected.'**
+  String get gymRoutineDeleteUnsureBody;
+
   /// No description provided for @gymRoutineDeleted.
   ///
   /// In en, this message translates to:
@@ -22173,12 +22863,6 @@ abstract class AppLocalizations {
   /// **'Save routine'**
   String get gymRoutineEditorSave;
 
-  /// No description provided for @gymRoutineEditorCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get gymRoutineEditorCancel;
-
   /// No description provided for @gymRoutineEditorNeedTitle.
   ///
   /// In en, this message translates to:
@@ -22190,6 +22874,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add at least one exercise with a name.'**
   String get gymRoutineEditorNeedExercise;
+
+  /// Button and menu row that opens the form over a saved routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get gymRoutineEdit;
+
+  /// Heading of the routine form when it edits a saved routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit routine'**
+  String get gymRoutineEditorEditTitle;
+
+  /// Said at the top of the routine edit form.
+  ///
+  /// In en, this message translates to:
+  /// **'Workouts you already logged from this routine stay exactly as you logged them.'**
+  String get gymRoutineEditorLoggedKept;
+
+  /// Follows gymRoutineEditorLoggedKept when the routine is in a club or the public library.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine is shared, so your club, the public library and any class that follows it show your changes. Copies people already made stay as they are.'**
+  String get gymRoutineEditorSharedNote;
+
+  /// Error on an exercise whose name was cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Give every exercise a name, or remove it.'**
+  String get gymRoutineEditorNeedExerciseName;
+
+  /// Error when a set's highest rep target is below its lowest.
+  ///
+  /// In en, this message translates to:
+  /// **'A rep range must go from the lower number to the higher one.'**
+  String get gymRoutineEditorRepsRange;
+
+  /// Label of an arrow button in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'Move exercise up'**
+  String get gymRoutineEditorMoveUp;
+
+  /// Label of an arrow button in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'Move exercise down'**
+  String get gymRoutineEditorMoveDown;
+
+  /// Spoken by a screen reader after a move.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise moved to position {position} of {total}.'**
+  String gymRoutineEditorMoved(int position, int total);
+
+  /// The server refused an edit because the routine was saved elsewhere. Card title, list row and notice.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine changed while you were editing'**
+  String get gymRoutineEditorChangedTitle;
+
+  /// Card body under gymRoutineEditorChangedTitle; the buttons are gymRoutineEditorKeepMine and gymRoutineEditorLoadNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'It was saved somewhere else, by a connected app, on another device or in another tab, after you opened it. Nothing you typed is lost: save yours over it, or load the newer version and drop your changes.'**
+  String get gymRoutineEditorChangedBody;
+
+  /// The server refused an edit because the routine was deleted elsewhere. Card title, list row and notice.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine was deleted while you were editing'**
+  String get gymRoutineEditorGoneTitle;
+
+  /// Card body under gymRoutineEditorGoneTitle; the button is gymRoutineEditorSaveAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing you typed is lost. You can save it as a new routine.'**
+  String get gymRoutineEditorGoneBody;
+
+  /// Button that keeps an edit of a deleted routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a new routine'**
+  String get gymRoutineEditorSaveAsNew;
+
+  /// Button that saves this phone's edit over the newer version.
+  ///
+  /// In en, this message translates to:
+  /// **'Save mine over it'**
+  String get gymRoutineEditorKeepMine;
+
+  /// Button that drops this phone's edit for the newer version.
+  ///
+  /// In en, this message translates to:
+  /// **'Load the newer version'**
+  String get gymRoutineEditorLoadNewer;
+
+  /// Notice when the newer version could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the newer version. Your changes are still here.'**
+  String get gymRoutineEditorLoadNewerFailed;
+
+  /// Said above the routine edit form; the button under it is gymDraftSave.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an unfinished workout from this routine, with {sets, plural, one{{sets} set} other{{sets} sets}} logged. Finish it or save it as it is before you change the routine: a phone with an older version of the app would put those sets under the wrong exercises.'**
+  String gymRoutineEditorUnfinished(int sets);
 
   /// No description provided for @gymRoutineSaveAsRoutine.
   ///
@@ -24188,6 +24980,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Round {round} of {total}'**
   String sessionRunRound(int round, int total);
+
+  /// Which time through one movement the follow-along session player is on, for a movement done several times in a row with a rest or a change of side between. A repeat may itself be a number of reps, so use the word for a set where the word for a rep would be ambiguous
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat {repeat} of {total}'**
+  String sessionRunRepeat(int repeat, int total);
 
   /// Preview of the step after a rest in the follow-along session player
   ///
@@ -34381,7 +35179,7 @@ abstract class AppLocalizations {
   /// Subtitle of the vibration-cues toggle
   ///
   /// In en, this message translates to:
-  /// **'Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off.'**
+  /// **'Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off. A session plan buzzes at each start, rest, switch of sides and finish.'**
   String get phoneSurfaceVibrationCuesSubtitle;
 
   /// Home-screen widget header above today's planned session
@@ -41855,6 +42653,12 @@ abstract class AppLocalizations {
   /// **'This can\'t be undone: the workout on {date} was changed again since.'**
   String planAppChangeUndoRefusedChanged(String date);
 
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): undoRefusedGoal. Same text as web planAppChange.undoRefusedGoal
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone: the plan\'s goal time was changed again since.'**
+  String get planAppChangeUndoRefusedGoal;
+
   /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedRemoved. Same text as web planAppChange.undoRefusedRemoved
   ///
   /// In en, this message translates to:
@@ -41896,6 +42700,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the changes connected apps made to this plan.'**
   String get planAppChangeLoadFailed;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoal. Same text as web planAppChange.lineGoal
+  ///
+  /// In en, this message translates to:
+  /// **'Goal time: {from} → {to}'**
+  String planAppChangeLineGoal(String from, String to);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoalPaces. Same text as web planAppChange.lineGoalPaces
+  ///
+  /// In en, this message translates to:
+  /// **'The paces of coming workouts follow it.'**
+  String get planAppChangeLineGoalPaces;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): goalNone. Same text as web planAppChange.goalNone
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get planAppChangeGoalNone;
+
+  /// Plan screen, changes a connected app made or drafted, one race: its goal time. Same text as web planAppChange.raceGoal
+  ///
+  /// In en, this message translates to:
+  /// **'Goal {time}'**
+  String planAppChangeRaceGoal(String time);
+
+  /// Plan screen, changes a connected app made or drafted, one race: its priority, the letter A, B or C. Same text as web planAppChange.racePriority
+  ///
+  /// In en, this message translates to:
+  /// **'Priority {priority}'**
+  String planAppChangeRacePriority(String priority);
 
   /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineAdded. Same text as web planAppChange.lineAdded
   ///
@@ -42094,6 +42928,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plan discarded.'**
   String get planDraftDiscarded;
+
+  /// Connected apps: the row under an app and the title of its level choice; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'How much {name} may change'**
+  String connectedAppsLevelTitle(String name);
+
+  /// Connected apps level: the app may only read
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get connectedAppsLevelRead;
+
+  /// Connected apps level choice: what Read only allows
+  ///
+  /// In en, this message translates to:
+  /// **'It can look at your training, but change nothing.'**
+  String get connectedAppsLevelReadHint;
+
+  /// Connected apps level: the app may add
+  ///
+  /// In en, this message translates to:
+  /// **'Add new things'**
+  String get connectedAppsLevelAdd;
+
+  /// Connected apps level choice: what Add new things allows
+  ///
+  /// In en, this message translates to:
+  /// **'It can do what is listed under “It can change”, and undo what it added.'**
+  String get connectedAppsLevelAddHint;
+
+  /// Connected apps level: the app may add, edit and delete
+  ///
+  /// In en, this message translates to:
+  /// **'Add, edit and delete'**
+  String get connectedAppsLevelEdit;
+
+  /// Connected apps level choice: what Add, edit and delete allows
+  ///
+  /// In en, this message translates to:
+  /// **'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change.'**
+  String get connectedAppsLevelEditHint;
+
+  /// Confirm dialog title before raising an app to Add, edit and delete; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Let {name} edit and delete?'**
+  String connectedAppsLevelEditConfirmTitle(String name);
+
+  /// Confirm dialog body before raising an app to Add, edit and delete; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.'**
+  String connectedAppsLevelEditConfirmBody(String name);
+
+  /// Confirm dialog button: let the app edit and delete
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get connectedAppsLevelEditConfirm;
+
+  /// Banner after a level change; {name} is the app, {level} the level now in force
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is now set to “{level}”.'**
+  String connectedAppsLevelSaved(String name, String level);
+
+  /// Connected apps: a level change failed; the same text as web connectedApps.levelSaveFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save this. Please try again.'**
+  String get connectedAppsLevelFailed;
+
+  /// Why Add, edit and delete can't be chosen for an app approved on an earlier consent screen; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'To choose “Add, edit and delete”, first connect it again from {name}.'**
+  String connectedAppsLevelReconnect(String name);
+
+  /// Connected apps row: shown in place of the level while a change saves
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get connectedAppsLevelSaving;
+
+  /// Connected apps row: the connections behind it have different levels; the same text as web connectedApps.levelMixed; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Your connections to {name} have different settings. Choose one to use it for all of them.'**
+  String connectedAppsLevelMixed(String name);
+
+  /// Banner when a level change reached only some of an app's connections; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Saved for some of your connections to {name}, but not all. Please try again.'**
+  String connectedAppsLevelPartial(String name);
+
+  /// Banner when removing access reached only some of an app's connections; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Some of your connections to {name} still have access. Please try again.'**
+  String connectedAppsRevokePartial(String name);
+
+  /// Connected apps row, under the date: how many connections it stands for; the same text as web connectedApps.connections
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Connected from {count} place.} other{Connected from {count} places.}} Each app or computer you connect from signs in on its own; removing access disconnects all of them.'**
+  String connectedAppsConnections(int count);
+
+  /// Connected apps row: the app's level is missing or not one this app version knows
+  ///
+  /// In en, this message translates to:
+  /// **'Not known. Tap to choose.'**
+  String get connectedAppsLevelUnknown;
+
+  /// Connected apps: the levels could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load how much each app may change.'**
+  String get connectedAppsLevelsLoadFailed;
+
+  /// Connected apps: the app was approved on an earlier consent page; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from {name}.'**
+  String connectedAppsOlderPage(String name);
 
   /// Settings, Integrations, Connected apps access list, heading; the same text as web connectedApps.accessHeading
   ///
@@ -42637,8 +43597,20 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn
   ///
   /// In en, this message translates to:
-  /// **'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.'**
+  /// **'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.'**
   String get connectedAppsCannotEditOwn;
+
+  /// Title of the card on an imported or restored run that was kept on this phone because the account already has the same run from another source.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your account'**
+  String get runDetailAlreadyInAccountTitle;
+
+  /// Body of that card. Its buttons are Delete (runDetailDelete), Retry (errorStateRetry) and an export of the GPS trace. Name the retry button with the words errorStateRetry uses.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.'**
+  String get runDetailAlreadyInAccountBody;
 
   /// Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row.
   ///

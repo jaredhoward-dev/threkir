@@ -11,9 +11,10 @@ import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../metrics.dart';
 import '../preferences.dart';
+import '../widgets/error_state.dart';
 import '../widgets/gym_compose_sheet.dart';
 import 'gym_exercise_screen.dart';
-import 'gym_screen.dart' show gymSetHistory;
+import 'gym_screen.dart' show gymFullSetHistory;
 import '../screen_names.dart';
 
 /// Per-exercise personal-record roll-up — mobile mirror of web `/gym/records`.
@@ -43,6 +44,7 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
+    widget.store.ensureOlderSets(widget.api);
   }
 
   @override
@@ -52,7 +54,9 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
   }
 
   void _onStoreChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    widget.store.keepOlderSets(widget.api);
+    setState(() {});
   }
 
   Future<void> _log() async {
@@ -80,13 +84,21 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final records = exerciseRecords(gymSetHistory(widget.store.workouts));
+    final records = exerciseRecords(gymFullSetHistory(widget.store));
     return HubTabBody(
       title: l10n.gymRecordsTitle,
       filters: widget.views,
       body: contentColumn(
         context,
-        records.isEmpty
+        // A best judged on part of the history can be beaten by the rest.
+        widget.store.olderSetsFailed
+            ? AppErrorState(
+                message: l10n.gymOlderLoadFailed,
+                onRetry: () => widget.store.retryOlderSets(widget.api),
+              )
+            : widget.store.olderSetsMissing
+            ? ListSkeleton(label: l10n.commonLoading, hasLeading: false)
+            : records.isEmpty
             ? EmptyState(
                 icon: Icons.emoji_events,
                 title: l10n.gymRecordsEmpty,

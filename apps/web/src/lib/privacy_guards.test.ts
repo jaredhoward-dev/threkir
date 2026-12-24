@@ -322,8 +322,8 @@ test('run-photo delete sites sweep BOTH storage_path and thumb_512_path', () => 
 	const sources: Array<{ path: string; functionRe: RegExp; label: string }> = [
 		{
 			path: 'src/lib/core/data.ts',
-			functionRe: /export async function deleteRun\(id: string\)[\s\S]*?\n\}/,
-			label: 'deleteRun (web)',
+			functionRe: /async function eraseRun\(id: string\)[\s\S]*?\n\}/,
+			label: 'eraseRun (web)',
 		},
 		{
 			path: 'src/lib/core/data.ts',
@@ -368,18 +368,30 @@ test('run-photo delete sites sweep BOTH storage_path and thumb_512_path', () => 
 	);
 });
 
+test('a run sent to Recently deleted keeps its files', () => {
+	// A restore needs them; the database lists them for the worker when the
+	// run leaves the trash (decisions § 3224, § 3237).
+	const data = read('src/lib/core/data.ts');
+	const body = data.match(/export async function deleteRun\(id: string, choice: DeleteChoice\)[\s\S]*?\n\}/)?.[0];
+	assert.ok(body, 'Could not locate deleteRun in data.ts');
+	assert.match(body, /return deleteItem\('run', id, choice, \(\) => eraseRun\(id\)\);/);
+	assert.doesNotMatch(body, /storage/);
+	assert.equal((data.match(/eraseRun\(/g) ?? []).length, 2, 'only deleteRun may erase a run');
+	assert.equal((data.match(/from\(TABLES\.runs\)\s*\.delete\(/g) ?? []).length, 1);
+});
+
 test('run delete sites sweep the smoothed-position sidecar with the track', () => {
 	// Reason: the job_worker writes `{user_id}/{run_id}.smoothed.json.gz`
 	// beside a track it replayed (docs/features/gps_distance.md § Waypoint
 	// fields). No column names it, so nothing in the row cascade reaches it:
 	// a run delete that removed only `track_url` would leave the smoother's
 	// copy of the whole route in the bucket after the owner deleted the run.
-	const web = read('src/lib/core/data.ts').match(/export async function deleteRun\(id: string\)[\s\S]*?\n\}/);
-	assert.ok(web, 'Could not locate deleteRun in data.ts');
+	const web = read('src/lib/core/data.ts').match(/async function eraseRun\(id: string\)[\s\S]*?\n\}/);
+	assert.ok(web, 'Could not locate eraseRun in data.ts');
 	assert.match(
 		web![0],
 		/smoothedSidecarPath\(run\.user_id, id\)[\s\S]*?from\(BUCKETS\.runs\)\.remove\(orphanPaths\)/,
-		'deleteRun (web) must add smoothedSidecarPath(user_id, id) to the runs-bucket removal.',
+		'eraseRun (web) must add smoothedSidecarPath(user_id, id) to the runs-bucket removal.',
 	);
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
 		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,
@@ -397,12 +409,12 @@ test('run delete sites sweep the map-matched track with the track', () => {
 	// and records it on `run_matched_tracks`, whose row cascades away with
 	// the run while the bytes stay in the bucket. Before this, deleting a run
 	// left its road-snapped route behind in Storage.
-	const web = read('src/lib/core/data.ts').match(/export async function deleteRun\(id: string\)[\s\S]*?\n\}/);
-	assert.ok(web, 'Could not locate deleteRun in data.ts');
+	const web = read('src/lib/core/data.ts').match(/async function eraseRun\(id: string\)[\s\S]*?\n\}/);
+	assert.ok(web, 'Could not locate eraseRun in data.ts');
 	assert.match(
 		web![0],
 		/\.matched\.json\.gz`[\s\S]*?from\(BUCKETS\.runs\)\.remove\(orphanPaths\)/,
-		'deleteRun (web) must add `{user_id}/{run_id}.matched.json.gz` to the runs-bucket removal.',
+		'eraseRun (web) must add `{user_id}/{run_id}.matched.json.gz` to the runs-bucket removal.',
 	);
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
 		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,

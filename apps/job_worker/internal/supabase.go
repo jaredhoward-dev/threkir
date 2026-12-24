@@ -1309,7 +1309,7 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		return nil, err
 	}
 	if len(rows) == 0 {
-		return nil, errors.New("strava run insert: no row returned")
+		return nil, ErrStravaRunNotKept
 	}
 	return &rows[0], nil
 }
@@ -1609,6 +1609,7 @@ var orderByTable = map[string]string{
 	schema.TableUserSettings:             "user_id",
 	schema.TableWaterIntake:              "user_id,day",
 	schema.TableRunDeletions:             "user_id,run_id",
+	schema.TableDeletedItems:             "user_id,item_kind,item_id",
 }
 
 // exportJobsFilter is the PostgREST filter for the jobs that are a user's:
@@ -2302,6 +2303,31 @@ func (c *SupabaseClient) RecordLifecycleEmail(ctx context.Context, userID, templ
 	return err
 }
 
+// ClaimPolicyNoticeEmail takes the one send of a policy change notice to an
+// account, and answers with the address and language to use.
+func (c *SupabaseClient) ClaimPolicyNoticeEmail(ctx context.Context, noticeKey, userID string) (PolicyNoticeClaim, error) {
+	var claim PolicyNoticeClaim
+	err := c.rpc(ctx, "claim_policy_notice_email", map[string]string{
+		"p_notice_key": noticeKey,
+		"p_user_id":    userID,
+	}, &claim)
+	return claim, err
+}
+
+// FinishPolicyNoticeEmail records what became of a claimed notice email.
+// errCode is a short code, never the server's text, which can hold an address.
+func (c *SupabaseClient) FinishPolicyNoticeEmail(ctx context.Context, noticeKey, userID, outcome, errCode string) error {
+	params := map[string]any{
+		"p_notice_key": noticeKey,
+		"p_user_id":    userID,
+		"p_outcome":    outcome,
+	}
+	if errCode != "" {
+		params["p_error"] = errCode
+	}
+	return c.rpc(ctx, "finish_policy_notice_email", params, nil)
+}
+
 // AccountDeletionReceiptAlreadySent reports whether the account-deletion
 // receipt for this email hash has already been sent. The send-once guard for
 // the account_deleted template lives in the non-cascading
@@ -2823,9 +2849,21 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		{name: "food_log.json", table: schema.TableFoodLog, filter: uidEq, sel: "*"},
 		// water_intake — ml drunk per local day (migration 20280318100000).
 		{name: "water_intake.json", table: schema.TableWaterIntake, filter: uidEq, sel: "*"},
+		// water_app_additions — what connected apps added to those days in the
+		// last 30 (migration 20280502100000).
+		{name: "water_app_additions.json", table: schema.TableWaterAppAdditions, filter: uidEq, sel: "*"},
 		// run_deletions — ids of the runs deleted from the account in the last
 		// year and when (migration 20280329100000).
 		{name: "run_deletions.json", table: schema.TableRunDeletions, filter: uidEq, sel: "*"},
+		// deleted_items — what is in Recently deleted, whole, for the 28 days it
+		// is kept (migration 20280422110000). Not `internal`: a trashed run's rows
+		// that are other people's or the server's own (decisions § 3224).
+		{name: "deleted_items.json", table: schema.TableDeletedItems, filter: uidEq,
+			sel: "user_id,item_kind,item_id,name,item_date,content,links,deleted_at"},
+		// change_requests — what connected apps asked to change, with the values
+		// before and after, until answered, undone or expired (migration
+		// 20280430100000).
+		{name: "change_requests.json", table: schema.TableChangeRequests, filter: uidEq, sel: "*"},
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no
@@ -3579,6 +3617,16 @@ func (c *SupabaseClient) EnqueueWeeklyDigests(ctx context.Context, userIDs []str
 	req.Header.Set("Prefer", "return=minimal")
 	_, err = c.do(ctx, req)
 	return err
+}
+
+// RunFilesToErase calls `run_file_erase_paths`, the service-role worklist of
+// files whose run is gone for good (decisions § 3224).
+func (c *SupabaseClient) RunFilesToErase(ctx context.Context, limit int) ([]RunFileToErase, error) {
+	var out []RunFileToErase
+	if err := c.rpc(ctx, "run_file_erase_paths", map[string]any{"p_limit": limit}, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // ClubLogoOrphanPaths calls `club_logo_orphan_paths`, the service-role

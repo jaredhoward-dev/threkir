@@ -123,6 +123,24 @@ test('one A race: a plan from the next Sunday at the goal default length, ending
 	assert.equal(last.target_duration_seconds, 2_700);
 });
 
+test("a season and a fitted plan keep each week's advice", () => {
+	const { plans } = ok(build([race('Spring Marathon', '2027-05-15', 42_195, 'A')], 5));
+	const advice = plans[0].generated.weeks.map((w) => w.advice ?? null);
+	assert.deepEqual(
+		advice.flatMap((a, i) => (a === 'step_back' ? [i] : [])),
+		[3, 7, 11]
+	);
+
+	const generated = generatePlan({ goalEvent: 'distance_full', startDate: '2027-01-24', daysPerWeek: 5, weeks: 16 });
+	const fitted = fitPlanToRaceDay(generated, race('Spring Marathon', '2027-05-15', 42_195, 'A'), 42_195);
+	assert.notEqual(fitted, generated);
+	assert.deepEqual(
+		fitted.weeks.map((w) => w.advice ?? null),
+		generated.weeks.map((w) => w.advice ?? null)
+	);
+	assert.ok(fitted.weeks.some((w) => w.advice === 'step_back'));
+});
+
 test('an A race off a Sunday moves the race to race day and drops the days after it', () => {
 	const { plans } = ok(build([RICHMOND]));
 	const p = plans[0];

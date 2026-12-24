@@ -7,7 +7,11 @@ import {
 	CONNECTOR_AGE_COPY,
 	CONSENT_FAILURE_COPY,
 	CONSENT_PAGE_VERSION,
+	CONNECTOR_LEVELS,
+	LEVEL_COPY,
 	TRAINING_READ,
+	appLevel,
+	connectAtLevel,
 	answerConsentRequest,
 	checkBeforeLeaving,
 	checkNameHost,
@@ -17,13 +21,17 @@ import {
 	isFollowableRedirect,
 	listConnectedApps,
 	groupConnectedApps,
+	holdReadOnly,
 	hostNotice,
 	revokeConnectedAppGroup,
 	loadConsentRequest,
+	preselectedLevel,
+	readConnectorLevels,
 	recordConsentPage,
 	redirectHost,
 	retryable,
 	revokeConnectedApp,
+	setConnectorLevels,
 	type OAuthServerClient,
 } from './consent';
 
@@ -298,6 +306,7 @@ test('a pending request loads as a question with the redirect host', async () =>
 	assert.deepEqual(await loadConsentRequest(client, 'a1'), {
 		kind: 'ask',
 		authorizationId: 'a1',
+		clientId: 'c1',
 		clientName: 'Claude',
 		host: 'claude.ai',
 		scope: 'openid',
@@ -379,9 +388,9 @@ test('the page leaves only from the answer the runner gives', () => {
 	assert.ok(load.length > 0 && answer.length > 0);
 	assert.doesNotMatch(load, /leave\(|location/);
 	assert.match(answer, /if \(check === 'leave'\) \{\s*await recordPage\(\);\s*leave\(request\.url\);\s*\} else if/);
-	assert.match(answer, /if \(approve\) await recordPage\(\);\s*leave\(url\);/, 'recorded on Allow alone, before the code leaves');
-	assert.equal(page.match(/recordPage\(\)/g)?.length, 2);
-	assert.equal(answer.match(/leave\(/g)?.length, 2, 'the repeat answer and the first one');
+	assert.match(answer, /connectAtLevel\([\s\S]*if \('failure' in result\) view = \{ kind: 'failed', failure: result\.failure \};\s*else leave\(result\.url\);/, 'only once the level is in force');
+	assert.equal(page.match(/recordPage(\(\)|,)/g)?.length, 2);
+	assert.equal(answer.match(/leave\(/g)?.length, 3, 'the repeat answer, the denial and the first approval');
 	assert.match(load, /await connectorAge\([\s\S]*age === 'ok' \? \{ kind: 'ask', request \}/, 'no question before the age check');
 	assert.equal(page.match(/window\.location\.assign/g)?.length, 1);
 });
@@ -471,7 +480,7 @@ test('several grants named the same app are one row: newest date, every client i
 	]);
 });
 
-test('removing an app row revokes every grant behind it and stops at the first failure', async () => {
+test('removing an app row revokes every grant behind it, past one that fails', async () => {
 	const seen: string[] = [];
 	const client = fakeClient({
 		revokeGrant: async ({ clientId }) => {
@@ -483,9 +492,9 @@ test('removing an app row revokes every grant behind it and stops at the first f
 	});
 	assert.deepEqual(await revokeConnectedAppGroup(client, ['c1', 'c2']), { revoked: ['c1', 'c2'], error: null });
 	const partial = await revokeConnectedAppGroup(client, ['c4', 'c3', 'c5']);
-	assert.deepEqual(partial.revoked, ['c4']);
+	assert.deepEqual(partial.revoked, ['c4', 'c5']);
 	assert.ok(partial.error);
-	assert.deepEqual(seen, ['c1', 'c2', 'c4', 'c3']);
+	assert.deepEqual(seen, ['c1', 'c2', 'c4', 'c3', 'c5']);
 });
 
 test('the Connected apps card shows the consent screen\'s own list, not a second one', () => {
@@ -612,12 +621,121 @@ test('the page version is recorded for the approved request, and tried twice', a
 });
 
 test('the lines the page shows are the ones its version stands for', () => {
-	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot].map((k) => `${k}=${en[k]}`);
+	const levels = CONNECTOR_LEVELS.flatMap((l) => [LEVEL_COPY[l].label, LEVEL_COPY[l].hint]);
+	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot, ...levels].map((k) => `${k}=${en[k]}`);
 	assert.deepEqual(
 		[CONSENT_PAGE_VERSION, createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)],
-		[3, 'f19cfe05b22615d2'],
+		[3, '4ef9becdfa84ed32'],
 		'What the page lists changed. If a web release has shown the old lines, raise CONSENT_PAGE_VERSION and private.mcp_newest_consent_page() together, and give anything newly listed that version in private.mcp_first_page_listing(). Then update the digest.',
 	);
+});
+
+const levelRow = (client_id: string, level: string, page_version = CONSENT_PAGE_VERSION) => ({
+	client_id,
+	level,
+	page_version,
+	page_is_current: page_version === CONSENT_PAGE_VERSION,
+});
+const readLevels = (...rows: ReturnType<typeof levelRow>[]) =>
+	readConnectorLevels(async () => ({ data: rows, error: null }));
+
+test('levels read as off where they are not switched on or not there yet, and any other failure is one', async () => {
+	for (const code of ['0A000', 'PGRST202']) {
+		assert.equal(await readConnectorLevels(async () => ({ data: null, error: { code, message: 'x' } })), null, code);
+	}
+	await assert.rejects(readConnectorLevels(async () => ({ data: null, error: { code: '42501', message: 'x' } })));
+	await assert.rejects(readLevels(levelRow('a', 'everything')), /unknown connector level/);
+	assert.deepEqual(await readLevels(levelRow('a', 'edit')), [
+		{ clientId: 'a', level: 'edit', pageVersion: CONSENT_PAGE_VERSION, pageIsCurrent: true },
+	]);
+});
+
+test('the consent page never selects editing and deleting for the runner, and keeps an app read-only', async () => {
+	const levels = (await readLevels(levelRow('r', 'read'), levelRow('a', 'add'), levelRow('e', 'edit')))!;
+	assert.deepEqual(['r', 'a', 'e', 'new'].map((id) => preselectedLevel(levels, id)), ['read', 'add', 'add', 'add']);
+});
+
+test('an app row shows one level for all its connections, or none when they differ', async () => {
+	const levels = (await readLevels(levelRow('a', 'edit'), levelRow('b', 'add'), levelRow('old', 'add', 1)))!;
+	assert.deepEqual(appLevel(levels, ['a']), { level: 'edit', canEdit: true, olderPage: false });
+	assert.deepEqual(appLevel(levels, ['a', 'b']), { level: null, canEdit: true, olderPage: false });
+	assert.deepEqual(appLevel(levels, ['b', 'old']), { level: 'add', canEdit: false, olderPage: true });
+	assert.equal(appLevel(levels, ['a', 'just connected'])?.canEdit, false, 'a connection the list lacks is not guessed at');
+	assert.equal(appLevel(levels, ['gone']), null);
+});
+
+test('a level is saved for every connection, and only the database\'s own answer counts', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const sent: unknown[] = [];
+	const set = (answer: (id: string) => { data: unknown; error: unknown }) => async (args: { p_client_id: string }) => {
+		sent.push(args);
+		return answer(args.p_client_id);
+	};
+	assert.equal(await setConnectorLevels(set(() => ({ data: 'read', error: null })), ['a', 'b'], 'read'), true);
+	assert.deepEqual(sent, [{ p_client_id: 'a', p_level: 'read' }, { p_client_id: 'b', p_level: 'read' }]);
+	assert.equal(await setConnectorLevels(set(() => ({ data: 'add', error: null })), ['a'], 'read'), false, 'another level in force');
+	assert.equal(await setConnectorLevels(set((id) => ({ data: 'edit', error: id === 'b' ? { code: '55000' } : null })), ['a', 'b'], 'edit'), false);
+	for (const fail of ['error', 'throw']) {
+		sent.length = 0;
+		const partly = set((id) => {
+			if (id === 'a' && fail === 'throw') throw new Error('down');
+			return { data: 'read', error: id === 'a' ? { code: '500' } : null };
+		});
+		assert.equal(await setConnectorLevels(partly, ['a', 'b', 'c'], 'read'), false, fail);
+		assert.equal(sent.length, 3, `${fail}: the rest are still lowered`);
+	}
+	assert.equal(await setConnectorLevels(async () => { throw new Error('timed out'); }, ['a'], 'read'), false);
+});
+
+test('an app is let in at the level chosen for it, or its approval is taken back and the code kept', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const run = async (level: 'read' | 'add' | 'edit' | null, saves: boolean, revokeFailures = 0) => {
+		const calls: string[] = [];
+		const result = await connectAtLevel(
+			{
+				holdReadOnly: async () => { calls.push('hold'); return true; },
+				approve: async () => { calls.push('approve'); return 'https://x.example/cb?code=1'; },
+				recordPage: async () => { calls.push('page'); },
+				saveLevel: async (l) => { calls.push(l); return saves; },
+				revoke: async () => { calls.push('revoke'); if (revokeFailures-- > 0) throw new Error('down'); },
+			},
+			level,
+		);
+		return { result, calls };
+	};
+	const url = { url: 'https://x.example/cb?code=1' };
+	assert.deepEqual(await run('read', true), { result: url, calls: ['hold', 'approve', 'page', 'read'] });
+	assert.deepEqual(await run('add', true), { result: url, calls: ['approve', 'page', 'add'] });
+	assert.deepEqual(await run(null, false), { result: url, calls: ['approve', 'page'] });
+	for (const level of ['read', 'add', 'edit'] as const) {
+		assert.deepEqual((await run(level, false)).result, { failure: 'levelNotSaved' }, level);
+		assert.deepEqual((await run(level, false, 1)).result, { failure: 'levelNotSaved' }, `${level}, second try`);
+		assert.deepEqual((await run(level, false, 2)).result, { failure: 'levelNotUndone' }, `${level}, never`);
+	}
+});
+
+test('nothing is approved until the database holds a read-only choice', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const sent: unknown[] = [];
+	const answers = [
+		async () => ({ error: { code: '500' } }),
+		async () => { throw new Error('timed out'); },
+	];
+	for (const answer of answers) {
+		const result = await connectAtLevel(
+			{
+				holdReadOnly: () => holdReadOnly((args) => { sent.push(args); return answer(); }, 'a1'),
+				approve: async () => assert.fail('approved'),
+				recordPage: async () => {},
+				saveLevel: async () => true,
+				revoke: async () => {},
+			},
+			'read',
+		);
+		assert.deepEqual(result, { failure: 'levelNotSaved' });
+	}
+	assert.deepEqual(sent, [{ p_authorization_id: 'a1' }, { p_authorization_id: 'a1' }]);
+	assert.equal(await holdReadOnly(async () => ({ error: null }), 'a1'), true);
 });
 
 test('the database knows the version the page records', () => {

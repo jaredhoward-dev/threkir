@@ -204,6 +204,24 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'change_requests.action',
+		clients: [{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'ChangeAction', shape: 'union' }],
+		note: "'edit' or 'delete', written by the mcp_request_* functions; the phone compares the text and declares no list.",
+	},
+	{
+		tableColumn: 'change_requests.item_kind',
+		clients: [
+			{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'KIND_KEYS', shape: 'keys' },
+			{ file: 'apps/mobile_android/lib/change_request_text.dart', decl: 'changeRequestKind', shape: 'switch' },
+		],
+		note: 'what a connected app asked to change.',
+	},
+	{
+		tableColumn: 'change_requests.status',
+		clients: [],
+		note: "written only by the change request functions; list_change_requests returns 'waiting' and 'applied' and no other.",
+	},
+	{
 		tableColumn: 'club_members.role',
 		clients: [
 			{ file: TS_TYPES, decl: 'ClubRole', shape: 'union' },
@@ -302,6 +320,13 @@ export const PAIRS = [
 				shape: 'keys',
 				allowExtra: ['none', 'stalled'],
 			},
+		],
+	},
+	{
+		tableColumn: 'deleted_items.item_kind',
+		clients: [
+			{ file: 'apps/web/src/lib/settings/recently_deleted.ts', decl: 'DeletedItemKind', shape: 'union' },
+			{ file: 'apps/mobile_android/lib/deleted_items.dart', decl: 'DeletedItemKind', shape: 'enum' },
 		],
 	},
 	{
@@ -718,7 +743,7 @@ export const PAIRS = [
 		note: 'stamped by the notify triggers from the activity that fired them; no client enumerates the three.',
 	},
 	{
-		// `_targetKeyFor` omits the four kinds that point at no shared entity,
+		// `_targetKeyFor` omits the five kinds that point at no shared entity,
 		// so they take a per-row `solo:` key and can never collapse into each
 		// other; that is the grouping contract, not an oversight. `refund_failed`
 		// is deliberately among them: two reversed refunds are two sums of money
@@ -730,7 +755,7 @@ export const PAIRS = [
 				file: 'apps/mobile_android/lib/notification_groups.dart',
 				decl: '_targetKeyFor',
 				shape: 'switch',
-				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'refund_failed'],
+				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'data_export_expired', 'refund_failed'],
 			},
 			{
 				file: 'apps/mobile_android/lib/screens/profile_screen.dart',
@@ -943,6 +968,13 @@ export const PAIRS = [
 		clients: [
 			{ file: 'apps/web/src/lib/training/training.ts', decl: 'PLAN_WEEK_ADVICE', shape: 'strings' },
 			{ file: 'apps/mobile_android/lib/training.dart', decl: 'planWeekAdvice', shape: 'strings' },
+		],
+	},
+	{
+		tableColumn: 'plan_workouts.advice',
+		clients: [
+			{ file: 'apps/web/src/lib/training/training.ts', decl: 'PLAN_WORKOUT_ADVICE', shape: 'strings' },
+			{ file: 'apps/mobile_android/lib/training.dart', decl: 'planWorkoutAdvice', shape: 'strings' },
 		],
 	},
 	{
@@ -1191,6 +1223,10 @@ export const PAIRS = [
 		clients: [{ file: DATA_TS, decl: 'ParkNpsAlertStatus', shape: 'union' }],
 	},
 	{
+		tableColumn: 'park_course_alert_closures.ready_reason',
+		clients: [{ file: 'apps/web/src/lib/parks/alert_activity.ts', decl: 'AlertReopenReason', shape: 'union' }],
+	},
+	{
 		tableColumn: 'park_course_status_actions.action',
 		clients: [{ file: DATA_TS, decl: 'ParkCourseStatusAction', shape: 'union' }],
 	},
@@ -1413,6 +1449,22 @@ export const PAIRS = [
 				decl: '_sessionKindFromString',
 				shape: 'switch',
 				allowMissing: ['hold'],
+			},
+		],
+	},
+	{
+		tableColumn: 'session_plan_items.side_order',
+		clients: [
+			{ file: TS_TYPES, decl: 'SessionSideOrder', shape: 'union' },
+			{
+				file: 'apps/web/src/lib/social/session_steps.ts',
+				decl: 'SessionSideOrder',
+				shape: 'union',
+			},
+			{
+				file: 'apps/mobile_android/lib/session_steps.dart',
+				decl: 'SessionSideOrder',
+				shape: 'enum',
 			},
 		],
 	},

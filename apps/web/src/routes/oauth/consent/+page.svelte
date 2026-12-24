@@ -5,6 +5,7 @@
 	// survives the sign-in (issue #1650, decisions § 3032).
 	import { page } from '$app/state';
 	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
+	import ConnectorLevelPicker from '#lib/components/ConnectorLevelPicker.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -12,18 +13,27 @@
 	import {
 		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
+		LEVEL_COPY,
+		holdReadOnly,
 		hostNotice,
 		TRAINING_READ,
 		answerConsentRequest,
+		appLevel,
 		checkBeforeLeaving,
+		connectAtLevel,
 		connectorAge,
 		consentFailureOf,
 		isFollowableRedirect,
 		loadConsentRequest,
+		preselectedLevel,
+		readConnectorLevels,
 		recordConsentPage,
 		redirectHost,
 		retryable,
+		revokeConnectedApp,
+		setConnectorLevels,
 		type ConnectorAge,
+		type ConnectorLevel,
 		type ConsentFailure,
 		type ConsentRequest,
 	} from '#lib/oauth/consent.ts';
@@ -46,6 +56,10 @@
 	// Auth answers the read of an approved request once, so a retry after a
 	// failed age check reuses it.
 	let loaded: ConsentRequest | null = null;
+	// Null while levels are not switched on for this runner. For an app approved
+	// before, the level every connected app is at, null when they differ: Auth
+	// does not say which one is asking.
+	let level = $state<ConnectorLevel | null>(null);
 
 	function leave(url: string) {
 		const host = redirectHost(url);
@@ -69,6 +83,14 @@
 			const age = await connectorAge(() =>
 				supabase.rpc('connector_age_state', undefined, { get: true }),
 			);
+			if (age === 'ok') {
+				const levels = await readConnectorLevels(() => supabase.rpc('list_connector_levels', undefined, { get: true }));
+				level =
+					levels &&
+					(request.kind === 'ask'
+						? preselectedLevel(levels, request.clientId)
+						: (appLevel(levels, levels.map((l) => l.clientId))?.level ?? null));
+			}
 			view = age === 'ok' ? { kind: 'ask', request } : { kind: 'ageBlocked', request, age };
 		} catch (e) {
 			console.error('oauth consent: load failed', e);
@@ -86,6 +108,13 @@
 		recordConsentPage(
 			(args) => supabase.rpc('record_connector_consent', args).abortSignal(AbortSignal.timeout(5_000)),
 			authorizationId,
+		);
+
+	const saveLevel = (clientId: string, chosen: ConnectorLevel) =>
+		setConnectorLevels(
+			(args) => supabase.rpc('set_connector_level', args).abortSignal(AbortSignal.timeout(5_000)),
+			[clientId],
+			chosen,
 		);
 
 	async function answerAgain(request: Confirm, approve: boolean) {
@@ -116,11 +145,26 @@
 			await answerAgain(view.request, approve);
 			return;
 		}
+		const { authorizationId: id, clientId } = view.request;
 		answering = approve ? 'approve' : 'deny';
 		try {
-			const url = await answerConsentRequest(supabase, view.request.authorizationId, approve);
-			if (approve) await recordPage();
-			leave(url);
+			if (!approve) {
+				leave(await answerConsentRequest(supabase, id, false));
+				return;
+			}
+			const result = await connectAtLevel(
+				{
+					holdReadOnly: () =>
+						holdReadOnly((args) => supabase.rpc('hold_connector_read_only', args).abortSignal(AbortSignal.timeout(5_000)), id),
+					approve: () => answerConsentRequest(supabase, id, true),
+					recordPage,
+					saveLevel: (chosen) => saveLevel(clientId, chosen),
+					revoke: () => revokeConnectedApp(supabase, clientId),
+				},
+				level,
+			);
+			if ('failure' in result) view = { kind: 'failed', failure: result.failure };
+			else leave(result.url);
 		} catch (e) {
 			console.error('oauth consent: answer failed', e);
 			view = { kind: 'failed', failure: consentFailureOf(e) };
@@ -204,6 +248,21 @@
 				<ConnectedAppAccess />
 			</div>
 
+			{#if level !== null}
+				{#if req.kind === 'ask'}
+					<div class="choice" data-testid="oauth-consent-level">
+						<ConnectorLevelPicker value={level} disabled={answering !== null} onpick={(l) => (level = l)} />
+						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
+					</div>
+				{:else}
+					<div class="choice" data-testid="oauth-consent-level-now">
+						<h2>{m('connectedApps.levelHeading')}</h2>
+						<p>{m(LEVEL_COPY[level].label)}</p>
+						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
+					</div>
+				{/if}
+			{/if}
+
 			<p class="muted">{m('oauthConsent.revokeNote')}</p>
 			{#if req.kind === 'ask'}
 				<p class="muted">{m('oauthConsent.signedInAs', { email: req.email })}</p>
@@ -270,9 +329,14 @@
 		font-size: 1.1rem;
 		color: var(--color-text-secondary);
 	}
-	.access {
+	.access,
+	.choice {
 		border-top: 1px solid var(--color-border);
 		padding-top: var(--space-sm);
+	}
+	.choice {
+		display: grid;
+		gap: var(--space-xs);
 	}
 	.muted {
 		color: var(--color-text-secondary);

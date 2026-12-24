@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppBarAction, ChoiceChipOption, ChoiceChipRow, ListCard, PageHeader, PushedPage;
 
+import '../backend_timeout.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -87,30 +88,35 @@ class _RecapScreenState extends State<RecapScreen> {
     final api = widget.api;
     if (api == null || api.userId == null) return;
     final key = _periodKey;
+    try {
+      final parks = await _readParks(api);
+      if (!mounted || key != _periodKey) return;
+      setState(() {
+        _parksKey = key;
+        _parks = parks;
+      });
+    } catch (e) {
+      debugPrint('recap park courses read failed: $e');
+    }
+  }
+
+  Future<RecapParkSummary> _readParks(ApiClient api) async {
     final start = _period == RecapPeriod.year
         ? DateTime(_year)
         : DateTime(_year, _month);
     final end = _period == RecapPeriod.year
         ? DateTime(_year + 1)
         : DateTime(_year, _month + 1);
-    try {
-      final rows = await api.fetchRecapParkCourses(start, end);
-      if (!mounted || key != _periodKey) return;
-      setState(() {
-        _parksKey = key;
-        _parks = recapParkSummary([
-          for (final r in rows)
-            RecapParkRow(
-              parkId: r.parkId,
-              parkName: r.parkName,
-              regionCode: r.regionCode,
-              courseId: r.courseId,
-            ),
-        ]);
-      });
-    } catch (e) {
-      debugPrint('recap park courses read failed: $e');
-    }
+    final rows = await api.fetchRecapParkCourses(start, end);
+    return recapParkSummary([
+      for (final r in rows)
+        RecapParkRow(
+          parkId: r.parkId,
+          parkName: r.parkName,
+          regionCode: r.regionCode,
+          courseId: r.courseId,
+        ),
+    ]);
   }
 
   @override
@@ -125,15 +131,18 @@ class _RecapScreenState extends State<RecapScreen> {
   }
 
   YearInRunningRecap _buildRecap() {
+    final parks = _parksKey == _periodKey ? _parks : null;
+    return _recapWith(RecapExtras(
+      parkCourseCount: parks?.courseCount ?? 0,
+      parkCount: parks?.parkCount ?? 0,
+    ));
+  }
+
+  YearInRunningRecap _recapWith(RecapExtras extras) {
     // Reads the full-history index (distance / duration / elevation_m /
     // activity_type) — no track, so the lightweight summaries are exact and
     // stay correct once `runs` becomes a resident window.
     final runs = widget.runStore.summaryRuns;
-    final parks = _parksKey == _periodKey ? _parks : null;
-    final extras = RecapExtras(
-      parkCourseCount: parks?.courseCount ?? 0,
-      parkCount: parks?.parkCount ?? 0,
-    );
     return _period == RecapPeriod.year
         ? buildYearInRunningRecap(runs, _year, extras)
         : buildMonthInRunningRecap(runs, _year, _month, extras);
@@ -182,7 +191,22 @@ class _RecapScreenState extends State<RecapScreen> {
 
   String get _webBase => resolveWebBaseUrl();
 
-  Future<void> _publishAndShare(YearInRunningRecap recap, String label) async {
+  /// A published snapshot replaces the one web may have published, so the counts
+  /// the runs cannot give are read first, and a failed read publishes nothing.
+  Future<Map<String, dynamic>> _snapshotToPublish(ApiClient api) async {
+    final (counts, parks) = await (
+      api.fetchRecapCounts(_year),
+      _readParks(api),
+    ).wait;
+    return recapSnapshotJson(_recapWith(RecapExtras(
+      photoCount: counts.photoCount,
+      personalRecordCount: counts.personalRecordCount,
+      parkCourseCount: parks.courseCount,
+      parkCount: parks.parkCount,
+    )));
+  }
+
+  Future<void> _publishAndShare(String label) async {
     final api = widget.api;
     if (api == null || _publishing) return;
     if (!await ensureSignedIn(context, viewerId: api.userId, api: api)) {
@@ -192,10 +216,16 @@ class _RecapScreenState extends State<RecapScreen> {
     final l10n = AppLocalizations.of(context);
     setState(() => _publishing = true);
     try {
+      // Read now: the period chips stay live while the counts load.
+      final kind = _periodKind;
+      final key = _periodKey;
+      final snapshot =
+          await _snapshotToPublish(api).timeout(kBackendLoadTimeout);
+      if (!mounted || key != _periodKey) return;
       final id = await api.publishRecap(
-        periodKind: _periodKind,
-        periodKey: _periodKey,
-        snapshot: recapSnapshotJson(recap),
+        periodKind: kind,
+        periodKey: key,
+        snapshot: snapshot,
       );
       if (!mounted) return;
       if (id == null) {
@@ -280,7 +310,7 @@ class _RecapScreenState extends State<RecapScreen> {
             label: l10n.recapPublishAndShare,
             onPressed: recap.runCount == 0 || _publishing
                 ? null
-                : () => _publishAndShare(recap, label),
+                : () => _publishAndShare(label),
           ),
         AppBarAction(
           icon: const Icon(Icons.share_outlined),

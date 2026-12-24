@@ -15,9 +15,12 @@ export type OAuthServerClient = { auth: { oauth: AuthOAuthServerApi } };
 /// Why a consent request could not be shown or answered. `gone` is Auth's
 /// `oauth_authorization_not_found`, which it answers for an unknown id, an
 /// expired request and a request made for another account alike.
-export type ConsentFailure = 'missing' | 'gone' | 'answered' | 'signedOut' | 'network' | 'unsafeRedirect' | 'unknown';
+/// `levelNotSaved` and `levelNotUndone` are connectAtLevel()'s.
+export type ConsentFailure =
+	| 'missing' | 'gone' | 'answered' | 'signedOut' | 'network' | 'unsafeRedirect' | 'unknown'
+	| 'levelNotSaved' | 'levelNotUndone';
 
-export function classifyConsentError(e: unknown): Exclude<ConsentFailure, 'missing' | 'unsafeRedirect'> {
+export function classifyConsentError(e: unknown): Exclude<ConsentFailure, 'missing' | 'unsafeRedirect' | 'levelNotSaved' | 'levelNotUndone'> {
 	const err = (e ?? {}) as { name?: unknown; code?: unknown; status?: unknown; message?: unknown };
 	if (err.name === 'AuthRetryableFetchError' || err.name === 'TypeError') return 'network';
 	if (err.name === 'AuthSessionMissingError' || err.code === 'bad_jwt' || err.code === 'session_not_found') {
@@ -38,6 +41,8 @@ export const CONSENT_FAILURE_COPY: Record<ConsentFailure, MessageKey> = {
 	network: 'oauthConsent.errorNetwork',
 	unsafeRedirect: 'oauthConsent.errorUnsafeRedirect',
 	unknown: 'oauthConsent.errorUnknown',
+	levelNotSaved: 'oauthConsent.errorLevelNotSaved',
+	levelNotUndone: 'oauthConsent.errorLevelNotUndone',
 };
 
 /// Whether retrying the same request can succeed.
@@ -201,12 +206,13 @@ export function hostNotice(clientName: string | null, host: string): HostNotice 
 /// (`mcp_plan_write`, decisions § 3042), food logging (`mcp_food_write`
 /// with `mcp_food_log` and health-data consent, decisions § 3044) and the
 /// training writes (`mcp_training_write`, decisions § 3045), the goals
-/// (`mcp_goal_write`, decisions § 3119) and the gym routine writes
-/// (`mcp_gym_write`, decisions § 3118). The lines with no flag here (run notes,
-/// `canMore*`, gym workout logging, body weight, nutrition, plan upkeep and
-/// gear) are named before they are switched on (decisions § 3157; shoes and
-/// bikes are built behind `mcp_gear`, decisions § 3198), and
-/// `cannotEditOwn` says this grant does not carry editing and deleting what the
+/// (`mcp_goal_write`, decisions § 3119), the gym routine writes
+/// (`mcp_gym_write`, decisions § 3118) and gym workout logging
+/// (`mcp_gym_log_write`, decisions § 3201). The lines with no flag here (run
+/// notes, `canMore*`, body weight, nutrition, plan upkeep and gear) are named
+/// before they are switched on (decisions § 3157; shoes and
+/// bikes are built behind `mcp_gear`, decisions § 3198), as is the follow-along session in
+/// `changeGymWorkouts`, and `cannotEditOwn` says this grant does not carry editing and deleting what the
 /// runner entered.
 ///
 /// An app approved on an older page is held to what that page listed (decisions
@@ -223,6 +229,21 @@ export type AccessLine = {
 /// every read and write, and refuses one above its own
 /// private.mcp_newest_consent_page().
 export const CONSENT_PAGE_VERSION = 3;
+
+/// How much one app may change (issue #1684 P3.2, decisions § 3216), narrowest
+/// first. An app nobody chose for is at 'add', what `change` below lists.
+export const CONNECTOR_LEVELS = ['read', 'add', 'edit'] as const;
+export type ConnectorLevel = (typeof CONNECTOR_LEVELS)[number];
+
+/// private.connector_edit_page(): the database refuses 'edit' to an app
+/// approved on an older page, which did not offer it.
+export const EDIT_LEVEL_PAGE = 3;
+
+export const LEVEL_COPY: Record<ConnectorLevel, { label: MessageKey; hint: MessageKey }> = {
+	read: { label: 'connectedApps.levelRead', hint: 'connectedApps.levelReadHint' },
+	add: { label: 'connectedApps.levelAdd', hint: 'connectedApps.levelAddHint' },
+	edit: { label: 'connectedApps.levelEdit', hint: 'connectedApps.levelEditHint' },
+};
 
 export const TRAINING_READ: AccessLine = {
 	heading: 'oauthConsent.readHeading',
@@ -284,7 +305,7 @@ export async function connectorAge(
 }
 
 export type ConsentRequest =
-	| { kind: 'ask'; authorizationId: string; clientName: string; host: string; scope: string; email: string }
+	| { kind: 'ask'; authorizationId: string; clientId: string; clientName: string; host: string; scope: string; email: string }
 	| { kind: 'confirm'; url: string; clientName: string | null; host: string; grants: string | null };
 
 const unsafeRedirect = () => Object.assign(new Error('unsafe redirect'), { consentFailure: 'unsafeRedirect' as const });
@@ -344,6 +365,7 @@ export async function loadConsentRequest(client: OAuthServerClient, authorizatio
 	return {
 		kind: 'ask',
 		authorizationId: data.authorization_id,
+		clientId: data.client.id,
 		clientName: clientDisplayName(data.client.name) ?? host,
 		host,
 		scope: data.scope,
@@ -386,15 +408,145 @@ export async function recordConsentPage(record: RecordConsentPage, authorization
 	return false;
 }
 
+export type ConnectorGrantLevel = {
+	clientId: string;
+	level: ConnectorLevel;
+	pageVersion: number;
+	pageIsCurrent: boolean;
+};
+
+const isLevel = (v: unknown): v is ConnectorLevel => (CONNECTOR_LEVELS as readonly unknown[]).includes(v);
+
+type LevelRow = { client_id: string; level: string; page_version: number; page_is_current: boolean };
+
+/// The level of each app the runner has connected, or null while levels are
+/// not switched on for them (or the backend does not have them yet), when the
+/// pages show no choice.
+export async function readConnectorLevels(
+	read: () => PromiseLike<{ data: LevelRow[] | null; error: unknown }>,
+): Promise<ConnectorGrantLevel[] | null> {
+	const { data, error } = await read();
+	if (error) {
+		const code = (error as { code?: unknown }).code;
+		if (code === '0A000' || code === 'PGRST202') return null;
+		throw dbError(error);
+	}
+	return (data ?? []).map((r) => {
+		if (!isLevel(r.level)) throw new Error('unknown connector level');
+		return { clientId: r.client_id, level: r.level, pageVersion: r.page_version, pageIsCurrent: r.page_is_current };
+	});
+}
+
+/// What the consent page selects before the runner touches it. 'edit' is never
+/// chosen for them, and an app they made read-only stays so.
+export function preselectedLevel(levels: readonly ConnectorGrantLevel[], clientId: string): ConnectorLevel {
+	return levels.find((l) => l.clientId === clientId)?.level === 'read' ? 'read' : 'add';
+}
+
+type SetConnectorLevel = (args: { p_client_id: string; p_level: ConnectorLevel }) => PromiseLike<{ data: unknown; error: unknown }>;
+
+/// True only when the database answers that every connection is now at `level`.
+/// Tries each one, so a failure does not leave the rest with more than chosen.
+export async function setConnectorLevels(
+	set: SetConnectorLevel,
+	clientIds: readonly string[],
+	level: ConnectorLevel,
+): Promise<boolean> {
+	let saved = true;
+	for (const id of clientIds) {
+		try {
+			const { data, error } = await set({ p_client_id: id, p_level: level });
+			if (!error && data === level) continue;
+			console.error('connected apps: level not saved', error);
+		} catch (e) {
+			console.error('connected apps: level not saved', e);
+		}
+		saved = false;
+	}
+	return saved;
+}
+
+type HoldReadOnly = (args: { p_authorization_id: string }) => PromiseLike<{ error: unknown }>;
+
+/// True only when the database answers that the app behind this request is
+/// read-only.
+export async function holdReadOnly(hold: HoldReadOnly, authorizationId: string): Promise<boolean> {
+	try {
+		const { error } = await hold({ p_authorization_id: authorizationId });
+		if (!error) return true;
+		console.error('oauth consent: read-only not held', error);
+	} catch (e) {
+		console.error('oauth consent: read-only not held', e);
+	}
+	return false;
+}
+
+type ConnectSteps = {
+	/// Resolves true once the database holds the app to read-only.
+	holdReadOnly: () => Promise<boolean>;
+	approve: () => Promise<string>;
+	recordPage: () => Promise<unknown>;
+	saveLevel: (level: ConnectorLevel) => Promise<boolean>;
+	revoke: () => Promise<void>;
+};
+
+/// Approves an app at the level the runner chose, or not at all. The URL, which
+/// carries the one-time code, comes back only once the level is in force; when
+/// it could not be saved the approval is taken back. `level` null is a runner
+/// with no levels to choose.
+///
+/// An approval with no level saved reads as 'add', and Auth lets the app back in
+/// on a later request without asking again. So 'read' is in the database before
+/// Auth is asked, wherever this page stops after that (decisions § 3236). The
+/// other two need no such step: an unsaved one is 'add' or less.
+export async function connectAtLevel(
+	steps: ConnectSteps,
+	level: ConnectorLevel | null,
+): Promise<{ url: string } | { failure: 'levelNotSaved' | 'levelNotUndone' }> {
+	if (level === 'read' && !(await steps.holdReadOnly())) return { failure: 'levelNotSaved' };
+	const url = await steps.approve();
+	// The page first: the database refuses 'edit' to an app with none.
+	await steps.recordPage();
+	if (level === null || (await steps.saveLevel(level))) return { url };
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			await steps.revoke();
+			return { failure: 'levelNotSaved' };
+		} catch (e) {
+			console.error('oauth consent: approval not taken back', e);
+		}
+	}
+	return { failure: 'levelNotUndone' };
+}
+
+/// One app row's level, over every connection behind it. `level` is null when
+/// they differ. A connection the list does not have yet is not guessed at.
+export type AppLevel = { level: ConnectorLevel | null; canEdit: boolean; olderPage: boolean };
+
+export function appLevel(levels: readonly ConnectorGrantLevel[], clientIds: readonly string[]): AppLevel | null {
+	const own = levels.filter((l) => clientIds.includes(l.clientId));
+	if (own.length === 0) return null;
+	return {
+		level: own.every((l) => l.level === own[0].level) ? own[0].level : null,
+		canEdit: own.length === clientIds.length && own.every((l) => l.pageVersion >= EDIT_LEVEL_PAGE),
+		olderPage: own.some((l) => !l.pageIsCurrent),
+	};
+}
+
 export function consentFailureOf(e: unknown): ConsentFailure {
 	const tagged = (e as { consentFailure?: ConsentFailure } | null)?.consentFailure;
 	return tagged ?? classifyConsentError(e);
 }
 
+/// ISO timestamps, compared by code unit as the phone does; a collation has no Dart twin.
+function newestFirst(a: string, b: string): number {
+	return a === b ? 0 : a < b ? 1 : -1;
+}
+
 export async function listConnectedApps(client: OAuthServerClient): Promise<OAuthGrant[]> {
 	const { data, error } = await client.auth.oauth.listGrants();
 	if (error) throw dbError(error);
-	return [...(data ?? [])].sort((a, b) => b.granted_at.localeCompare(a.granted_at));
+	return [...(data ?? [])].sort((a, b) => newestFirst(a.granted_at, b.granted_at));
 }
 
 export async function revokeConnectedApp(client: OAuthServerClient, clientId: string): Promise<void> {
@@ -427,23 +579,25 @@ export function groupConnectedApps(grants: readonly OAuthGrant[]): ConnectedApp[
 		app.clientIds.push(g.client.id);
 		if (g.granted_at > app.latestGrantedAt) app.latestGrantedAt = g.granted_at;
 	}
-	return [...byName.values()].sort((a, b) => b.latestGrantedAt.localeCompare(a.latestGrantedAt));
+	return [...byName.values()].sort((a, b) => newestFirst(a.latestGrantedAt, b.latestGrantedAt));
 }
 
-/// Revokes every grant behind one app row. Stops at the first failure and
-/// returns the ids already removed, so the card can drop exactly those.
+/// Tries to revoke every grant behind one app row, past any that fails, and
+/// returns the ids removed, so the card can drop exactly those, with the first
+/// error.
 export async function revokeConnectedAppGroup(
 	client: OAuthServerClient,
 	clientIds: readonly string[],
 ): Promise<{ revoked: string[]; error: unknown }> {
 	const revoked: string[] = [];
+	let failure: unknown = null;
 	for (const id of clientIds) {
 		try {
 			await revokeConnectedApp(client, id);
-		} catch (error) {
-			return { revoked, error };
+			revoked.push(id);
+		} catch (e) {
+			failure ??= e;
 		}
-		revoked.push(id);
 	}
-	return { revoked, error: null };
+	return { revoked, error: failure };
 }

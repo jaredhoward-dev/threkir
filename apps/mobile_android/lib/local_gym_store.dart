@@ -1,7 +1,15 @@
+import 'dart:async' show unawaited;
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'deleted_items.dart';
+import 'exercise_records.dart' show DatedGymSet;
 import 'offline_sync_store.dart';
+
+/// How many workouts the hydrating surfaces ask the server for.
+const int kGymFetchLimit = 100;
 
 /// Sync state for a single gym workout. Alias of the shared [SyncState] so the
 /// store tests + screens keep the `GymSyncState` name.
@@ -160,6 +168,166 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     return out;
   }
 
+  // ── Sets older than the workouts held here (decisions § 3230) ──────────
+  //
+  // The store holds the newest [kGymFetchLimit] workouts plus whatever it held
+  // before, so on a new phone a lifter's older sessions are not in it. An
+  // all-time record judged on the store alone is then wrong, so the sets behind
+  // it are read once and kept in memory, for the record surfaces only.
+
+  List<DatedGymSet>? _olderSets;
+  int _olderWipes = 0;
+  DateTime? _olderBound;
+  bool _olderFailed = false;
+  Future<void>? _olderRead;
+
+  /// Which read's answer is wanted; replaced when one is discarded.
+  Object _olderToken = Object();
+
+  /// Workouts deleted while a read was running, which its answer may still
+  /// carry.
+  final Set<String> _goneDuringRead = {};
+
+  void _forgetOlder() {
+    _olderSets = null;
+    _olderFailed = false;
+    _olderRead = null;
+    _olderToken = Object();
+    _goneDuringRead.clear();
+  }
+
+  /// Sign-out empties the store; what was read beside it goes with it.
+  void _dropDepartedOlder() {
+    if (_olderWipes == wipes) return;
+    _olderWipes = wipes;
+    _olderBound = null;
+    _forgetOlder();
+  }
+
+  /// A page came back full, or the store holds one: there may be more behind
+  /// it. Workouts never sent do not count, being this phone's alone.
+  bool get _mayHaveOlder =>
+      _olderBound != null ||
+      (rowsById.length >= kGymFetchLimit &&
+          rowsById.values.any((w) => w.syncState != SyncState.pendingCreate));
+
+  /// Sets of workouts the store does not hold; empty when there are none, or
+  /// none have been read.
+  List<DatedGymSet> get olderSets {
+    _dropDepartedOlder();
+    return [
+      for (final s in _olderSets ?? const <DatedGymSet>[])
+        if (!rowsById.containsKey(s.workoutId)) s,
+    ];
+  }
+
+  /// There may be older history and it is not in hand, whether or not a read
+  /// has started: an all-time figure drawn now could be false.
+  bool get olderSetsMissing {
+    _dropDepartedOlder();
+    return _olderSets == null && _mayHaveOlder;
+  }
+
+  /// For a screen open on an all-time figure, on every change to the store: a
+  /// refresh elsewhere can fill the page while it is up. Not after a failure,
+  /// which waits for its Retry.
+  void keepOlderSets(ApiClient? api) {
+    if (olderSetsMissing && !_olderFailed) unawaited(ensureOlderSets(api));
+  }
+
+  /// The read of it failed, as opposed to running or not yet started.
+  bool get olderSetsFailed => olderSetsMissing && _olderFailed;
+
+  /// Read the older sets unless they are in hand. Does nothing when the store
+  /// holds everything. Never throws: [olderSetsFailed] says it did not work.
+  Future<void> ensureOlderSets(ApiClient? api) {
+    if (!olderSetsMissing) return Future.value();
+    if (api == null || api.userId == null) {
+      _olderFailed = true;
+      return Future.value();
+    }
+    // Not the oldest one held: a workout logged against a past date can sit
+    // far behind the rest, with a gap in front of it.
+    final bound = _olderBound ??
+        workouts.take(kGymFetchLimit).lastOrNull?.startedAt ??
+        DateTime.now();
+    return _olderRead ??= _readOlderSets(api, bound);
+  }
+
+  /// [ensureOlderSets] from a Retry button: the notice goes away while it
+  /// reads, and comes back if it fails again.
+  Future<void> retryOlderSets(ApiClient? api) {
+    _olderFailed = false;
+    final read = ensureOlderSets(api);
+    notifyListeners();
+    return read;
+  }
+
+  /// Forget what was read, so the next [ensureOlderSets] asks again: a workout
+  /// this old can be deleted or edited elsewhere with nothing to tell the
+  /// phone.
+  void discardOlderSets() {
+    _forgetOlder();
+    notifyListeners();
+  }
+
+  Future<void> _readOlderSets(ApiClient api, DateTime bound) async {
+    final mine = _olderToken;
+    List<DatedGymSet>? read;
+    try {
+      final rows = await api.fetchGymSetsUpTo(bound);
+      read = [
+        for (final r in rows)
+          DatedGymSet(
+            workoutId: r['workout_id'] as String,
+            startedAt:
+                (r['gym_workouts'] as Map?)?['started_at'] as String? ?? '',
+            exerciseName: (r['exercise_name'] as String?) ?? '',
+            reps: r['reps'] as num?,
+            weightKg: r['weight_kg'] as num?,
+          ),
+      ];
+    } catch (e) {
+      debugPrint('$debugLabel: older sets read failed: $e');
+    }
+    _dropDepartedOlder();
+    // Discarded, or signed out, while it ran: the answer is not wanted.
+    if (!identical(mine, _olderToken)) return;
+    _olderRead = null;
+    _olderSets = read
+        ?.where((s) =>
+            !rowsById.containsKey(s.workoutId) &&
+            !_goneDuringRead.contains(s.workoutId))
+        .toList();
+    _goneDuringRead.clear();
+    _olderFailed = read == null;
+    notifyListeners();
+  }
+
+  /// Workout [id] is gone: its older sets must not go on holding a record. The
+  /// app's own store is told too, since a caller may have opened another one
+  /// over the same files.
+  void _dropOlderSetsOf(String id) {
+    for (final store in {this, ?app}) {
+      if (store._olderRead != null) store._goneDuringRead.add(id);
+      final held = store._olderSets;
+      if (held == null) continue;
+      final left = [
+        for (final s in held)
+          if (s.workoutId != id) s,
+      ];
+      if (left.length == held.length) continue;
+      store._olderSets = left;
+      store.notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> dropGone(String id) async {
+    await super.dropGone(id);
+    _dropOlderSetsOf(id);
+  }
+
   /// Serialised live workouts (excludes tombstones) in the
   /// `StoredGymWorkout.toJson()` shape, for the backup archive's
   /// `gym_workouts.json`.
@@ -276,14 +444,22 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// Delete a workout. A workout that was never sent (pendingCreate)
   /// disappears immediately; a synced or pendingUpdate workout becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.
-  Future<void> deleteLocal(String id) => deleteRow(
-        id,
-        (existing) => StoredGymWorkout(
-          row: existing.row,
-          sets: existing.sets,
-          syncState: SyncState.pendingDelete,
-        ),
-      );
+  ///
+  /// It goes to Recently deleted when it is sent, unless [promise] or the
+  /// switch is off (decisions § 3226).
+  Future<void> deleteLocal(String id,
+      {DeletePromise promise = DeletePromise.none}) async {
+    await deleteRow(
+      id,
+      (existing) => StoredGymWorkout(
+        row: existing.row,
+        sets: existing.sets,
+        syncState: SyncState.pendingDelete,
+      ),
+      promise: promise,
+    );
+    _dropOlderSetsOf(id);
+  }
 
   /// Replace the in-memory state from a fresh server fetch (workout rows
   /// each paired with their sets). Pending-* workouts are preserved as-is
@@ -316,6 +492,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
       }
       windowStart = oldest;
+      // A full page: there may be more behind it.
+      _dropDepartedOlder();
+      _olderBound ??= oldest;
     }
     final preserved = <String, StoredGymWorkout>{};
     final syncedLocal = <String, StoredGymWorkout>{};
@@ -363,6 +542,32 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     notifyListeners();
   }
 
+  /// Read workout [id] from the server and make this phone's copy match: shown
+  /// when it is there, dropped when it is not. For one the server has just
+  /// changed, which the newest hundred of a refresh may not reach. Unsent work
+  /// on it stays. Answers whether the workout is there, or null when [mayWrite]
+  /// said no after the read (another account signed in meanwhile).
+  Future<bool?> pullOne(
+    ApiClient api,
+    String id, {
+    required bool Function() mayWrite,
+  }) async {
+    final found = await api.fetchGymWorkoutWithSets(id);
+    if (!mayWrite()) return null;
+    if (found == null) {
+      await dropGone(id);
+      return false;
+    }
+    final row = found.workout.toJson();
+    await installRestored(StoredGymWorkout(
+      row: row,
+      sets: [for (final s in found.sets) s.toJson()],
+      syncState: SyncState.synced,
+      lastModifiedAt: storedClockOrEpoch(row['last_modified_at']),
+    ));
+    return true;
+  }
+
   @override
   Future<void> pushCreate(ApiClient api, StoredGymWorkout stored) =>
       api.createGymWorkout(
@@ -396,8 +601,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       );
 
   @override
-  Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) =>
-      api.deleteGymWorkout(stored.id);
+  Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async =>
+      noteDeleteAnswer(
+        stored.id,
+        await sendDelete(
+          api,
+          DeletedItemKind.gymWorkout,
+          stored.id,
+          promise: deletePromiseOf(stored.id),
+          permanently: () => api.deleteGymWorkout(stored.id),
+        ),
+      );
 
   static List<Map<String, dynamic>> _setsToMaps(List<GymSetInput> sets) => [
         for (final s in sets)

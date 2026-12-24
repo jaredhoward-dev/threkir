@@ -10,8 +10,10 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import 'cross_source_dedup.dart' show KnownEfforts;
 import 'import_refusal.dart';
 import 'imported_run_id.dart';
+import 'legacy_route_id.dart' show canonicalRouteId;
 import 'local_food_store.dart';
 import 'loggable_message.dart';
 import 'local_gym_store.dart';
@@ -833,6 +835,7 @@ class BackupService {
         r['id'] = newId;
         r['user_id'] = uid;
         if (newId != origId) kRouteCopyLeftBehind.forEach(r.remove);
+        if (owned.routeIds.contains(newId)) kAudienceColumns.forEach(r.remove);
         final known = keepKnownColumns(r, kRouteRestoreColumns);
         droppedRouteColumns.addAll(known.dropped);
         try {
@@ -866,6 +869,16 @@ class BackupService {
 
       var i = 0;
       final droppedRunColumns = <String>{};
+      final held = KnownEfforts(owned.runEfforts);
+      var trashed = const <String>{};
+      try {
+        trashed = await apiNonNull.trashedRunIds();
+      } catch (e) {
+        // The account still skips each one, after its files were tried.
+        debugPrint('[restore] deleted runs not read: '
+            '${loggableMessage('$e')}');
+      }
+      final restoredAt = DateTime.now().toUtc().toIso8601String();
       for (final entry in runs) {
         onProgress?.call(RestoreProgress.runs(i, runs.length));
         if (entry is! Map) { i++; continue; }
@@ -883,13 +896,21 @@ class BackupService {
           continue;
         }
         final newId = idFor(origId, owned.runIds);
+        if (trashed.contains(newId)) {
+          result.runsInTrash++;
+          i++;
+          continue;
+        }
         final holder = owned.runIdByExternalId[r['external_id']];
-        if (holder != null && holder != newId) {
+        final here = owned.runIds.contains(newId);
+        if ((holder != null && holder != newId) ||
+            (!here && _heldFromAnotherSource(r, held))) {
           result.runsAlreadyHere++;
           i++;
           continue;
         }
 
+        final warningsBefore = result.warnings.length;
         // Upload track from archive.
         String? trackUrl;
         final trackFile = archive.findFile('tracks/$origId.json.gz');
@@ -948,12 +969,51 @@ class BackupService {
         final copiedRoute = routeIds[r['route_id']];
         if (copiedRoute != null) r['route_id'] = copiedRoute;
 
+        if (here) {
+          kAudienceColumns.forEach(r.remove);
+          // The upsert replaces the whole bag, and an archive made before the
+          // run was brought back does not say that it was.
+          if (owned.restoredAtByRunId[newId] case final at?) {
+            final archived = r['metadata'];
+            r['metadata'] = {
+              if (archived is Map) ...archived,
+              cm.MetadataKeys.restoredAt: at,
+            };
+          }
+        } else {
+          // The database announces a run it has not seen before. Stamped, one
+          // brought back is treated as an import instead (`run_is_import`).
+          final archived = r['metadata'];
+          r['metadata'] = {
+            if (archived is Map) ...archived,
+            cm.MetadataKeys.restoredAt: restoredAt,
+          };
+        }
+
         final known = keepKnownColumns(r, kRunRestoreColumns);
         droppedRunColumns.addAll(known.dropped);
 
         try {
-          await apiNonNull.upsertRunRowRaw(known.row);
-          result.runsImported++;
+          if (await apiNonNull.upsertRunRowRaw(known.row)) {
+            result.runsImported++;
+          } else {
+            result.runsInTrash++;
+            // Storage refuses a trashed run's files, which is no problem to
+            // report.
+            result.warnings.length = warningsBefore;
+            if (trackUrl != null) result.tracksUploaded--;
+            // Found by its external id, so these went up under an id that no
+            // run or deleted run has, and nothing else would ever erase them.
+            final orphans = [?trackUrl, ?hrSeriesUrl];
+            if (!here && orphans.isNotEmpty) {
+              try {
+                await apiNonNull.removeRunFiles(orphans);
+              } catch (e) {
+                result.warn(RestoreWarning(RestoreWarningKind.track,
+                    itemId: origId, error: e));
+              }
+            }
+          }
         } catch (e) {
           result.warn(
               RestoreWarning(RestoreWarningKind.run, itemId: origId, error: e));
@@ -972,6 +1032,15 @@ class BackupService {
     } finally {
       await fileStream.close();
     }
+  }
+
+  static bool _heldFromAnotherSource(
+      Map<String, dynamic> archived, KnownEfforts held) {
+    final startedAt = cm.parseIsoStrictValue(archived['started_at']);
+    final metres = archived['distance_m'];
+    return startedAt != null &&
+        metres is num &&
+        held.contains(startedAt, metres.toDouble());
   }
 
   /// One warning per section naming every column the archive carried that
@@ -1246,6 +1315,11 @@ class BackupService {
       final runs = _readJson(archive, 'runs.json') as List?;
       if (runs != null) {
         var i = 0;
+        final held = KnownEfforts([
+          for (final s in runStore.summaryRuns)
+            (startedAt: s.startedAt, distanceMetres: s.distanceMetres),
+        ]);
+        final restoredAt = DateTime.now().toUtc().toIso8601String();
         for (final entry in runs) {
           onProgress?.call(RestoreProgress.runs(i, runs.length));
           if (entry is! Map) { i++; continue; }
@@ -1266,6 +1340,11 @@ class BackupService {
           if (!generateNewIds && runStore.hasRun(newId)) {
             result.warn(
                 RestoreWarning(RestoreWarningKind.runPresent, itemId: origId));
+            i++;
+            continue;
+          }
+          if (!generateNewIds && _heldFromAnotherSource(r, held)) {
+            result.runsAlreadyHere++;
             i++;
             continue;
           }
@@ -1295,6 +1374,7 @@ class BackupService {
                     ? Map<String, dynamic>.from(r['metadata'] as Map)
                     : <String, dynamic>{};
                 m['activity_type'] ??= 'run';
+                m[cm.MetadataKeys.restoredAt] = restoredAt;
                 return m;
               }(),
               createdAt: cm.parseIsoStrictValue(r['created_at']),
@@ -1330,6 +1410,7 @@ class BackupService {
       final routes = _readJson(archive, 'routes.json') as List?;
       if (routes != null) {
         var i = 0;
+        final heldRoutes = {for (final r in routeStore.routes) r.id: r};
         for (final entry in routes) {
           onProgress?.call(RestoreProgress.routes(i, routes.length));
           if (entry is! Map) { i++; continue; }
@@ -1362,7 +1443,8 @@ class BackupService {
               distanceMetres: (r['distance_m'] as num?)?.toDouble() ?? 0,
               elevationGainMetres:
                   (r['elevation_m'] as num?)?.toDouble() ?? 0,
-              isPublic: r['is_public'] == true,
+              // A route already here keeps who can see it now.
+              isPublic: heldRoutes[canonicalRouteId(newId)]?.isPublic ?? r['is_public'] == true,
               surface: r['surface'] as String?,
               tags: (r['tags'] as List?)?.cast<String>() ?? const [],
               featured: r['is_featured'] == true,
@@ -1537,6 +1619,10 @@ class RestoreResult {
 
   /// Runs the account already has under another id, left as they are.
   int runsAlreadyHere = 0;
+
+  /// Runs left out because the runner deleted them and can still restore them
+  /// from Recently deleted.
+  int runsInTrash = 0;
 
   /// The archive came from another account, so its rows got new ids.
   bool copied = false;

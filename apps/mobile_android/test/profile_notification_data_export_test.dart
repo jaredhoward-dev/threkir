@@ -1,0 +1,119 @@
+// What the phone's inbox says about a data export (issue #1638, decisions
+// § 3212): the finished line gives the 7 days, the expired one says how to get
+// another, and both open Download my data.
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/screens/profile_screen.dart';
+import '../lib/settings_destination.dart';
+import 'supabase_test_init.dart';
+
+class _NotifApi extends ApiClient {
+  _NotifApi(this.kind);
+
+  final String kind;
+
+  @override
+  String? get userId => 'me';
+
+  @override
+  Future<ProfileSummary?> fetchProfileSummary(String userId) async =>
+      const ProfileSummary(
+        id: 'me',
+        displayName: 'Me',
+        followerCount: 0,
+        followingCount: 0,
+        viewerFollows: false,
+      );
+
+  @override
+  Future<List<RunRow>> fetchPublicRunsByUser(
+    String userId, {
+    int limit = 50,
+  }) async => const [];
+
+  @override
+  Future<KeysetPage<UserProfileRow>> fetchFollowers(
+    String userId, {
+    int limit = 20,
+    List<Object?>? after,
+  }) async => const KeysetPage(<UserProfileRow>[], null);
+
+  @override
+  Future<KeysetPage<UserProfileRow>> fetchFollowing(
+    String userId, {
+    int limit = 20,
+    List<Object?>? after,
+  }) async => const KeysetPage(<UserProfileRow>[], null);
+
+  @override
+  Future<List<AchievementRow>> fetchUserBadges(String userId) async => const [];
+
+  @override
+  Future<List<NotificationView>> fetchNotificationViews({
+    int limit = 100,
+  }) async => [
+    NotificationView(
+      row: NotificationRow(
+        id: 'n1',
+        userId: 'me',
+        kind: kind,
+        createdAt: DateTime.utc(2028, 4, 23, 9),
+        refunded: false,
+      ),
+    ),
+  ];
+
+  @override
+  Future<void> markNotificationRead(String id) async {}
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await initializeTestSupabase();
+  });
+
+  for (final (kind, line) in [
+    (
+      'data_export_ready',
+      'Your data export is ready to download. It is kept for 7 days',
+    ),
+    (
+      'data_export_expired',
+      'Your data export has expired. Ask for another if you still need it',
+    ),
+  ]) {
+    testWidgets('$kind says so and opens Download my data', (tester) async {
+      pendingSettingsDestination.value = null;
+      addTearDown(() => pendingSettingsDestination.value = null);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProfileScreen(
+            api: _NotifApi(kind),
+            userId: 'me',
+            initialTab: ProfileTab.notifications,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text(line));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        pendingSettingsDestination.value,
+        SettingsDestination.downloadMyData,
+      );
+    });
+  }
+}

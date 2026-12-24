@@ -40,23 +40,17 @@ test('fetchRunsForDashboard is bounded + column-narrowed, not the unbounded sele
 	);
 	assert.match(
 		body,
-		/\.gte\('started_at',\s*windowStart\.toISOString\(\)\)/,
+		/startedAtFrom: windowStart\.toISOString\(\)/,
 		'fetchRunsForDashboard must filter started_at against the window cutoff.',
 	);
-	assert.doesNotMatch(
-		body,
-		/\.select\('\*'\)/,
-		'fetchRunsForDashboard must column-narrow — select(*) ships the metadata jsonb bag per row.',
-	);
+	// `fetchRuns` without `columns` is the select('*') scan, and without
+	// `throwOnError` a page that fails comes back as a shorter history.
 	assert.match(
 		body,
-		// Whitespace-tolerant: the select is a multi-line expression since the
-		// join's result gained the `Join<>` restatement that keeps supabase-js
-		// from inferring `string`. What the guard is about is which tuple is
-		// projected, not how the call is wrapped.
-		/\.select\(\s*DASHBOARD_RUN_COLUMNS\.join\(/,
-		'fetchRunsForDashboard must project the declared tuple, not a second column list.',
+		/fetchRuns\(\{\s*columns: DASHBOARD_RUN_COLUMNS,/,
+		'fetchRunsForDashboard must project the declared tuple — select(*) ships the metadata jsonb bag per row.',
 	);
+	assert.match(body, /throwOnError: true/, 'a page that failed must reach the load-error banner.');
 	// Anchored on the tuple's CONTENTS, not on the identifier: since § 1330 the
 	// select string is joined from `DASHBOARD_RUN_COLUMNS`, so naming it proves
 	// nothing about which columns it holds.
@@ -2058,7 +2052,7 @@ test('every exercise write and read decides blankness on the key the column is s
 	// The three writes are keyed on a column the SERVER derives —
 	// `exercises.name_key`, `gym_routine_exercises.exercise_key` and
 	// `gym_sets.exercise_key`, each trigger-stamped and each under a
-	// `length >= 1` CHECK — and the two reads match on `normalise_exercise_name`
+	// `length >= 1` CHECK — and the read matches on `normalise_exercise_name`
 	// of what they send. The fold's whitespace class is not the set JS `trim()`
 	// strips, so a name of one U+0085 trims non-empty and folds to nothing: a
 	// spelling test lets through exactly the row the column refuses, as a 23514
@@ -2069,7 +2063,6 @@ test('every exercise write and read decides blankness on the key the column is s
 		'createCustomExercise',
 		'replaceGymSets',
 		'createGymRoutine',
-		'fetchExerciseSetHistoryWithError',
 		'fetchExerciseSetHistoryBatch',
 	];
 	for (const fn of fns) {
@@ -2179,7 +2172,10 @@ test('every gym / meal-template / recipe read and the row type it is read as nam
 			type: 'GymSetWithDate',
 			table: 'gym_sets',
 			embedded: { started_at: "the joined workout's start, the point of the !inner embed" },
-			extra: { user_id: 'embedded so the RLS-scope filter can name it, never read' },
+			extra: {
+				id: 'the key the walk pages by, never read off a set',
+				user_id: 'embedded so the RLS-scope filter can name it, never read',
+			},
 		},
 		{ fn: 'fetchGymRoutinesWithError', type: 'GymRoutineSummary', table: 'gym_routines' },
 		{
@@ -2538,4 +2534,12 @@ test('fetchPublicEventsInBbox reads the anon-safe RPC by GET with the p_* bbox n
 	assert.match(body, /\{ get: true \},?\s*\)/, 'the read is a GET');
 	assert.match(body, /if \(error\) \{[^}]*throw dbError\(error\);/s);
 	assert.doesNotMatch(body, /\.from\(/, 'events are read through the RPC, never the table');
+});
+
+test('an insert that keeps no row is told apart from a failure', () => {
+	// `.single()` answers PGRST116 there, which every importer counts as failed.
+	const source = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
+	const start = source.indexOf('export async function saveRun(input');
+	const body = source.slice(start, source.indexOf('// Track upload', start));
+	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*(?:\/\/[^\n]*\s*)?if \(!data\) return null;/);
 });

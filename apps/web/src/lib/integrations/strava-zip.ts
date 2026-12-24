@@ -60,6 +60,8 @@ export interface StravaZipProgress {
 	imported: number;
 	/// Already here, from Strava or from anywhere else.
 	skipped: number;
+	/// Deleted by the runner, who can still restore them. Not added again.
+	trashed: number;
 	/// Activities of a kind this app does not import.
 	leftOut: Partial<Record<StravaLeftOutKind, number>>;
 	/// Photos past the per-activity limit.
@@ -123,9 +125,10 @@ export interface StravaArchiveStore {
 	/// partial list would import what it could not see a second time.
 	existingRuns(): Promise<ExistingRun[]>;
 	shoes(): Promise<ShoeLike[]>;
+	/// Null when the runner deleted the activity and can still restore it.
 	saveRun(
 		run: StravaRunInput,
-	): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean }>;
+	): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean } | null>;
 	attachTrack(
 		runId: string,
 		input: { track: TrackPoint[]; embedded_bests: Partial<Record<EmbeddedBestColumn, number>> },
@@ -143,6 +146,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		total: 0,
 		imported: 0,
 		skipped: 0,
+		trashed: 0,
 		leftOut: {},
 		droppedPhotos: 0,
 		droppedHeartRate: 0,
@@ -389,6 +393,10 @@ async function importOne(
 			return;
 		}
 		throw err;
+	}
+	if (saved === null) {
+		progress.trashed++;
+		return;
 	}
 	progress.imported++;
 	progress.droppedPhotos += photos.dropped;

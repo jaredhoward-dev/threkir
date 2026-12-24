@@ -339,28 +339,34 @@ func TestExportJobContract_EveryPatchedKeyIsARealColumn(t *testing.T) {
 	}
 }
 
-// The request function closes a dead row on the same clock the reader gives up
-// on it. Wider, and the person is told to ask again and gets the dead row back.
-func TestExportJobContract_TheRequestAndTheReaderGiveUpTogether(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(migrationsDir(t), "20280224100100_enqueue_data_export_past_a_dead_worker.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for status, want := range map[string]time.Duration{
-		"running": dataexport.ExportJobStaleAfter,
-		"queued":  dataexport.ExportQueuedStaleAfter,
+// The request function and the ten-minute close both give up on a dead row on
+// the clock the reader does. Wider, and the person is told to ask again and
+// gets the dead row back; narrower, and a live build is announced as failed.
+func TestExportJobContract_EveryoneGivesUpTogether(t *testing.T) {
+	for _, file := range []string{
+		"20280224100100_enqueue_data_export_past_a_dead_worker.sql",
+		"20280423100200_export_expiry_and_stall_notices.sql",
 	} {
-		m := regexp.MustCompile(`status = '` + status + `' and d\.updated_at < now\(\) - interval '(\d+) (minutes|hours)'`).FindStringSubmatch(string(raw))
-		if m == nil {
-			t.Fatalf("no window for %s", status)
+		raw, err := os.ReadFile(filepath.Join(migrationsDir(t), file))
+		if err != nil {
+			t.Fatal(err)
 		}
-		n, _ := strconv.Atoi(m[1])
-		got := time.Duration(n) * time.Minute
-		if m[2] == "hours" {
-			got = time.Duration(n) * time.Hour
-		}
-		if got != want {
-			t.Errorf("%s: the function waits %v, the reader %v", status, got, want)
+		for status, want := range map[string]time.Duration{
+			"running": dataexport.ExportJobStaleAfter,
+			"queued":  dataexport.ExportQueuedStaleAfter,
+		} {
+			m := regexp.MustCompile(`status = '` + status + `' and d\.updated_at < now\(\) - interval '(\d+) (minutes|hours)'`).FindStringSubmatch(string(raw))
+			if m == nil {
+				t.Fatalf("%s: no window for %s", file, status)
+			}
+			n, _ := strconv.Atoi(m[1])
+			got := time.Duration(n) * time.Minute
+			if m[2] == "hours" {
+				got = time.Duration(n) * time.Hour
+			}
+			if got != want {
+				t.Errorf("%s: %s waits %v, the reader %v", file, status, got, want)
+			}
 		}
 	}
 }

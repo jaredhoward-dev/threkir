@@ -139,6 +139,9 @@ class _FakeGymApi extends ApiClient {
   }
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
   Future<void> deleteGymWorkout(String id) async {
     calls.add('delete:$id');
     if (failedDeletes.contains(id)) throw StateError('delete failed');

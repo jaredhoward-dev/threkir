@@ -49,6 +49,7 @@ import '../manual_duration_input.dart';
 import '../metrics.dart';
 import '../missing_object.dart';
 import '../run_deletion.dart';
+import '../deleted_items.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
 import '../preferences.dart';
@@ -66,6 +67,7 @@ import '../typed_decimal.dart';
 import 'guided_runs_screen.dart';
 import 'settings_preferences_screen.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/delete_runs_dialog.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
 import '../widgets/fundraiser_section.dart';
@@ -337,6 +339,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     _loadViewerGender();
     _loadRunRecords();
     _loadVisibility();
+    unawaited(recentlyDeletedRunsSwitch.ask(widget.apiClient));
     _connectivitySub =
         Connectivity().onConnectivityChanged.listen(_onConnectivityChanged);
   }
@@ -1206,6 +1209,19 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  /// The run leaving the parked set starts the sync that compares it.
+  Future<void> _retryAlreadyInAccount() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await widget.runStore.retryAlreadyInAccount(run.id);
+    } catch (e) {
+      debugPrint('retry failed for ${run.id}: $e');
+      if (mounted) showTopBanner(context, l10n.runDetailEditFailed);
+      return;
+    }
+    if (mounted) setState(() {});
+  }
+
   /// [LocalRunStore.update] writes nothing for a run it no longer holds, which
   /// happens when this page stayed open while the run was deleted elsewhere. The
   /// runner is told the edit was not saved rather than shown it as if it was.
@@ -1670,6 +1686,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             onExport: _exportBeforeDrop,
             onDropTrack: _confirmDropTrack,
             onKeep: _keepDeletedElsewhere,
+            onRetry: _retryAlreadyInAccount,
             onDelete: () => _confirmDelete(context),
             onEdit: run.track.isEmpty ? _editDetails : null,
           ),
@@ -3607,6 +3624,21 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         await widget.runStore.syncDeletes();
         return;
       }
+      // Back from Recently deleted, with its files, before it is saved: the
+      // account refuses a run while it is there (decisions § 3237).
+      final api = widget.apiClient;
+      if (api?.userId != null) {
+        try {
+          await api!.restoreTrashedRun(run.id).timeout(kBackendLoadTimeout);
+        } catch (e) {
+          debugPrint('restore of ${run.id} before keeping it failed: $e');
+          if (mounted) {
+            showTopBanner(context, l10n.runDetailDeletedElsewhereUnread,
+                duration: const Duration(seconds: 6));
+          }
+          return;
+        }
+      }
       final held = (await widget.runStore.runById(run.id))?.track ?? const [];
       final source = held.isNotEmpty ? held : _recordedTrack();
       final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
@@ -3825,56 +3857,49 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.runDetailDeleteTitle),
-        content: Text(widget.runStore.blockedReason(run.id) ==
-                RunPushBlockReason.deletedElsewhere
-            ? l10n.runDetailDeletedElsewhereDeleteBody
-            : l10n.runDetailDeleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.runDetailCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSemanticColors.of(ctx).danger,
-              foregroundColor: AppSemanticColors.of(ctx).onDanger,
-            ),
-            child: Text(l10n.runDetailDelete),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || _deleting || !mounted) return;
-    setState(() => _deleting = true);
-    try {
-      await _deleteConfirmed(context, l10n);
-    } finally {
-      if (mounted) setState(() => _deleting = false);
+    var again = true;
+    while (again) {
+      final answer = await confirmDeleteRuns(context,
+          api: widget.apiClient, store: widget.runStore, ids: {run.id});
+      if (answer == null || _deleting || !mounted || !context.mounted) return;
+      setState(() => _deleting = true);
+      try {
+        again = await _deleteConfirmed(context, l10n, answer);
+      } finally {
+        if (mounted) setState(() => _deleting = false);
+      }
+      if (!context.mounted) return;
     }
   }
 
-  Future<void> _deleteConfirmed(
-      BuildContext context, AppLocalizations l10n) async {
+  /// True when the runner has to be asked again: the restore they were offered
+  /// has been switched off, and nothing was deleted.
+  Future<bool> _deleteConfirmed(BuildContext context, AppLocalizations l10n,
+      DeletePromise promise) async {
     final RunDeletionOutcome outcome;
     try {
       outcome = await deleteRunsEverywhere(
-          widget.apiClient, widget.runStore, [run.id]);
+          widget.apiClient, widget.runStore, [run.id],
+          promise: promise);
     } catch (e) {
       debugPrint('run_detail: delete of ${run.id} failed: $e');
       if (context.mounted) showTopBanner(context, l10n.groupRunDeleteFailed);
-      return;
+      return false;
     }
-    if (!context.mounted) return;
-    if (outcome.queued.isNotEmpty) {
+    if (!context.mounted) return false;
+    if (outcome.off.isNotEmpty) return true;
+    if (outcome.inUse.isNotEmpty) {
+      showTopBanner(context, l10n.recentlyDeletedRunInUse,
+          duration: kTopBannerMaxDuration);
+    } else if (outcome.queued.isNotEmpty) {
       showTopBanner(context, l10n.runDetailDeleteQueued);
+    } else if (outcome.trashed.isNotEmpty) {
+      showTopBanner(context, l10n.recentlyDeletedRunsMoved(1),
+          duration: kTopBannerMaxDuration);
     }
-    if (outcome.deleted.isEmpty) return;
+    if (outcome.deleted.isEmpty) return false;
     Navigator.pop(context);
+    return false;
   }
 
 
@@ -4293,6 +4318,9 @@ class _BlockedPushCard extends StatelessWidget {
   final Future<void> Function() onKeep;
   final Future<void> Function() onDelete;
 
+  /// Compare with the account again, for a run it has from another source.
+  final Future<void> Function() onRetry;
+
   /// Null when the run's duration is not editable here (it has a GPS track,
   /// which the duration is derived from).
   final Future<void> Function()? onEdit;
@@ -4305,6 +4333,7 @@ class _BlockedPushCard extends StatelessWidget {
     required this.onDropTrack,
     required this.onKeep,
     required this.onDelete,
+    required this.onRetry,
     required this.onEdit,
   });
 
@@ -4318,6 +4347,16 @@ class _BlockedPushCard extends StatelessWidget {
       RunPushBlockReason.durationOutOfRange =>
         l10n.runDetailBlockedDurationTooLong(kMaxRunDurationS ~/ 3600),
       RunPushBlockReason.deletedElsewhere => l10n.runDetailDeletedElsewhereBody,
+      RunPushBlockReason.alreadyInAccount => l10n.runDetailAlreadyInAccountBody,
+    };
+    final title = switch (reason) {
+      RunPushBlockReason.trackTooLarge ||
+      RunPushBlockReason.durationOutOfRange =>
+        l10n.runDetailBlockedTitle,
+      RunPushBlockReason.deletedElsewhere =>
+        l10n.runDetailDeletedElsewhereTitle,
+      RunPushBlockReason.alreadyInAccount =>
+        l10n.runDetailAlreadyInAccountTitle,
     };
     final deletedElsewhere = reason == RunPushBlockReason.deletedElsewhere;
     final edit = onEdit;
@@ -4333,9 +4372,7 @@ class _BlockedPushCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  deletedElsewhere
-                      ? l10n.runDetailDeletedElsewhereTitle
-                      : l10n.runDetailBlockedTitle,
+                  title,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onErrorContainer,
                     fontWeight: FontWeight.w700,
@@ -4363,6 +4400,16 @@ class _BlockedPushCard extends StatelessWidget {
                 OutlinedButton(
                   onPressed: busy ? null : () => onDelete(),
                   child: Text(l10n.runDetailDelete),
+                ),
+              ],
+              if (reason == RunPushBlockReason.alreadyInAccount) ...[
+                OutlinedButton(
+                  onPressed: busy ? null : () => onDelete(),
+                  child: Text(l10n.runDetailDelete),
+                ),
+                OutlinedButton(
+                  onPressed: busy ? null : () => onRetry(),
+                  child: Text(l10n.errorStateRetry),
                 ),
               ],
               if (waypoints > 0 && !deletedElsewhere)

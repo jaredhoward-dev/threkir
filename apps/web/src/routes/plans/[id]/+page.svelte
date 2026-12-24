@@ -1502,7 +1502,7 @@
 					startIso: plan.start_date,
 					pausedOnIso: plan.paused_at ? formatISO(new Date(plan.paused_at)) : null,
 					todayIso: today,
-					weekCount: weeks.length
+					lastWeekIndex: Math.max(-1, ...weeks.map((w) => w.week_index))
 				})
 			: null
 	);

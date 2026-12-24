@@ -26,6 +26,7 @@ import '../widgets/live_run_map.dart'
 import '../widgets/map_attribution.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/place_search_panel.dart';
+import '../widgets/confirm_destructive.dart';
 
 /// Settings → Privacy zones: tap-to-add geofences clipped from the
 /// start and end of any public-surface track. Mirrors the web
@@ -173,28 +174,12 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   // shares, so removing one — or clearing all — confirms first.
   Future<void> _confirmRemoveZone(int index) async {
     final l10n = AppLocalizations.of(context);
-    final ok =
-        await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.privacyZonesRemoveTitle),
-            content: Text(l10n.privacyZonesRemoveBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.prefsCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                ),
-                child: Text(l10n.privacyZonesRemoveSemantics),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.privacyZonesRemoveTitle,
+      body: l10n.privacyZonesRemoveBody,
+      confirmLabel: l10n.privacyZonesRemoveSemantics,
+    );
     if (ok && mounted) {
       setState(() {
         _dirty = true;
@@ -205,28 +190,12 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
 
   Future<void> _confirmClearAll() async {
     final l10n = AppLocalizations.of(context);
-    final ok =
-        await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.privacyZonesClearAllTitle),
-            content: Text(l10n.privacyZonesClearAllBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.prefsCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                ),
-                child: Text(l10n.privacyZonesClearAll),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.privacyZonesClearAllTitle,
+      body: l10n.privacyZonesClearAllBody,
+      confirmLabel: l10n.privacyZonesClearAll,
+    );
     if (ok && mounted) {
       setState(() {
         _dirty = true;

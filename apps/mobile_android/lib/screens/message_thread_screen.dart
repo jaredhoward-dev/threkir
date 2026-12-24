@@ -28,6 +28,7 @@ import '../l10n/locale_support.dart';
 import '../undo_queue.dart';
 import '../widgets/coach_share_card.dart';
 import '../widgets/chat_composer.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/dm_bubble.dart';
 import '../widgets/dm_photo.dart';
 import '../widgets/dm_reaction_chips.dart';
@@ -478,28 +479,13 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
   /// (conventions.md § Destructive actions).
   Future<void> _confirmDecline() async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.messagesRequestDeclineConfirmTitle),
-            content: Text(l10n.messagesRequestDeclineConfirmMessage),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(l10n.profileCancel),
-              ),
-              FilledButton.tonal(
-                key: const ValueKey('message-request-decline-confirm'),
-                style: FilledButton.styleFrom(
-                  foregroundColor: Theme.of(ctx).colorScheme.error,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(l10n.messagesRequestDecline),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.messagesRequestDeclineConfirmTitle,
+      body: l10n.messagesRequestDeclineConfirmMessage,
+      confirmLabel: l10n.messagesRequestDecline,
+      confirmKey: const ValueKey('message-request-decline-confirm'),
+    );
     if (!ok || !mounted) return;
     await _declineRequest(block: false);
   }
@@ -539,28 +525,13 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     if (_blockBusy || widget.partnerId == null) return;
     if (_blocked) return _unblock();
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.profileBlockConfirmTitle(_displayName(l10n))),
-            content: Text(l10n.messagesBlockConfirmBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(l10n.profileCancel),
-              ),
-              FilledButton.tonal(
-                key: const ValueKey('message-block-confirm'),
-                style: FilledButton.styleFrom(
-                  foregroundColor: Theme.of(ctx).colorScheme.error,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(l10n.profileBlockConfirmAction),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.profileBlockConfirmTitle(_displayName(l10n)),
+      body: l10n.messagesBlockConfirmBody,
+      confirmLabel: l10n.profileBlockConfirmAction,
+      confirmKey: const ValueKey('message-block-confirm'),
+    );
     if (!ok || !mounted) return;
     if (_request && _requestThrough != null) {
       return _declineRequest(block: true);
@@ -1039,27 +1010,13 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
   /// § Destructive actions).
   Future<void> _unsend(DirectMessageRow m) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.messagesUnsendConfirmTitle),
-            content: Text(l10n.messagesUnsendConfirmBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(l10n.commonCancel),
-              ),
-              TextButton(
-                key: const ValueKey('message-unsend-confirm'),
-                onPressed: () => Navigator.pop(ctx, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: AppSemanticColors.of(ctx).danger),
-                child: Text(l10n.messagesUnsend),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.messagesUnsendConfirmTitle,
+      body: l10n.messagesUnsendConfirmBody,
+      confirmLabel: l10n.messagesUnsend,
+      confirmKey: const ValueKey('message-unsend-confirm'),
+    );
     if (!ok || !mounted) return;
     try {
       final row = await widget.api.unsendDm(m.id);

@@ -11,17 +11,24 @@ import '../lib/widgets/connected_apps_section.dart';
 
 class _FakeApi implements ConnectedAppsApi {
   const _FakeApi(this.apps);
-  final List<ConnectedApp> apps;
+  final List<ConnectedGrant> apps;
 
   @override
-  Future<List<ConnectedApp>> list() async => apps;
+  Future<List<ConnectedGrant>> list() async => apps;
   @override
   Future<void> revoke(String clientId) async {}
+
+  @override
+  Future<Map<String, ConnectorAccess>> levels() async =>
+      throw const ConnectorLevelsUnavailable();
+  @override
+  Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level) =>
+      throw const ConnectorLevelsUnavailable();
 }
 
-const _claude = ConnectedApp(clientId: 'c1', name: 'Claude', grantedAt: null);
+const _claude = ConnectedGrant(clientId: 'c1', name: 'Claude', grantedAt: null);
 
-Future<void> _pump(WidgetTester tester, List<ConnectedApp> apps) async {
+Future<void> _pump(WidgetTester tester, List<ConnectedGrant> apps) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,

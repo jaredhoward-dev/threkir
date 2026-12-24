@@ -454,7 +454,10 @@ test.describe('/gym/routines/[id]/edit', () => {
 				: route.fallback()
 		);
 		await page.getByTestId('routine-delete').click();
-		await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+		await page
+			.getByTestId('routine-delete-dialog')
+			.getByRole('button', { name: 'Delete for good', exact: true })
+			.click();
 		await expect(page.getByText('Couldn’t delete this routine.')).toBeVisible();
 		await expect(page).toHaveURL(new RegExp(`/gym/routines/${mine.id}$`));
 		await expect(page.getByRole('heading', { name: mine.title })).toBeVisible();

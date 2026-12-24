@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 
+import 'deleted_items.dart';
 import 'local_activities.dart' show kActivityTimelineLimit;
 import 'offline_sync_store.dart';
 
@@ -321,12 +322,18 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// Delete an entry. An entry that was never sent (pendingCreate)
   /// disappears immediately; a synced or pendingUpdate entry becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.
-  Future<void> deleteLocal(String id) => deleteRow(
+  ///
+  /// It goes to Recently deleted when it is sent, unless [promise] or the
+  /// switch is off (decisions § 3226).
+  Future<void> deleteLocal(String id,
+          {DeletePromise promise = DeletePromise.none}) =>
+      deleteRow(
         id,
         (existing) => StoredFood(
           row: existing.row,
           syncState: SyncState.pendingDelete,
         ),
+        promise: promise,
       );
 
   /// Refresh from the server's newest meals, whatever day they are dated. Home
@@ -469,6 +476,15 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   }
 
   @override
-  Future<void> pushDelete(ApiClient api, StoredFood stored) =>
-      api.deleteFoodLog(stored.id);
+  Future<void> pushDelete(ApiClient api, StoredFood stored) async =>
+      noteDeleteAnswer(
+        stored.id,
+        await sendDelete(
+          api,
+          DeletedItemKind.food,
+          stored.id,
+          promise: deletePromiseOf(stored.id),
+          permanently: () => api.deleteFoodLog(stored.id),
+        ),
+      );
 }

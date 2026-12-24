@@ -31,6 +31,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   get_run: { run_id: ID },
   get_session_plan: { plan_id: ID },
   get_workout_session: { workout_id: ID },
+  get_saved_meal: { saved_meal_id: ID },
   create_gym_routine: {
     request_id: REQUEST,
     title: 'Legs',
@@ -43,14 +44,32 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
     blocks: [{ items: [{ movement_name: 'Pigeon', kind: 'hold', duration_s: 60 }] }],
   },
   log_food: { request_id: REQUEST, entries: [{ item_name: 'Oats', is_estimate: false }] },
+  log_gym_workout: {
+    request_id: REQUEST,
+    started_at: '2026-12-21T18:00:00Z',
+    duration_s: 3000,
+    unit: 'kg',
+    exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
+  },
   log_manual_run: { request_id: REQUEST, started_at: '2026-12-21T07:30:00Z', distance_m: 5000, duration_s: 1800 },
   draft_plan_change: { operations: [{ op: 'skip', workout_id: ID }] },
   draft_training_plan: {
     request_id: REQUEST,
     generate: { goal_event: 'distance_10k', race_date: '2027-03-21', days_per_week: 4, recent_5k_s: 1500 },
   },
+  draft_race_change: { change: { op: 'set_goal_time', goal_time_s: 2700 } },
   save_plan_change: { draft_id: ID },
+  log_saved_meal: { saved_meal_id: ID, request_id: REQUEST },
+  rename_route: { runner_agreed: true, route_id: ID, name: 'River loop' },
+  link_run_to_route: { runner_agreed: true, run_id: ID, route_id: ID },
   undo_plan_change: { change_id: ID },
+  add_water: { request_id: REQUEST, amount: 500, unit: 'ml' },
+  correct_added_water: { addition_id: ID, amount: 250, unit: 'ml' },
+  mark_planned_workout: { workout_id: ID, done: true },
+  pause_training_plan: { plan_id: ID },
+  resume_training_plan: { plan_id: ID },
+  rename_training_plan: { plan_id: ID, current_name: 'Autumn 10k', new_name: 'Winter 10k' },
+  end_training_plan: { plan_id: ID, end_as: 'abandoned' },
   set_goals: { request_id: REQUEST, runner_agreed: true, weekly_goal_m: 30000, expected_weekly_goal_m: null },
   add_gear: { request_id: REQUEST, runner_agreed: true, kind: 'shoe', name: 'Road pair' },
   retire_gear: { runner_agreed: true, gear_id: ID },
@@ -60,6 +79,11 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   delete_food_entry: { entry_id: ID },
   delete_gym_routine: { routine_id: ID },
   delete_session_plan: { plan_id: ID },
+  undo_gym_workout: { workout_id: ID },
+  request_gym_workout_edit: { request_id: REQUEST, workout_id: ID, title: 'Legs' },
+  request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
+  request_water_total: { request_id: REQUEST, date: '2026-12-21', amount: 1000, unit: 'ml' },
+  request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
   discard_training_plan_draft: { draft_id: ID },
 };
 
@@ -120,6 +144,29 @@ const READS: Readonly<Record<string, unknown>> = {
     estimated_entries: 0,
   },
   'nutrition.readWaterIntake': null,
+  'progress.trainingLoad': {
+    time_zone: null,
+    now: null,
+    weeks_before: [],
+    uses_heart_rate: false,
+    gym_included: true,
+    returning_after_a_break: false,
+    activities_left_out: false,
+  },
+  'progress.badges': {
+    time_zone: null,
+    current_streak_days: 0,
+    best_streak_days: 0,
+    badges: [],
+    withheld_badges: 0,
+    activities_left_out: false,
+  },
+  'progress.challenges': { time_zone: null, challenges: [] },
+  'ownData.waitingChanges': [],
+  'savedMeals.list': { saved_meals: [], truncated: false },
+  'savedMeals.get': { saved_meal_id: ID, kind: 'meal', per_serving: {}, missing: [], food_list: [] },
+  'races.search': { races: [], more_exist: false },
+  'savedRoutes.list': { routes: [], truncated: false },
   'gear.list': [],
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };
@@ -128,6 +175,7 @@ type Tool = {
   name: string;
   title?: string;
   annotations?: Record<string, unknown>;
+  description?: string;
   inputSchema: { properties?: Record<string, unknown> };
 };
 
@@ -297,8 +345,14 @@ Deno.test('what each tool is entered as doing is what the SQL functions it reach
     const reached = connectorFunctions(live, functions, { prefix: false });
     for (const fn of functions) if (!reached.has(`public.${fn}`)) problems.push(`no migration defines ${fn}`);
     problems.push(...effectProblems(tool.name, effect, reached, functions.map((f) => `public.${f}`)));
+    if (reached.has('private.put_in_trash') !== (effect.restorable === true)) {
+      problems.push(`${tool.name} is entered as ${effect.restorable ? '' : 'not '}restorable, but its function says otherwise`);
+    }
+    if (/restorable_until/.test(tool.description ?? '') !== (effect.restorable === true)) {
+      problems.push(`${tool.name} must tell the runner whether it can be restored only when it is entered as restorable`);
+    }
     if (effect.does === 'add' && effect.repeatable) {
-      const sql = functions.flatMap((f) => reached.get(`public.${f}`) ?? []).some(({ text }) => /'request_id'/.test(text));
+      const sql = functions.flatMap((f) => reached.get(`public.${f}`) ?? []).some(({ text }) => /'request_id'|\bp_request_id\b/.test(text));
       if (!tool.inputSchema.properties?.request_id || !sql) {
         problems.push(`${tool.name} is entered as repeatable, but nothing tells a repeat from a second add`);
       }

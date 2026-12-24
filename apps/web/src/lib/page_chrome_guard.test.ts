@@ -470,3 +470,70 @@ test('no page that renders RunSurfaceTabs renders its own PageHeader', () => {
 	}
 	assert.deepEqual(failures, [], 'a run-surface tab renders a second title:\n' + failures.join('\n'));
 });
+
+// The buttons a page header shows (conventions.md § Web page header actions,
+// issue #1686): one filled primary, at most two others, and never one that
+// deletes. The rest are an ActionMenu. Counted in the markup of the `actions`
+// snippet, so two that are never on screen together count as two.
+type HeaderActions = { others: number; danger: number };
+
+const NON_PRIMARY_MAX = 2;
+
+// Pages from before the rule, with what each shows. The counts may only shrink.
+const HEADER_ACTIONS_LEFT: Record<string, HeaderActions> = {
+	'routes/fundraisers/[id]/+page.svelte': { others: 3, danger: 0 },
+	'routes/gym/[id]/+page.svelte': { others: 5, danger: 1 },
+	'routes/gym/routines/[id]/+page.svelte': { others: 1, danger: 1 },
+};
+
+function headerActions(source: string): HeaderActions {
+	const found: HeaderActions = { others: 0, danger: 0 };
+	const visit = (node: unknown, inHeader: boolean, inActions: boolean): void => {
+		if (Array.isArray(node)) return node.forEach((n) => visit(n, inHeader, inActions));
+		if (!node || typeof node !== 'object') return;
+		const el = node as El & { expression?: { name?: string } };
+		const header = inHeader || (el.type === 'Component' && el.name === 'PageHeader');
+		const actions = inActions || (header && el.type === 'SnippetBlock' && el.expression?.name === 'actions');
+		if (actions && el.type === 'RegularElement' && (el.name === 'button' || el.name === 'a')) {
+			const cls = (el.attributes ?? []).find((a) => a.type === 'Attribute' && a.name === 'class');
+			const classes = cls ? staticText(cls).split(/\s+/) : [];
+			if (classes.includes('btn-danger')) found.danger++;
+			else if (!classes.includes('btn-primary')) found.others++;
+		}
+		for (const [key, value] of Object.entries(node)) if (key !== 'metadata') visit(value, header, actions);
+	};
+	visit(parse(source, { modern: true }).fragment, false, false);
+	return found;
+}
+
+test('the header action counter reads the actions snippet of a PageHeader only', () => {
+	const header = (actions: string) => `<PageHeader title="x">{#snippet actions()}${actions}{/snippet}</PageHeader>`;
+	const plain = '<button class="btn btn-secondary">a</button>';
+	assert.deepEqual(headerActions(header(`<button class="btn btn-primary">a</button>${plain}{#if x}<a class="btn" href="/">b</a>{/if}`)), { others: 2, danger: 0 });
+	assert.deepEqual(headerActions(header('<button class="btn btn-danger btn-sm">a</button>')), { others: 0, danger: 1 });
+	assert.deepEqual(headerActions(header('<ActionMenu items={items} />')), { others: 0, danger: 0 });
+	assert.deepEqual(headerActions(`<PageHeader title="x">${plain}</PageHeader><EmptyState>{#snippet actions()}${plain}{/snippet}</EmptyState>`), { others: 0, danger: 0 });
+});
+
+test('a page header shows at most two buttons beside its primary, and none that deletes', () => {
+	const failures: string[] = [];
+	for (const path of walk(SRC)) {
+		const rel = relative(SRC, path);
+		const source = readFileSync(path, 'utf8');
+		if (!source.includes('<PageHeader') || COMPONENTS.has(rel)) continue;
+		const { others, danger } = headerActions(source);
+		const left = HEADER_ACTIONS_LEFT[rel];
+		if (left) {
+			if (others !== left.others || danger !== left.danger) {
+				failures.push(`  src/${rel}: shows ${others} + ${danger} deleting, HEADER_ACTIONS_LEFT says ${left.others} + ${left.danger}; use an ActionMenu, and lower or drop the entry when it shrinks`);
+			}
+		} else if (others > NON_PRIMARY_MAX || danger > 0) {
+			failures.push(`  src/${rel}: ${others} button(s) beside the primary and ${danger} that delete; put them in an ActionMenu`);
+		}
+	}
+	for (const [rel, left] of Object.entries(HEADER_ACTIONS_LEFT)) {
+		assert.ok(existsSync(join(SRC, rel)), `${rel} is gone; drop its HEADER_ACTIONS_LEFT entry`);
+		assert.ok(left.others > NON_PRIMARY_MAX || left.danger > 0, `${rel} is within the rule; drop its HEADER_ACTIONS_LEFT entry`);
+	}
+	assert.deepEqual(failures, [], 'conventions.md § Web page header actions:\n' + failures.join('\n'));
+});

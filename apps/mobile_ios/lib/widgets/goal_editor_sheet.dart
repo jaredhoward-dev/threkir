@@ -13,6 +13,7 @@ import '../typed_decimal.dart';
 import 'full_screen_form.dart';
 import 'top_banner.dart';
 import '../screen_names.dart';
+import 'confirm_destructive.dart';
 
 /// Open the goal editor as a full-screen modal dialog. Pass an
 /// existing goal to edit it in-place; omit for a new goal.
@@ -435,26 +436,12 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     final l10n = AppLocalizations.of(context);
     final id = widget.existing?.id;
     if (id == null) return;
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.goalEditorDeleteTitle),
-            content: Text(l10n.goalEditorDeleteMessage),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.goalEditorCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.goalEditorDelete),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.goalEditorDeleteTitle,
+      body: l10n.goalEditorDeleteMessage,
+      confirmLabel: l10n.goalEditorDelete,
+    );
     if (!ok || _saving) return;
     if (!mounted) return;
     setState(() => _saving = true);

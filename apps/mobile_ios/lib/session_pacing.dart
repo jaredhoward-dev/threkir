@@ -17,7 +17,8 @@
 /// Rules:
 ///  - reaching a timed step, whether the step before ran out or was ended with
 ///    Done or Skip: the other side of the same item enters `switching` (skipped
-///    when switchS is 0); a repeat of the same item (the next round) runs on
+///    when switchS is 0); a repeat of the same item (its next repeat, or the
+///    next round) runs on
 ///    with no wait, straight from the rest before it when that rest ran out,
 ///    else through `lead_in`; any other step enters `waiting` when
 ///    waitBetweenSteps, else `lead_in`. The waits fall between movements, not
@@ -96,7 +97,7 @@ class PacingConfig {
   const PacingConfig({
     this.waitBetweenSteps = true,
     this.leadInS = 3,
-    this.switchS = 3,
+    this.switchS = sessionSwitchS,
     this.doubleTapMs = 700,
     this.backRestartThresholdMs = 2000,
   });

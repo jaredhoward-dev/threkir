@@ -100,13 +100,13 @@ test('readinessLifts honours the exclude_gym_from_readiness opt-out', () => {
 test('dashboard reads gym history with a bounded window, not the whole history', () => {
 	assert.match(
 		SOURCE,
-		/fetchGymSetHistory\(\{\s*sinceDays:\s*\d+\s*\}\)/,
-		'the dashboard must pass a sinceDays window to fetchGymSetHistory',
+		/fetchGymSetHistoryWithError\(\{\s*sinceDays:\s*\d+\s*\}\)/,
+		'the dashboard must pass a sinceDays window to fetchGymSetHistoryWithError',
 	);
 	assert.doesNotMatch(
 		SOURCE,
-		/fetchGymSetHistory\(\s*\)/,
-		'the dashboard must not call fetchGymSetHistory() unbounded',
+		/fetchGymSetHistoryWithError\(\s*\)/,
+		'the dashboard must not call fetchGymSetHistoryWithError() unbounded',
 	);
 });
 
