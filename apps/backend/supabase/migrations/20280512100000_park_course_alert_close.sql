@@ -22,7 +22,12 @@
 -- reopens it when the alert is over (decisions § 3207) and
 -- admin_park_alert_activity lists it with the alert as its source. The
 -- course's note is written here, in our words, and names the source and its
--- address; it never carries the alert's text.
+-- address; it never carries the alert's text. A link too long to fit in the
+-- note whole gives way to the park's conditions page.
+--
+-- Each flag is locked and read again before its course is, the order
+-- admin_review_park_nps_alert takes the two rows in, so a flag an admin files
+-- while the sweep runs is not overwritten and the two cannot deadlock.
 --
 -- An admin who reopens such a course is not overruled: the flag was filed as
 -- reviewed when the course closed and has a closure on record, and either
@@ -56,6 +61,8 @@ declare
     (select f.enabled from private.feature_flags f where f.name = 'park_course_alert_close'), false);
   v_code text;
   v_row record;
+  v_lead text;
+  v_page text;
   v_note text;
   v_closed integer := 0;
   v_would integer := 0;
@@ -85,6 +92,18 @@ begin
        and not exists (select 1 from park_course_alert_closures c where c.flag_id = a.id)
      order by pc.slug, a.id
   loop
+    -- The flag first, then the course: the order admin_review_park_nps_alert
+    -- takes them in. Read again under the lock, so a flag an admin filed
+    -- while this call ran is left as they filed it.
+    perform 1 from park_course_nps_alerts a
+      where a.id = v_row.flag_id
+        and a.review_status = 'pending'
+        and a.gone_at is null
+        and a.missing_since is null
+        and not exists (select 1 from park_course_alert_closures c where c.flag_id = a.id)
+        for update;
+    continue when not found;
+
     -- admin_set_park_course_status takes the same row lock. A seasonal or
     -- closed course is left to whoever made it so.
     perform 1 from park_courses pc where pc.id = v_row.park_course_id and pc.status = 'open' for update;
@@ -99,10 +118,15 @@ begin
       continue;
     end if;
 
-    v_note := left(
-      'Closed: the National Park Service lists the ' || v_row.matched_trail || ' as closed. Source: National Park Service, '
-        || coalesce(v_row.url, 'https://www.nps.gov/' || lower(v_code) || '/planyourvisit/conditions.htm'),
-      500);
+    v_lead := 'Closed: the National Park Service lists the ' || v_row.matched_trail
+              || ' as closed. Source: National Park Service, ';
+    v_page := 'https://www.nps.gov/' || lower(v_code) || '/planyourvisit/conditions.htm';
+    v_note := v_lead || coalesce(v_row.url, v_page);
+    -- A note is at most 500 characters and an address cut short leads
+    -- nowhere, so a link too long to fit gives way to the park's page.
+    if char_length(v_note) > 500 then
+      v_note := v_lead || v_page;
+    end if;
 
     update park_courses pc
        set status = 'closed', status_note = v_note, status_checked_at = now()
@@ -129,7 +153,7 @@ comment on function public.close_park_courses_for_alerts(uuid, jsonb) is
   'Called by park-closures-sweep after record_park_nps_alerts with the [{course_id, alert_id}] pairs its rule found '
   'to close a course outright. Keeps a pair only when its flag is this park''s, matched a whole trail, is a Park '
   'Closure, is still listed and pending and has never closed the course, and the course is open. Stamps '
-  'close_ready_at, then closes the course with a note naming the source, logs it with a null actor, ties it to the '
+  'close_ready_at, then closes the course with a note naming the source (the alert''s link, or the park''s conditions page when there is none or it would not fit in 500 characters), logs it with a null actor, ties it to the '
   'alert so settle_park_alert_closures reopens it, and files the flag as reviewed. With the '
   'park_course_alert_close flag off it only stamps close_ready_at (decisions § 3254).';
 

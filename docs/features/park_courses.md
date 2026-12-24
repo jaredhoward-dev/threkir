@@ -2893,21 +2893,28 @@ page check below.
 - **Closing with no review** (`park-closures-sweep/close.ts`,
   `close_park_courses_for_alerts`, migration `20280512100000`, decisions
   § 3254). After the record, the sweep sends the database the flags that pass
-  all four of these, one per course:
+  all six of these, one per course:
   1. the match is `trail`: a trail the course walks is what a sentence closes,
      whole. `trail_unclear`, `park_wide` and `named` (the course's name with
      no sentence closing a trail) never pass;
   2. the alert's category is `Park Closure`, not `Caution`, `Danger` or
      `Information`;
-  3. the title, or the sentence the trail was found closed in
-     (`matched_text`), gives a calendar date: a month with a day or a year,
-     or a numeric date with its year. A date elsewhere in the description
-     does not count;
-  4. neither of those two speaks of a closure still to come ("will be
-     closed", "starting", "scheduled", "weather permitting").
+  3. the sentence the trail was found closed in (`matched_text`, which is
+     the title when the title is what closes the trail) gives a calendar
+     date: a month with a day or a year, or a numeric date with its year. A
+     date in the title of an alert whose body closes the trail, or elsewhere
+     in the description, does not count;
+  4. nothing in the title or the description speaks of a closure still to
+     come ("will be closed", "closes", "closing", "starting", "scheduled",
+     "weather permitting");
+  5. nothing in them makes the closure part-time: a weekday, "nightly",
+     "daily", "overnight", "weekends", an hour ("from 6 pm"), sunrise,
+     sunset, dusk or dawn;
+  6. the last date in that sentence written with its year is not already
+     past on the day of the sweep (a month with no day runs to its end).
 
   NPS gives an alert no date fields, so the date is read from the words and
-  never turned into a day: most alerts leave the year out. No reopening day is
+  a date with no year is never turned into a day. No reopening day is
   recorded either; the course reopens when the alert leaves the feed. The
   rule is strict on purpose and few alerts pass it. Of the 217 recorded alerts
   in the function's fixtures none does: against the live courses none is a
@@ -2928,8 +2935,11 @@ page check below.
   flag is filed as reviewed by nobody. The course page shows the closure's
   note the way it shows an operator's: "Closed: the National Park Service
   lists the <trail> as closed. Source: National Park Service, <address>",
-  where the address is the alert's own link or, when it has none, the park's
-  conditions page on nps.gov. The note is ours and never carries the alert's
+  where the address is the alert's own link or, when it has none or the link
+  would take the note past its 500 characters, the park's conditions page on
+  nps.gov, so an address is never cut short. The function locks and reads
+  each flag again before its course, the order an admin's review takes them
+  in, so a flag filed while the sweep runs is left as filed. The note is ours and never carries the alert's
   title or text ([park_closure_feeds.md](park_closure_feeds.md) § Needs
   counsel or an agreement); it is English, as every closure note is, and the
   address is shown as text, not yet as a link. An admin who reopens such a
