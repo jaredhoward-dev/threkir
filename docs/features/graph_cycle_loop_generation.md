@@ -540,8 +540,8 @@ unchanged, and `dijkstra` is untouched.
   of 2 a loop never spans one. The map does not say the two are one road;
   merging them is not built.
 - **Still open on the issue**: the via-point search, a
-  caller-set cap, an allow-this-street
-  exception, the web page's control and wording, and the phone. The far-point generator picks one
+  caller-set cap, and the phone's allow-a-street control (the exception itself,
+  the web page's control and wording, and the phone's generator are built, below). The far-point generator picks one
   outbound label per far point (the cheapest), so from that far point it can
   miss a strict loop a different split of the budget would allow. Another far
   point on the same loop usually finds it, and the via-point generator replaces
@@ -647,7 +647,7 @@ one.
 The "Reachable quiet-network length" line of issue #1646,
 [decisions § 3175](../architecture/decisions.md). Synthetic graphs only, not yet
 a real extract. The web page shows it since 2026-12-23
-([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)), and the phone's Generate loop does too ([§ Phone](#phone-generate-through-the-server--built-2026-12-23-mobile)).
+([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)); the phone offers the shorter loop but does not show the quiet-network length ([§ Phone](#phone-generate-through-the-server--built-2026-12-23-mobile)).
 
 | Field | When | Meaning |
 |---|---|---|
@@ -861,6 +861,15 @@ The web half of the "Web: the option, the crossings list, the wording, the
 allow-a-street control" line of issue #1646,
 [decisions § 3232](../architecture/decisions.md). Not yet tried against a real
 map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
+
+- **An edit withdraws the panel.** Any change to the line after a quiet-streets
+  result (a click, drag, undo, nudge, art draw, clear) removes the crossings list
+  and the shorter-loop button, because they no longer describe the line.
+- **Allowed streets that were not needed** read "This loop did not need the
+  streets you allowed" (both lists present, the used one empty). A reply with
+  neither list reads as not taken into account: an older service.
+- **Loops only.** With a separate end point no request is made and the page
+  says quiet streets works for loops only.
 
 - **The option.** "Generate a route by distance" on `/routes/new` has a fifth
   radio in the existing single-choice preference group, "Quiet streets", directly

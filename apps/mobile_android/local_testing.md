@@ -94,7 +94,7 @@ Two ways to point a physical device at the local stack:
   ```bash
   adb reverse tcp:24321 tcp:24321   # Supabase REST/Auth/Storage/Functions
   adb reverse tcp:24322 tcp:24322   # Postgres, only if you hit the DB directly
-  adb reverse tcp:7777  tcp:7777    # web dev server — AI Coach (WEB_BASE_URL → /api/coach)
+  adb reverse tcp:7777  tcp:7777    # web dev server — AI Coach (WEB_BASE_URL → /api/coach) and Generate loop (→ /api/routes/generate)
   adb reverse tcp:8080  tcp:8080    # local Protomaps tile server (TILE_URL_TEMPLATE)
   ```
 
@@ -109,6 +109,8 @@ Two ways to point a physical device at the local stack:
   `127.0.0.1` also works on the emulator (via the same `adb reverse`), so it's the one set of values correct for both. `adb reverse` even bridges to a host listener bound only to IPv6 `[::1]` (Vite's default), so the web dev server needs no `--host`. Re-run the `adb reverse` lines after any reconnect/reboot (the forwards don't persist). `.env.development` is a bundled Flutter asset (`pubspec.yaml`), so **hot-restart (`R`) or relaunch after editing it** — a hot reload won't re-read it.
 
 - **Host LAN IP.** Set each URL to `http://<your-workstation-LAN-IP>:...` (find it with `ip route get 1.1.1.1`) and make sure each service binds beyond loopback (Supabase + the Protomaps Docker already publish on `0.0.0.0`; the Vite web dev server needs `--host`) and your firewall allows the ports. No `adb` needed, but more setup, and it breaks when your DHCP lease changes.
+
+**Generate loop through the server.** The route builder's Generate loop POSTs to `WEB_BASE_URL/api/routes/generate` (decisions § 3233). It needs the web dev server running with `GRAPH_CYCLE_URL` set and a Pro user signed in; without any of those the phone quietly builds its own loop, and says a chosen preference could not be used.
 
 **Local AI Coach (Ollama).** The mobile Coach POSTs to `WEB_BASE_URL/api/coach`, so the **web dev server must be running** (`npm run dev:run:web`) and configured for Ollama in `apps/web/.env.local`: `COACH_PROVIDER=openai`, `OPENAI_BASE_URL=http://localhost:11434/v1`, and `OPENAI_MODEL=<a model you've actually pulled>` (check with `ollama list` — a model name that isn't installed makes the coach 404). The web server reaches Ollama on the host directly, so no `adb reverse` is needed for port 11434.
 

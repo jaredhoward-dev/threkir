@@ -37696,7 +37696,7 @@ What the page says is read from the 200 or 422 body by `strict_outcome.ts`, with
 
 The allow-a-street control shows only while "Quiet streets" is picked and holds at most 3 names of 1 to 80 characters. `allowedStreets` leaves the browser, and the handler, only with `quiet_strict` and only when one is named, since a deployed sidecar rejects unknown fields. Unlike an unknown `preference`, which is dropped, a malformed list is a 400: dropping it would serve a loop that ignores streets the runner believes they allowed, and the page cannot send one. A sidecar that refuses the field is asked again for the strict loop without the list before the existing retry drops the preference; that answer carries neither `allowedStreetsUsed` nor `allowedStreetsNotFound`, and the page then says the streets could not be taken into account. The two report fields are passed through for a strict ask that named streets and for nothing else.
 
-Not decided here: whether `largestQuietLoop` should carry its own `allowedStreetsUsed`. The page shows only the names not found once the shorter loop is taken. Tested with a mocked endpoint only.
+After review: the panel and the shorter-loop offer are withdrawn whenever the line is edited; a loop that needed none of the allowed streets says so (both lists present, the used one empty), while a reply with neither list still reads as the service not having taken them into account; and with a separate end point the page says quiet streets works for loops only and makes no request. Not decided here: whether `largestQuietLoop` should carry its own `allowedStreetsUsed`. The page shows only the names not found once the shorter loop is taken. Tested with a mocked endpoint only.
 
 ## 3233. The phone's Generate loop asks the server first and keeps its own loop underneath
 
@@ -37715,7 +37715,7 @@ Choices made:
 - **A served loop is not re-routed.** Four pins are sampled from it for editing; moving one re-routes through OSRM and clears the crossings notice, which then no longer describes the line.
 - **`route_generate_client.dart` is network glue, not a parity pair.** The web half lives inside `RouteBuilder.svelte`; there is no pure helper on both sides to register.
 
-Not built: `largestLoopM`'s three-way choice, `runOnceShare`, `turnArounds`, `padding`, `quietNetworkM`, crossings as map markers. Tested by widget and unit tests only; no device, no live server.
+Not built: the allow-a-street control, `largestLoopM`'s three-way choice, `runOnceShare`, `turnArounds`, `quietNetworkM`, crossings as map markers. After review the builder also says when a loop is padded, withdraws its notice on any edit, drops a reply that arrives after the runner has edited, and blocks a second Generate while a call is out. Tested by widget and unit tests only; no device, no live server.
 
 ## 3234. Street data beyond one region: build the graph once into a file, then load region files on demand; no third-party router outside coverage (research, nothing built)
 
