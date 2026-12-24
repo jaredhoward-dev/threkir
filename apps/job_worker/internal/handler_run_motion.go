@@ -113,8 +113,9 @@ func (w *Worker) storeRunMotion(ctx context.Context, run *MotionRun) (bool, erro
 	if err != nil {
 		return false, fmt.Errorf("read stored motion: %w", err)
 	}
-	if stored == src {
-		return skip("already stored for this track")
+	axis := motionSplitAxisM(run.Source, run.DistanceM)
+	if stored.Track == src && sameMetres(stored.AxisDistanceM, axis) {
+		return skip("already stored for this track and distance")
 	}
 	track, err := w.Backend.DownloadRecordedTrack(ctx, *run.TrackURL)
 	var hErr *HTTPError
@@ -125,7 +126,7 @@ func (w *Worker) storeRunMotion(ctx context.Context, run *MotionRun) (bool, erro
 		return false, fmt.Errorf("download track: %w", err)
 	}
 	movingS, km, mi := runMotionOf(track.Points, run.Source, run.DistanceM)
-	wrote, err := w.Backend.RecordRunMotion(ctx, run.ID, *run.TrackURL, src.Version, movingS, km, mi)
+	wrote, err := w.Backend.RecordRunMotion(ctx, run.ID, *run.TrackURL, src.Version, axis, movingS, km, mi)
 	if err != nil {
 		return false, fmt.Errorf("record motion: %w", err)
 	}
@@ -143,4 +144,11 @@ func runMotionOf(pts []RecordedTrackPoint, source string, distanceM *float64) (*
 	}
 	total := motionSplitAxisTotalM(source, distanceM)
 	return movingS, RealSplits(pts, 1000, total), RealSplits(pts, metresPerMile, total)
+}
+
+func sameMetres(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }

@@ -14,6 +14,9 @@ import 'plan_draft_start.dart';
 /// How many saved changes the plan screen lists, newest first (as web).
 const int kPlanAppChangesShown = 5;
 
+/// How many whole-plan drafts the plans list shows, newest first (as web).
+const int kWholePlanDraftsShown = 5;
+
 class PlanAppChangeRow {
   const PlanAppChangeRow({
     required this.id,
@@ -51,10 +54,17 @@ class WholePlanDraftRow {
     required this.verdict,
     required this.summary,
     required this.reasons,
+    this.status = 'open',
   });
 
   final String id;
   final String? appName;
+
+  /// `open`, or `sent_to_coach`: it would replace a coach's plan, went to the
+  /// coach, and the runner can still start it themselves.
+  final String status;
+
+  bool get sentToCoach => status == 'sent_to_coach';
 
   /// `ok`, `confirm` or `unknown`: the last two need the runner's yes.
   final String verdict;
@@ -84,6 +94,7 @@ abstract class PlanAppChangeApi {
   Future<PlanDraftStartResult?> startWholePlan(
     String draftId, {
     required bool confirmed,
+    bool applyWithoutCoach = false,
   });
   Future<void> discardWholePlan(String draftId);
 }
@@ -174,10 +185,11 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
   Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async {
     final rows = await _client
         .from('training_plan_drafts')
-        .select('id, client_name, plan, weeks, verdict, reasons, created_at')
-        .eq('status', 'open')
+        .select('id, client_name, plan, weeks, verdict, reasons, status, created_at')
+        .inFilter('status', ['open', 'sent_to_coach'])
         .gt('expires_at', now.toUtc().toIso8601String())
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .limit(kWholePlanDraftsShown);
     return [
       for (final r in rows)
         if (_str(r['id']) case final id?)
@@ -187,6 +199,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
             verdict: _str(r['verdict']) ?? 'unknown',
             summary: planDraftSummary(r['plan'], r['weeks']),
             reasons: planDraftReasons(r['reasons']),
+            status: _str(r['status']) ?? 'open',
           ),
     ];
   }
@@ -195,10 +208,15 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
   Future<PlanDraftStartResult?> startWholePlan(
     String draftId, {
     required bool confirmed,
+    bool applyWithoutCoach = false,
   }) async =>
       parsePlanDraftStart(await _client.rpc<dynamic>(
         'start_drafted_plan',
-        params: {'p_draft_id': draftId, 'p_confirmed': confirmed},
+        params: {
+          'p_draft_id': draftId,
+          'p_confirmed': confirmed,
+          'p_apply_without_coach': applyWithoutCoach,
+        },
       ));
 
   @override
