@@ -9823,6 +9823,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingRemoved => 'Removido';
 
   @override
+  String get waitingNoChange => 'Sem alterações';
+
+  @override
+  String get waitingYes => 'Sim';
+
+  @override
+  String get waitingNo => 'Não';
+
+  @override
   String get waitingEmptySet => 'Nada preenchido';
 
   @override
@@ -38363,6 +38372,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get waitingRemoved => 'Removido';
+
+  @override
+  String get waitingNoChange => 'Sem alterações';
+
+  @override
+  String get waitingYes => 'Sim';
+
+  @override
+  String get waitingNo => 'Não';
 
   @override
   String get waitingEmptySet => 'Nada preenchido';

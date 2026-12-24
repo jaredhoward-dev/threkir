@@ -2298,6 +2298,7 @@ export const messages = {
 	"waiting.before": "変更前",
 	"waiting.none": "なし",
 	"waiting.removed": "削除",
+	"waiting.noChange": "変更なし",
 	"waiting.emptySet": "入力なし",
 	"waiting.protein": "たんぱく質 {n} g",
 	"waiting.carbs": "炭水化物 {n} g",

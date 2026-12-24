@@ -59,6 +59,11 @@ const PAIRS: [web: string, arb: string][] = [
 	['runDetail.parkCourseRanks', 'runDetailParkCourseRanks'],
 	['runShare.courseMonthRank', 'shareCardCourseMonthRank'],
 	['runShare.courseRanks', 'shareCardCourseRanks'],
+	// What a connected app asks to change reads the same under Waiting for you
+	// on both: did-not-finish was Yes/No here and On/Off on the phone.
+	['compare.cellYes', 'waitingYes'],
+	['compare.cellNo', 'waitingNo'],
+	['waiting.noChange', 'waitingNoChange'],
 ];
 
 const ARB_FILE: Record<Locale, string> = {

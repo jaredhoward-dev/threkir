@@ -154,9 +154,27 @@ void main() {
       'Name: Morning run > River loop',
       'Notes:  > Cut short at the bridge',
       'Activity: Run > Trail run',
-      'Did not finish: Off > On',
+      'Did not finish: No > Yes',
     ]);
     expect(t.partial, isFalse);
+    final only = changeText(
+        _l10n,
+        'en',
+        _edit({'title': 'Same', 'notes': null},
+            {'title': 'Same', 'notes': null},
+            kind: 'run'));
+    expect(_lines(only), ['Name: Same > No change', 'Notes:  > No change'],
+        reason: 'a request that changes nothing still shows what was sent');
+    expect(only.partial, isFalse);
+    expect(
+        _lines(changeText(
+            _l10n,
+            'en',
+            _edit({'name': 'Same', 'servings': 1},
+                {'name': 'Same', 'servings': 2},
+                kind: 'saved_meal'))),
+        ['Servings it makes: 1 > 2'],
+        reason: 'which is a rule for runs only');
     expect(_lines(_text({'activity_type': 'run'}, {'activity_type': 'swim'})),
         ['Activity: Run > swim']);
     expect(_text({'is_public': false}, {'is_public': true}).partial, isTrue);

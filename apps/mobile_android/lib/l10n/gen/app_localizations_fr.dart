@@ -9851,6 +9851,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingRemoved => 'Retiré';
 
   @override
+  String get waitingNoChange => 'Aucun changement';
+
+  @override
+  String get waitingYes => 'Oui';
+
+  @override
+  String get waitingNo => 'Non';
+
+  @override
   String get waitingEmptySet => 'Rien de saisi';
 
   @override

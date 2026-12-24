@@ -9808,6 +9808,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingRemoved => 'Quitado';
 
   @override
+  String get waitingNoChange => 'Sin cambios';
+
+  @override
+  String get waitingYes => 'Sí';
+
+  @override
+  String get waitingNo => 'No';
+
+  @override
   String get waitingEmptySet => 'Sin datos';
 
   @override

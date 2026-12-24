@@ -111,7 +111,28 @@ test('a run edit shows its title, notes, activity type and did-not-finish in wor
 		partial: false,
 	});
 	const kept = changeText({ ...r, before: { title: 'Same', is_dnf: true }, after: { title: 'Same', is_dnf: false } }, wording());
-	assert.deepEqual(kept.lines, [{ label: 'Did not finish', before: ['Yes'], after: ['No'] }], 'a title sent unchanged is left out');
+	assert.deepEqual(
+		kept.lines,
+		[
+			{ label: 'Name', before: ['Same'], after: ['No change'] },
+			{ label: 'Did not finish', before: ['Yes'], after: ['No'] },
+		],
+		'a title sent unchanged is shown as staying',
+	);
+	const only = changeText({ ...r, before: { title: 'Same', notes: null }, after: { title: 'Same', notes: null } }, wording());
+	assert.deepEqual(
+		only,
+		{
+			lines: [
+				{ label: 'Name', before: ['Same'], after: ['No change'] },
+				{ label: 'Notes', before: [], after: ['No change'] },
+			],
+			partial: false,
+		},
+		'a request that changes nothing still shows the runner what was sent',
+	);
+	const meal = changeText({ ...r, kind: 'saved_meal', before: { name: 'Same', servings: 1 }, after: { name: 'Same', servings: 2 } }, wording());
+	assert.deepEqual(meal.lines.map((l) => l.label), ['Servings it makes'], 'which is a rule for runs only');
 	assert.equal(changeText({ ...r, before: { activity_type: 'run' }, after: { activity_type: 'swim' } }, wording()).lines[0].after[0], 'swim');
 	assert.equal(changeText({ ...r, before: { is_public: false }, after: { is_public: true } }, wording()).partial, true);
 });

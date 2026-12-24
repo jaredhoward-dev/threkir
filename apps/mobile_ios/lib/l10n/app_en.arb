@@ -12719,6 +12719,18 @@
   "@waitingRemoved": {
     "description": "Waiting for you: the field has no value after the change"
   },
+  "waitingNoChange": "No change",
+  "@waitingNoChange": {
+    "description": "Waiting for you: the app sent this field with the value it already has"
+  },
+  "waitingYes": "Yes",
+  "@waitingYes": {
+    "description": "Waiting for you: a yes-or-no field, such as did not finish, is yes"
+  },
+  "waitingNo": "No",
+  "@waitingNo": {
+    "description": "Waiting for you: a yes-or-no field, such as did not finish, is no"
+  },
   "waitingEmptySet": "Nothing entered",
   "@waitingEmptySet": {
     "description": "Waiting for you: a gym set with no reps, weight or time"

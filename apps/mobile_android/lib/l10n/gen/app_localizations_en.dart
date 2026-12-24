@@ -9713,6 +9713,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingRemoved => 'Removed';
 
   @override
+  String get waitingNoChange => 'No change';
+
+  @override
+  String get waitingYes => 'Yes';
+
+  @override
+  String get waitingNo => 'No';
+
+  @override
   String get waitingEmptySet => 'Nothing entered';
 
   @override

@@ -348,7 +348,8 @@ function foodLines(before: ShownFood[], after: ShownFood[], w: Wording): ChangeT
 	return { lines, partial: partial || lines.length === 0 };
 }
 
-/// What a waiting or applied edit changes, and nothing it leaves alone.
+/// What a waiting or applied edit changes. What it leaves alone is left out,
+/// but for a field of a run the app asked to set to what it already is.
 export function changeText(r: ChangeRequest, w: Wording): ChangeText {
 	const lines: ChangeLine[] = [];
 	let partial = r.partial;
@@ -356,7 +357,13 @@ export function changeText(r: ChangeRequest, w: Wording): ChangeText {
 	for (const key of keys) {
 		const from = r.before[key];
 		const to = r.after[key];
-		if (same(from, to)) continue;
+		if (same(from, to)) {
+			// A run request keeps a title or note the app sent although it matches
+			// (decisions § 3248), so the runner is shown it and told it stays.
+			const kept = r.kind === 'run' && Object.hasOwn(r.after, key) ? fieldText(key, from, w) : null;
+			if (kept) lines.push({ label: w.m(FIELDS[key] ?? 'waiting.fieldOther'), before: kept, after: [w.m('waiting.noChange')] });
+			continue;
+		}
 		if (key === 'sets') {
 			const a = readSets(from, w);
 			const b = readSets(to, w);
