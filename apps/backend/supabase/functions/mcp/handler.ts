@@ -262,19 +262,20 @@ export interface McpDeps extends RunDetailDeps {
   planUpkeep?: PlanUpkeepDeps;
   /// Absent, or the `own_data_write` flag off, and request_gym_workout_edit,
   /// request_gym_workout_delete and list_waiting_changes are not registered
-  /// (decisions § 3221).
+  /// (decisions § 3221). request_water_total also needs `water_write` and
+  /// `food_log`, and request_saved_meal_edit `saved_meals` (decisions § 3235).
   ownData?: OwnDataDeps;
   /// Absent, or the `saved_routes` flag off, and list_saved_routes,
   /// rename_route and link_run_to_route are not registered; the functions read
   /// the same flag (decisions § 3218).
   savedRoutes?: SavedRouteDeps;
-  /// Absent, or the `saved_meals` flag off, and list_saved_meals is not
-  /// registered; log_saved_meal needs the `food_log` and `food_write` flags on
+  /// Absent, or the `saved_meals` flag off, and list_saved_meals and
+  /// get_saved_meal are not registered; log_saved_meal needs the `food_log` and `food_write` flags on
   /// as well, as its function does (decisions § 3228).
   savedMeals?: SavedMealDeps;
   /// Absent, or the `water_write` flag off, and add_water and
-  /// correct_added_water are not registered; set_water_total also needs
-  /// `food_log`. The functions read the same flags (decisions § 3227).
+  /// correct_added_water are not registered; the functions read the same flag
+  /// (decisions § 3227).
   water?: WaterDeps;
   /// The `training_write` flag: drafting a whole plan, which only the app starts (§ 3115).
   planDrafts?: PlanDraftDeps;
@@ -600,7 +601,8 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.own_data_write && deps.ownData) {
-    registerOwnDataTools(server, deps.ownData, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerOwnDataTools(server, deps.ownData, { water: flags.water_write && flags.food_log, savedMeals: flags.saved_meals }, (auth) =>
+      connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.saved_routes && deps.savedRoutes) {
     registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
@@ -609,7 +611,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     registerSavedMealTools(server, deps, deps.savedMeals, flags.food_log && flags.food_write ? deps.nutrition : undefined, now);
   }
   if (flags.water_write && deps.water) {
-    registerWaterTools(server, deps.water, flags.food_log, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerWaterTools(server, deps.water, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.training_write && deps.planDrafts) {
     registerPlanTools(server, deps.planDrafts, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);

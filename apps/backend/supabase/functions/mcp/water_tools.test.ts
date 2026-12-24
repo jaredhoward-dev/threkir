@@ -3,13 +3,12 @@ import { makeMcpHandler } from './handler.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 import { TrainingWriteError } from './training_writes.ts';
-import { addedText, correctedText, totalSetText, type WaterDeps, waterErrorText } from './water_tools.ts';
+import { addedText, correctedText, type WaterDeps, waterErrorText } from './water_tools.ts';
 
 const ID = '5f000000-0000-4000-8000-00000000d001';
-const TOOLS = ['add_water', 'correct_added_water', 'set_water_total'];
+const TOOLS = ['add_water', 'correct_added_water'];
 const ADDED = { addition_id: ID, date: '2026-12-23', added_ml: 500, day_total_ml: 1250 };
 const DRINK = { request_id: 'drink-0001', amount: 500, unit: 'ml' };
-const TOTAL = { runner_agreed: true, date: '2026-12-22', current_ml: null, amount: 64, unit: 'fl_oz' };
 
 function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number } = {}) {
   const calls: unknown[][] = [];
@@ -20,11 +19,10 @@ function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number } = 
   const water: WaterDeps = {
     add: dep('add', { ...ADDED, repeated: false }),
     correct: dep('correct', { ...ADDED, added_ml: 0, previous_ml: 500, changed: true, already_taken_off_ml: 0 }),
-    setTotal: dep('setTotal', { date: '2026-12-22', previous_ml: null, day_total_ml: 1893, changed: true }),
   };
   const handler = makeMcpHandler(testDeps({
     water,
-    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, water_write: true, food_log: true, ...o.flags }),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, water_write: true, ...o.flags }),
     readConsentPage: () => Promise.resolve(o.page ?? 3),
     reportFailure: () => Promise.resolve(),
   }));
@@ -58,12 +56,12 @@ async function rpc(handler: ReturnType<typeof makeMcpHandler>, method: string, p
 const call = async (handler: ReturnType<typeof makeMcpHandler>, name: string, args: unknown) =>
   (await rpc(handler, 'tools/call', { name, arguments: args })).result;
 
-Deno.test('the water tools need their flag, and setting the total the food log\'s too', async () => {
+Deno.test('the water tools need their flag, and none of them sets a day\'s total', async () => {
   const names = async (flags: Partial<ToolFlags>) =>
     (await rpc(setup({ flags }).handler, 'tools/list')).result.tools
-      .map((t: { name: string }) => t.name).filter((n: string) => TOOLS.includes(n)).sort();
+      .map((t: { name: string }) => t.name).filter((n: string) => n.includes('water')).sort();
   assertEquals(await names({}), TOOLS);
-  assertEquals(await names({ food_log: false }), ['add_water', 'correct_added_water']);
+  assertEquals(await names({ food_log: true, food_write: true }), TOOLS);
   assertEquals(await names({ water_write: false, food_write: true }), []);
 });
 
@@ -72,15 +70,13 @@ Deno.test('each tool sends its function the amount and unit as given', async () 
   const fix = { addition_id: ID, amount: 0, unit: 'ml' };
   await call(handler, 'add_water', { ...DRINK, amount: 16.9, unit: 'fl_oz', date: '2026-12-22' });
   await call(handler, 'correct_added_water', fix);
-  await call(handler, 'set_water_total', TOTAL);
   assertEquals(calls, [
     ['add', { ...DRINK, amount: 16.9, unit: 'fl_oz', date: '2026-12-22' }],
     ['correct', fix],
-    ['setTotal', TOTAL],
   ]);
 });
 
-Deno.test('a call missing its unit, id, total or the runner\'s yes writes nothing', async () => {
+Deno.test('a call missing its unit or id writes nothing', async () => {
   const { handler, calls } = setup();
   const bad: Array<[string, Record<string, unknown>]> = [
     ['add_water', { request_id: 'drink-0001', amount: 500 }],
@@ -91,8 +87,6 @@ Deno.test('a call missing its unit, id, total or the runner\'s yes writes nothin
     ['add_water', { ...DRINK, date: 'yesterday' }],
     ['add_water', { ...DRINK, user_id: 'x' }],
     ['correct_added_water', { addition_id: 'nope', amount: 0, unit: 'ml' }],
-    ['set_water_total', { ...TOTAL, runner_agreed: false }],
-    ['set_water_total', { ...TOTAL, current_ml: undefined }],
   ];
   for (const [name, args] of bad) assert((await call(handler, name, args)).isError, `${name} ${JSON.stringify(args)}`);
   assertEquals(calls, []);
@@ -113,10 +107,6 @@ Deno.test('the reply says what was done, the new total, and how to take it back'
   assertStringIncludes(correctedText(fixed), 'from 750 ml to 500 ml');
   assertStringIncludes(correctedText({ ...fixed, added_ml: 0, already_taken_off_ml: 250 }), 'already taken 250 ml of it off');
   assertStringIncludes(correctedText({ ...fixed, previous_ml: 500, changed: false }), 'nothing was changed');
-  const set = { date: '2026-12-22', previous_ml: 750, day_total_ml: 1000, changed: true };
-  assertStringIncludes(totalSetText(set), 'is now 1000 ml; it was 750 ml');
-  assertStringIncludes(totalSetText({ ...set, previous_ml: null }), 'nothing was logged before');
-  assertStringIncludes(totalSetText({ ...set, changed: false }), 'nothing was changed');
 });
 
 Deno.test('a refusal reaches the runner in the function\'s words, and a fault is not dressed up as one', async () => {

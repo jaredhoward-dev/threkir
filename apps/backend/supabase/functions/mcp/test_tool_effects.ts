@@ -24,6 +24,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   get_goals: read,
   get_nutrition_targets: read,
   get_run: read,
+  get_saved_meal: read,
   get_session_plan: read,
   get_training_load: read,
   get_training_plan: read,
@@ -65,9 +66,11 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     repeatable: true,
     adds_only_because: 'the update marks a challenge the new run completes, as any added run does',
   },
-  // The runner's log is changed by their answer in Threkir, not by the request.
+  // The runner's data is changed by their answer in Threkir, not by the request.
   request_gym_workout_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_gym_workout_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_saved_meal_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_water_total: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
 
   // Each call makes a new draft and drops the open one, whose id then stops working.
   draft_plan_change: { does: 'change', repeatable: false },
@@ -84,7 +87,6 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   rename_route: { does: 'change', repeatable: true },
   save_plan_change: { does: 'change', repeatable: true },
   set_goals: { does: 'change', repeatable: true },
-  set_water_total: { does: 'change', repeatable: true },
   undo_plan_change: { does: 'change', repeatable: true },
   update_food_entry: { does: 'change', repeatable: true },
   update_session_plan: { does: 'change', repeatable: true },

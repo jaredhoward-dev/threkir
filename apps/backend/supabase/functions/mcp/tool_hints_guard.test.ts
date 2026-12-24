@@ -31,6 +31,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   get_run: { run_id: ID },
   get_session_plan: { plan_id: ID },
   get_workout_session: { workout_id: ID },
+  get_saved_meal: { saved_meal_id: ID },
   create_gym_routine: {
     request_id: REQUEST,
     title: 'Legs',
@@ -64,7 +65,6 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   undo_plan_change: { change_id: ID },
   add_water: { request_id: REQUEST, amount: 500, unit: 'ml' },
   correct_added_water: { addition_id: ID, amount: 250, unit: 'ml' },
-  set_water_total: { runner_agreed: true, date: '2026-12-21', current_ml: 750, amount: 1000, unit: 'ml' },
   mark_planned_workout: { workout_id: ID, done: true },
   pause_training_plan: { plan_id: ID },
   resume_training_plan: { plan_id: ID },
@@ -79,6 +79,8 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   undo_gym_workout: { workout_id: ID },
   request_gym_workout_edit: { request_id: REQUEST, workout_id: ID, title: 'Legs' },
   request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
+  request_water_total: { request_id: REQUEST, date: '2026-12-21', amount: 1000, unit: 'ml' },
+  request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
   discard_training_plan_draft: { draft_id: ID },
 };
 
@@ -159,6 +161,7 @@ const READS: Readonly<Record<string, unknown>> = {
   'progress.challenges': { time_zone: null, challenges: [] },
   'ownData.waitingChanges': [],
   'savedMeals.list': { saved_meals: [], truncated: false },
+  'savedMeals.get': { saved_meal_id: ID, kind: 'meal', per_serving: {}, missing: [], food_list: [] },
   'races.search': { races: [], more_exist: false },
   'savedRoutes.list': { routes: [], truncated: false },
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },

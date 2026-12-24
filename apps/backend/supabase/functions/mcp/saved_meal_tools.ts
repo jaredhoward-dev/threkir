@@ -1,11 +1,13 @@
 /// The runner's own saved meals and recipes (issue #1684 P5.7, decisions
-/// § 3228), behind the `mcp_saved_meals` flag: list_saved_meals, and
-/// log_saved_meal while `mcp_food_log` and `mcp_food_write` are on too, since
+/// § 3228), behind the `mcp_saved_meals` flag: list_saved_meals, get_saved_meal,
+/// and log_saved_meal while `mcp_food_log` and `mcp_food_write` are on too, since
 /// what it logs is corrected and deleted with their tools. The database does
 /// the work (migration 20280503100000): what a serving comes to is worked out
 /// there, by the apps' own arithmetic, so an assistant never adds it up.
 ///
-/// Every list reply is built here field by field, so a column the function
+/// Changing one is only asked for: request_saved_meal_edit, own_data_tools.ts.
+///
+/// Every reply but the log's is built here field by field, so a column the function
 /// gained by mistake still would not reach the assistant.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
@@ -38,6 +40,17 @@ export type SavedMealRow = {
 
 export type SavedMealsRow = { saved_meals: SavedMealRow[]; truncated: boolean };
 
+export type SavedMealFood = {
+  food_id: string;
+  /// Null when it mentions heart rate.
+  item_name: string | null;
+  meal_slot: MealSlot | null;
+  /// How many times over a recipe holds it; null for a saved meal.
+  quantity: number | null;
+} & Record<TargetNutrient, number | null>;
+
+export type SavedMealFoodsRow = SavedMealRow & { food_list: SavedMealFood[] };
+
 export type SavedMealLog = {
   saved_meal_id: string;
   request_id: string;
@@ -53,6 +66,7 @@ export interface SavedMealDeps {
   /// Each calls its SECURITY DEFINER function as the user and throws a
   /// FoodWriteError (food_writes.ts) for a refusal the function raised.
   list: (token: string) => Promise<SavedMealsRow>;
+  get: (token: string, savedMealId: string) => Promise<SavedMealFoodsRow>;
   log: (token: string, payload: SavedMealLog) => Promise<{ logged: SavedMealLogRow[]; repeated: boolean }>;
 }
 
@@ -93,6 +107,26 @@ export function savedMealsView(row: SavedMealsRow) {
   };
 }
 
+export function savedMealFoodsView(row: SavedMealFoodsRow) {
+  const food_list = row.food_list.map((f): SavedMealFood => ({
+    food_id: f.food_id,
+    item_name: f.item_name,
+    meal_slot: f.meal_slot,
+    quantity: f.quantity,
+    calories: f.calories,
+    protein_g: f.protein_g,
+    carbs_g: f.carbs_g,
+    fat_g: f.fat_g,
+  }));
+  return {
+    ...savedMealView(row),
+    food_list,
+    ...(row.missing.length > 0 ? { note: MISSING_NOTE } : {}),
+    ...(row.name === null || food_list.some((f) => f.item_name === null) ? { names_note: SAVED_MEAL_NAME_WITHHELD_NOTE } : {}),
+    notice: SAVED_MEAL_TEXT_NOTICE,
+  };
+}
+
 export function registerSavedMealTools(
   server: McpServer,
   deps: McpDeps,
@@ -106,7 +140,7 @@ export function registerSavedMealTools(
     {
       title: 'Saved meals and recipes',
       description:
-        'The meals and recipes the runner saved in Threkir, last changed first: saved_meal_id, kind (meal or recipe), name, the meal they are usually logged to, how many foods they hold, and calories, protein, carbs and fat for one serving. One serving of a saved meal is the whole meal; one serving of a recipe is its total divided by "makes_servings". A saved meal keeps no other nutrient, so do not say it has no fibre, sugar or salt. A null nutrient is unknown, not zero, and "missing" names the ones some food lacks. "is_estimate" means at least one amount was a guess when it was logged. A name can be null, and "names_note" says why. When "truncated" is true the runner has more than are listed. Saved meals cannot be made, changed or deleted from here: the runner does that in Threkir. Needs health data consent turned on in Threkir.',
+        'The meals and recipes the runner saved in Threkir, last changed first: saved_meal_id, kind (meal or recipe), name, the meal they are usually logged to, how many foods they hold, and calories, protein, carbs and fat for one serving. One serving of a saved meal is the whole meal; one serving of a recipe is its total divided by "makes_servings". A saved meal keeps no other nutrient, so do not say it has no fibre, sugar or salt. A null nutrient is unknown, not zero, and "missing" names the ones some food lacks. "is_estimate" means at least one amount was a guess when it was logged. A name can be null, and "names_note" says why. When "truncated" is true the runner has more than are listed. get_saved_meal gives the foods in one. Nothing here changes a saved meal, and making or deleting one is for the runner, in Threkir. Needs health data consent turned on in Threkir.',
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: READ_ONLY,
     },
@@ -119,6 +153,29 @@ export function registerSavedMealTools(
     },
   );
 
+  server.registerTool(
+    'get_saved_meal',
+    {
+      title: 'One saved meal or recipe',
+      description:
+        'One of the runner\'s saved meals or recipes with everything list_saved_meals says of it, and "food_list": each food\'s food_id, name, calories, protein, carbs and fat. For a recipe the amounts are for one "quantity" of the ingredient, so 2 means twice those amounts go in; for a saved meal "meal_slot" is the meal that food is logged to when it differs from the meal\'s own. A null nutrient is unknown, not zero. A name can be null, and "names_note" says why. Needs health data consent turned on in Threkir.',
+      inputSchema: strictInput<{ saved_meal_id: string }>({
+        type: 'object',
+        properties: { saved_meal_id: { type: 'string', pattern: UUID_PATTERN, description: 'The saved_meal_id list_saved_meals returned.' } },
+        required: ['saved_meal_id'],
+        additionalProperties: false,
+      }),
+      annotations: READ_ONLY,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      if (!isUuid(args.saved_meal_id)) return toolError('"saved_meal_id" is not a saved meal id.');
+      const res = await foodWriteCall('logged', () => meals.get(auth.token, args.saved_meal_id));
+      if (!res.ok) return toolError(res.refusal);
+      return textResult(null, savedMealFoodsView(res.value));
+    },
+  );
+
   if (!nutrition) return;
   const { zoneOf, dayAfter } = foodDayReads(deps, nutrition, now);
 
@@ -127,7 +184,7 @@ export function registerSavedMealTools(
     {
       title: 'Log a saved meal or recipe',
       description:
-        `Adds one of the runner's saved meals or recipes to their Threkir food log, with the amounts Threkir's own Log button writes: a saved meal as one entry per food, a recipe as one entry. Call list_saved_meals first, tell the runner which one, how many servings and which meal, and get their yes. Send only the id and the servings: Threkir works out the amounts, so do not add them up or send the foods to log_food as well. "servings" is ${SAVED_MEAL_MIN_SERVINGS} to ${SAVED_MEAL_MAX_SERVINGS}, default 1, and may be a fraction. Without meal_slot the entries go to the meal it was saved with. Default now, at most a day ahead and 30 days back. Entries are private to the runner, and update_food_entry and delete_food_entry correct or remove them; the saved meal itself is not changed, and cannot be changed from here. request_id is required: make a new one for every meal and send the same one only to retry a call whose reply was lost, which then returns the first result instead of logging the meal twice. Each entry counts towards the 100 a day connected apps can log. Needs health data consent turned on in Threkir.`,
+        `Adds one of the runner's saved meals or recipes to their Threkir food log, with the amounts Threkir's own Log button writes: a saved meal as one entry per food, a recipe as one entry. Call list_saved_meals first, tell the runner which one, how many servings and which meal, and get their yes. Send only the id and the servings: Threkir works out the amounts, so do not add them up or send the foods to log_food as well. "servings" is ${SAVED_MEAL_MIN_SERVINGS} to ${SAVED_MEAL_MAX_SERVINGS}, default 1, and may be a fraction. Without meal_slot the entries go to the meal it was saved with. Default now, at most a day ahead and 30 days back. Entries are private to the runner, and update_food_entry and delete_food_entry correct or remove them; the saved meal itself is not changed. request_id is required: make a new one for every meal and send the same one only to retry a call whose reply was lost, which then returns the first result instead of logging the meal twice. Each entry counts towards the 100 a day connected apps can log. Needs health data consent turned on in Threkir.`,
       inputSchema: strictInput<SavedMealLog>({
         type: 'object',
         properties: {
