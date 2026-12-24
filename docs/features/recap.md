@@ -40,10 +40,14 @@ byte-behaviour-identical; registered in the root `CLAUDE.md` parity list,
   The park pair comes from the period's park course efforts through
   `recapParkSummary` (`park_courses` pair, decisions § 2405); the recap shows a
   park courses card when there are any, and the owner's page (not a published
-  snapshot, which keeps only the counts) lists each park run. Mobile reads
-  only the park pair today. None of the four can be derived from `Run` rows;
+  snapshot, which keeps only the counts) lists each park run. The phone
+  draws only the park pair, and reads all four when it publishes. None of the four can be derived from `Run` rows;
   web fetches the photo and PR counts with `fetchRecapExtras` and the park
-  efforts with `fetchRecapParkCourses` (both in `core/data.ts`). Negative
+  efforts with `fetchRecapParkCourses` (both in `core/data.ts`). A photo or PR
+  count that could not be read is null: its card says so with a Retry, and the
+  recap is not published until it is read (decisions § 3230). The phone's
+  `ApiClient.fetchRecapCounts` is the same read and publishes nothing when it or
+  the park read fails, because a snapshot replaces the one web published. Negative
   inputs clamp to 0.
 - `computeRecapBadges` returns each badge as an id, an icon and the number or
   start time its detail names (`value`), never words. The trophy grid reads the

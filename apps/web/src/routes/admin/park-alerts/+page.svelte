@@ -11,6 +11,7 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import {
 		amIAdmin,
+		fetchParkAlertOpenClosures,
 		fetchParkNpsAlerts,
 		reviewParkNpsAlert,
 		type ParkNpsAlert,
@@ -34,6 +35,7 @@
 
 	let closing = $state<ParkNpsAlert | null>(null);
 	let note = $state('');
+	let reopensOn = $state('');
 	let closeError = $state<string | null>(null);
 
 	const views: ParkNpsAlertStatus[] = ['pending', 'reviewed', 'dismissed'];
@@ -59,20 +61,29 @@
 	// late answer has been handled rather than sleeping on it.
 	let readsOut = $state(0);
 	let rowsView = $state<ParkNpsAlertStatus>('pending');
+	// The rows whose own alert closed the course: an alert waiting here again has
+	// changed since, and its review may give the new reopening day.
+	let closedFor = $state<Set<number>>(new Set());
+	let newDays = $state<Record<number, string>>({});
 
 	async function load() {
 		const seq = ++loadSeq;
 		readsOut++;
 		const requested = view;
 		let nextRows: ParkNpsAlert[] = [];
+		let nextClosedFor = new Set<number>();
 		let nextError: string | null = null;
 		try {
-			nextRows = await fetchParkNpsAlerts(requested);
+			[nextRows, nextClosedFor] = await Promise.all([
+				fetchParkNpsAlerts(requested),
+				requested === 'pending' ? fetchParkAlertOpenClosures() : new Set<number>(),
+			]);
 		} catch (e) {
 			nextError = t('admin.parkAlerts.loadFailed', { error: errorCopy(e, t, 'park alerts queue failed') });
 		} finally {
 			if (seq === loadSeq) {
 				rows = nextRows;
+				closedFor = nextClosedFor;
 				rowsView = requested;
 				loadError = nextError;
 			}
@@ -102,7 +113,9 @@
 		if (busy !== null) return;
 		busy = row.id;
 		try {
-			await reviewParkNpsAlert(row.id, action);
+			const day = action === 'reviewed' && closedFor.has(row.id) ? newDays[row.id] : null;
+			await reviewParkNpsAlert(row.id, action, null, day);
+			delete newDays[row.id];
 			showToast(t('admin.parkAlerts.done'), 'success');
 			await load();
 		} catch (e) {
@@ -115,6 +128,7 @@
 	function openClose(row: ParkNpsAlert) {
 		closing = row;
 		note = '';
+		reopensOn = '';
 		closeError = null;
 	}
 
@@ -127,7 +141,7 @@
 		busy = closing.id;
 		closeError = null;
 		try {
-			await reviewParkNpsAlert(closing.id, 'close', note);
+			await reviewParkNpsAlert(closing.id, 'close', note, reopensOn);
 			closing = null;
 			showToast(t('admin.reports.course.doneClose'), 'success');
 			await load();
@@ -156,7 +170,9 @@
 			<PageHeader flush title={t('admin.reports.notAuthorized')} subtitle={t('admin.reports.notAuthorizedHint')} />
 		</div>
 	{:else}
-		<PageHeader flush title={t('admin.parkAlerts.title')} subtitle={t('admin.parkAlerts.subtitle')} />
+		<PageHeader flush title={t('admin.parkAlerts.title')} subtitle={t('admin.parkAlerts.subtitle')}>
+			<a href="/admin/park-alerts/activity" data-testid="park-alerts-activity-link">{t('admin.parkAlerts.activityLink')}</a>
+		</PageHeader>
 
 		<div class="tabs" role="group" aria-label={t('admin.parkAlerts.title')} bind:this={tabs}>
 			{#each views as v (v)}
@@ -212,7 +228,19 @@
 								· <span data-testid="park-alert-gone">{t('admin.parkAlerts.gone')}</span>
 							{/if}
 						</p>
-						{#if row.course_status === 'closed'}
+						{#if rowsView === 'pending' && closedFor.has(row.id)}
+							<div class="editor-form new-day">
+								<p class="hint" id={`park-alert-changed-${row.id}`}>{t('admin.parkAlerts.changedSinceClosed')}</p>
+								<label for={`park-alert-new-day-${row.id}`}>{t('admin.parkAlerts.reopensOn')}</label>
+								<input
+									id={`park-alert-new-day-${row.id}`}
+									type="date"
+									bind:value={newDays[row.id]}
+									aria-describedby={`park-alert-changed-${row.id}`}
+									data-testid="park-alert-new-day"
+								/>
+							</div>
+						{:else if row.course_status === 'closed'}
 							<p class="hint">{t('admin.parkAlerts.courseClosed')}</p>
 						{/if}
 						<div class="actions">
@@ -278,6 +306,15 @@
 			bind:value={note}
 			data-testid="park-alert-close-note"
 		></textarea>
+		<label for="park-alert-reopens-on">{t('admin.parkAlerts.reopensOn')}</label>
+		<input
+			id="park-alert-reopens-on"
+			type="date"
+			bind:value={reopensOn}
+			aria-describedby="park-alert-reopens-on-hint"
+			data-testid="park-alert-reopens-on"
+		/>
+		<p id="park-alert-reopens-on-hint" class="hint">{t('admin.parkAlerts.reopensOnHint')}</p>
 		{#if closeError}
 			<p class="error" role="alert">{closeError}</p>
 		{/if}
@@ -358,6 +395,9 @@
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
 		margin: var(--space-sm) 0 0;
+	}
+	.new-day {
+		max-width: 32rem;
 	}
 	.actions {
 		display: flex;

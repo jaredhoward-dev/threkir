@@ -147,11 +147,13 @@ func (w *Worker) handleDataExport(ctx context.Context, job *Job) error {
 		return nil
 	}
 
-	// enqueue_data_export closes a row it takes for dead as `stalled` and starts
-	// another. This job is the old one, put back in the queue: a build now would
-	// be a second archive beside the export that replaced it.
+	// A row taken for dead is closed as `stalled`, by the request that replaces
+	// it (enqueue_data_export) or by private.close_stalled_exports, which has
+	// told its owner it could not be made. This job is the old one, put back in
+	// the queue: a build now would contradict that notice, or be a second
+	// archive beside the export that replaced it.
 	if row.Status == "failed" && row.ErrorCode == "stalled" {
-		logger.Info("data export replaced by a newer request; dropping job")
+		logger.Info("data export already closed as stalled; dropping job")
 		return nil
 	}
 

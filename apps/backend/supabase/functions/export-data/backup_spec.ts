@@ -76,6 +76,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	user_settings: 'user_id',
 	water_intake: 'user_id,day',
 	run_deletions: 'user_id,run_id',
+	deleted_items: 'user_id,item_kind,item_id',
 };
 
 export function orderForTable(table: string): string {
@@ -560,9 +561,25 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		{ entry: 'food_log.json', table: 'food_log', filter: uidEq, select: '*' },
 		// water_intake — ml drunk per local day (migration 20280318100000).
 		{ entry: 'water_intake.json', table: 'water_intake', filter: uidEq, select: '*' },
+		// water_app_additions — what connected apps added to those days in the
+		// last 30 (migration 20280502100000).
+		{ entry: 'water_app_additions.json', table: 'water_app_additions', filter: uidEq, select: '*' },
 		// run_deletions — ids of the runs deleted from the account in the last
 		// year and when (migration 20280329100000).
 		{ entry: 'run_deletions.json', table: 'run_deletions', filter: uidEq, select: '*' },
+		// deleted_items — what is in Recently deleted, whole, for the 28 days it
+		// is kept (migration 20280422110000). Not `internal`: a trashed run's rows
+		// that are other people's or the server's own (decisions § 3224).
+		{
+			entry: 'deleted_items.json',
+			table: 'deleted_items',
+			filter: uidEq,
+			select: 'user_id,item_kind,item_id,name,item_date,content,links,deleted_at',
+		},
+		// change_requests — what connected apps asked to change, with the values
+		// before and after, until answered, undone or expired (migration
+		// 20280430100000).
+		{ entry: 'change_requests.json', table: 'change_requests', filter: uidEq, select: '*' },
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no

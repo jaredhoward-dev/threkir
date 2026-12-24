@@ -1,0 +1,209 @@
+/// What the Recently deleted page decides (issue #1684 P3.7, decisions
+/// § 3213): how one page of the list becomes rows, how long an item has left,
+/// what each answer from the database means, and where focus goes once a row
+/// has gone. The reads and writes are in `recently_deleted_api.ts`.
+export type DeletedItemKind = 'food' | 'gym_workout' | 'gym_routine' | 'session_plan' | 'run';
+
+export function parseDeletedItemKind(value: string): DeletedItemKind | null {
+	switch (value) {
+		case 'food':
+		case 'gym_workout':
+		case 'gym_routine':
+		case 'session_plan':
+		case 'run':
+			return value;
+		default:
+			return null;
+	}
+}
+
+/// A row as `list_deleted_items` returns it. The generated type leaves out
+/// that an item can have no name.
+export interface DeletedItemRow {
+	item_kind: string;
+	item_id: string;
+	name: string | null;
+	/// Null for an item that has no day of its own, such as a routine.
+	item_date: string | null;
+	deleted_at: string;
+	expires_at: string;
+}
+
+export interface DeletedItem {
+	/// Unique in the list: an id is only unique within its kind.
+	key: string;
+	kind: DeletedItemKind;
+	id: string;
+	name: string | null;
+	itemDate: string | null;
+	deletedAt: string;
+	expiresAt: string;
+}
+
+/// Null for a kind added to the database since this build, which has no name
+/// to show it by. The phone leaves it out too.
+export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
+	const kind = parseDeletedItemKind(row.item_kind);
+	if (!kind) return null;
+	return {
+		key: `${kind}:${row.item_id}`,
+		kind,
+		id: row.item_id,
+		name: row.name?.trim() || null,
+		itemDate: row.item_date,
+		deletedAt: row.deleted_at,
+		expiresAt: row.expires_at,
+	};
+}
+
+export const DELETED_ITEMS_PAGE_SIZE = 20;
+
+export interface DeletedItemsPage {
+	items: DeletedItem[];
+	/// `deleted_at` of the last row, exactly as the server wrote it: a `Date`
+	/// drops the microseconds, and the next page would then start with a row
+	/// already shown or miss one. Counted over every row sent, shown or not, so
+	/// what lies past one left out can be reached. Null when there is no more.
+	before: string | null;
+}
+
+export function deletedItemsPage(rows: readonly DeletedItemRow[], pageSize: number): DeletedItemsPage {
+	return {
+		items: rows.map(asDeletedItem).filter((i) => i !== null),
+		before: rows.length < pageSize ? null : (rows.at(-1)?.deleted_at ?? null),
+	};
+}
+
+/// The ids of the runs on every page of the list; none while the trash is off.
+/// Throws when a page could not be read.
+export async function runIdsInTrash(
+	fetchPage: (before: string | null) => Promise<DeletedItemsPage>,
+): Promise<Set<string>> {
+	const ids = new Set<string>();
+	let before: string | null = null;
+	do {
+		let page: DeletedItemsPage;
+		try {
+			page = await fetchPage(before);
+		} catch (e) {
+			if (isRecentlyDeletedOff(e)) return ids;
+			throw e;
+		}
+		for (const item of page.items) if (item.kind === 'run') ids.add(item.id);
+		before = page.before;
+	} while (before !== null);
+	return ids;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/// Whole days left, rounded up so an item deleted a moment ago has 28; 0 in
+/// the last 24 hours, which the copy calls less than a day. The phone counts
+/// the same way.
+export function daysLeft(expiresAt: string, now: number): number {
+	const ms = Date.parse(expiresAt) - now;
+	return ms < DAY_MS ? 0 : Math.ceil(ms / DAY_MS);
+}
+
+export type RestoreResult = 'restored' | 'already_restored' | 'conflict' | 'not_found';
+
+/// Null for an answer this build does not know, which the page reports as a
+/// failure rather than guessing that the item is back.
+export function parseRestoreResult(value: unknown): RestoreResult | null {
+	switch (value) {
+		case 'restored':
+		case 'already_restored':
+		case 'conflict':
+		case 'not_found':
+			return value;
+		default:
+			return null;
+	}
+}
+
+/// SQLSTATE 0A000 — every function of the trash refuses with it while the
+/// `recently_deleted` switch is off for the caller.
+export function isRecentlyDeletedOff(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '0A000';
+}
+
+/// What the runner was told before a delete (decisions § 3225).
+///   * restorable: that they can restore it, so it may only go to the trash.
+///   * for_good: that nothing brings it back.
+///   * unasked: neither, so the trash takes it when there is one.
+export type DeleteChoice = 'restorable' | 'for_good' | 'unasked';
+export type DeleteOutcome = 'trashed' | 'deleted';
+
+export interface DeleteSteps {
+	/// `move_to_trash`; the answer, or a throw.
+	move: () => Promise<unknown>;
+	/// `delete_for_good`, for an older copy of the item already in the trash.
+	eraseCopy: () => Promise<unknown>;
+	/// The live row, permanently.
+	remove: () => Promise<void>;
+}
+
+/// The one rule for a delete the trash can take: only the switch being off
+/// leads from the trash to a permanent delete, and only when the runner was
+/// not promised a restore. Every other failure is thrown with nothing deleted.
+export async function runDelete(choice: DeleteChoice, steps: DeleteSteps): Promise<DeleteOutcome> {
+	const trash = choice === 'for_good' ? steps.eraseCopy : steps.move;
+	let answer: unknown;
+	try {
+		answer = await trash();
+	} catch (e) {
+		if (choice === 'restorable' || !isRecentlyDeletedOff(e)) throw e;
+		await steps.remove();
+		return 'deleted';
+	}
+	if (choice === 'for_good') {
+		await steps.remove();
+		return 'deleted';
+	}
+	if (answer === 'moved') return 'trashed';
+	// The runner has no such item: deleted elsewhere, or by a call whose reply
+	// was lost.
+	if (answer === 'not_found') return 'deleted';
+	throw new Error('move_to_trash: unexpected answer');
+}
+
+/// SQLSTATE 55006: the database will not put this run in the trash, because it
+/// is still being recorded or a payment must always find it.
+export function isRunInUse(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '55006';
+}
+
+export interface BulkDeleteOutcome {
+	trashed: string[];
+	/// Gone, and not to the trash.
+	deleted: string[];
+	failed: string[];
+	/// Set when the trash was switched off part way through a delete that
+	/// promised a restore. The ids it stopped are in `failed`.
+	off: unknown;
+}
+
+/// Sorts what became of each item of a bulk delete.
+export function bulkDeleteOutcome(
+	ids: readonly string[],
+	results: readonly PromiseSettledResult<DeleteOutcome>[],
+	choice: DeleteChoice,
+): BulkDeleteOutcome {
+	const out: BulkDeleteOutcome = { trashed: [], deleted: [], failed: [], off: null };
+	for (const [i, r] of results.entries()) {
+		if (r.status === 'fulfilled') out[r.value].push(ids[i]);
+		else {
+			out.failed.push(ids[i]);
+			if (choice === 'restorable' && isRecentlyDeletedOff(r.reason)) out.off = r.reason;
+		}
+	}
+	return out;
+}
+
+/// The row that takes focus when `removed` leaves the list: the one that moves
+/// into its place, else the one before it, else none.
+export function rowAfterRemoval(keys: readonly string[], removed: string): string | null {
+	const at = keys.indexOf(removed);
+	if (at < 0) return null;
+	return keys[at + 1] ?? keys[at - 1] ?? null;
+}

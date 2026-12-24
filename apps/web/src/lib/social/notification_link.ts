@@ -116,6 +116,7 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 		case 'challenge_complete':
 			return r.challenge_id ? `/challenges/${r.challenge_id}` : null;
 		case 'data_export_failed':
+		case 'data_export_expired':
 		case 'data_export_ready':
 			// Download my data (Settings → Account → Your data) mints the
 			// signed download URL at the moment the subject asks for it. The
@@ -154,6 +155,10 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			// Both sides read the decision, and any rename deadline, on the
 			// disputes page; the row names only the reporting club.
 			return '/disputes';
+		case 'policy_notice':
+			// The section the notice is about, the same target as its email
+			// (decisions § 3204).
+			return '/privacy#ai-connectors';
 		case 'content_hidden':
 			return null;
 		default:

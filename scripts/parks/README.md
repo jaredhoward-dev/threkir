@@ -41,7 +41,13 @@ scripts/parks/
   unbuilt_parks.json             the waits of scouted parks with no catalogue folder yet, written by hand
   lib/course_recheck.mjs         pure: the weekly re-check: which parks a run takes, what a fresh rebuild means for each course, what is written, the report
   recheck.mjs                    scheduled step (calls the map services): re-fetch and rebuild a window of the parks with a held course, then a window of the parks with none, in a temporary copy -> rebuilt parks and cleared waits where a course now passes, live courses that would now fail, and a report
+  lib/closure_dates.mjs          pure: which dated closures need a fresh look, what a cited page's sentences state, the verdict, the edit and the report
+  closure_dates.mjs              scheduled step (calls the cited websites): do the specs' closure dates still match their sources -> a new `reopens_on` where a source clearly states one, and a report
   recheck_live_failures.json     live courses that fail the gate on fresh map data, written by recheck.mjs (only while there is one)
+  lib/page_text.mjs              pure: an untrusted web page -> its visible text, block by block
+  lib/closure_pages.mjs          pure: which pages a park's closures are read from, the notices on one, the comparison with the baseline, the report
+  lib/page_client.mjs            the requests of the two jobs that read park websites (closure_dates.mjs, watch_closure_pages.mjs): robots.txt, spacing, a deadline, a size cap, redirects
+  watch_closure_pages.mjs        scheduled step (reads park websites): each live park with no closure feed -> its closure_pages.json when a notice changed or a page stopped being readable, and a report; `--history` carries how long each page has failed from run to run
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
     park.json                    the spec, written by hand
@@ -50,6 +56,7 @@ scripts/parks/
     manifest.json                what the load reads, written by build.mjs
     line_survey.json             aggregates of the runs recorded on each course, written by survey_pull.mjs
     waits.json                   the park's held and unbuilt courses and the check each failed, written by hand (only where there is one)
+    closure_pages.json           the notices last reviewed on the park's closure pages, written by watch_closure_pages.mjs (parks with no closure feed)
 ```
 
 Course GeoJSON and `snapshot.json` are written by `lib/compact_json.mjs`: one-space indent, but an array of scalars or an object of only numbers sits on one line, so each position (`[lng,lat,ele]`), each snapshot node (`{"lat":…,"lon":…,"ele":…}`) and each way's node list is one line, and a moved point shows as one changed line in a diff. Numbers are written exactly as `JSON.stringify` writes them (the build already rounds positions to 6 decimal places, about 0.1 m, and elevations to 0.1 m), so nothing the matcher, gate or tests read changes. Tags and every other object with a string in it stay one key per line. `build.mjs` rewrites a snapshot in this layout without changing its value, and `--check` refuses one that is not in it, so a park folder made with an older layout only needs a plain build (decisions § 2738). `manifest.json` keeps its two-space layout: it is the route guide and gate result a reviewer reads line by line, and it is a small share of a park's bytes.
@@ -215,6 +222,25 @@ node scripts/parks/recheck.mjs --report-json "$TMPDIR/recheck.json" --report-md 
 ```
 
 That command calls the OSM API, Overpass and USGS 3DEP. The tests (`lib/course_recheck.test.mjs`) inject the fetch and the build and reach nothing.
+
+### The weekly closure dates check
+
+`closure_dates.mjs` re-reads the pages each dated closure cites and says whether its dates still agree (issue #1647, decisions § 3206). The **Park closure dates** workflow runs it every Wednesday; `docs/features/park_courses.md` (The weekly closure dates check) has the rules. It edits only `reopens_on` in `park.json` and the same date in the rebuilt `manifest.json`. When you merge its pull request, or act on a closure it lists, also bring the entry's `closure` text and the review's `checked_at` up to date by hand.
+
+```sh
+node scripts/parks/closure_dates.mjs --list
+node scripts/parks/closure_dates.mjs --dry-run --report-json "$TMPDIR/dates.json" --report-md "$TMPDIR/dates.md"
+```
+
+`--list` reads files only and prints the closures due, in order. `--dry-run` calls the cited websites and writes nothing but the report. `--park <region>/<slug>` narrows either to one park, and `--max-closures` (40) caps a run. The tests inject the fetch and reach nothing.
+
+To let the job read a closure, start its `trails` text with the trail's own name as the land manager writes it (`East Rim Trail, from ...`): a new date is only taken from a sentence that has that first name in it.
+
+### The closure page check
+
+`watch_closure_pages.mjs` re-reads the pages a park's spec cites and flags the park when a closure notice on one changed (issue #1647, decisions § 3205). The **Park closure pages** workflow runs it daily; `docs/features/park_courses.md` (Closure pages of parks with no feed) has the rules, what to do with its pull request, and the command to try one park. It never touches a course: it writes only `closure_pages.json`, and only through a pull request a person merges. Do not edit that file by hand.
+
+It reads whatever `trail_review.source_urls` names, so when a manager has a closures or alerts page, cite it there: a page like that is read whole, and other pages only for their closure lines. A page reported as moved or gone is fixed the same way, by its new address in the spec. A site whose alerts sit in one stable element, as Virginia's do, can get its own reader in `lib/closure_pages.mjs`; raise the reader's number when its output changes, so the next read is a first read and not a false change.
 
 ## Route guides
 

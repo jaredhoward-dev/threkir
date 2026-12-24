@@ -75,6 +75,9 @@ select plan(12);
 -- park_course_nps_alerts (20271214131303) is the NPS closures review queue;
 -- it names the reviewing site admin and is read only through the admin-gated
 -- admin_park_nps_alerts (park_course_nps_alerts_test.sql pins that side).
+-- park_course_alert_closures (20280422140000) ties a course closure to its NPS
+-- alert; admins read it through admin_park_alert_activity
+-- (park_course_alert_reopen_test.sql pins that side).
 -- park_course_line_surveys (20280131120000) holds per-station aggregates of
 -- how far runners stray from a course line; only the survey job and the
 -- operator pull read or write it, as the service role, so no client role
@@ -85,6 +88,14 @@ select plan(12);
 -- run covered, written by segment-match as the service role; it is
 -- location-derived and the owner reads their own through route_attempts, so
 -- no client role holds a grant (route_coverage_test.sql pins that side).
+-- deleted_items (20280422110000) is the trash behind Recently deleted; it
+-- holds whole deleted rows and is reached only through definer functions that
+-- never return them (deleted_items_test.sql pins that side).
+-- change_requests (20280430100000) holds what connected apps asked to change;
+-- the runner reads it through list_change_requests and answers through two more
+-- definer functions (change_requests_test.sql pins that side).
+-- water_app_additions (20280502100000) records what connected apps added; it
+-- is in public only for the data export (mcp_water_writes_test.sql pins that).
 select is(
   (select count(*)::int
      from pg_class c
@@ -94,8 +105,8 @@ select is(
                              'payment_refunds', 'apple_sign_in_tokens', 'platform_fees',
                              'us_zcta_points', 'plan_calendar_feeds', 'run_track_extents',
                              'club_verification_email_challenges', 'organiser_dispute_actions',
-                             'park_course_status_actions', 'park_course_nps_alerts',
-                             'park_course_line_surveys', 'run_route_coverage')
+                             'park_course_status_actions', 'park_course_nps_alerts', 'park_course_alert_closures',
+                             'park_course_line_surveys', 'run_route_coverage', 'deleted_items', 'change_requests', 'water_app_additions')
        and not has_table_privilege('authenticated', c.oid, 'SELECT')
        and not exists (
          select 1 from information_schema.role_column_grants g

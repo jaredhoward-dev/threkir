@@ -123,6 +123,7 @@ import { courseReportErrorKey, type CourseReportReason } from '../parks/course_r
 import { trimFlagNote } from '../parks/flag_time';
 import { boardEntriesFromRows, standingFromRow, type GlobalSegmentBoardRow } from '../parks/board_rows';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
+import { parseParkAlertActivity, type ParkAlertActivity } from '../parks/alert_activity';
 import { parseCoursePreview, type CoursePreview } from '../parks/park_map';
 import {
 	cancelledOccurrenceRefunds,
@@ -204,7 +205,6 @@ import type {
 } from '../types';
 export type { NotificationKind };
 import {
-	parseActivityType,
 	parseIntegrationProvider,
 	parseJoinPolicy,
 	parseClubKind,
@@ -214,7 +214,6 @@ import {
 	parseCourseAlertKind,
 	parseRaceCourseSource,
 	parseRouteSurface,
-	parseRunMetadata,
 	parseRunSource,
 	type ClubKind,
 	type NutritionGoalPhase,
@@ -272,6 +271,7 @@ import type {
 	SessionPlan,
 	SessionPlanWithItems,
 	SessionItemKind,
+	SessionSideOrder,
 	ReportTargetKind,
 	GeneralReportTargetKind,
 	OrganiserDisputeTargetKind
@@ -318,6 +318,13 @@ import {
 	FEED_FOLLOWEE_CHUNK
 } from '../social/feed_merge';
 import { deleteRunsBounded } from './bulk_delete';
+import { deleteItem } from '../settings/recently_deleted_api';
+import {
+	bulkDeleteOutcome,
+	type BulkDeleteOutcome,
+	type DeleteChoice,
+	type DeleteOutcome,
+} from '../settings/recently_deleted';
 import {
 	assignCompetitionRanks,
 	type SegmentAgeBand,
@@ -531,24 +538,11 @@ export async function fetchRunsWithError(
 	}
 }
 
-/// Column-narrowed, date-windowed run fetch for the dashboard (window
-/// contract + rationale in `./dashboard_runs`); the select carries exactly
-/// the columns the dashboard's consumers read (streaks, training-load,
-/// race-predictor, consistency, intensity, trend, goals, snapshot,
-/// this-week, weekly mileage chart, recent list, the no-plan recent-5K
-/// suggestion) — `metadata` stays because those consumers
-/// read `avg_bpm` / `elevation_m` / `indoor` from it. `track` is NOT set — it
-/// is a lazy Storage download rather than a column, so it is not one of the
-/// eleven and `DashboardRun` does not declare it. `fetchRuns` answers the same
-/// way for a narrowed read and sets it only for `select('*')`, whose row type
-/// is the whole of `Run`.
-/// The `started_at desc` order means the PostgREST 1000-row cap, if a
-/// very high-volume runner ever hits it inside the window, drops only
-/// the oldest rows in the window — never the recent ones any consumer
-/// reads. Lifetime headline numbers come from `fetchRunAllTimeStats`.
-/// Reports the read error: almost every card on /dashboard derives from this
-/// one set, so degrading to `[]` rendered a complete, convincing brand-new
-/// account — zero runs, no PRs, an empty week — to a runner mid-outage.
+/// Exactly the columns the dashboard's consumers read (streaks, training-load,
+/// race-predictor, consistency, intensity, trend, goals, snapshot, this-week,
+/// the mileage charts, recent list, the no-plan recent-5K suggestion).
+/// `metadata` stays because those consumers read `avg_bpm` / `elevation_m` /
+/// `indoor` from it.
 export const DASHBOARD_RUN_COLUMNS = [
 	'id',
 	'user_id',
@@ -566,42 +560,32 @@ export const DASHBOARD_RUN_COLUMNS = [
 /// What the dashboard read carries, and what `fetchRunsForDashboard` declares.
 export type DashboardRun = Pick<Run, (typeof DASHBOARD_RUN_COLUMNS)[number]>;
 
+/// Every run in the dashboard's window, newest first (window contract in
+/// `./dashboard_runs`). Read whole, however many there are: the monthly and
+/// yearly mileage bars, the windowed streak, the race predictor and the period
+/// summary all reach the oldest run in it, so a read cut at PostgREST's
+/// `db.max-rows` shortens them with nothing said. An ordinary history is one
+/// request. Lifetime headline numbers come from `fetchRunAllTimeStats`.
+///
+/// Reports the read error, a later page's included: almost every card on
+/// /dashboard derives from this one set, so degrading to `[]` rendered a
+/// complete, convincing brand-new account — zero runs, no PRs, an empty week —
+/// to a runner mid-outage.
 export async function fetchRunsForDashboard(): Promise<{
 	runs: DashboardRun[];
 	error: Error | null;
 }> {
-	const userId = auth.user?.id;
-	if (!userId) return { runs: [], error: null };
 	const windowStart = dashboardRunsWindowStart(new Date());
-	const { data, error } = await supabase
-		.from(TABLES.runs)
-		.select(
-			DASHBOARD_RUN_COLUMNS.join(SELECT_SEPARATOR) as Join<
-				typeof DASHBOARD_RUN_COLUMNS,
-				typeof SELECT_SEPARATOR
-			>,
-		)
-		.eq('user_id', userId)
-		.gte('started_at', windowStart.toISOString())
-		.order('started_at', { ascending: false });
-	if (error) return { runs: [], error: dbError(error) };
-	if (!data) return { runs: [], error: null };
-	return {
-		// All three narrowed on read, the same defence `fetchRunById` applies one
-		// row at a time. `activity_type` and `source` are CHECK-constrained
-		// `text` and `metadata` is jsonb, so the generated row types them
-		// `string` / `string` / `Json` while the client unions promise less; the
-		// widening cast this replaced meant the dashboard was the one read that
-		// applied none of them. `track` is NOT set — it is not one of the eleven
-		// columns, so `DashboardRun` does not carry it.
-		runs: data.map((r) => ({
-			...r,
-			source: parseRunSource(r.source),
-			activity_type: parseActivityType(r.activity_type),
-			metadata: parseRunMetadata(r.metadata),
-		})),
-		error: null,
-	};
+	try {
+		const runs = await fetchRuns({
+			columns: DASHBOARD_RUN_COLUMNS,
+			startedAtFrom: windowStart.toISOString(),
+			throwOnError: true,
+		});
+		return { runs, error: null };
+	} catch (e) {
+		return { runs: [], error: dbError(e) };
+	}
 }
 
 /// Cheap all-time aggregates for the dashboard's two lifetime stat cards
@@ -732,7 +716,8 @@ export type RecapRun = Pick<Run, (typeof RECAP_RUN_COLUMNS)[number]>;
 /// exactly — including a streak that crosses 31 Dec (`recap.test.ts` pins the
 /// engine's dependency, `recap_window.test.ts` pins the equivalence). Both
 /// recap routes take the whole year: the monthly card carries the year's
-/// twelve-month strip.
+/// twelve-month strip. Throws on a failed read, so the page can say so rather
+/// than publish totals and streaks counted on part of the history.
 export async function fetchRunsForRecap(year: number): Promise<RecapRun[]> {
 	const win = recapYearWindow(year);
 	const [windowed, allStartedAt] = await Promise.all([
@@ -740,14 +725,21 @@ export async function fetchRunsForRecap(year: number): Promise<RecapRun[]> {
 			columns: RECAP_RUN_COLUMNS,
 			startedAtFrom: win.fromIso,
 			startedAtBefore: win.beforeIso,
+			throwOnError: true,
 		}),
-		fetchRuns({ columns: ['started_at'] as const }),
+		fetchRuns({ columns: ['started_at'] as const, throwOnError: true }),
 	]);
 	return mergeRecapRuns(
 		windowed,
 		allStartedAt.map((r) => r.started_at),
 		win,
 	);
+}
+
+/// What the recap adds to its runs; null when that count could not be read.
+export interface RecapCounts {
+	photoCount: number | null;
+	personalRecordCount: number | null;
 }
 
 /// Supplementary counts for the Year-in-Running recap that can't be
@@ -758,9 +750,10 @@ export async function fetchRunsForRecap(year: number): Promise<RecapRun[]> {
 /// the recap aggregate itself buckets runs by local year, so a run within
 /// a few hours of the boundary can disagree — acceptable for headline
 /// counts on a wrap-up card.
-export async function fetchRecapExtras(
-	year: number,
-): Promise<{ photoCount: number; personalRecordCount: number }> {
+///
+/// A count that could not be read is null, not 0: the card says so instead of
+/// telling someone they took no photos that year.
+export async function fetchRecapExtras(year: number): Promise<RecapCounts> {
 	const userId = auth.user?.id;
 	if (!userId) return { photoCount: 0, personalRecordCount: 0 };
 	const start = `${year}-01-01T00:00:00Z`;
@@ -782,8 +775,8 @@ export async function fetchRecapExtras(
 	]);
 
 	return {
-		photoCount: photos.error ? 0 : photos.count ?? 0,
-		personalRecordCount: prs.error ? 0 : prs.count ?? 0,
+		photoCount: photos.error ? null : photos.count,
+		personalRecordCount: prs.error ? null : prs.count,
 	};
 }
 
@@ -1430,7 +1423,15 @@ export async function fetchPublicRunAttribution(
 	};
 }
 
-export async function deleteRun(id: string): Promise<void> {
+/// Deletes a run, to the trash when it takes runs (decisions § 3237). The
+/// trash keeps the run's files, so they are removed only with the permanent
+/// delete.
+export async function deleteRun(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	markListsStale('runs', 'history', 'routes');
+	return deleteItem('run', id, choice, () => eraseRun(id));
+}
+
+async function eraseRun(id: string): Promise<void> {
 	// Best-effort sweep of attached Storage objects before the row delete:
 	//   - the gzipped track file in the `runs` bucket
 	//   - every photo blob in the `run-photos` bucket
@@ -1463,7 +1464,7 @@ export async function deleteRun(id: string): Promise<void> {
 			// hook redacts known signed-URL patterns but the row's
 			// storage path doesn't match those. The run id is
 			// sufficient to triangulate from server logs.
-			console.warn('deleteRun: storage removal failed (orphaned file)', { run_id: id, error: e });
+			console.warn('eraseRun: storage removal failed (orphaned file)', { run_id: id, error: e });
 		}
 	}
 	const { data: photos } = await supabase
@@ -1489,26 +1490,25 @@ export async function deleteRun(id: string): Promise<void> {
 			try {
 				await supabase.storage.from(BUCKETS.run_photos).remove(paths);
 			} catch (e) {
-				console.warn('deleteRun: photo storage removal failed (orphaned files)', { run_id: id, count: paths.length, error: e });
+				console.warn('eraseRun: photo storage removal failed (orphaned files)', { run_id: id, count: paths.length, error: e });
 			}
 		}
 	}
-	markListsStale('runs', 'history', 'routes');
 	const { error } = await supabase.from(TABLES.runs).delete().eq('id', id);
 	if (error) throw dbError(error);
 }
 
-/// Delete a batch of runs plus their Storage track files. One RLS-scoped
-/// REST call per delete because Supabase's batch delete doesn't return
-/// the pre-delete `track_url` we need to clean up Storage. Each delete is
+/// Delete a batch of runs, each as `deleteRun` does. One call per run, because
+/// `move_to_trash` takes one and a permanent delete needs each run's
+/// `track_url` to clean up Storage. A permanent delete is
 /// up to five sequential REST + Storage round-trips, so the ids are
 /// processed in bounded `DELETE_RUNS_CONCURRENCY`-sized waves rather than
 /// all at once — a full-page selection otherwise fires hundreds of
 /// simultaneous requests. The wave orchestration lives in the pure
 /// `deleteRunsBounded` so it is unit-testable without this Supabase-backed
-/// module. Individual failures don't stop the rest; returns the failed ids.
-export async function deleteRuns(ids: string[]): Promise<{ failed: string[] }> {
-	return deleteRunsBounded(ids, deleteRun);
+/// module. Individual failures don't stop the rest.
+export async function deleteRuns(ids: string[], choice: DeleteChoice): Promise<BulkDeleteOutcome> {
+	return bulkDeleteOutcome(ids, await deleteRunsBounded(ids, (id) => deleteRun(id, choice)), choice);
 }
 
 /// Flip a route's visibility. Mirrors the Android
@@ -1955,10 +1955,19 @@ export function isFoodConsentRequiredError(err: unknown): boolean {
 	return err instanceof DbError && err.code === '42501' && /food_log/.test(err.message);
 }
 
+export interface SavedRun {
+	id: string;
+	trackUploaded: boolean;
+	trackError?: string;
+	heartRateDropped: boolean;
+}
+
 /// Insert a run from an importer (Strava zip, GPX bulk, etc). Uploads
 /// an optional `track` to the Storage bucket and stores the path in
 /// `track_url`. For callers without a GPS track, pass `track: undefined`
 /// and the row is saved without one.
+/// Null when the runner deleted this activity and can still restore it:
+/// nothing was added (decisions § 3224).
 export async function saveRun(input: {
 	started_at: string;
 	distance_m: number;
@@ -1984,11 +1993,11 @@ export async function saveRun(input: {
 	/// activity by any path can detect + skip. /audit/strava M3.
 	external_id?: string | null;
 	/// Per-run visibility override. When both are omitted, falls back to the
-	/// user's `privacy_default` preference. Importers omit them so a bulk
-	/// import honours the runner's default visibility.
+	/// user's `privacy_default` preference. The file importers pass both as
+	/// false: a file does not say who could see the activity where it came from.
 	isPublic?: boolean;
 	followersOnly?: boolean;
-}): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean }> {
+}): Promise<SavedRun | null> {
 	const { data: authUser } = await supabase.auth.getUser();
 	const userId = authUser.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -2031,8 +2040,10 @@ export async function saveRun(input: {
 		.from(TABLES.runs)
 		.insert(row)
 		.select('id')
-		.single();
+		.maybeSingle();
 	if (error) throw dbError(error);
+	// The database skips a run whose external_id is in Recently deleted.
+	if (!data) return null;
 	const runId = data.id as string;
 
 	// Track upload runs as a separate transaction (no DB-level FK between
@@ -7599,7 +7610,8 @@ export async function createTrainingPlan(input: {
 				notes: wo.notes ?? null,
 				race_name: wo.kind === 'race' ? wo.race_name?.trim() || null : null,
 				race_priority: wo.kind === 'race' ? (wo.race_priority ?? null) : null,
-				race_taper_applied_at: wo.race_taper_applied_at ?? null
+				race_taper_applied_at: wo.race_taper_applied_at ?? null,
+				advice: wo.advice ?? null
 			}))
 		})),
 		p_overlap: input.overlap ?? 'refuse',
@@ -14647,6 +14659,9 @@ export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkou
 	return row && hasSessionDraft(row.metadata) ? row : null;
 }
 
+/// `gym_sets` has no date of its own to sort by; the primary key is a total order.
+const GYM_SET_ORDER: readonly KeysetKey[] = [{ column: 'id', ascending: true, nullsFirst: false }];
+
 /// Sets the user has logged, joined to their workout start time. Owner-scoped.
 ///
 /// `sinceDays` bounds the read to workouts started within the last N days —
@@ -14654,6 +14669,11 @@ export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkou
 /// dashboard's 90-day training-load curve + its 5 most-recent-lift cards) so a
 /// multi-year lifter's whole gym_sets history (~15k rows) isn't shipped to the
 /// browser on every load. perf-hunt follow-up 2026-06-10.
+///
+/// Walked by keyset cursor: four sessions a week of twenty-odd sets pass
+/// PostgREST's `db.max-rows` inside the dashboard's half-year, and a cut read
+/// counts some sessions part-lifted or not at all. The rows come in no useful
+/// order; every consumer groups them by workout or by day.
 ///
 /// Nothing reads this unwindowed any more. An all-time question is a server
 /// question: PostgREST caps an unbounded SELECT at 1000 rows, so the /gym PR
@@ -14667,17 +14687,24 @@ export async function fetchGymSetHistoryWithError(opts?: {
 }): Promise<{ sets: GymSetWithDate[]; error: Error | null }> {
 	const userId = auth.user?.id;
 	if (!userId) return { sets: [], error: null };
-	let query = supabase
-		.from(TABLES.gym_sets)
-		.select('workout_id, exercise_name, reps, weight_kg, rpe, duration_s, set_type, gym_workouts!inner(started_at, user_id)')
-		.eq('gym_workouts.user_id', userId);
-	if (opts?.sinceDays != null) {
-		const since = new Date(Date.now() - opts.sinceDays * 86_400_000).toISOString();
-		query = query.gte('gym_workouts.started_at', since);
+	const since =
+		opts?.sinceDays != null ? new Date(Date.now() - opts.sinceDays * 86_400_000).toISOString() : null;
+	const walk = await walkKeyset(GYM_SET_ORDER, (after, limit) => {
+		let q = supabase
+			.from(TABLES.gym_sets)
+			.select('id, workout_id, exercise_name, reps, weight_kg, rpe, duration_s, set_type, gym_workouts!inner(started_at, user_id)')
+			.eq('gym_workouts.user_id', userId);
+		if (since != null) q = q.gte('gym_workouts.started_at', since);
+		if (after) q = q.or(after);
+		for (const k of GYM_SET_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	if (!walk.complete) {
+		return { sets: [], error: dbError(walk.error ?? new Error('fetchGymSetHistory: the walk ended short')) };
 	}
-	const { data, error } = await query;
-	if (error) return { sets: [], error: dbError(error) };
-	const sets = ((data ?? []) as unknown[]).map((row) => {
+	const sets = (walk.rows as unknown[]).map((row) => {
 		const r = row as {
 			workout_id: string;
 			exercise_name: string;
@@ -14701,12 +14728,6 @@ export async function fetchGymSetHistoryWithError(opts?: {
 		};
 	});
 	return { sets, error: null };
-}
-
-export async function fetchGymSetHistory(opts?: {
-	sinceDays?: number;
-}): Promise<GymSetWithDate[]> {
-	return (await fetchGymSetHistoryWithError(opts)).sets;
 }
 
 /// One per-exercise all-time strength record (heaviest set, best volume, best
@@ -14770,36 +14791,45 @@ export async function fetchExerciseRecords(): Promise<ExerciseRecord[]> {
 	return (await fetchExerciseRecordsWithError()).records;
 }
 
-/// Every logged set of ONE exercise (normalised-name matched server-side),
-/// joined to its workout start time — for the single-exercise progression view
-/// (/gym/exercise). Bounds the read to that exercise instead of pulling the
-/// whole history and filtering in JS. The RPC normalises the name the same way
-/// gym_prs.ts#normaliseExerciseName does, so it picks up sessions logged under
-/// a different capitalisation. perf-hunt follow-up 2026-06-10.
-/// Same as `fetchExerciseSetHistory` but surfaces the RPC error so the
-/// single-exercise progression page can show a "couldn't load — retry"
-/// state instead of an empty "no progression data" card.
-export async function fetchExerciseSetHistoryWithError(
-	name: string
+/// A set never moves in this order, so a page boundary cannot skip or repeat one.
+const EXERCISE_SET_ORDER: readonly KeysetKey[] = [{ column: 'set_id', ascending: true, nullsFirst: false }];
+
+/// Every set the signed-in user has logged of the named exercises, joined to
+/// its workout's start time, through `gym_exercise_sets` (migration
+/// 20280505100000). The server matches on the normalised name, the same
+/// expression as `normaliseExerciseName`, so a consumer can group the flat
+/// result by that key. One exercise (/gym/exercise) is a batch of one.
+///
+/// Walked by keyset cursor (decisions § 3230): a lift done for years passes
+/// PostgREST's `db.max-rows`, and a cut read crowns a set that beat nothing or
+/// loses the session the record was set in. A failed page is an error, never a
+/// shorter history: every caller judges a record or a next weight on this.
+export async function fetchExerciseSetHistoryBatch(
+	names: string[],
 ): Promise<{ sets: GymSetWithDate[]; error: Error | null }> {
-	// The RPC matches `s.exercise_key = normalise_exercise_name(p_name)`, so the
-	// only blankness that means anything here is the fold's — a name of one
-	// U+0085 survives JS `trim()` and folds to the empty key no row can hold
-	// (§ 1367).
-	if (!auth.user?.id || !namesAnExercise(name)) return { sets: [], error: null };
-	const { data, error } = await supabase.rpc('gym_exercise_set_history', { p_name: name }, { get: true });
-	if (error) return { sets: [], error: dbError(error) };
+	// The RPC folds each element and drops the ones that fold to empty, so this
+	// filter only decides which names are worth a round trip — and it has to
+	// agree with the server about which those are. A JS `trim()` does not: it
+	// leaves U+0085 standing (§ 1367). The names go over unfolded, because the
+	// server's fold is the one that matches.
+	const wanted = names.filter((n) => namesAnExercise(n));
+	if (!auth.user?.id || wanted.length === 0) return { sets: [], error: null };
+	const walk = await walkKeyset(EXERCISE_SET_ORDER, (after, limit) => {
+		let q = supabase.rpc('gym_exercise_sets', { p_names: wanted });
+		if (after) q = q.or(after);
+		for (const k of EXERCISE_SET_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	if (!walk.complete) {
+		return {
+			sets: [],
+			error: dbError(walk.error ?? new Error('fetchExerciseSetHistoryBatch: the walk ended short')),
+		};
+	}
 	return {
-		sets: ((data ?? []) as Array<{
-			workout_id: string;
-			started_at: string;
-			exercise_name: string;
-			reps: number | null;
-			weight_kg: number | string | null;
-			rpe: number | string | null;
-			duration_s: number | null;
-			set_type: string | null;
-		}>).map((r) => ({
+		sets: walk.rows.map((r) => ({
 			workout_id: r.workout_id,
 			started_at: r.started_at,
 			exercise_name: r.exercise_name,
@@ -14809,53 +14839,8 @@ export async function fetchExerciseSetHistoryWithError(
 			duration_s: r.duration_s,
 			set_type: r.set_type,
 		})),
-		error: null
+		error: null,
 	};
-}
-
-export async function fetchExerciseSetHistory(name: string): Promise<GymSetWithDate[]> {
-	return (await fetchExerciseSetHistoryWithError(name)).sets;
-}
-
-/// N exercises' set history in ONE round-trip (migration 20270323_001) — the
-/// batched sibling of fetchExerciseSetHistory for the session / detail pages
-/// that previously called the singular RPC once per exercise. Server-side the
-/// match is on the normalised name (same expression as normaliseExerciseName),
-/// so consumers can group the flat result by that key.
-export async function fetchExerciseSetHistoryBatch(names: string[]): Promise<GymSetWithDate[]> {
-	// The RPC folds each element and drops the ones that fold to empty, so this
-	// filter only decides which names are worth a round trip — and it has to
-	// agree with the server about which those are. A JS `trim()` does not: it
-	// leaves U+0085 standing (§ 1367). The names go over unfolded, because the
-	// server's fold is the one that matches.
-	const wanted = names.filter((n) => namesAnExercise(n));
-	if (!auth.user?.id || wanted.length === 0) return [];
-	const { data, error } = await supabase.rpc('gym_exercise_set_history_batch', {
-		p_names: wanted
-	});
-	if (error) {
-		console.error('fetchExerciseSetHistoryBatch failed', error);
-		return [];
-	}
-	return ((data ?? []) as Array<{
-		workout_id: string;
-		started_at: string;
-		exercise_name: string;
-		reps: number | null;
-		weight_kg: number | string | null;
-		rpe: number | string | null;
-		duration_s: number | null;
-		set_type: string | null;
-	}>).map((r) => ({
-		workout_id: r.workout_id,
-		started_at: r.started_at,
-		exercise_name: r.exercise_name,
-		reps: r.reps,
-		weight_kg: r.weight_kg == null ? null : Number(r.weight_kg),
-		rpe: r.rpe == null ? null : Number(r.rpe),
-		duration_s: r.duration_s,
-		set_type: r.set_type
-	}));
 }
 
 /// Distinct exercise names the user has logged, most-used first — for the gym
@@ -15106,11 +15091,17 @@ export async function setGymWorkoutPublic(id: string, isPublic: boolean): Promis
 	if (error) throw dbError(error);
 }
 
-/// Deletes the workout; gym_sets cascade via the FK (migration 20261204_001).
-export async function deleteGymWorkout(id: string): Promise<void> {
+/// Deletes the workout with its sets, to the trash when it is on (decisions
+/// § 3225).
+export async function deleteGymWorkout(
+	id: string,
+	choice: DeleteChoice = 'unasked',
+): Promise<DeleteOutcome> {
 	markListsStale('history');
-	const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
-	if (error) throw dbError(error);
+	return deleteItem('gym_workout', id, choice, async () => {
+		const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 // --- Gym routines (gym_programming.md slice P1) ---
@@ -15502,16 +15493,19 @@ export async function updateGymRoutine(
 
 /// Deletes a routine; exercises + sets cascade via FK (migration 20270101_001).
 /// Logged gym_workouts are untouched (the plan→log link is a metadata string,
-/// not an FK).
-export async function deleteGymRoutine(id: string): Promise<void> {
-	// Row security answers a delete it refuses with success and no rows.
-	const { data, error } = await supabase
-		.from(TABLES.gym_routines)
-		.delete()
-		.eq('id', id)
-		.select('id');
-	if (error) throw dbError(error);
-	if (data.length === 0) throw new Error('delete_gym_routine_refused');
+/// not an FK). Only the author's own trash can take it, so a club admin
+/// deleting another member's template passes `for_good` (decisions § 3225).
+export async function deleteGymRoutine(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	return deleteItem('gym_routine', id, choice, async () => {
+		// Row security answers a delete it refuses with success and no rows.
+		const { data, error } = await supabase
+			.from(TABLES.gym_routines)
+			.delete()
+			.eq('id', id)
+			.select('id');
+		if (error) throw dbError(error);
+		if (data.length === 0) throw new Error('delete_gym_routine_refused');
+	});
 }
 
 // --- Nutrition: food_log + body_metrics (Phase 4 multi-modal) ---
@@ -15570,34 +15564,42 @@ export interface FoodEntryInput {
 	is_estimate?: boolean;
 }
 
+/// Oldest first; `id` breaks a tie between items logged at one instant.
+const FOOD_LOG_ORDER: readonly KeysetKey[] = [
+	{ column: 'started_at', ascending: true, nullsFirst: false },
+	{ column: 'id', ascending: true, nullsFirst: false },
+];
+
 /// Food entries whose `started_at` falls in the half-open window
 /// [fromIso, toIso). Surfaces the error so the daily nutrition view + the
 /// per-meal-slot detail can show a "couldn't load — retry" state instead of an
 /// empty day (a real failure otherwise reads as "nothing logged", inviting the
 /// user to re-log meals they already have). Mirrors the
-/// `fetchExerciseRecordsWithError` convention.
+/// `fetchExerciseRecordsWithError` convention. Walked, because a day's calories
+/// and the week's trend are sums over it.
 export async function fetchFoodLogWithError(
 	fromIso: string,
 	toIso: string,
 ): Promise<{ entries: FoodEntry[]; error: Error | null }> {
 	const userId = auth.user?.id;
 	if (!userId) return { entries: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.food_log)
-		.select('*')
-		.eq('user_id', userId)
-		.gte('started_at', fromIso)
-		.lt('started_at', toIso)
-		.order('started_at', { ascending: true });
-	if (error) return { entries: [], error: dbError(error) };
-	return { entries: (data ?? []) as FoodEntry[], error: null };
-}
-
-/// Food entries whose `started_at` falls in the half-open window
-/// [fromIso, toIso). Used for the daily nutrition view + ring totals.
-/// Owner-scoped by RLS.
-export async function fetchFoodLog(fromIso: string, toIso: string): Promise<FoodEntry[]> {
-	return (await fetchFoodLogWithError(fromIso, toIso)).entries;
+	const walk = await walkKeyset(FOOD_LOG_ORDER, (after, limit) => {
+		let q = supabase
+			.from(TABLES.food_log)
+			.select('*')
+			.eq('user_id', userId)
+			.gte('started_at', fromIso)
+			.lt('started_at', toIso);
+		if (after) q = q.or(after);
+		for (const k of FOOD_LOG_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	if (!walk.complete) {
+		return { entries: [], error: dbError(walk.error ?? new Error('fetchFoodLog: the walk ended short')) };
+	}
+	return { entries: walk.rows as FoodEntry[], error: null };
 }
 
 /// Everything logged since `fromIso`, newest first, for the "usual" and
@@ -15707,10 +15709,12 @@ export async function updateFoodEntry(
 	if (data.length === 0) throw new Error('food entry not found');
 }
 
-export async function deleteFoodEntry(id: string): Promise<void> {
+export async function deleteFoodEntry(id: string): Promise<DeleteOutcome> {
 	markListsStale('history');
-	const { error } = await supabase.from(TABLES.food_log).delete().eq('id', id);
-	if (error) throw dbError(error);
+	return deleteItem('food', id, 'unasked', async () => {
+		const { error } = await supabase.from(TABLES.food_log).delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 // --- Meal templates: saved meals logged with one tap (multi_modal.md) ---
@@ -16424,6 +16428,9 @@ export type SessionPlanItemInput = {
 	per_side: boolean;
 	tempo: string | null;
 	cue: string | null;
+	repeats: number;
+	rest_s: number | null;
+	side_order: SessionSideOrder;
 	/// index into the editor's blocks array, or null for a flat (blockless) item.
 	block_index: number | null;
 };
@@ -16546,9 +16553,11 @@ export async function createSessionPlan(input: SessionPlanInput): Promise<string
 	return data.id;
 }
 
-export async function deleteSessionPlan(id: string): Promise<void> {
-	const { error } = await supabase.from('session_plans').delete().eq('id', id);
-	if (error) throw dbError(error);
+export async function deleteSessionPlan(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	return deleteItem('session_plan', id, choice, async () => {
+		const { error } = await supabase.from('session_plans').delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 /** Flip a session plan's public visibility (owner-only via RLS). A public plan
@@ -17292,18 +17301,40 @@ export async function fetchParkNpsAlerts(status: ParkNpsAlertStatus = 'pending')
 /** Act on one flag: `close` closes its course with the note the course page
  *  shows (logged like a close from the reports queue) and marks every pending
  *  flag on the course reviewed; `reviewed` and `dismissed` only file the flag.
- *  Admin-gated at the DB. */
+ *  A closure may carry the day the park says the course reopens
+ *  (`YYYY-MM-DD`, the park's calendar), and so may `reviewed` on an alert its
+ *  course was closed for: with no day given, any earlier one is dropped. Admin-gated at the DB. */
 export async function reviewParkNpsAlert(
 	id: number,
 	action: 'close' | 'reviewed' | 'dismissed',
 	note: string | null = null,
+	reopensOn: string | null = null,
 ): Promise<void> {
 	const { error } = await supabase.rpc('admin_review_park_nps_alert', {
 		p_id: id,
 		p_action: action,
 		p_note: note?.trim() || null,
+		p_reopens_on: reopensOn || null,
 	});
 	if (error) throw dbError(error);
+}
+
+/** The flags whose closure still stands, so a review of a changed alert can
+ *  give the course's new reopening day (decisions § 3207). Admin-gated at the
+ *  DB. Throws on a failed read. */
+export async function fetchParkAlertOpenClosures(): Promise<Set<number>> {
+	const { data, error } = await supabase.rpc('admin_park_alert_open_closures', undefined, { get: true });
+	if (error) throw dbError(error);
+	return new Set((data ?? []).map((r) => r.flag_id));
+}
+
+/** What the park course jobs did over the last `days`, for
+ *  /admin/park-alerts/activity (decisions § 3207). Admin-gated at the DB
+ *  (42501 for anyone else). Throws on a failed or unreadable answer. */
+export async function fetchParkAlertActivity(days: number): Promise<ParkAlertActivity> {
+	const { data, error } = await supabase.rpc('admin_park_alert_activity', { p_days: days }, { get: true });
+	if (error) throw dbError(error);
+	return parseParkAlertActivity(data);
 }
 
 export interface OrganiserDisputeHistoryEntry {
@@ -17662,6 +17693,9 @@ export async function publishSessionAsTemplate(
 					per_side: it.per_side,
 					tempo: it.tempo,
 					cue: it.cue,
+					repeats: it.repeats,
+					rest_s: it.rest_s,
+					side_order: it.side_order,
 					block_index: it.block_id == null ? null : (blockIndexById.get(it.block_id) ?? null)
 				}));
 		})()

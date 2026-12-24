@@ -3,7 +3,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchExerciseSetHistoryWithError } from '#lib/core/data.ts';
+	import { fetchExerciseSetHistoryBatch } from '#lib/core/data.ts';
 	import { exerciseProgress, type ExerciseProgress, type ExerciseSession } from '#lib/gym/exercise_history.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
@@ -29,7 +29,7 @@
 			loading = false;
 			return;
 		}
-		const res = await fetchExerciseSetHistoryWithError(name);
+		const res = await fetchExerciseSetHistoryBatch([name]);
 		progress = res.error ? null : exerciseProgress(res.sets, name);
 		loadError = res.error ? errorCopy(res.error, t, 'gym exercise: loadError') : null;
 		loading = false;

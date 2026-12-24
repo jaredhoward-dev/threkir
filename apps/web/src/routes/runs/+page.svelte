@@ -24,7 +24,9 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
+	import { toastRunsMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
+	import type { BulkDeleteOutcome, DeleteChoice, DeleteOutcome } from '#lib/settings/recently_deleted.ts';
 	import RunTrackPreview from '#lib/components/RunTrackPreview.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -285,38 +287,46 @@
 		clearSelection();
 	}
 
-	async function handleBulkDelete() {
-		showBulkConfirm = false;
-		if (selected.size === 0 || deleting) return;
+	let bulkOutcome: BulkDeleteOutcome | null = null;
+
+	/// The dialog stays open until every delete has settled. Runs that could
+	/// not be deleted stay in the list, selected, for another try.
+	async function handleBulkDelete(choice: DeleteChoice): Promise<DeleteOutcome> {
 		deleting = true;
-		const ids = Array.from(selected);
-		const { failed } = await deleteRuns(ids);
-		// Remove the ones that succeeded from the in-memory list
-		// without refetching — keeps the scroll position.
-		const failedSet = new Set(failed);
-		// Reconcile against the ids the delete was ISSUED for, not the live
-		// selection. A bounded delete of 200 runs is many seconds of round
-		// trips and the cards stay tappable throughout (only the Delete button
-		// is disabled), so a tap during the run edited the set this filter
-		// reads: un-selecting a run already deleted server-side kept it in the
-		// list as a card that 404s, and selecting a new one dropped a run that
-		// still exists.
-		const requested = new Set(ids);
-		runs = runs.filter((r) => failedSet.has(r.id) || !requested.has(r.id));
-		loadedToken = listToken('runs');
-		deleting = false;
-		if (failed.length === 0) {
-			showToast(
-				m('runs.deletedToast', { count: ids.length }),
-				'success',
-			);
-			exitSelectMode();
-		} else {
-			showToast(
-				m('runs.deletedPartialToast', { deleted: ids.length - failed.length, failed: failed.length }),
-				'error',
-			);
+		try {
+			const ids = Array.from(selected);
+			const outcome = await deleteRuns(ids, choice);
+			// Remove the ones that succeeded from the in-memory list
+			// without refetching — keeps the scroll position. Reconciled
+			// against the ids the delete was ISSUED for, not the live
+			// selection, which can change while a long delete runs.
+			const failedSet = new Set(outcome.failed);
+			const requested = new Set(ids);
+			runs = runs.filter((r) => failedSet.has(r.id) || !requested.has(r.id));
+			loadedToken = listToken('runs');
 			selected = failedSet;
+			bulkOutcome = outcome;
+			// The trash was switched off part way. What reached it is said now,
+			// and the dialog asks again about the rest as a permanent delete.
+			if (outcome.off !== null) {
+				if (outcome.trashed.length > 0) announceBulkDelete();
+				throw outcome.off;
+			}
+			return outcome.trashed.length > 0 ? 'trashed' : 'deleted';
+		} finally {
+			deleting = false;
+		}
+	}
+
+	function announceBulkDelete() {
+		if (!bulkOutcome) return;
+		const { trashed, deleted, failed } = bulkOutcome;
+		if (trashed.length > 0) {
+			toastRunsMovedToTrash(trashed.length, failed.length);
+		} else if (failed.length > 0) {
+			showToast(m('runs.deletedPartialToast', { deleted: deleted.length, failed: failed.length }), 'error');
+		} else {
+			showToast(m('runs.deletedToast', { count: deleted.length }), 'success');
 		}
 	}
 
@@ -1075,14 +1085,19 @@
 			</div>
 		{/if}
 
-		<ConfirmDialog
-			open={showBulkConfirm}
+		<DeleteItemDialog
+			bind:open={showBulkConfirm}
+			kind="run"
 			title={m('runs.bulkConfirmTitle', { count: selected.size })}
 			message={m('runs.bulkConfirmMessage')}
 			confirmLabel={m('runs.delete')}
-			danger
-			onconfirm={handleBulkDelete}
-			oncancel={() => (showBulkConfirm = false)}
+			failed={(e) => m('runDetail.deleteFailed', { error: errorCopy(e, m, 'runDetail.deleteFailed') })}
+			remove={handleBulkDelete}
+			announce={announceBulkDelete}
+			ondeleted={() => {
+				if (selected.size === 0) exitSelectMode();
+			}}
+			data-testid="runs-delete-dialog"
 		/>
 
 		{#if hasMore && fetchMode === 'paginated'}

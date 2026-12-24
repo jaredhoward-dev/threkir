@@ -11,7 +11,7 @@ import '../l10n/list_format.dart';
 import '../l10n/date_format.dart';
 import '../l10n/locale_support.dart';
 import '../overrun_format.dart';
-import '../plan_advice.dart' show workoutAdviceKind;
+import '../plan_advice.dart' show startsBackToBack, workoutAdviceKind;
 import '../plan_nudges.dart' show workoutOverrunMetres;
 import '../plan_races.dart';
 import '../relink_candidates.dart';
@@ -34,6 +34,7 @@ import '../workout_prescription.dart';
 import '../workout_structure.dart' show readWorkoutStructure, unknownPaceWord;
 import '../workout_target_label.dart';
 import '../widgets/loading_skeletons.dart';
+import '../widgets/confirm_destructive.dart';
 
 class WorkoutDetailScreen extends StatefulWidget {
   final TrainingService training;
@@ -202,26 +203,12 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   Future<void> _confirmUnlink() async {
     if (_writing) return;
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.workoutUnlinkTitle),
-            content: Text(l10n.workoutUnlinkBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.workoutEditCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.workoutUnlink),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.workoutUnlinkTitle,
+      body: l10n.workoutUnlinkBody,
+      confirmLabel: l10n.workoutUnlink,
+    );
     if (!ok || !mounted) return;
     await _setCompleted(done: false, error: l10n.workoutUnlinkError);
   }
@@ -320,17 +307,28 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
             _card(theme, l10n.workoutSectionStructure,
                 _freeForm(theme, l10n)),
           _card(theme, l10n.workoutSectionHowTo,
-              Text(
-                  workoutAdviceText(
-                      l10n,
-                      workoutAdviceKind(
-                        kind: w.kind,
-                        targetDistanceM: w.targetDistanceM,
-                        targetDurationSeconds: w.targetDurationSeconds,
-                        targetPaceSecPerKm: w.targetPaceSecPerKm,
-                      )),
-                  key: const Key('workoutDetailAdvice'),
-                  style: theme.textTheme.bodyMedium)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                      workoutAdviceText(
+                          l10n,
+                          workoutAdviceKind(
+                            kind: w.kind,
+                            targetDistanceM: w.targetDistanceM,
+                            targetDurationSeconds: w.targetDurationSeconds,
+                            targetPaceSecPerKm: w.targetPaceSecPerKm,
+                          )),
+                      key: const Key('workoutDetailAdvice'),
+                      style: theme.textTheme.bodyMedium),
+                  if (startsBackToBack(kind: w.kind, advice: w.advice)) ...[
+                    const SizedBox(height: 8),
+                    Text(l10n.workoutAdviceBackToBack,
+                        key: const Key('workoutDetailBackToBack'),
+                        style: theme.textTheme.bodyMedium),
+                  ],
+                ],
+              )),
         ],
       ),
     );

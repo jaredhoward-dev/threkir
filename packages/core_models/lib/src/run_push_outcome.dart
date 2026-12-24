@@ -20,10 +20,16 @@ enum RunPushBlockReason {
   durationOutOfRange,
 
   /// The run was deleted from the account, on web or another device, while
-  /// this phone still held an edit it had not sent (decisions § 3160). Nothing
-  /// was refused: sending it would bring a deleted run back, so the runner
-  /// says whether to keep it or delete it here too.
+  /// this phone still held an edit it had not sent (decisions § 3160), or the
+  /// whole run (§ 3237). Sending it would bring a deleted run back, so the
+  /// runner says whether to keep it or delete it here too.
   deletedElsewhere,
+
+  /// The account has this run from another source, and the copy here holds
+  /// something that row does not: a GPS trace, a name, notes, an edit
+  /// (decisions § 3211). Sending it would count the run twice and dropping it
+  /// would lose that, so the runner says.
+  alreadyInAccount,
 }
 
 /// The per-run verdict of a batch push.
@@ -45,14 +51,25 @@ class RunPushOutcome {
   final Map<String, String> refused;
 
   /// Runs not sent because the server already holds the same activity under
-  /// another id, mapped to that id. Only an import push reports these.
+  /// another id, mapped to that id. Only an imported run is ever reported here.
   final Map<String, String> alreadyStored;
+
+  /// The members of [alreadyStored] whose copy here holds something the
+  /// account's row does not. Such a copy is never dropped unasked.
+  final Set<String> holdsMore;
+
+  /// The members of [alreadyStored] the runner has deleted and can still
+  /// restore: the account refuses them while they are in Recently deleted
+  /// (decisions § 3237).
+  final Set<String> inTrash;
 
   const RunPushOutcome({
     this.retryable = const <String>{},
     this.blocked = const <String, RunPushBlockReason>{},
     this.refused = const <String, String>{},
     this.alreadyStored = const <String, String>{},
+    this.holdsMore = const <String>{},
+    this.inTrash = const <String>{},
   });
 
   /// Every run that did NOT land, whichever way it failed. The set a caller

@@ -25,11 +25,11 @@ type Tables = Database['public']['Tables'];
 
 export type PlanAppChange = Pick<
 	Tables['plan_changes']['Row'],
-	'id' | 'client_id' | 'client_name' | 'changes' | 'created_at' | 'undone_at'
+	'id' | 'client_id' | 'client_name' | 'changes' | 'goal' | 'created_at' | 'undone_at'
 >;
 export type PlanAppChangeDraft = Pick<
 	Tables['plan_change_drafts']['Row'],
-	'id' | 'client_id' | 'changes' | 'created_at' | 'expires_at'
+	'id' | 'client_id' | 'changes' | 'goal' | 'created_at' | 'expires_at'
 >;
 export type TrainingPlanDraft = Pick<
 	Tables['training_plan_drafts']['Row'],
@@ -51,7 +51,7 @@ export async function fetchPlanAppChanges(
 	const [drafts, changes, names] = await Promise.all([
 		supabase
 			.from(TABLES.plan_change_drafts)
-			.select('id, client_id, changes, created_at, expires_at')
+			.select('id, client_id, changes, goal, created_at, expires_at')
 			.eq('plan_id', planId)
 			.eq('status', 'open')
 			.gt('expires_at', new Date().toISOString())
@@ -59,7 +59,7 @@ export async function fetchPlanAppChanges(
 			.limit(limit),
 		supabase
 			.from(TABLES.plan_changes)
-			.select('id, client_id, client_name, changes, created_at, undone_at')
+			.select('id, client_id, client_name, changes, goal, created_at, undone_at')
 			.eq('plan_id', planId)
 			.order('created_at', { ascending: false })
 			.limit(limit),
@@ -85,6 +85,7 @@ export async function fetchPlanAppChanges(
 const UNDO_REFUSAL_KEYS = {
 	done: 'planAppChange.undoRefusedDone',
 	changed: 'planAppChange.undoRefusedChanged',
+	goalChanged: 'planAppChange.undoRefusedGoal',
 	removed: 'planAppChange.undoRefusedRemoved',
 	dayTaken: 'planAppChange.undoRefusedDayTaken',
 	steps: 'planAppChange.undoRefusedSteps',

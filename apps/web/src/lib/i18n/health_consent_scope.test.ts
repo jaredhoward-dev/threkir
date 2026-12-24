@@ -21,7 +21,7 @@ const ITEMS: Array<[phrase: string, sql: string]> = [
 	['the heart rate recorded with {p} activities', 'erase_health_records'],
 	['the heart-rate targets in {p} plans', 'target_hr_min_bpm = null'],
 	['{p} heart-rate medication setting', "'hr_medication_affected'"],
-	['{p} food log', 'delete from public.food_log'],
+	['{p} food log', 'delete from food_log'],
 	['{p} session check-in scores', "metadata - 'session_checkin'"],
 ];
 
@@ -76,14 +76,24 @@ test('the legal pages name the same list', () => {
 
 test('each item is still an effect of the withdrawal', () => {
 	const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+	// The body in force, not the file around it: an older file can still hold a
+	// statement the current function dropped.
 	const body = (name: string): string => {
-		const f = files.filter((x) => readFileSync(resolve(MIGRATIONS, x), 'utf8').includes(`function ${name}`)).at(-1);
-		assert.ok(f, `no migration defines ${name}`);
-		return readFileSync(resolve(MIGRATIONS, f), 'utf8');
+		const defs = files.flatMap((f) => {
+			const text = readFileSync(resolve(MIGRATIONS, f), 'utf8');
+			const at = [`create or replace function ${name}`, `create or replace function public.${name}`]
+				.map((head) => text.lastIndexOf(head))
+				.reduce((x, y) => Math.max(x, y), -1);
+			return at < 0 ? [] : [text.slice(at)];
+		});
+		const parts = defs.at(-1)?.split('$$');
+		assert.ok(parts && parts.length > 2, `no migration defines ${name}`);
+		return parts[1].replaceAll('public.', '');
 	};
 	const sql =
 		body('withdraw_health_data_consent()') +
 		body('private.erase_health_records(') +
-		body('private.erase_consent_gated_values(');
+		body('private.erase_consent_gated_values(') +
+		body('private.health_consent_pref_keys(');
 	for (const [phrase, needle] of ITEMS) assert.ok(sql.includes(needle), `${phrase}: "${needle}" is gone`);
 });

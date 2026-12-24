@@ -149,7 +149,7 @@ jobs:
           BRANCH: parks-recheck/${{ github.run_id }}
         run: |
           set -euo pipefail
-          open_count=$(gh pr list --repo "$REPO" --state open --search "head:parks-recheck/" --json number --jq length)
+          open_count=$(gh pr list --repo "$REPO" --state open --search "head:parks-recheck/" --json isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
           if [ "$open_count" -gt 0 ]; then
             echo "::notice::A re-check pull request is still open, so this run opens no second one. Its report is in this run's parks-recheck artifact."
             exit 0

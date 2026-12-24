@@ -345,7 +345,9 @@ becomes an **action button**, not a tab.
 > the groups unchanged, under the same keys (`dashboard_trends`,
 > `dashboard_hidden_cards`, `dashboard_training_load_expanded`), so a fold or
 > a hide made on Home before the move is still what the runner sees. Today
-> is one reading column on a tablet. Today and Progress read the same
+> is one reading column on a tablet. While a connected app's change waits for
+> the runner's answer, a quiet card under the hero opens Waiting for you
+> (issue #1684, decisions § 3223). Today and Progress read the same
 > load series and HR prefs through `training_load_inputs.dart`. The idle Run
 > page no longer repeats today's workout, the next event or the last run.
 > **Web matches (#1374 round 3):** one component, `routes/dashboard/DashboardView.svelte`
@@ -1115,14 +1117,18 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   old count cannot overwrite web's, with a request id, so the same tap sent
   twice counts once, and a device's own pre-account counts move
   across once through `import_device_water` (the larger count wins a day both
-  hold). A tap the server has not confirmed is stored on the device with its
+  hold). `app_ml` is how much of the day connected apps added (decisions
+  § 3227): a tap that takes water off takes the runner's own first, and a
+  device's old count is compared with the runner's own part. A tap the server has not confirmed is stored on the device with its
   own request id before it is sent (`water_queue_<user>`: localStorage on web,
   SharedPreferences on the phone), so one made offline, or whose reply was
   lost, is sent again later and counted once; the card shows the saved count
   with the waiting taps on top. Web sends them when `/nutrition` loads, when
   the browser is back online, when the tab becomes visible and after a new
   tap; the phone when the diary loads, on resume, on reconnect and in the
-  background wake. A tap 60 days old is dropped. The rules are the
+  background wake. Coming back to the page or the app also reads the day
+  again, as a pull down does on the phone, so water added by a connected app
+  or another device shows without a relaunch. A tap 60 days old is dropped. The rules are the
   `water_queue` parity pair. The phone also remembers the last seven days'
   counts for a start with no signal. Signed out, the phone's count stays on
   the device as before.
@@ -1538,7 +1544,8 @@ reading the **stored** `set_count` + `volume_kg` columns on
   regress to an unbounded `select * from activities`. Mobile's
   `fetchActivitiesBetween` is bounded by a `[from, to)` range instead: the
   exercise add-on needs all of one day, and the newest N rows (meals
-  included) can stop short of it.
+  included) can stop short of it. The range is walked by keyset cursor, so
+  PostgREST's 1,000-row cap cannot cut it either.
 - Each base table carries the **shared spine** index `(user_id,
   started_at desc)` (`runs_user_started_at`, `gym_workouts_user`,
   `food_log_user`), so the windowed read is a per-branch ordered index

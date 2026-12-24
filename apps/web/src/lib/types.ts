@@ -556,6 +556,9 @@ export type PaymentRefundStatus =
 // CHECK constraint (migration 20270103_001) — keep this union in lockstep
 // (check_constraint_unions.mjs PAIRS). session_planner.md P1.
 export type SessionItemKind = 'hold' | 'reps' | 'flow' | 'rest';
+// session_plan_items.side_order — with per_side, whether sides switch after
+// each repeat or once after all of them (migration 20280506100000).
+export type SessionSideOrder = 'alternate' | 'halfway';
 // Gym programming engine (gym_programming.md, migration 20270101_001). Four
 // narrow-union ↔ CHECK pairs; the Dart side treats all four as raw String.
 // Keep each in lockstep with the migration (check_constraint_unions.mjs PAIRS).
@@ -736,6 +739,7 @@ export type NotificationKind =
 	| 'content_hidden'
 	| 'data_export_ready'
 	| 'data_export_failed'
+	| 'data_export_expired'
 	| 'refund_failed'
 	| 'event_waitlist_slot'
 	| 'follow_request'
@@ -759,7 +763,8 @@ export type NotificationKind =
 	| 'effort_back_on_board'
 	| 'race_starting_soon'
 	| 'race_start_moved'
-	| 'group_invite';
+	| 'group_invite'
+	| 'policy_notice';
 
 // `invite_token` is excluded from the base type because the column-
 // level grant lockdown (migrations 20260801_001 + 20260818_001 redo)
@@ -868,7 +873,10 @@ export interface FundraiserTotals {
 
 export type SessionPlan = SessionPlanRow & OfficialFlag;
 export type SessionPlanBlock = SessionPlanBlockRow;
-export type SessionPlanItem = Omit<SessionPlanItemRow, 'kind'> & { kind: SessionItemKind };
+export type SessionPlanItem = Omit<SessionPlanItemRow, 'kind' | 'side_order'> & {
+	kind: SessionItemKind;
+	side_order: SessionSideOrder;
+};
 
 /** A plan with its blocks + items, the shape the editor + read view consume. */
 export type SessionPlanWithItems = SessionPlan & {

@@ -1,0 +1,428 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:core_models/core_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/import_failures.dart';
+import '../lib/imported_run_id.dart';
+import '../lib/local_run_store.dart';
+import '../lib/strava_import_service.dart';
+import '../lib/strava_importer.dart';
+import 'strava_archive_helper.dart';
+import 'strava_importer_zip_test.dart' show treadmillFit;
+
+/// A whole archive, as Strava writes one (issue #1638): invented data in the
+/// real column set, the phone's half of
+/// apps/web/src/lib/integrations/strava_archive_import.test.ts.
+
+const _gpx = '''<?xml version="1.0"?>
+<gpx version="1.1" creator="test"><trk><trkseg>
+  <trkpt lat="47.37" lon="8.54"><ele>400</ele><time>2024-03-21T06:30:00Z</time></trkpt>
+  <trkpt lat="47.371" lon="8.541"><ele>405</ele><time>2024-03-21T07:00:00Z</time></trkpt>
+</trkseg></trk></gpx>''';
+
+String _id(int n) => '90000000${'$n'.padLeft(2, '0')}';
+
+FullStravaRow _run(
+  int n, {
+  String? name,
+  String? date,
+  String type = 'Run',
+  String file = '',
+  double metres = 5000,
+}) =>
+    FullStravaRow(
+      id: _id(n),
+      date: date ?? 'Mar $n, 2024, 6:30:00 AM',
+      name: name ?? 'Activity $n',
+      type: type,
+      file: file,
+      metres: metres,
+    );
+
+Map<String, List<int>> _englishArchive() => {
+      'activities.csv': utf8.encode(fullStravaCsv([
+        FullStravaRow(
+          id: _id(1),
+          date: 'Mar 1, 2024, 6:30:00 AM',
+          name: 'Morning Run',
+          file: 'activities/9000000001.fit.gz',
+          description: 'Felt strong, "negative" split.\nWindy on the way back',
+          privateNote: 'left knee again',
+          gear: 'Aurora Glide 4',
+          elapsedS: 1900,
+          metres: 5012.3,
+          gainM: 42.4,
+          cadence: 86,
+          maxHr: 172,
+          avgHr: 151.4,
+          media: 'media/a1.jpg',
+        ),
+        _run(2, file: 'activities/9000000002.fit'),
+        _run(3,
+            name: 'Treadmill', file: 'activities/9000000003.fit', metres: 4800),
+        _run(4, name: 'Typed in by hand'),
+        _run(5,
+            type: 'Ride', file: 'activities/9000000005.fit.gz', metres: 40000),
+        _run(6, type: 'Virtual Ride'),
+        _run(7, type: 'Swim', metres: 1500),
+        _run(8, type: 'Yoga', metres: 0),
+        _run(9, type: 'Weight Training', metres: 0),
+        _run(10, type: 'Workout', metres: 0),
+        _run(11, type: 'Walk', metres: 3000),
+        _run(12, type: 'Hike', metres: 12000),
+        _run(13, name: 'Also on the watch', metres: 10000),
+        _run(14, name: 'Synced before', file: 'activities/9000000014.fit'),
+        _run(15, name: 'File missing', file: 'activities/9000000015.gpx.gz'),
+        _run(16, name: 'File corrupt', file: 'activities/9000000016.fit'),
+        _run(17, name: 'Gzip corrupt', file: 'activities/9000000017.fit.gz'),
+        _run(18, name: 'No date', date: ''),
+        _run(20, name: 'Watch died', file: 'activities/9000000020.fit'),
+        _run(19, type: 'Virtual Run'),
+        _run(21, name: 'From a GPX', file: 'activities/9000000021.gpx'),
+        _run(22, name: ''),
+      ])),
+      'activities/9000000001.fit.gz': gzip.encode(gpsFit()),
+      'activities/9000000002.fit': gpsFit(),
+      'activities/9000000003.fit': treadmillFit(),
+      'activities/9000000005.fit.gz': gzip.encode(gpsFit()),
+      'activities/9000000014.fit': gpsFit(),
+      'activities/9000000016.fit': utf8.encode('this is not a FIT file'),
+      'activities/9000000017.fit.gz': utf8.encode('this is not gzip'),
+      'activities/9000000020.fit': gpsFit(session: false),
+      'activities/9000000021.gpx': utf8.encode(_gpx),
+      'media/a1.jpg': utf8.encode('a'),
+    };
+
+/// A run recorded on a watch and one the linked account brought earlier.
+const _knownIds = {'strava:9000000014'};
+final _efforts = <RunEffort>[
+  (startedAt: DateTime.utc(2024, 3, 13, 6, 30, 40), distanceMetres: 10120),
+];
+
+void main() {
+  late Directory dir;
+  setUp(() => dir = Directory.systemTemp.createTempSync('strava_audit_'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  File english() => writeStravaZip('${dir.path}/strava.zip', _englishArchive());
+
+  test('a whole English archive: what is added, left out, already here '
+      'and failed', () async {
+    final r = await readWholeArchive(english(),
+        knownIds: _knownIds, efforts: _efforts);
+
+    expect(r.runs.map((x) => x.metadata!['strava_id']), [
+      for (final n in [1, 2, 3, 4, 11, 12, 17, 20, 19, 21, 22]) _id(n),
+    ]);
+    expect(r.leftOut, {
+      StravaLeftOutKind.ride: 2,
+      StravaLeftOutKind.swim: 1,
+      StravaLeftOutKind.yoga: 1,
+      StravaLeftOutKind.gym: 2,
+    });
+    expect(r.alreadyHere, 2);
+    expect(r.failures.items.map((f) => (f.name, f.reason)), [
+      ('File missing', ImportFailureReason.unparseable),
+      ('File corrupt', ImportFailureReason.unparseable),
+      ('No date', ImportFailureReason.unparseable),
+    ]);
+    expect(r.unreadableMaps.items.map((f) => (f.name, f.reason)), [
+      ('Gzip corrupt', ImportFailureReason.unparseable),
+    ]);
+    expect(r.photos, 0);
+
+    final byId = {for (final x in r.runs) x.metadata!['strava_id']: x};
+    expect(
+      [for (final n in [1, 11, 12]) byId[_id(n)]!.metadata!['activity_type']],
+      ['run', 'walk', 'hike'],
+    );
+    expect(
+      [for (final n in [1, 2, 3, 4, 17, 21]) byId[_id(n)]!.track.length],
+      [5, 5, 0, 0, 0, 2],
+    );
+    expect(byId[_id(3)]!.metadata!['indoor'], true);
+    expect(byId[_id(19)]!.metadata!['indoor'], true);
+    expect(byId[_id(4)]!.metadata!.containsKey('indoor'), isFalse);
+    expect(r.heartRate.keys, [byId[_id(3)]!.id],
+        reason: 'the treadmill file has heart rate and no positions');
+  });
+
+  test('a run whose file will not unpack is the csv row, without a map',
+      () async {
+    final r = await readWholeArchive(english(),
+        knownIds: _knownIds, efforts: _efforts);
+    final run = r.runs.singleWhere((x) => x.metadata!['strava_id'] == _id(17));
+    expect(run.track, isEmpty);
+    expect(run.distanceMetres, 5000);
+    expect(run.duration, const Duration(seconds: 1800));
+    expect(run.metadata!['title'], 'Gzip corrupt');
+    expect(r.unreadableMaps.items.single.startedAt, '2024-03-17T06:30:00.000Z');
+  });
+
+  test('a FIT cut off before its session keeps the points it has', () async {
+    final r = await readWholeArchive(english(),
+        knownIds: _knownIds, efforts: _efforts);
+    final run = r.runs.singleWhere((x) => x.metadata!['strava_id'] == _id(20));
+    expect(run.track, hasLength(5));
+    expect(run.track.map((w) => w.bpm), [140, 141, 142, 143, 144]);
+    expect(r.unreadableMaps.items.map((f) => f.name),
+        isNot(contains('Watch died')));
+  });
+
+  test('a run keeps what its csv row says: times, climb, heart rate, '
+      'cadence, notes', () async {
+    final r = await readWholeArchive(english(),
+        knownIds: _knownIds, efforts: _efforts);
+    final run = r.runs.first;
+    expect(run.id, stableRunIdFromExternalId('strava:9000000001'));
+    expect(run.externalId, 'strava:9000000001');
+    expect(run.startedAt, DateTime.utc(2024, 3, 1, 6, 30));
+    expect(run.duration, const Duration(seconds: 1800));
+    expect(run.distanceMetres, closeTo(5012.3, 0.01));
+    expect(run.track, hasLength(5));
+    final meta = {...run.metadata!}..remove('imported_at');
+    expect(meta, containsPair('title', 'Morning Run'));
+    expect(meta, containsPair('activity_type', 'run'));
+    expect(meta, containsPair('strava_id', '9000000001'));
+    expect(meta, containsPair('imported_from', 'strava'));
+    expect(meta, containsPair('strava_activity_type', 'Run'));
+    expect(meta, containsPair('avg_bpm', 151));
+    expect(meta, containsPair('max_bpm', 172));
+    expect(meta, containsPair('cadence_spm', 172));
+    expect(meta, containsPair('elevation_m', 42));
+    expect(meta,
+        containsPair('notes', 'Felt strong, "negative" split.\nWindy on the way back'));
+    expect(jsonEncode(meta), isNot(contains('left knee')),
+        reason: 'the private note is not kept');
+  });
+
+  test('a row with no Activity Name has no title, as on web', () async {
+    final r = await readWholeArchive(english(),
+        knownIds: _knownIds, efforts: _efforts);
+    final run = r.runs.singleWhere((x) => x.metadata!['strava_id'] == _id(22));
+    expect(run.metadata!.containsKey('title'), isFalse);
+  });
+
+  test('a row that fails with no Activity Name is named by its id', () async {
+    final r = await readWholeArchive(writeStravaZip('${dir.path}/s.zip', {
+      'activities.csv': utf8.encode(fullStravaCsv([
+        _run(1, name: '', file: 'activities/gone.fit'),
+        _run(2, name: '', file: 'activities/2.fit.gz'),
+      ])),
+      'activities/2.fit.gz': const [],
+    }));
+    expect(r.failures.items.single.name, _id(1));
+    expect(r.unreadableMaps.items.single.name, _id(2));
+    expect(r.runs.single.externalId, 'strava:${_id(2)}');
+  });
+
+  test('the whole archive a second time adds nothing and fails the same rows',
+      () async {
+    final first = await readWholeArchive(english(),
+        knownIds: _knownIds, efforts: _efforts);
+    final second = await readWholeArchive(english(), knownIds: {
+      ..._knownIds,
+      for (final x in first.runs) x.externalId!,
+    }, efforts: _efforts);
+    expect(second.runs, isEmpty);
+    expect(second.alreadyHere, first.alreadyHere + first.runs.length);
+    expect(second.leftOut, first.leftOut);
+    expect(second.failures.items.map((f) => f.name),
+        first.failures.items.map((f) => f.name));
+  });
+
+  test('an account in a language read by position, in miles, with day-first '
+      'dates', () async {
+    FullStravaRow row(String id, String date, String type,
+            {String shown = '3,11', double metres = 5005, bool full = false}) =>
+        FullStravaRow(
+          id: id,
+          date: date,
+          name: 'Actividad $id',
+          type: type,
+          shown: shown,
+          metres: metres,
+          gainM: full ? 30 : null,
+          avgHr: full ? 150 : null,
+          maxHr: full ? 170 : null,
+          cadence: full ? 85 : null,
+        );
+    final r = await readWholeArchive(writeStravaZip('${dir.path}/es.zip', {
+      'activities.csv': utf8.encode(fullStravaCsv([
+        row('1', '10 mar 2024 6:30:00', 'Carrera', full: true),
+        row('2', '11/03/2024 06:30:00', 'Carrera de montaña'),
+        row('3', '12.03.2024, 06:30:00', 'Caminata'),
+        row('4', '13 mar 2024 6:30:00', 'Vuelta ciclística',
+            shown: '24,85', metres: 40000),
+        row('5', '14 mar 2024 6:30:00', 'Natación'),
+        row('6', '15 mar 2024 6:30:00', 'Yoga'),
+      ], header: spanishStravaHeader)),
+    }));
+    expect(r.failures.items, isEmpty);
+    expect(r.leftOut, {
+      StravaLeftOutKind.ride: 1,
+      StravaLeftOutKind.swim: 1,
+      StravaLeftOutKind.yoga: 1,
+    });
+    expect(
+      r.runs.map((x) =>
+          (x.startedAt, x.metadata!['activity_type'], x.distanceMetres)),
+      [
+        (DateTime.utc(2024, 3, 10, 6, 30), 'run', 5005.0),
+        (DateTime.utc(2024, 3, 11, 6, 30), 'run', 5005.0),
+        (DateTime.utc(2024, 3, 12, 6, 30), 'walk', 5005.0),
+      ],
+    );
+    final meta = r.runs.first.metadata!;
+    expect(r.runs.first.duration, const Duration(seconds: 1800));
+    expect(
+      [meta['elevation_m'], meta['avg_bpm'], meta['max_bpm'], meta['cadence_spm']],
+      [30, 150, 170, 170],
+    );
+  });
+
+  test('an old export with one Distance column in miles is read in miles',
+      () async {
+    final r = await readWholeArchive(writeStravaZip('${dir.path}/mi.zip', {
+      'activities.csv': utf8.encode(
+          'Activity ID,Activity Date,Activity Name,Activity Type,'
+          'Elapsed Time,Distance (mi),Filename\n'
+          '1,"Mar 1, 2024, 6:30:00 AM",Lunch Run,Run,1800,3.11,\n'),
+    }));
+    expect(r.runs.single.distanceMetres, closeTo(5005, 1));
+  });
+
+  group('member names written with backslashes', () {
+    Future<void> sameAsSlashes(String folder) async {
+      final slashes = await readWholeArchive(english(),
+          knownIds: _knownIds, efforts: _efforts);
+      final zip = writeStravaZip(
+        '${dir.path}/windows.zip',
+        {..._englishArchive(), 'activities/': const [], 'media/': const []},
+        folder: folder,
+        separator: r'\',
+      );
+      final r = await readWholeArchive(zip,
+          knownIds: _knownIds, efforts: _efforts);
+
+      expect(r.runs.map((x) => x.id), slashes.runs.map((x) => x.id));
+      expect(r.runs.map((x) => x.track.length),
+          slashes.runs.map((x) => x.track.length));
+      expect(r.failures.items.map((f) => f.name),
+          slashes.failures.items.map((f) => f.name));
+      expect(r.unreadableMaps.items.map((f) => f.name),
+          slashes.unreadableMaps.items.map((f) => f.name));
+      expect(r.heartRate.keys, slashes.heartRate.keys);
+      expect(r.photos, slashes.photos);
+      expect(readStravaArchiveMembers(zip.path, ['media/a1.jpg', 'media/'])
+          .map((name, bytes) => MapEntry(name, utf8.decode(bytes))),
+          {'media/a1.jpg': 'a'});
+    }
+
+    test('at the root (`activities\\1.fit.gz`) import the same runs',
+        () => sameAsSlashes(''));
+
+    test('one folder down (`export_1\\activities.csv`) import the same runs',
+        () => sameAsSlashes('export_1/'));
+  });
+
+  test('a gzip member cut short, and one of random bytes, are runs without '
+      'a map', () async {
+    final whole = gzip.encode(gpsFit());
+    final noise = Random(1638);
+    final r = await readWholeArchive(writeStravaZip('${dir.path}/gz.zip', {
+      'activities.csv': utf8.encode(fullStravaCsv([
+        _run(1, name: 'Cut short', file: 'activities/1.fit.gz'),
+        _run(2, name: 'Header only', file: 'activities/2.fit.gz'),
+        _run(3, name: 'Random bytes', file: 'activities/3.fit.gz'),
+        _run(4, name: 'Whole', file: 'activities/4.fit.gz'),
+        _run(5, name: 'Two members', file: 'activities/5.gpx.gz'),
+      ])),
+      'activities/1.fit.gz': whole.sublist(0, whole.length ~/ 2),
+      'activities/2.fit.gz': whole.sublist(0, 10),
+      'activities/3.fit.gz': [for (var i = 0; i < 512; i++) noise.nextInt(256)],
+      'activities/4.fit.gz': whole,
+      'activities/5.gpx.gz': [
+        ...gzip.encode(utf8.encode(_gpx.substring(0, 60))),
+        ...gzip.encode(utf8.encode(_gpx.substring(60))),
+      ],
+    }));
+    expect(r.failures.items, isEmpty);
+    expect(r.unreadableMaps.items.map((f) => f.name),
+        ['Cut short', 'Header only', 'Random bytes']);
+    expect(r.runs.map((x) => x.track.length), [0, 0, 0, 5, 2]);
+    expect(r.runs.map((x) => x.distanceMetres), everyElement(5000));
+  });
+
+  group('the import service', () {
+    late LocalRunStore store;
+    late File state;
+
+    setUp(() async {
+      state = File('${dir.path}/strava_import.json');
+      store = LocalRunStore();
+      await store.init(overrideDirectory: Directory('${dir.path}/runs'));
+    });
+
+    test('keeps a run whose file will not unpack and names it apart from '
+        'the failures, across a relaunch', () async {
+      final zip = writeStravaZip('${dir.path}/two.zip', {
+        'activities.csv': utf8.encode(fullStravaCsv([
+          _run(1, name: 'Gzip corrupt', file: 'activities/1.fit.gz'),
+          _run(2, name: 'Gone', file: 'activities/2.fit'),
+          _run(3),
+        ])),
+        'activities/1.fit.gz': utf8.encode('this is not gzip'),
+      });
+      StravaImportService.debugUseStateFile(store, state);
+      final service = StravaImportService.of(store)..start(zip.path);
+      await service.debugRunning;
+
+      expect(service.progress.phase, StravaImportPhase.done);
+      expect(service.progress.added, 2);
+      expect(service.failures.items.map((f) => f.name), ['Gone']);
+      expect(service.unreadableMaps.items.map((f) => f.name), ['Gzip corrupt']);
+      expect(store.summaries.map((s) => s.externalId).toSet(),
+          {'strava:${_id(1)}', 'strava:${_id(3)}'});
+
+      StravaImportService.debugUseStateFile(store, state);
+      final relaunched = StravaImportService.of(store);
+      await relaunched.resume();
+      expect(relaunched.unreadableMaps.items.map((f) => f.name),
+          ['Gzip corrupt']);
+
+      await relaunched.dismiss();
+      expect(relaunched.unreadableMaps.isEmpty, isTrue);
+    });
+
+    test('a position saved before unreadable maps were kept still resumes',
+        () async {
+      state.writeAsStringSync(jsonEncode({
+        'v': 1,
+        'path': null,
+        'owner': null,
+        'phase': 'done',
+        'tries': 0,
+        'rows': 1,
+        'next_row': 1,
+        'added': 1,
+        'already_here': 0,
+        'left_out': <String, int>{},
+        'photos': 0,
+        'heart_rate_dropped': 0,
+        'first_run': null,
+        'last_run': null,
+        'failures': <Object>[],
+        'failures_truncated': 0,
+      }));
+      StravaImportService.debugUseStateFile(store, state);
+      final service = StravaImportService.of(store);
+      await service.resume();
+      expect(service.progress.phase, StravaImportPhase.done);
+      expect(service.unreadableMaps.isEmpty, isTrue);
+    });
+  });
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { page } from '$app/state';
@@ -40,10 +41,15 @@
 	let savingDraft = $state(false);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	/// The earlier sets a progression scheme reads could not be loaded, so
+	/// `steps` hold the routine's own targets. Said before the first set, while
+	/// a retry can still change them.
+	let historyFailed = $state(false);
 
 	async function load() {
 		loading = true;
 		loadError = null;
+		historyFailed = false;
 		routine = null;
 		draft = null;
 		outdatedDraft = null;
@@ -84,7 +90,11 @@
 				})),
 			};
 			const expanded = expandRoutineSteps(planned).steps;
-			steps = await prefillFromProgression(expanded, detail).catch(() => expanded);
+			steps = await prefillFromProgression(expanded, detail).catch((e) => {
+				console.error('gym session: progression prefill failed', e);
+				historyFailed = true;
+				return expanded;
+			});
 			if (found) {
 				// Resuming unchecked could rewrite the logged sets, and starting
 				// over would fork a second draft, so a failed read here is an error.
@@ -140,9 +150,10 @@
 		>();
 		// One batched RPC for every schemed exercise (lastSessionSets filters the
 		// flat result by normalised key) instead of a round-trip per exercise.
-		const history = await fetchExerciseSetHistoryBatch(
+		const { sets: history, error } = await fetchExerciseSetHistoryBatch(
 			[...byKey.values()].map((e) => e.exercise_name),
 		);
+		if (error) throw dbError(error);
 		for (const [key, ex] of byKey) {
 			const last = lastSessionSets(history, ex.exercise_name);
 			if (!last) continue;
@@ -239,6 +250,16 @@
 		</div>
 	{:else if steps.length === 0}
 		<p class="not-found">{t('gym.review.empty')}</p>
+	{:else if historyFailed}
+		<div class="not-found" role="alert" data-testid="session-history-error">
+			<p>{t('gym.historyLoadFailed')}</p>
+			<button class="btn btn-primary" onclick={load}>{t('gym.routine.retry')}</button>
+			<button
+				class="btn btn-outline"
+				onclick={() => (historyFailed = false)}
+				data-testid="session-start-without-history">{t('gym.session.start')}</button
+			>
+		</div>
 	{:else}
 		<PageHeader kicker={t('gym.session.title')} title={routine.title} />
 		<GymSessionRunner {routine} {steps} {draft} {onfinish} {oncancel} />

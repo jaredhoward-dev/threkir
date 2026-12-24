@@ -628,7 +628,7 @@ void main() {
       expect(m.containsKey('imported_at'), isTrue);
     });
 
-    test('blank activity name falls back to "Strava import"', () async {
+    test('blank activity name stores no title', () async {
       final zip = await writeZip(
         tmpDir,
         csvContent: csv([
@@ -640,7 +640,7 @@ void main() {
       );
 
       final r = await readWholeArchive(zip);
-      expect(r.runs.single.metadata!['title'], 'Strava import');
+      expect(r.runs.single.metadata!.containsKey('title'), isFalse);
     });
   });
 

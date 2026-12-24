@@ -1026,7 +1026,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(AlertDialog),
-            matching: find.widgetWithText(FilledButton, 'Deny'),
+            matching: find.widgetWithText(TextButton, 'Deny'),
           ),
         );
       });

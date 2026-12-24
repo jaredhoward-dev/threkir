@@ -1713,6 +1713,17 @@ action can honestly be reversed:
   something the actor could not reconstruct, or when the row is an authored
   reusable artefact rather than a line of data (a routine, a saved meal, a
   plan).
+- **Goes to Recently deleted** (web: a food entry, gym workout, gym routine or
+  session plan, while the `recently_deleted` switch is on, decisions § 3225) →
+  the item keeps whichever guard it had. A workout, routine or plan keeps its
+  dialog, which becomes a choice of two outcomes, restorable or **Delete for
+  good**, so no undo bar follows it: use `DeleteItemDialog`, never a
+  `ConfirmDialog` of your own. A food entry keeps the undo bar and no dialog;
+  its Delete for good is in Recently deleted. After the move, say so with
+  `toastMovedToTrash`, which links there. The delete itself goes through
+  `deleteItem`: a promised restore is never swapped for a permanent delete, and
+  a failed move deletes nothing. A run does the same under its own switch,
+  `recently_deleted_runs`, one at a time or in bulk (decisions § 3237).
 
 **One intent, one undo — including a bulk delete.** Dismissing a collapsed group
 of N notifications is a single intent, so it takes a single slot: one `commit`
@@ -1798,6 +1809,19 @@ are mobile-specific:
   gone self-heals. All three are pinned per call site by the
   `deferred-commit undo outlives its surface` group in
   `architecture_guards_test.dart`.
+- **Every delete dialog is `confirmDestructive`** (`lib/widgets/confirm_destructive.dart`),
+  which scrolls; a plain `AlertDialog` cuts its body off at 320 dp and 2x text.
+  A dialog with more than a yes and a no (a field, a third way out) builds its
+  own with `scrollable: true`. `delete_dialog_guard_test.dart` fails anything
+  else.
+- **An item Recently deleted can keep** (a gym workout, an unfinished session, a
+  routine) asks through `confirmDeleteItem` (`lib/widgets/delete_item_dialog.dart`):
+  a choice between two deletes, one of which cannot be reversed, so a dialog
+  and no undo. A food entry keeps its undo, with Delete for good as a second
+  button on the bar that asks before it runs. Neither says an item can be
+  restored, or cannot, unless the phone knows (decisions § 3226). Runs, one or
+  many, ask through `confirmDeleteRuns` and are deleted by
+  `deleteRunsEverywhere` (decisions § 3237).
 
 ### Where a whole-entity delete lives — never the primary slot
 
@@ -1844,6 +1868,17 @@ The web twins of ui_kit's `FilterBar` / `AppSearchField` (§ Mobile hub tabs and
 - **Every page the sidebar links to says its name in a visible `PageHeader`**, the sidebar's label for it, as the mobile app's bottom-nav roots do (issue #1374): `/runs` and `/history` carried only a visually hidden h1. `/messages`, a two-pane inbox whose list pane heads itself, is the one exemption, named with its reason in the guard. Web keeps the header static rather than collapsing it: a desktop page has the room, the sidebar already names the surface, and the browser's own chrome is the slim bar.
 - **A sidebar root's header is one shape, mirroring the mobile `RootPage`** (decisions § 2584): the name with no `kicker` and no `subtitle`; the page's one primary action at the end of that row in `actions` (the web analogue of the mobile FAB), as a `btn btn-primary` with its `add` glyph and a label that does not type its own "+"; secondary actions in the control row under it. A root with sub-tabs puts the strip under the title, and no tab renders a title of its own: the run surface's `RunSurfaceTabs` owns the one `PageHeader` ("Training", `nav.runs`) and takes each tab's `actions` / `help`, so `/runs`, `/plans`, `/races` and `/routes` put the title, the button and the strip at the same height; `/social` swaps its title-row action with the active tab (Create club, Create challenge). A page opened from a tab (`/races/course-suggestions`) is a pushed page with a back link and no strip. `page_chrome_guard.test.ts` fails a root `PageHeader` with a kicker or subtitle and a page that renders `RunSurfaceTabs` and its own `PageHeader`; `run-surface-page-rhythm.spec.ts` measures the title, the button and the strip across the tabs.
 - `apps/web/src/lib/page_chrome_guard.test.ts` fails a hand-built search field or a `.page-header` class outside these components (a search field is an `<input type="search">`, or a text input that presents itself as search through its role, placeholder, label, id, class or test id, or a `search` glyph beside it: `SocialClubs` and four pickers built theirs as `type="text"`; the place-search comboboxes over the route builder and heatmap maps are allowed, since their results dropdown follows focus), a filter dropdown left on a list page's bar (a `<select class="toolbar-select">`; `/routes` moved its surface, distance and sort into the sheet and its Starred button became the bar's lone-chip toggle), and a route page (`src/routes/**/+page.svelte`) that renders a raw `<h1>` of its own (a `visually-hidden` h1 is exempt). The h1 allowlist names, per file, the pages that are not an ordinary app page: the landing and compare pages, `/learn`, the legal documents, the public `/share` cards, auth, onboarding and token-link cards, entity heroes (run, route, segment, race, club, event, profile, plan, live, recap, park pages) and a few one-offs (the guided library's marketing hero, a help guide article, the printable roadbook, the route builder). Every allowlist may only shrink: an entry that no longer needs its exemption fails too.
+
+## Web page header actions
+
+What a `PageHeader`'s `actions` slot may hold (issue #1686, decisions § 3234). It applies § Every screen's one filled primary and § Overflow menus' web rule to the header.
+
+- **At most one filled primary**, the thing the reader came to do. If the page draws that action beside its content, as the session plan page does with Start, the header has none.
+- **At most two other buttons beside it.** Three or more occasional actions are one `ActionMenu`, each row with its icon and description.
+- **A delete is never a header button.** It is the menu's last row (`destructive: true`), or a `DangerZone` for an entity other people depend on (§ Where a whole-entity delete lives).
+- A chip that states something (Private, Partial) is not an action: it goes in `sub` or under the title, not among the buttons.
+
+Copy `routes/sessions/[id]/+page.svelte` (four actions in one menu) or `routes/gym/routines/+page.svelte` (one primary, one other). `apps/web/src/lib/page_chrome_guard.test.ts` counts the buttons and links in the slot and fails a third beside the primary, or any `btn-danger`; `HEADER_ACTIONS_LEFT` names the three pages from before the rule, and may only shrink. It does not judge which action is the primary.
 
 ## Web list cards — `ListCard`
 
@@ -2001,6 +2036,28 @@ Every create / edit editor (`ClubEditor`, `EventEditor`, `RunEditor`, `GymEditor
 - The bordered checkbox option-card (activity waiver, charge toggle, share-to-feed, make-public) is `.toggle-row` — don't roll a new `.waiver-toggle` / `.share-row` / `.checkbox-card`.
 - Native checkbox / radio colour is the global `accent-color: var(--color-primary)` rule (also in `app.css`), not a per-editor declaration.
 - Dense builders (`RoutineEditor`, `SessionPlanEditor`) intentionally use the shared global `.section-label` (uppercase micro-label) for labels that double as set-grid column headers — that's a shared primitive, not duplication, and is left uppercase by design.
+
+### Every field has a visible label
+
+- **The label stays on screen when the field is filled in.** A placeholder is an example of an answer ("e.g. Vinyasa"), never the field's name, and an `aria-label` alone leaves a sighted reader without one. `SessionPlanEditor.svelte` labels its block and movement names this way; `ClubEditor.svelte` labels each link and keeps the URL shape in the placeholder.
+- **A field made of several boxes has one visible name**, a `<legend>` or `.field-label` over the group, and each box its own `aria-label` ("Goal hours"). `WorkoutEditor.svelte`'s race goal time does this.
+- **In a grid, the column caption is the visible label** (`RoutineEditor.svelte`'s set grid), and every cell still has an `aria-label`.
+- **Optional is said in the label** with `.optional`, not in the placeholder or the help text.
+- Exempt: a search field (`AppSearchField`), and a one-box composer (a comment, a chat message) whose send button says what it is.
+
+No guard checks this: whether a caption is visible above a cell is a matter of layout, which the markup alone does not say. The exercise name in `GymEditor.svelte` and `RoutineEditor.svelte`, and the title and notes on `/runs/[id]`'s edit form, still have only a placeholder; fix one when you next touch it.
+
+### How much help text a form shows
+
+The next section says which controls must explain themselves. This one limits the total.
+
+- **One help text per control, two short sentences at most.** Anything longer belongs in a help guide.
+- **Boxes that share a meaning share one line.** `ClubEditor.svelte`'s four links point at a single hint under the group.
+- **A repeated block shows its help once**, as the next section requires.
+- **A field that its label already explains gets none**, such as a notes box.
+- **Settings most people leave alone are folded**, with their help inside: `SessionPlanEditor.svelte` keeps them in a `<details>` whose summary line states the current values, and opens a movement's or a block's fields, help included, only when it is picked.
+
+`control_hints_guard.test.ts` enforces the minimum, an explanation per control on a swept surface. Nothing counts the maximum, so check it on the rendered form.
 
 ### A control on a swept surface carries a one-line explanation
 

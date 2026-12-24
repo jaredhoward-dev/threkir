@@ -13,29 +13,46 @@ import '../plan_app_change.dart';
 import '../plan_app_change_api.dart';
 import '../plan_draft_start.dart';
 import '../server_refresh.dart';
-import '../training.dart' show fmtKm, workoutKindFromDb;
+import '../training.dart' show fmtHms, fmtKm, workoutKindFromDb;
 import '../training_labels.dart';
 import 'confirm_destructive.dart';
 import 'top_banner.dart';
 
+/// A race's time is its goal, so it is said beside the distance; any other
+/// workout has one size.
 String _describe(
     AppLocalizations l10n, String tag, PlanAppWorkoutState s) {
   final day = formatDowDateShort(DateTime.parse(s.scheduledDate), tag);
   final kind = workoutKindLabel(l10n, workoutKindFromDb(s.kind));
   final distance = s.distanceM;
   final duration = s.durationS;
-  final size = distance != null
-      ? ' · ${fmtKm(distance)}'
-      : duration != null
-          ? ' · ${l10n.planChangeMinutes((duration / 60).round())}'
-          : '';
-  return '$day · $kind$size';
+  final name = s.raceName;
+  final priority = s.racePriority;
+  return [
+    day,
+    kind,
+    if (s.kind == 'race') ...[
+      ?name,
+      if (distance != null) fmtKm(distance),
+      if (duration != null) l10n.planAppChangeRaceGoal(fmtHms(duration.round())),
+      if (priority != null) l10n.planAppChangeRacePriority(priority),
+    ] else if (distance != null)
+      fmtKm(distance)
+    else if (duration != null)
+      l10n.planChangeMinutes((duration / 60).round()),
+  ].join(' · ');
 }
 
 List<String> planAppChangeLineTexts(
     AppLocalizations l10n, String tag, PlanAppChangeLines lines) {
   String d(PlanAppWorkoutState s) => _describe(l10n, tag, s);
+  String time(int? s) => s == null ? l10n.planAppChangeGoalNone : fmtHms(s);
+  final goal = lines.goal;
   return [
+    if (goal != null) ...[
+      l10n.planAppChangeLineGoal(time(goal.beforeS), time(goal.afterS)),
+      if (goal.pacesFollow) l10n.planAppChangeLineGoalPaces,
+    ],
     for (final line in lines.lines)
       switch (line.kind) {
         PlanAppChangeKind.added => l10n.planAppChangeLineAdded(d(line.after)),
@@ -65,6 +82,7 @@ String? undoRefusalText(AppLocalizations l10n, String tag, Object error) {
   return switch (r.reason) {
     UndoRefusalReason.done => l10n.planAppChangeUndoRefusedDone(day),
     UndoRefusalReason.changed => l10n.planAppChangeUndoRefusedChanged(day),
+    UndoRefusalReason.goalChanged => l10n.planAppChangeUndoRefusedGoal,
     UndoRefusalReason.removed => l10n.planAppChangeUndoRefusedRemoved,
     UndoRefusalReason.dayTaken => l10n.planAppChangeUndoRefusedDayTaken,
     UndoRefusalReason.steps => l10n.planAppChangeUndoRefusedSteps,

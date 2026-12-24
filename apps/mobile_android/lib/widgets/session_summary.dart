@@ -136,6 +136,9 @@ class _SessionSummaryState extends State<SessionSummary> {
                       child: Text([
                         if (s.step.roundCount > 1)
                           l10n.sessionRunRound(s.step.round, s.step.roundCount),
+                        if (s.step.repeatCount > 1)
+                          l10n.sessionRunRepeat(
+                              s.step.repeat, s.step.repeatCount),
                         if (s.step.side == SessionSide.left)
                           l10n.sessionRunLeftSide,
                         if (s.step.side == SessionSide.right)

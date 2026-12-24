@@ -1356,7 +1356,7 @@ void main() {
       // place (home/work) on public shares. The remove-marker tap and the
       // Clear-all button used to drop zones with no confirmation; web
       // confirms the equivalent removeZone. The fix requires both to route
-      // through a showDialog<bool> confirm, and the marker to carry a
+      // through confirmDestructive, and the marker to carry a
       // Semantics label (it was a bare GestureDetector under 48dp).
       final source =
           File('lib/screens/privacy_zones_screen.dart').readAsStringSync();
@@ -1364,8 +1364,8 @@ void main() {
           reason: 'the zone marker tap must go through _confirmRemoveZone');
       expect(source, contains('_confirmClearAll'),
           reason: 'Clear-all must go through _confirmClearAll');
-      expect(source, contains('showDialog<bool>'),
-          reason: 'both confirms present an AlertDialog');
+      expect('confirmDestructive('.allMatches(source).length, 2,
+          reason: 'both confirms present the shared dialog');
       expect(source, contains('privacyZonesRemoveSemantics'),
           reason: 'the remove marker must carry a Semantics label');
       // The Clear-all button must not wipe zones directly from onPressed.
@@ -5803,6 +5803,9 @@ void main() {
       // An agreement, not a confirm: accepting joins the club and declining
       // leaves the caller where it was, so neither button can lose data.
       'widgets/activity_waiver_dialog.dart::l10n.clubWaiverTitle': 1,
+      // Lets a connected app edit and delete: allowing it changes nothing by
+      // itself, and the same row lowers it again without asking.
+      'widgets/connected_app_level.dart::l10n.connectedAppsLevelEditConfirmTitle(appName)': 1,
       'widgets/nutrition_log_sheet.dart::widget.result.name': 1,
       // Submits a rating; Cancel files nothing and a review can be re-rated.
       'widgets/route_review_dialog.dart::l10n.routeDetailRateDialogTitle': 1,

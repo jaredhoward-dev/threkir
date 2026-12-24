@@ -1,0 +1,233 @@
+import 'dart:convert';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:test/test.dart';
+
+/// An import whose first push was put off goes up through the ordinary batch,
+/// which compares it with the account like the import's own push did
+/// (decisions § 3211).
+class _FakeServer extends http.BaseClient {
+  final List<Map<String, dynamic>> held = [];
+  final List<Map<String, dynamic>> sent = [];
+  bool readsFail = false;
+  bool writesFail = false;
+  int reads = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (!request.url.path.endsWith('/rest/v1/runs')) {
+      return _json(const <Object>[], 200, request);
+    }
+    if (request.method != 'GET') {
+      if (writesFail) return _json({'message': 'down'}, 403, request);
+      final body = jsonDecode((request as http.Request).body);
+      sent.addAll([
+        for (final r in body is List ? body : [body]) r as Map<String, dynamic>,
+      ]);
+      return _json(const <Object>[], 201, request);
+    }
+    reads++;
+    if (readsFail) return _json({'message': 'down'}, 403, request);
+    final asked = request.url.queryParametersAll;
+    bool named(String column, Object? value) =>
+        !(asked[column]?.any((f) => f.startsWith('in.')) ?? false) ||
+        asked[column]!.any((f) => value != null && f.contains('$value'));
+    return _json([
+      for (final r in held)
+        if (named('id', r['id']) && named('external_id', r['external_id'])) r,
+    ], 200, request);
+  }
+
+  static http.StreamedResponse _json(
+          Object body, int status, http.BaseRequest request) =>
+      http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(body))), status,
+          headers: {'content-type': 'application/json'}, request: request);
+}
+
+final _seven = DateTime.utc(2026, 4, 9, 7);
+
+Run _run(
+  String id, {
+  RunSource source = RunSource.healthconnect,
+  String? externalId,
+  Map<String, dynamic>? metadata,
+  List<Waypoint> track = const [],
+}) =>
+    Run(
+      id: id,
+      startedAt: _seven,
+      duration: const Duration(minutes: 30),
+      distanceMetres: 5000,
+      track: track,
+      source: source,
+      externalId: externalId,
+      metadata: metadata,
+    );
+
+Map<String, dynamic> _row(String id,
+        {String? externalId, String? restoredAt}) =>
+    {
+      'id': id,
+      'external_id': externalId,
+      'started_at': '2026-04-09T07:01:30+00:00',
+      'distance_m': 5060,
+      'restored_at': restoredAt,
+    };
+
+void main() {
+  late _FakeServer fake;
+  late SupabaseClient client;
+  late ApiClient api;
+
+  setUp(() async {
+    fake = _FakeServer();
+    client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
+        httpClient: fake);
+    await client.auth.setInitialSession(jsonEncode({
+      'access_token': 'fake-token',
+      'token_type': 'bearer',
+      'user': {
+        'id': 'user-1',
+        'aud': 'authenticated',
+        'app_metadata': <String, dynamic>{},
+        'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    }));
+    api = ApiClient.withClient(client);
+  });
+  tearDown(() => client.dispose());
+
+  List<Object?> sentIds() => [for (final r in fake.sent) r['id']];
+
+  for (final (what, run) in [
+    ('Health Connect', _run('here', externalId: 'healthconnect:1')),
+    ('HealthKit', _run('here', source: RunSource.healthkit)),
+    (
+      'CSV',
+      _run('here',
+          source: RunSource.app, metadata: const {'imported_from': 'csv'})
+    ),
+    (
+      'restored',
+      _run('here',
+          source: RunSource.app,
+          metadata: const {'restored_at': '2026-12-23T00:00:00Z'})
+    ),
+  ]) {
+    test('a $what run the account has from another source is not sent',
+        () async {
+      fake.held.add(_row('there', externalId: 'strava:1'));
+      final outcome = await api.saveRunsBatch([run]);
+      expect(outcome.alreadyStored, {'here': 'there'});
+      expect(outcome.failedIds, isEmpty);
+      expect(fake.sent, isEmpty);
+    });
+  }
+
+  test('one held under another id by its external id is not sent', () async {
+    fake.held.add({
+      ..._row('there', externalId: 'healthconnect:1'),
+      'started_at': '2020-01-01T00:00:00+00:00',
+    });
+    final outcome =
+        await api.saveRunsBatch([_run('here', externalId: 'healthconnect:1')]);
+    expect(outcome.alreadyStored, {'here': 'there'});
+    expect(fake.sent, isEmpty);
+  });
+
+  group('a copy that holds more than the account\'s row', () {
+    const trace = [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.1, lng: 2.1)];
+    final notes = _run('here', metadata: const {'notes': 'Windy'});
+    for (final (what, run, row, more) in [
+      ('a trace it lacks', _run('here', track: trace), const {}, true),
+      (
+        'a trace it has too',
+        _run('here', track: trace),
+        const {'track_url': 'user-1/there.json.gz'},
+        false
+      ),
+      ('notes it lacks', notes, const {}, true),
+      ('notes where it has some', notes, const {'notes': 'Hot'}, false),
+      ('nothing it lacks', _run('here'), const {}, false),
+    ]) {
+      test('$what: ${more ? 'said' : 'not said'}', () async {
+        fake.held.add({..._row('there'), ...row});
+        final outcome = await api.saveRunsBatch([run]);
+        expect(outcome.alreadyStored, {'here': 'there'});
+        expect(outcome.holdsMore, more ? {'here'} : isEmpty);
+        expect(fake.sent, isEmpty);
+        expect((await api.saveImportedRuns([run])).holdsMore,
+            outcome.holdsMore);
+      });
+    }
+
+    test('is said of one matched by its external id too', () async {
+      fake.held.add(_row('there', externalId: 'healthconnect:1'));
+      final outcome = await api.saveRunsBatch(
+          [_run('here', externalId: 'healthconnect:1', track: trace)]);
+      expect(outcome.holdsMore, {'here'});
+    });
+  });
+
+  test('a run recorded here is never compared', () async {
+    fake.held.add(_row('there'));
+    final outcome = await api.saveRunsBatch([
+      _run('phone', source: RunSource.app),
+      _run('wrist', source: RunSource.watch),
+    ]);
+    expect(outcome.alreadyStored, isEmpty);
+    expect(sentIds(), ['phone', 'wrist']);
+    expect(fake.reads, 0);
+  });
+
+  test('an import the account holds under its own id is updated, however near '
+      'another run it is', () async {
+    fake.held.addAll([_row('here'), _row('there')]);
+    final outcome = await api.saveRunsBatch([_run('here')]);
+    expect(outcome.alreadyStored, isEmpty);
+    expect(sentIds(), ['here']);
+  });
+
+  test('a comparison that fails keeps the imports waiting and sends the rest',
+      () async {
+    fake.readsFail = true;
+    final outcome = await api
+        .saveRunsBatch([_run('import'), _run('own', source: RunSource.app)]);
+    expect(outcome.retryable, {'import'});
+    expect(outcome.alreadyStored, isEmpty);
+    expect(sentIds(), ['own']);
+  });
+
+  test('with only imports to send, a comparison that fails is a failed push',
+      () async {
+    fake.readsFail = true;
+    await expectLater(api.saveRunsBatch([_run('import')]), throwsA(anything));
+    expect(fake.sent, isEmpty);
+  });
+
+  test('a restored run keeps its stamp when the account did not have it, and '
+      'loses it when the account did', () async {
+    const stamp = {'restored_at': '2026-12-23T00:00:00Z', 'title': 'Loop'};
+    Run restored(String id) =>
+        _run(id, source: RunSource.app, metadata: stamp);
+
+    await api.saveRunsBatch([restored('new')]);
+    expect(fake.sent.single['metadata'], containsPair('restored_at', isNotNull));
+
+    fake.sent.clear();
+    fake.held.add(_row('old'));
+    await api.saveRunsBatch([restored('old')]);
+    final metadata = fake.sent.single['metadata'] as Map;
+    expect(metadata, isNot(contains('restored_at')));
+    expect(metadata['title'], 'Loop');
+
+    fake.sent.clear();
+    fake.held.single['restored_at'] = '2026-12-23T00:00:00Z';
+    await api.saveRunsBatch([restored('old')]);
+    expect(fake.sent.single['metadata'], contains('restored_at'));
+  });
+}

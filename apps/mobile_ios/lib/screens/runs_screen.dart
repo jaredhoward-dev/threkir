@@ -10,7 +10,6 @@ import 'package:ui_kit/ui_kit.dart'
     show
         ActiveFilter,
         AppSearchField,
-        AppSemanticColors,
         AppSpace,
         ChoiceChipOption,
         EmptyState,
@@ -43,12 +42,14 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
 import '../preferences.dart';
+import '../deleted_items.dart';
 import '../run_deletion.dart';
 import '../server_refresh.dart';
 import '../runs_history_items.dart';
 import '../social_service.dart';
 import '../settings_sync.dart';
 import '../widgets/activity_timeline_list.dart';
+import '../widgets/delete_runs_dialog.dart';
 import '../widgets/error_state.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/single_flight.dart';
@@ -342,9 +343,9 @@ class _RunsScreenState extends State<RunsScreen>
     var failed = false;
     try {
       final fresh = await api
-          .fetchGymWorkoutsWithSets(limit: 100)
+          .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
           .timeout(kBackendLoadTimeout);
-      await gymStore.replaceFromServer(fresh, fetchLimit: 100);
+      await gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
     } catch (e) {
       failed = true;
       debugPrint('History gym hydrate failed: $e');
@@ -843,7 +844,8 @@ class _RunsScreenState extends State<RunsScreen>
     if (_syncing) return;
     final l10n = AppLocalizations.of(context);
     final api = widget.apiClient;
-    if (api == null || api.userId == null) {
+    final userId = api?.userId;
+    if (api == null || userId == null) {
       showTopBanner(context, l10n.historySignInToSync);
       return;
     }
@@ -866,6 +868,9 @@ class _RunsScreenState extends State<RunsScreen>
 
     setState(() => _syncing = true);
     int synced = 0;
+    int alreadyHere = 0;
+    int inTrash = 0;
+    int parked = 0;
     String? lastError;
 
     try {
@@ -873,19 +878,31 @@ class _RunsScreenState extends State<RunsScreen>
       if (outcome.blocked.isNotEmpty) {
         await widget.runStore.markBlocked(outcome.blocked);
       }
+      final stored = outcome.alreadyStored;
+      await widget.runStore.yieldToStored(stored,
+          owner: userId, holdsMore: outcome.holdsMore);
+      parked = stored.keys
+          .where((id) => widget.runStore.blockedReason(id) != null)
+          .length;
+      inTrash = outcome.inTrash
+          .where((id) => widget.runStore.blockedReason(id) == null)
+          .length;
+      alreadyHere = stored.length - parked - inTrash;
       final failed = outcome.failedIds;
       // Same partial-success contract as SyncService — only mark
       // the runs whose track upload succeeded.
-      await widget.runStore.markManySynced(
-        unsynced.where((r) => !failed.contains(r.id)),
-      );
-      synced = unsynced.length - failed.length;
+      final landed = [
+        for (final r in unsynced)
+          if (!failed.contains(r.id) && !stored.containsKey(r.id)) r,
+      ];
+      await widget.runStore.markManySynced(landed);
+      synced = landed.length;
       // A parked run and a deferred one read differently: one is coming back
       // on its own, the other needs the runner to decide something.
       if (outcome.retryable.isNotEmpty) {
         lastError = l10n.historySyncTrackFailed(outcome.retryable.length);
-      } else if (outcome.blocked.isNotEmpty) {
-        lastError = l10n.historySyncBlocked(outcome.blocked.length);
+      } else if (outcome.blocked.isNotEmpty || parked > 0) {
+        lastError = l10n.historySyncBlocked(outcome.blocked.length + parked);
       }
     } catch (e) {
       debugPrint('RunsScreen sync failed: $e');
@@ -898,19 +915,29 @@ class _RunsScreenState extends State<RunsScreen>
     if (lastError != null) {
       showTopBanner(
         context,
-        l10n.historySyncPartial(synced, unsynced.length, lastError),
+        l10n.historySyncPartial(
+            synced, unsynced.length - alreadyHere - inTrash, lastError),
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
         onAction: _syncAll,
       );
     } else {
-      showTopBanner(context, l10n.historySyncAllDone(synced));
+      showTopBanner(
+        context,
+        [
+          if (synced > 0 || alreadyHere + inTrash == 0)
+            l10n.historySyncAllDone(synced),
+          if (alreadyHere > 0) l10n.importStatusAlreadyHere(alreadyHere),
+          if (inTrash > 0) l10n.recentlyDeletedRunsNotAdded(inTrash),
+        ].join('\n'),
+      );
     }
   }
 
   // ── Selection mode ────────────────────────────────────────────────
 
   void _enterSelection(String firstId) {
+    unawaited(recentlyDeletedRunsSwitch.ask(widget.apiClient));
     setState(() {
       _selecting = true;
       _selected
@@ -947,36 +974,12 @@ class _RunsScreenState extends State<RunsScreen>
 
   Future<void> _deleteSelected() async {
     final l10n = AppLocalizations.of(context);
-    final count = _selected.length;
-    if (count == 0) return;
-    final someDeletedElsewhere = _selected.any((id) =>
-        widget.runStore.blockedReason(id) ==
-        RunPushBlockReason.deletedElsewhere);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.historyDeleteConfirmTitle(count)),
-        content: Text(someDeletedElsewhere
-            ? l10n.historyDeleteElsewhereBody
-            : l10n.historyDeleteConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.historyCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSemanticColors.of(ctx).danger,
-              foregroundColor: AppSemanticColors.of(ctx).onDanger,
-            ),
-            child: Text(l10n.historyDelete),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (!mounted) return;
+    if (_selected.isEmpty) return;
+    final answer = await confirmDeleteRuns(context,
+        api: widget.apiClient,
+        store: widget.runStore,
+        ids: Set<String>.from(_selected));
+    if (answer == null || !mounted || _deleting) return;
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);
     final RunDeletionOutcome outcome;
@@ -986,7 +989,8 @@ class _RunsScreenState extends State<RunsScreen>
     // selection mode — worse than the double-fire this guard exists to stop.
     try {
       outcome =
-          await deleteRunsEverywhere(widget.apiClient, widget.runStore, ids);
+          await deleteRunsEverywhere(widget.apiClient, widget.runStore, ids,
+              promise: answer);
     } catch (e) {
       debugPrint('RunsScreen: delete failed: $e');
       if (mounted) showTopBanner(context, friendlyError(l10n, e));
@@ -995,17 +999,34 @@ class _RunsScreenState extends State<RunsScreen>
       if (mounted) setState(() => _deleting = false);
     }
     if (!mounted) return;
+    // What was not deleted stays selected, to be asked about again or seen.
+    final left = {...outcome.off, ...outcome.inUse};
     setState(() {
-      _selecting = false;
-      _selected.clear();
+      _selected
+        ..clear()
+        ..addAll(left);
+      _selecting = left.isNotEmpty;
     });
     final waiting = outcome.queued.length;
-    if (waiting > 0) {
-      showTopBanner(
-          context, l10n.historyDeletePartial(outcome.deleted.length, waiting));
-    } else if (outcome.deleted.isNotEmpty) {
-      showTopBanner(context, l10n.historyDeleteDone(outcome.deleted.length));
+    final deleted = outcome.deleted.length;
+    final trashed = outcome.trashed.length;
+    final said = [
+      if (waiting > 0)
+        l10n.historyDeletePartial(deleted, waiting)
+      else if (trashed > 0 && trashed == deleted)
+        l10n.recentlyDeletedRunsMoved(trashed)
+      else if (deleted > 0)
+        l10n.historyDeleteDone(deleted),
+      if (outcome.inUse.isNotEmpty)
+        l10n.recentlyDeletedRunsInUse(outcome.inUse.length),
+    ];
+    if (said.isNotEmpty) {
+      showTopBanner(context, said.join('\n'),
+          duration: trashed > 0 || outcome.inUse.isNotEmpty
+              ? kTopBannerMaxDuration
+              : const Duration(seconds: 3));
     }
+    if (outcome.off.isNotEmpty) await _deleteSelected();
   }
 
   // ── Build ─────────────────────────────────────────────────────────

@@ -29,6 +29,7 @@ import '../web_base_url.dart';
 import '../widgets/badge_grid.dart';
 import '../widgets/badge_share_sheet.dart';
 import '../widgets/collapsing_tab_host.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/notification_avatar.dart';
 import '../widgets/report_sheet.dart';
@@ -543,25 +544,11 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<bool?> _confirmBlock() {
     final l10n = AppLocalizations.of(context);
     final name = _summary?.displayName ?? l10n.profileThisRunner;
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.profileBlockConfirmTitle(name)),
-        content: Text(l10n.profileBlockConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.profileCancel),
-          ),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              foregroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.profileBlockConfirmAction),
-          ),
-        ],
-      ),
+    return confirmDestructive(
+      context,
+      title: l10n.profileBlockConfirmTitle(name),
+      body: l10n.profileBlockConfirmBody,
+      confirmLabel: l10n.profileBlockConfirmAction,
     );
   }
 
@@ -1672,6 +1659,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else if (kind == 'park_course_report') {
       // App admins review park course reports in the web queue (§ 2449).
       await _openOnWeb('/admin/reports');
+    } else if (kind == 'policy_notice') {
+      await _openOnWeb('/privacy#ai-connectors');
     } else if (kind == 'course_alert' && item.row.courseAlertId != null) {
       await _openCourseAlert(item.row.courseAlertId!);
     } else if (kind == 'park_course_month_closed' &&
@@ -1700,7 +1689,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
       );
     } else if (kind == 'data_export_ready' ||
-        kind == 'data_export_failed') {
+        kind == 'data_export_failed' ||
+        kind == 'data_export_expired') {
       // The archive is collected from Download my data (Account, You tab),
       // which this screen cannot construct (it holds none of that screen's
       // dependencies), so the request is parked for the shell to drain —
@@ -1932,6 +1922,10 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifDataExportReady;
       case 'data_export_failed':
         return l10n.profileNotifDataExportFailed;
+      case 'data_export_expired':
+        return l10n.profileNotifDataExportExpired;
+      case 'policy_notice':
+        return l10n.profileNotifPolicyNotice;
       case 'refund_failed':
         return l10n.profileNotifRefundFailed;
       case 'message':
@@ -1952,7 +1946,11 @@ class _ProfileScreenState extends State<ProfileScreen>
               )
             : l10n.profileNotifRunCompleted(name);
       default:
-        return l10n.profileNotifGeneric(name);
+        // A kind newer than this build. With nobody behind it, "Someone
+        // interacted with your activity" would be untrue.
+        return item.actor == null
+            ? l10n.profileNotifUnknown
+            : l10n.profileNotifGeneric(name);
     }
   }
 }

@@ -4,6 +4,7 @@
 	/// runs in, on Settings > Import runs (issue #1638, decisions § 3083).
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import RunsInTrashNote from '#lib/components/RunsInTrashNote.svelte';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { restoreBackup, type RestoreProgress, type RestoreResult } from '#lib/backup/backup.ts';
 	import { isBackupFromAnotherAccount } from '#lib/backup/backup_reader.ts';
@@ -87,6 +88,7 @@
 			{#if restoreResult.runsAlreadyHere > 0}<br />{m('settingsAccount.restoreAlreadyHere', { n: restoreResult.runsAlreadyHere })}{/if}
 			{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
 		</p>
+		<RunsInTrashNote count={restoreResult.runsInTrash} />
 	{/if}
 	{#if restoreError !== null}<p class="error-text" role="alert">{m('settingsAccount.restoreFailed', { error: restoreError })}</p>{/if}
 </section>

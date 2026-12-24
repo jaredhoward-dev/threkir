@@ -10,6 +10,7 @@ import {
 	comebackLoad,
 	returningFromBreak,
 	shouldSurfaceComeback,
+	type RampWorkout,
 } from './comeback';
 import { CHRONIC_WINDOW_WEEKS, MIN_ACTIVE_WEEKS } from './plan_ramp';
 import { selfLoad, shouldSurfaceSelfLoad } from './self_load';
@@ -285,7 +286,7 @@ function rampWorkout(kind: string, metres: number | null) {
 		notes: kind === 'interval' ? '5 x 1 km' : null,
 	};
 }
-function rampWeek(index: number, workouts: ReturnType<typeof rampWorkout>[]) {
+function rampWeek<W extends RampWorkout>(index: number, workouts: W[]) {
 	return {
 		week_index: index,
 		target_volume_m: workouts.reduce((s, w) => s + (w.target_distance_m ?? 0), 0),
@@ -381,6 +382,31 @@ test('capReturnRamp drops sessions the cap would take under 3 km to rest, shorte
 		assert.equal(dropped.target_pace_sec_per_km, null);
 	}
 	assert.equal(week.target_volume_m, 6_000);
+});
+
+test('capReturnRamp keeps the advice of a long run it shortens, and drops it with a run it rests', () => {
+	const [week] = capReturnRamp(
+		[
+			rampWeek<RampWorkout>(0, [
+				{ ...rampWorkout('long', 9_000), advice: 'back_to_back' },
+				{ ...rampWorkout('long', 4_000), advice: 'back_to_back' },
+				rampWorkout('easy', 4_000),
+			]),
+		],
+		6_000,
+		420
+	);
+	const [shortened, rested, plain] = week.workouts;
+	assert.deepEqual([shortened.kind, shortened.advice], ['long', 'back_to_back']);
+	assert.deepEqual([rested.kind, rested.advice], ['rest', null]);
+	assert.ok(!('advice' in plain));
+});
+
+test('capReturnRamp keeps the advice of a week it caps', () => {
+	const week = { ...rampWeek(0, [rampWorkout('long', 12_000), rampWorkout('easy', 8_000)]), advice: 'step_back' };
+	const [capped] = capReturnRamp([week], 10_000, 420);
+	assert.equal(capped.target_volume_m, 10_000);
+	assert.equal(capped.advice, 'step_back');
 });
 
 test('capReturnRamp labels an easy run it shortens under 4 km a recovery run', () => {

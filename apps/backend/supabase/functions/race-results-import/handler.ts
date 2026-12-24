@@ -421,7 +421,7 @@ export function makeRaceResultsImportHandler(
       (listingRows ?? []).map((r) => ({ id: r.id, source: r.source, metadata: r.metadata })),
     );
     const fresh = filed.fresh.map((r) => ({ ...r, id: crypto.randomUUID(), user_id: user.id }));
-    const skipped = batch.skipped + filed.skipped;
+    let skipped = batch.skipped + filed.skipped;
 
     // A bib-less run this import names is given the provider's result rather
     // than a second row beside it. An imported race run takes the result's id,
@@ -455,11 +455,14 @@ export function makeRaceResultsImportHandler(
 
     let imported = 0;
     if (fresh.length > 0) {
-      const { error } = await supabase.from('runs').insert(fresh);
+      // Read back, because the database skips a run the runner has in Recently
+      // deleted without an error (decisions § 3224).
+      const { data: written, error } = await supabase.from('runs').insert(fresh).select('id');
       if (error) {
         return Response.json({ error: 'race import failed to save' }, { status: 500 });
       }
-      imported = fresh.length;
+      imported = (written ?? []).length;
+      skipped += fresh.length - imported;
     }
 
     return Response.json({ imported, skipped, enriched: filed.merges.length, complete });

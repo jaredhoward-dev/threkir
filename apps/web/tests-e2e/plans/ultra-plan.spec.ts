@@ -18,7 +18,7 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
 let users: SagaUser[] = [];
 
 test.beforeAll(async () => {
-	users = await createSagaUsers(1, { displayNames: ['Ultra Planner'] });
+	users = await createSagaUsers(2, { displayNames: ['Ultra Planner', 'Weekend Planner'] });
 });
 
 test.afterAll(async () => {
@@ -85,6 +85,54 @@ test('the wizard creates a 56 km ultra plan with time-on-feet long runs', async 
 	}
 	const races = workouts.filter((w) => w.kind === 'race');
 	expect(races.map((w) => Number(w.target_distance_m))).toEqual([56_000]);
+
+	await context.close();
+});
+
+test('the first of two long days says tomorrow is long too, until it is not', async ({ browser }) => {
+	const runner = users[1];
+	const context = await browser.newContext({ storageState: runner.storageStatePath });
+	const page = await context.newPage();
+
+	await page.goto('/plans/new?type=training');
+	const form = page.locator('form.plan-editor');
+	await expect(form.locator('.week-item').first()).toBeVisible({ timeout: 10_000 });
+	await form.getByPlaceholder('Autumn half marathon').fill(`e2e 100 mi ${Date.now()}`);
+	await form.getByLabel('Goal race').selectOption({ label: '100 mi' });
+	await expect(form.locator('.week-item')).toHaveCount(24);
+	const submit = form.locator('button[type="submit"]');
+	await expect(submit).toBeEnabled({ timeout: 5_000 });
+	await submit.click();
+	await page.waitForURL(/\/plans\/[0-9a-f-]+$/, { timeout: 15_000 });
+	const planId = new URL(page.url()).pathname.split('/').pop()!;
+
+	const admin = getAdminClient();
+	const longs = await readRows(
+		'long runs of the 100 mi plan',
+		admin
+			.from('plan_workouts')
+			.select('id, scheduled_date, advice, plan_weeks!inner(plan_id)')
+			.eq('plan_weeks.plan_id', planId)
+			.eq('kind', 'long')
+			.order('scheduled_date')
+	);
+	const first = longs.findIndex((w) => w.advice === 'back_to_back');
+	expect(first).toBeGreaterThanOrEqual(0);
+	const second = longs[first + 1];
+	expect(Date.parse(second.scheduled_date) - Date.parse(longs[first].scheduled_date)).toBe(86_400_000);
+
+	const line = page.getByTestId('workout-back-to-back');
+	await page.goto(`/plans/${planId}/workouts/${longs[first].id}`);
+	await expect(line).toContainText('Tomorrow is a long run too.');
+	await page.goto(`/plans/${planId}/workouts/${second.id}`);
+	await expect(page.getByTestId('workout-advice')).toBeVisible();
+	await expect(line).toHaveCount(0);
+
+	const { error } = await admin.from('plan_workouts').update({ kind: 'easy' }).eq('id', second.id);
+	expect(error).toBeNull();
+	await page.goto(`/plans/${planId}/workouts/${longs[first].id}`);
+	await expect(page.getByTestId('workout-advice')).toBeVisible();
+	await expect(line).toHaveCount(0);
 
 	await context.close();
 });

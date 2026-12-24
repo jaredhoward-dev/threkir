@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'deleted_items.dart';
 import 'gym_prs.dart';
 import 'offline_sync_store.dart';
 
@@ -14,6 +15,7 @@ typedef RoutineSyncState = SyncState;
 /// canonical single-target rep shape; a range fills both).
 class StoredRoutineSet {
   StoredRoutineSet({
+    this.id,
     this.setType = 'working',
     this.targetRepsMin,
     this.targetRepsMax,
@@ -25,6 +27,10 @@ class StoredRoutineSet {
     this.targetDistanceM,
   });
 
+  /// The server's id, or null for a set the server has not numbered yet and
+  /// for one cached by an app version from before it was kept. Sent back with
+  /// an edit, it keeps the columns this app does not show (tempo).
+  final String? id;
   final String setType;
   final int? targetRepsMin;
   final int? targetRepsMax;
@@ -35,7 +41,21 @@ class StoredRoutineSet {
   final int? targetDurationS;
   final double? targetDistanceM;
 
+  StoredRoutineSet withId(String? id) => StoredRoutineSet(
+        id: id,
+        setType: setType,
+        targetRepsMin: targetRepsMin,
+        targetRepsMax: targetRepsMax,
+        targetWeightKg: targetWeightKg,
+        targetPercent1rm: targetPercent1rm,
+        targetRpe: targetRpe,
+        restS: restS,
+        targetDurationS: targetDurationS,
+        targetDistanceM: targetDistanceM,
+      );
+
   Map<String, dynamic> toJson() => {
+        'id': id,
         'set_type': setType,
         'target_reps_min': targetRepsMin,
         'target_reps_max': targetRepsMax,
@@ -49,6 +69,7 @@ class StoredRoutineSet {
 
   factory StoredRoutineSet.fromJson(Map<String, dynamic> json) =>
       StoredRoutineSet(
+        id: json['id'] as String?,
         setType: json['set_type'] as String? ?? 'working',
         targetRepsMin: (json['target_reps_min'] as num?)?.toInt(),
         targetRepsMax: (json['target_reps_max'] as num?)?.toInt(),
@@ -66,6 +87,7 @@ class StoredRoutineSet {
 /// travel with the parent in one file — same rationale as gym workouts).
 class StoredRoutineExercise {
   StoredRoutineExercise({
+    this.id,
     required this.exerciseName,
     required this.exerciseKey,
     required this.sets,
@@ -76,6 +98,8 @@ class StoredRoutineExercise {
     this.progressionParams = const {},
   });
 
+  /// As [StoredRoutineSet.id]; the column kept with it is the exercise's notes.
+  final String? id;
   final String exerciseName;
   final String exerciseKey;
   final List<StoredRoutineSet> sets;
@@ -85,7 +109,39 @@ class StoredRoutineExercise {
   final String progression;
   final Map<String, dynamic> progressionParams;
 
+  /// The exercises of a routine read from the server, in its order.
+  static List<StoredRoutineExercise> fromDetail(
+    List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})>
+        exercises,
+  ) =>
+      [
+        for (final e in exercises)
+          StoredRoutineExercise.fromJson({
+            ...e.exercise.toJson(),
+            'sets': [for (final s in e.sets) s.toJson()],
+          }),
+      ];
+
+  StoredRoutineExercise withIds(
+    String? id,
+    String? Function(int setIndex) setId,
+  ) =>
+      StoredRoutineExercise(
+        id: id,
+        exerciseName: exerciseName,
+        exerciseKey: exerciseKey,
+        supersetGroup: supersetGroup,
+        supersetOrder: supersetOrder,
+        modality: modality,
+        progression: progression,
+        progressionParams: progressionParams,
+        sets: [
+          for (var i = 0; i < sets.length; i++) sets[i].withId(setId(i)),
+        ],
+      );
+
   Map<String, dynamic> toJson() => {
+        'id': id,
         'exercise_name': exerciseName,
         'exercise_key': exerciseKey,
         'superset_group': supersetGroup,
@@ -98,6 +154,7 @@ class StoredRoutineExercise {
 
   factory StoredRoutineExercise.fromJson(Map<String, dynamic> json) =>
       StoredRoutineExercise(
+        id: json['id'] as String?,
         exerciseName: json['exercise_name'] as String? ?? '',
         exerciseKey: json['exercise_key'] as String? ?? '',
         supersetGroup: (json['superset_group'] as num?)?.toInt(),
@@ -113,6 +170,36 @@ class StoredRoutineExercise {
       );
 }
 
+/// Why the server refused an edit made on this phone: someone else saved the
+/// routine since ([lastModifiedAt] is the version stored now), or it was
+/// deleted ([lastModifiedAt] is null). The edit stays here until the runner
+/// chooses.
+class RoutineEditConflict {
+  const RoutineEditConflict.changed(String this.lastModifiedAt);
+  const RoutineEditConflict.gone() : lastModifiedAt = null;
+
+  final String? lastModifiedAt;
+  bool get isGone => lastModifiedAt == null;
+
+  Map<String, dynamic> toJson() => {'last_modified_at': lastModifiedAt};
+
+  static RoutineEditConflict? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final at = json['last_modified_at'];
+    return at is String
+        ? RoutineEditConflict.changed(at)
+        : const RoutineEditConflict.gone();
+  }
+}
+
+/// Thrown by a push whose routine waits for the runner's choice.
+class RoutineEditParked implements Exception {
+  const RoutineEditParked(this.routineId);
+  final String routineId;
+  @override
+  String toString() => 'RoutineEditParked($routineId)';
+}
+
 /// One stored routine in the [LocalRoutineStore]. Holds the `gym_routines`
 /// row shape plus its exercises + their planned sets inline, and the
 /// sync-state tag. `exercise_count` is denormalised in the row (client-stamped,
@@ -123,6 +210,8 @@ class StoredRoutine implements SyncEntry {
     required this.exercises,
     required this.syncState,
     DateTime? lastModifiedAt,
+    this.baseModifiedAt,
+    this.conflict,
   }) : lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
 
   final Map<String, dynamic> row;
@@ -131,6 +220,33 @@ class StoredRoutine implements SyncEntry {
   final SyncState syncState;
   @override
   final DateTime lastModifiedAt;
+
+  /// The server version an unsent edit was made on, as the server wrote it;
+  /// null when the row holds no edit. The row's own `last_modified_at` is then
+  /// the time of the edit.
+  final String? baseModifiedAt;
+
+  final RoutineEditConflict? conflict;
+
+  /// The server version this copy came from.
+  String? get serverVersion =>
+      baseModifiedAt ?? row['last_modified_at'] as String?;
+
+  StoredRoutine _copy({
+    Map<String, dynamic>? row,
+    required SyncState syncState,
+    DateTime? lastModifiedAt,
+    required String? baseModifiedAt,
+    RoutineEditConflict? conflict,
+  }) =>
+      StoredRoutine(
+        row: row ?? this.row,
+        exercises: exercises,
+        syncState: syncState,
+        lastModifiedAt: lastModifiedAt ?? this.lastModifiedAt,
+        baseModifiedAt: baseModifiedAt,
+        conflict: conflict,
+      );
 
   @override
   String get id => row['id'] as String;
@@ -158,6 +274,8 @@ class StoredRoutine implements SyncEntry {
         'exercises': [for (final e in exercises) e.toJson()],
         'sync_state': syncState.wire,
         'last_modified_at': lastModifiedAt.toIso8601String(),
+        if (baseModifiedAt != null) 'base_modified_at': baseModifiedAt,
+        if (conflict != null) 'conflict': conflict!.toJson(),
       };
 
   factory StoredRoutine.fromJson(Map<String, dynamic> json) => StoredRoutine(
@@ -168,7 +286,37 @@ class StoredRoutine implements SyncEntry {
             .toList(),
         syncState: syncStateFromWire(json['sync_state'] as String?),
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+        baseModifiedAt: json['base_modified_at'] as String?,
+        conflict: RoutineEditConflict.fromJson(json['conflict']),
       );
+}
+
+/// Whether two copies hold the same routine, ids and version aside. Numbers
+/// are compared to the hundredth the server stores.
+bool sameRoutineContent(StoredRoutine a, StoredRoutine b) {
+  bool same(Object? x, Object? y) {
+    if (x is num && y is num) return (x - y).abs() < 0.0051;
+    if (x is List && y is List) {
+      if (x.length != y.length) return false;
+      for (var i = 0; i < x.length; i++) {
+        if (!same(x[i], y[i])) return false;
+      }
+      return true;
+    }
+    if (x is Map && y is Map) {
+      for (final key in {...x.keys, ...y.keys}) {
+        if (key == 'id') continue;
+        if (!same(x[key], y[key])) return false;
+      }
+      return true;
+    }
+    return x == y;
+  }
+
+  return a.title.trim() == b.title.trim() &&
+      (a.notes?.trim() ?? '') == (b.notes?.trim() ?? '') &&
+      same([for (final e in a.exercises) e.toJson()],
+          [for (final e in b.exercises) e.toJson()]);
 }
 
 /// Disk-backed store for the user's gym routines (gym_programming.md slice P1).
@@ -185,13 +333,22 @@ class StoredRoutine implements SyncEntry {
 ///   and stores its exercises + planned sets inline.
 /// - `deleteLocal` on a synced routine writes a tombstone; on a routine that
 ///   was never sent (pendingCreate) it just drops the file.
-/// - `syncWithServer(api)` drains every non-synced routine in create → delete
-///   order. P1 has no edit path (build / save / delete only), mirroring web.
+/// - `updateLocal` saves an edit as pendingUpdate with the server version it
+///   was made on; an edit of a routine never sent stays part of its create.
+/// - `syncWithServer(api)` drains every non-synced routine. An edit goes out
+///   through `save_gym_routine`, which refuses it when the routine was saved
+///   or deleted elsewhere since. The edit is then kept here with a
+///   [RoutineEditConflict] and not sent again until the runner chooses
+///   ([keepMine], [loadNewer], [saveAsNew]) (decisions § 3233).
 class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// Told of each routine the server refused to delete, once it is back in the
   /// store. Static because several screens own an instance over the same files
   /// and any of them may be the one whose sync gets the answer.
   static void Function(StoredRoutine routine)? onDeleteRefused;
+
+  /// Told of each routine whose edit the server refused, once the refusal is
+  /// stored. Static for the reason [onDeleteRefused] is.
+  static void Function(StoredRoutine routine)? onEditConflict;
 
   @override
   String get storeSubdir => 'routines';
@@ -216,20 +373,12 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
       };
 
   @override
-  StoredRoutine asSynced(StoredRoutine entry) => StoredRoutine(
-        row: entry.row,
-        exercises: entry.exercises,
-        syncState: SyncState.synced,
-        lastModifiedAt: entry.lastModifiedAt,
-      );
+  StoredRoutine asSynced(StoredRoutine entry) =>
+      entry._copy(syncState: SyncState.synced, baseModifiedAt: null);
 
   @override
-  StoredRoutine asPendingCreate(StoredRoutine entry) => StoredRoutine(
-        row: entry.row,
-        exercises: entry.exercises,
-        syncState: SyncState.pendingCreate,
-        lastModifiedAt: entry.lastModifiedAt,
-      );
+  StoredRoutine asPendingCreate(StoredRoutine entry) =>
+      entry._copy(syncState: SyncState.pendingCreate, baseModifiedAt: null);
 
   /// Live routines (excludes tombstones), most-recently-modified first —
   /// the library order, matching web `fetchGymRoutines`.
@@ -278,6 +427,107 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     return stored;
   }
 
+  /// Save an edit of [opened], the copy the form was filled from. Offline-safe:
+  /// it is on disk when this returns, and goes to the server with the next
+  /// drain. Null when the routine is being deleted here; nothing is written.
+  ///
+  /// The version it is sent over is the one the form showed, not whatever a
+  /// refresh brought since, or that newer version would be overwritten unseen.
+  ///
+  /// [openedAtWipe] is [wipes] as it was then: a form left open across a sign
+  /// out belongs to an account that has gone, and its save throws.
+  Future<StoredRoutine?> updateLocal(
+    StoredRoutine opened, {
+    required int openedAtWipe,
+    required String title,
+    String? notes,
+    required List<StoredRoutineExercise> exercises,
+  }) {
+    final kept = exercises
+        .where((e) => namesAnExercise(e.exerciseName))
+        .toList(growable: false);
+    return changeRow(opened.id, (existing) {
+      if (openedAtWipe != wipes) {
+        throw StateError('$debugLabel: the store was cleared before this edit');
+      }
+      if (existing != null && existing.isTombstone) return null;
+      final now = DateTime.now().toUtc();
+      final current = existing ?? opened;
+      final unsent = existing?.syncState == SyncState.pendingCreate;
+      final row = {
+        ...current.row,
+        'title': title.trim(),
+        'notes': notes,
+        'exercise_count': kept.length,
+        'last_modified_at': now.toIso8601String(),
+      };
+      return StoredRoutine(
+        row: row,
+        exercises: kept,
+        syncState: unsent ? SyncState.pendingCreate : SyncState.pendingUpdate,
+        lastModifiedAt: now,
+        // A create whose answer was lost may have landed, and been edited
+        // elsewhere since; one that never left has no version to be sent over.
+        baseModifiedAt: unsent && isOnlyHere(opened.id)
+            ? null
+            : (sameRoutineContent(current, opened) ? current : opened)
+                .serverVersion,
+        // A refresh dropped it while the form was open: deleted elsewhere.
+        conflict: existing == null
+            ? const RoutineEditConflict.gone()
+            : existing.conflict,
+      );
+    });
+  }
+
+  /// Send this phone's edit over the newer version it was refused for.
+  Future<void> keepMine(String id) => changeRow(id, (existing) {
+        final newer = existing?.conflict?.lastModifiedAt;
+        if (existing == null || newer == null) return null;
+        return existing._copy(
+          syncState: SyncState.pendingUpdate,
+          baseModifiedAt: newer,
+        );
+      });
+
+  /// Replace this phone's refused edit with the server's version. False when
+  /// the routine has been deleted meanwhile: the edit is then kept as such.
+  /// Throws, with the edit untouched, when the server cannot be read.
+  Future<bool> loadNewer(ApiClient api, String id) async {
+    final reader = api.userId;
+    final latest = await api.fetchGymRoutineDetail(id);
+    if (api.userId != reader) throw StateError('$debugLabel: account changed');
+    await changeRow(id, (existing) {
+      if (existing?.conflict == null) return null;
+      return latest == null
+          ? existing!._copy(
+              syncState: SyncState.pendingUpdate,
+              baseModifiedAt: existing.baseModifiedAt,
+              conflict: const RoutineEditConflict.gone(),
+            )
+          : _fromServer(latest);
+    });
+    return latest != null;
+  }
+
+  /// Keep an edit of a routine deleted elsewhere as a routine of its own.
+  /// Written before the old one goes, so nothing between the two loses it.
+  Future<StoredRoutine?> saveAsNew(String id) async {
+    final edited = byId(id);
+    if (edited == null) return null;
+    final created = await createLocal(
+      title: edited.title,
+      notes: edited.notes,
+      exercises: [
+        for (final e in edited.exercises) e.withIds(null, (_) => null),
+      ],
+    );
+    await changeRow(
+        id, (existing) => existing == null ? null : asSynced(existing));
+    await dropGone(id);
+    return created;
+  }
+
   /// Reflect a server-side public-library toggle in the local cache. The
   /// `set_gym_routine_public` RPC has already flipped `is_public_template`
   /// server-side; this updates the cached row in place (kept synced — the
@@ -288,11 +538,11 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     if (existing == null) return;
     final row = Map<String, dynamic>.from(existing.row);
     row['is_public_template'] = isPublic;
-    await persist(StoredRoutine(
+    await persist(existing._copy(
       row: row,
-      exercises: existing.exercises,
       syncState: existing.syncState,
-      lastModifiedAt: existing.lastModifiedAt,
+      baseModifiedAt: existing.baseModifiedAt,
+      conflict: existing.conflict,
     ));
   }
 
@@ -300,13 +550,20 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// disappears immediately; a synced routine becomes a pendingDelete
   /// tombstone so the next sync issues the server DELETE (which cascades the
   /// exercises + sets). Logged gym_workouts are untouched.
-  Future<void> deleteLocal(String id) => deleteRow(
+  ///
+  /// It goes to Recently deleted when it is sent, unless [promise] or the
+  /// switch is off (decisions § 3226).
+  Future<void> deleteLocal(String id,
+          {DeletePromise promise = DeletePromise.none}) =>
+      deleteRow(
         id,
         (existing) => StoredRoutine(
           row: existing.row,
           exercises: existing.exercises,
           syncState: SyncState.pendingDelete,
+          baseModifiedAt: existing.baseModifiedAt,
         ),
+        promise: promise,
       );
 
   /// Install / refresh ONE routine the caller fetched by id, without touching
@@ -404,22 +661,30 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     notifyListeners();
   }
 
-  @override
-  Future<void> pushCreate(ApiClient api, StoredRoutine stored) =>
-      api.createGymRoutine(
-        id: stored.id,
-        title: stored.title,
-        notes: stored.notes,
-        lastModifiedAt: stored.lastModifiedAt,
-        exercises: _exercisesToInput(stored.exercises),
-      );
+  static StoredRoutine _fromServer(
+    ({
+      GymRoutineRow routine,
+      List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})>
+          exercises,
+    }) detail,
+  ) {
+    final row = detail.routine.toJson();
+    return StoredRoutine(
+      row: row,
+      exercises: StoredRoutineExercise.fromDetail(detail.exercises),
+      syncState: SyncState.synced,
+      lastModifiedAt: storedClockOrEpoch(row['last_modified_at']),
+    );
+  }
 
-  // P1 has no edit path (build / save / delete only), so a routine never
-  // reaches pendingUpdate — but the base class requires the hook. Recreate to
-  // stay correct if a future edit path ever flips the state.
   @override
-  Future<void> pushUpdate(ApiClient api, StoredRoutine stored) async {
-    await api.deleteGymRoutine(stored.id);
+  Future<void> pushCreate(ApiClient api, StoredRoutine stored) async {
+    // An edit since the create was first sent. If that create landed, writing
+    // it again would replace whatever was done to the routine since.
+    if (stored.baseModifiedAt != null &&
+        await _save(api, stored) != GymRoutineSaveStatus.gone) {
+      return;
+    }
     await api.createGymRoutine(
       id: stored.id,
       title: stored.title,
@@ -429,10 +694,137 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     );
   }
 
+  /// Never a delete and a create: whatever names the routine by id (a class, a
+  /// club's Templates tab, a workout's history) has to find it afterwards.
+  @override
+  Future<void> pushUpdate(ApiClient api, StoredRoutine stored) async {
+    if (stored.conflict != null) throw RoutineEditParked(stored.id);
+    if (await _save(api, stored) == GymRoutineSaveStatus.gone) {
+      await _park(stored, const RoutineEditConflict.gone());
+    }
+  }
+
+  /// [_save] has already stored the answer of a routine sent through it.
+  @override
+  Future<void> markSynced(StoredRoutine pushed) async {
+    if (rowsById[pushed.id]?.syncState == SyncState.synced) return;
+    await super.markSynced(pushed);
+  }
+
+  /// Send [stored] over the version it was made on. Answers `gone` with
+  /// nothing stored; parks the edit, and throws, when it was changed.
+  Future<GymRoutineSaveStatus> _save(
+    ApiClient api,
+    StoredRoutine stored,
+  ) async {
+    final base = stored.serverVersion;
+    if (base == null) throw StateError('$debugLabel: ${stored.id} has no version');
+    final answer = await api.saveGymRoutine(
+      id: stored.id,
+      expectedLastModifiedAt: base,
+      title: stored.title,
+      notes: stored.notes,
+      exercises: [
+        for (final e in await _withServerIds(api, stored, base)) e.toJson(),
+      ],
+    );
+    final version = answer.lastModifiedAt;
+    if (answer.status == GymRoutineSaveStatus.gone || version == null) {
+      return GymRoutineSaveStatus.gone;
+    }
+    if (answer.status == GymRoutineSaveStatus.changed) {
+      // This phone's own save, if its answer was lost: the routine then holds
+      // exactly what is being sent.
+      final latest = await api.fetchGymRoutineDetail(stored.id);
+      if (latest == null || !sameRoutineContent(_fromServer(latest), stored)) {
+        await _park(stored, RoutineEditConflict.changed(version));
+      }
+    }
+    await changeRow(stored.id, (existing) {
+      if (existing == null || existing.isTombstone) return null;
+      if (!identical(existing, stored)) {
+        // Edited again during the push, on top of what was just saved.
+        return existing._copy(
+          syncState: SyncState.pendingUpdate,
+          baseModifiedAt: version,
+        );
+      }
+      return existing._copy(
+        row: {...existing.row, 'last_modified_at': version},
+        syncState: SyncState.synced,
+        lastModifiedAt: storedClockOrEpoch(version),
+        baseModifiedAt: null,
+      );
+    });
+    return GymRoutineSaveStatus.saved;
+  }
+
+  Future<Never> _park(StoredRoutine sent, RoutineEditConflict conflict) async {
+    final parked = await changeRow(
+      sent.id,
+      (existing) => identical(existing, sent)
+          ? sent._copy(
+              syncState: SyncState.pendingUpdate,
+              baseModifiedAt: sent.serverVersion,
+              conflict: conflict,
+            )
+          : null,
+    );
+    if (parked != null) {
+      try {
+        onEditConflict?.call(parked);
+      } catch (e) {
+        debugPrint('$debugLabel: edit-conflict notice failed: $e');
+      }
+    }
+    throw RoutineEditParked(sent.id);
+  }
+
+  /// [stored]'s exercises with the server's ids, for a routine cached without
+  /// any: one made on this phone, or read by an app version from before they
+  /// were kept. Without them the save would replace every row and drop the
+  /// notes and tempo this app cannot show. Matched by lift, then by set order.
+  static Future<List<StoredRoutineExercise>> _withServerIds(
+    ApiClient api,
+    StoredRoutine stored,
+    String base,
+  ) async {
+    if (stored.exercises.any((e) => e.id != null)) return stored.exercises;
+    final detail = await api.fetchGymRoutineDetail(stored.id);
+    if (detail == null ||
+        parseServerTimestamp(base) !=
+            storedClockOrEpoch(detail.routine.toJson()['last_modified_at'])) {
+      return stored.exercises;
+    }
+    final left = StoredRoutineExercise.fromDetail(detail.exercises);
+    return [
+      for (final e in stored.exercises)
+        () {
+          final i = left.indexWhere((s) => s.exerciseKey == e.exerciseKey);
+          if (i < 0) return e;
+          final match = left.removeAt(i);
+          return e.withIds(
+            match.id,
+            (n) => n < match.sets.length ? match.sets[n].id : null,
+          );
+        }(),
+    ];
+  }
+
   @override
   Future<void> pushDelete(ApiClient api, StoredRoutine stored) async {
     try {
-      await api.deleteGymRoutine(stored.id);
+      final moved = await sendDelete(
+        api,
+        DeletedItemKind.gymRoutine,
+        stored.id,
+        promise: deletePromiseOf(stored.id),
+        permanently: () => api.deleteGymRoutine(stored.id),
+      );
+      noteDeleteAnswer(stored.id, moved);
+      if (moved == TrashMove.notFound) {
+        await api.requireGymRoutineGone(stored.id);
+      }
     } on GymRoutineDeleteRefused {
       // Retrying cannot succeed, and the tombstone would hide a routine that
       // still exists, so it comes back as it was.
@@ -440,7 +832,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         row: stored.row,
         exercises: stored.exercises,
         syncState: SyncState.synced,
-        lastModifiedAt: storedClockOrEpoch(stored.row['last_modified_at']),
+        lastModifiedAt: storedClockOrEpoch(stored.serverVersion),
       );
       await persist(kept);
       try {

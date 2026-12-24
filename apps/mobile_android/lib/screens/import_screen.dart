@@ -337,14 +337,19 @@ class _ImportScreenState extends State<ImportScreen> {
     }
 
     final api = widget.apiClient;
+    final userId = api?.userId;
     var pushDeferredCount = 0;
-    if (filled.isNotEmpty && api != null && api.userId != null) {
+    if (filled.isNotEmpty && api != null && userId != null) {
       var landed = const <Run>[];
       try {
         final outcome = await api.saveRunsBatch(filled);
         if (outcome.blocked.isNotEmpty) {
           await widget.runStore.markBlocked(outcome.blocked);
         }
+        final stored = outcome.alreadyStored;
+        await widget.runStore.yieldToStored(stored,
+            owner: userId, holdsMore: outcome.holdsMore);
+        storedFilled.removeWhere((r) => stored.containsKey(r.id));
         final failed = outcome.failedIds;
         // A non-empty `failed` set is not an error and never throws: the
         // batch landed minus those runs, whose maps are on disk and not on
@@ -358,11 +363,11 @@ class _ImportScreenState extends State<ImportScreen> {
         // retries it. Same claim, same words as the import path — a map that
         // exists only on this device is not a finished backfill.
         debugPrint('Route backfill cloud push failed: $e');
-        pushDeferredCount = filled.length;
+        pushDeferredCount = storedFilled.length;
       }
       await _markLandedSynced(landed);
     }
-    return (filled: filled.length, pushDeferredCount: pushDeferredCount);
+    return (filled: storedFilled.length, pushDeferredCount: pushDeferredCount);
   }
 
   /// Seed `body_weight_kg` from Health Connect when the user hasn't set
@@ -477,10 +482,12 @@ class _ImportScreenState extends State<ImportScreen> {
     }
 
     final api = widget.apiClient;
-    final canSync = api != null && api.userId != null;
+    final userId = api?.userId;
     var pushDeferredCount = 0;
     var alreadyStoredCount = 0;
-    if (canSync && savedRuns.isNotEmpty) {
+    var inTrashCount = 0;
+    var parkedCount = 0;
+    if (api != null && userId != null && savedRuns.isNotEmpty) {
       if (mounted) setState(() => _status = l10n.importStatusSyncingToCloud);
       var landed = const <Run>[];
       try {
@@ -503,11 +510,19 @@ class _ImportScreenState extends State<ImportScreen> {
         }
         final failed = outcome.failedIds;
         // The server's copy of a run it already held is the one to keep, as
-        // the Strava queue does; the next refresh brings it here.
+        // the Strava queue does; the next refresh brings it here. One whose
+        // copy here holds more is parked for the runner.
         final stored = outcome.alreadyStored.keys.toSet();
         if (stored.isNotEmpty) {
-          await widget.runStore.deleteMany(stored);
-          alreadyStoredCount = stored.length;
+          await widget.runStore.yieldToStored(outcome.alreadyStored,
+              owner: userId, holdsMore: outcome.holdsMore);
+          parkedCount = stored
+              .where((id) => widget.runStore.blockedReason(id) != null)
+              .length;
+          inTrashCount = outcome.inTrash
+              .where((id) => widget.runStore.blockedReason(id) == null)
+              .length;
+          alreadyStoredCount = stored.length - parkedCount - inTrashCount;
           savedRuns.removeWhere((r) => stored.contains(r.id));
         }
         // Mark only the runs that successfully uploaded — same
@@ -547,6 +562,12 @@ class _ImportScreenState extends State<ImportScreen> {
       );
       if (alreadyStoredCount > 0) {
         _status = '$_status\n${l10n.importStatusAlreadyHere(alreadyStoredCount)}';
+      }
+      if (inTrashCount > 0) {
+        _status = '$_status\n${l10n.recentlyDeletedRunsNotAdded(inTrashCount)}';
+      }
+      if (parkedCount > 0) {
+        _status = '$_status\n${l10n.historySyncBlocked(parkedCount)}';
       }
     });
   }

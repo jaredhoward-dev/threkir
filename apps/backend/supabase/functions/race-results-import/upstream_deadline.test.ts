@@ -64,10 +64,12 @@ function harness(
     rpc: () => Promise.resolve({ data: [{ allowed: true, retry_after_seconds: 0, tier: 'free' }], error: null }),
     from(table: string) {
       const builder: Record<string, unknown> = {};
+      let inserted: unknown[] = [];
       for (const name of ['select', 'eq', 'in']) builder[name] = () => builder;
       for (const name of ['insert', 'update']) {
-        builder[name] = () => {
+        builder[name] = (rows: unknown) => {
           writes.push(`${name} ${table}`);
+          if (name === 'insert') inserted = (rows as unknown[]).map(() => ({ id: 'new' }));
           return builder;
         };
       }
@@ -75,7 +77,7 @@ function harness(
         if (table === 'public_race_listings') {
           return { data: opts.listing ?? RUNSIGNUP_LISTING, error: null };
         }
-        if (table === 'runs') return { data: [], error: null };
+        if (table === 'runs') return { data: inserted, error: null };
         return { data: null, error: null };
       };
       builder.maybeSingle = () => Promise.resolve(answer());

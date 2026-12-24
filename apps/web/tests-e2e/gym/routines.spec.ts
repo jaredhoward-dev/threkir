@@ -116,7 +116,10 @@ test.describe('/gym/routines — build, library, detail, promote, repeat', () =>
 		// Delete via the confirm dialog → cascade.
 		await page.goto(`/gym/routines/${routineId}`);
 		await page.getByTestId('routine-delete').click();
-		await page.getByRole('button', { name: 'Delete', exact: true }).last().click();
+		await page
+			.getByTestId('routine-delete-dialog')
+			.getByRole('button', { name: 'Delete', exact: true })
+			.click();
 		await expect(page).toHaveURL(/\/gym\/routines$/, { timeout: 10_000 });
 
 		const afterDelete = await readRows(

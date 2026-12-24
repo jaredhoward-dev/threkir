@@ -1,13 +1,18 @@
 import 'package:run_recorder/run_recorder.dart';
 
-/// The vibration patterns a run can ask the phone for. Each one is meant to
+/// The vibration patterns a run or a follow-along session can ask the phone
+/// for. Each one is meant to
 /// be told apart by feel alone, through a pocket, with the screen off — the
 /// whole point of a haptic cue is the runner who is not looking and may not
 /// be listening (audio off, minimal voice mode, a podcast over the cue).
 ///
 /// [wireName] is the method-channel argument; the native pattern tables key
 /// on it (`RunHapticPatterns.kt` on Android, `RunHapticsBridge` in iOS
-/// `AppDelegate.swift`), and both their tests name the same five.
+/// `AppDelegate.swift`), and both their tests name the same six.
+///
+/// A session shares the workout's vocabulary (`session_change.dart`): three
+/// pulses to start, two to ease off, one to switch sides, and the finish.
+/// iOS has one pulse length, so these four differ by count alone there.
 enum RunHapticPattern {
   /// A step that asks for effort begins: a rep (or the "Run" of a run/walk)
   /// or a steady block. Three long pulses.
@@ -19,6 +24,9 @@ enum RunHapticPattern {
 
   /// The last step finished. One long pulse then two short.
   workoutComplete('workout_complete'),
+
+  /// The other side of the same movement is next. One long pulse.
+  switchSides('switch_sides'),
 
   /// Pace alert, running too slow. Two sharp pulses.
   paceSpeedUp('pace_speed_up'),

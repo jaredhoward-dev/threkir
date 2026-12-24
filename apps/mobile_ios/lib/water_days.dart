@@ -122,7 +122,8 @@ class WaterDays extends ChangeNotifier {
 
   static String _anonKey(String day) => 'water_ml_anon_${waterDayKey(day)}';
 
-  Future<void> load(String day) async {
+  /// Resolves whether the count shown now is the account's own, read just now.
+  Future<bool> load(String day) async {
     final a = _account;
     if (a == null) {
       try {
@@ -133,10 +134,10 @@ class WaterDays extends ChangeNotifier {
         if (_anon[day] == null) _anonFailed.add(day);
       }
       notifyListeners();
-      return;
+      return false;
     }
     await send();
-    await _inTurn(a, () => _read(a, day));
+    return _inTurn(a, () => _read(a, day));
   }
 
   /// Shows the change at once and saves it.
@@ -351,9 +352,9 @@ class WaterDays extends ChangeNotifier {
     }
   }
 
-  Future<void> _read(_Account a, String day) async {
+  Future<bool> _read(_Account a, String day) async {
     await _open(a);
-    if (!_live(a)) return;
+    if (!_live(a)) return false;
     final api = _api!;
     // A tap that got no answer may have landed, and a fresh total would then
     // count it again under the waiting one.
@@ -363,16 +364,17 @@ class WaterDays extends ChangeNotifier {
       if (known != null) {
         a.saved[day] = known;
         a.failed.remove(day);
-        return;
+        return false;
       }
       await _move(a, api);
       final ml = await api.fetchWaterIntake(day).timeout(kBackendLoadTimeout);
-      if (!_live(a)) return;
+      if (!_live(a)) return false;
       _answered(a, day, ml ?? 0);
       if (unsure) unawaited(send());
+      return true;
     } catch (e) {
       debugPrint('water: read failed: ${safeErrorLabel(e)}');
-      if (a.dropped) return;
+      if (a.dropped) return false;
       final known = _known(a, day);
       if (known == null) {
         a.failed.add(day);
@@ -380,6 +382,7 @@ class WaterDays extends ChangeNotifier {
         a.saved[day] = known;
         a.failed.remove(day);
       }
+      return false;
     } finally {
       if (!a.dropped) notifyListeners();
     }

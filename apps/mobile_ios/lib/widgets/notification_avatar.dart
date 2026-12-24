@@ -33,7 +33,9 @@ IconData notificationKindIcon(String kind) => switch (kind) {
       'effort_off_board' || 'effort_back_on_board' => Icons.leaderboard_outlined,
       'data_export_ready' => Icons.download_outlined,
       'data_export_failed' => Icons.error_outline,
+      'data_export_expired' => Icons.history,
       'refund_failed' => Icons.payments_outlined,
+      'policy_notice' => Icons.policy_outlined,
       _ => Icons.notifications_none,
     };
 

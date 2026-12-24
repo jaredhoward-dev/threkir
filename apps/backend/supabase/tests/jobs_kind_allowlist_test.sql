@@ -48,7 +48,7 @@
 
 begin;
 
-select plan(33);
+select plan(34);
 
 -- The one list: each row is both an INSERT the CHECK must accept and a
 -- kind the CHECK must admit. The payloads are representative of what the
@@ -104,6 +104,7 @@ insert into job_kind (kind, payload) values
                                               'token', repeat('ab', 24))),
   ('dm_image_process',     jsonb_build_object('image_id', gen_random_uuid())),
   ('dm_image_orphan_sweep', jsonb_build_object('paths', jsonb_build_array('user/image.jpg'))),
+  ('run_file_erase',       '{}'::jsonb),
   ('duration_repair',      jsonb_build_object('run_id', gen_random_uuid(),
                                               'user_id', gen_random_uuid())),
   ('health_hr_erase',      jsonb_build_object('user_id', gen_random_uuid())),

@@ -30,6 +30,8 @@ function step(over: Partial<SessionStep> = {}): SessionStep {
 		cumulativeS: 30,
 		round: 1,
 		roundCount: 1,
+		repeat: 1,
+		repeatCount: 1,
 		...over
 	};
 }

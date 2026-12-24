@@ -82,7 +82,7 @@ test.describe('/gym/exercise — per-exercise progression', () => {
 
 	test('a failed history load shows an error + retry, and retry recovers', async ({ page }) => {
 		let failNext = true;
-		await page.route('**/rest/v1/rpc/gym_exercise_set_history**', async (route) => {
+		await page.route('**/rest/v1/rpc/gym_exercise_sets**', async (route) => {
 			if (failNext) {
 				failNext = false;
 				await route.fulfill({

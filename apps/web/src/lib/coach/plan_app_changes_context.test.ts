@@ -70,6 +70,21 @@ test('an added workout has no before, and an unnamed app is null', () => {
 	]);
 });
 
+test('a new goal time is said once, and never the VDOT', () => {
+	const goal = {
+		distance_m: 10_000,
+		recent_5k: false,
+		before: { goal_time_seconds: 3000, vdot: 40 },
+		after: { goal_time_seconds: 2700, vdot: 45.4 },
+	};
+	const [entry] = coachPlanAppChanges([
+		{ plan_id: 'p1', client_name: 'Claude', created_at: '2028-03-13T08:00:00Z', undone_at: null, goal, changes: [{ id: 'w1', before, after: before }] },
+	]);
+	assert.deepEqual(entry.goal_time, { before_s: 3000, after_s: 2700, paces_follow: true });
+	assert.deepEqual(entry.changes, []);
+	assert.doesNotMatch(JSON.stringify(entry), /vdot/i);
+});
+
 test('the read is the caller\'s own changes on the plans in scope, and none without a plan', async () => {
 	const calls: unknown[][] = [];
 	const q: Record<string, (...a: unknown[]) => unknown> = {};
@@ -89,7 +104,7 @@ test('the read is the caller\'s own changes on the plans in scope, and none with
 	await loadPlanAppChanges(supabase as never, 'u1', ['p1', 'p2'], Date.parse('2028-03-15T00:00:00Z'));
 	assert.deepEqual(calls, [
 		['from', 'plan_changes'],
-		['select', 'plan_id, client_name, changes, created_at, undone_at'],
+		['select', 'plan_id, client_name, changes, goal, created_at, undone_at'],
 		['eq', 'user_id', 'u1'],
 		['in', 'plan_id', ['p1', 'p2']],
 		['gte', 'created_at', '2028-03-01T00:00:00.000Z'],

@@ -135,6 +135,9 @@ class _Api extends ApiClient {
   }
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
   Future<void> deleteFoodLog(String id) async {
     food = [for (final r in food) if (r.id != id) r];
   }

@@ -16,6 +16,7 @@ import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
 import '../lib/screens/gym_records_screen.dart';
 import '../lib/screens/gym_screen.dart';
+import '../lib/training_load_inputs.dart' show liftsForLoad;
 import '../lib/screens/routine_library_screen.dart';
 import '../lib/screens/sessions_screen.dart';
 import '../lib/widgets/pending_sync_banner.dart';
@@ -181,6 +182,57 @@ class _EmptyCatalogueApi extends ApiClient {
 
   @override
   Future<List<ExerciseRow>> fetchExerciseCatalogue() async => const [];
+}
+
+/// A workout as `mcp_log_gym_workout()` stores it: no title, no external id,
+/// empty metadata, and a weight converted from pounds.
+class _LoggedByAppApi extends _EmptyCatalogueApi {
+  @override
+  Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
+      fetchGymWorkoutsWithSets({int limit = 50}) async {
+    final at = DateTime.now()
+        .toUtc()
+        .subtract(const Duration(days: 2))
+        .toIso8601String();
+    Map<String, dynamic> set(int i, String name,
+            {String type = 'working', num? reps, num? kg, num? rpe, int? s}) =>
+        {
+          'id': 'set-$i',
+          'workout_id': 'logged-1',
+          'set_index': i,
+          'exercise_name': name,
+          'exercise_id': null,
+          'set_type': type,
+          'reps': reps,
+          'weight_kg': kg,
+          'rpe': rpe,
+          'duration_s': s,
+        };
+    return [
+      (
+        workout: {
+          'id': 'logged-1',
+          'user_id': 'user-1',
+          'title': null,
+          'started_at': at,
+          'duration_s': 3000,
+          'notes': null,
+          'is_public': false,
+          'external_id': null,
+          'last_modified_at': at,
+          'created_at': at,
+          'set_count': 3,
+          'volume_kg': 524.7,
+          'metadata': <String, dynamic>{},
+        },
+        sets: [
+          set(0, 'Back squat', type: 'warmup', reps: 10, kg: 20.41),
+          set(1, 'Back squat', reps: 5, kg: 84.14, rpe: 9.5),
+          set(2, 'Plank', s: 60),
+        ],
+      ),
+    ];
+  }
 }
 
 /// Real file I/O driven from mount has no completion hook to await, so poll
@@ -526,6 +578,30 @@ void main() {
       // there is nothing to browse and the affordance is honestly absent.
       expect(await browseOffered(tester, _EmptyCatalogueApi()), isFalse);
     });
+  });
+
+  testWidgets('a workout a connected app logged loads into the list and the load',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('gym_screen_logged_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = LocalGymStore();
+    await store.init(overrideDirectory: dir);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: GymScreen(api: _LoggedByAppApi(), store: store),
+    ));
+    final l10n = AppLocalizations.of(tester.element(find.byType(GymScreen)));
+    await _pumpUntil(
+      tester,
+      () => find.text(l10n.gymUntitled).evaluate().isNotEmpty,
+      describe: 'the logged workout in the list',
+    );
+    await pumpUntilStoreWritesSettle(tester);
+    expect(find.textContaining('2 exercises'), findsOneWidget);
+    final lift = liftsForLoad(store).single;
+    expect(lift.sets, hasLength(3));
+    expect(store.hasPending, isFalse, reason: 'it is not sent back');
   });
 
   group('GymScreen widget — the add control', () {

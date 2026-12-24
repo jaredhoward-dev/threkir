@@ -2,7 +2,8 @@
 // Guard for production config as code (issue #1350, decisions § 2430): fails
 // the PR when apps/backend/ops/prod_config.json or apps/backend/ops/tasks/
 // breaks a rule the release would otherwise refuse at deploy time: the shape,
-// a sign-off for every enabled entry, every flag a migration defines, the
+// a sign-off for every enabled entry, a notice sent 30 days before a connector
+// switch is on for everyone (decisions § 3234), every flag a migration defines, the
 // Edge Function env allow-list, web flags the build reads, paired flags that
 // agree, cron functions that have an invoker, and well-formed task files.
 // The release runs the same check before any stage.

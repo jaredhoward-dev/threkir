@@ -321,3 +321,7 @@ Issue #1190 § 4 asked for a pin type for upcoming verified races. `upcoming_rac
 - **Mobile** discovery map: an **Upcoming races** chip in the Filters sheet (on by default; off skips the fetch) and a tappable pin whose card opens the race page. The Official lens narrows races the same way.
 
 Distance bands filter routes only. Tests: `upcoming_races_in_bbox_test.sql`, `tests-e2e/routes/heatmap-race-pins.spec.ts`, `test/explore_screen_test.dart` (the Races layer; the phone's routes heatmap screen is retired onto Explore, decisions § 2966).
+
+## Searching the calendar from a connected app (issue #1684 P5.3, decisions § 3229)
+
+`search_race_calendar` (`mcp/race_tools.ts`, `public.mcp_search_races` in migration `20280504100000`) searches upcoming races by name, place, distance band and dates, soonest first, at most 20 at a time, with `more_exist` when others match. It is behind `mcp_race_write`, off, and consent page 3's `race_calendar`. It reads `public_race_listings` only, the view anyone may read, so it answers every runner alike and says nothing about who submitted, claimed or entered a race. Each race is its name, date, distance, place and whether it is verified: no id and no link. Names and places are other people's text, so the function strips control characters and cuts them to 60 characters, and the tool quotes them as organisers' words. Adding a race to a plan is [training.md § From a connected app](training.md#from-a-connected-app).

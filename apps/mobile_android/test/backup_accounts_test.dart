@@ -5,12 +5,15 @@ import 'dart:typed_data';
 import 'package:api_client/api_client.dart';
 import 'package:archive/archive.dart';
 import 'package:core_models/core_models.dart' as cm;
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/backup.dart';
 import '../lib/imported_run_id.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/restore_warning.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_run_store.dart';
@@ -30,6 +33,9 @@ String _run(int n) => '22222222-2222-4222-8222-00000000000$n';
 typedef _Row = Map<String, dynamic>;
 
 class _Database {
+  final trash = <String>{};
+  final trashedExternalIds = <String>{};
+  bool trashUnread = false;
   final runs = <String, _Row>{};
   final routes = <String, _Row>{};
   final gym = <String, _Row>{};
@@ -72,6 +78,19 @@ class _Account extends ApiClient {
             if (r['external_id'] is String)
               r['external_id'] as String: r['id'] as String,
         },
+        runEfforts: [
+          for (final r in db.owned(db.runs, uid))
+            if (r['started_at'] case final String at)
+              (
+                startedAt: DateTime.parse(at),
+                distanceMetres: (r['distance_m'] as num).toDouble(),
+              ),
+        ],
+        restoredAtByRunId: {
+          for (final r in db.owned(db.runs, uid))
+            if (r['metadata'] case {'restored_at': final String at})
+              r['id'] as String: at,
+        },
         routeIds: _ids(db.routes),
         gymWorkoutIds: _ids(db.gym),
         foodIds: _ids(db.food),
@@ -89,16 +108,28 @@ class _Account extends ApiClient {
           required Uint8List gzippedBytes}) async =>
       db.files.add('$userId/$runId.hr.json.gz');
   @override
+  Future<void> removeRunFiles(List<String> paths) async =>
+      db.files.removeAll(paths);
+  @override
   Future<void> upsertRouteRowRaw(_Row row) async => db.put(db.routes, row, uid);
   @override
-  Future<void> upsertRunRowRaw(_Row row) async {
+  Future<bool> upsertRunRowRaw(_Row row) async {
     final route = row['route_id'];
     if (route != null && !db.routes.containsKey(route)) {
       throw const PostgrestException(
           message: 'violates "runs_route_id_fkey"', code: '23503');
     }
+    if (db.trash.contains(row['id']) ||
+        db.trashedExternalIds.contains(row['external_id'])) {
+      return false;
+    }
     db.put(db.runs, row, uid);
+    return true;
   }
+
+  @override
+  Future<Set<String>> trashedRunIds() async =>
+      db.trashUnread ? throw const SocketException('offline') : db.trash;
 
   @override
   Future<void> upsertGymWorkoutRowRaw(_Row row) async =>
@@ -242,6 +273,166 @@ void main() {
     expect(res.runsAlreadyHere, 1);
     expect(res.runsImported, 2);
     expect(res.warnings, isEmpty);
+  });
+
+  test('a run in Recently deleted is counted apart, and none of its files go up',
+      () async {
+    final db = _Database()..trash.add(_run(1));
+    final res = await into(db, _alice);
+    expect(res.runsInTrash, 1);
+    expect(res.runsImported, 2);
+    expect(res.warnings, isEmpty);
+    expect(db.runs.keys, isNot(contains(_run(1))));
+    expect(db.files.where((f) => f.contains(_run(1))), isEmpty);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final notes = restoreResultNotes(l10n, res);
+    expect(notes, contains(l10n.recentlyDeletedRunsNotAdded(1)));
+    expect(notes, isNot(contains(l10n.importStatusAlreadyHere(1))));
+  });
+
+  test('one the account skips is never called restored', () async {
+    final db = _Database()
+      ..trashUnread = true
+      ..trash.add(_run(1))
+      ..trashedExternalIds.add('strava:3');
+    final res = await into(db, _alice);
+    expect(res.runsInTrash, 2);
+    expect(res.runsImported, 1);
+    expect(db.files.where((f) => f.contains(_run(3))), isEmpty,
+        reason: 'nothing names a file sent for a run that was not saved');
+  });
+
+  test('a run the account did not hold is marked as brought back, one it holds '
+      'is not', () async {
+    final db = _Database();
+    await into(db, _alice);
+    Object? stamp(int n) => (db.runs[_run(n)]!['metadata'] as Map)['restored_at'];
+    expect(DateTime.parse(stamp(1)! as String).isUtc, isTrue);
+    expect(stamp(3), stamp(1));
+
+    db.runs[_run(1)]!['metadata'] = <String, dynamic>{};
+    await into(db, _alice);
+    expect(stamp(1), isNull);
+  });
+
+  test('restoring the same file again keeps the stamp of the first time',
+      () async {
+    final db = _Database();
+    await into(db, _alice);
+    List<Object?> stamps() => [
+          for (final n in [1, 2, 3])
+            (db.runs[_run(n)]!['metadata'] as Map)['restored_at'],
+        ];
+    final first = stamps();
+    expect(first, everyElement(isA<String>()));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await into(db, _alice);
+    expect(stamps(), first);
+  });
+
+  test('a run the account has from another source is skipped, with its files',
+      () async {
+    final db = _Database();
+    db.runs['watch'] = {
+      'id': 'watch',
+      'user_id': _alice,
+      'started_at': '2026-06-01T06:01:00Z',
+      'distance_m': 1020,
+    };
+    final res = await into(db, _alice);
+    expect(res.runsAlreadyHere, 1);
+    expect(res.runsImported, 2);
+    expect(db.runs.keys, isNot(contains(_run(1))));
+    expect(db.files, isNot(contains('$_alice/${_run(1)}.json.gz')));
+  });
+
+  test('a run or route the account holds keeps who can see it now, and one it '
+      'does not takes the file\'s', () async {
+    const open = {
+      'is_public': true,
+      'followers_only': true,
+      'safety_audience': 'public',
+    };
+    const hidden = {
+      'is_public': false,
+      'followers_only': false,
+      'safety_audience': 'only_me',
+    };
+    final archive = Archive();
+    void add(String name, Object json) {
+      final bytes = utf8.encode(jsonEncode(json));
+      archive.addFile(ArchiveFile(name, bytes.length, bytes));
+    }
+
+    add('manifest.json', {
+      'format': 'run-app-backup',
+      'version': 1,
+      'exported_by_user_id': _alice,
+    });
+    add('runs.json', [
+      for (final n in [1, 2])
+        {
+          'id': _run(n),
+          'started_at': '2026-06-0${n}T06:00:00Z',
+          'duration_s': 600,
+          'distance_m': 1000,
+          'source': 'app',
+          'metadata': {'title': 'Archived'},
+          ...open,
+        },
+    ]);
+    add('routes.json', [
+      for (final id in [_route, '${_route}2'])
+        {
+          'id': id,
+          'name': 'Archived',
+          'waypoints': <Object>[],
+          'is_public': true,
+          'followers_only': true,
+        },
+    ]);
+    zip.writeAsBytesSync(ZipEncoder().encode(archive));
+
+    final db = _Database();
+    db.runs[_run(1)] = {'id': _run(1), 'user_id': _alice, ...hidden};
+    db.routes[_route] = {
+      'id': _route,
+      'user_id': _alice,
+      'is_public': false,
+      'followers_only': false,
+    };
+    final res = await into(db, _alice);
+    expect(res.warnings, isEmpty);
+    _Row audience(_Row row) => {for (final k in open.keys) k: row[k]};
+    expect(audience(db.runs[_run(1)]!), hidden);
+    expect((db.runs[_run(1)]!['metadata'] as Map)['title'], 'Archived');
+    expect(audience(db.runs[_run(2)]!), open);
+    expect(db.routes[_route]!['is_public'], isFalse);
+    expect(db.routes[_route]!['followers_only'], isFalse);
+    expect(db.routes[_route]!['name'], 'Archived');
+    expect(db.routes['${_route}2']!['is_public'], isTrue);
+    expect(db.routes['${_route}2']!['followers_only'], isTrue);
+  });
+
+  test('before signing in, a run is marked as brought back and one the phone '
+      'has from another source is skipped', () async {
+    final runs = LocalRunStore();
+    await runs.init(overrideDirectory: Directory('${dir.path}/r')..createSync());
+    await runs.save(cm.Run(
+      id: 'watch',
+      startedAt: DateTime.utc(2026, 6, 1, 6, 1),
+      duration: const Duration(minutes: 10),
+      distanceMetres: 1020,
+      track: const [],
+      source: cm.RunSource.watch,
+    ));
+    final res = await BackupService().restore(zipFile: zip, runStore: runs);
+    expect(res.runsAlreadyHere, 1);
+    expect(res.runsImported, 2);
+    expect(runs.hasRun(_run(1)), isFalse);
+    final back = (await runs.runById(_run(2)))!;
+    expect(cm.runIsImport(back), isTrue);
+    expect(back.metadata, contains('restored_at'));
   });
 
   test('without health-data consent the heart-rate file and food log stay out',

@@ -27,6 +27,9 @@ function item(over: Partial<SessionPlanItemInput>): SessionPlanItemInput {
 		duration_s: 30,
 		reps: null,
 		per_side: false,
+		repeats: 1,
+		rest_s: null,
+		side_order: 'alternate',
 		tempo: null,
 		cue: null,
 		...over

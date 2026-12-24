@@ -36,6 +36,7 @@ import (
 //     non-200; we'd rather drop the event than have it bounce.
 //   - Activity already imported → finish_job(done), unless an earlier
 //     attempt left the run owed its track, which is then fetched.
+//   - The near-duplicate read fails → defer + retry; nothing is saved.
 //   - Strava 429 / 5xx on the activity fetch → defer + retry, and the
 //     `webhook_events` dedupe row is rolled back.
 //   - Activity is a Ride / sport we don't surface → finish_job(done).
@@ -297,16 +298,16 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 	// Garmin bulk-export ZIP or Apple HealthKit) lands the effort under a
 	// different source with no shared provider id. Pull the runs starting
 	// within the tolerance window across all sources and skip if this effort
-	// already exists under any of them — this is the LIVE webhook path the
-	// e03a349b import fix never covered. Fail-open: a lookup error must not
-	// drop the activity (the DB external_id unique index is still a backstop).
+	// already exists under any of them. A read that failed cannot say the
+	// effort is new, and nothing takes a second copy away later, so the event
+	// waits and is read again (decisions § 3212).
 	if startMs, perr := time.Parse(time.RFC3339, act.StartDate); perr == nil {
 		near, nearErr := w.Backend.FetchRunIdentitiesNear(
 			ctx, userID, startMs.UnixMilli(), CrossProviderStartToleranceS)
 		if nearErr != nil {
-			w.Log.Warn("strava_event: cross-provider dedupe lookup failed; proceeding",
-				"err", nearErr, "activity_id", p.ObjectID)
-		} else if IsCrossProviderDuplicate(
+			return stravaNearDuplicateUnread(nearErr)
+		}
+		if IsCrossProviderDuplicate(
 			RunIdentity{StartedAtMs: startMs.UnixMilli(), DistanceM: act.Distance}, near) {
 			w.Log.Info("strava_event: skip — same effort already present under another source",
 				"activity_id", p.ObjectID, "user_id", userID)
@@ -327,6 +328,11 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 				"activity_id", p.ObjectID, "user_id", userID)
 			return nil
 		}
+		if errors.Is(err, ErrStravaRunNotKept) {
+			w.Log.Info("strava_event: the database keeps no run for this activity; not imported",
+				"activity_id", p.ObjectID, "user_id", userID)
+			return nil
+		}
 		return fmt.Errorf("strava_event: insert run: %w", err)
 	}
 	p.ImportedRunID = info.ID
@@ -342,6 +348,15 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 		return nil
 	}
 	return w.storeStravaTrack(ctx, accessToken, p.ObjectID, info.ID, info.UserID, activityType, act.StartDate)
+}
+
+// stravaNearDuplicateUnread is always retryable: Strava has been answered, so
+// a job that ended here for good would lose the activity.
+func stravaNearDuplicateUnread(err error) error {
+	if !stravaRetryable(err) {
+		err = &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: err.Error()}
+	}
+	return fmt.Errorf("strava_event: near-duplicate check: %w", err)
 }
 
 // stravaRefreshFailureForNow is nil when a failed token refresh means the
@@ -362,6 +377,11 @@ func stravaRefreshFailureForNow(refreshErr error) error {
 	}
 	return &HTTPError{StatusCode: status, Body: "strava token refresh failed for now; activity read refused"}
 }
+
+// ErrStravaRunNotKept is an insert the database took and kept no row for: the
+// runner has the run in Recently deleted, or the activity is held (decisions
+// § 3224). Trying again would answer the same.
+var ErrStravaRunNotKept = errors.New("strava run insert: no row returned")
 
 // narrowRunToStrava applies AudienceAfterStravaUpdate to a run and records
 // the Strava audience it saw. The write lands only on the row as it was read:

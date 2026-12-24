@@ -20,6 +20,20 @@
 -
 -
 
+## Screenshots
+
+<!-- Needed when this PR changes how a web or phone page looks; the look-check
+     workflow reads this section. Drag an image in after each label. A new page
+     has no before (`Before: new page`), a deleted one no after
+     (`After: removed`). If nothing looks different, replace both labels with
+     one line of three words or more:
+       No screenshots because: the markup moved to a component and draws the same
+     Delete the section when no page is touched. -->
+
+Before:
+
+After:
+
 ## Platforms touched
 
 <!-- Tick every surface this PR modifies. -->
@@ -50,6 +64,5 @@
 
 - [ ] Unit / widget tests pass locally
 - [ ] Manual walkthrough on at least one affected platform (describe below)
-- [ ] Screenshots attached for UI changes
 
 <!-- Manual walkthrough notes: -->

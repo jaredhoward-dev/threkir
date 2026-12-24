@@ -6,10 +6,17 @@
 // Run: node --test scripts/prod_sync/lib/prod_config.test.mjs
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
-import { checkProdConfig } from '../config.mjs';
+import { checkProdConfig, paths, prodConfigStages, REPO as ROOT } from '../config.mjs';
 import {
+	duplicateKeys,
+	connectorFlagNamesFromMigrations,
+	noticeEndsOn,
+	ON_BEFORE_NOTICE_RULE,
 	FUNCTION_ENV_ALLOW,
 	checkAgainstRepo,
 	checkTasks,
@@ -17,7 +24,6 @@ import {
 	cronFunctionsFromMigrations,
 	featureFlagState,
 	flagNamesFromMigrations,
-	HELD_OFF,
 	functionEnvReads,
 	overlayDotenv,
 	parseProdConfig,
@@ -35,6 +41,7 @@ const parse = (over) => parseProdConfig({ ...EMPTY, ...over });
 const REPO = {
 	flagNames: new Set(['live_overlay', 'signup_source', 'mcp_gym_write']),
 	testerFlagNames: new Set(['mcp_gym_write']),
+	connectorFlagNames: new Set(['mcp_gym_write', 'signup_source']),
 	functionEnvRead: new Set(['EXAMPLE_TOGGLE_ENABLED', 'CRON_SECRET']),
 	webFlags: new Set(['PUBLIC_COACH_ENABLED', 'PUBLIC_AI_PLAN_ENABLED', 'PUBLIC_COURSE_DRIVE_ENABLED']),
 	cronFunctions: new Set(['race_listings_sweep', 'event_refund_sweep']),
@@ -71,7 +78,7 @@ test('an entry is { enabled, signoff } and nothing more', () => {
 	assert.match(parse({ feature_flags: { 'Live-Overlay': { enabled: false } } }).problems[0], /not a valid name/);
 	assert.match(parse({ function_env: { parkrun: { enabled: false } } }).problems[0], /not a valid name/);
 	assert.deepEqual(parse({ feature_flags: { live_overlay: { enabled: false } } }).config?.feature_flags, {
-		live_overlay: { enabled: false, testers: false, signoff: null },
+		live_overlay: { enabled: false, testers: false, signoff: null, notice_sent_on: null },
 	});
 });
 
@@ -79,7 +86,7 @@ test('a feature flag may be on for testers, with enabled false and a sign-off', 
 	const flag = (/** @type {Record<string, unknown>} */ v) => parse({ feature_flags: { mcp_gym_write: v } });
 	const r = flag({ enabled: false, testers: true, signoff: ISSUE });
 	assert.deepEqual(r.problems, []);
-	assert.deepEqual(r.config?.feature_flags.mcp_gym_write, { enabled: false, testers: true, signoff: ISSUE });
+	assert.deepEqual(r.config?.feature_flags.mcp_gym_write, { enabled: false, testers: true, signoff: ISSUE, notice_sent_on: null });
 	assert.deepEqual(flag({ enabled: false, testers: false }).problems, []);
 	assert.match(flag({ enabled: false, testers: true }).problems.join('\n'), /on for testers with no signoff/);
 	assert.match(flag({ enabled: false, testers: true, signoff: 'yes' }).problems.join('\n'), /neither a GitHub issue/);
@@ -118,18 +125,18 @@ test('only a flag whose newest gate asks the shared check can be on for testers'
 	assert.deepEqual([...testerFlagNamesFromMigrations([shared, direct])], [], 'the newest definition decides');
 	assert.deepEqual([...testerFlagNamesFromMigrations([gate("  select private.feature_flag_on_for('b_gate', auth.uid());")])], [], 'another flag is not this one');
 	assert.deepEqual([...testerFlagNamesFromMigrations([gate("  -- private.feature_flag_on_for('a_gate', auth.uid())\n  select false;")])], []);
+	const revokedBeforeGate = `${shared}\nrevoke execute on function private.a_gate_enabled() from public;\n${gate('  select true;').replace('a_gate', 'z')}`;
+	assert.deepEqual([...testerFlagNamesFromMigrations([revokedBeforeGate])], ['a_gate'], 'nor when another gate follows the revoke');
 	assert.deepEqual([...flagNamesFromMigrations([shared])], ['a_gate'], 'a gate written only on the shared check still defines its flag');
+	const revoked = `${shared}\nrevoke execute on function private.a_gate_enabled() from public;\ncreate function private.other() returns int language sql as $$ select 1; $$;`;
+	assert.deepEqual([...testerFlagNamesFromMigrations([revoked])], ['a_gate'], 'a revoke that names the gate is not a new definition of it');
 	const withGrants = `${shared}\nrevoke execute on function private.a_gate_enabled() from public, anon;\ngrant execute on function private.a_gate_enabled() to service_role;\ncreate function public.other() returns boolean as $$\n  select true;\n$$;`;
 	assert.deepEqual([...testerFlagNamesFromMigrations([withGrants])], ['a_gate'], 'a revoke or grant naming the gate is not a new definition of it');
 });
 
-test('a held switch cannot be turned on for anyone, sign-off or not', () => {
-	const repo = { ...REPO, flagNames: new Set([...REPO.flagNames, 'mcp_gear_edit']), testerFlagNames: new Set(['mcp_gear_edit']) };
-	assert.ok(HELD_OFF.mcp_gear_edit);
-	assert.deepEqual(repoCheck({ feature_flags: { mcp_gear_edit: { enabled: false } } }, repo).problems, []);
-	for (const on of [{ enabled: true, signoff: ISSUE }, { enabled: false, testers: true, signoff: ISSUE }]) {
-		assert.match(repoCheck({ feature_flags: { mcp_gear_edit: on } }, repo).problems[0], /mcp_gear_edit must stay off, for testers too/);
-	}
+test('a switch written twice in one object is found, and the same name in two objects is not', () => {
+	assert.deepEqual(duplicateKeys('{"a":{"x":1,"y":{"x":2}},"b":[{"x":"x"},{"x":"say \\"x\\": no"}]}'), []);
+	assert.deepEqual(duplicateKeys('{"flags":{"x":{"enabled":true},"y":1,"x" : {"enabled":false}}}'), ['x']);
 });
 
 test('enabling needs a sign-off that links the approval', () => {
@@ -163,6 +170,89 @@ test('enabling needs a sign-off that links the approval', () => {
 	]) {
 		assert.notEqual(signoffProblem(bad), null, bad);
 	}
+});
+
+test('a notice date is a real UTC day that has come', () => {
+	const at = (/** @type {unknown} */ day, now = '2027-03-01T12:00:00Z') =>
+		parseProdConfig({ ...EMPTY, feature_flags: { mcp_gym_write: { enabled: false, notice_sent_on: day } } }, new Date(now)).problems;
+	assert.deepEqual(at('2027-01-05'), []);
+	assert.deepEqual(at('2028-02-29', '2028-03-01T00:00:00Z'), []);
+	for (const bad of ['', '2027-1-5', '05/01/2027', '2027-02-30', '2027-02-29', '2027-13-01', '2027-01-05T00:00:00Z', ' 2027-01-05', 20270105, null, true, ['2027-01-05']]) {
+		assert.match(at(bad).join('\n'), /notice_sent_on .* is not a UTC day/, JSON.stringify(bad));
+	}
+	assert.deepEqual(at('2027-03-02', '2027-03-02T00:00:00Z'), []);
+	assert.match(at('2027-03-02', '2027-03-01T23:59:59.999Z').join('\n'), /2027-03-02 is in the future/);
+	assert.deepEqual(at('2027-03-02', '2027-03-01T20:00:00-05:00'), [], 'the day is UTC, not the clock of whoever runs it');
+});
+
+test('on for everyone waits 30 full days after the notice', () => {
+	assert.equal(noticeEndsOn('2027-01-05'), '2027-02-05', 'the example in issue #1684');
+	assert.equal(noticeEndsOn('2028-01-31'), '2028-03-02', 'across a leap day');
+	const on = (/** @type {string} */ now, over = {}) =>
+		parseProdConfig(
+			{ ...EMPTY, feature_flags: { mcp_gym_write: { enabled: true, signoff: ISSUE, notice_sent_on: '2027-01-05', ...over } } },
+			new Date(now),
+		).problems;
+	assert.match(on('2027-02-04T23:59:59.999Z').join('\n'), /too soon: its notice went out on 2027-01-05, so the first day is 2027-02-05 \(UTC\)/);
+	assert.deepEqual(on('2027-02-05T00:00:00Z'), []);
+	assert.match(on('2027-02-05T00:30:00+14:00').join('\n'), /too soon/, 'the day is UTC, not the clock of whoever runs it');
+	assert.deepEqual(on('2027-01-05T09:00:00Z', { enabled: false, testers: true }), [], 'testers do not wait');
+	assert.deepEqual(on('2027-01-05T09:00:00Z', { enabled: false }), [], 'switching off never waits');
+});
+
+test('a connector switch goes on for everyone only with a notice date', () => {
+	const OLD = '2020-01-01';
+	const none = /connector switch, on for everyone with no notice_sent_on/;
+	const flag = (/** @type {string} */ name, /** @type {Record<string, unknown>} */ v) =>
+		repoCheck({ feature_flags: { [name]: { signoff: ISSUE, ...v } } }, { ...REPO, flagNames: new Set([...REPO.flagNames, 'mcp_brand_new']) }).problems;
+	assert.match(flag('mcp_gym_write', { enabled: true }).join('\n'), none);
+	assert.deepEqual(flag('mcp_gym_write', { enabled: true, notice_sent_on: OLD }), []);
+	assert.deepEqual(flag('mcp_gym_write', { enabled: false, testers: true }), []);
+	assert.deepEqual(flag('mcp_gym_write', { enabled: false }), []);
+	assert.match(flag('mcp_brand_new', { enabled: true }).join('\n'), none, 'a new mcp_ switch needs no registration');
+	assert.match(flag('signup_source', { enabled: true }).join('\n'), none, 'nor does one a connector function asks about');
+	assert.deepEqual(flag('live_overlay', { enabled: true }), []);
+
+	const env = (/** @type {string} */ name) =>
+		repoCheck({ function_env: { [name]: { enabled: true, signoff: ISSUE } } }, { ...REPO, functionEnvRead: new Set([name]) }, [name]).problems.join('\n');
+	assert.match(env('MCP_OTHER_ENABLED'), none);
+	assert.deepEqual(ON_BEFORE_NOTICE_RULE, ['MCP_CONNECTOR_ENABLED'], 'nothing joins the switches that were on before the rule');
+	assert.equal(env('MCP_CONNECTOR_ENABLED'), '');
+});
+
+test('the connector switches are read from the functions that ask about them', () => {
+	const fn = (/** @type {string} */ name, /** @type {string} */ body, q = '$$') => `create or replace function ${name}(p text)\nreturns boolean as ${q}\n${body}\n${q};`;
+	const names = (/** @type {string[]} */ ...src) => [...connectorFlagNamesFromMigrations(src)].sort();
+	assert.deepEqual(names(fn('public.mcp_undo', 'v := private.a_trash_enabled();')), ['a_trash']);
+	assert.deepEqual(names(fn('private.set_connector_level', "select private.feature_flag_on_for('b_levels', auth.uid());", '$fn$')), ['b_levels']);
+	assert.deepEqual(names(fn('public.mcp_read', "select enabled from private.feature_flags f where f.name = 'c_read';")), ['c_read']);
+	assert.deepEqual(names(fn('public.move_to_trash', 'if private.a_trash_enabled() then')), [], 'an app function is not the connector');
+	assert.deepEqual(names(fn('public.mcp_undo', '-- private.a_trash_enabled()\nselect 1;'), fn('public.other', 'private.a_trash_enabled()')), []);
+
+	const dir = paths().migrations;
+	const sources = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((f) => fs.readFileSync(path.join(dir, f), 'utf8'));
+	const real = connectorFlagNamesFromMigrations(sources);
+	for (const name of ['connected_app_levels', 'recently_deleted', 'mcp_food_write', 'mcp_gym_log_write']) assert.ok(real.has(name), name);
+	for (const name of ['audience_sharing', 'park_course_attempt_closures']) assert.ok(!real.has(name), name);
+});
+
+test('the release refuses to build its stages over the notice rule, not only CI', (t) => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prod-config-'));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	fs.mkdirSync(path.join(root, 'apps', 'backend', 'ops'), { recursive: true });
+	for (const rel of ['apps/web', 'apps/backend/supabase', '.github', 'docs']) fs.symlinkSync(path.join(ROOT, rel), path.join(root, rel), 'dir');
+	const committed = JSON.parse(fs.readFileSync(paths().config, 'utf8'));
+	const build = (/** @type {string} */ name, /** @type {Record<string, unknown>} */ entry, now = '2027-02-05T00:00:00Z') => {
+		committed.feature_flags[name] = { signoff: ISSUE, ...entry };
+		fs.writeFileSync(paths(root).config, JSON.stringify(committed));
+		return prodConfigStages(root, new Date(now));
+	};
+	for (const name of ['recently_deleted', 'connected_app_levels', 'mcp_gym_write']) {
+		assert.throws(() => build(name, { enabled: true }), /no notice_sent_on/, name);
+		assert.throws(() => build(name, { enabled: true, notice_sent_on: '2027-01-05' }, '2027-02-04T23:59:59Z'), /too soon/, name);
+		assert.ok(build(name, { enabled: true, notice_sent_on: '2027-01-05' }).length > 0, name);
+	}
+	assert.ok(build('mcp_gym_write', { enabled: false, testers: true }).length > 0);
 });
 
 test('cron_urls is a list of distinct function names', () => {

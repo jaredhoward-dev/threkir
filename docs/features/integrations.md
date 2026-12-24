@@ -170,6 +170,8 @@ Read is not the only direction — Threkir also **writes finished runs back** to
 
 All activities the user has recorded on Strava — including those synced from Garmin, Apple Watch, and other devices. GPS streams, HR data, splits, and segment efforts.
 
+The linked-account path (connect, first sync, new activities, disconnect from either side, reconnect) is walked step by step, each step with its code and its test, in [strava_connected_account.md](strava_connected_account.md) ([decisions § 3242](../architecture/decisions.md)).
+
 ### Auth flow (web, shipped)
 
 Strava uses standard OAuth 2.0. Access tokens expire every 6 hours; refresh tokens are long-lived. Hourly token rotation has migrated to the Go worker (`kind='token_refresh'` in `apps/job_worker/internal/handler_token_refresh.go`, enqueued by the pg_cron schedule in migration `20260821_001_token_refresh_cron.sql`); the scheduled `refresh-tokens` Edge Function stays deployed as a rollback path until the operator cutover completes. `strava-import` (still an Edge Function) also does an on-demand refresh when a `sync` action finds the stored token inside its expiry window.
@@ -213,10 +215,11 @@ Native in-app OAuth via `flutter_web_auth_2` — Chrome Custom Tabs on Android, 
    POSTs to `strava-import` with `action: 'connect'` — same code-for-token
    exchange + 90-day backfill as web.
 6. "Sync now" tile calls `ApiClient.syncStrava` (`action: 'sync'`).
-   "Disconnect" calls `action: 'disconnect'`, which revokes the grant at
-   Strava (unless another live link holds the same athlete, below), drops
-   the Vault tokens and stamps the row `disconnected_at`.
+   "Disconnect" calls `ApiClient.disconnectIntegration('strava')`, which
+   deletes the runner's `integrations` row and does not call the function.
 ```
+
+**Known gap:** the phone's Disconnect does not do what web's does. Web invokes `strava-import` with `action: 'disconnect'`, which revokes the grant at Strava (unless another live link holds the same athlete, below), drops the Vault tokens and stamps the row `disconnected_at`. The phone's `disconnectIntegration` (`packages/api_client/lib/src/api_client.dart`) deletes the row for any provider, so after a phone disconnect the grant is still listed under the athlete's Strava apps, the row's two Vault secrets remain, and no `disconnected_at` record exists. Routing Strava through the function is owed (`followups.md`, [strava_connected_account.md](strava_connected_account.md)).
 
 ### What a refused connect may say
 
@@ -256,9 +259,9 @@ The activity list costs one request per 50 activities; each run's GPS track cost
 
 ### Activities an archive import saved as runs
 
-The phone's archive import used to save every ride, swim and yoga session as a run. `private.hold_misfiled_strava_activities(p_apply default false)` (migration `20280217150000`, [decisions § 3018](../architecture/decisions.md)) finds them by the sport Strava gave (`metadata.strava_activity_type`) and moves each whole into `private.held_strava_activities`, out of every total, best, badge count and board. `private.restore_held_strava_activities(p_user_id, p_kind)` puts them back under the same ids. A ride is not retyped to `cycle`, because weekly and lifetime distance, streaks, load and goals add up every row. An activity with a photo, comment, kudos or anything else a person added stays where it is, and so does a sport the classifier does not know; both are counted. The ops task `20280217150000` only counts. The live run is a separate task after the owner has read the numbers. What is held is still the runner's data, so both export paths write it as `held_strava_activities.json`, read through the service-only `export_held_strava_activities(p_user_id)` (migration `20280224100200`) because the API does not serve the private schema. A phone that imported a held activity removes its own copy at its next membership reconcile (`dropHeldStravaCopies` in `missing_run_pull.dart`, [decisions § 3080](../architecture/decisions.md)): a synced Strava copy the server no longer lists as owned, whose stored row is an archive import of a sport left out, is deleted on the phone only. Until then, if the runner edits that copy, the phone's push of it is skipped by `runs_a_skip_held_activity` (migration `20280224100300`) rather than undoing the hold, and only `restore_held_strava_activities` may put a held id back.
+The phone's archive import used to save every ride, swim and yoga session as a run. `private.hold_misfiled_strava_activities(p_apply default false, p_limit default 500)` (migration `20280217150000`, capped by `20280520100000`, [decisions § 3018](../architecture/decisions.md) and § 3241) finds them by the sport Strava gave (`metadata.strava_activity_type`) and moves each whole into `private.held_strava_activities`, out of every total, best, badge count and board. `private.restore_held_strava_activities(p_user_id, p_kind)` puts them back under the same ids. A ride is not retyped to `cycle`, because weekly and lifetime distance, streaks, load and goals add up every row. An activity with a photo, comment, kudos or anything else a person added stays where it is, and so does a sport the classifier does not know; both are counted. The ops task `20280217150000` only counts. A live call moves at most `p_limit` activities, whole runners first, and reports `held` and `remaining`; it is called again while `remaining` is above zero. The live run is a separate task after the owner has read the numbers. What is held is still the runner's data, so both export paths write it as `held_strava_activities.json`, read through the service-only `export_held_strava_activities(p_user_id)` (migration `20280224100200`) because the API does not serve the private schema. A phone that imported a held activity removes its own copy at its next membership reconcile (`dropHeldStravaCopies` in `missing_run_pull.dart`, [decisions § 3080](../architecture/decisions.md)): a synced Strava copy the server no longer lists as owned, whose stored row is an archive import of a sport left out, is deleted on the phone only. Until then, if the runner edits that copy, the phone's push of it is skipped by `runs_a_skip_held_activity` (migration `20280224100300`) rather than undoing the hold, and only `restore_held_strava_activities` may put a held id back.
 
-Runs stored before the indoor rule ([decisions § 3149](../architecture/decisions.md)) are marked by a second repair, `private.mark_stored_strava_runs_indoor(p_apply default false, p_limit default 500)` (migration `20280421100000`, decisions § 3197). It adds `metadata.indoor` to a stored Strava run whose row still says why: `metadata.strava_activity_type` is a virtual run in any of Strava's languages (`private.strava_virtual_run`, the same twelve names as `stravaActivityIndoor`), or `metadata.import_provenance` is `trainer`, which the linked-account importers wrote from Strava's `trainer` flag. Nothing else in the row changes and no best, total or badge moves, because none is keyed on `indoor`; what changes is the fitness estimate, which leaves indoor runs out. A run whose `indoor` key already holds another answer is left and counted, and so is a row with neither a type nor a provenance. Two cases leave no trace to find: an archive run whose own file said treadmill under a plain "Run" type, since the file is not kept (importing the archive again is the only way to read it), and a trainer run whose provenance says `flagged` or `manual`, which take precedence over `trainer`. A call marks at most `p_limit` runs and reports `remaining`; a marked run is what an import today stores, so another call finds nothing. The ops task `20280421100000` only counts. The live run is a separate task after the owner has read the numbers. For a runner without health consent the write moves the run's heart rate keys to `private.withheld_run_hr`, as any server write to the row does.
+Runs stored before the indoor rule ([decisions § 3149](../architecture/decisions.md)) are marked by a second repair, `private.mark_stored_strava_runs_indoor(p_apply default false, p_limit default 500)` (migration `20280421100000`, decisions § 3197). It adds `metadata.indoor` to a stored Strava run whose row still says why: `metadata.strava_activity_type` is a virtual run in any of Strava's languages (`private.strava_virtual_run`, the same twelve names as `stravaActivityIndoor`), or `metadata.import_provenance` is `trainer`, which the linked-account importers wrote from Strava's `trainer` flag. It also drops the run's `metadata.distance_map_matched_m` and `distance_map_matched_track_version`, which the road-distance job never writes for an indoor run and would otherwise only clear at the run's next match (migration `20280520100000`, decisions § 3241); a stored Strava run already marked indoor that still carries the pair loses it too (`indoor_with_road_distance` in the count, `road_distances_cleared` in a live result). Nothing else in the row changes and no best, total or badge moves, because none is keyed on `indoor`; what changes is the fitness estimate, which leaves indoor runs out. A run whose `indoor` key already holds another answer is left and counted, and so is a row with neither a type nor a provenance. Two cases leave no trace to find: an archive run whose own file said treadmill under a plain "Run" type, since the file is not kept (importing the archive again is the only way to read it), and a trainer run whose provenance says `flagged` or `manual`, which take precedence over `trainer`. A call writes at most `p_limit` runs and reports `remaining`, which counts the runs still to mark and the marked ones still to clear; a marked run is what an import today stores, so another call finds nothing. The ops task `20280421100000` only counts. The live run is a separate task after the owner has read the numbers. For a runner without health consent the write moves the run's heart rate keys to `private.withheld_run_hr`, as any server write to the row does.
 
 ### Who can see an imported run
 
@@ -281,7 +284,7 @@ The update is acted on whatever its `updates` object carries. Strava's webhook d
 
 The documentation does not say whether Strava sends an update event at all for a move between Everyone and Followers. If it sends none, the run keeps its audience here until the next update event for that activity.
 
-A run imported before this that is public here and private on Strava is counted by a sync (`wider_than_strava`), not changed: a sync does not record the audience either, so only the webhook's read does. The archive has no visibility column, so an archive import takes the runner's default alone and records no audience.
+A run imported before this that is public here and private on Strava is counted by a sync (`wider_than_strava`), not changed: a sync does not record the audience either, so only the webhook's read does. The archive has no visibility column, so an archive import is always private and records no audience.
 
 ### Shoes
 
@@ -314,17 +317,18 @@ Independent of OAuth, both clients import Strava's "Request your archive" downlo
 - **Who can see it.** Only the runner. The archive does not say who could see an activity on Strava, so the runner's own default is not used, and the result says so.
 - **Size.** No limit. The zip is read one member at a time from the file on disk; a 5 GB archive with its tracks past the 4 GB mark was read in Chromium in under a second.
 - **A folder that was zipped again** is found one level down (`strava_archive_layout.ts`).
+- **Member names written with backslashes** (some Windows tools write them when an unpacked export is zipped again) are read as the same paths: `openZip` (`core/zip_archive.ts`) lists and looks up every member with `/` as the only separator, so the KMZ, Garmin and backup-restore readers take such a zip too ([decisions § 3238](../architecture/decisions.md)). The phone's Strava reader does the same: `_memberName` in `strava_importer.dart` is the one place a member's name is read, for finding `activities.csv` (at the root or one folder down), for every track and for the photos, and a name that ends in a separator is a folder. The phone's other zip readers are not Strava's: the KMZ reader picks by `.kml` suffix, which either separator satisfies, and backup restore reads the app's own archive.
 - **The result** (`StravaImportResult.svelte`) stays until dismissed: added, already here, left out by kind, dates covered, what is missing, what the archive's own files could not give, what failed, and a link to the runs. The import is held outside the page (`strava_import_session.svelte.ts`), so leaving the page neither stops it nor loses its result; closing the tab does stop it, which the browser asks about first.
 
 **On the phone** (decisions § 3019). `strava_importer.dart` (`StravaArchive`) reads the zip from disk in its own isolate, a batch of at most twenty runs at a time, so neither the archive's size nor the years in it are limited. `StravaImportService`, one per run store, saves each batch and the row it ended at (`strava_import.json` in the app's support folder), carries on at the next launch after a kill (twice from the same row, then it stops and says so), and keeps the result until it is closed. Imported runs go to `LocalRunStore`'s import queue, which is not held in memory, and `drainImportQueue` uploads them sixteen at a time from the import, the sync cycle or the background sync. `ApiClient.saveImportedRuns` only inserts: an activity the server already holds is left as it is and the phone's copy is dropped. Kept per run: title, description as notes, moving time, distance, climb, cadence, average and maximum heart rate and the track's own (with health-data consent), and bests. Once a run is on the server, the import gives it its shoe (`matchStravaShoe` in `strava_gear.dart`, the web rule) and up to ten photos, EXIF and GPS stripped on the phone as a photo added by hand is ([decisions § 3081](../architecture/decisions.md)); the gear names and photo paths still to attach are saved with the position, so a killed app attaches them at the next launch. Said on the result as not imported: a photo past the tenth, a HEIC (the strip cannot clean it), one the archive lacks, one that fails to upload, and the photos of a run still waiting to upload when the import ends offline. Not kept: the private note. A zip of the unzipped folder is found one level down.
 
-**A row with an empty `Filename` is a manually entered or indoor activity** and imports from the csv alone, on both clients. **A `Filename` that names a file the archive does not hold, or a format no parser reads, fails the row into the `ImportFailureReport` on both clients** ([decisions § 676](../architecture/decisions.md)): the decision lives in `integrations/strava_track_member.ts` ↔ `_parseTrackFile` in `strava_importer.dart`. A track that will not decompress still brings the run on the web, and so does a FIT cut off before its session message (a watch that died mid-run), which used to come in with no map and nothing said. Both are counted apart from the maps a second pass can add (`unreadableMaps`, the result's "its file in the archive could not be read" line), because choosing the same file again cannot help them and the result used to say it would (decisions § 3196).
+**A row with an empty `Filename` is a manually entered or indoor activity** and imports from the csv alone, on both clients. **A `Filename` that names a file the archive does not hold, or a format no parser reads, fails the row into the `ImportFailureReport` on both clients** ([decisions § 676](../architecture/decisions.md)): the decision lives in `integrations/strava_track_member.ts` ↔ `_parseTrack` in `strava_importer.dart`. A track that will not decompress still brings the run on both clients, counted apart from the failures and from the maps a second pass can add (`unreadableMaps` on the web result, its "its file in the archive could not be read" line; `StravaArchiveBatch.unreadableMaps` and `StravaImportService.unreadableMaps` on the phone, saved with the position, not yet shown on the phone's result card), because choosing the same file again cannot help it (decisions § 3196, § 3239). On the phone a gzip member cut short counts as one that will not decompress: `gzip.decode` returns what it has of a truncated stream without throwing, so `_gzipLengthHolds` compares the length the stream's last four bytes state with what came out, and a member that fails that check and then does not parse is listed in `unreadableMaps` rather than failing the row (one that still parses, such as a stream of several gzip members, is kept). A FIT cut off before its session message (a watch that died mid-run) differs: the web brings the run without a map and lists it as unreadable, the phone keeps the points the file did record and lists nothing (decisions § 3239; the web side is owed).
 
-**What each client keeps from a row** (read from `strava-zip.ts` and `strava_importer.dart`, 2026-12-23; `strava_archive_import.test.ts` runs a whole invented archive in the real column set through the web importer and pins the web column, decisions § 3196). Both read the row through the `strava_export_csv` pair, so a column is either read by both or by neither.
+**What each client keeps from a row** (read from `strava-zip.ts` and `strava_importer.dart`, 2026-12-23; `strava_archive_import.test.ts` runs a whole invented archive in the real column set through the web importer and pins the web column, decisions § 3196; `apps/mobile_android/test/strava_archive_audit_test.dart` runs the same archive through the phone's reader and pins the phone column, decisions § 3239). Both read the row through the `strava_export_csv` pair, so a column is either read by both or by neither.
 
 | From the archive | Web | Phone |
 |---|---|---|
-| Activity Name | `runs.title`, empty when the row has none | `metadata.title`, "Strava import" when the row has none (the two differ; one rule is owed) |
+| Activity Name | `runs.title`, empty when the row has none | `metadata.title`, absent when the row has none (the run shows its date) |
 | Activity Description | `metadata.notes` | `metadata.notes` |
 | Activity Private Note | not kept | not kept |
 | Moving Time | `duration_s` (elapsed when the row has no moving time) | the same |
@@ -338,10 +342,10 @@ Independent of OAuth, both clients import Strava's "Request your archive" downlo
 | Media | up to ten photos | up to ten photos |
 | The activity file's track | kept, with bests | kept, with bests |
 | The file's heart rate, a run with a map | on the track's points | on the track's points |
-| The file's heart rate, a run with no map | kept as a series, with consent | not kept (owed; waits for PR #1691) |
-| A file that will not unpack | the run is kept; the result says its file could not be read | the row fails (owed) |
-| A FIT with no session | the run is kept; the result says its file could not be read | not checked here (owed) |
-| A file the archive does not hold, a corrupt FIT, an unreadable date | the row fails and is named; the rest import | the same |
+| The file's heart rate, a run with no map | kept as a series, with consent | kept as a series beside the run, sent once consent reads as given (decisions § 3174) |
+| A file that will not unpack | the run is kept; the result says its file could not be read | the run is kept and named in `unreadableMaps`; the result card does not show it yet (owed) |
+| A FIT with no session | the run is kept without a map; the result says its file could not be read | the run is kept with the points the file recorded; nothing is reported |
+| A file the archive does not hold, a corrupt FIT, an unreadable date | the row fails and is named (by its Strava id when it has no name); the rest import | the same |
 | Who can see the run | only the runner | only the runner (`saveImportedRuns` sends no visibility) |
 
 The elapsed time and the private note are left behind on purpose: nothing here reads an elapsed time, and a private note has no field that stays private when the run is later shared.
@@ -752,13 +756,76 @@ All upserts use `ON CONFLICT (external_id) DO NOTHING` — the first-written rec
 
 On mobile, the offline-first path splits dedupe across two layers, so the server `external_id` unique index alone is **not** enough. `LocalRunStore.save` dedupes by `Run.id`, and `ApiClient.saveRunsBatch` upserts on `(user_id, external_id)` while carrying the local `id` in the payload. If a re-import mints a fresh random `id` for an activity that already carries a stable `external_id`, two things break: the local store saves it as a *new* run (double-counting immediately), and the batch upsert runs `UPDATE runs SET id = <new> WHERE (user_id, external_id) = …` — rewriting the server row's primary key (orphaning the original, or throwing an uncaught FK violation that aborts the whole batch and wedges the sync queue).
 
-Every mobile importer therefore derives the local `id` **deterministically from the stable `external_id`** — `stableRunIdFromExternalId(externalId)` (a v5 UUID over a fixed namespace, in `apps/mobile_android/lib/imported_run_id.dart`). Health Connect (`healthconnect:{uuid}`), Strava ZIP (`strava:{id}`), and CSV (the `csv:…` synthetic external_id, or a preserved server `external_id`) all route through it. A re-import then maps to the *same* local id: the local store replaces the prior copy instead of duplicating, and the upsert's `SET id = <same>` leaves the primary key untouched. The 17-column CSV / backup form that carries an explicit server `id` still preserves it (run-detail deep links survive a round-trip).
+Every mobile importer therefore derives the local `id` **deterministically from the stable `external_id`** — `stableRunIdFromExternalId(externalId)` (a v5 UUID over a fixed namespace, in `apps/mobile_android/lib/imported_run_id.dart`). Health Connect (`healthconnect:{uuid}`), Strava ZIP (`strava:{id}`), and CSV (the `csv:…` synthetic external_id, or a preserved server `external_id`) all route through it. A re-import then maps to the *same* local id: the local store replaces the prior copy instead of duplicating, and the upsert's `SET id = <same>` leaves the primary key untouched. The server's `runs.csv` (the file inside the "Everything" download) and the backup form, which carry an explicit server `id`, still preserve it (run-detail deep links survive a round-trip); the CSV importer also reads that file's `is_dnf` column onto `metadata.is_dnf`. Pinned on the committed download by `apps/mobile_android/test/csv_everything_export_import_test.dart` ([decisions § 3240](../architecture/decisions.md)).
 
 **Across the web and the phone the ids differ**, because a web import's row has a random one. The database therefore keeps the stored run when a write would change its id: `runs_a_keep_stored_id` (migration `20280217120000`, [decisions § 3018](../architecture/decisions.md)) returns the old row whole, so the phone's upsert succeeds, writes nothing, and no longer rewrites the primary key or retries a foreign key refusal for ever. It cannot merge a track uploaded under the phone's own id.
 
 ### What an import does not set off
 
-`private.run_is_import(source, metadata)` (migration `20280217100000`) is true for a run whose source is another service or whose metadata has `imported_from`. Such a run takes no default shoe (nor does any run older than seven days), sends no "finished" message to safety contacts, and, once it started over 24 hours ago, its matching, scoring, photo, climb and moving-time jobs go in the bulk lane behind everyone's ordinary work ([api_database.md § jobs](../backend/api_database.md#jobs)).
+`private.run_is_import(source, metadata)` (migration `20280217100000`) is true for a run whose source is another service or whose metadata has `imported_from`, or `restored_at` (a run a backup brought back, migration `20280422170000`). Such a run takes no default shoe (nor does any run older than seven days), sends no "finished" message to safety contacts, and, once it started over 24 hours ago, its matching, scoring, photo, climb and moving-time jobs go in the bulk lane behind everyone's ordinary work ([api_database.md § jobs](../backend/api_database.md#jobs)).
+
+A write that holds only imports, at least one of them over seven days old, awards its badges without a notification, a push or an email: years of history climb every tier in turn, and each tier used to be announced. A restored run is not announced to followers however recent it is ([decisions § 3209](../architecture/decisions.md)).
+
+### What each way in sets off
+
+Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../architecture/decisions.md)). **Yes** is what should happen. A cell names a rule below the table, and the rule names its test. **Open** is a known gap.
+
+| Way in | Who can see it | Followers told | Badges, records | Safety contacts, default shoe | Challenges, clubs | Park course boards | Same run by two sources | Same import twice, or resumed |
+|---|---|---|---|---|---|---|---|---|
+| Strava archive, web | Private (V1) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | Only a course the runner picks (P1) | Skipped (D1) | Adds nothing (R1) |
+| Strava archive, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| Connected Strava, past activities | Default, never wider than on Strava (V3) | No, over a day old (F2) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D4) | Adds nothing (R3) |
+| Connected Strava, new activity | V3 | Yes, once each (F2) | Announced (B3) | No (S1) | Counted once (C1) | P1 | Skipped (D5); **open** O1 | Adds nothing (R3) |
+| Garmin export, `.fit`, `.gpx`, `.tcx`, web | Private (V4) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D1) | Adds nothing (R1) |
+| Health Connect, HealthKit | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| CSV, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| Backup restore, web | As it was (V5) | No (F3) | Quiet when old (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
+| Backup restore, phone | As it was (V5); private when restored before signing in (V6) | No (F3) | Quiet when old (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
+
+**Who can see it**
+
+- V1: `strava-zip.ts` sends private whatever the runner's default (`strava_archive_import.test.ts`).
+- V2: the phone's importers send no visibility, and a run without one is private (`save_imported_runs_test.dart`, `imports_quiet_private_once_test.sql`).
+- V3: [§ Who can see an imported run](#who-can-see-an-imported-run) (`_shared/strava.test.ts`, `handler_strava_event_test.go`).
+- V4: a Garmin file does not say who could see the activity on Garmin Connect, so all three savers in `garmin-zip.ts` send private. Until § 3209 they took the runner's default, and a public one published the whole history (`garmin_import_guard.test.ts`).
+- V5: a restore keeps the visibility the runner chose for each run (`restore_accounts.test.ts`, `backup_accounts_test.dart`). On the phone, a run or route the account still holds keeps who can see it now, not what the file says ([decisions § 3211](../architecture/decisions.md)).
+- V6: a run on the phone carries no visibility, so one restored there before signing in goes up private, or leaves the account's own row as it is. A route already on the phone keeps its setting (`backup_test.dart`).
+
+**Followers told**
+
+- F1: only a public run is announced, and these are private.
+- F2: `notify_run_completed` tells each follower once, for a public run under 24 hours old (`imports_quiet_private_once_test.sql`).
+- F3: a run with `restored_at` is never announced (same file; the stamp is in `restore_accounts.test.ts` and `backup_accounts_test.dart`).
+- The following feed shows public runs of the last 14 days and groups badges into one row per person per day ([achievements.md](achievements.md)), so old runs reach neither.
+
+**Badges and records**
+
+- B1: badges are awarded, and announced only when the write holds a run that was recorded here or is under seven days old (`imports_quiet_private_once_test.sql`).
+- B2: a personal record over seven days old is logged and not announced (`personal_record_notifications_test.sql`).
+- B3: a run synced on the day it was run is announced like any other.
+
+**Safety contacts, shoes, jobs**
+
+- S1: `run_is_import` (`imports_side_effects_test.sql`, `jobs_import_backlog_test.sql`).
+- S2: the same, by way of `restored_at` (`imports_quiet_private_once_test.sql`).
+
+**Challenges, clubs and courses**
+
+- C1: totals are recomputed from the runs held, so a run held once counts once (`imports_recompute_challenges_test.sql`).
+- P1: an imported effort on a park course is `unclaimed` until the runner says they ran that course, so it earns no place and no course badge (`park_course_unclaimed_effort_test.sql`, [park_courses.md](park_courses.md)).
+
+**The same run twice**
+
+- D1: compared with every run on the account, whatever its source, and the import refuses to start when those runs cannot be read to the end. The Garmin importer used to carry on with a short list (`garmin_paged_identities.test.ts`, `garmin_import_guard.test.ts`).
+- D2: compared with the runs on the phone (`cross_source_dedup_test.dart`).
+- D3: `ApiClient.saveImportedRuns` also compares with the server, for a run another phone, the website or connected Strava added since the last sync (`save_imported_runs_near_test.dart`). An import whose upload was put off makes the same comparison in `saveRunsBatch`, which every later push uses (`save_runs_batch_imports_test.dart`): the account's copy is kept and the phone's gives way, unless the phone's has a trace, a route, a name, notes or an edit the account's lacks. That one stays on the phone, is not uploaded or retried, and its page asks the runner (`yield_to_stored_test.dart`). When the comparison cannot be made the run waits on the phone. A recorded run is never compared.
+- D4, D5: [§ Cross-provider near-duplicate guard](#cross-provider-near-duplicate-guard) (`_shared/strava.test.ts`, `cross_provider_test.go`).
+- D6: a run the account already holds from another source is skipped (`restore_accounts.test.ts`, `backup_accounts_test.dart`). Before signing in, the phone compares with its own runs, and the upload makes the D3 comparison. Two runs that were both in the backup both come back.
+- R1: the provider's own id, then D1. R2: the id derived from `external_id`, and an insert that cannot replace a row (`save_imported_runs_test.dart`). R3: the unique index on `(user_id, external_id)` (`imports_quiet_private_once_test.sql`). R4: a run already here by id or `external_id` is skipped (`restore_accounts.test.ts`).
+
+**Open**
+
+- O1: the worker compares a new activity with the runs around it. When that read fails it saves nothing and the job is retried on the Strava schedule (decisions § 3212). A run recorded here and uploaded after its Strava copy arrived is kept on purpose: a recording is never refused.
 
 ### Where an imported run counts
 
@@ -786,10 +853,10 @@ Every ingest path adds a start-time + distance near-duplicate guard **across all
 
 The algorithm is kept byte-identical across every runtime so no provider drifts:
 
-- **Web** — `isCrossProviderDuplicate` in `apps/web/src/lib/integrations/garmin_dedupe.ts` (Garmin ZIP importer).
+- **Web** — `isCrossProviderDuplicate` in `apps/web/src/lib/integrations/garmin_dedupe.ts` (Garmin and Strava file importers, backup restore).
 - **Edge Function** — the same helper in `apps/backend/supabase/functions/_shared/strava.ts` (the `strava-import` backfill / manual sync).
-- **Go worker** — `IsCrossProviderDuplicate` in `apps/job_worker/internal/cross_provider.go`. This is the worker's Strava webhook path (`kind='strava_event'`): a dual-connected runner's Garmin-to-Strava auto-upload fires the webhook in real time, so the guard runs here on every ingest, querying only the runs within ±180 s of the candidate (a bounded index range, not the whole history).
-- **Mobile** — `isCrossSourceDuplicate` in `apps/mobile_android/lib/cross_source_dedup.dart` (the Strava ZIP / Health Connect / CSV importers, applied in `import_screen.dart`'s save loop). Same 180 s / 5 %-of-larger math, plus two mobile-specific guards: it compares cross-source only (same-source re-imports are handled by the stable local id above — a re-import maps to the same `Run.id`, so the local store and the server `(user_id, external_id)` upsert both dedupe idempotently) and ignores a zero-distance existing run.
+- **Go worker** — `IsCrossProviderDuplicate` in `apps/job_worker/internal/cross_provider.go`. This is the worker's Strava webhook path (`kind='strava_event'`): a dual-connected runner's Garmin-to-Strava auto-upload fires the webhook in real time, so the guard runs here on every ingest, querying only the runs within ±180 s of the candidate (a bounded index range, not the whole history). A query that fails puts the job back in the queue; the run is never saved unchecked.
+- **Mobile** — `isCrossSourceDuplicate` in `apps/mobile_android/lib/cross_source_dedup.dart` (the Strava ZIP / Health Connect / CSV importers, applied in `import_screen.dart`'s save loop). Same 180 s / 5 %-of-larger math (`isSameEffort` in `packages/core_models/lib/src/same_effort.dart`, which `ApiClient.saveImportedRuns` and `saveRunsBatch` also use against the server), plus two mobile-specific guards: it compares cross-source only (same-source re-imports are handled by the stable local id above — a re-import maps to the same `Run.id`, so the local store and the server `(user_id, external_id)` upsert both dedupe idempotently) and ignores a zero-distance existing run.
 
 The Strava backfill (`strava-import`) and the Garmin ZIP importer (`garmin-zip.ts`) fetch every existing run's `started_at` + `distance_m` once per import for this check — **paged** in 1000-row chunks (`collectRunIdentities`, mirroring the `fetchRuns` workaround) because PostgREST silently caps an unbounded SELECT at 1000 rows, which for the 1000+-run pros this guard protects would otherwise compare against an arbitrary slice and re-import duplicates anyway.
 

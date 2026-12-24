@@ -15,6 +15,7 @@ import 'package:run_recorder/run_recorder.dart' show GymRunnerStep;
 
 import 'gym_prs.dart';
 import 'gym_routine.dart';
+import 'local_gym_store.dart';
 import 'local_routine_store.dart' show StoredRoutine;
 
 /// Does a `gym_workouts` row's metadata bag carry an in-flight guided session?
@@ -52,6 +53,26 @@ List<Map<String, dynamic>> gymDraftStepsJson(List<GymRunnerStep> steps) => [
           'superset_group': s.supersetGroup,
         },
     ];
+
+/// How many sets a draft has logged, for the copy that names it. Mirrors web
+/// `draftLoggedCount`.
+int gymDraftLoggedCount(Object? metadata) {
+  final results = _draftOf(metadata)?['results'];
+  if (results is! List) return 0;
+  return results
+      .where((r) => r is Map && r['status'] == 'completed')
+      .length;
+}
+
+/// Keep an unfinished session's logged sets as a plain workout: the draft
+/// marker goes, and no adherence verdict is claimed, since it never ran to
+/// completion.
+Future<void> saveGymDraftAsIs(LocalGymStore store, StoredGymWorkout draft) =>
+    store.updateLocal(
+      draft.id,
+      metadata: {...(draft.row['metadata'] as Map? ?? const {})}
+        ..remove(MetadataKeys.gymSessionDraft),
+    );
 
 num? _num(Object? v) => v is num && v.isFinite ? v : null;
 

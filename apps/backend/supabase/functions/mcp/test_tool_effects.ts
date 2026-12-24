@@ -11,7 +11,12 @@ export type ToolEffect = {
   repeatable: boolean;
   /// Why an `add` tool may reach a function that updates or deletes rows.
   adds_only_because?: string;
+  /// Set on a `delete` whose item goes to Recently deleted while that switch is
+  /// on for the runner (decisions § 3215).
+  restorable?: true;
 };
+
+const REPLACES_OWN_REQUEST = 'the delete drops only this app\'s own unanswered request for the same workout';
 
 const read: ToolEffect = { does: 'read', repeatable: true };
 
@@ -19,21 +24,34 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   get_goals: read,
   get_nutrition_targets: read,
   get_run: read,
+  get_saved_meal: read,
   get_session_plan: read,
+  get_training_load: read,
   get_training_plan: read,
   get_weekly_totals: read,
   get_workout_session: read,
+  list_badges_and_streaks: read,
+  list_challenges: read,
   list_food_log: read,
   list_gear: read,
   list_gym_routines: read,
   list_gym_workouts: read,
   list_personal_records: read,
   list_recent_runs: read,
+  list_saved_meals: read,
+  list_saved_routes: read,
   list_session_plans: read,
   list_upcoming_races: read,
+  list_waiting_changes: read,
   list_workout_sessions: read,
+  search_race_calendar: read,
 
   // A repeat carries the same request_id, which answers with the first result.
+  add_water: {
+    does: 'add',
+    repeatable: true,
+    adds_only_because: "a day's water is one row, and here its count only goes up",
+  },
   add_gear: { does: 'add', repeatable: true },
   create_gym_routine: { does: 'add', repeatable: true },
   create_session_plan: {
@@ -42,17 +60,33 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     adds_only_because: 'it shares its writer with update_session_plan, and here that writer only fills the plan just inserted',
   },
   log_food: { does: 'add', repeatable: true },
+  log_gym_workout: { does: 'add', repeatable: true },
+  log_saved_meal: { does: 'add', repeatable: true },
   // Its request_id is optional; without one a repeat overlaps the first run and is refused.
   log_manual_run: {
     does: 'add',
     repeatable: true,
     adds_only_because: 'the update marks a challenge the new run completes, as any added run does',
   },
+  // The runner's data is changed by their answer in Threkir, not by the request.
+  request_gym_workout_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_gym_workout_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_saved_meal_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_water_total: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
 
   // Each call makes a new draft and drops the open one, whose id then stops working.
   draft_plan_change: { does: 'change', repeatable: false },
+  draft_race_change: { does: 'change', repeatable: false },
   // Drops the whole-plan draft already waiting in the app.
   draft_training_plan: { does: 'change', repeatable: true },
+  correct_added_water: { does: 'change', repeatable: true },
+  end_training_plan: { does: 'change', repeatable: true },
+  mark_planned_workout: { does: 'change', repeatable: true },
+  pause_training_plan: { does: 'change', repeatable: true },
+  rename_training_plan: { does: 'change', repeatable: true },
+  resume_training_plan: { does: 'change', repeatable: true },
+  link_run_to_route: { does: 'change', repeatable: true },
+  rename_route: { does: 'change', repeatable: true },
   save_plan_change: { does: 'change', repeatable: true },
   // Each sets a state, so a repeat finds it set.
   retire_gear: { does: 'change', repeatable: true },
@@ -62,10 +96,11 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   update_food_entry: { does: 'change', repeatable: true },
   update_session_plan: { does: 'change', repeatable: true },
 
-  delete_food_entry: { does: 'delete', repeatable: true },
-  delete_gym_routine: { does: 'delete', repeatable: true },
-  delete_session_plan: { does: 'delete', repeatable: true },
+  delete_food_entry: { does: 'delete', repeatable: true, restorable: true },
+  delete_gym_routine: { does: 'delete', repeatable: true, restorable: true },
+  delete_session_plan: { does: 'delete', repeatable: true, restorable: true },
   discard_training_plan_draft: { does: 'delete', repeatable: true },
+  undo_gym_workout: { does: 'delete', repeatable: true, restorable: true },
 };
 
 /// The four hints an effect calls for. destructiveHint is true for a change as

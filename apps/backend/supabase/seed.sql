@@ -3298,6 +3298,18 @@ insert into private.feature_flags (name, enabled) values ('saved_place', true)
 insert into private.feature_flags (name, enabled) values ('clubless_group_runs', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
+-- ─────────────────── Recently deleted (20280422110000) ───────────────────
+--
+-- The trash and its screens are fail-closed behind a private.feature_flags row
+-- no migration writes, so prod stays off until prod_config.json turns it on
+-- (issue #1684, decisions § 3202). Local stacks and CI open it so the screens
+-- and their specs exercise it.
+insert into private.feature_flags (name, enabled) values ('recently_deleted', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+-- Runs have a switch of their own (20280501100000, decisions § 3224).
+insert into private.feature_flags (name, enabled) values ('recently_deleted_runs', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
 -- ─────────────── Claude connector food log (20280219100000) ───────────────
 --
 -- The connector's list_food_log tool and the mcp_connector food_log policy
@@ -3357,4 +3369,48 @@ insert into private.feature_flags (name, enabled) values ('mcp_gear_edit', true)
 -- own owner + CISO + counsel sign-off (decisions § 3118). Local stacks and CI
 -- open it so the tools and the pgtap suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_gym_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Connector gym log (20280422105000) ───────────────
+--
+-- log_gym_workout and undo_gym_workout, and the RPCs behind them, are
+-- fail-closed behind a flag no migration writes, so prod stays off until its
+-- own owner + CISO + counsel sign-off (decisions § 3201). Local stacks and CI
+-- open it so the tools and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_gym_log_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Connector training load, badges and challenges (20280422130000) ───────────────
+--
+-- get_training_load, list_badges_and_streaks and list_challenges, and the RPCs
+-- behind them, are fail-closed behind a flag no migration writes, so prod stays
+-- off until its own sign-off (decisions § 3203). Local stacks and CI open it so
+-- the tools and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_training_load_read', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Connector saved routes and plan upkeep (20280422190000) ───────────────
+--
+-- Each fail-closed behind a flag no migration writes, so prod stays off until
+-- its own sign-off. Local stacks and CI open them so the tools and the pgtap
+-- suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_saved_routes', true), ('mcp_plan_upkeep', true),
+  ('mcp_own_data_write', true), ('mcp_race_write', true), ('mcp_saved_meals', true), ('mcp_water_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Levels per connected app (20280426100000) ───────────────
+--
+-- list_connector_levels and set_connector_level are fail-closed behind a flag no
+-- migration writes, so prod stays off until its own sign-off (decisions
+-- § 3216). Local stacks and CI open it so the pages and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('connected_app_levels', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────────── Expired data export notice (20280423100200) ───────────────────
+--
+-- Telling someone their data export has expired waits on a
+-- private.feature_flags row no migration writes, because phone builds that do
+-- not know the kind word it wrongly (docs/ops/deployment.md, decisions
+-- § 3212). Local stacks and CI open it.
+insert into private.feature_flags (name, enabled) values ('data_export_expired_notice', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

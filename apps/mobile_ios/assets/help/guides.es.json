@@ -93,7 +93,7 @@
             "items": [
               "Solo cuando Threkir lo active, eliges un nivel para cada app: solo lectura; añadir; o añadir, editar y eliminar. Si después Threkir activa algo que no aparecía en la pantalla de consentimiento de una app conectada, queda desactivado para esa app hasta que la conectes de nuevo o lo permitas.",
               "Threkir te pregunta antes de cada uno de estos cambios, en el chat o en Threkir. Si no respondes, no cambia nada.",
-              "Lo que la app elimina se queda 30 días en «Eliminado recientemente». Puedes restaurarlo, o eliminarlo para siempre en cualquier momento.",
+              "Lo que la app elimina se queda 28 días en **Eliminados recientemente**, en **Cuenta**, dentro de Ajustes. Puedes restaurarlo, o eliminarlo definitivamente en cualquier momento. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]].",
               "Las actividades de Salud de Apple, Salud conectada, Strava y Garmin quedan como están. También la distancia y el tiempo de una carrera que grabaste.",
               "Con el último nivel también puede cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición, unidades, primer día de la semana y actividad predeterminada."
             ]
@@ -591,6 +591,32 @@
               "**Otros formatos** tiene las opciones anteriores: una copia de seguridad hecha en tu dispositivo, tus carreras en JSON en la web y los archivos GPX por separado. Las cuentas gratuitas pueden pedir una descarga a nuestro servidor dos veces por hora; las cuentas Pro, ocho.",
               "Para recuperar una copia, abre **Importar carreras** en **Tus datos** y elige **Restaurar una copia**."
             ]
+          }
+        ]
+      },
+      {
+        "heading": "Restaurar algo que eliminaste",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Solo cuando Threkir lo active: una entrada de comida, un entrenamiento de gimnasio, una rutina de gimnasio o un plan de sesión que elimines pasa a **Eliminados recientemente** y se queda ahí 28 días. Después se elimina definitivamente. Mientras no esté activado, todo lo que elimines se borra definitivamente al momento."
+          },
+          {
+            "type": "steps",
+            "items": [
+              "En la web, abre **Cuenta** en Ajustes y luego **Eliminados recientemente** en **Tus datos**. En la app móvil está en **Cuenta**, en la pestaña **Tú**.",
+              "Selecciona **Restaurar** para recuperar un elemento. La página muestra cuánto tiempo le queda a cada uno.",
+              "Para borrar un elemento antes, selecciona **Eliminar definitivamente** y confirma. En la web también puedes elegir **Eliminar definitivamente** al eliminar un entrenamiento de gimnasio, una rutina de gimnasio o un plan de sesión."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Si una clase de un club usa una rutina de gimnasio o un plan de sesión que eliminas, la clase lo pierde al momento. Al restaurarlo, solo vuelve a la clase si todavía la organizas y no se le ha añadido otra cosa desde entonces."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Las carreras se activan por separado. Cuando lo estén, una carrera restaurada vuelve con su mapa, fotos, kudos y comentarios. Si Threkir dice que una eliminación no se puede deshacer, la carrera se borra definitivamente al momento."
           }
         ]
       },

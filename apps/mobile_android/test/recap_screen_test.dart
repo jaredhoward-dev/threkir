@@ -38,6 +38,31 @@ class _ParkApi extends ApiClient {
   }
 }
 
+/// Records what is published. A null [counts] is a read that failed.
+class _PublishApi extends _ParkApi {
+  final ({int photoCount, int personalRecordCount})? counts;
+  final List<Map<String, dynamic>> published = [];
+  int? countedYear;
+  _PublishApi(super.rows, {this.counts, super.fail});
+
+  @override
+  Future<({int photoCount, int personalRecordCount})> fetchRecapCounts(
+      int year) async {
+    countedYear = year;
+    return counts ?? (throw Exception('offline'));
+  }
+
+  @override
+  Future<String?> publishRecap({
+    required String periodKind,
+    required String periodKey,
+    required Map<String, dynamic> snapshot,
+  }) async {
+    published.add(snapshot);
+    return null;
+  }
+}
+
 Directory? _dir;
 
 Run _run(String id, DateTime startedAt, {double distanceMetres = 5000}) => Run(
@@ -359,6 +384,52 @@ void main() {
     expect(find.byKey(const Key('recap-park-courses')), findsNothing);
     expect(find.text('Parks you ran'), findsNothing);
   });
+
+  const parkRows = <_ParkRow>[
+    (parkId: 'p1', parkName: 'Pocahontas State Park', regionCode: 'US-VA', courseId: 'c1'),
+  ];
+
+  Future<void> tapPublish(WidgetTester tester, _PublishApi api) async {
+    late LocalRunStore runStore;
+    late Preferences prefs;
+    await tester.runAsync(() async {
+      final seeded = await _seed([_run('a', DateTime(pastYear, 5, 2, 8))]);
+      runStore = seeded.runStore;
+      prefs = seeded.prefs;
+    });
+    await _pump(tester,
+        runStore: runStore, prefs: prefs, year: pastYear, api: api);
+    await tester.tap(find.byIcon(Icons.link));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+  }
+
+  testWidgets('publishing sends the photo, record and park counts it read',
+      (tester) async {
+    final api =
+        _PublishApi(parkRows, counts: (photoCount: 12, personalRecordCount: 3));
+    await tapPublish(tester, api);
+    expect(api.countedYear, pastYear);
+    expect(api.published.single['photoCount'], 12);
+    expect(api.published.single['personalRecordCount'], 3);
+    expect(api.published.single['parkCourseCount'], 1);
+  });
+
+  for (final (what, api) in [
+    ('photo or record', _PublishApi(parkRows)),
+    (
+      'park',
+      _PublishApi(const [],
+          counts: (photoCount: 12, personalRecordCount: 3), fail: true)
+    ),
+  ]) {
+    testWidgets('a failed $what count publishes nothing', (tester) async {
+      await tapPublish(tester, api);
+      expect(api.published, isEmpty,
+          reason: 'a 0 would replace the numbers web published');
+    });
+  }
 
   // The recap's cards are ListCards (issue #1374).
   worstCaseTestWidgets('Recap', (tester, locale) async {

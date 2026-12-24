@@ -28,7 +28,7 @@
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Modal from '#lib/components/Modal.svelte';
-	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
 	import GymEditor from '#lib/components/GymEditor.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
@@ -127,22 +127,6 @@
 			await load();
 		} catch (e) {
 			console.error('gym draft save-as-is failed', e);
-			showToast(t('gym.session.saveFailed'), 'error');
-		} finally {
-			draftBusy = false;
-		}
-	}
-
-	async function discardDraft() {
-		const current = resumable;
-		confirmingDraftDiscard = false;
-		if (!current || draftBusy) return;
-		draftBusy = true;
-		try {
-			await deleteGymWorkout(current.draft.id);
-			await load();
-		} catch (e) {
-			console.error('gym draft discard failed', e);
 			showToast(t('gym.session.saveFailed'), 'error');
 		} finally {
 			draftBusy = false;
@@ -351,16 +335,21 @@
 	{/if}
 </div>
 
-<ConfirmDialog
-	open={confirmingDraftDiscard}
-	data-testid="gym-draft-discard-dialog"
-	title={t('gym.session.discardTitle')}
-	message={t('gym.session.discardBody')}
-	confirmLabel={t('gym.session.discardConfirm')}
-	danger
-	onconfirm={discardDraft}
-	oncancel={() => (confirmingDraftDiscard = false)}
-/>
+{#if resumable}
+	{@const { draft, title } = resumable}
+	<DeleteItemDialog
+		bind:open={confirmingDraftDiscard}
+		kind="gym_workout"
+		name={title}
+		title={t('gym.session.discardTitle')}
+		message={t('gym.session.discardBody')}
+		confirmLabel={t('gym.session.discardConfirm')}
+		failed={t('gym.deleteFailed')}
+		remove={(choice) => deleteGymWorkout(draft.id, choice)}
+		ondeleted={load}
+		data-testid="gym-draft-discard-dialog"
+	/>
+{/if}
 
 <Modal open={showCreate} title={t('gym.editor.newTitle')} onclose={() => (showCreate = false)}>
 	<GymEditor

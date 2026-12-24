@@ -140,13 +140,9 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
   );
 }
 
-export function registerFoodWriteTools(
-  server: McpServer,
-  deps: McpDeps,
-  nutrition: NutritionDeps,
-  writes: FoodWriteDeps,
-  now: () => number,
-): void {
+/// What a food write reads around itself: the runner's zone before it and the
+/// day's totals after it.
+export function foodDayReads(deps: McpDeps, nutrition: NutritionDeps, now: () => number) {
   /// Read before the write: without it the reply could name the wrong day, and
   /// failing here leaves nothing written.
   const zoneOf = async (token: string, userId: string): Promise<DayContext> =>
@@ -170,6 +166,18 @@ export function registerFoodWriteTools(
       return null;
     }
   };
+
+  return { zoneOf, dayAfter };
+}
+
+export function registerFoodWriteTools(
+  server: McpServer,
+  deps: McpDeps,
+  nutrition: NutritionDeps,
+  writes: FoodWriteDeps,
+  now: () => number,
+): void {
+  const { zoneOf, dayAfter } = foodDayReads(deps, nutrition, now);
 
   server.registerTool(
     'log_food',
@@ -230,7 +238,7 @@ export function registerFoodWriteTools(
     {
       title: 'Delete a food log entry',
       description:
-        'Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice) and where the day now stands. If the reply to a delete was lost, call it again: within a day it returns the same entry and the same undo, with "repeated" true.',
+        'Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice) and where the day now stands. If the reply to a delete was lost, call it again: within a day it returns the same entry and the same undo, with "repeated" true. "restorable_until" is the time until which the runner can restore the entry under Recently deleted in Threkir, or null when it is not kept there.',
       inputSchema: fromJsonSchema<{ entry_id: string }>(FOOD_DELETE_SCHEMA),
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
@@ -241,11 +249,12 @@ export function registerFoodWriteTools(
       const tz = zone.timeZone;
       const res = await foodWriteCall('deleted', () => writes.deleteFoodEntry(auth.token, args.entry_id));
       if (!res.ok) return toolError(res.refusal);
-      const { deleted, repeated } = res.value;
+      const { deleted, repeated, restorable_until } = res.value;
       const result = {
         deleted: foodLogEntry(deleted, tz),
         repeated,
         undo: { started_at: deleted.started_at, request_id: undoRequestId(deleted.id), entries: [writeEntryOf(deleted)] },
+        restorable_until,
         day: await dayAfter(auth.token, auth.extra.userId, deleted.started_at, zone),
       };
       return { content: [{ type: 'text' as const, text: deleteFoodText(result) }], structuredContent: result };
@@ -253,9 +262,9 @@ export function registerFoodWriteTools(
   );
 }
 
-const BAD_TIME = '"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.';
+export const BAD_TIME = '"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.';
 
-async function foodWriteCall<T>(
+export async function foodWriteCall<T>(
   verb: 'logged' | 'changed' | 'deleted',
   run: () => Promise<T>,
 ): Promise<{ ok: true; value: T } | { ok: false; refusal: string }> {

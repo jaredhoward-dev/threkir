@@ -13,6 +13,8 @@ export interface PlanAppWorkoutState {
 	distanceM: number | null;
 	durationS: number | null;
 	skipped: boolean;
+	raceName: string | null;
+	racePriority: string | null;
 }
 
 export type PlanAppChangeLine =
@@ -22,7 +24,17 @@ export type PlanAppChangeLine =
 	| { kind: 'moved'; before: PlanAppWorkoutState; after: PlanAppWorkoutState }
 	| { kind: 'changed'; before: PlanAppWorkoutState; after: PlanAppWorkoutState };
 
+/// The plan's goal time before and after, when the change moved it.
+export interface PlanAppGoalChange {
+	beforeS: number | null;
+	afterS: number | null;
+	/// Coming workouts took new paces from it (a plan built from a recent 5K
+	/// keeps its own).
+	pacesFollow: boolean;
+}
+
 export interface PlanAppChangeLines {
+	goal: PlanAppGoalChange | null;
 	lines: PlanAppChangeLine[];
 	/// Entries whose shape could not be read: counted, never guessed at.
 	unreadable: number;
@@ -47,13 +59,27 @@ function workoutState(raw: unknown): PlanAppWorkoutState | null {
 		distanceM: positive(raw.target_distance_m),
 		durationS: positive(raw.target_duration_seconds),
 		skipped: raw.skipped_at != null,
+		raceName: typeof raw.race_name === 'string' ? raw.race_name.trim() || null : null,
+		racePriority: typeof raw.race_priority === 'string' ? raw.race_priority.trim() || null : null,
 	};
 }
 
-export function planAppChangeLines(changes: unknown): PlanAppChangeLines {
+function goalChange(raw: unknown): PlanAppGoalChange | null {
+	if (!isRecord(raw) || !isRecord(raw.before) || !isRecord(raw.after)) return null;
+	return {
+		beforeS: positive(raw.before.goal_time_seconds),
+		afterS: positive(raw.after.goal_time_seconds),
+		pacesFollow: false,
+	};
+}
+
+/// `goal` is the row's goal column. A goal time change only re-paces workouts,
+/// which a line cannot show, so those are one `pacesFollow` and not a line each.
+export function planAppChangeLines(changes: unknown, goal: unknown = null): PlanAppChangeLines {
 	const lines: PlanAppChangeLine[] = [];
+	const moved = goalChange(goal);
 	let unreadable = 0;
-	if (!Array.isArray(changes)) return { lines, unreadable };
+	if (!Array.isArray(changes)) return { goal: moved, lines, unreadable };
 	for (const entry of changes) {
 		if (!isRecord(entry)) {
 			unreadable++;
@@ -76,14 +102,16 @@ export function planAppChangeLines(changes: unknown): PlanAppChangeLines {
 		if (after.skipped && !before.skipped) lines.push({ kind: 'skipped', after });
 		else if (!after.skipped && before.skipped) lines.push({ kind: 'unskipped', after });
 		else if (after.scheduledDate !== before.scheduledDate) lines.push({ kind: 'moved', before, after });
+		else if (moved) moved.pacesFollow = isRecord(goal) && goal.recent_5k === false;
 		else lines.push({ kind: 'changed', before, after });
 	}
-	return { lines, unreadable };
+	return { goal: moved, lines, unreadable };
 }
 
 export type UndoRefusal =
 	| { reason: 'done'; date: string | null }
 	| { reason: 'changed'; date: string | null }
+	| { reason: 'goalChanged' }
 	| { reason: 'removed' }
 	| { reason: 'dayTaken' }
 	| { reason: 'steps' }
@@ -95,6 +123,7 @@ export type UndoRefusal =
 export function undoRefusal(message: string): UndoRefusal | null {
 	const date = /(\d{4}-\d{2}-\d{2})/.exec(message)?.[1] ?? null;
 	if (message.includes('was done since')) return { reason: 'done', date };
+	if (message.includes('goal time was changed again since')) return { reason: 'goalChanged' };
 	if (message.includes('was changed again since')) return { reason: 'changed', date };
 	if (message.includes('was removed since')) return { reason: 'removed' };
 	if (message.includes('taken by another workout')) return { reason: 'dayTaken' };

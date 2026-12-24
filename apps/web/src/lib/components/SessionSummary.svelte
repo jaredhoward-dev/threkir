@@ -71,6 +71,9 @@
 			step.roundCount > 1
 				? m('session.run.round', { round: step.round, total: step.roundCount })
 				: '',
+			step.repeatCount > 1
+				? m('session.run.repeat', { repeat: step.repeat, total: step.repeatCount })
+				: '',
 			step.side === 'left'
 				? m('session.run.leftSide')
 				: step.side === 'right'

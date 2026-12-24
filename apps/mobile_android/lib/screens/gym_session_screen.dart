@@ -432,6 +432,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     return await showDialog<_LeaveChoice>(
           context: context,
           builder: (ctx) => AlertDialog(
+            scrollable: true,
             title: Text(l10n.gymSessionLeaveTitle),
             content: Text(l10n.gymSessionLeaveBody),
             actions: [

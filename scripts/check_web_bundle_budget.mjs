@@ -594,7 +594,21 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // the session page and its player +5.7, /nutrition +3.7, the session plan form
 // +2.2, the Log food panel +2.1, the step labels +0.3; the rest is spread over
 // shared chunks. 2982 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2988;
+// Raised for connected-app levels, Recently deleted and Waiting for you (PR
+// #1700, issue #1684). Route-level code only, no dependency change; the
+// largest chunk reads 299 KB on both sides. Local builds of each: 2976 KB
+// across 709 files on main (7d2cc45ea2) and 3002 across 720 on the branch,
+// which also carries that PR's session, routine and park work. Of the 26, 14
+// came with levels, Recently deleted and the recap's error page. The rest is
+// the Waiting for you page (6.0 KB exact, counted as 7), the choice of delete
+// on four pages, and the notices for a gym or food read that failed.
+// 3002 + the same 6 KB of cover.
+// Then runs in Recently deleted, and the review fixes, in the same PR: 3009
+// across 722 files, the largest chunk still 299 KB and no dependency change.
+// The 7 were not split by feature. CI reads the same build as 3016 (run
+// 51500127070): the local figures above come from a Mac, whose gzip packs it
+// 7 KB tighter, so take the ceiling from CI. 3016 + 6.
+export const MAX_CODE_KB = 3022;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
