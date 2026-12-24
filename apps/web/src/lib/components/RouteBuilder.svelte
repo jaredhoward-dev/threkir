@@ -2826,7 +2826,6 @@
 	   the label (the dot is still here but `display:none` on the
 	   parent .maplibregl-marker hides the whole element). */
 	:global(.waypoint-marker) {
-		position: relative;
 		cursor: pointer;
 	}
 	:global(.waypoint-marker-implicated .waypoint-marker-dot) {

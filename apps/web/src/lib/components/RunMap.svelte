@@ -1695,7 +1695,6 @@
 	   shifts the dot. MapLibre owns the root element's inline `transform`,
 	   so the dot's hover-scale lives on the inner dot, not here. */
 	:global(.course-pin) {
-		position: relative;
 		width: 1rem;
 		height: 1rem;
 		cursor: grab;
