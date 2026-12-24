@@ -514,7 +514,10 @@ key, access constraints "None", and no counsel item names it.
   reopening day has passed, the course is recorded as ready to reopen, and
   reopens when the `park_course_alert_reopen` flag is on, with the note
   "Forest Service closure ended: ...". A read counts only when the layer
-  answered and listed at least one area.
+  answered, listed at least one area, and every area it listed carried an
+  integer `recareaid`. An area with a missing, renamed or string id may be
+  the closed one, so one such area is enough for the read not to count (a
+  numeric string is not taken as an id: the layer declares an integer).
 - **Order and time:** the source runs after the NPS half, inside what is left
   of the request's 140 seconds, at most 25 seconds of reads. With under ten
   seconds left it reads and records nothing, counts its parks as failed and

@@ -131,7 +131,7 @@ Deno.test('a malformed answer is null, never an empty list', () => {
   ) {
     assertEquals(parseRecAreas(bad), null);
   }
-  assertEquals(parseRecAreas({ features: [] }), { areas: [], seen: [], listed: 0 });
+  assertEquals(parseRecAreas({ features: [] }), { areas: [], seen: [], listed: 0, unusable: 0 });
 });
 
 Deno.test('a site whose status cannot be read stays seen, so its closure is not read as over', () => {
@@ -150,6 +150,7 @@ Deno.test('a site whose status cannot be read stays seen, so its closure is not 
     areas: [{ id: 7, name: 'Shut', status: 'temporarily closed', seasonStart: null, seasonEnd: null, url: null }],
     seen: ['usfs-recarea-1', 'usfs-recarea-2', 'usfs-recarea-3', 'usfs-recarea-7'],
     listed: 7,
+    unusable: 1,
   });
 });
 
@@ -313,6 +314,45 @@ Deno.test('an answer that lists no area at all is recorded but never counts towa
   const h = harness({ targets: [MOOMAW], answer: () => Response.json({ features: [] }) });
   await h.run();
   assertEquals(h.rpcs.find((r) => r.name === 'settle_park_alert_closures')!.args.p_complete, false);
+});
+
+Deno.test('areas with no integer id are counted, and a numeric string is not taken as an id', () => {
+  const renamed = JSON.parse(RECORDED);
+  for (const f of renamed.features) {
+    f.attributes.RECAREAID = f.attributes.recareaid;
+    delete f.attributes.recareaid;
+  }
+  assertEquals(parseRecAreas(renamed), { areas: [], seen: [], listed: 21, unusable: 21 });
+  const strings = JSON.parse(RECORDED);
+  for (const f of strings.features) f.attributes.recareaid = String(f.attributes.recareaid);
+  assertEquals(parseRecAreas(strings), { areas: [], seen: [], listed: 21, unusable: 21 });
+  assertEquals(parseRecAreas(JSON.parse(RECORDED))!.unusable, 0);
+  assertEquals(parseRecAreas({ features: [{ attributes: { recareaid: 1.5, openstatus: 'closed', recareaname: 'A' } }] })!.unusable, 1);
+});
+
+Deno.test('an answer whose areas have no usable id is not a complete read, so no closure is settled as over', async () => {
+  const strings = JSON.parse(RECORDED);
+  for (const f of strings.features) f.attributes.recareaid = String(f.attributes.recareaid);
+  const h = harness({ targets: [MOOMAW], answer: () => Response.json(strings) });
+  const summary = await h.run();
+  assertEquals([summary!.flagged, summary!.reopened, summary!.would_reopen], [0, 0, 0]);
+  const settle = h.rpcs.filter((r) => r.name === 'settle_park_alert_closures');
+  assertEquals(settle.map((r) => [r.args.p_complete, r.args.p_seen_alert_ids, r.args.p_alerts]), [[false, [], []]]);
+});
+
+Deno.test('an answer with some usable ids and some not is not a complete read either', async () => {
+  const mixed = reopened();
+  mixed.features[0].attributes.recareaid = String(mixed.features[0].attributes.recareaid);
+  assert(mixed.features[0].attributes.recareaid !== '73609');
+  const h = harness({ targets: [MOOMAW], answer: () => Response.json(mixed) });
+  await h.run();
+  const settle = h.rpcs.find((r) => r.name === 'settle_park_alert_closures')!;
+  assertEquals(settle.args.p_complete, false);
+  assert((settle.args.p_seen_alert_ids as string[]).length > 0);
+
+  const whole = harness({ targets: [MOOMAW], answer: () => Response.json(reopened()) });
+  await whole.run();
+  assertEquals(whole.rpcs.find((r) => r.name === 'settle_park_alert_closures')!.args.p_complete, true);
 });
 
 Deno.test('a failed read settles nothing, and a failed settle is an error', async () => {

@@ -97,19 +97,28 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v.trim().l
 /// the server cut short. `seen` holds the id of every area that is closed or
 /// whose status this side cannot read, so only an area the layer plainly
 /// marks open (or gives no status) counts as a closure that is over. `listed`
-/// is how many areas the answer held: an answer with none says nothing about
-/// any closure being over.
-export function parseRecAreas(payload: unknown): { areas: RecArea[]; seen: string[]; listed: number } | null {
+/// is how many areas the answer held and `unusable` how many of them had no
+/// integer `recareaid` (a missing, renamed or string id: the layer declares
+/// an integer, so a string is a changed layer, not an id). An answer with no
+/// area, or with any area this side cannot identify, says nothing about any
+/// closure being over: the unidentified area may be the closed one.
+export function parseRecAreas(
+  payload: unknown,
+): { areas: RecArea[]; seen: string[]; listed: number; unusable: number } | null {
   if (!payload || typeof payload !== 'object') return null;
   const p = payload as Record<string, unknown>;
   if ('error' in p || !Array.isArray(p.features) || p.exceededTransferLimit === true) return null;
   const areas: RecArea[] = [];
   const seen: string[] = [];
+  let unusable = 0;
   for (const raw of p.features) {
     const a = (raw as { attributes?: unknown } | null)?.attributes;
     if (!a || typeof a !== 'object') return null;
     const f = a as Record<string, unknown>;
-    if (typeof f.recareaid !== 'number' || !Number.isInteger(f.recareaid)) continue;
+    if (typeof f.recareaid !== 'number' || !Number.isInteger(f.recareaid)) {
+      unusable++;
+      continue;
+    }
     const status = text(f.openstatus)?.toLowerCase() ?? null;
     if (status !== null && NOT_AN_ALERT.has(status)) continue;
     seen.push(alertId(f.recareaid));
@@ -125,7 +134,7 @@ export function parseRecAreas(payload: unknown): { areas: RecArea[]; seen: strin
       url: url !== null && /^https:\/\/www\.fs\.usda\.gov\/\S+$/.test(url) && url.length <= URL_MAX ? url : null,
     });
   }
-  return { areas, seen, listed: p.features.length };
+  return { areas, seen, listed: p.features.length, unusable };
 }
 
 export function siteAlert(area: RecArea): NpsAlert {
@@ -212,7 +221,7 @@ async function readPark(park: UsfsPark, io: SourceIo): Promise<ParkRead | null> 
     park_id: park.park_id,
     flags: usfsFlags(park, parsed.areas),
     seen: parsed.seen,
-    complete: parsed.listed > 0,
+    complete: parsed.listed > 0 && parsed.unusable === 0,
     alerts: parsed.areas.map(siteAlert).map(({ id, title, description, category }) => ({ id, title, description, category })),
   };
 }
