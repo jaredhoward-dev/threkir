@@ -10012,6 +10012,10 @@ export type Database = {
         Args: { p_conversation_id: string; p_through_message_id: string }
         Returns: undefined
       }
+      hold_connector_read_only: {
+        Args: { p_authorization_id: string }
+        Returns: undefined
+      }
       host_can_take_payment: { Args: { p_user_id: string }; Returns: boolean }
       host_earnings_summary: {
         Args: never

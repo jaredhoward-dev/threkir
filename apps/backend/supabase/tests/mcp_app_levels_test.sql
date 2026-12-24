@@ -1,4 +1,4 @@
--- Pins 20280426100000 (issue #1684 P3.2, decisions § 3216): the runner sets how
+-- Pins 20280426100000 and 20280508100000 (issue #1684 P3.2, decisions § 3216): the runner sets how
 -- much each connected app may change, and the database holds the app to it.
 --
 --   1. An app nobody chose for reads as 'add', and an old connection cannot be
@@ -7,9 +7,11 @@
 --   3. Every write the role can call, found in the catalogue, refuses a
 --      read-only app; 'add' is refused only the edits, and 'edit' nothing.
 --   4. Connecting again never raises a level, and removing the app clears it.
---   5. With the switch off nothing can be set, and 'edit' does not count.
+--   5. A read-only choice is kept before Auth holds the approval, so an app
+--      approved by a page that then stopped is read-only (§ 3236).
+--   6. With the switch off nothing can be set, and 'edit' does not count.
 begin;
-select plan(44);
+select plan(55);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -212,7 +214,51 @@ select is((select count(*)::int from list_connector_levels()), 1, 'or listed');
 reset role;
 update auth.oauth_consents set revoked_at = null, granted_at = now() where id = '5e000000-0000-4000-8000-0000000000d1';
 
--- ── 5. The switch ──
+-- ── 5. Kept before the approval ──
+insert into auth.oauth_clients
+select (jsonb_populate_record(null::auth.oauth_clients, jsonb_build_object(
+         'id', '5e000000-0000-4000-8000-0000000000c4', 'registration_type', 'dynamic', 'redirect_uris', 'https://claude.ai/api/mcp/auth_callback',
+         'grant_types', 'authorization_code,refresh_token', 'client_name', 'New app',
+         'client_type', 'public', 'token_endpoint_auth_method', 'none',
+         'created_at', now(), 'updated_at', now()))).*;
+insert into auth.oauth_authorizations (id, authorization_id, client_id, user_id, redirect_uri, scope, status)
+select gen_random_uuid(), r.name, '5e000000-0000-4000-8000-0000000000c4', r.owner::uuid,
+       'https://claude.ai/api/mcp/auth_callback', 'openid', r.status::auth.oauth_authorization_status
+  from (values
+    ('lvl-waiting', '5e000000-0000-4000-8000-0000000000a1', 'pending'),
+    ('lvl-denied', '5e000000-0000-4000-8000-0000000000a1', 'denied'),
+    ('lvl-rival', '5e000000-0000-4000-8000-0000000000b2', 'pending')
+  ) as r(name, owner, status);
+select pg_temp.act_as('a1', 'c4');
+set local role authenticated;
+select throws_ok($$ select hold_connector_read_only('lvl-waiting') $$, '42501', null, 'a token that names a client cannot hold a level');
+reset role;
+select pg_temp.act_as('a1');
+set local role authenticated;
+select throws_ok($$ select hold_connector_read_only('lvl-denied') $$, '42501', null, 'a denied request holds nothing');
+select throws_ok($$ select hold_connector_read_only('lvl-rival') $$, '42501', null, 'nor does another runner''s');
+select throws_ok($$ select hold_connector_read_only(null) $$, '42501', null, 'nor does no request');
+select lives_ok($$ select hold_connector_read_only('lvl-waiting') $$, 'the runner''s own waiting request holds read-only');
+select is((select count(*)::int from list_connector_levels() where client_id = '5e000000-0000-4000-8000-0000000000c4'), 0,
+  'which does not list an app that is not connected');
+reset role;
+-- Auth approves, and the page stops there.
+insert into auth.oauth_consents (id, user_id, client_id, scopes, granted_at) values
+  ('5e000000-0000-4000-8000-0000000000d4', '5e000000-0000-4000-8000-0000000000a1', '5e000000-0000-4000-8000-0000000000c4', 'openid', now());
+select pg_temp.act_as('a1', 'c4');
+select is(private.mcp_app_level(), 'read', 'an app approved by a page that saved nothing more is read-only');
+select pg_temp.act_as('a1');
+set local role authenticated;
+select is((select level from list_connector_levels() where client_id = '5e000000-0000-4000-8000-0000000000c4'), 'read',
+  'and any browser is told so');
+select is(set_connector_level('5e000000-0000-4000-8000-0000000000c4', 'add'), 'add', 'the runner can still give it more');
+reset role;
+select ok(
+  not has_function_privilege('anon', 'public.hold_connector_read_only(text)', 'execute')
+    and not has_function_privilege('mcp_connector', 'public.hold_connector_read_only(text)', 'execute'),
+  'neither anon nor the connector can hold a level');
+
+-- ── 6. The switch ──
 set local role authenticated;
 select set_connector_level('5e000000-0000-4000-8000-0000000000c1', 'edit');
 reset role;
@@ -220,6 +266,7 @@ update private.feature_flags set enabled = false where name = 'connected_app_lev
 set local role authenticated;
 select throws_ok($$ select * from list_connector_levels() $$, '0A000', null, 'switched off, the list is not supported');
 select throws_ok($$ select set_connector_level('5e000000-0000-4000-8000-0000000000c1', 'read') $$, '0A000', null, 'nor is setting one');
+select throws_ok($$ select hold_connector_read_only('lvl-waiting') $$, '0A000', null, 'nor is holding one');
 reset role;
 select pg_temp.act_as('a1', 'c1');
 select is(private.mcp_app_level(), 'add', 'edit and delete stop counting');

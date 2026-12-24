@@ -277,6 +277,39 @@ test.describe('OAuth consent and connected apps', () => {
 		await ctx.close();
 	});
 
+	test('a page that dies while Read only is being saved leaves the app read-only in every browser', async ({ browser, mockRoute }) => {
+		const app = await registerClient('Interrupted tool');
+		const HOLD = '**/rest/v1/rpc/hold_connector_read_only*';
+		const open = async () => {
+			const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+			await acceptCookieConsent(ctx);
+			const page = await ctx.newPage();
+			await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+			return { ctx, page };
+		};
+
+		// Not held: nothing is approved, so the app is asked about again.
+		const first = await open();
+		await first.page.getByRole('radio', { name: 'Read only' }).check();
+		await mockRoute(first.page, HOLD, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await first.page.getByTestId('oauth-consent-approve').click();
+		await expect(first.page.getByTestId('oauth-consent-error')).toHaveAttribute('data-failure', 'levelNotSaved');
+		await first.ctx.close();
+
+		// Approved, then gone before the level is saved.
+		const second = await open();
+		await second.page.getByRole('radio', { name: 'Read only' }).check();
+		await mockRoute(second.page, '**/rest/v1/rpc/record_connector_consent*', () => {});
+		const approved = second.page.waitForRequest('**/rest/v1/rpc/record_connector_consent*');
+		await second.page.getByTestId('oauth-consent-approve').click();
+		await approved;
+		await second.ctx.close();
+
+		const third = await open();
+		await expect(third.page.getByTestId('oauth-consent-level-now')).toContainText('Read only');
+		await third.ctx.close();
+	});
+
 	test('the runner sets how much an app may change, when connecting and later in Settings', async ({ browser, mockRoute }) => {
 		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
 		await acceptCookieConsent(ctx);
@@ -307,7 +340,8 @@ test.describe('OAuth consent and connected apps', () => {
 		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
 
 		// When that fails too, the approval is left behind and the page says so.
-		// Reloading and connecting again still lets the app in only as chosen.
+		// The database already holds the choice, so connecting again, in any
+		// browser, lets the app in only as chosen.
 		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
 		await level('Read only').check();
 		await mockRoute(page, REVOKE, async (route) => {
@@ -319,9 +353,6 @@ test.describe('OAuth consent and connected apps', () => {
 		await expect(failure).toHaveAttribute('data-failure', 'levelNotUndone');
 		await page.reload();
 		await expect(failure).toBeVisible();
-		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
-		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
-		await expect(failure).toHaveAttribute('data-failure', 'unknown');
 		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
 		expect(visits, 'the page went nowhere').toEqual([]);
 		await page.unroute(SAVE);

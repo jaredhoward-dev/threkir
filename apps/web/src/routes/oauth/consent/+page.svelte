@@ -9,12 +9,12 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { localStore } from '#lib/core/browser_storage.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import {
 		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
 		LEVEL_COPY,
+		holdReadOnly,
 		hostNotice,
 		TRAINING_READ,
 		answerConsentRequest,
@@ -27,13 +27,11 @@
 		loadConsentRequest,
 		preselectedLevel,
 		readConnectorLevels,
-		readOnlyOwed,
 		recordConsentPage,
 		redirectHost,
 		retryable,
 		revokeConnectedApp,
 		setConnectorLevels,
-		settleOwed,
 		type ConnectorAge,
 		type ConnectorLevel,
 		type ConsentFailure,
@@ -87,12 +85,11 @@
 			);
 			if (age === 'ok') {
 				const levels = await readConnectorLevels(() => supabase.rpc('list_connector_levels', undefined, { get: true }));
-				if (request.kind === 'ask') {
-					level = levels && preselectedLevel(levels, request.clientId);
-				} else {
-					const now = await settleOwed(levels, request.grants, owed(), (args) => supabase.rpc('set_connector_level', args));
-					level = now && (appLevel(now, now.map((l) => l.clientId))?.level ?? null);
-				}
+				level =
+					levels &&
+					(request.kind === 'ask'
+						? preselectedLevel(levels, request.clientId)
+						: (appLevel(levels, levels.map((l) => l.clientId))?.level ?? null));
 			}
 			view = age === 'ok' ? { kind: 'ask', request } : { kind: 'ageBlocked', request, age };
 		} catch (e) {
@@ -106,8 +103,6 @@
 		started = true;
 		void load();
 	});
-
-	const owed = () => readOnlyOwed(localStore(), auth.user?.id ?? '');
 
 	const recordPage = () =>
 		recordConsentPage(
@@ -159,13 +154,13 @@
 			}
 			const result = await connectAtLevel(
 				{
+					holdReadOnly: () =>
+						holdReadOnly((args) => supabase.rpc('hold_connector_read_only', args).abortSignal(AbortSignal.timeout(5_000)), id),
 					approve: () => answerConsentRequest(supabase, id, true),
 					recordPage,
 					saveLevel: (chosen) => saveLevel(clientId, chosen),
 					revoke: () => revokeConnectedApp(supabase, clientId),
 				},
-				owed(),
-				clientId,
 				level,
 			);
 			if ('failure' in result) view = { kind: 'failed', failure: result.failure };
