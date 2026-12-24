@@ -9827,6 +9827,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingRemoved => 'Entfernt';
 
   @override
+  String get waitingNoChange => 'Keine Änderung';
+
+  @override
+  String get waitingYes => 'Ja';
+
+  @override
+  String get waitingNo => 'Nein';
+
+  @override
   String get waitingEmptySet => 'Nichts eingetragen';
 
   @override

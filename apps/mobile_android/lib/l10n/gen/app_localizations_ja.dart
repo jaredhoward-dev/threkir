@@ -9069,6 +9069,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingRemoved => '削除';
 
   @override
+  String get waitingNoChange => '変更なし';
+
+  @override
+  String get waitingYes => 'あり';
+
+  @override
+  String get waitingNo => 'なし';
+
+  @override
   String get waitingEmptySet => '入力なし';
 
   @override

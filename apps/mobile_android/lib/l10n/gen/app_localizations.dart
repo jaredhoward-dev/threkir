@@ -14868,6 +14868,24 @@ abstract class AppLocalizations {
   /// **'Removed'**
   String get waitingRemoved;
 
+  /// Waiting for you: the app sent this field with the value it already has
+  ///
+  /// In en, this message translates to:
+  /// **'No change'**
+  String get waitingNoChange;
+
+  /// Waiting for you: a yes-or-no field, such as did not finish, is yes
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get waitingYes;
+
+  /// Waiting for you: a yes-or-no field, such as did not finish, is no
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get waitingNo;
+
   /// Waiting for you: a gym set with no reps, weight or time
   ///
   /// In en, this message translates to:

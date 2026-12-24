@@ -144,7 +144,7 @@ List<String>? _fieldText(
     return v.trim().isEmpty ? const [] : [v.trim()];
   }
   if (v is bool) {
-    return key == 'is_dnf' ? [v ? l10n.commonOn : l10n.commonOff] : null;
+    return key == 'is_dnf' ? [v ? l10n.waitingYes : l10n.waitingNo] : null;
   }
   if (v is num) {
     return switch (key) {
@@ -384,7 +384,8 @@ ChangeText _foodLines(
   return (lines: lines, partial: partial || lines.isEmpty);
 }
 
-/// What a waiting or applied edit changes, and nothing it leaves alone.
+/// What a waiting or applied edit changes. What it leaves alone is left out,
+/// but for a field of a run the app asked to set to what it already is.
 ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
   final after = r.after ?? const <String, dynamic>{};
   final lines = <ChangeLine>[];
@@ -392,7 +393,21 @@ ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
   for (final key in {..._fieldOrder, ...r.before.keys, ...after.keys}) {
     final from = r.before[key];
     final to = after[key];
-    if (_same(from, to)) continue;
+    if (_same(from, to)) {
+      // A run request keeps a title or note the app sent although it matches
+      // (decisions § 3248), so the runner is shown it and told it stays.
+      final kept = r.itemKind == 'run' && after.containsKey(key)
+          ? _fieldText(l10n, tag, key, from)
+          : null;
+      if (kept != null) {
+        lines.add((
+          label: _label(l10n, key),
+          before: kept,
+          after: [l10n.waitingNoChange],
+        ));
+      }
+      continue;
+    }
     if (key == 'sets') {
       final a = _readSets(l10n, tag, from);
       final b = _readSets(l10n, tag, to);

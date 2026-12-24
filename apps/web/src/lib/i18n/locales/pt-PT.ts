@@ -2302,6 +2302,7 @@ export const messages = {
 	"waiting.before": "Antes",
 	"waiting.none": "Nada",
 	"waiting.removed": "Removido",
+	"waiting.noChange": "Sem alterações",
 	"waiting.emptySet": "Nada preenchido",
 	"waiting.protein": "{n} g de proteína",
 	"waiting.carbs": "{n} g de hidratos de carbono",

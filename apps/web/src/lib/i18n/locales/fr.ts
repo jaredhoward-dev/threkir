@@ -2303,6 +2303,7 @@ export const messages = {
 	"waiting.before": "Avant",
 	"waiting.none": "Rien",
 	"waiting.removed": "Retiré",
+	"waiting.noChange": "Aucun changement",
 	"waiting.emptySet": "Rien de saisi",
 	"waiting.protein": "{n} g de protéines",
 	"waiting.carbs": "{n} g de glucides",

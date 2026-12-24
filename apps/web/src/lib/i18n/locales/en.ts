@@ -2319,6 +2319,7 @@ export const en = {
 	"waiting.before": "Before",
 	"waiting.none": "None",
 	"waiting.removed": "Removed",
+	"waiting.noChange": "No change",
 	"waiting.emptySet": "Nothing entered",
 	"waiting.protein": "{n} g protein",
 	"waiting.carbs": "{n} g carbs",

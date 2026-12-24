@@ -27,8 +27,8 @@ The weekly review only reads. The taper check can change your planned workouts, 
 The other three skills can add to your account and change it, always one thing at a time and only after you say yes:
 
 - **Adding.** A gym workout or a run you describe, water you say you drank, or food you say you ate. A gym workout is saved private. A run gets your own default visibility for new runs, which can be public; Claude tells you that before saving.
-- **Taking back what a connected app added.** A gym workout, a food entry or water that Claude or another connected app logged can be removed or corrected at once. Claude cannot remove a run: you delete it in Threkir.
-- **Changing what you entered yourself.** For a gym workout, a day's water total or a saved meal that you entered, Claude can only ask. Threkir shows you the request under Waiting for you, and nothing changes until you approve it there. A yes in the chat is not enough.
+- **Taking back what a connected app added.** A gym workout, a food entry or water that Claude or another connected app logged can be removed or corrected at once. Claude cannot remove a run or change its distance or time: you do that in Threkir.
+- **Changing what you entered yourself.** For a gym workout, a day's water total, a saved meal, or a run's title, notes, activity type or did-not-finish, Claude can only ask. Threkir shows you the request under Waiting for you, and nothing changes until you approve it there. A yes in the chat is not enough.
 
 Something removed may be kept under Recently deleted in Threkir for a time, where you can restore it; Claude tells you whether it was. Each of these works only if Threkir has that tool switched on, and you choose in Threkir how much a connected app may change.
 
