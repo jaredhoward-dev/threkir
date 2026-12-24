@@ -68,6 +68,13 @@ type CycleResult struct {
 	// time to measure it. QuietOffer is set only when strict was not served.
 	QuietNetwork *QuietNetwork
 	QuietOffer   *QuietOffer
+
+	// AllowedUsed is the allowed busier streets a served strict loop travels,
+	// in running order. AllowedNotFound is the allowed names no busy road within
+	// reach of the start carries. Both repeat the names as the request gave
+	// them, and are set by SearchQuietStrict only.
+	AllowedUsed     []string
+	AllowedNotFound []string
 }
 
 // ShortestPath returns the foot-routing geometry and length between two

@@ -152,7 +152,7 @@ func (g *Graph) crossingNodes(path []int32) []int32 {
 func (g *Graph) countCrossings(path []int32) int { return len(g.crossingNodes(path)) }
 
 // strictDijkstra is the strict-quiet counterpart of dijkstra. It travels only
-// edges strictQuietAttr allows, so a busy road is never run along, and it keeps
+// edges strictQuiet allows, so a busy road is never run along, and it keeps
 // the busy road's nodes, so a quiet street on the far side is still reachable
 // through one. Each such step is a crossing, and no state may spend more than
 // maxCrossings of them.
@@ -203,7 +203,7 @@ func (g *Graph) strictDijkstra(ctx context.Context, src, from, target, leftBy in
 		busy := g.busyNode(u.node)
 
 		for e := g.edgeHead[u.node]; e < g.edgeHead[u.node+1]; e++ {
-			if !strictQuietAttr(g.edgeAttr[e]) {
+			if !g.strictQuiet(e) {
 				continue
 			}
 			v := g.edgeTo[e]
@@ -423,7 +423,7 @@ func (g *Graph) loopsWithoutCap(ctx context.Context, src int32, targetM, outRadi
 
 func (g *Graph) touchesQuiet(n int32) bool {
 	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
-		if strictQuietAttr(g.edgeAttr[e]) {
+		if g.strictQuiet(e) {
 			return true
 		}
 	}

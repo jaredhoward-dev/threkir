@@ -63,6 +63,8 @@ A `quiet_strict` request adds the following, and no other request does:
 | `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings), `distance` (none near the length asked for) or `undetermined` (no time to tell the last two apart; that check stops 5 s into the request) |
 | `quietNetworkM` | metres of quiet street and path a strict run from the start can use and come home from, each map segment once, served or not. Counts dead ends, and a separately mapped sidewalk as well as its street, so it is not a possible loop length. `0` on `start_not_quiet`. Omitted when there was no time to measure it. |
 | `quietNetworkCapped` | `true` when the measurement stopped at its 200 km cap, so the network is at least that long. Omitted otherwise. |
+| `allowedStreetsUsed` | strict loop served: the `allowedStreets` names it travels, as the request spelled them, each once, in running order. Omitted when it travels none. |
+| `allowedStreetsNotFound` | the `allowedStreets` names no busy road within reach of the start carries, as the request spelled them, served or not. Omitted when there are none. |
 | `largestQuietLoop` | strict not served, and a shorter strict loop was found: `{"coordinates","distanceM","shortfallM","areaEfficiency","crossings","runOnceShare","turnArounds","padding"?}`. `distanceM + shortfallM` is the length asked for. It keeps every strict rule; the top-level loop beside it does not. |
 
 `cul_de_sac` is the opt-in exception: it splices short quiet dead-end
@@ -146,6 +148,40 @@ whole distance still run once. When there is still none it falls back to the
 unpreferenced search and names the reason in `strictFallbackReason`. Crossing
 controls and road names come from the same two PBF passes and cost one 10-byte
 row per crossable node (`internal/graph/crossing.go`).
+
+**Allowed streets.** A `quiet_strict` request may send `allowedStreets`: up to 3
+names of busier streets the runner is willing to run along, each 1 to 80
+characters once trimmed. Absent, `null` or `[]` means none. More than 3, a value
+that is not a string, or a name that is blank or too long is a 400, under any
+preference; a well-formed list is ignored unless the preference is
+`quiet_strict`.
+
+```json
+{ "start": {"lat": 38.9, "lng": -77.03}, "targetDistanceM": 10000,
+  "preference": "quiet_strict", "allowedStreets": ["Elm Street"] }
+```
+
+A name allows the busy roads whose `name` (or `ref`, where a road has no name)
+equals it once both are trimmed, lower-cased and their runs of whitespace
+collapsed. The whole name must match: `Elm` does not allow `Elm Street`. For
+that request an allowed street is a quiet street in every strict rule
+(`internal/graph/allowed.go`): the loop may run along it, running along it or
+over it spends no crossing, and it counts in `preferenceShare`, `quietNetworkM`
+and `largestQuietLoop`. Crossing any other busy road, from an allowed street as
+from a quiet one, is still a crossing, listed and capped as before. A road
+barred to strict travel stays barred whatever it is called, and a quiet street
+needs no allowing.
+
+`allowedStreetsNotFound` names what was not within reach: no busy road has the
+name, or none that a strict run from the start can get to (it is read off the
+quiet network; when that could not be measured, only names the map lacks
+altogether are listed). A crossing made from an allowed street where fewer than
+two quiet streets meet reports `none_mapped` for its control, since the crossing
+table has no row there.
+
+Matching needs the road of each busy edge, which costs one 9-byte row per busy
+directed edge in a table sorted by edge. The graph is never changed: the request
+searches a shallow copy that shares every slice.
 
 The quiet network (`internal/graph/quietnetwork.go`) counts a street when a run
 can use it and come home inside the cap, if only out and back, which means it is at most one crossing

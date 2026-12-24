@@ -162,6 +162,46 @@ func BuildTestArterialGrid(rows, cols, busyCol int, spacingM, originLat, originL
 	return g, Stats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Ways: len(ways)}
 }
 
+// BuildTestConnectorTown builds two quiet 800 m blocks, 200 m apart, joined only
+// by two tertiary streets: Elm Street along the south and Oak Avenue along the
+// north. Main Road, a secondary, runs north to south between the blocks and
+// crosses both. Far Road is a tertiary on its own, joined to nothing. The origin
+// is the south-west corner of the west block; nodes are 100 m apart.
+func BuildTestConnectorTown(originLat, originLng float64) (*Graph, Stats) {
+	coords := map[int64]Coord{}
+	ids := map[[2]float64]int64{}
+	way := func(class, road uint8, name uint32, pts ...[2]float64) footWay {
+		w := footWay{class: class, road: road, name: name}
+		for _, p := range pts {
+			id, ok := ids[p]
+			if !ok {
+				id = int64(len(ids))
+				ids[p] = id
+				coords[id] = Coord{Lat: originLat + metresToDegLat(p[1]), Lng: originLng + metresToDegLng(p[0], originLat)}
+			}
+			w.nodes = append(w.nodes, id)
+		}
+		return w
+	}
+	block := func(x float64) footWay {
+		return way(classResidential, 0, 0,
+			[2]float64{x, 0}, [2]float64{x + 100, 0}, [2]float64{x + 200, 0}, [2]float64{x + 200, 100}, [2]float64{x + 200, 200},
+			[2]float64{x + 100, 200}, [2]float64{x, 200}, [2]float64{x, 100}, [2]float64{x, 0})
+	}
+	tertiary, secondary := busyClassRank("tertiary"), busyClassRank("secondary")
+	ways := []footWay{
+		block(0),
+		block(400),
+		way(classArterial, tertiary, 1, [2]float64{200, 0}, [2]float64{300, 0}, [2]float64{400, 0}),
+		way(classArterial, tertiary, 2, [2]float64{200, 200}, [2]float64{300, 200}, [2]float64{400, 200}),
+		way(classArterial, secondary, 3, [2]float64{300, -100}, [2]float64{300, 0}, [2]float64{300, 100}, [2]float64{300, 200}, [2]float64{300, 300}),
+		way(classArterial, tertiary, 4, [2]float64{1000, 0}, [2]float64{1100, 0}),
+	}
+	notes := crossingNotes{controls: map[int64]ctlBits{}, names: []string{"", "Elm Street", "Oak Avenue", "Main Road", "Far Road"}}
+	g := assemble(ways, coords, newGreenGrid(nil), notes)
+	return g, Stats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Ways: len(ways)}
+}
+
 // BuildTestSpurRing builds a square quiet loop of 1200 m, a node every 100 m from
 // its south-west corner, with a dead-end street of each given length running
 // outward from successive nodes of its south, east and north sides.
