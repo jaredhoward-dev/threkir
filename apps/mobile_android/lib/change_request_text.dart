@@ -51,11 +51,11 @@ DateTime? changeRequestDate(ChangeRequest r) =>
     parseIsoStrictValue(r.before['started_at']) ??
     changeRequestDay(r);
 
-/// The calendar day a request about water is for. A day has no zone: read as
-/// an instant it would show as the day before, west of Greenwich.
+/// The calendar day a request about water is for.
 DateTime? changeRequestDay(ChangeRequest r) {
   final day = r.before['day'];
   return day is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)
+      // zone-verbatim: as an instant it would show as the day before out west.
       ? DateTime.tryParse(day)
       : null;
 }

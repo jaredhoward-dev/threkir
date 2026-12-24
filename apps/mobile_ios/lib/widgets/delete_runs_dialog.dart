@@ -42,6 +42,8 @@ Future<DeletePromise?> confirmDeleteRuns(
   var promise = DeletePromise.none;
   final String body;
   if (elsewhere) {
+    // Said of many runs, "This cannot be undone" covers those not deleted yet.
+    if (!one) promise = DeletePromise.forGood;
     body = one
         ? l10n.runDetailDeletedElsewhereDeleteBody
         : l10n.historyDeleteElsewhereBody;

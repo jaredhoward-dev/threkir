@@ -95,8 +95,9 @@ class _SyncFailApi extends ApiClient {
 }
 
 class _AlreadyStoredApi extends _SyncFailApi {
-  _AlreadyStoredApi({this.holdsMore = const {}});
+  _AlreadyStoredApi({this.holdsMore = const {}, this.inTrash = const {}});
   final Set<String> holdsMore;
+  final Set<String> inTrash;
 
   @override
   Future<RunPushOutcome> saveRunsBatch(
@@ -107,7 +108,8 @@ class _AlreadyStoredApi extends _SyncFailApi {
   }) async =>
       RunPushOutcome(
           alreadyStored: const {'late-import': 'server-id'},
-          holdsMore: holdsMore);
+          holdsMore: holdsMore,
+          inTrash: inTrash);
 }
 
 // Initialised by every test that calls _makeStores; pure unit tests in
@@ -1739,7 +1741,8 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: RunsScreen(
-        apiClient: _AlreadyStoredApi(holdsMore: const {'late-import'}),
+        apiClient: _AlreadyStoredApi(
+            holdsMore: const {'late-import'}, inTrash: const {'late-import'}),
         runStore: s.runStore,
         routeStore: s.routeStore,
         preferences: s.prefs,
@@ -1755,6 +1758,9 @@ void main() {
     expect(s.runStore.blockedReason('late-import'),
         RunPushBlockReason.alreadyInAccount);
     expect(find.textContaining('already here'), findsNothing);
+    expect(find.textContaining('not added'), findsNothing,
+        reason: 'a parked run is counted once');
+    expect(find.textContaining('0/1'), findsOneWidget);
   });
 
   group('RunsScreen — range calendar at OS text scale (issue #666 V12)', () {

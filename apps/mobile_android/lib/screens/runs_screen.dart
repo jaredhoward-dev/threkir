@@ -884,7 +884,9 @@ class _RunsScreenState extends State<RunsScreen>
       parked = stored.keys
           .where((id) => widget.runStore.blockedReason(id) != null)
           .length;
-      inTrash = outcome.inTrash.length;
+      inTrash = outcome.inTrash
+          .where((id) => widget.runStore.blockedReason(id) == null)
+          .length;
       alreadyHere = stored.length - parked - inTrash;
       final failed = outcome.failedIds;
       // Same partial-success contract as SyncService — only mark

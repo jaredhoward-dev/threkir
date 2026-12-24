@@ -380,6 +380,9 @@ class _DeleteFailApi extends ApiClient {
   Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
   @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
+
+  @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     calls += 1;
     throw Exception('network down');
@@ -399,6 +402,9 @@ class _DeleteGatedApi extends ApiClient {
 
   @override
   Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
@@ -494,6 +500,9 @@ class _DeletedFilesApi extends ApiClient {
   Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
   @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
+
+  @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     deletes++;
     throw const SocketException('offline');
@@ -526,6 +535,9 @@ class _DeleteOkApi extends ApiClient {
 
   @override
   Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {

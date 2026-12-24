@@ -814,10 +814,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<bool> _putBack(S pushed) => _serialised(() async {
         final id = pushed.id;
         if (!identical(rowsById[id], pushed)) return false;
-        final kept = entryFromJson({
-          ...asSynced(pushed).toJson(),
-          ...?_beforeDelete[id],
-        });
+        final before = _beforeDelete[id];
+        final kept = before == null
+            ? asSynced(pushed)
+            : entryFromJson({...pushed.toJson(), ...before});
         await persist(kept);
         for (final store in _peers) {
           if (store.rowsById[id]?.isTombstone != true ||
@@ -1170,9 +1170,20 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// §72) isn't available here — these stores aren't user-namespaced on disk —
   /// so sign-out clears them outright. Idempotent; tolerates a per-file delete
   /// failure so one undeletable file can't strand the rest still on disk.
-  Future<void> clear() => _serialised(_clear);
+  ///
+  /// Every open store over these files is emptied with it. Sign-out clears
+  /// through an instance of its own, and a screen still holding the departed
+  /// account's rows would write them back for the next one.
+  Future<void> clear() => _serialised(() async {
+        for (final store in _peers.toList()) {
+          store
+            .._forget()
+            ..notifyListeners();
+        }
+        await _clear();
+      });
 
-  Future<void> _clear() async {
+  void _forget() {
     _wipes++;
     rowsById.clear();
     _createSent.clear();
@@ -1182,6 +1193,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _summaries.clear();
     _writtenJson.clear();
     _indexDirty = false;
+  }
+
+  Future<void> _clear() async {
+    _forget();
     final d = dir;
     if (d != null && d.existsSync()) {
       // Delete EVERY file, not just `*.json`. The store owns this directory

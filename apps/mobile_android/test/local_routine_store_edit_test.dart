@@ -452,7 +452,9 @@ void main() {
   test('a form left open across a sign out saves nothing', () async {
     final opened = await shared();
     final wipe = store.wipes;
-    await store.clear();
+    // Sign-out clears through an instance of its own.
+    await (await open()).clear();
+    expect(store.routines, isEmpty);
     await expectLater(
       store.updateLocal(opened,
           openedAtWipe: wipe, title: 'Edited', exercises: opened.exercises),

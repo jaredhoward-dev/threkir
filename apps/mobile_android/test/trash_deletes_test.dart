@@ -355,6 +355,27 @@ void main() {
     expect(store.rowsById['a']!.toJson(), was);
   });
 
+  test('a routine put back keeps the version its unsent edit was made on',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('trash_routine_edit_');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = LocalRoutineStore();
+    await store.init(overrideDirectory: dir);
+    await _kinds[DeletedItemKind.gymRoutine]!.fromServer(store, ['a']);
+    await store.updateLocal(store.byId('a')!,
+        openedAtWipe: store.wipes,
+        title: 'Pull day',
+        exercises: [
+          StoredRoutineExercise(
+              exerciseName: 'Row', exerciseKey: 'row', sets: const []),
+        ]);
+    final was = store.rowsById['a']!.toJson();
+    expect(was['base_modified_at'], _stamp);
+    await store.deleteLocal('a', promise: DeletePromise.restorable);
+    await store.syncWithServer(_Server()..on = false);
+    expect(store.rowsById['a']!.toJson(), was);
+  });
+
   test('a routine the trash cannot take because it is still there comes back',
       () async {
     final dir = await Directory.systemTemp.createTemp('trash_refused_');

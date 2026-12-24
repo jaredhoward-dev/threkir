@@ -258,6 +258,27 @@ void main() {
     });
   }
 
+  testWidgets('several runs said to be gone for good are not kept for 28 days',
+      (tester) async {
+    await seed(tester, synced: ['a', 'b']);
+    await tester.runAsync(() => store.parkDeletedElsewhere('b'));
+    recentlyDeletedRunsSwitch.debugSet('u1', true);
+    late Future<DeletePromise?> answer;
+    await tester.pumpWidget(app(Builder(
+      builder: (context) => TextButton(
+        onPressed: () => answer = confirmDeleteRuns(context,
+            api: _Api(on: true), store: store, ids: {'a', 'b'}),
+        child: const Text('open'),
+      ),
+    )));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This cannot be undone'), findsOneWidget);
+    await tester.tap(_inDialog('Delete'));
+    await tester.pumpAndSettle();
+    expect(await answer, DeletePromise.forGood);
+  });
+
   worstCaseTestWidgets('the choice for several runs', (tester, locale) async {
     await seed(tester, synced: ['a', 'b'], onlyHere: ['c']);
     recentlyDeletedRunsSwitch.debugSet('u1', true);
