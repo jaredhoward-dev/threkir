@@ -34,6 +34,10 @@ class _NoOpWakelock extends WakelockPlusPlatformInterface {
 
 /// A 5 s hold on each side, a 5 s rest, then a 5 s flow, with no waits.
 class _Api extends ApiClient {
+  _Api([this.items]);
+
+  final List<SessionPlanItemRow>? items;
+
   @override
   String? get userId => 'me';
 
@@ -69,11 +73,12 @@ class _Api extends ApiClient {
           updatedAt: DateTime.utc(2026, 1, 1),
         ),
         blocks: const <SessionPlanBlockRow>[],
-        items: [
-          _item(0, 'Bird dog', 'hold', perSide: true),
-          _item(1, '', 'rest'),
-          _item(2, 'Cat-Cow', 'flow'),
-        ],
+        items: items ??
+            [
+              _item(0, 'Bird dog', 'hold', perSide: true),
+              _item(1, '', 'rest'),
+              _item(2, 'Cat-Cow', 'flow'),
+            ],
         isOfficial: false,
       );
 }
@@ -92,7 +97,8 @@ class _Player {
   bool throwing = false;
   int _now = 1000000;
 
-  Future<void> open({double scale = 1}) async {
+  Future<void> open(
+      {double scale = 1, List<SessionPlanItemRow>? items}) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_tts, (call) async {
       if (call.method == 'speak') {
@@ -122,7 +128,8 @@ class _Player {
             .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
-      home: SessionDetailScreen(api: _Api(), gymStore: gym, planId: 'p1'),
+      home: SessionDetailScreen(
+          api: _Api(items), gymStore: gym, planId: 'p1'),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start session'));
@@ -289,6 +296,31 @@ void main() {
     expect(player.showsPhase('Hold'), isTrue);
     expect(player.buzzed, ['step_work']);
     await player.seconds(25);
+  });
+
+  testWidgets('a reps movement says the side when it changes', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [
+      const SessionPlanItemRow(
+        id: 'i0',
+        planId: 'p1',
+        position: 0,
+        movementName: 'Split squat',
+        kind: 'reps',
+        reps: 8,
+        perSide: true,
+        repeats: 2,
+        sideOrder: 'halfway',
+      ),
+    ]);
+    final done = find.byKey(const Key('session-done'));
+    for (var i = 0; i < 3; i++) {
+      await player.seconds(2);
+      await tester.tap(done);
+      await tester.pump();
+    }
+    await player.seconds(2);
+    expect(player.spoken, ['Split squat (Left)', 'Go', 'Split squat (Right)', 'Go']);
   });
 
   testWidgets('what to do is in words at 2x text on a 320 dp phone',

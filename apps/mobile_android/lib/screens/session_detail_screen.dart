@@ -1403,9 +1403,15 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       return;
     }
     _owed = const [];
+    final otherSide =
+        index > 0 && _pacingSteps[index - 1].side != _pacingSteps[index].side;
     _say(_sentences([
-      // The rest before it already said what was next.
-      repeat && shown == PacingPhase.running
+      // The rest before it already said what was next, but a reps side has no
+      // switching pause to say the side in.
+      repeat &&
+              shown == PacingPhase.running &&
+              (!otherSide ||
+                  _pacingSteps[index - 1].kind == SessionItemKind.rest)
           ? l10n.sessionRunGo
           : _spokenName(step),
       ...details,
