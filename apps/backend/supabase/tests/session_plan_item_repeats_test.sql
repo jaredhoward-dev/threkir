@@ -9,7 +9,7 @@
 --      same rows are in session_steps.test.ts and session_steps_test.dart
 --      ("a movement's time").
 begin;
-select plan(34);
+select plan(41);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('7a000000-0000-4000-8000-0000000000a1', 'authenticated', 'authenticated', 'a@spir.local', '', now(), now());
@@ -155,6 +155,61 @@ select throws_ok(
   $$ select private.mcp_write_session_plan('7a000000-0000-4000-8000-000000000001',
        '{"blocks":[{"items":[{"movement_name":"A","kind":"rest","duration_s":5,"repeats":2}]}]}', false) $$,
   'MCPV1', 'block 1, item 1: a rest takes duration_s only, not repeats or rest_s', 'and a rest that repeats');
+
+-- The connector's tools send all three (decisions § 3247): the movements of
+-- issue #1690 are stored as written, a kept item's null clears the rest and
+-- puts the side order back to its default, and a value outside the columns'
+-- limits is refused naming the item.
+select private.mcp_write_session_plan('7a000000-0000-4000-8000-000000000001', $j${"blocks":[{"items":[
+  {"movement_name":"Leg swings, front to back","kind":"flow","duration_s":30,"per_side":true},
+  {"movement_name":"Leg swings, side to side","kind":"flow","duration_s":30,"per_side":true},
+  {"movement_name":"Curl-up","kind":"hold","duration_s":10,"repeats":3,"rest_s":10},
+  {"movement_name":"Bird dog","kind":"hold","duration_s":10,"per_side":true,"repeats":3,"side_order":"alternate"},
+  {"movement_name":"Side plank","kind":"hold","duration_s":10,"per_side":true,"repeats":20,"rest_s":600,"side_order":"halfway"}
+]}]}$j$, false);
+select results_eq(
+  $$ select movement_name, per_side, repeats, rest_s, side_order from session_plan_items
+      where plan_id = '7a000000-0000-4000-8000-000000000001' order by position $$,
+  $$ values ('Leg swings, front to back'::text, true, 1, null::integer, 'alternate'::text),
+            ('Leg swings, side to side', true, 1, null, 'alternate'),
+            ('Curl-up', false, 3, 10, 'alternate'),
+            ('Bird dog', true, 3, null, 'alternate'),
+            ('Side plank', true, 20, 600, 'halfway') $$,
+  'a connected app writes repeats, rest and side order as sent, up to the limits');
+
+create temporary table cleared on commit drop as
+  select jsonb_build_object('blocks', jsonb_build_array(jsonb_build_object('items', jsonb_build_array(
+    jsonb_build_object('item_id', i.id, 'repeats', 4, 'rest_s', null, 'side_order', null))))) as v
+    from session_plan_items i
+   where i.plan_id = '7a000000-0000-4000-8000-000000000001' and i.movement_name = 'Side plank';
+select private.mcp_write_session_plan('7a000000-0000-4000-8000-000000000001', (select v from cleared), false);
+select results_eq(
+  $$ select movement_name, duration_s, per_side, repeats, rest_s, side_order from session_plan_items
+      where plan_id = '7a000000-0000-4000-8000-000000000001' $$,
+  $$ values ('Side plank'::text, 10, true, 4, null::integer, 'alternate'::text) $$,
+  'a null on a kept item clears the rest and resets the side order, and what was not named stays');
+
+select throws_ok(
+  $$ select private.mcp_write_session_plan('7a000000-0000-4000-8000-000000000001',
+       '{"blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5,"repeats":21}]}]}', false) $$,
+  'MCPV1', 'block 1, item 1: repeats must be a whole number from 1 to 20', 'twenty-one repeats is refused by name');
+select throws_ok(
+  $$ select private.mcp_write_session_plan('7a000000-0000-4000-8000-000000000001',
+       '{"blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5,"repeats":0}]}]}', false) $$,
+  'MCPV1', 'block 1, item 1: repeats must be a whole number from 1 to 20', 'and zero repeats');
+select throws_ok(
+  $$ select private.mcp_write_session_plan('7a000000-0000-4000-8000-000000000001',
+       '{"blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5,"repeats":2,"rest_s":0}]}]}', false) $$,
+  'MCPV1', 'block 1, item 1: rest_s must be a whole number from 1 to 600', 'a rest of zero seconds is refused: none is null');
+select throws_ok(
+  $$ select private.mcp_write_session_plan('7a000000-0000-4000-8000-000000000001',
+       '{"blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5,"repeats":2,"rest_s":601}]}]}', false) $$,
+  'MCPV1', 'block 1, item 1: rest_s must be a whole number from 1 to 600', 'and one past ten minutes');
+select ok(
+  has_column_privilege('mcp_connector', 'public.session_plan_items', 'repeats', 'select')
+    and has_column_privilege('mcp_connector', 'public.session_plan_items', 'rest_s', 'select')
+    and has_column_privilege('mcp_connector', 'public.session_plan_items', 'side_order', 'select'),
+  'the connector role can read the three columns get_session_plan selects');
 
 select * from finish();
 rollback;
