@@ -5941,6 +5941,8 @@ export const messages = {
 	"planAppChange.lineGoal": "目標タイム：{from} → {to}",
 	"planAppChange.lineGoalPaces": "今後のワークアウトのペースもこれに合わせて変わります。",
 	"planAppChange.goalNone": "なし",
+	"planAppChange.raceGoal": "目標タイム {time}",
+	"planAppChange.racePriority": "優先度{priority}",
 	"planDraft.title": "開始待ちのプラン",
 	"planDraft.madeWith": "{app}で作成した下書き",
 	"planDraft.unnamed": "名前のないプラン",

@@ -98,15 +98,22 @@
 		});
 	}
 
+	/// A race's time is its goal, so it is said beside the distance; any other
+	/// workout has one size.
 	function describe(s: PlanAppWorkoutState): string {
-		const size =
-			s.distanceM != null
-				? ` · ${fmtKm(s.distanceM)}`
-				: s.durationS != null
-					? ` · ${m('planChange.minutes', { n: Math.round(s.durationS / 60) })}`
-					: '';
-		const race = s.kind === 'race' && s.raceName ? ` · ${s.raceName}` : '';
-		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${race}${size}`;
+		const parts: (string | null)[] = [dayLabel(s.scheduledDate), workoutKindLabel(s.kind)];
+		const distance = s.distanceM === null ? null : fmtKm(s.distanceM);
+		if (s.kind === 'race') {
+			parts.push(
+				s.raceName,
+				distance,
+				s.durationS === null ? null : m('planAppChange.raceGoal', { time: fmtHms(s.durationS) }),
+				s.racePriority === null ? null : m('planAppChange.racePriority', { priority: s.racePriority }),
+			);
+		} else {
+			parts.push(distance ?? (s.durationS === null ? null : m('planChange.minutes', { n: Math.round(s.durationS / 60) })));
+		}
+		return parts.filter((p) => p !== null).join(' · ');
 	}
 
 	function goalText(g: PlanAppGoalChange): string {

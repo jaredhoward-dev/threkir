@@ -14,6 +14,7 @@ export interface PlanAppWorkoutState {
 	durationS: number | null;
 	skipped: boolean;
 	raceName: string | null;
+	racePriority: string | null;
 }
 
 export type PlanAppChangeLine =
@@ -59,6 +60,7 @@ function workoutState(raw: unknown): PlanAppWorkoutState | null {
 		durationS: positive(raw.target_duration_seconds),
 		skipped: raw.skipped_at != null,
 		raceName: typeof raw.race_name === 'string' ? raw.race_name.trim() || null : null,
+		racePriority: typeof raw.race_priority === 'string' ? raw.race_priority.trim() || null : null,
 	};
 }
 

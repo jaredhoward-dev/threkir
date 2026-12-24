@@ -188,6 +188,27 @@ void main() {
     expect(planAppChangeLineTexts(l10n, 'en', lines).single, contains('· Harbour 5K · '));
   });
 
+  test('a race whose goal time or priority alone changed says which, in every language', () async {
+    final race = {
+      ..._w('2027-11-18', kind: 'race', m: 5000),
+      'race_name': 'Harbour 5K',
+      'target_duration_seconds': 1500,
+      'race_priority': 'B',
+    };
+    final lines = planAppChangeLines([
+      {'id': 'w1', 'before': race, 'after': {...race, 'target_duration_seconds': 1440}},
+      {'id': 'w1', 'before': race, 'after': {...race, 'race_priority': 'C'}},
+    ]);
+    await initializeDateFormatting();
+    for (final locale in AppLocalizations.supportedLocales) {
+      final texts = planAppChangeLineTexts(lookupAppLocalizations(locale), locale.toLanguageTag(), lines);
+      expect(texts.first, allOf(contains('25:00'), contains('24:00')), reason: '$locale');
+      expect(texts.last, allOf(matches(r'B →'), endsWith('C')), reason: '$locale');
+    }
+    final en = planAppChangeLineTexts(lookupAppLocalizations(const Locale('en')), 'en', lines);
+    expect(en.first, endsWith('Goal 24:00 · Priority B'));
+  });
+
   group('undoRefusal', () {
     test('maps each refusal the database gives', () {
       final done = undoRefusal('The workout on 2027-11-17 was done since, so this change cannot be undone.')!;

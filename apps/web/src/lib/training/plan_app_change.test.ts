@@ -18,7 +18,7 @@ test('an added workout has no before', () => {
 	assert.deepEqual(lines, [
 		{
 			kind: 'added',
-			after: { scheduledDate: '2028-03-14', kind: 'tempo', distanceM: 8000, durationS: null, skipped: false, raceName: null },
+			after: { scheduledDate: '2028-03-14', kind: 'tempo', distanceM: 8000, durationS: null, skipped: false, raceName: null, racePriority: null },
 		},
 	]);
 });
@@ -131,6 +131,19 @@ test('an undo refused for the goal time is told from one for a workout', () => {
 	assert.deepEqual(undoRefusal("The plan's goal time was changed again since, so this change cannot be undone."), {
 		reason: 'goalChanged',
 	});
+});
+
+test('a race whose goal time or priority alone moved differs before and after', () => {
+	const race = { kind: 'race', target_distance_m: 5000, target_duration_seconds: 1500, race_priority: 'B' };
+	const { lines } = planAppChangeLines([
+		{ id: 'w1', before: img(race), after: img({ ...race, target_duration_seconds: 1440 }) },
+		{ id: 'w1', before: img(race), after: img({ ...race, race_priority: 'C' }) },
+	]);
+	const seen = lines.map((l) => l.kind === 'changed' && [l.before.durationS, l.after.durationS, l.before.racePriority, l.after.racePriority]);
+	assert.deepEqual(seen, [
+		[1500, 1440, 'B', 'B'],
+		[1500, 1500, 'B', 'C'],
+	]);
 });
 
 test('a race carries its name', () => {

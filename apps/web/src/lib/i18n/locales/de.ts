@@ -5946,6 +5946,8 @@ export const messages = {
 	"planAppChange.lineGoal": "Zielzeit: {from} → {to}",
 	"planAppChange.lineGoalPaces": "Die Tempovorgaben der kommenden Einheiten richten sich danach.",
 	"planAppChange.goalNone": "keine",
+	"planAppChange.raceGoal": "Zielzeit {time}",
+	"planAppChange.racePriority": "Priorität {priority}",
 	"planDraft.title": "Pläne, die auf deinen Start warten",
 	"planDraft.madeWith": "Mit {app} entworfen",
 	"planDraft.unnamed": "Plan ohne Namen",

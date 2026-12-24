@@ -35521,6 +35521,24 @@
   "@planAppChangeGoalNone": {
     "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): goalNone. Same text as web planAppChange.goalNone"
   },
+  "planAppChangeRaceGoal": "Goal {time}",
+  "@planAppChangeRaceGoal": {
+    "description": "Plan screen, changes a connected app made or drafted, one race: its goal time. Same text as web planAppChange.raceGoal",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeRacePriority": "Priority {priority}",
+  "@planAppChangeRacePriority": {
+    "description": "Plan screen, changes a connected app made or drafted, one race: its priority, the letter A, B or C. Same text as web planAppChange.racePriority",
+    "placeholders": {
+      "priority": {
+        "type": "String"
+      }
+    }
+  },
   "planAppChangeLineAdded": "Added: {line}",
   "@planAppChangeLineAdded": {
     "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineAdded. Same text as web planAppChange.lineAdded",

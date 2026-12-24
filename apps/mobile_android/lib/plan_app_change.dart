@@ -19,6 +19,7 @@ class PlanAppWorkoutState {
     required this.durationS,
     required this.skipped,
     this.raceName,
+    this.racePriority,
   });
 
   final String scheduledDate;
@@ -27,6 +28,7 @@ class PlanAppWorkoutState {
   final num? durationS;
   final bool skipped;
   final String? raceName;
+  final String? racePriority;
 }
 
 enum PlanAppChangeKind { added, skipped, unskipped, moved, changed }
@@ -68,6 +70,9 @@ final RegExp _isoDay = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
 num? _positive(Object? v) => v is num && v.isFinite && v > 0 ? v : null;
 
+String? _text(Object? v) =>
+    v is String && v.trim().isNotEmpty ? v.trim() : null;
+
 PlanAppWorkoutState? _workoutState(Object? raw) {
   if (raw is! Map) return null;
   final date = raw['scheduled_date'];
@@ -81,10 +86,8 @@ PlanAppWorkoutState? _workoutState(Object? raw) {
     distanceM: _positive(raw['target_distance_m']),
     durationS: _positive(raw['target_duration_seconds']),
     skipped: raw['skipped_at'] != null,
-    raceName: switch (raw['race_name']) {
-      final String s when s.trim().isNotEmpty => s.trim(),
-      _ => null,
-    },
+    raceName: _text(raw['race_name']),
+    racePriority: _text(raw['race_priority']),
   );
 }
 

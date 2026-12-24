@@ -7329,6 +7329,8 @@
   "planAppChangeLineGoal": "Zielzeit: {from} → {to}",
   "planAppChangeLineGoalPaces": "Die Tempovorgaben der kommenden Einheiten richten sich danach.",
   "planAppChangeGoalNone": "keine",
+  "planAppChangeRaceGoal": "Zielzeit {time}",
+  "planAppChangeRacePriority": "Priorität {priority}",
   "planAppChangeLineAdded": "Hinzugefügt: {line}",
   "planAppChangeLineSkipped": "Ausgelassen: {line}",
   "planAppChangeLineUnskipped": "Wieder aufgenommen: {line}",

@@ -25655,6 +25655,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAppChangeGoalNone => 'なし';
 
   @override
+  String planAppChangeRaceGoal(String time) {
+    return '目標タイム $time';
+  }
+
+  @override
+  String planAppChangeRacePriority(String priority) {
+    return '優先度$priority';
+  }
+
+  @override
   String planAppChangeLineAdded(String line) {
     return '追加：$line';
   }

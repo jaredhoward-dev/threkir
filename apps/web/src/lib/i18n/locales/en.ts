@@ -5964,6 +5964,8 @@ export const en = {
 	"planAppChange.lineGoal": "Goal time: {from} → {to}",
 	"planAppChange.lineGoalPaces": "The paces of coming workouts follow it.",
 	"planAppChange.goalNone": "none",
+	"planAppChange.raceGoal": "Goal {time}",
+	"planAppChange.racePriority": "Priority {priority}",
 	"planDraft.title": "Plans waiting for you to start",
 	"planDraft.madeWith": "Drafted with {app}",
 	"planDraft.unnamed": "Untitled plan",

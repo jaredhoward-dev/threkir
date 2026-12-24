@@ -7329,6 +7329,8 @@
   "planAppChangeLineGoal": "Tiempo objetivo: {from} → {to}",
   "planAppChangeLineGoalPaces": "Los ritmos de los próximos entrenamientos se ajustan a él.",
   "planAppChangeGoalNone": "ninguno",
+  "planAppChangeRaceGoal": "Tiempo objetivo {time}",
+  "planAppChangeRacePriority": "Prioridad {priority}",
   "planAppChangeLineAdded": "Añadido: {line}",
   "planAppChangeLineSkipped": "Omitido: {line}",
   "planAppChangeLineUnskipped": "Recuperado: {line}",
