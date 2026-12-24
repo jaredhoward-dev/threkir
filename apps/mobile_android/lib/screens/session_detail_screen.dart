@@ -13,6 +13,9 @@ import '../l10n/gen/app_localizations.dart';
 import '../health_consent_gate.dart';
 import '../local_gym_store.dart';
 import '../offline_sync_store.dart';
+import '../preferences.dart' show activePreferences;
+import '../run_haptics_bridge.dart';
+import '../session_change.dart';
 import '../session_checkin.dart';
 import '../session_outline.dart';
 import '../session_pacing.dart';
@@ -909,7 +912,7 @@ int Function() sessionWallClock = () => DateTime.now().millisecondsSinceEpoch;
 /// The keep-alive follow-along player page. Every timing decision is
 /// session_pacing's (wait for Start, lead-in, switch sides, Back / Restart /
 /// Skip, the double-tap guard), driven by explicit timestamps; this page only
-/// ticks the clock while a phase is counting, speaks the cues, and renders a
+/// ticks the clock while a phase is counting, plays the cues, and renders a
 /// [SessionBandState]. The last step, or Review and save, opens the summary;
 /// nothing is logged until Save session there, which pops a
 /// [_SessionRunOutcome] (the per-step results). A discarded run pops null.
@@ -965,6 +968,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   int? _checkinScore;
   int _announcedIndex = -1;
   PacingPhase? _lastPhase;
+  SessionMoment? _lastMoment;
   int? _lastCountdownSpoken;
   // What a 3 s countdown had no room for, said after "Go".
   List<String> _owed = const [];
@@ -1120,6 +1124,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
 
   void _sync() {
     final s = _pacing;
+    final shown = s.phase == PacingPhase.paused ? s.pausedFrom! : s.phase;
+    _buzz((index: s.index, phase: shown));
     if (s.phase == PacingPhase.done) {
       _openSummary(_SummaryKind.complete);
       return;
@@ -1141,7 +1147,6 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final step = widget.steps[s.index];
     final remaining =
         pacingRemainingS(s, _pacingSteps, sessionRunnerClock(), _config);
-    final shown = s.phase == PacingPhase.paused ? s.pausedFrom! : s.phase;
     _speak(s, step, shown, remaining);
 
     _band.value = SessionBandState(
@@ -1316,10 +1321,28 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     if (mounted && discard) _discard();
   }
 
-  // ── Audio cues — each effect in its own try/catch so a TTS failure never
-  // stops the timer or the runner (L4 layered resilience). ──
+  // ── Cues — each effect in its own try/catch so a voice or vibration
+  // failure never stops the timer or the runner (L4 layered resilience).
+  // Both settings are read at every cue, so a change takes effect on the
+  // next one. ──
+
+  bool get _voiceOn => activePreferences?.audioCues ?? true;
+  bool get _vibrationOn => activePreferences?.hapticFeedback ?? true;
+
+  // Outside the voice setting: it is what reaches a runner with the voice off.
+  void _buzz(SessionMoment now) {
+    try {
+      final change = sessionChange(_pacingSteps, _lastMoment, now);
+      _lastMoment = now;
+      if (change == null || !_vibrationOn) return;
+      unawaited(const RunHapticsBridge().play(change.haptic));
+    } catch (e) {
+      debugPrint('session runner vibration cue failed: $e');
+    }
+  }
 
   void _say(String line) {
+    if (!_voiceOn) return;
     try {
       unawaited(_cues.speakSessionStep(line).catchError((Object e) {
         debugPrint('session runner step cue failed: $e');
@@ -1393,6 +1416,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   }
 
   void _announceCountdown(int seconds) {
+    if (!_voiceOn) return;
     try {
       unawaited(_cues.countSessionStep(seconds).catchError((Object e) {
         debugPrint('session runner countdown cue failed: $e');

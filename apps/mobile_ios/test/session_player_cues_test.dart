@@ -1,0 +1,318 @@
+// The follow-along player's cues: they follow the app's voice and vibration
+// settings, each change has its own vibration, a cue that throws never stops
+// the timer, and what to do is on screen in words at a large text size.
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
+
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/preferences.dart';
+import '../lib/run_haptics_bridge.dart';
+import '../lib/screens/session_detail_screen.dart';
+
+class _NoOpWakelock extends WakelockPlusPlatformInterface {
+  bool _on = false;
+
+  @override
+  bool get isMock => true;
+
+  @override
+  Future<void> toggle({required bool enable}) async => _on = enable;
+
+  @override
+  Future<bool> get enabled async => _on;
+}
+
+/// A 5 s hold on each side, a 5 s rest, then a 5 s flow, with no waits.
+class _Api extends ApiClient {
+  @override
+  String? get userId => 'me';
+
+  SessionPlanItemRow _item(int position, String name, String kind,
+          {bool perSide = false}) =>
+      SessionPlanItemRow(
+        id: 'i$position',
+        planId: 'p1',
+        position: position,
+        movementName: name,
+        kind: kind,
+        durationS: 5,
+        perSide: perSide,
+      );
+
+  @override
+  Future<({
+    SessionPlanRow plan,
+    List<SessionPlanBlockRow> blocks,
+    List<SessionPlanItemRow> items,
+    bool isOfficial,
+  })?> fetchSessionPlan(String id) async => (
+        plan: SessionPlanRow(
+          id: id,
+          authorId: 'me',
+          title: 'Floor',
+          isPublic: false,
+          waitBetweenSteps: false,
+          fromClubTemplate: false,
+          createdAt: DateTime.utc(2026, 1, 1),
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+        blocks: const <SessionPlanBlockRow>[],
+        items: [
+          _item(0, 'Bird dog', 'hold', perSide: true),
+          _item(1, '', 'rest'),
+          _item(2, 'Cat-Cow', 'flow'),
+        ],
+        isOfficial: false,
+      );
+}
+
+const _tts = MethodChannel('flutter_tts');
+const _haptics = MethodChannel(RunHapticsBridge.channelName);
+
+/// The player opened on [_Api]'s plan, with its clock and both cue channels.
+class _Player {
+  _Player(this.tester);
+
+  final WidgetTester tester;
+  final List<String> spoken = [];
+  final List<String> buzzed = [];
+  bool throwing = false;
+  int _now = 1000000;
+
+  Future<void> open({double scale = 1}) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(_tts, (call) async {
+      if (call.method == 'speak') {
+        final args = call.arguments;
+        spoken.add('${args is Map ? args['text'] : args}');
+      }
+      if (throwing) throw PlatformException(code: 'no_engine');
+      return 1;
+    });
+    messenger.setMockMethodCallHandler(_haptics, (call) async {
+      buzzed.add('${call.arguments}');
+      if (throwing) throw PlatformException(code: 'no_vibrator');
+      return true;
+    });
+    final realClock = sessionRunnerClock;
+    sessionRunnerClock = () => _now;
+    addTearDown(() {
+      sessionRunnerClock = realClock;
+      messenger.setMockMethodCallHandler(_tts, null);
+      messenger.setMockMethodCallHandler(_haptics, null);
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
+      home: SessionDetailScreen(api: _Api(), planId: 'p1'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start session'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  /// [count] seconds of the player's clock, each line said to its end.
+  Future<void> seconds(int count) async {
+    for (var i = 0; i < count; i++) {
+      _now += 1000;
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          _tts.name,
+          const StandardMethodCodec()
+              .encodeMethodCall(const MethodCall('speak.onComplete')),
+          (_) {});
+      await tester.pump();
+    }
+  }
+
+  Finder get phase => find.byKey(const Key('session-phase'));
+
+  bool showsPhase(String label) => find
+      .descendant(of: phase, matching: find.text(label), matchRoot: true)
+      .evaluate()
+      .isNotEmpty;
+}
+
+// Lead-in 3, hold 5, switch 3, hold 5, rest 5, lead-in 3, flow 5.
+const _planSeconds = 29;
+const _planBuzzes = [
+  'step_work',
+  'switch_sides',
+  'step_work',
+  'step_ease',
+  'step_work',
+  'workout_complete',
+];
+
+void main() {
+  late Preferences prefs;
+
+  setUpAll(() => WakelockPlusPlatformInterface.instance = _NoOpWakelock());
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = Preferences();
+    await prefs.init();
+    registerActivePreferences(prefs);
+  });
+  tearDown(resetActivePreferencesForTest);
+
+  testWidgets('both on: every line is said and every change buzzes',
+      (tester) async {
+    final player = _Player(tester);
+    await player.open();
+    expect(player.buzzed, isEmpty, reason: 'the lead-in is not a start');
+    await player.seconds(_planSeconds);
+    expect(player.buzzed, _planBuzzes);
+    expect(player.spoken, contains('Switch sides. Bird dog (Right)'));
+    expect(player.spoken, contains('Rest. 5 seconds. Next: Cat-Cow'));
+    expect(player.spoken.last, 'Session complete');
+  });
+
+  testWidgets('voice off: nothing is said, and each change has its own buzz',
+      (tester) async {
+    await prefs.setAudioCues(false);
+    final player = _Player(tester);
+    await player.open();
+    await player.seconds(3);
+    expect(player.buzzed, ['step_work'], reason: 'start');
+    await player.seconds(5);
+    expect(player.buzzed.last, 'switch_sides');
+    await player.seconds(8);
+    expect(player.buzzed.last, 'step_ease', reason: 'rest');
+    await player.seconds(13);
+    expect(player.buzzed.last, 'workout_complete', reason: 'done');
+    expect(player.buzzed, _planBuzzes);
+    expect(player.spoken, isEmpty);
+    expect(find.text('Session complete'), findsOneWidget);
+  });
+
+  testWidgets('vibration off: the voice goes on alone', (tester) async {
+    await prefs.setHapticFeedback(false);
+    final player = _Player(tester);
+    await player.open();
+    await player.seconds(_planSeconds);
+    expect(player.buzzed, isEmpty);
+    expect(player.spoken.first, 'Bird dog (Left)');
+    expect(player.spoken.last, 'Session complete');
+  });
+
+  testWidgets('both off: silent and still, and the screen still says it',
+      (tester) async {
+    await prefs.setAudioCues(false);
+    await prefs.setHapticFeedback(false);
+    final player = _Player(tester);
+    await player.open();
+    await player.seconds(3);
+    expect(player.showsPhase('Hold'), isTrue);
+    await player.seconds(5);
+    expect(player.showsPhase('Switch sides'), isTrue);
+    await player.seconds(8);
+    expect(player.showsPhase('Rest'), isTrue);
+    await player.seconds(13);
+    expect(find.text('Session complete'), findsOneWidget);
+    expect(player.spoken, isEmpty);
+    expect(player.buzzed, isEmpty);
+  });
+
+  testWidgets('a setting changed mid-session takes effect on the next cue',
+      (tester) async {
+    final player = _Player(tester);
+    await player.open();
+    await player.seconds(3);
+    expect(player.spoken, isNotEmpty);
+    expect(player.buzzed, ['step_work']);
+
+    await prefs.setAudioCues(false);
+    await prefs.setHapticFeedback(false);
+    player.spoken.clear();
+    player.buzzed.clear();
+    await player.seconds(8);
+    expect(player.spoken, isEmpty);
+    expect(player.buzzed, isEmpty);
+
+    await prefs.setAudioCues(true);
+    await prefs.setHapticFeedback(true);
+    await player.seconds(5);
+    expect(player.spoken, contains('Rest. 5 seconds. Next: Cat-Cow'));
+    expect(player.buzzed, ['step_ease']);
+    await player.seconds(13);
+  });
+
+  testWidgets('a voice and a vibration that both throw never stop the timer',
+      (tester) async {
+    final player = _Player(tester)..throwing = true;
+    await player.open();
+    await player.seconds(_planSeconds);
+    expect(player.buzzed, _planBuzzes, reason: 'each was still asked for');
+    expect(player.spoken, isNotEmpty);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Session complete'), findsOneWidget);
+  });
+
+  testWidgets('a pause and its resume are not a change', (tester) async {
+    final player = _Player(tester);
+    await player.open();
+    await player.seconds(4);
+    expect(player.buzzed, ['step_work']);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Pause'));
+    await player.seconds(3);
+    expect(player.showsPhase('Paused'), isTrue);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Resume'));
+    await tester.pump();
+    expect(player.showsPhase('Hold'), isTrue);
+    expect(player.buzzed, ['step_work']);
+    await player.seconds(25);
+  });
+
+  testWidgets('what to do is in words at 2x text on a 320 dp phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final player = _Player(tester);
+    await player.open(scale: 2);
+
+    void shows(String label) {
+      expect(player.showsPhase(label), isTrue, reason: label);
+      final text = tester.renderObject<RenderParagraph>(find
+          .descendant(
+              of: player.phase, matching: find.byType(RichText), matchRoot: true)
+          .first);
+      expect(text.didExceedMaxLines, isFalse, reason: label);
+      final rect = tester.getRect(player.phase);
+      expect(rect.left, greaterThanOrEqualTo(0), reason: label);
+      expect(rect.right, lessThanOrEqualTo(320), reason: label);
+      expect(rect.top, greaterThanOrEqualTo(0), reason: label);
+      expect(rect.bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(FilledButton)).top),
+          reason: '$label is in sight above the buttons');
+      expect(tester.takeException(), isNull, reason: label);
+    }
+
+    shows('Get ready');
+    await player.seconds(3);
+    shows('Hold');
+    await player.seconds(5);
+    shows('Switch sides');
+    await player.seconds(3);
+    shows('Hold');
+    await player.seconds(5);
+    shows('Rest');
+    await player.seconds(8);
+    shows('Go');
+    await player.seconds(5);
+  });
+}
