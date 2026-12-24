@@ -49,8 +49,8 @@ function blank(source: string, re: RegExp): string {
 }
 
 function markup(source: string): string {
-	let out = blank(source, /<script[\s\S]*?<\/script>/g);
-	out = blank(out, /<style[\s\S]*?<\/style>/g);
+	let out = blank(source, /<script[\s\S]*?<\/script(?=[\s/>])[^>]*>/g);
+	out = blank(out, /<style[\s\S]*?<\/style(?=[\s/>])[^>]*>/g);
 	return blank(out, /<!--[\s\S]*?-->/g);
 }
 

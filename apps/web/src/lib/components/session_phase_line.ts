@@ -6,6 +6,7 @@
 /// The lookup arrives as an argument because `m` lives in a runes module the
 /// `tsx --test` runner cannot compile.
 
+import { formatList } from '../i18n/list_format';
 import type { PacingPhase } from '../social/session_pacing';
 import type { Translate } from '../social/session_step_label';
 import type { SessionStep } from '../social/session_steps';
@@ -52,7 +53,8 @@ export function sessionPhaseStatus(t: Translate, step: Step | null, phase: Pacin
 	if (!step || phase === null) return '';
 	const counting = phase === 'lead_in' || phase === 'switching';
 	if (!counting && !(phase === 'running' && step.repeatCount > 1)) return '';
-	return [sessionPhaseLabel(t, sessionPhaseWord(step, phase, false)), sessionRepeatLine(t, step)]
-		.filter(Boolean)
-		.join(', ');
+	return formatList(
+		[sessionPhaseLabel(t, sessionPhaseWord(step, phase, false)), sessionRepeatLine(t, step)].filter(Boolean),
+		'plain',
+	);
 }
