@@ -5,6 +5,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show PageHeading;
 
 import '../lib/auth_stream_error.dart' show appNavigatorKey;
@@ -176,6 +177,21 @@ class _EditApi extends _HistoryApi {
   }) async =>
       GymRoutineRow.fromJson(
           {..._row(id!, title, authorId: 'me'), 'periodisation': 'none'});
+}
+
+class _PolicyApi extends _HistoryApi {
+  _PolicyApi({required this.android, required this.ios});
+
+  final String android;
+  final String ios;
+  final asked = <String>[];
+
+  @override
+  Future<AppVersionPolicy?> fetchAppVersionPolicy(String platform) async {
+    asked.add(platform);
+    return AppVersionPolicy(
+        minimum: platform == 'android' ? android : ios);
+  }
 }
 
 ClubView _club(String id, String name, String role) => ClubView(
@@ -484,6 +500,44 @@ void main() {
           describe: 'the deleted banner');
       expect(api.deleted, ['r-1']);
       expect(f.store.byId('r-1'), isNull);
+    });
+  });
+
+  group('the version policy', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      gymRoutineEditGate.debugReset();
+    });
+    tearDown(gymRoutineEditGate.debugReset);
+
+    Future<void> open(WidgetTester tester, _PolicyApi api) async {
+      final f = await _fixture('policy');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: 'me'))));
+      await tester
+          .pumpWidget(_app(f.store, f.gym, 'r-1', viewerId: 'me', api: api));
+      await pumpUntil(tester, () => api.asked.length == 2,
+          describe: 'both minimum versions to be read');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('that retires both old builds brings Edit', (tester) async {
+      await open(tester, _PolicyApi(android: '99.0.0', ios: '99.0.0'));
+      expect(find.byTooltip('Edit'), findsOneWidget);
+    });
+
+    testWidgets('that still lets one of them run keeps Edit away',
+        (tester) async {
+      await open(
+          tester,
+          _PolicyApi(
+              android: '99.0.0', ios: kLastVersionsResumingByPosition['ios']!));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.byTooltip('Edit'), findsNothing);
     });
   });
 

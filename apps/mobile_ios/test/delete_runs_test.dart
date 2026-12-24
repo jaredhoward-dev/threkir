@@ -279,6 +279,64 @@ void main() {
     expect(await answer, DeletePromise.forGood);
   });
 
+  Future<void> openDeleteOnRunPage(WidgetTester tester, _Api api) async {
+    await tester.pumpWidget(app(Builder(
+      builder: (context) => TextButton(
+        onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => RunDetailScreen(
+                run: store.summaryRuns.single,
+                runStore: store,
+                routeStore: LocalRouteStore(),
+                preferences: prefs,
+                apiClient: api,
+              ),
+            )),
+        child: const Text('open'),
+      ),
+    )));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete run'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('run page: switched off since it was offered, it asks again',
+      (tester) async {
+    await seed(tester, synced: ['a']);
+    final api = _Api(on: true)..offFor.add('a');
+    await openDeleteOnRunPage(tester, api);
+    expect(find.textContaining(_keeps), findsOneWidget);
+    await choose(tester, 'Delete', () => shows('This cannot be undone'));
+    expect(find.textContaining(_keeps), findsNothing);
+    expect(_inDialog('Delete for good'), findsNothing);
+    expect(api.sent, isEmpty, reason: 'nothing goes before the second answer');
+    expect(store.hasRun('a'), isTrue);
+
+    await choose(tester, 'Delete', () => !store.hasRun('a'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
+    expect(api.sent, ['erase a', 'remove a']);
+    expect(find.byType(RunDetailScreen), findsNothing);
+  });
+
+  testWidgets('run page: a run the account refuses stays, and it says so',
+      (tester) async {
+    await seed(tester, synced: ['a']);
+    final api = _Api(on: true)
+      ..refuse['a'] = const PostgrestException(message: 'no', code: '55006');
+    await openDeleteOnRunPage(tester, api);
+    final said = lookupAppLocalizations(const Locale('en'))
+        .recentlyDeletedRunInUse;
+    await choose(tester, 'Delete', () => shows(said));
+    expect(api.sent, isEmpty);
+    expect(store.hasRun('a'), isTrue);
+    expect(find.byType(RunDetailScreen), findsOneWidget);
+  });
+
   worstCaseTestWidgets('the choice for several runs', (tester, locale) async {
     await seed(tester, synced: ['a', 'b'], onlyHere: ['c']);
     recentlyDeletedRunsSwitch.debugSet('u1', true);

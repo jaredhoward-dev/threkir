@@ -4,7 +4,7 @@ import 'local_routine_store.dart';
 import 'widgets/top_banner.dart';
 
 /// Says that the server refused an edit of a routine made on this phone.
-/// main.dart installs it as [LocalRoutineStore.onEditConflict]: an edit made
+/// `wireStoreNotices` installs it as [LocalRoutineStore.onEditConflict]: an edit made
 /// offline is refused by whichever sync gets through, so no screen can be
 /// relied on to be there. The routine's own page holds the choice.
 void showRoutineEditConflict(StoredRoutine routine) {

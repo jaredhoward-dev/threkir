@@ -17,6 +17,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/runs_screen.dart';
 import '../lib/widgets/run_list_tile.dart';
+import '../lib/widgets/top_banner.dart';
 import 'pump_until.dart';
 
 /// Signed-in fake with no remote runs — keeps `_fetchRemote` off the network
@@ -46,17 +47,38 @@ class _SlowDeleteApi extends _FakeApi {
   final Completer<void> gate = Completer<void>();
   int deleteCalls = 0;
 
-  @override
-  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
-
+  // A delete for good clears an older copy from Recently deleted first.
   @override
   Future<void> deleteFromTrash(String kind, String id) async {}
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     deleteCalls++;
     await gate.future;
   }
+}
+
+/// Answers "sync all" as an account holding the run `imported` in Recently
+/// deleted, and failing the run `stuck`.
+class _TrashedImportApi extends _FakeApi {
+  @override
+  Future<RunPushOutcome> saveRunsBatch(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+  }) async =>
+      RunPushOutcome(
+        retryable: {
+          for (final r in runs)
+            if (r.id == 'stuck') r.id,
+        },
+        alreadyStored: const {'imported': 'imported'},
+        inTrash: const {'imported'},
+      );
 }
 
 void main() {
@@ -270,4 +292,51 @@ void main() {
     expect(find.text('1 selected'), findsNothing);
     await tester.pump(const Duration(seconds: 4));
   });
+
+  for (final stuck in [false, true]) {
+    testWidgets(
+        'sync all says an imported run in Recently deleted was not added'
+        '${stuck ? ', and leaves it out of the failed total' : ''}',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final runStore = LocalRunStore();
+      await runStore.init(overrideDirectory: tmp('runs_trash_'));
+      await tester.runAsync(() async {
+        for (final (i, id) in ['new', 'imported', if (stuck) 'stuck'].indexed) {
+          await runStore.save(Run(
+            id: id,
+            startedAt: DateTime.now().toUtc().subtract(Duration(days: i + 1)),
+            duration: const Duration(minutes: 25),
+            distanceMetres: 5000,
+            source: id == 'imported' ? RunSource.strava : RunSource.app,
+          ));
+        }
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RunsScreen(
+          apiClient: _TrashedImportApi(),
+          runStore: runStore,
+          routeStore: LocalRouteStore(),
+          preferences: prefs,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final said = stuck
+          ? l10n.historySyncPartial(1, 2, l10n.historySyncTrackFailed(1))
+          : '${l10n.historySyncAllDone(1)}\n'
+              '${l10n.recentlyDeletedRunsNotAdded(1)}';
+
+      await tester.runAsync(
+          () => tester.tap(find.byIcon(Icons.cloud_upload).hitTestable()));
+      await pumpUntil(tester, () => tester.any(find.text(said)),
+          describe: 'the sync summary "$said"');
+      hideTopBanner();
+      await tester.pump();
+    });
+  }
 }
