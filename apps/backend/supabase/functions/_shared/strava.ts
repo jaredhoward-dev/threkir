@@ -160,7 +160,38 @@ type HeldStravaRun = {
 	followers_only: boolean;
 	updated_at: string | null;
 	metadata: Json | null;
+	/// In Recently deleted, where a restore would bring its audience back.
+	trashed?: true;
 };
+
+async function readTrashedStravaRun(supabase: DbClient, userId: string, activityId: number): Promise<HeldStravaRun | null> {
+	const { data, error } = await supabase
+		.from('deleted_items')
+		.select(
+			'id:item_id, is_public:content->runs->0->is_public, followers_only:content->runs->0->followers_only, strava_audience:content->runs->0->metadata->strava_audience',
+		)
+		.eq('user_id', userId)
+		.eq('item_kind', 'run')
+		.eq('links->>external_id', `strava:${activityId}`)
+		.limit(1)
+		.maybeSingle();
+	if (error) throw error;
+	if (!data) return null;
+	const { id, is_public, followers_only, strava_audience } = data as unknown as {
+		id: string;
+		is_public: boolean | null;
+		followers_only: boolean | null;
+		strava_audience: Json;
+	};
+	return {
+		id,
+		is_public,
+		followers_only: followers_only === true,
+		updated_at: null,
+		metadata: strava_audience === null ? {} : { strava_audience },
+		trashed: true,
+	};
+}
 
 async function readStravaRun(supabase: DbClient, userId: string, activityId: number): Promise<HeldStravaRun | null> {
 	const { data, error } = await supabase
@@ -173,6 +204,23 @@ async function readStravaRun(supabase: DbClient, userId: string, activityId: num
 		.maybeSingle();
 	if (error) throw error;
 	return data;
+}
+
+async function narrowTrashedRun(
+	supabase: DbClient,
+	userId: string,
+	read: HeldStravaRun,
+	patch: { is_public?: boolean; followers_only?: boolean; metadata: Json },
+): Promise<boolean> {
+	const { data, error } = await supabase.rpc('narrow_trashed_strava_run', {
+		p_user_id: userId,
+		p_run_id: read.id,
+		p_is_public: patch.is_public ?? read.is_public === true,
+		p_followers_only: patch.followers_only ?? read.followers_only,
+		p_strava_audience: storedStravaAudience(patch.metadata) as string,
+	});
+	if (error) throw error;
+	return data === true;
 }
 
 /// Write `patch` only onto the row as it was read, and say whether it was
@@ -226,7 +274,8 @@ export type StravaUpdateOutcome =
 /// it costs no Strava request; that update goes unread, so the audience
 /// recorded for the run is dropped rather than trusted later. `fetchActivity`
 /// answers null when there is no grant to read with. Every write lands only
-/// on the row as it was read; a run that changed is read again.
+/// on the row as it was read; a run that changed is read again. A run in
+/// Recently deleted is narrowed there, for its restore.
 export async function narrowRunOnStravaUpdate(
 	supabase: DbClient,
 	userId: string,
@@ -235,8 +284,11 @@ export async function narrowRunOnStravaUpdate(
 ): Promise<StravaUpdateOutcome> {
 	let fetched: StravaFetchResult | undefined;
 	for (let attempt = 0; attempt < NARROW_ATTEMPTS; attempt++) {
-		const run = await readStravaRun(supabase, userId, activityId);
+		const run = await readStravaRun(supabase, userId, activityId) ??
+			await readTrashedStravaRun(supabase, userId, activityId);
 		if (!run) return 'nothing_to_narrow';
+		const write = (patch: Parameters<typeof writeRunAsRead>[2]) =>
+			run.trashed ? narrowTrashedRun(supabase, userId, run, patch) : writeRunAsRead(supabase, run, patch);
 		const visible = run.is_public === true || run.followers_only === true;
 		if (visible && fetched === undefined) {
 			const answer = await fetchActivity();
@@ -248,7 +300,7 @@ export async function narrowRunOnStravaUpdate(
 		if (!visible || fetched === undefined || fetched.status !== 'ok') {
 			const outcome = visible ? 'unreadable' : 'nothing_to_narrow';
 			if (lastSeen === null) return outcome;
-			if (await writeRunAsRead(supabase, run, { metadata: metadataWith(run.metadata, null) })) return outcome;
+			if (await write({ metadata: metadataWith(run.metadata, null) })) return outcome;
 			continue;
 		}
 		const here = { isPublic: run.is_public === true, followersOnly: run.followers_only === true };
@@ -259,7 +311,7 @@ export async function narrowRunOnStravaUpdate(
 		const patch = narrowed
 			? { is_public: audience.isPublic, followers_only: audience.followersOnly, metadata }
 			: { metadata };
-		if (await writeRunAsRead(supabase, run, patch)) return narrowed ? 'narrowed' : 'unchanged';
+		if (await write(patch)) return narrowed ? 'narrowed' : 'unchanged';
 	}
 	throw new Error('strava: run kept changing while its audience was narrowed');
 }

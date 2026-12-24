@@ -297,6 +297,34 @@ $$;
 
 revoke execute on function private.put_run_in_trash(uuid, uuid) from public, anon, authenticated, service_role;
 
+-- Strava says once that an activity was hidden, so a run in the trash is
+-- narrowed there, or its restore would show it to everyone again. Never widens,
+-- and answers false when the run is no longer in the trash.
+create or replace function public.narrow_trashed_strava_run(
+  p_user_id uuid, p_run_id uuid, p_is_public boolean, p_followers_only boolean, p_strava_audience text)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  update public.deleted_items d
+     set content = jsonb_set(d.content, '{runs,0}', (d.content #> '{runs,0}') || jsonb_build_object(
+           'is_public', p_is_public and coalesce((d.content #>> '{runs,0,is_public}')::boolean, false),
+           'followers_only', p_followers_only and (
+             coalesce((d.content #>> '{runs,0,is_public}')::boolean, false)
+             or coalesce((d.content #>> '{runs,0,followers_only}')::boolean, false)),
+           'metadata', (coalesce(nullif(d.content #> '{runs,0,metadata}', 'null'::jsonb), '{}'::jsonb) - 'strava_audience')
+             || jsonb_strip_nulls(jsonb_build_object('strava_audience', p_strava_audience))))
+   where d.user_id = p_user_id and d.item_kind = 'run' and d.item_id = p_run_id;
+  return found;
+end;
+$$;
+
+revoke execute on function public.narrow_trashed_strava_run(uuid, uuid, boolean, boolean, text) from public, anon, authenticated;
+grant execute on function public.narrow_trashed_strava_run(uuid, uuid, boolean, boolean, text) to service_role;
+
 -- ─────────────────────────── Out of the trash ───────────────────────────
 
 -- Saved rows whose other end has gone since: a commenter who deleted their
@@ -792,7 +820,8 @@ $$;
 
 -- A phone that has not heard of the delete, or the next Strava sync. Skipped,
 -- not refused, as runs_skip_held_activity is and for its reason. Off while the
--- runner could not restore it.
+-- runner could not restore it. A save of a run still here is an update, even
+-- when it has since taken the external id of one in the trash.
 create or replace function private.runs_skip_trashed()
 returns trigger
 language plpgsql
@@ -805,7 +834,8 @@ begin
         where d.user_id = new.user_id and d.item_kind = 'run'
           and (d.item_id = new.id or d.links ->> 'external_id' = new.external_id)
           and d.deleted_at > now() - private.deleted_item_lifetime())
-     and private.feature_flag_on_for('recently_deleted', new.user_id) then
+     and private.feature_flag_on_for('recently_deleted', new.user_id)
+     and not exists (select 1 from public.runs r where r.id = new.id) then
     return null;
   end if;
   return new;

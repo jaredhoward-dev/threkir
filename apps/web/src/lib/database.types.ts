@@ -10706,6 +10706,16 @@ export type Database = {
           visits: number
         }[]
       }
+      narrow_trashed_strava_run: {
+        Args: {
+          p_followers_only: boolean
+          p_is_public: boolean
+          p_run_id: string
+          p_strava_audience: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       nearby_routes: {
         Args: {
           lat: number

@@ -16,7 +16,7 @@
 --   9. Consent withdrawal empties its heart rate.
 --  10. Another account's deletion takes its rows out of the trash.
 begin;
-select plan(84);
+select plan(93);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5e000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -254,6 +254,33 @@ select pg_temp.become(null);
 insert into runs (id, user_id, started_at, duration_s, distance_m, source, external_id) values (pg_temp.u('8'), pg_temp.u('b2'), now(), 1500, 5000, 'strava', 'strava:77');
 select is((select count(*)::int from runs where id = pg_temp.u('8')), 1, 'another account''s import of the same activity is its own');
 select pg_temp.become(pg_temp.u('a1'));
+savepoint merged;
+insert into runs (id, user_id, started_at, duration_s, distance_m, source) values (pg_temp.u('9'), pg_temp.u('a1'), now() - interval '30 days', 1500, 5000, 'race');
+update runs set external_id = (select links ->> 'external_id' from deleted_items where item_id = pg_temp.u('1')) where id = pg_temp.u('9');
+insert into runs (id, user_id, started_at, duration_s, distance_m, source) values (pg_temp.u('9'), pg_temp.u('a1'), now() - interval '30 days', 1500, 5100, 'race')
+  on conflict (id) do update set distance_m = excluded.distance_m;
+select is((select distance_m::int from runs where id = pg_temp.u('9')), 5100, 'a run still here is saved, though it took the external id of one in the trash');
+rollback to savepoint merged;
+
+-- ── 7b. Hidden on Strava while in the trash ──
+savepoint hidden;
+create function pg_temp.kept_audience() returns text language sql as $$
+  select concat_ws(',', content #>> '{runs,0,is_public}', content #>> '{runs,0,followers_only}', content #>> '{runs,0,metadata,strava_audience}')
+    from deleted_items where item_id = pg_temp.u('1') $$;
+update deleted_items set content = jsonb_set(content, '{runs,0,is_public}', 'true') where item_id = pg_temp.u('1');
+select is(narrow_trashed_strava_run(pg_temp.u('a1'), pg_temp.u('1'), false, true, 'followers'), true, 'a run in the trash is narrowed');
+select is(pg_temp.kept_audience(), 'false,true,followers', 'from everyone to followers');
+select is((select content #>> '{runs,0,metadata,title}' from deleted_items where item_id = pg_temp.u('1')), 'Morning run', 'and keeps the rest');
+select narrow_trashed_strava_run(pg_temp.u('a1'), pg_temp.u('1'), true, true, null);
+select is(pg_temp.kept_audience(), 'false,true', 'it is never widened');
+select narrow_trashed_strava_run(pg_temp.u('a1'), pg_temp.u('1'), false, false, 'only_me');
+select is(restore_deleted_item('run', pg_temp.u('1')), 'restored', 'it still comes back');
+select is((select concat_ws(',', is_public, followers_only) from runs where id = pg_temp.u('1')), 'f,f', 'and only the runner sees it');
+select is(narrow_trashed_strava_run(pg_temp.u('a1'), pg_temp.u('1'), false, false, null), false, 'a run no longer in the trash answers false');
+set local role authenticated;
+select throws_ok($$ select narrow_trashed_strava_run(pg_temp.u('a1'), pg_temp.u('1'), false, false, null) $$, '42501', null, 'the runner cannot call it');
+reset role;
+rollback to savepoint hidden;
 
 -- ── 8. The files ──
 set local role authenticated;
