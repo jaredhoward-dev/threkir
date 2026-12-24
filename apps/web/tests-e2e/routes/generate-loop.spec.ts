@@ -1441,6 +1441,177 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		);
 	});
 
+	test('quiet streets lists each busy-road crossing, and the streets the runner allowed', async ({
+		page,
+		mockRoute
+	}) => {
+		const requests: Array<{ preference?: string; allowedStreets?: string[] }> = [];
+		let crossings: unknown[] = [
+			{ point: [0, 0], roadName: 'High Street', roadClass: 'secondary', control: 'signal' },
+			{ point: [0, 0], control: 'none_mapped' },
+		];
+		await page.unroute('**/api/routes/generate');
+		await mockRoute(page, '**/api/routes/generate', async (route: Route) => {
+			const body = route.request().postDataJSON() as {
+				start: { lat: number; lng: number };
+				targetDistanceM: number;
+				preference?: string;
+				allowedStreets?: string[];
+			};
+			requests.push(body);
+			const coordinates = loopPolyline(body.start, body.targetDistanceM);
+			let distanceM = 0;
+			for (let i = 1; i < coordinates.length; i++) {
+				distanceM += haversineM(
+					{ lng: coordinates[i - 1][0], lat: coordinates[i - 1][1] },
+					{ lng: coordinates[i][0], lat: coordinates[i][1] },
+				);
+			}
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					coordinates,
+					distanceM,
+					preferenceApplied: body.preference,
+					crossings,
+					...(body.allowedStreets && {
+						allowedStreetsUsed: body.allowedStreets.slice(0, 1),
+						allowedStreetsNotFound: body.allowedStreets.slice(1),
+					}),
+				}),
+			});
+		});
+
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await setStartViaHook(page, FIELD_START);
+
+		// The allow control belongs to quiet streets alone.
+		await expect(page.getByTestId('route-allow-streets')).toHaveCount(0);
+		const strict = page.getByTestId('route-pref-quiet-strict');
+		await expect(page.getByText('Quiet streets', { exact: true })).toBeVisible();
+		await strict.check();
+		await expect(page.getByTestId('route-pref-quiet')).not.toBeChecked();
+		await expect(page.getByTestId('route-allow-streets')).toBeVisible();
+
+		const generate = page.getByRole('button', { name: /Generate .* loop/i });
+		const save = page.getByRole('button', { name: /Save Route/ });
+		const outcome = page.getByTestId('route-strict-outcome');
+
+		// No street named: the field is left off the request entirely.
+		await generate.click();
+		await expect(save).toBeEnabled();
+		expect(requests[0].preference).toBe('quiet_strict');
+		expect(requests[0].allowedStreets).toBeUndefined();
+		const items = page.getByTestId('route-crossings').getByRole('listitem');
+		await expect(items).toHaveCount(2);
+		await expect(items.nth(0)).toHaveText('High Street: traffic signal');
+		await expect(items.nth(1)).toHaveText(
+			'Unnamed road: no signal, stop sign or marked crossing on the map',
+		);
+		await expect(page.getByTestId('route-pref-not-applied')).toHaveText('');
+
+		// Up to three streets; a blank or repeated name adds nothing.
+		const input = page.getByTestId('route-allow-street-input');
+		const add = page.getByTestId('route-allow-street-add');
+		for (const name of ['  Main Street ', 'main street', '   ', 'Nowhere Lane', 'Oak Avenue']) {
+			await input.fill(name);
+			await add.click();
+		}
+		const allowed = page.getByTestId('route-allowed-streets').getByRole('listitem');
+		await expect(allowed).toHaveCount(3);
+		await expect(input).toBeDisabled();
+		await page.getByRole('button', { name: 'Stop allowing Oak Avenue' }).click();
+		await expect(allowed).toHaveCount(2);
+		await expect(input).toBeEnabled();
+
+		crossings = [];
+		await generate.click();
+		await expect.poll(() => requests.length).toBe(2);
+		expect(requests[1].allowedStreets).toEqual(['Main Street', 'Nowhere Lane']);
+		await expect(page.getByTestId('route-crossings-none')).toHaveText(
+			'This loop does not cross a busy road.',
+		);
+		await expect(page.getByTestId('route-allowed-used')).toContainText('Main Street');
+		await expect(page.getByTestId('route-allowed-not-found')).toContainText('Nowhere Lane');
+
+		// Another preference sends neither the list nor shows a crossings panel.
+		await page.getByTestId('route-pref-quiet').check();
+		await generate.click();
+		await expect.poll(() => requests.length).toBe(3);
+		expect(requests[2].preference).toBe('quiet');
+		expect(requests[2].allowedStreets).toBeUndefined();
+		await expect(outcome).toHaveText('');
+	});
+
+	test('quiet streets that could not be kept names the rule and offers the shorter quiet loop', async ({
+		page,
+		mockRoute
+	}) => {
+		const requests: Array<{ preference?: string; targetDistanceM: number }> = [];
+		await page.unroute('**/api/routes/generate');
+		await mockRoute(page, '**/api/routes/generate', async (route: Route) => {
+			const body = route.request().postDataJSON() as {
+				start: { lat: number; lng: number };
+				targetDistanceM: number;
+				preference?: string;
+			};
+			requests.push(body);
+			const coordinates = loopPolyline(body.start, body.targetDistanceM);
+			let distanceM = 0;
+			for (let i = 1; i < coordinates.length; i++) {
+				distanceM += haversineM(
+					{ lng: coordinates[i - 1][0], lat: coordinates[i - 1][1] },
+					{ lng: coordinates[i][0], lat: coordinates[i][1] },
+				);
+			}
+			// The ask is too long for the quiet network: a loop comes back that
+			// made no strict promise, beside a shorter one that keeps it.
+			const shorterM = 3000;
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					coordinates,
+					distanceM,
+					strictFallbackReason: 'distance',
+					quietNetworkM: 4200,
+					largestQuietLoop: {
+						coordinates: loopPolyline(body.start, shorterM),
+						distanceM: shorterM,
+						shortfallM: body.targetDistanceM - shorterM,
+						crossings: [
+							{ point: [0, 0], roadName: 'Mill Road', roadClass: 'tertiary', control: 'marked' },
+						],
+					},
+				}),
+			});
+		});
+
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await setStartViaHook(page, FIELD_START);
+		await page.getByTestId('route-pref-quiet-strict').check();
+		await page.getByRole('button', { name: /Generate .* loop/i }).click();
+
+		const notKept = page.getByTestId('route-strict-not-kept');
+		await expect(notKept).toContainText('No quiet-streets loop was made.');
+		await expect(notKept).toContainText('No quiet-streets loop comes close to this distance.');
+		await expect(notKept).toContainText('The route shown may run along busy roads.');
+		await expect(page.getByTestId('route-quiet-network')).toContainText('of quiet streets');
+		await expect(page.getByTestId('route-crossings')).toHaveCount(0);
+		await expect(page.getByTestId('route-crossings-none')).toHaveCount(0);
+
+		// The offered loop is drawn from the coordinates already sent: no second
+		// request, and its own crossings replace the warning.
+		await page.getByTestId('route-shorter-quiet-loop').click();
+		await expect(notKept).toHaveCount(0);
+		await expect(page.getByTestId('route-crossings').getByRole('listitem')).toHaveText([
+			'Mill Road: marked crossing',
+		]);
+		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled();
+		expect(requests.length).toBe(1);
+	});
+
 	test('keyboard coordinate entry sets the start point without a map tap (WCAG 2.1.1)', async ({
 		page,
 		mockRoute

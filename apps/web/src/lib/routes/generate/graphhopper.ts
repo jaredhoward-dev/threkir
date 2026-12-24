@@ -53,10 +53,10 @@ export const ROUTE_PREFERENCES = ['quiet', 'scenic', 'cul_de_sac'] as const;
 /// `custom_model` on the round_trip fallback. Unset → today's behaviour.
 export type RoutePreference = (typeof ROUTE_PREFERENCES)[number];
 
-/// Every preference the generate endpoint accepts. `quiet_strict` (never along a
-/// busy road, a capped number of crossings) is the one with no control on the
-/// page yet, so it stays out of the runner-facing list above, which the route
-/// page and the assistant are both built from.
+/// Every preference the generate endpoint accepts, and every one the route page
+/// offers. `quiet_strict` (never along a busy road, a capped number of
+/// crossings, shown as "quiet streets") stays out of the list above because the
+/// assistant is built from that one and cannot ask for it yet.
 export const GENERATE_PREFERENCES = [...ROUTE_PREFERENCES, 'quiet_strict'] as const;
 
 export type GeneratePreference = (typeof GENERATE_PREFERENCES)[number];

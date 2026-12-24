@@ -53,6 +53,8 @@ import {
 import {
 	fetchGraphCycle,
 	GraphCycleError,
+	normalizeAllowedStreets,
+	type AllowedStreetsDetail,
 	type LargestQuietLoop,
 	type QuietNetworkDetail,
 	type SidecarStrictReason,
@@ -79,6 +81,9 @@ export interface GenerateRequest {
 	/// Optional road-design preference, carried to both engines. Unset → today's
 	/// behaviour. Any unrecognised value is dropped at parse time.
 	preference?: GeneratePreference;
+	/// Busier streets the runner allows a `quiet_strict` loop to run along,
+	/// trimmed. Carried to the sidecar only with that preference.
+	allowedStreets?: string[];
 }
 
 export interface GenerateConfig {
@@ -206,11 +211,12 @@ export type GenerateResult =
 				/// implying every ask lands.
 				preferenceApplied?: GeneratePreference;
 			} & StrictLoopDetail &
-				UnservedStrictDetail;
+				UnservedStrictDetail &
+				AllowedStreetsDetail;
 	  }
 	/// No loop of the asked length. A `quiet_strict` ask still learns why, and
 	/// is still offered a shorter quiet loop when there is one.
-	| { status: 422; body: { error: string } & UnservedStrictDetail }
+	| { status: 422; body: { error: string } & UnservedStrictDetail & AllowedStreetsDetail }
 	| { status: 400 | 401 | 429 | 500 | 501 | 502; body: { error: string } }
 	| { status: 403; body: { error: 'pro_required'; upgrade: true } }
 	| { status: 403; body: typeof CONNECTOR_TOKEN_REFUSAL };
@@ -316,6 +322,13 @@ export function parseGenerateRequest(raw: unknown): GenerateRequest | null {
 	) {
 		out.preference = r.preference as GeneratePreference;
 	}
+	// Unlike an unknown preference, a malformed list is refused: dropping it
+	// would serve a loop that ignores streets the runner believes they allowed.
+	if (r.allowedStreets !== undefined) {
+		const allowed = normalizeAllowedStreets(r.allowedStreets);
+		if (!allowed) return null;
+		if (allowed.length > 0) out.allowedStreets = allowed;
+	}
 	return out;
 }
 
@@ -370,12 +383,20 @@ export async function handleGenerate(
 	let strictReason: StrictFallbackReason = 'unavailable';
 	let quietNetwork: QuietNetworkDetail = {};
 	let largestQuietLoop: LargestQuietLoop | null = null;
-	const unservedStrict = (): UnservedStrictDetail => {
+	// Only what the sidecar reported, and only for a strict ask that named
+	// streets. Absent after a retry that had to drop the list, which is how the
+	// page learns the streets were never considered.
+	const allowedAsked = strictAsked && req.allowedStreets !== undefined;
+	let allowedStreets: AllowedStreetsDetail = {};
+	const unservedStrict = (): UnservedStrictDetail & AllowedStreetsDetail => {
 		if (!strictAsked) return {};
 		return {
 			strictFallbackReason: strictReason,
 			...quietNetwork,
 			...(largestQuietLoop && { largestQuietLoop }),
+			...(allowedStreets.allowedStreetsNotFound && {
+				allowedStreetsNotFound: allowedStreets.allowedStreetsNotFound,
+			}),
 		};
 	};
 	const noUsableRoute = (): GenerateResult => ({
@@ -394,7 +415,7 @@ export async function handleGenerate(
 	// quality upgrade, not a hard dependency — so we swallow the throw and let
 	// round_trip serve.
 	if (config.graphCycleUrl) {
-		const searchGraphCycle = (preference?: GeneratePreference) =>
+		const searchGraphCycle = (preference?: GeneratePreference, allowed?: string[]) =>
 			fetchGraphCycle(
 				{
 					baseUrl: config.graphCycleUrl,
@@ -402,11 +423,24 @@ export async function handleGenerate(
 					targetDistanceM: req.targetDistanceM,
 					apiKey: config.graphCycleApiKey,
 					preference,
+					allowedStreets: allowed,
 				},
 				fetcher,
 			);
+		const refused = (e: unknown) =>
+			e instanceof GraphCycleError && e.status !== undefined && e.status >= 400 && e.status < 500;
+		// A sidecar that knows `quiet_strict` and not `allowedStreets` refuses the
+		// newer field alone. Drop the list first and keep the strict promise; the
+		// catch below drops the preference only when that is refused too.
+		const searchAsAsked = () =>
+			allowedAsked
+				? searchGraphCycle(req.preference, req.allowedStreets).catch((e: unknown) => {
+						if (refused(e)) return searchGraphCycle(req.preference);
+						throw e;
+					})
+				: searchGraphCycle(req.preference);
 		try {
-			const result = await searchGraphCycle(req.preference).catch((e: unknown) => {
+			const result = await searchAsAsked().catch((e: unknown) => {
 				// A sidecar that ANSWERED and refused is a version skew, not an
 				// outage: its decoder rejects unknown fields, so one deployed
 				// before this preference existed 400s the whole request. Retry
@@ -414,13 +448,7 @@ export async function handleGenerate(
 				// round_trip race below applies, and without it a preference is
 				// the sole reason a buildable route is denied (a 502, which pages
 				// the on-call, on a deploy carrying no round_trip fallback).
-				if (
-					req.preference &&
-					e instanceof GraphCycleError &&
-					e.status !== undefined &&
-					e.status >= 400 &&
-					e.status < 500
-				) {
+				if (req.preference && refused(e)) {
 					return searchGraphCycle();
 				}
 				throw e;
@@ -428,6 +456,7 @@ export async function handleGenerate(
 			largestCleanM = result.largestCleanM;
 			strictReason = result.strictFallbackReason ?? 'unavailable';
 			({ quietNetwork, largestQuietLoop } = result);
+			if (allowedAsked) allowedStreets = result.allowedStreets;
 			if (result.loop) {
 				const body: GenerateBody = {
 					coordinates: result.loop.coordinates,
@@ -440,7 +469,7 @@ export async function handleGenerate(
 				// trusted to describe the loop actually served.
 				if (req.preference && result.preferenceApplied === req.preference) {
 					body.preferenceApplied = req.preference;
-					if (strictAsked) Object.assign(body, result.strictLoop, quietNetwork);
+					if (strictAsked) Object.assign(body, result.strictLoop, quietNetwork, allowedStreets);
 				} else {
 					Object.assign(body, unservedStrict());
 				}

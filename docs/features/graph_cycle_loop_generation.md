@@ -551,8 +551,8 @@ unchanged, and `dijkstra` is untouched.
 ### Strict quiet mode, crossings and the fallback reason — BUILT (2026-12-22, sidecar + server route)
 
 The "Node-tag pass" and "Wire" lines of issue #1646,
-[decisions § 3155](../architecture/decisions.md). No page or phone shows any of
-it yet.
+[decisions § 3155](../architecture/decisions.md). The web page shows it since 2026-12-23
+([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)); no phone does yet.
 
 **Response fields.** All are absent unless the request asked for
 `quiet_strict`, so every other request gets the response it always got.
@@ -646,7 +646,8 @@ one.
 
 The "Reachable quiet-network length" line of issue #1646,
 [decisions § 3175](../architecture/decisions.md). Synthetic graphs only, not yet
-a real extract. No page or phone shows any of it yet.
+a real extract. The web page shows it since 2026-12-23
+([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)); no phone does yet.
 
 | Field | When | Meaning |
 |---|---|---|
@@ -755,6 +756,52 @@ nobody turns round on it, so padding does not use it.
 "the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
 from its own `coordinates`, with no second request. `largestLoopM` is not a
 substitute: it comes from the unpreferenced search and may run along busy roads.
+
+### Strict quiet mode on the web page — BUILT (2026-12-23, web)
+
+The web half of the "Web: the option, the crossings list, the wording, the
+allow-a-street control" line of issue #1646,
+[decisions § 3232](../architecture/decisions.md). Not yet tried against a real
+map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
+
+- **The option.** "Generate a route by distance" on `/routes/new` has a fifth
+  radio in the existing single-choice preference group, "Quiet streets", directly
+  under "Quiet roads". It sends `preference: "quiet_strict"`. The page's radios
+  are built from `GENERATE_PREFERENCES`; `ROUTE_PREFERENCES` stays the
+  assistant's vocabulary, which cannot ask for strict yet.
+- **The allow-a-street control** shows only while "Quiet streets" is picked: a
+  text field and an "Allow" button that build a list of at most 3 names, each
+  removable. The request carries `allowedStreets` only for `quiet_strict` and
+  only when at least one is named. The handler trims and validates the list (at
+  most 3, 1 to 80 characters each) and answers 400 to a malformed one; it passes
+  the list to the sidecar for `quiet_strict` only. A sidecar that refuses the
+  field (deployed before it) is asked again for the strict loop without the list,
+  and only then without the preference.
+- **What the page says after a strict loop** (`route-strict-outcome`, a live
+  region under the Generate button): "Busy-road crossings" and one line per
+  crossing in running order, "High Street: traffic signal". `signal`, `stop`,
+  `marked` and `none_mapped` read "traffic signal", "stop sign", "marked
+  crossing" and "no signal, stop sign or marked crossing on the map"; a crossing
+  with no `roadName` is "Unnamed road". `crossings: []` reads "This loop does not
+  cross a busy road."; an absent or unreadable list reads "could not be listed",
+  never "none". A padded loop says it runs out and back along dead ends.
+  `allowedStreetsUsed` and `allowedStreetsNotFound` are each listed by name; when
+  streets were named and the answer carries neither field, the page says they
+  could not be taken into account.
+- **What the page says when strict was not served**: "No quiet-streets loop was
+  made.", the rule from `strictFallbackReason` (`start_not_quiet`,
+  `crossing_cap`, `distance`, `undetermined`, or `unavailable` when the strict
+  search never answered, which includes the in-browser fallback), and, when a
+  route is on the map, "The route shown may run along busy roads." Then the
+  reachable quiet network (`quietNetworkM`, "at least" when capped), any allowed
+  streets not found, and a button for `largestQuietLoop` showing its own
+  distance. The button draws that loop from the coordinates already sent, with no
+  second request, and the panel switches to that loop's crossings. A 422 to a
+  strict ask is read for the same fields before the in-browser fallback runs.
+- **Where the code is.** `apps/web/src/lib/routes/generate/strict_outcome.ts`
+  reads the body into what the page shows, with the same parsers the handler
+  uses; `RouteBuilder.svelte` reports it through `onstrictoutcome` and draws an
+  offered loop with `drawGeneratedLoop`.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
 engine has terrain: GraphHopper is booted with no `graph.elevation.provider`
