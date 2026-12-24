@@ -503,10 +503,22 @@ key, access constraints "None", and no counsel item names it.
   alert did not already match is flagged `park_wide`.
 - **Review only:** flags land in `/admin/park-alerts` beside NPS ones, with
   alert ids of the form `usfs-recarea-<id>` and the category `Site status`.
-  Nothing closes or reopens a course from this source, and it must stay out
-  of any rule that closes a course without review: a site's status says the
-  car park or the day-use area is shut, most often for the season, not that a
-  trail is.
+  The source never closes a course, and it must stay out of any rule that
+  closes a course without review: a site's status says the car park or the
+  day-use area is shut, most often for the season, not that a trail is.
+- **Reopening:** a course an admin closes from one of these flags stays in
+  the source's read (`park_usfs_sweep_targets` keeps a course closed for an
+  alert nobody has acted on since), and each park's read is settled by
+  `settle_park_alert_closures` as an NPS park's is: once the site has been
+  off the closed list for three days and three reads, or the recorded
+  reopening day has passed, the course is recorded as ready to reopen, and
+  reopens when the `park_course_alert_reopen` flag is on, with the note
+  "Forest Service closure ended: ...". A read counts only when the layer
+  answered and listed at least one area.
+- **Order and time:** the source runs after the NPS half, inside what is left
+  of the request's 140 seconds, at most 25 seconds of reads. With under ten
+  seconds left it reads and records nothing, counts its parks as failed and
+  the sweep answers 502.
 - **Fail-closed:** a refused, failed, unreadable, truncated or malformed
   answer (ArcGIS sends its errors with HTTP 200) records nothing for that
   park and the sweep answers 502.
