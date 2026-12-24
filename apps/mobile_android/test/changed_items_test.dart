@@ -474,6 +474,56 @@ void main() {
       expect(server.updates, ['p Mine']);
     });
 
+    // The routine screens each open a store of their own over these files.
+    Future<ChangedItems> throughAnotherStore() async {
+      final second = LocalRoutineStore();
+      await second.init(overrideDirectory: Directory('${tmp.path}/routines'));
+      return ChangedItems(api: server, routineStore: second);
+    }
+
+    test('an edit sent for an approved change is not sent again by the '
+        'screen\'s own store, which shows the change with no conflict',
+        () async {
+      server.routines['p'] = _routine('p', 'Push day');
+      await edit('Mine');
+      final answer = await throughAnotherStore();
+      expect(await answer.prepare(asked), isTrue);
+      expect(server.updates, ['p Mine']);
+      expect(routines.byId('p')!.syncState, SyncState.synced);
+
+      server.routines['p'] = _routine('p', 'Approved');
+      expect(await answer.show(asked), isTrue);
+      expect(routines.byId('p')!.title, 'Approved');
+      expect(routines.byId('p')!.conflict, isNull);
+      await routines.syncWithServer(server);
+      expect(server.updates, ['p Mine']);
+      expect(routines.byId('p')!.title, 'Approved');
+    });
+
+    test('a routine an approved request deleted leaves the screen\'s own '
+        'store and is not saved again', () async {
+      server.routines['p'] = _routine('p', 'Push day');
+      await edit('Mine');
+      final answer = await throughAnotherStore();
+      expect(await answer.prepare(asked), isTrue);
+      server.routines.remove('p');
+      expect(await answer.show(asked), isTrue);
+      expect(routines.byId('p'), isNull);
+      await routines.syncWithServer(server);
+      expect(server.updates, ['p Mine']);
+    });
+
+    test('an edit that could not be sent stays unsent in the screen\'s own '
+        'store', () async {
+      server.routines['p'] = _routine('p', 'Push day');
+      await edit('Mine');
+      final answer = await throughAnotherStore();
+      server.writeError = const SocketException('no network');
+      expect(await answer.prepare(asked), isFalse);
+      expect(routines.byId('p')!.syncState, SyncState.pendingUpdate);
+      expect(routines.byId('p')!.title, 'Mine');
+    });
+
     test('an unsent edit is not replaced, and a failed read is said', () async {
       await edit('Mine');
       server.routines['p'] = _routine('p', 'Theirs');
@@ -544,6 +594,54 @@ void main() {
       server.writeError = null;
       expect(await changed.prepare(asked), isTrue);
       expect(server.updates, ['f Mine']);
+    });
+
+    Future<ChangedItems> throughAnotherStore() async {
+      final second = LocalFoodStore();
+      await second.init(overrideDirectory: Directory('${tmp.path}/food'));
+      return ChangedItems(api: server, foodStore: second);
+    }
+
+    test('an edit sent for an approved change is not sent again by the '
+        'diary\'s own store, which shows the change', () async {
+      await food.updateLocal('f', itemName: 'Mine');
+      final answer = await throughAnotherStore();
+      expect(await answer.prepare(asked), isTrue);
+      expect(server.updates, ['f Mine']);
+      expect(food.rowsById['f']!.syncState, SyncState.synced);
+
+      server.food['f'] = _meal('f', 'Approved');
+      expect(await answer.show(asked), isTrue);
+      expect(name(), 'Approved');
+      await food.syncWithServer(server);
+      expect(server.updates, ['f Mine'], reason: 'nothing old is sent');
+      expect(name(), 'Approved');
+    });
+
+    test('an entry an approved request deleted leaves the diary\'s own store '
+        'and is not saved again', () async {
+      await food.updateLocal('f', itemName: 'Mine');
+      final answer = await throughAnotherStore();
+      expect(await answer.prepare(asked), isTrue);
+      expect(await answer.show(asked), isTrue);
+      expect(food.rowsById['f'], isNull);
+      await food.syncWithServer(server);
+      expect(server.updates, ['f Mine']);
+      final reopened = LocalFoodStore();
+      await reopened.init(overrideDirectory: Directory('${tmp.path}/food'));
+      expect(reopened.rowsById['f'], isNull);
+    });
+
+    test('with no store handed in, the app\'s own one is used', () async {
+      LocalFoodStore.app = food;
+      addTearDown(() => LocalFoodStore.app = null);
+      await food.updateLocal('f', itemName: 'Mine');
+      final answer = ChangedItems(api: server);
+      expect(await answer.prepare(asked), isTrue);
+      expect(server.updates, ['f Mine']);
+      server.food['f'] = _meal('f', 'Approved');
+      expect(await answer.show(asked), isTrue);
+      expect(name(), 'Approved');
     });
 
     test('nothing read for one account is applied for the next', () async {

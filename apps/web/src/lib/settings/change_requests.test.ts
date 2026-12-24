@@ -345,6 +345,39 @@ test('a routine request shows a changed load and a removed exercise, before and 
 	assert.deepEqual(changeText(r, wording('lbs')).lines[0].after, ['5 × 198.4 lbs']);
 });
 
+test('an exercise a routine request adds shows its notes', () => {
+	const r = request({
+		item_kind: 'gym_routine',
+		before: { exercises: [exercise('Row', [routineSet(8, 40)])] },
+		after: {
+			exercises: [
+				exercise('Row', [routineSet(8, 40)]),
+				exercise('Push-up', [routineSet(10, null)], { modality: 'bodyweight_reps', notes: 'Chest to the floor' }),
+			],
+		},
+	});
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Push-up', before: [], after: ['10 reps'] },
+			{ label: 'Push-up, Notes', before: [], after: ['Chest to the floor'] },
+		],
+		partial: false,
+	});
+});
+
+test('a routine made in the app, with one rep target and no top, loses one set and nothing else is said', () => {
+	const typed = (reps: number, kg: number) => routineSet(reps, kg, { target_reps_max: null });
+	const r = request({
+		item_kind: 'gym_routine',
+		before: { exercises: [exercise('Back squat', [typed(5, 80), typed(5, 85), typed(5, 90)])] },
+		after: { exercises: [exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)])] },
+	});
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [{ label: 'Back squat, set 2', before: ['5 × 85 kg'], after: [] }],
+		partial: false,
+	});
+});
+
 test('a routine set says its rep range, percent of one-rep max, rest, time and distance, and a note that changed', () => {
 	const before = [exercise('Bench press', [routineSet(5, 60)], { notes: 'Pause on the chest' })];
 	const after = [

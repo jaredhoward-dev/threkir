@@ -418,6 +418,16 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     }
   }
 
+  /// Whether [held], another open store's copy of a row, is the record [mine].
+  /// A store opened later reads the same file into an instance of its own, so
+  /// identity alone would call the same unsent edit two different ones, and
+  /// the store that did not send it would send it again later.
+  bool _sameRecord(S? held, S? mine) =>
+      held != null &&
+      mine != null &&
+      (identical(held, mine) ||
+          jsonEncode(held.toJson()) == jsonEncode(mine.toJson()));
+
   @override
   void dispose() {
     _open[_chainKey]?.removeWhere((r) => identical(r.target, this));
@@ -794,8 +804,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           if (held == null) {
             // Only the store that made a row knows whether it was sent.
             if (next.syncState == SyncState.pendingCreate) continue;
-          } else if (!identical(held, existing) &&
-              held.syncState != SyncState.synced) {
+          } else if (held.syncState != SyncState.synced &&
+              !store._sameRecord(held, existing)) {
             continue;
           }
         }
@@ -896,7 +906,17 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             'pending for the next drain');
         return;
       }
-      await persist(asSynced(existing));
+      final synced = asSynced(existing);
+      await persist(synced);
+      // Another open store holding this same unsent record has had it sent
+      // too. Left pending there, its next drain would send it again, over
+      // whatever the server has been given since.
+      for (final store in _peers) {
+        if (!store._sameRecord(store.rowsById[pushed.id], pushed)) continue;
+        await store._persistRow(synced);
+        await store._persistIndex();
+        store.notifyListeners();
+      }
     });
   }
 
@@ -916,6 +936,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         return;
       }
       await dropRow(pushed.id);
+      for (final store in _peers) {
+        if (!store._sameRecord(store.rowsById[pushed.id], pushed)) continue;
+        await store._dropRow(pushed.id);
+      }
     });
   }
 
