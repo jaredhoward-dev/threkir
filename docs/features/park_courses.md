@@ -2773,8 +2773,9 @@ that day (the course stays seasonal) and reopens the course on it. Grant
 Grove's two courses are closed this way under the prescribed-burn closure.
 
 **Reporting.** Every course page has "Report a problem with this course" with
-its notices, away from Run this course / See the route (web: under `ParkCourseNotices`; mobile: at the
-foot of `ParkCourseScreen`). It works signed out, so park staff need no
+its notices, away from Run this course / See the route (web: under `ParkCourseNotices`; mobile: a row
+in `ParkCourseScreen`'s app-bar overflow menu, under Share GPX, since an action about the page is a
+menu row there: issue #1631 rule 5, decisions § 3290). It works signed out, so park staff need no
 account. The reporter picks a reason (`course_hazard`, `course_closure`,
 `course_off_trail`, `land_manager_request`, `rights_holder_request` or
 `other`), writes a note of up to 1000 characters and may leave an email for a
