@@ -5,6 +5,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A, USER_B, USER_C_PRO, type SeededUser } from '../fixtures/users';
 import { readMaybeRow, readRow, readRows } from '../fixtures/db-read';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * Audience sharing (decisions § 1874): a run or route can be shared with
@@ -225,6 +226,7 @@ test.describe('audience sharing — routes', () => {
 		routeId = inserted.id as string;
 
 		await page.goto(`/routes/${routeId}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-send-dm-btn').click();
 		// No public-flip confirm: the send grants access to the one recipient.
 		await expect(page.getByTestId('share-confirm-dialog')).toBeHidden();
@@ -263,6 +265,7 @@ test.describe('audience sharing — routes', () => {
 			await expect(morgan.page.getByTestId('route-shared-with-you')).toBeVisible();
 			const points = (await (await clip).json()) as unknown[];
 			expect(points.length).toBe(TRACK.length - 1);
+			await openRouteActions(morgan.page);
 			await expect(morgan.page.getByTestId('route-share-btn')).toHaveCount(0);
 		} finally {
 			await morgan.close();

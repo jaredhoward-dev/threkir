@@ -24,10 +24,23 @@
 		ownerId?: string | null;
 		/// The runner's organiser clubs, when the page already read them.
 		organiserClubs?: OrganiserClubCandidate[];
+		/// False when the page offers the action itself (a row in its
+		/// `ActionMenu`) and opens the dialog through `show`.
+		trigger?: boolean;
+		/// Whether the reader has a club that may report this.
+		available?: boolean;
 	}
 
-	let { targetKind, targetId, targetLabel, targetClubId = null, ownerId = null, organiserClubs }: Props =
-		$props();
+	let {
+		targetKind,
+		targetId,
+		targetLabel,
+		targetClubId = null,
+		ownerId = null,
+		organiserClubs,
+		trigger = true,
+		available = $bindable(false),
+	}: Props = $props();
 
 	let loaded = $state<OrganiserClubCandidate[]>([]);
 	let open = $state(false);
@@ -53,6 +66,14 @@
 			live = false;
 		};
 	});
+
+	$effect(() => {
+		available = clubs.length > 0;
+	});
+
+	export function show() {
+		openDialog();
+	}
 
 	function openDialog() {
 		clubId = clubs[0]?.id ?? null;
@@ -83,12 +104,14 @@
 </script>
 
 {#if clubs.length > 0}
-	<button
-		type="button"
-		class="btn btn-outline btn-sm"
-		data-testid="organiser-dispute-open"
-		onclick={openDialog}
-	>{m('organiserDispute.action')}</button>
+	{#if trigger}
+		<button
+			type="button"
+			class="btn btn-outline btn-sm"
+			data-testid="organiser-dispute-open"
+			onclick={openDialog}
+		>{m('organiserDispute.action')}</button>
+	{/if}
 
 	<Modal {open} title={m('organiserDispute.title')} narrow onclose={close} bodyClass="dispute-body">
 		<p class="lead">

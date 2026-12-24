@@ -4,6 +4,8 @@
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
+	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
+	import { readerPlace, readerPlaceElement, type ReaderPlace } from '#lib/routes/reader_place.ts';
 	import MapSheet from '#lib/components/MapSheet.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
@@ -281,7 +283,7 @@
 	// so the view snaps to the runner regardless of geography.
 	let centred = false;
 
-	// Latched on a user drag (or the viewer tracking their own location)
+	// Latched on a user drag (or the viewer showing their own location)
 	// so the per-ping follow-cam stops yanking the view back while the
 	// viewer explores the course. The re-center button clears it.
 	let userPanned = $state(false);
@@ -1037,6 +1039,30 @@
 		}
 	}
 
+	// The viewer's own place, marked; it must win over the runner follow-cam,
+	// or the two camera drivers fight on every ping.
+	let placeMarker: ReaderPlace | null = null;
+	let locating = $state(false);
+	let locateNote = $state<string | null>(null);
+	let destroyed = false;
+	async function showWhereIAm() {
+		locateNote = null;
+		locating = true;
+		const found = await locateReader(navigator);
+		if (destroyed) return;
+		locating = false;
+		if (!found.at) {
+			locateNote = m(found.note);
+			return;
+		}
+		if (!map) return;
+		const at: [number, number] = [found.at.lng, found.at.lat];
+		placeMarker ??= readerPlace(map, new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map));
+		placeMarker.show({ ...found.at, accuracyM: found.accuracyM });
+		userPanned = true;
+		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), offset: aboveSheet() });
+	}
+
 	function loadMapNow() {
 		mapConsented = true;
 	}
@@ -1065,16 +1091,6 @@
 			center: [fallbackLng, fallbackLat],
 			zoom: 15,
 		});
-		const geolocate = new maplibregl.GeolocateControl({
-			positionOptions: { enableHighAccuracy: true },
-			trackUserLocation: true,
-		});
-		// Tracking the viewer's own position must win over the runner
-		// follow-cam, or the two camera drivers fight on every ping.
-		geolocate.on('trackuserlocationstart', () => {
-			userPanned = true;
-		});
-		map.addControl(geolocate, 'top-right');
 		// dragstart fires on user gestures only, never on panTo/jumpTo.
 		map.on('dragstart', () => {
 			userPanned = true;
@@ -1111,6 +1127,8 @@
 	}
 
 	onDestroy(() => {
+		destroyed = true;
+		placeMarker?.remove();
 		if (freshnessTicker) clearInterval(freshnessTicker);
 		teardownTransports();
 		authSub?.unsubscribe();
@@ -1224,9 +1242,12 @@
 				<MapControlStack
 					idPrefix="live"
 					onzoom={(d, press) => map && zoomStep(map, d, press)}
-					onlocate={userPanned && latestPosition ? recentreOnRunner : undefined}
-					holdLocateSeat
-					locateLabel={m('live.recentre')}
+					onlocate={() => void showWhereIAm()}
+					{locating}
+					onwhole={recentreOnRunner}
+					wholeLabel={m('live.recentre')}
+					wholeIcon="location_searching"
+					wholeShown={userPanned && !!latestPosition}
 				/>
 			{:else}
 				<!--
@@ -1261,6 +1282,9 @@
 			bind:cover={sheetCover}
 			peekMax="45%"
 		>
+		{#if locateNote}
+			<p class="locate-note" role="status" data-testid="live-locate-note">{locateNote}</p>
+		{/if}
 		<div class="live-strip">
 			<div class="live-runner">
 				<span class="avatar" aria-hidden="true">{initials(runnerName ?? 'R')}</span>
@@ -2167,6 +2191,11 @@
 	.approx-badge .material-symbols {
 		font-size: 1rem;
 	}
+	.locate-note {
+		margin: 0 0 var(--space-sm);
+		color: var(--color-text-secondary);
+	}
+
 	.safety-notice {
 		display: flex;
 		align-items: flex-start;

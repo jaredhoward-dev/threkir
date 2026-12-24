@@ -181,15 +181,7 @@ type Owed = { rule: number; still: RegExp; why: string };
 /// What the 2026-12-21 sweep left against the seven rules, each with the
 /// source that shows it is still there. May only shrink: a fix drops its
 /// entry, nothing joins.
-const OWED: Record<string, Owed[]> = {
-	'routes/live/[id]/+page.svelte': [
-		{
-			rule: 3,
-			still: /new maplibregl\.GeolocateControl\(/,
-			why: "MapLibre's own locate button in the map's top corner, beside the stack whose locate seat is Re-centre; where the viewer's own place goes is a product choice",
-		},
-	],
-};
+const OWED: Record<string, Owed[]> = {};
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
 
@@ -384,6 +376,22 @@ test("the live page's runner, stats and cards are the sheet's content, not block
 		'every move to the runner centres them above the sheet; jumpTo takes no offset',
 	);
 	assert.ok(markup.indexOf('class="live-map-wrap"') < open, 'the map pane comes first, as on the template');
+});
+
+test("the live page's own-location button is the stack's locate seat, and Re-centre its top round button", () => {
+	const source = byPath.get('routes/live/[id]/+page.svelte');
+	assert.ok(source);
+	assert.doesNotMatch(source, /GeolocateControl/, "MapLibre's own locate control stands in the top corner, outside the stack's seat (rule 7)");
+	assert.doesNotMatch(source, /addControl\(/, 'the live map adds no MapLibre control of its own; the stack is the only one');
+	const stack = /<MapControlStack[^>]*?\/>/s.exec(source.replace(/=>/g, '='))?.[0] ?? '';
+	assert.match(stack, /onlocate=\{\(\) = void showWhereIAm\(\)\}/, "the locate seat shows the reader's own place, as on every stack map");
+	assert.doesNotMatch(stack, /locateLabel|holdLocateSeat/, 'the locate seat keeps its shared name and is always there');
+	assert.match(stack, /onwhole=\{recentreOnRunner\}/, 'Re-centre is the round button at the top of the stack');
+	assert.match(stack, /wholeLabel=\{m\('live\.recentre'\)\}/);
+	assert.match(stack, /wholeShown=\{userPanned && !!latestPosition\}/, 'Re-centre shows once the reader has moved the map');
+	assert.match(source, /locateReader\(navigator\)/, 'the shared locate helper finds the reader');
+	assert.match(source, /readerPlaceElement\(\)/, "the reader's place is the shared dot");
+	assert.match(source, /Math\.max\(map\.getZoom\(\), LOCATE_ZOOM\)/, 'locating never zooms out');
 });
 
 test("the live page's grip says what a tap does to the stats, in every locale", () => {
@@ -784,15 +792,39 @@ test("a race page's action row fills one button: the season plan, else the plan,
 	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
 });
 
-test("the route page's heading actions fill no button, so an open form's submit is the one filled (rule 6)", () => {
+test("the route page's heading is one filled button, Drive and one menu: its page actions are ActionMenu rows (rules 5 and 6)", () => {
 	const source = byPath.get('routes/routes/[id]/+page.svelte');
 	assert.ok(source);
 	const start = source.indexOf('<div class="actions">');
-	const end = source.indexOf('data-testid="route-delete-btn"', start);
+	const end = source.indexOf('</header>', start);
 	assert.ok(start > 0 && end > start, 'the route page no longer has the heading action row this test reads');
 	const row = source.slice(start, end);
-	assert.ok(row.includes('data-testid="route-share-btn"'), 'Share is in the heading row');
-	assert.doesNotMatch(row, /btn-primary/, 'Share and its neighbours are outlined: sharing is a page action, not the page\'s primary (rule 5)');
+	assert.match(row, /<ActionMenu\s[^>]*items=\{routeActions\}/, 'the page actions are one ActionMenu');
+	assert.doesNotMatch(row, /<button|<a\s|class="btn/, 'no hand-built button or link in the heading row: a page action is a row of the menu (rule 5)');
+	assert.deepEqual(
+		row.match(/<[A-Z]\w+/g),
+		['<CoursePreviewButton', '<DriveCourseButton', '<ActionMenu', '<OrganiserDisputeAction'],
+		'the preview, Drive, the menu, and the dispute dialog the menu opens',
+	);
+	assert.match(row, /<OrganiserDisputeAction[\s\S]*?trigger=\{false\}/, 'the dispute action draws no button of its own here');
+	assert.match(
+		row,
+		/<CoursePreviewButton\s[^<]*?primary=\{!editingDetails && !showReviewForm\}\s*\/>/,
+		'the preview is filled only while no form is open, whose submit is then the one filled button (rule 6)',
+	);
+	assert.doesNotMatch(row, /btn-primary/);
+
+	const menuStart = source.indexOf('const routeActions');
+	const menu = source.slice(menuStart, source.indexOf('async function copyShareLink', menuStart));
+	assert.ok(menuStart > 0 && menu.length > 0, 'the route page no longer builds routeActions where this test reads it');
+	for (const id of ['share', 'send', 'audience', 'visibility', 'compare', 'gpx', 'kml', 'gpx-markers']) {
+		assert.match(menu, new RegExp(`id: '${id}',\\s+label: [^\\n]+\\n\\s+description: `), `the ${id} row says what it does`);
+	}
+	for (const id of ['dispute', 'report', 'delete']) {
+		assert.match(menu, new RegExp(`id: '${id}',[^}]*destructive: true`), `${id} is set apart at the menu's end, never a visible button`);
+	}
+	assert.match(menu, /id: 'delete',[^}]*onSelect: \(\) => void openDeleteConfirm\(\)/, 'Delete still goes through its confirm');
+	assert.match(source, /data-testid="route-delete-confirm-dialog"/);
 });
 
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {

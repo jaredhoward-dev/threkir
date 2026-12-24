@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
 import { deleteRaceListing, deleteRoute, insertRaceListing, insertRoute } from '../fixtures/simulate';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * /routes/[id] — the owner's Delete (issue #1286).
@@ -69,6 +70,7 @@ test.describe('/routes/[id] delete — owner', () => {
 		await expect(page.getByRole('heading', { name: routeName, level: 1 })).toBeVisible({ timeout: 10_000 });
 
 		const deleteBtn = page.getByTestId('route-delete-btn');
+		await openRouteActions(page);
 		await deleteBtn.click();
 		const dialog = page.getByTestId('route-delete-confirm-dialog');
 		await expect(dialog).toBeVisible();
@@ -81,6 +83,7 @@ test.describe('/routes/[id] delete — owner', () => {
 		await expect(dialog).toBeHidden();
 		expect(await routeExists(routeId)).toBe(true);
 
+		await openRouteActions(page);
 		await deleteBtn.click();
 		await expect(dialog).toBeVisible();
 		await dialog.getByRole('button', { name: 'Delete route' }).click();
@@ -111,6 +114,7 @@ test.describe('/routes/[id] delete — owner', () => {
 		await page.goto(`/routes/${routeId}`);
 		await expect(page.getByRole('heading', { name: routeName, level: 1 })).toBeVisible({ timeout: 10_000 });
 
+		await openRouteActions(page);
 		await page.getByTestId('route-delete-btn').click();
 		const dialog = page.getByTestId('route-delete-confirm-dialog');
 		await dialog.getByRole('button', { name: 'Delete route' }).click();
@@ -137,6 +141,7 @@ test.describe('/routes/[id] delete — owner', () => {
 		await page.goto(`/routes/${routeId}`);
 		await expect(page.getByRole('heading', { name: routeName, level: 1 })).toBeVisible({ timeout: 10_000 });
 
+		await openRouteActions(page);
 		await page.getByTestId('route-delete-btn').click();
 		const dialog = page.getByTestId('route-delete-confirm-dialog');
 		const confirm = dialog.getByRole('button', { name: 'Delete route' });
@@ -158,6 +163,7 @@ test.describe('/routes/[id] delete — owner', () => {
 		await page.goto(`/routes/${routeId}`);
 		await expect(page.getByRole('heading', { name: routeName, level: 1 })).toBeVisible({ timeout: 10_000 });
 
+		await openRouteActions(page);
 		await page.getByTestId('route-delete-btn').click();
 		const dialog = page.getByTestId('route-delete-confirm-dialog');
 		await expect(dialog).toContainText("We couldn't check what else uses this route.");
@@ -189,7 +195,9 @@ test.describe('/routes/[id] delete — another runner', () => {
 	test('a public route someone else owns offers no Delete', async ({ page }) => {
 		await page.goto(`/routes/${routeId}`);
 		await expect(page.getByRole('heading', { name: routeName, level: 1 })).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByRole('button', { name: 'Report this route' })).toBeVisible();
+		await openRouteActions(page);
+		await expect(page.getByTestId('route-report-btn')).toBeVisible();
+		await openRouteActions(page);
 		await expect(page.getByTestId('route-delete-btn')).toHaveCount(0);
 	});
 });
