@@ -171,9 +171,9 @@ select is(pg_temp.bag(), (select bag from kept), 'and the setting is not chosen 
 
 insert into t select 'pace', pg_temp.app(pg_temp.ask('units_pace_format', 'mph'));
 select is(pg_temp.listed() -> 0 -> 'before' ->> 'value', 'kph', 'a setting the runner chose shows the choice');
-select is(pg_temp.answer((select v from t where k = 'pace')), 'applied', 'approved');
+select is(pg_temp.answer((select v from t where k = 'pace')), 'applied', 'the pace format: approved');
 select is(pg_temp.bag() ->> 'units_pace_format', 'mph', 'it has the new value');
-select is(pg_temp.undo((select v from t where k = 'pace')), 'undone', 'undone');
+select is(pg_temp.undo((select v from t where k = 'pace')), 'undone', 'the pace format: undone');
 select is(pg_temp.bag(), (select bag from kept), 'it has the runner''s own choice back');
 
 insert into t select 'junk', pg_temp.app(pg_temp.ask('weight_unit', 'lbs'));
@@ -220,9 +220,9 @@ select is(pg_temp.app_error(pg_temp.ask('preferred_unit', 'mi')), 'MCPV1 change:
   'so asking for the unit the runner already sees is refused');
 insert into t select 'column', pg_temp.app(pg_temp.ask('preferred_unit', 'km'));
 select is(pg_temp.listed() -> 0 -> 'before' ->> 'value', 'mi', 'and a change is shown from the unit they see');
-select is(pg_temp.answer((select v from t where k = 'column')), 'applied', 'approved');
+select is(pg_temp.answer((select v from t where k = 'column')), 'applied', 'the unit held only on the profile: approved');
 select is(pg_temp.units(), 'km/km/min_per_km', 'the bag, the profile and the pace all say kilometres');
-select is(pg_temp.undo((select v from t where k = 'column')), 'undone', 'undone');
+select is(pg_temp.undo((select v from t where k = 'column')), 'undone', 'the unit held only on the profile: undone');
 select is(pg_temp.units(), 'none/mi/none', 'the bag has no key again and the profile its miles');
 
 select pg_temp.set_units('km', 'mi', 'min_per_km');
@@ -234,16 +234,16 @@ select is(jsonb_build_array(pg_temp.listed() -> 0 -> 'before', pg_temp.listed() 
   '[{"setting": "preferred_unit", "value": "km", "units_pace_format": "min_per_km"},
     {"setting": "preferred_unit", "value": "mi", "units_pace_format": "min_per_mi"}]'::jsonb,
   'and the runner sees both changes before and after');
-select is(pg_temp.answer((select v from t where k = 'to mi')), 'applied', 'approved');
+select is(pg_temp.answer((select v from t where k = 'to mi')), 'applied', 'the move to miles: approved');
 select is(pg_temp.units(), 'mi/mi/min_per_mi', 'minutes per kilometre became minutes per mile, as the app''s picker does');
-select is(pg_temp.undo((select v from t where k = 'to mi')), 'undone', 'undone');
+select is(pg_temp.undo((select v from t where k = 'to mi')), 'undone', 'the move to miles: undone');
 select is(pg_temp.units(), 'km/mi/min_per_km', 'each of the three is as it was, the profile''s differing unit included');
 
 select pg_temp.set_units('mi', 'mi', 'min_per_mi');
 insert into t select 'to km', pg_temp.app(pg_temp.ask('preferred_unit', 'km'));
 select is(pg_temp.answer((select v from t where k = 'to km')), 'applied', 'the other way is approved');
 select is(pg_temp.units(), 'km/km/min_per_km', 'and minutes per mile became minutes per kilometre');
-select is(pg_temp.undo((select v from t where k = 'to km')), 'undone', 'undone');
+select is(pg_temp.undo((select v from t where k = 'to km')), 'undone', 'the move to kilometres: undone');
 select is(pg_temp.units(), 'mi/mi/min_per_mi', 'it is miles again');
 select is(pg_temp.app_error(pg_temp.ask('preferred_unit', null)), 'MCPV1 change: preferred_unit has no default to go back to; ask for km or mi',
   'the unit cannot be cleared: the profile''s copy would still decide it');
