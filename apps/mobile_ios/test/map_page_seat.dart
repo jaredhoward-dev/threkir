@@ -1,0 +1,98 @@
+// The one measurement every template map page takes (issue #1631 rules 1 and
+// 7, decisions § 3253): its control stack sits MapControlSeat.end in from the
+// end edge and MapControlSeat.gap above whatever follows it at the map's foot,
+// the floating column stands on the sheet, the panel or the system bar, and
+// nothing of the page's is drawn under a 3-button navigation bar.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show MapControlSeat, MapRoundButton;
+
+import '../lib/widgets/map_attribution.dart';
+
+const Size kSeatScreen = Size(360, 780);
+const FakeViewPadding kThreeButtonBar = FakeViewPadding(top: 24, bottom: 48);
+
+/// Call before the page is pumped.
+void simulateThreeButtonBar(WidgetTester tester) {
+  tester.view.physicalSize = kSeatScreen;
+  tester.view.devicePixelRatio = 1;
+  tester.view.padding = kThreeButtonBar;
+  tester.view.viewPadding = kThreeButtonBar;
+  addTearDown(tester.view.reset);
+}
+
+void expectMapPageSeat(WidgetTester tester) {
+  final column = find.byKey(const ValueKey('map-first-controls'));
+  expect(column, findsOneWidget);
+  final columnRect = tester.getRect(column);
+  final buttons = find.descendant(
+      of: column, matching: find.byType(MapRoundButton));
+  expect(buttons, findsWidgets, reason: 'the page has a control stack');
+  final lowest = [
+    for (final e in buttons.evaluate()) tester.getRect(find.byWidget(e.widget)),
+  ].reduce((a, b) => a.bottom >= b.bottom ? a : b);
+
+  final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
+  expect(kSeatScreen.width - lowest.right, closeTo(MapControlSeat.end, 0.5),
+      reason: 'the end inset every map page gives its stack');
+
+  final rows = <Rect>[];
+  tester.element(column).visitChildren((child) {
+    final box = child.renderObject;
+    if (box is RenderBox && box.hasSize) {
+      rows.add(box.localToGlobal(Offset.zero) & box.size);
+    }
+  });
+  final row = rows.singleWhere(
+      (r) => r.top <= lowest.top && r.bottom >= lowest.bottom,
+      orElse: () => fail('the lowest control is in no row of the column'));
+  expect(row.bottom - lowest.bottom, closeTo(MapControlSeat.gap, 0.5),
+      reason: 'the gap under the stack, above what follows it');
+  final below = rows.where((r) => r.top >= row.bottom - 0.5).toList()
+    ..sort((a, b) => a.top.compareTo(b.top));
+  var edge = row.bottom;
+  for (final r in below) {
+    expect(r.top, closeTo(edge, 0.5),
+        reason: 'nothing but the footer and the credit under the stack');
+    edge = r.bottom;
+  }
+  expect(columnRect.bottom, closeTo(edge, 0.5));
+
+  final sheet = find.byKey(const ValueKey('map-first-sheet'));
+  final panel = find.byKey(const ValueKey('map-first-panel'));
+  final double foot;
+  if (sheet.evaluate().isNotEmpty) {
+    final surface = tester.getRect(
+        find.descendant(of: sheet, matching: find.byType(Material)).first);
+    foot = surface.top;
+    final list = tester.getRect(find
+        .descendant(of: sheet, matching: find.byType(CustomScrollView))
+        .first);
+    expect(list.bottom, lessThanOrEqualTo(barTop + 0.5),
+        reason: "the sheet's list ends above the navigation bar");
+    expect(surface.bottom, closeTo(kSeatScreen.height, 0.5),
+        reason: "the sheet's surface runs on under the bar");
+  } else if (panel.evaluate().isNotEmpty) {
+    foot = tester.getRect(panel).top;
+    final texts = find.descendant(of: panel, matching: find.byType(Text));
+    for (final e in texts.evaluate()) {
+      expect(tester.getRect(find.byWidget(e.widget)).bottom,
+          lessThanOrEqualTo(barTop + 0.5),
+          reason: "the panel's text is above the navigation bar");
+    }
+  } else {
+    foot = barTop;
+  }
+  expect(columnRect.bottom, closeTo(foot, 0.5),
+      reason: 'the stack stands on the resting sheet, the panel or the bar');
+
+  final credits = find.descendant(
+      of: find.byType(MapAttribution), matching: find.byType(Text));
+  expect(credits, findsWidgets);
+  for (final e in credits.evaluate()) {
+    expect(tester.getRect(find.byWidget(e.widget)).bottom,
+        lessThanOrEqualTo(foot + 0.5),
+        reason: 'the map credit is above the foot of the map');
+  }
+}

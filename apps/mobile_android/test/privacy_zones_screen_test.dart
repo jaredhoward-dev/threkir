@@ -12,6 +12,7 @@ import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
 import 'package:api_client/api_client.dart' show SettingsService;
+import 'map_page_seat.dart';
 
 Position _fakePosition({double lat = 37.53, double lng = -77.45}) => Position(
   latitude: lat,
@@ -84,6 +85,21 @@ void main() {
       await _pump(tester, sync: s.sync);
       await tester.pump();
       expectCreditsAboveNavBar(tester);
+    });
+
+    testWidgets('the control stack takes the map page seat and nothing is '
+        'under a 3-button navigation bar', (tester) async {
+      simulateThreeButtonBar(tester);
+      final s = await _makeSync();
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PrivacyZonesScreen(settingsSync: s.sync),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expectMapPageSeat(tester);
     });
 
     // #1374 A11Y-4: the radius slider read "33%, slider" with no name.

@@ -136,8 +136,8 @@ typedef _Page = ({_On on, String? seat, String? noSeat});
 const _mapPages = <String, _Page>{
   'lib/screens/explore_screen.dart': (
     on: _On.template,
-    seat: null,
-    noSeat: "the template's own controls slot; not measured on this page",
+    seat: 'test/explore_screen_test.dart',
+    noSeat: null,
   ),
   'lib/screens/park_courses_screen.dart': (
     on: _On.template,
@@ -161,13 +161,13 @@ const _mapPages = <String, _Page>{
   ),
   'lib/screens/group_run_pin_screen.dart': (
     on: _On.template,
-    seat: null,
-    noSeat: "the template's own controls slot; not measured on this page",
+    seat: 'test/group_run_pin_screen_test.dart',
+    noSeat: null,
   ),
   'lib/screens/privacy_zones_screen.dart': (
     on: _On.template,
-    seat: null,
-    noSeat: "the template's own controls slot; not measured on this page",
+    seat: 'test/privacy_zones_screen_test.dart',
+    noSeat: null,
   ),
   'lib/screens/live_spectator_screen.dart': (
     on: _On.template,
@@ -276,6 +276,12 @@ Set<String> _pageWidgets(String source) => {
         m[1]!,
     };
 
+/// The shared measurement (rules 1 and 7 on a template page): the stack's
+/// end inset, the gap under it, the column standing on the sheet, the panel
+/// or the bar, and nothing under a 3-button navigation bar.
+const _sharedSeatHelper = 'test/map_page_seat.dart';
+const _sharedSeatCall = 'expectMapPageSeat';
+
 /// Whether one widget test in [testSource] (a `testWidgets(` or a wrapper
 /// named `…WidgetTest(`) both names one of [widgets], by pumping it or
 /// finding it on screen, and measures `MapControlSeat.end`: in its own body
@@ -304,7 +310,8 @@ bool measuresSeatOn(String testSource, Set<String> widgets) {
           for (final MapEntry(key: name, value: text) in helpers.entries)
             if (RegExp('\\b$name\\(').hasMatch(test)) text,
         ].join();
-    if (body.contains('MapControlSeat.end') &&
+    if ((body.contains('MapControlSeat.end') ||
+            body.contains('$_sharedSeatCall(')) &&
         widgets.any((w) => RegExp('\\b$w\\b').hasMatch(body))) {
       return true;
     }
@@ -497,6 +504,11 @@ void main() {
       if ((page.seat == null) == (page.noSeat == null)) {
         problems.add('$path: exactly one of seat or noSeat');
       }
+      if (page.on == _On.template && page.seat == null) {
+        problems.add('$path: a page on the template is measured, by '
+            '$_sharedSeatCall ($_sharedSeatHelper) or its own test; '
+            'noSeat is for a glance with no stack');
+      }
       if (page.seat case final seat?) {
         final t = File(seat);
         if (!t.existsSync()) {
@@ -531,6 +543,23 @@ void main() {
     expect(measuresSeatOn(inTest, {'OtherScreen'}), isFalse);
     expect(_pageWidgets('class ThingScreen extends StatefulWidget {}\n'
         'class _Row extends StatelessWidget {}\nclass Model {}\n'), widgets);
+
+    const shared = "testWidgets('seat', (tester) async {\n"
+        '  await tester.pumpWidget(const ThingScreen());\n'
+        '  expectMapPageSeat(tester);\n});\n';
+    expect(measuresSeatOn(shared, widgets), isTrue);
+    expect(measuresSeatOn(shared, {'OtherScreen'}), isFalse);
+    final helper0 = _code(File(_sharedSeatHelper).readAsStringSync());
+    for (final needle in const [
+      'void $_sharedSeatCall(',
+      'closeTo(MapControlSeat.end, 0.5)',
+      'closeTo(MapControlSeat.gap, 0.5)',
+      'kThreeButtonBar.bottom',
+      'MapAttribution',
+    ]) {
+      expect(helper0, contains(needle),
+          reason: '$_sharedSeatHelper no longer measures this');
+    }
 
     const apart = "testWidgets('opens', (tester) async {\n"
         '  await tester.pumpWidget(const ThingScreen());\n});\n'
