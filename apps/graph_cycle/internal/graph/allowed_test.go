@@ -1,0 +1,172 @@
+package graph
+
+import (
+	"context"
+	"math"
+	"slices"
+	"testing"
+)
+
+func townNode(t *testing.T, g *Graph, x, y float64) int32 {
+	t.Helper()
+	n, ok := g.NearestNode(40.0+metresToDegLat(y), -77.0+metresToDegLng(x, 40.0))
+	if !ok {
+		t.Fatalf("no node near (%v, %v)", x, y)
+	}
+	return n
+}
+
+func connectorTown() *Graph {
+	g, _ := BuildTestConnectorTown(40.0, -77.0)
+	return g
+}
+
+func TestAllowedStreetIsTravelledWithoutSpendingACrossing(t *testing.T) {
+	g := connectorTown()
+	west, mid, east := townNode(t, g, 200, 0), townNode(t, g, 300, 0), townNode(t, g, 400, 0)
+
+	if p, _ := strictPath(g, west, east, strictNoCap); p != nil {
+		t.Fatalf("strict reached the east block by %v with nothing allowed", p)
+	}
+	view, matched := g.allowing([]string{"Elm Street"})
+	if !matched[0] || view == g {
+		t.Fatal("Elm Street matched no busy road")
+	}
+	p, used := strictPath(view, west, east, strictMaxCrossings)
+	if !slices.Equal(p, []int32{west, mid, east}) {
+		t.Fatalf("path = %v, want along Elm Street %v", p, []int32{west, mid, east})
+	}
+	if used != 1 {
+		t.Fatalf("crossings = %d, want 1: Main Road, and none for Elm Street itself", used)
+	}
+	if got := view.crossingAt(mid); got.RoadName != "Main Road" || got.RoadClass != "secondary" || got.Control != ControlNoneMapped {
+		t.Fatalf("crossing = %+v, want Main Road, secondary, no control claimed", got)
+	}
+	if view.busyNode(west) || !g.busyNode(west) || g.allowed != nil {
+		t.Fatal("allowing a street changed the built graph, or left its end a busy node in the view")
+	}
+}
+
+func TestAllowedStreetDoesNotOpenAnotherBusyRoad(t *testing.T) {
+	g := connectorTown()
+	view, _ := g.allowing([]string{"Elm Street"})
+	mid, north := townNode(t, g, 300, 0), townNode(t, g, 300, 100)
+	if p, _ := strictPath(view, mid, north, strictNoCap); p != nil {
+		t.Fatalf("strict ran along Main Road by %v", p)
+	}
+	if p, _ := strictPath(view, townNode(t, g, 200, 200), townNode(t, g, 300, 200), strictNoCap); len(p) == 2 {
+		t.Fatal("strict ran along Oak Avenue, which was not allowed")
+	}
+}
+
+func TestAllowedStreetNamesMatchWholeAndFolded(t *testing.T) {
+	g := connectorTown()
+	cases := []struct {
+		name string
+		want bool
+	}{
+		{"Elm Street", true},
+		{"  elm   STREET ", true},
+		{"Elm\tStreet", true},
+		{"Elm", false},
+		{"Elm Street North", false},
+		{"lm Street", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		view, matched := g.allowing([]string{c.name})
+		if matched[0] != c.want || (view != g) != c.want {
+			t.Errorf("%q: matched = %v, want %v", c.name, matched[0], c.want)
+		}
+	}
+}
+
+func TestQuietNetworkCountsAllowedStreets(t *testing.T) {
+	g := connectorTown()
+	src := townNode(t, g, 0, 100)
+	cases := []struct {
+		allowed []string
+		wantM   float64
+	}{
+		{nil, 800},
+		{[]string{"Elm Street"}, 1800},
+		{[]string{"Elm Street", "Oak Avenue"}, 2000},
+		{[]string{"Far Road"}, 800},
+	}
+	for _, c := range cases {
+		view, _ := g.allowing(c.allowed)
+		n := view.quietNetwork(context.Background(), src, strictMaxCrossings, quietNetworkCapM)
+		if n == nil || math.Abs(n.LengthM-c.wantM) > 5 {
+			t.Errorf("allowed %v: network = %+v, want %.0f m", c.allowed, n, c.wantM)
+		}
+	}
+}
+
+func TestSearchQuietStrictLoopsThroughAllowedStreets(t *testing.T) {
+	g := connectorTown()
+	lat, lng := 40.0+metresToDegLat(100), -77.0
+	sent := []string{"oak avenue", "Elm Street", "Birch Lane", "Far Road", "ELM STREET"}
+
+	plain := g.SearchQuietStrict(context.Background(), lat, lng, 1600, nil)
+	if plain.Applied == PrefQuietStrict || plain.StrictFallback == StrictServed {
+		t.Fatalf("a 1600 m strict loop was served from an 800 m quiet block: %+v", plain)
+	}
+	if plain.AllowedUsed != nil || plain.AllowedNotFound != nil {
+		t.Fatalf("nothing allowed, yet used = %v, not found = %v", plain.AllowedUsed, plain.AllowedNotFound)
+	}
+
+	res := g.SearchQuietStrict(context.Background(), lat, lng, 1600, sent)
+	if res.Best == nil || res.Applied != PrefQuietStrict || res.StrictFallback != StrictServed {
+		t.Fatalf("applied = %v, fallback = %v, want a served strict loop", res.Applied, res.StrictFallback)
+	}
+	if !inDistanceBand(res.Best.DistanceM, 1600) {
+		t.Fatalf("distance = %.0f, want within the band of 1600", res.Best.DistanceM)
+	}
+	view, _ := g.allowing(sent)
+	var order []string
+	for i := 1; i < len(res.Best.path); i++ {
+		e, ok := g.edgeBetween(res.Best.path[i-1], res.Best.path[i])
+		if !ok || !view.strictQuiet(e) {
+			t.Fatalf("the loop travels an edge strict mode may not, at step %d", i)
+		}
+		if at := view.allowedName(e); at >= 0 && !slices.Contains(order, sent[at]) {
+			order = append(order, sent[at])
+		}
+	}
+	if len(order) != 2 || !slices.Equal(res.AllowedUsed, order) {
+		t.Fatalf("used = %v, want both connectors as sent, in running order %v", res.AllowedUsed, order)
+	}
+	if !slices.Equal(res.AllowedNotFound, []string{"Birch Lane", "Far Road"}) {
+		t.Fatalf("not found = %v, want the name the map lacks and the one out of reach", res.AllowedNotFound)
+	}
+	if res.PreferredShare != 1 {
+		t.Fatalf("quiet share = %v, want allowed streets counted as quiet", res.PreferredShare)
+	}
+	if res.QuietNetwork == nil || math.Abs(res.QuietNetwork.LengthM-2000) > 5 {
+		t.Fatalf("network = %+v, want 2000 m", res.QuietNetwork)
+	}
+	if len(res.Strict.Crossings) != 2 {
+		t.Fatalf("crossings = %+v, want Main Road twice", res.Strict.Crossings)
+	}
+	for _, c := range res.Strict.Crossings {
+		if c.RoadName != "Main Road" || c.RoadClass != "secondary" {
+			t.Fatalf("crossing = %+v, want Main Road", c)
+		}
+	}
+}
+
+func TestSearchQuietStrictReportsAnAllowedStreetItDidNotUse(t *testing.T) {
+	g := connectorTown()
+	res := g.SearchQuietStrict(context.Background(), 40.0+metresToDegLat(100), -77.0, 800, []string{"Elm Street"})
+	if res.Applied != PrefQuietStrict {
+		t.Fatalf("applied = %v, want the 800 m block served strict", res.Applied)
+	}
+	if len(res.AllowedUsed) != len(view(g, "Elm Street").allowedAlong(res.Best.path)) || res.AllowedNotFound != nil {
+		t.Fatalf("used = %v, not found = %v", res.AllowedUsed, res.AllowedNotFound)
+	}
+}
+
+func view(g *Graph, names ...string) *Graph {
+	v, _ := g.allowing(names)
+	return v
+}
