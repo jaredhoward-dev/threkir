@@ -11742,7 +11742,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get prefsAudioCuesSubtitle =>
-      'Annonce les splits, l\'allure et d\'autres repères pendant la course';
+      'Annonce les splits, l\'allure et d\'autres repères pendant la course, ainsi que chaque étape d\'un plan de séance';
 
   @override
   String get prefsMinimalVoiceCues => 'Repères vocaux minimaux';
@@ -22695,7 +22695,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'Vibre à chaque changement d\'étape de la séance, à la fin de la séance et lors des alertes d\'allure, même écran éteint.';
+      'Vibre à chaque changement d\'étape de la séance, à la fin de la séance et lors des alertes d\'allure, même écran éteint. Un plan de séance vibre à chaque départ, repos, changement de côté et à la fin.';
 
   @override
   String get phoneSurfaceWidgetHeader => 'Aujourd\'hui';

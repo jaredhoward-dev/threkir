@@ -6225,7 +6225,7 @@ export const messages = {
 	"prefs.disclosureHint": "Ce que l'app déplie avant que vous en demandiez plus. Automatique lit l'objectif que vous avez défini et le nombre de courses enregistrées, et choisit {level} aujourd'hui. Rien n'est jamais masqué définitivement : une section repliée s'ouvre en un clic.",
 	"prefs.mapStyleHint": "La carte de fond de vos courses, de vos itinéraires et du suivi en direct.",
 	"prefs.defaultActivityHint": "Le type d'activité d'un nouvel enregistrement sur votre téléphone ou votre montre. Vous pouvez encore le changer avant de démarrer.",
-	"prefs.spokenSplitsHint": "Votre téléphone ou votre montre annonce votre progression pendant l'enregistrement. Désactivez-le pour courir en silence.",
+	"prefs.spokenSplitsHint": "Votre téléphone ou votre montre annonce votre progression pendant l'enregistrement, et votre téléphone vous guide à voix haute dans un plan de séance. Désactivez-le pour rester en silence.",
 	"prefs.cueDetailHint": "Minimal garde l'essentiel et ignore les rappels en plus pendant les fractionnés et quand votre allure dérive.",
 	"prefs.splitIntervalHint": "La distance que vous courez entre deux annonces de temps intermédiaire.",
 	"prefs.splitPaceMode": "Annonce des splits",

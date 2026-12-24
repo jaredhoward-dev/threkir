@@ -11581,7 +11581,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsAudioCuesSubtitle =>
-      'Speak splits, pace and other cues while you run';
+      'Speak splits, pace and other cues while you run, and each step of a session plan';
 
   @override
   String get prefsMinimalVoiceCues => 'Minimal voice cues';
@@ -22402,7 +22402,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off.';
+      'Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off. A session plan buzzes at each start, rest, switch of sides and finish.';
 
   @override
   String get phoneSurfaceWidgetHeader => 'Today';

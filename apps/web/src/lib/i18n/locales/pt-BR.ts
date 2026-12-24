@@ -6224,7 +6224,7 @@ export const messages = {
 	"prefs.disclosureHint": "Quanto o app abre antes de você pedir mais. Automático lê a meta que você definiu e quantas corridas já registrou, e hoje escolhe {level}. Nada fica escondido para sempre: uma seção recolhida abre com um clique.",
 	"prefs.mapStyleHint": "O mapa de fundo das suas corridas, rotas e acompanhamento ao vivo.",
 	"prefs.defaultActivityHint": "Com qual atividade uma nova gravação começa no celular ou no relógio. Você ainda pode mudar antes de começar.",
-	"prefs.spokenSplitsHint": "O celular ou o relógio fala seu progresso enquanto grava. Desative para correr em silêncio.",
+	"prefs.spokenSplitsHint": "O celular ou o relógio fala seu progresso enquanto grava, e o celular guia você por voz em um plano de sessão. Desative para ficar em silêncio.",
 	"prefs.cueDetailHint": "Mínimo mantém o essencial e pula os lembretes extras nos tiros e quando seu ritmo se desvia.",
 	"prefs.splitIntervalHint": "Quanto você corre entre cada parcial anunciada.",
 	"prefs.splitPaceMode": "Anúncio de parciais",

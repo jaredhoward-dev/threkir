@@ -6225,7 +6225,7 @@ export const messages = {
 	"prefs.disclosureHint": "Wie viel die App zeigt, bevor du nach mehr fragst. Automatisch liest dein gesetztes Ziel und die Anzahl deiner aufgezeichneten Läufe und wählt heute {level}. Es wird nie etwas dauerhaft ausgeblendet — ein zugeklappter Abschnitt ist einen Klick vom Öffnen entfernt.",
 	"prefs.mapStyleHint": "Die Hintergrundkarte hinter deinen Läufen, Routen und dem Live-Tracking.",
 	"prefs.defaultActivityHint": "Womit eine neue Aufzeichnung auf deinem Handy oder deiner Uhr beginnt. Du kannst es vor dem Start noch ändern.",
-	"prefs.spokenSplitsHint": "Dein Handy oder deine Uhr sagt beim Aufzeichnen deinen Fortschritt an. Schalte es aus, wenn du in Ruhe laufen willst.",
+	"prefs.spokenSplitsHint": "Dein Handy oder deine Uhr sagt beim Aufzeichnen deinen Fortschritt an, und dein Handy führt dich mit Ansagen durch einen Session-Plan. Schalte es aus, wenn du Ruhe willst.",
 	"prefs.cueDetailHint": "„Minimal“ behält das Wichtigste und lässt die zusätzlichen Hinweise in Intervallen und bei abweichendem Tempo weg.",
 	"prefs.splitIntervalHint": "Wie weit du zwischen zwei angesagten Splits läufst.",
 	"prefs.splitPaceMode": "Split-Ansage",

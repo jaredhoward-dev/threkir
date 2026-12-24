@@ -11695,7 +11695,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get prefsAudioCuesSubtitle =>
-      'Anuncia parciales, ritmo y otros avisos mientras corres';
+      'Anuncia parciales, ritmo y otros avisos mientras corres, y cada paso de un plan de sesión';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -22630,7 +22630,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'Vibra en cada cambio de fase del entrenamiento, al terminarlo y con las alertas de ritmo, incluso con la pantalla apagada.';
+      'Vibra en cada cambio de fase del entrenamiento, al terminarlo y con las alertas de ritmo, incluso con la pantalla apagada. Un plan de sesión vibra en cada inicio, descanso, cambio de lado y al terminar.';
 
   @override
   String get phoneSurfaceWidgetHeader => 'Hoy';

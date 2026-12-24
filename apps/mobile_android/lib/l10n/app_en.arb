@@ -15183,7 +15183,7 @@
   "@prefsAudioCues": {
     "description": "Toggle title for spoken audio cues"
   },
-  "prefsAudioCuesSubtitle": "Speak splits, pace and other cues while you run",
+  "prefsAudioCuesSubtitle": "Speak splits, pace and other cues while you run, and each step of a session plan",
   "@prefsAudioCuesSubtitle": {
     "description": "Subtitle of the audio-cues toggle"
   },
@@ -28817,7 +28817,7 @@
   "@phoneSurfaceVibrationCues": {
     "description": "Settings toggle title: vibrate the phone on workout step changes, workout completion and pace alerts during a run"
   },
-  "phoneSurfaceVibrationCuesSubtitle": "Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off.",
+  "phoneSurfaceVibrationCuesSubtitle": "Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off. A session plan buzzes at each start, rest, switch of sides and finish.",
   "@phoneSurfaceVibrationCuesSubtitle": {
     "description": "Subtitle of the vibration-cues toggle"
   },
