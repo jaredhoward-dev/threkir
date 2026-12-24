@@ -9278,12 +9278,22 @@ class ApiClient {
         .eq('${RunRow.colMetadata}->>strava_track', 'owed');
   }
 
-  /// Remove the integration row for the given provider. The Edge
-  /// Function does NOT need to be called — Strava revocation happens
-  /// when we drop our refresh token.
+  /// Disconnect the given provider. Mirrors the web `disconnectIntegration`.
+  ///
+  /// Strava goes through the `strava-import` Edge Function: only it can
+  /// revoke the grant at Strava and drop the tokens from Vault, and it keeps
+  /// the row, stamped disconnected. Deleting the row from here would leave
+  /// both behind with nothing pointing at them. A refusal the screen words
+  /// throws [StravaConnectFailure], as [syncStrava] does.
+  ///
+  /// Every other provider has no grant to revoke and its row is deleted.
   Future<void> disconnectIntegration(String provider) async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) throw StateError('not signed in');
+    if (provider == 'strava') {
+      await _invokeStravaImport({'action': 'disconnect'});
+      return;
+    }
     await _client
         .from(IntegrationRow.table)
         .delete()

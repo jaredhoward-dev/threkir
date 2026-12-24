@@ -378,7 +378,11 @@ class _SettingsIntegrationsScreenState
       debugPrint('[SettingsIntegrationsScreen] Strava disconnect failed: $e');
       if (!mounted) return;
       showTopBanner(
-          context, l10n.integrationsDisconnectFailed(friendlyError(l10n, e)));
+        context,
+        l10n.integrationsDisconnectFailed(e is StravaConnectFailure
+            ? stravaConnectErrorMessage(l10n, e.reason)
+            : friendlyError(l10n, e)),
+      );
     } finally {
       if (mounted) setState(() => _stravaBusy = false);
     }
