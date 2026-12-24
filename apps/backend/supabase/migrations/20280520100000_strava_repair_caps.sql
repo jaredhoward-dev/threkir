@@ -1,5 +1,5 @@
 -- Make the two stored-row Strava repairs safe to run on a large table (issue
--- #1638, decisions § 3234). Neither has run live; both still count by default.
+-- #1638, decisions § 3241). Neither has run live; both still count by default.
 --
 -- 1. private.hold_misfiled_strava_activities (20280217150000, § 3018) moved
 --    every misfiled row in one statement, and each row it deletes recomputes

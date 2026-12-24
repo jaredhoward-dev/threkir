@@ -116,7 +116,7 @@ settings, finish time and event or race links in the file are not read, and a
 run the account already holds is skipped by its id, its external id, or its
 start, length and time. Pinned by
 `apps/mobile_android/test/csv_everything_export_import_test.dart`
-([decisions § 3233](../architecture/decisions.md)).
+([decisions § 3240](../architecture/decisions.md)).
 
 Every key inside the archive is UTF-8 JSON. Tracks are pre-gzipped so the
 archive can be uploaded straight into the `runs` Storage bucket on restore

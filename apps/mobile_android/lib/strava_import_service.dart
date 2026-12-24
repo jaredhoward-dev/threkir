@@ -164,7 +164,7 @@ class StravaImportService extends ChangeNotifier {
 
   /// Runs added without their map because their own file in the archive
   /// will not unpack. Not failures: the run is here, and reading the archive
-  /// again cannot give it a map (decisions § 3232).
+  /// again cannot give it a map (decisions § 3239).
   ImportFailureLog _unreadableMaps = newImportFailureLog();
   ImportFailureLog get unreadableMaps => _unreadableMaps;
 

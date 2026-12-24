@@ -1,6 +1,6 @@
 # Strava connected account — the path, step by step
 
-An audit of the linked-account path as the code stands (2026-12-23, issue #1638, [decisions § 3235](../architecture/decisions.md)): what each step does, where it lives and which test pins it. The behaviour itself is described in [integrations.md § Strava](integrations.md#strava); this page is the map from each step to its code and its test, and the list of what is still open. The archive (ZIP) import is a separate path and is not covered here.
+An audit of the linked-account path as the code stands (2026-12-23, issue #1638, [decisions § 3242](../architecture/decisions.md)): what each step does, where it lives and which test pins it. The behaviour itself is described in [integrations.md § Strava](integrations.md#strava); this page is the map from each step to its code and its test, and the list of what is still open. The archive (ZIP) import is a separate path and is not covered here.
 
 Paths are relative to the repo root. `functions/` is `apps/backend/supabase/functions/`, `worker/` is `apps/job_worker/internal/`, `tests/` is `apps/backend/supabase/tests/`.
 

@@ -136,7 +136,7 @@ class StravaArchiveBatch {
   /// The [runs] whose own file is in the archive and will not unpack. The csv
   /// row is still a whole run, so it is kept without its map and named here,
   /// apart from [failures]: reading the archive again cannot help it. Web's
-  /// `unreadableMaps` (decisions § 3232).
+  /// `unreadableMaps` (decisions § 3239).
   final List<ImportFailure> unreadableMaps;
 
   /// The first row not yet read, where a later [StravaArchive.open] can start.

@@ -1,4 +1,4 @@
--- Pins 20280520100000 (issue #1638, decisions § 3234): the hold moves no more
+-- Pins 20280520100000 (issue #1638, decisions § 3241): the hold moves no more
 -- than its limit a call, whole runners first, and counts `remaining` down to
 -- zero; the indoor repair drops the road distance of a run it marks, and of a
 -- Strava run already marked indoor, under the same limit; a dry run of either
