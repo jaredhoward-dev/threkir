@@ -6570,7 +6570,7 @@ export const messages = {
 	"nutrition.delete": "Supprimer",
 	"nutrition.estimate": "Estimation",
 	"nutrition.estimateHint": "Les quantités de cet aliment sont une estimation",
-	"nutrition.deleteFailed": "Échec de la suppression : {error}",
+	"nutrition.deleteFailed": "Impossible de supprimer l'entrée : {error}",
 	"nutrition.addFailed": "Impossible d'enregistrer : {error}",
 	"nutrition.weeklyTrend": "7 derniers jours",
 	"nutrition.weekUnderGoal": "{n} sous l'objectif/jour",

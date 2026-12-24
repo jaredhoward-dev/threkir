@@ -180,7 +180,7 @@ test.describe('/nutrition — meals first', () => {
 		try {
 			await page.goto('/nutrition');
 			await page.getByRole('button', { name: 'More for Lunch' }).click();
-			await page.getByRole('menuitem', { name: 'Save as meal' }).click();
+			await page.getByRole('menuitem', { name: 'Save as a meal' }).click();
 			const modal = page.getByRole('dialog', { name: 'Save as a meal template' });
 			await modal.getByTestId('meal-name').fill(name);
 			await modal.getByTestId('confirm-save-meal').click();
@@ -413,7 +413,7 @@ test.describe('/nutrition — meals first', () => {
 		await page.getByTestId('diary-prev-day').click();
 		await expect(row(page, oats)).toBeVisible();
 		await page.getByRole('button', { name: 'More for Breakfast' }).click();
-		await page.getByRole('menuitem', { name: 'Save as meal' }).click();
+		await page.getByRole('menuitem', { name: 'Save as a meal' }).click();
 		await expect(page.getByTestId('meal-name')).toBeVisible();
 		await page.goBack();
 		await expect(row(page, wrap)).toBeVisible();
