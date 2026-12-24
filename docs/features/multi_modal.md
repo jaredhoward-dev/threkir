@@ -1222,7 +1222,11 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > each such item; a recipe, logged as one entry, is marked when any ingredient
 > is. Web (`nutrition/saved_food_estimate.ts`, used by `logMealTemplate` and
 > `logRecipe`), the phone (`_estimatedFoods` in `nutrition_saved_foods.dart`)
-> and a connected app (`private.saved_meals`) apply the same rule. The menu
+> and a connected app (`private.saved_meals`) apply the same rule. Web reads
+> the runner's estimated entries by user and `is_estimate` only, every page,
+> and matches in the browser through the trimmed key, so no food name is put
+> in a request. The mark is auxiliary to the log: when that read fails the food
+> is still logged, unmarked, with a console warning. The menu
 > actions read "Save as a meal" and "Save as a recipe" on both platforms, and
 > `i18n/cross_platform_terms.test.ts` holds those, the estimate mark, water and
 > the save confirmations to the phone's ARB text in every locale.
