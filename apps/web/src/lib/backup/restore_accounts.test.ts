@@ -46,13 +46,25 @@ class Database {
 			uploadTrack: async (path, bytes) => void this.files.set(path, bytes),
 			uploadHeartRate: async (path, bytes) => void this.files.set(path, bytes),
 			fetchValidEventIds: async () => new Set(),
+			async removeRunFiles() {},
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
+				trashedRunIds: new Set<string>(),
 				runIdByExternalId: new Map(
 					this.owned(this.runs, uid)
 						.filter((r) => typeof r.external_id === 'string')
 						.map((r) => [r.external_id as string, r.id as string])
 				),
+				restoredAtByRunId: new Map(
+					this.owned(this.runs, uid).flatMap((r) => {
+						const at = (r.metadata as JsonObject | undefined)?.restored_at;
+						return typeof at === 'string' ? [[r.id as string, at] as const] : [];
+					})
+				),
+				runIdentities: this.owned(this.runs, uid).map((r) => ({
+					startedAtMs: Date.parse(String(r.started_at)),
+					distanceM: Number(r.distance_m ?? 0)
+				})),
 				routeIds: ids(this.routes),
 				gymWorkoutIds: ids(this.gym),
 				foodIds: ids(this.food)
@@ -72,6 +84,7 @@ class Database {
 				);
 				if (clash) throw new DbError('duplicate key value', '23505');
 				this.put(this.runs, row, uid);
+				return true;
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
 			upsertGymSets: async (rows) => {
@@ -99,7 +112,7 @@ async function backupOf(uid = ALICE): Promise<Uint8Array> {
 	});
 	const archive = await buildBackupZip({
 		runsOut: [
-			row(1, { route_id: ROUTE, track_url: `${uid}/${run(1)}.json.gz` }),
+			row(1, { is_public: true, route_id: ROUTE, track_url: `${uid}/${run(1)}.json.gz` }),
 			row(2, { hr_series_url: `${uid}/${run(2)}.hr.json.gz` }),
 			row(3, { external_id: 'strava:3', race_listing_id: '99999999-9999-4999-8999-999999999999' })
 		],
@@ -146,6 +159,8 @@ test('into an empty account everything lands, runs on saved routes included', as
 	assert.equal(result.runsImported, 3);
 	assert.equal(result.routesImported, 1);
 	assert.equal(db.runs.get(run(1))!.route_id, ROUTE);
+	assert.equal(db.runs.get(run(1))!.is_public, true, 'a public run comes back public');
+	assert.equal(db.runs.get(run(2))!.is_public, undefined, 'and nothing else is opened');
 	assert.equal(db.runs.get(run(2))!.hr_series_url, `${ALICE}/${run(2)}.hr.json.gz`);
 	assert.ok(db.files.has(`${ALICE}/${run(2)}.hr.json.gz`));
 	assert.equal('race_listing_id' in db.runs.get(run(3))!, false, 'a race that is gone costs the link, not the run');
@@ -193,6 +208,55 @@ test('a run the account already imported itself is skipped, not refused', async 
 	assert.equal(result.runsAlreadyHere, 1);
 	assert.equal(result.runsImported, 2);
 	assert.deepEqual(result.warnings, []);
+});
+
+test('a run the account has from another source is skipped, whatever its id', async () => {
+	const db = new Database();
+	db.runs.set('synced', {
+		id: 'synced',
+		user_id: BEN,
+		external_id: 'strava:77',
+		started_at: '2026-06-02T06:01:30Z',
+		distance_m: 1030
+	});
+	const result = await restoreInto(db, BEN, await backupOf());
+	assert.equal(result.runsAlreadyHere, 1);
+	assert.equal(result.runsImported, 2);
+	assert.equal(db.owned(db.runs, BEN).length, 3);
+	assert.equal(db.files.has(`${BEN}/${await restoredCopyId(BEN, run(2))}.hr.json.gz`), false);
+});
+
+test('two runs the backup itself holds close together both come back', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	const parsed = await parseBackupArchive(file);
+	parsed.runs.push({ ...(parsed.runs[0] as JsonObject), id: run(9), started_at: '2026-06-01T06:01:00Z' });
+	const result = await restoreOrchestrate(parsed, ALICE, db.as(ALICE));
+	assert.equal(result.runsImported, 4);
+});
+
+test('a run brought back is stamped, one still here keeps its own details', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	db.runs.set(run(1), { id: run(1), user_id: ALICE, started_at: '2026-06-01T06:00:00Z', distance_m: 1000 });
+	await restoreInto(db, ALICE, file);
+	const stamp = (n: number) => (db.runs.get(run(n))!.metadata as JsonObject).restored_at;
+	assert.equal(stamp(1), undefined);
+	assert.ok(Number.isFinite(Date.parse(String(stamp(2)))));
+	assert.ok(Number.isFinite(Date.parse(String(stamp(3)))));
+});
+
+test('restoring the same file again keeps the stamp of the first time', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	await restoreInto(db, ALICE, file);
+	const stamps = () =>
+		[1, 2, 3].map((n) => (db.runs.get(run(n))!.metadata as JsonObject).restored_at);
+	const first = stamps();
+	assert.ok(first.every((s) => typeof s === 'string'));
+	await new Promise((r) => setTimeout(r, 5));
+	await restoreInto(db, ALICE, file);
+	assert.deepEqual(stamps(), first);
 });
 
 test('without health-data consent the heart-rate file and the food log stay out', async () => {

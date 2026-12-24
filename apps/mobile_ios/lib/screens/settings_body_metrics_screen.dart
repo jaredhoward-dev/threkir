@@ -29,6 +29,7 @@ import '../typed_decimal.dart';
 import '../widgets/confirm_discard.dart';
 import '../widgets/error_state.dart';
 import '../widgets/top_banner.dart';
+import '../widgets/confirm_destructive.dart';
 
 /// Localized label for a `nutrition_activity_level` bag value. Shared with
 /// `NutritionTargetsScreen`, which shows the same lever, so the two surfaces
@@ -279,28 +280,12 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
     final withdrawing =
         !_consent && (_consentAt != null || _loadedWeightKg != null);
     if (withdrawing) {
-      final ok =
-          await showDialog<bool>(
-            context: context,
-            builder: (_) => AlertDialog(
-              title: Text(l10n.bodyMetricsWithdrawTitle),
-              content: Text(l10n.bodyMetricsWithdrawBody),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text(l10n.prefsCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
-                  ),
-                  child: Text(l10n.bodyMetricsWithdrawConfirm),
-                ),
-              ],
-            ),
-          ) ??
-          false;
+      final ok = await confirmDestructive(
+        context,
+        title: l10n.bodyMetricsWithdrawTitle,
+        body: l10n.bodyMetricsWithdrawBody,
+        confirmLabel: l10n.bodyMetricsWithdrawConfirm,
+      );
       if (!ok || !mounted) return;
     }
     setState(() => _saving = true);

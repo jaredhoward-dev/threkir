@@ -58,7 +58,10 @@
 				reps: it.reps,
 				per_side: it.per_side,
 				tempo: it.tempo,
-				cue: it.cue
+				cue: it.cue,
+				repeats: it.repeats,
+				rest_s: it.rest_s,
+				side_order: it.side_order
 			}))
 		});
 	});

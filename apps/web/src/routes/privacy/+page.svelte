@@ -602,7 +602,7 @@
 		<strong>Recently deleted.</strong> Only once we switch it on, a run, gym
 		workout, gym routine, follow-along session, session plan or meal that an assistant deletes moves to
 		Recently deleted in Threkir. It leaves your lists, totals and records, and any public page, at
-		once. For 30 days you can restore it, or delete it for good without waiting; after that we erase it
+		once. For 28 days you can restore it, or delete it for good without waiting; after that we erase it
 		and its files. Until it is erased it is in your data export, and deleting your account erases it
 		too. If you withdraw health-data consent, we erase at once the meals held there, and any heart rate
 		or session check-in score held with the other items.
@@ -688,7 +688,7 @@
 		<li><strong>Coach chat history</strong>: 18 months from the message timestamp.</li>
 		<li><strong>AI-provider copies of coach prompts and AI-assistant requests</strong>: deleted by the provider within 30 days of processing (Anthropic API default retention); never used for model training.</li>
 		<li><strong>AI assistant connections</strong>: until you disconnect the assistant or delete the account. What the assistant received is kept by its provider under its own terms (section 5).</li>
-		<li data-testid="ai-connector-trash-retention"><strong>Items an AI assistant you connected deleted</strong> (only once we switch it on): 30 days in Recently deleted, so that you can restore them, then erased with their files. They are erased sooner if you delete them for good or delete your account, and the health data among them if you withdraw health-data consent (section 5).</li>
+		<li data-testid="ai-connector-trash-retention"><strong>Items an AI assistant you connected deleted</strong> (only once we switch it on): 28 days in Recently deleted, so that you can restore them, then erased with their files. They are erased sooner if you delete them for good or delete your account, and the health data among them if you withdraw health-data consent (section 5).</li>
 		<li><strong>Coach usage counters</strong> (per-day message counts): 7 days.</li>
 		<li><strong>Notifications</strong>: 90 days from creation.</li>
 		<li><strong>Push tokens (FCM / APNs)</strong>: 60 days of inactivity.</li>

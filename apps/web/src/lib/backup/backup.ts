@@ -16,6 +16,7 @@ import { TABLES, BUCKETS } from '../core/schema';
 import { markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import { fetchHealthDataConsented } from '../core/data';
+import { trashedRunIds } from '../settings/recently_deleted_api';
 import { trackBytesWithoutBpm } from '../core/heart_rate_consent';
 import { walkKeyset, type KeysetKey, type KeysetWalk } from '../core/keyset_page';
 import {
@@ -318,12 +319,16 @@ function supabaseRestoreBackend(): RestoreBackend {
 			});
 			if (error) throw dbError(error);
 		},
+		async removeRunFiles(paths) {
+			const { error } = await supabase.storage.from(BUCKETS.runs).remove(paths);
+			if (error) throw dbError(error);
+		},
 		async fetchOwned() {
 			const userId = auth.user?.id;
 			if (!userId) throw new Error('Not authenticated');
-			const [runs, routes, gym, food] = await Promise.all([
+			const [runs, routes, gym, food, trashed] = await Promise.all([
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from(TABLES.runs).select('id, external_id').eq('user_id', userId);
+					const q = supabase.from(TABLES.runs).select('id, external_id, started_at, distance_m, restored_at:metadata->>restored_at').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
@@ -337,13 +342,22 @@ function supabaseRestoreBackend(): RestoreBackend {
 				wholeWalk(walkById((after, limit) => {
 					const q = supabase.from(TABLES.food_log).select('id').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
-				}))
+				})),
+				trashedRunIds()
 			]);
 			const runIdByExternalId = new Map<string, string>();
 			for (const r of runs) if (r.external_id) runIdByExternalId.set(r.external_id, r.id);
 			return {
 				runIds: new Set(runs.map((r) => r.id)),
+				trashedRunIds: trashed,
 				runIdByExternalId,
+				runIdentities: runs.map((r) => ({
+					startedAtMs: Date.parse(r.started_at),
+					distanceM: Number(r.distance_m ?? 0)
+				})),
+				restoredAtByRunId: new Map(
+					runs.flatMap((r) => (r.restored_at ? [[r.id, r.restored_at] as const] : []))
+				),
 				routeIds: new Set(routes.map((r) => r.id)),
 				gymWorkoutIds: new Set(gym.map((r) => r.id)),
 				foodIds: new Set(food.map((r) => r.id))
@@ -381,10 +395,12 @@ function supabaseRestoreBackend(): RestoreBackend {
 		},
 		async upsertRun(row) {
 			markListsStale('runs', 'history', 'routes');
-			const { error } = await supabase
+			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.upsert(row as Insertable<'runs'>, { onConflict: 'id' });
+				.upsert(row as Insertable<'runs'>, { onConflict: 'id' })
+				.select('id');
 			if (error) throw dbError(error);
+			return data.length > 0;
 		},
 		async upsertRoute(row) {
 			markListsStale('routes');

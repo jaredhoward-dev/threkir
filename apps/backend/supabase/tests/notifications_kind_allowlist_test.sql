@@ -17,7 +17,7 @@
 
 begin;
 
-select plan(43);
+select plan(45);
 
 -- The seed user is the notification recipient; actor is left null
 -- (actor_id is nullable / on delete set null).
@@ -49,7 +49,9 @@ from unnest(array[
   'group_invite',
   'park_course_month_closed',
   'effort_off_board', 'effort_back_on_board',
-  'data_export_failed'
+  'data_export_failed',
+  'policy_notice',
+  'data_export_expired'
 ]) as k;
 
 -- An unknown kind is rejected at INSERT, not deferred.

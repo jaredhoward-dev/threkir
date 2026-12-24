@@ -44,6 +44,7 @@ const Map<String, String> kRunMirroredMetadataColumns = <String, String>{
 const Set<String> kRunClientOnlyMetadataKeys = <String>{
   MetadataKeys.serverUpdatedAt,
   MetadataKeys.lastModifiedAt,
+  MetadataKeys.editedHere,
 };
 
 /// The bag as it is persisted: every [kRunPromotedMetadataColumns] and

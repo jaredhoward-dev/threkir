@@ -446,6 +446,8 @@ var importantKinds = map[string]bool{
 	"message":           true,
 	"data_export_ready": true,
 	// The other answer to the same question. Muted by the same preference.
+	// data_export_expired is not here: nobody is waiting for it, the ready
+	// message gave the date, and most people it reaches have their file.
 	"data_export_failed": true,
 	"refund_failed":      true,
 	// A seat held for the recipient that lapses to the next person if they
@@ -534,8 +536,9 @@ var pushOnlyKinds = map[string]bool{
 // silences the kind and no per-kind key can promote a kind past a channel
 // mute. See docs/backend/settings.md + decisions.md § 729.
 var kindMutePrefKey = map[string]string{
-	"data_export_ready":  "notify_data_export_ready",
-	"data_export_failed": "notify_data_export_ready",
+	"data_export_ready":   "notify_data_export_ready",
+	"data_export_failed":  "notify_data_export_ready",
+	"data_export_expired": "notify_data_export_ready",
 	// The social signals from decisions § 1971. A mention reaches the default
 	// "important" set, so a runner who wants every other message but not
 	// these needs a control narrower than the channel; reaction and
@@ -619,6 +622,10 @@ var inAppOnlyKinds = map[string]bool{
 	// the run, where the off-board reason is shown.
 	"effort_off_board":     true,
 	"effort_back_on_board": true,
+	// A policy change notice has its own email, sent once per account whatever
+	// the email preference (handler_policy_notice.go, decisions § 3204). A
+	// second one through the preference would be a duplicate.
+	"policy_notice": true,
 }
 
 // emailMode reads the channel preference out of the user_settings.prefs
@@ -796,6 +803,8 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// /runs/{id} serves a non-owner the shared view of any run their
 		// audience admits.
 		return runPath(base, n)
+	case "policy_notice":
+		return base + policyNotices["connector_changes"].path
 	case "effort_off_board", "effort_back_on_board":
 		// The runner's own run, whose park course time card says why a time is
 		// off the board or that it is back (decisions § 2630), matching
@@ -834,7 +843,7 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// it, the page is readable without a session, and it is the surface
 		// they'd share — matching notificationLinkFor on web.
 		return badgePath(base, n)
-	case "data_export_ready", "data_export_failed":
+	case "data_export_ready", "data_export_failed", "data_export_expired":
 		// Download my data (Settings → Account → Your data). The message
 		// carries no download URL of its own and must not: a signed URL
 		// minted when the worker finished would already be spending its

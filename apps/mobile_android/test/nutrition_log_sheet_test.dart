@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme, ListCard;
 
+import '../lib/deleted_items.dart';
 import '../lib/diary_day.dart';
 import '../lib/food_composer.dart';
 import '../lib/food_memory.dart';
@@ -68,9 +69,10 @@ class _StuckFoodStore extends LocalFoodStore {
   bool stuck = true;
 
   @override
-  Future<void> deleteLocal(String id) async {
+  Future<void> deleteLocal(String id,
+      {DeletePromise promise = DeletePromise.none}) async {
     if (stuck) throw StateError('disk');
-    await super.deleteLocal(id);
+    await super.deleteLocal(id, promise: promise);
   }
 }
 

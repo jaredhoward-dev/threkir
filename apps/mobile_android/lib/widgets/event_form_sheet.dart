@@ -23,6 +23,7 @@ import 'full_screen_form.dart';
 import 'gym_routine_picker.dart';
 import 'session_plan_picker.dart';
 import '../screen_names.dart';
+import 'confirm_destructive.dart';
 
 /// Full-screen dialog for creating a new event under a club, or editing
 /// [existing]. Mirrors the web `EventEditor.svelte` (one-off / weekly /
@@ -483,27 +484,14 @@ class _EventFormState extends State<_EventForm> {
     if (!atRisk) return true;
     final l10n = AppLocalizations.of(context);
     // single-flight: _busy is set across the read above and _submit drops a second tap.
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.eventEditCategoryChangeTitle),
-        content: Text(l10n.eventEditCategoryChangeWarning),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.eventSubmitCancel),
-          ),
-          TextButton(
-            key: const Key('event-form-category-change-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(
-                foregroundColor: Theme.of(dialogContext).colorScheme.error),
-            child: Text(l10n.eventEditCategoryChangeConfirm),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.eventEditCategoryChangeTitle,
+      body: l10n.eventEditCategoryChangeWarning,
+      confirmLabel: l10n.eventEditCategoryChangeConfirm,
+      confirmKey: const Key('event-form-category-change-confirm'),
     );
-    return ok ?? false;
+    return ok;
   }
 
   Future<void> _saveEdit(

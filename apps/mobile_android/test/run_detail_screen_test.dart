@@ -377,6 +377,12 @@ class _DeleteFailApi extends ApiClient {
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
+
+  @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     calls += 1;
     throw Exception('network down');
@@ -393,6 +399,12 @@ class _DeleteGatedApi extends ApiClient {
 
   @override
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
@@ -452,6 +464,12 @@ class _DeletedFilesApi extends ApiClient {
   final Exception? error;
   int deletes = 0;
 
+  /// What the server says to bringing the run back from Recently deleted.
+  Future<bool> Function() restore = () async => false;
+
+  @override
+  Future<bool> restoreTrashedRun(String runId) => restore();
+
   @override
   String? get userId => 'user-1';
 
@@ -477,6 +495,12 @@ class _DeletedFilesApi extends ApiClient {
 
   @override
   Future<List<Waypoint>> fetchHrSeries(Run run) => _read();
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
@@ -508,6 +532,12 @@ class _DeleteOkApi extends ApiClient {
 
   @override
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
@@ -2116,6 +2146,36 @@ void main() {
           .setMockStreamHandler(connectivityChannel, null);
     });
 
+    testWidgets('a run the account already has says why it is here, and Retry '
+        'queues it', (tester) async {
+      final run = _run();
+      await _pump(tester, run,
+          blocked: RunPushBlockReason.alreadyInAccount, textScale: 1.5);
+
+      expect(find.text('Already in your account'), findsOneWidget);
+      expect(find.textContaining('kept here and not uploaded'), findsOneWidget);
+      expect(find.text("This run can't be uploaded"), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      final retry = find.widgetWithText(OutlinedButton, 'Retry');
+      await tester.ensureVisible(retry);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.tap(retry);
+        await store.debugWritesSettled();
+      });
+      await pumpUntil(tester, () => store.blockedRuns.isEmpty,
+          describe: 'the run to leave the parked set');
+      await tester.pump();
+
+      expect(store.unsyncedRuns.single.id, run.id);
+      expect(find.text('Already in your account'), findsNothing);
+    });
+
     testWidgets('a run deleted elsewhere says why it is here, and Keep queues it',
         (tester) async {
       final run = _run();
@@ -2273,6 +2333,44 @@ void main() {
       await letBannerGo(tester);
     });
 
+    testWidgets('Keep takes the run out of Recently deleted before it is saved',
+        (tester) async {
+      final asked = <String>[];
+      final api = _DeletedFilesApi(track: [Waypoint(lat: 1, lng: 2)]);
+      late LocalRunStore store;
+      api.restore = () async {
+        asked.add('restore, waiting to upload: ${store.unsyncedRuns.length}');
+        return true;
+      };
+      await _pump(tester, _cloudOnly(),
+          blocked: RunPushBlockReason.deletedElsewhere, apiClient: api);
+      store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      final keep = find.text('Keep this run');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await tester.runAsync(() => tester.tap(keep));
+      await pumpUntil(tester, () => store.unsyncedRuns.isNotEmpty,
+          describe: 'the run to be kept');
+      await pumpUntilStoreWritesSettle(tester);
+      expect(asked, ['restore, waiting to upload: 0']);
+    });
+
+    testWidgets('Keep waits when the run could not be restored, and says so',
+        (tester) async {
+      final said = find.textContaining('Nothing has changed');
+      final store = await keepParked(
+          tester,
+          _run(),
+          _DeletedFilesApi()
+            ..restore = () async => throw const SocketException('offline'),
+          (_) => said.evaluate().isNotEmpty);
+      expect(store.unsyncedRuns, isEmpty);
+      expect(store.blockedReason('run-1'), RunPushBlockReason.deletedElsewhere);
+      await letBannerGo(tester);
+    });
+
     testWidgets('Keep says so when an indoor run lost its heart rate',
         (tester) async {
       final said = find.textContaining('its heart rate chart was deleted');
@@ -2350,7 +2448,7 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       });
       await pumpUntil(tester, () => api.calls == 1,
           describe: 'the delete to be sent');
@@ -2384,7 +2482,7 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       });
       await pumpUntil(tester, () => !store.hasRun(run.id),
           describe: 'the parked run to go');
@@ -2413,9 +2511,9 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        // Confirm in the dialog (scoped to the FilledButton so the menu
+        // Confirm in the dialog (scoped to the TextButton so the menu
         // item's identical label can't match).
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
         await tester.pump();
         // Drain the delete flow's real async (api call + tombstone /
         // run-file store I/O) to completion instead of guessing a
@@ -2548,7 +2646,7 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
         await tester.pump();
         await pumpEventQueue();
       });

@@ -185,7 +185,9 @@ Shared pieces:
   The inbox row still carries the notice, so nothing is withheld. This is
   enforced in `shouldEmail` + `shouldPush`, **not** by omission from
   `importantKinds`: absence there only suppresses the default `important` mode,
-  and a recipient on `all` would still be reached.
+  and a recipient on `all` would still be reached. `policy_notice` is in it for
+  another reason: that notice has its own email, sent whatever the preference, so
+  one through the preference would be a second copy.
 - **Preference** — `user_settings.prefs.email_notifications` (`all | important
   | off`, default `important`) gates the **notification** channel only;
   transactional/lifecycle mail ignores it (you can't opt out of a receipt).
@@ -193,8 +195,9 @@ Shared pieces:
   Registry: `docs/backend/settings.md`.
 - **Per-kind mutes** — `mailer.go` `kindMutePrefKey` maps a notification kind to
   a prefs-bag key that silences it on the OUTBOUND channels (email + both
-  pushes), leaving the inbox row alone. One entry today:
-  `notify_data_export_ready` for the `data_export_ready` kind
+  pushes), leaving the inbox row alone. The first was
+  `notify_data_export_ready`, which covers the `data_export_ready`,
+  `data_export_failed` and `data_export_expired` kinds
   (`decisions.md § 729`). It exists for kinds where the three-mode channel
   setting is too blunt — muting `email_notifications` to stop one notice also
   stops direct messages. **It can only ever subtract**: `kindMuted` is consulted
@@ -250,7 +253,66 @@ Shared pieces:
   enqueue trigger's transition guard is the dedupe. The **account-deletion
   receipt** can't use `lifecycle_email_log` (it FK-cascades away with the
   deleted user), so it dedups on the non-cascading `account_deletion_receipts`
-  table keyed by a hash of the address. Delivery is at-least-once.
+  table keyed by a hash of the address. Delivery is at-least-once, except the
+  policy change notice, which is at-most-once (§ Policy change notice).
+
+## Policy change notice
+
+The Privacy Policy promises a notice in the app and by email at least 30 days
+before a material change. `private.policy_notices` holds one row per notice;
+today only `connector_changes`, for what a connected AI assistant may do (issue
+#1684, decisions § 3204). Migration `20280422120200`.
+
+**Who gets what**
+
+| Account | Inbox row | Email |
+|---|---|---|
+| Existed when the send started, confirmed address | yes | yes, whatever `email_notifications` or a marketing unsubscribe says |
+| No address, or one nobody confirmed (it may be a stranger's) | yes | no, counted `no_address` / `unverified` |
+| Address that bounced, complained or was blocked by hand | yes | no, counted `suppressed` |
+| Created after the send started | no | no: the new text is what they see at sign-up |
+| Deleted | no | no; a deletion later removes the delivery row |
+
+No push is sent, so quiet hours do not come into it. The email has no
+unsubscribe or preferences link, because neither would stop it.
+
+**Once each.** The primary key of `private.policy_notice_deliveries` allows one
+row per account, and the inbox row and the email job are written with it. The
+worker claims the email before sending it. If it never hears whether the server
+took the message, or dies first, the row becomes `unconfirmed` and is not sent
+again. A send the server refused, or that never connected, is queued again up to
+five times, then `failed`. `failed` rows hold the notice open until the operator
+retries them or gives them up.
+
+**The send date** is `sent_at`: the later of the last inbox row and the last
+email, set once every account has been dealt with. `sent_on` is the same as a UTC
+day. Count the 30 days from it.
+
+**Sending it.** Each step is an ops task in its own backend release
+([ops README](../../apps/backend/ops/README.md#sending-a-policy-change-notice)):
+
+1. Release the backend, then the job worker, then the web, then both phone
+   apps. A phone build older than the notice shows "Someone interacted with your
+   activity" and the tap opens nothing, so wait until most phones have updated or
+   raise `app_versions`.
+2. Publish the final Privacy Policy wording. The notice links to it.
+3. Send the test to the one admin account, and read it in the inbox and the
+   mailbox. If the text changes, release it and send the test again; the start
+   waits for that email.
+4. Start it with the link to the sign-off. It is refused before a test email has
+   been sent.
+5. Read the progress until `state` is `sent`, then record `sent_on`: it goes
+   in each connector switch's `notice_sent_on` in `prod_config.json`, which
+   cannot be on for everyone until 30 full days after it (decisions § 3234).
+
+A 200-account batch goes in each minute, and no new batch is added while a full
+one waits, so check the mail provider's daily limit before starting. To hold it,
+`private.set_policy_notice_paused('connector_changes', true)`: at most the email
+being sent at that moment still goes.
+
+Code: `handler_policy_notice.go` and `policy_notice_connector` in
+`email_i18n.go`. Tests: `handler_policy_notice_test.go` and
+`apps/backend/supabase/tests/policy_notice_test.sql`.
 
 ## Shipped
 
@@ -264,12 +326,14 @@ Shared pieces:
 | **Welcome** ("thanks for signing up") | `lifecycle_email` (`welcome`) | `user_profiles` AFTER INSERT | ✓ | §119 |
 | **Pro-purchase receipt** | `lifecycle_email` (`pro_welcome`) | `user_profiles` AFTER UPDATE, `subscription_tier` → paid | ✓ | §121 |
 | **Payment-failed dunning** | `lifecycle_email` (`payment_failed`) | `user_profiles` AFTER UPDATE, `billing_issue_at` null→non-null | ✓ | §121 |
+| **Policy change notice** (once per account, not optional) | `lifecycle_email` (`policy_notice`) | an operator's ops task starts it; `private.advance_policy_notices()` pg_cron (1 min) queues it in batches. Nothing is sent by a merge or a release alone (§ Policy change notice) | ✓ | §3204 |
 | **Safety-contact confirm** (opt-in request) | `safety_email` (`confirm`) | `safety_contacts` AFTER INSERT | ✓ | §131 |
 | **Safety-contact finish alert** (any recorded finish, incl. private) | `safety_email` (`finish`) | `runs` INSERT or live-stub→saved UPDATE (never the stub INSERT — `20270401_001`; never an import or a run typed in by hand, `20280217110000` / `20280310100000`), per confirmed contact, 24h recency, **no `is_public` gate, no preference gate** | ✓ | §131 |
 | **Safety-contact overdue escalation** (live run gone silent) | `safety_email` (`overdue`) | `enqueue_safety_overdue_emails()` pg_cron (5 min) — in-progress live run silent past the owner's `safety_overdue_minutes` pref, once per run (`metadata.safety_escalated_at` stamp), per confirmed contact | ✓ | safety.md |
 | **Account-deletion receipt** | `lifecycle_email` (`account_deleted`) | `delete-account` EF enqueues it **inline** (address + locale in payload, no `user_id`) AFTER the cascade; send-once via the non-cascading `account_deletion_receipts` table | ✓ | §121 |
 | **Data export ready** (a queued Art 20 export has finished building) | `notification_email` (`data_export_ready`) + `web_push` + `native_push` | `notify_data_export_ready()` called by the Go worker's `data_export` handler once the row is `ready` with an object path; idempotent server-side via `data_export_jobs.notified_at` | ✓ | §729 |
-| **Data export failed** (the export someone asked for could not be made) | `notification_email` (`data_export_failed`) + `web_push` + `native_push` | `notify_data_export_failed()` called by the Go worker once the row is `failed` and no retry is coming; same `notified_at` stamp and the same `notify_data_export_ready` mute | ✓ | § 3017 |
+| **Data export failed** (the export someone asked for could not be made) | `notification_email` (`data_export_failed`) + `web_push` + `native_push` | `notify_data_export_failed()` called by the Go worker once the row is `failed` and no retry is coming; same `notified_at` stamp and the same `notify_data_export_ready` mute. An export nobody has touched for 45 minutes while running, or a day while queued, is closed and announced the same way by the `close-stalled-exports` pg_cron (10 min) | ✓ | § 3017, § 3212 |
+| **Data export expired** (the archive was removed after 7 days) | `notification_email` (`data_export_expired`) + `web_push` + `native_push`, on the `all` setting only: it is not in `importantKinds` | `expire_stale_export_jobs()` as it turns the row `expired`, nightly from `enqueue_export_blob_reap()`. Off until the `data_export_expired_notice` switch is on (`private.feature_flags`, absent = off): older phone builds word an unknown kind wrongly. Not sent when a newer export exists. Same `notify_data_export_ready` mute | ✓ | § 3212 |
 | **Web push** (browser system notification, same notification rows) | `web_push` | `notifications` AFTER INSERT, gated on a registered `push_subscription` + the separate `push_notifications` pref | n/a (title/body from the shared catalogue) | §133 |
 | **Native push** (locked-phone FCM/APNs, same notification rows) | `native_push` | `notifications` AFTER INSERT, gated on an enabled `device_tokens` row + the same `push_notifications` pref | gated on operator FCM/APNs creds (title/body from the shared catalogue) | §166 |
 | **Lifecycle drip** (onboarding / first-week / re-engagement / streak nudges) | `lifecycle_drip` (`drip_onboarding`, `drip_first_week`, `drip_reengagement`, `drip_streak`) | daily pg_cron `enqueue_lifecycle_drip()` selects the cohort in SQL; handler gates on the opt-IN `email_lifecycle_drip` pref + `email_suppressions` + a working opt-out (unset `WEEKLY_DIGEST_UNSUB_SECRET` → no unsubscribe URL → log + skip); RFC 8058 one-click unsubscribe (`/unsubscribe/lifecycle-drip`). Enqueue dedupe excludes `done` for onboarding + first-week + re-engagement (`20270423_001`, issue #376) so the daily cron can't re-send a completed nudge; streak stays daily-repeating by design. **SEND fail-closed on the unset SMTP credential + CISO/counsel sign-off** (built, migration `20270223_001`) | ✓ | §177 |

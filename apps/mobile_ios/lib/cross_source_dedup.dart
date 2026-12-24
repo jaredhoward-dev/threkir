@@ -10,7 +10,7 @@
 /// twice; the heatmap shows the day twice as deep.
 ///
 /// This helper is a pure fuzzy-match: a candidate import duplicates
-/// an existing run when their start times agree within ±5 minutes
+/// an existing run when their start times agree within ±180 seconds
 /// AND their distances agree within ±5%. The window is wide enough
 /// to absorb the small clock + GPS-distance variance you get
 /// between platforms (Garmin recorded the start at second 0; Strava
@@ -21,20 +21,6 @@
 import 'package:core_models/core_models.dart';
 
 import 'run_stats.dart' show haversineMetres;
-
-/// ±180 seconds — the canonical cross-provider start tolerance, in lockstep
-/// with `CROSS_PROVIDER_START_TOLERANCE_S` in the web twin
-/// (`apps/web/src/lib/integrations/garmin_dedupe.ts`), the Deno twin
-/// (`apps/backend/supabase/functions/_shared/strava.ts`), and the Go worker
-/// (`apps/job_worker/internal/cross_provider.go`). A few minutes absorbs the
-/// offset between a watch's and a service's start stamp; two genuinely
-/// distinct runs can't start this close (you can't record two tracks at once).
-const Duration kCrossSourceTimeWindow = Duration(seconds: 180);
-
-/// ±5% relative distance — matches `CROSS_PROVIDER_DISTANCE_FRACTION` in the
-/// twins. GPS / algorithm differences between providers move total distance a
-/// percent or two.
-const double kCrossSourceDistanceFraction = 0.05;
 
 /// Returns true when `candidate` looks like a re-import of one of the
 /// `existing` runs from a different source — start within the tolerance AND
@@ -84,21 +70,13 @@ bool isCrossSourceDuplicate(
       continue;
     }
     for (final distance in distances) {
-      if (_sameEffort(candidate.startedAt, distance, r.startedAt,
+      if (isSameEffort(candidate.startedAt, distance, r.startedAt,
           r.distanceMetres)) {
         return true;
       }
     }
   }
   return false;
-}
-
-bool _sameEffort(
-    DateTime startA, double metresA, DateTime startB, double metresB) {
-  if (startA.difference(startB).abs() > kCrossSourceTimeWindow) return false;
-  if (metresA <= 0 || metresB <= 0) return false;
-  final larger = metresA > metresB ? metresA : metresB;
-  return (metresA - metresB).abs() <= larger * kCrossSourceDistanceFraction;
 }
 
 /// The starts and distances already here, for an archive of thousands of
@@ -125,7 +103,7 @@ class KnownEfforts {
     final at = _windowOf(startedAt);
     for (var w = at - 1; w <= at + 1; w++) {
       for (final r in _byWindow[w] ?? const []) {
-        if (_sameEffort(
+        if (isSameEffort(
             startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
           return true;
         }

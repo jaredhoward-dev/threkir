@@ -943,8 +943,11 @@ void main() {
     expect(store.unsyncedRuns.single.metadata!['title'], 'Mine');
   });
 
-  test('a pulled server row replaces the copy under another id', () async {
+  test('a pulled server row replaces the sent copy under another id', () async {
     await run(archive(2), _FakeServer());
+    await store.markManySynced([
+      for (final s in store.summaries) (await store.runById(s.id))!,
+    ]);
     await store.saveManyFromRemote([
       Run(
         id: '11111111-1111-4111-8111-111111111111',

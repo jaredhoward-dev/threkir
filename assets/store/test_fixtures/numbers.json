@@ -148,9 +148,9 @@
   "session": {
    "title": "Runner's yoga: hips and hamstrings",
    "discipline": "Yoga",
-   "steps": 11,
-   "steps_in_view": 8,
-   "sided_pair_in_view": true,
+   "movements": 7,
+   "movements_in_view": 5,
+   "each_side_in_view": true,
    "kinds": [
     "flow",
     "hold",

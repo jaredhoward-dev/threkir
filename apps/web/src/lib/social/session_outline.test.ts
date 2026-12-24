@@ -19,6 +19,9 @@ function item(
 		duration_s: 30,
 		reps: null,
 		per_side: false,
+		repeats: 1,
+		rest_s: null,
+		side_order: 'alternate',
 		tempo: null,
 		cue: null,
 		...extra
@@ -164,4 +167,22 @@ test('a block of rests alone has an outline but no progress row', () => {
 	};
 	assert.equal(outlineSession(plan).length, 2);
 	assert.deepEqual(statuses(run(plan, [], 0)), [['a:current']]);
+});
+
+test('a movement with repeats is one movement, its rests inside its time', () => {
+	const plan: SessionPlanInput = {
+		blocks: [{ id: 'b', position: 0, name: 'Core' }],
+		items: [item('a', 'b', 0, { duration_s: 10, repeats: 3, rest_s: 10 }), item('c', 'b', 1)]
+	};
+	const [block] = outlineSession(plan);
+	assert.deepEqual(
+		[block.items.map((i) => i.id), block.restBetweenS, block.seconds],
+		[['a', 'c'], 0, 80]
+	);
+	const resting = run(plan, [done(10)], 1);
+	assert.deepEqual([statuses(resting), resting.total], [[['a:current', 'c:upcoming']], 2]);
+	const after = run(plan, [done(10), done(10), done(10), done(10), skip()], 5);
+	assert.deepEqual(statuses(after), [['a:partial', 'c:current']]);
+	const [first] = after.blocks[0].movements;
+	assert.deepEqual([first.completedSteps, first.plannedS, first.actualS], [2, 30, 20]);
 });

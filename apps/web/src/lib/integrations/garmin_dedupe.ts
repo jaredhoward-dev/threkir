@@ -122,13 +122,18 @@ export type DedupePage<R> = (
 /// is walked, and walked by keyset cursor: an OFFSET walk over a history that
 /// a sync changes mid-import drops a row at a page boundary, and a dropped
 /// identity is a run imported twice (§ 1936). A page error ends the walk with
-/// what it has rather than throwing, as it always has.
+/// what it has and calls [onShort], which an importer uses to refuse: a run
+/// the walk never reached would be imported a second time (§ 3209).
 export async function collectRunIdentities(
 	fetchPage: DedupePage<RawRunRow>,
 	pageSize: number = KEYSET_WALK_PAGE_SIZE,
+	onShort?: (error: unknown) => void,
 ): Promise<RunIdentity[]> {
 	const walk = await walkKeyset(RUN_DEDUPE_ORDER, fetchPage, { pageSize });
-	if (!walk.complete) console.warn('collectRunIdentities: the walk ended short', walk.error);
+	if (!walk.complete) {
+		console.warn('collectRunIdentities: the walk ended short', walk.error);
+		onShort?.(walk.error);
+	}
 	const out: RunIdentity[] = [];
 	for (const r of walk.rows) {
 		const ms = Date.parse(r.started_at ?? '');

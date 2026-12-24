@@ -39,6 +39,8 @@ interface FakeBackend extends RestoreBackend {
 		healthDataConsented: Error;
 	}>;
 	validEventIds: Set<string>;
+	trashed: Set<string>;
+	skipped: Set<string>;
 	consented: boolean;
 	uploadTrackSelectiveFailure?: (path: string) => Error | null;
 	upsertRunSelectiveFailure?: (row: Record<string, unknown>) => Error | null;
@@ -54,6 +56,8 @@ function makeFakeBackend(): FakeBackend {
 		uploadBytes,
 		failures,
 		validEventIds: new Set<string>(),
+		trashed: new Set<string>(),
+		skipped: new Set<string>(),
 		consented: true,
 		async healthDataConsented() {
 			if (failures.healthDataConsented) throw failures.healthDataConsented;
@@ -79,14 +83,21 @@ function makeFakeBackend(): FakeBackend {
 			if (failures.upsertRun) throw failures.upsertRun;
 			const selective = fake.upsertRunSelectiveFailure?.(row);
 			if (selective) throw selective;
+			return !fake.skipped.has(row.id as string);
 		},
 		async uploadHeartRate(path, bytes) {
 			calls.push({ method: 'uploadHeartRate', arg: { path, byteLength: bytes.length } });
 		},
+		async removeRunFiles(paths) {
+			calls.push({ method: 'removeRunFiles', arg: paths });
+		},
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
+				trashedRunIds: fake.trashed,
 				runIdByExternalId: new Map<string, string>(),
+				runIdentities: [],
+				restoredAtByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
 				foodIds: new Set<string>()
@@ -471,6 +482,7 @@ function emptyResult(): RestoreResult {
 		gymWorkoutsImported: 0,
 		foodLogImported: 0,
 		runsAlreadyHere: 0,
+		runsInTrash: 0,
 		copied: false,
 		profileRestored: false,
 		warnings: [],
@@ -586,6 +598,43 @@ test('upsertRun failure becomes a warning, other rows continue', async () => {
 	assert.equal(
 		result.warnings.filter((w) => w.kind === 'run' && w.itemId === 'r-bad').length,
 		1
+	);
+});
+
+test('a run in Recently deleted is left alone, not counted as restored or as a problem', async () => {
+	const backend = makeFakeBackend();
+	backend.skipped.add('r-trash');
+	backend.uploadTrackSelectiveFailure = (path) =>
+		path.includes('r-trash') ? new Error('refused') : null;
+	const result = await restoreOrchestrate(
+		makeParsedBackup({
+			runs: [{ id: 'r-trash' }, { id: 'r-1' }],
+			tracks: { 'r-trash': new Uint8Array([1]), 'r-1': new Uint8Array([1]) }
+		}),
+		'uid',
+		backend
+	);
+	assert.deepEqual(
+		[result.runsImported, result.runsInTrash, result.tracksUploaded, result.warnings],
+		[1, 1, 1, []]
+	);
+});
+
+test('files sent for a run skipped by its external id are taken back', async () => {
+	const backend = makeFakeBackend();
+	backend.skipped.add('r-other-id');
+	const result = await restoreOrchestrate(
+		makeParsedBackup({
+			runs: [{ id: 'r-other-id', external_id: 'strava:3' }, { id: 'r-1' }],
+			tracks: { 'r-other-id': new Uint8Array([1]), 'r-1': new Uint8Array([1]) }
+		}),
+		'uid',
+		backend
+	);
+	assert.deepEqual([result.runsInTrash, result.tracksUploaded, result.warnings], [1, 1, []]);
+	assert.deepEqual(
+		backend.calls.filter((c) => c.method === 'removeRunFiles').map((c) => c.arg),
+		[['uid/r-other-id.json.gz']]
 	);
 });
 
@@ -1054,4 +1103,25 @@ test('restoreWarningLogFields keeps a uuid id, counts columns and scrubs the fai
 		'<invalid>'
 	);
 	assert.equal(restoreWarningLogFields({ kind: 'routeUnreadable', index: 4 }).index, 4);
+});
+
+test('a run waiting in Recently deleted is counted as that, and none of its files are sent', async () => {
+	const backend = makeFakeBackend();
+	backend.trashed.add('gone');
+	backend.skipped.add('same-activity');
+	const run = (id: string) => ({ id, started_at: '2026-01-01T08:00:00Z', distance_m: 5000 });
+	const result = await restoreOrchestrate(
+		makeParsedBackup({
+			runs: [run('gone'), run('same-activity'), run('new')],
+			tracks: { gone: new Uint8Array([1]) }
+		}),
+		'user-1',
+		backend
+	);
+	assert.deepEqual([result.runsImported, result.runsInTrash, result.warnings.length], [1, 2, 0]);
+	assert.equal(backend.calls.filter((c) => c.method === 'uploadTrack').length, 0);
+	assert.deepEqual(
+		backend.calls.filter((c) => c.method === 'upsertRun').map((c) => (c.arg as JsonObject).id),
+		['same-activity', 'new']
+	);
 });

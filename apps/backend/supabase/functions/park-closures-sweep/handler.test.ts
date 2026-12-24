@@ -12,7 +12,7 @@ import { assert, assertEquals, assertMatch } from 'https://deno.land/std@0.224.0
 import type { DbClient } from '../_shared/database.ts';
 import { CRON_SECRET_MIN_CHARS } from '../events-refund-sweep/lib.ts';
 import { makeParkClosuresSweepHandler } from './handler.ts';
-import { NPS_ALERTS_URL, REQUEST_GAP_MS, type SweepCourse } from './lib.ts';
+import { DESCRIPTION_MAX, NPS_ALERTS_URL, REQUEST_GAP_MS, type SweepCourse } from './lib.ts';
 
 const SECRET = 's'.repeat(CRON_SECRET_MIN_CHARS);
 const KEY = 'nps-test-key';
@@ -36,6 +36,11 @@ function harness(opts: {
   env?: Record<string, string | undefined>;
   npsAnswer?: (url: URL, call: number) => Response | Promise<Response>;
   targetsError?: boolean;
+  watched?: Target[];
+  watchError?: boolean;
+  settled?: { reopened: number; would_reopen: number };
+  recordError?: boolean;
+  settleError?: boolean;
 } = {}) {
   const rpcs: Array<{ name: string; args: Record<string, unknown> }> = [];
   const requests: Array<{ url: URL; headers: Headers }> = [];
@@ -48,7 +53,23 @@ function harness(opts: {
           opts.targetsError ? { data: null, error: { code: '57014' } } : { data: opts.targets ?? [SHEN, PRWI], error: null },
         );
       }
-      if (name === 'record_park_nps_alerts') return Promise.resolve({ data: [{ created: 0, seen: 0, gone: 0 }], error: null });
+      if (name === 'park_alert_watch_targets') {
+        return Promise.resolve(
+          opts.watchError ? { data: null, error: { code: '57014' } } : { data: opts.watched ?? [], error: null },
+        );
+      }
+      if (name === 'record_park_nps_alerts') {
+        return Promise.resolve(
+          opts.recordError ? { data: null, error: { code: '57014' } } : { data: [{ created: 0, seen: 0, gone: 0 }], error: null },
+        );
+      }
+      if (name === 'settle_park_alert_closures') {
+        return Promise.resolve(
+          opts.settleError
+            ? { data: null, error: { code: '57014' } }
+            : { data: [opts.settled ?? { reopened: 0, would_reopen: 0 }], error: null },
+        );
+      }
       return Promise.resolve({ data: [{ allowed: true, retry_after_seconds: 0 }], error: null });
     },
   } as unknown as DbClient;
@@ -71,7 +92,8 @@ function harness(opts: {
     upstreamTimeoutMs: 1_000,
   });
   const records = () => rpcs.filter((r) => r.name === 'record_park_nps_alerts');
-  return { handler, rpcs, records, requests, sleeps };
+  const settles = () => rpcs.filter((r) => r.name === 'settle_park_alert_closures');
+  return { handler, rpcs, records, settles, requests, sleeps };
 }
 
 const cron = (bearer = SECRET) =>
@@ -119,7 +141,17 @@ Deno.test('one request for both parks, the key in its header, each park recorded
   const res = await h.handler(cron());
   assertEquals(res.status, 200);
   const body = await res.json();
-  assertEquals(body, { configured: true, parks: 2, requests: 1, alerts: 11, flagged: 3, failed_parks: 0, errors: 0 });
+  assertEquals(body, {
+    configured: true,
+    parks: 2,
+    requests: 1,
+    alerts: 11,
+    flagged: 3,
+    reopened: 0,
+    would_reopen: 0,
+    failed_parks: 0,
+    errors: 0,
+  });
   assertEquals(h.requests.length, 1);
   assertEquals(h.requests[0].url.searchParams.get('parkCode'), 'shen,prwi');
   assertEquals(h.requests[0].headers.get('X-Api-Key'), KEY);
@@ -198,10 +230,119 @@ Deno.test('a failed chunk records nothing for its parks and answers 502, so no f
     assertEquals(res.status, 502);
     assertMatch(JSON.stringify(await res.json()), /"failed_parks":2/);
     assertEquals(h.records().length, 0);
+    assertEquals(h.settles().length, 0, 'a failed read never settles a closure');
   }
   const down = harness({ npsAnswer: () => Promise.reject(new TypeError('connection refused')) });
   assertEquals((await down.handler(cron())).status, 502);
   assertEquals(down.records().length, 0);
+  assertEquals(down.settles().length, 0);
+});
+
+const alert = (id: string, parkCode: string, title = 'Big Meadows closed') => ({ id, parkCode, title, category: 'Park Closure' });
+const answer = (data: unknown[], total = data.length) => () => Response.json({ total: String(total), start: '0', data });
+
+Deno.test('a complete read settles each park with the alerts still listed', async () => {
+  const h = harness({
+    npsAnswer: answer([alert('A', 'shen'), alert('B', 'prwi')]),
+    settled: { reopened: 1, would_reopen: 2 },
+  });
+  const res = await h.handler(cron());
+  assertEquals(res.status, 200);
+  const text = { title: 'Big Meadows closed', description: '', category: 'Park Closure' };
+  assertEquals(h.settles().map((s) => s.args), [
+    { p_park_id: 'park-shen', p_seen_alert_ids: ['A'], p_complete: true, p_alerts: [{ id: 'A', ...text }] },
+    { p_park_id: 'park-prwi', p_seen_alert_ids: ['B'], p_complete: true, p_alerts: [{ id: 'B', ...text }] },
+  ]);
+  const body = await res.json();
+  assertEquals([body.reopened, body.would_reopen], [2, 4]);
+});
+
+Deno.test('a park whose last alert went is settled on an answer that listed its neighbour\'s', async () => {
+  const h = harness({ npsAnswer: answer([alert('B', 'prwi')]) });
+  await h.handler(cron());
+  assertEquals(h.settles()[0].args, {
+    p_park_id: 'park-shen',
+    p_seen_alert_ids: [],
+    p_complete: true,
+    p_alerts: [],
+  });
+});
+
+Deno.test('an alert that no longer names any course is settled with its new text, clipped as a flag is', async () => {
+  const description = 'x'.repeat(DESCRIPTION_MAX + 5);
+  const h = harness({
+    targets: [SHEN],
+    npsAnswer: answer([{ ...alert('A', 'shen', 'Closed until July 15'), description }, { id: 'B', parkCode: 'shen', title: '' }]),
+  });
+  await h.handler(cron());
+  assertEquals(h.records()[0].args.p_flags, []);
+  assertEquals(h.settles()[0].args.p_seen_alert_ids, ['A', 'B']);
+  assertEquals(h.settles()[0].args.p_alerts, [
+    { id: 'A', title: 'Closed until July 15', description: 'x'.repeat(DESCRIPTION_MAX), category: 'Park Closure' },
+  ], 'one it cannot read is listed as seen, with no text');
+});
+
+Deno.test('an empty, short or unreadable-entry answer is never a complete read', async () => {
+  const cases: Array<[string, () => Response]> = [
+    ['nothing listed', answer([])],
+    ['nothing listed against a total', answer([], 4)],
+    ['an entry with no id', answer([alert('A', 'shen'), { parkCode: 'shen', title: 'Big Meadows closed' }])],
+    ['the same alert twice, so another was missed', answer([alert('A', 'shen'), alert('A', 'shen')])],
+  ];
+  for (const [name, npsAnswer] of cases) {
+    const h = harness({ npsAnswer });
+    assertEquals((await h.handler(cron())).status, 200, name);
+    assertEquals(h.settles().map((s) => s.args.p_complete), [false, false], name);
+  }
+});
+
+Deno.test('a read that stops short of its total on a later page is not complete', async () => {
+  const h = harness({
+    targets: [SHEN],
+    npsAnswer: (url) =>
+      url.searchParams.get('start') === '1'
+        ? Response.json({ total: '3', start: '1', data: [] })
+        : Response.json({ total: '3', start: '0', data: [alert('A', 'shen')] }),
+  });
+  await h.handler(cron());
+  assertEquals([h.settles()[0].args.p_seen_alert_ids, h.settles()[0].args.p_complete], [['A'], false]);
+});
+
+Deno.test('a course closed for an alert is still read and still flagged, its park listed or not', async () => {
+  const closed = { id: 'closed-one', name: 'Closed Ridge Loop', trail_names: [] };
+  const h = harness({
+    targets: [SHEN],
+    watched: [{ ...SHEN, courses: [closed] }, { ...PRWI, courses: [closed] }],
+    npsAnswer: answer([alert('A', 'shen', 'Closed Ridge washed out'), alert('B', 'prwi', 'Closed Ridge washed out')]),
+  });
+  const body = await (await h.handler(cron())).json();
+  assertEquals(body.parks, 2);
+  assertEquals(h.requests[0].url.searchParams.get('parkCode'), 'shen,prwi');
+  assertEquals(
+    h.records().map((r) => (r.args.p_flags as Array<{ course_id: string }>).map((f) => f.course_id)),
+    [['closed-one'], ['closed-one']],
+  );
+  assertEquals(h.settles().length, 2);
+});
+
+Deno.test('a park whose flags could not be recorded is not settled', async () => {
+  const h = harness({ recordError: true });
+  assertEquals((await h.handler(cron())).status, 502);
+  assertEquals(h.settles().length, 0, 'a second alert it failed to record could be holding the course');
+});
+
+Deno.test('a failed settle is a 502 that still tries the next park', async () => {
+  const h = harness({ settleError: true });
+  const res = await h.handler(cron());
+  assertEquals(res.status, 502);
+  assertEquals((await res.json()).errors, 2);
+  assertEquals(h.settles().length, 2);
+});
+
+Deno.test('a failed watch list is 500 and asks NPS nothing', async () => {
+  const h = harness({ watchError: true });
+  assertEquals((await h.handler(cron())).status, 500);
+  assertEquals(h.requests.length, 0);
 });
 
 Deno.test('a failed target list is 500 and asks NPS nothing', async () => {

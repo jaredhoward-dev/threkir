@@ -20,15 +20,17 @@ export interface ResumeShift {
 }
 
 /// The shift a resume on `todayIso` should offer for a plan that started on
-/// `startIso`, has `weekCount` weeks and was paused on `pausedOnIso` (all the
-/// runner's local dates), or null when there is nothing to push back: paused
+/// `startIso`, whose highest `week_index` is `lastWeekIndex`, and which was
+/// paused on `pausedOnIso` (all the runner's local dates), or null when there is nothing to push back: paused
 /// and resumed in the same plan week, paused before the plan started, paused
 /// in its last week, or a pause date we do not know or cannot read.
+/// Not the number of weeks: an earlier resume leaves a gap in the indexes, so a
+/// plan can have later weeks than it has weeks.
 export function resumeShift(input: {
 	startIso: string;
 	pausedOnIso: string | null;
 	todayIso: string;
-	weekCount: number;
+	lastWeekIndex: number;
 }): ResumeShift | null {
 	if (!input.pausedOnIso) return null;
 	const toPause = daysBetweenIso(input.startIso, input.pausedOnIso);
@@ -39,6 +41,6 @@ export function resumeShift(input: {
 	if (pausedWeek < 0) return null;
 	const fromWeekIndex = pausedWeek + 1;
 	const weeks = Math.min(todayWeek - pausedWeek, RESUME_MAX_SHIFT_WEEKS);
-	if (weeks < 1 || fromWeekIndex >= input.weekCount) return null;
+	if (weeks < 1 || fromWeekIndex > input.lastWeekIndex) return null;
 	return { fromWeekIndex, weeks };
 }

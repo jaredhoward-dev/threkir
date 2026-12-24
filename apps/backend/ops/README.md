@@ -49,14 +49,8 @@ are. Taking an account off `app_admins` shuts its switches on the next request.
 alone sees the switch as off. The guard refuses `testers` beside
 `"enabled": true`, under `function_env` or `web_env` (those switches have no
 account to ask about), and on a flag whose `private.<flag>_enabled()` gate does
-not ask `private.feature_flag_on_for()`: testers would find it off. Today the
-`mcp_*` flags ask it.
-
-A switch named in `HELD_OFF` (`scripts/prod_sync/lib/prod_config.mjs`) cannot
-be on for anyone, testers included, whatever its sign-off: the guard refuses
-it and says what has to land first. `mcp_gear_edit` is held until the per-app
-level check of issue #1684 P3.2 is in `private.mcp_gear_edit_caller()`
-(decisions § 3198); the change that lands the check removes the entry.
+not ask `private.feature_flag_on_for()`: testers would find it off. Every
+`mcp_*` flag asks it.
 
 `signoff` is required whenever `enabled` or `testers` is `true`. It is the URL of the GitHub
 issue, PR or comment that records the approval (for example the #1097
@@ -64,6 +58,20 @@ checkpoint comment), in a `jaredhoward-dev` repo (a link under the old
 `Absence0760` owner is refused, decisions § 2575), or a `reviews/` or `docs/`
 `.md` path. A `docs/` path must
 exist; `reviews/` is gitignored, so prefer a link.
+
+### The notice date on a connector switch
+
+`notice_sent_on` is the UTC day the policy change notice finished sending, the
+`sent_on` of `private.policy_notice_status()` (below). A connector switch needs
+it to be on for everyone, and the guard refuses the entry until 30 full days
+have passed: `"notice_sent_on": "2027-01-05"` opens it from 2027-02-05. A date
+that is malformed or in the future is refused anywhere, and a date on any other
+switch is held to the same 30 days. Off, and on for testers, need no date.
+
+A connector switch is an `mcp_*` flag, or one that a connector function in the
+migrations asks about (`connected_app_levels`, `recently_deleted`); nobody has
+to list a new one (decisions § 3234,
+[deployment.md § The notice comes first](../../../docs/ops/deployment.md#the-notice-comes-first)).
 
 ```json
 {
@@ -115,11 +123,44 @@ Not here, because a backend release cannot reach them:
 transaction, and is recorded in `private.ops_task_runs` with its sha256 and
 result. See [tasks/README.md](tasks/README.md).
 
+## Sending a policy change notice
+
+Merging or releasing the code sends nothing. Each step below is a task file, so
+each is reviewed and runs once. Read
+[email.md § Policy change notice](../../../docs/features/email.md#policy-change-notice)
+first: it has the order of releases and who gets what.
+
+A test, to the only `app_admins` account (with none or several it refuses):
+
+```sql
+select private.set_ops_task_result(private.send_policy_notice_test('connector_changes'));
+```
+
+The send, once that email has arrived and been read:
+
+```sql
+select private.set_ops_task_result(
+  private.start_policy_notice('connector_changes', '<GitHub link to the sign-off>')
+);
+```
+
+A dry-run dispatch rolls both back and sends nothing. The rest, when needed:
+
+| Call | What it does |
+|---|---|
+| `private.policy_notice_status('connector_changes')` | Read-only progress: `state` (`not_started`, `sending`, `paused`, `needs_attention`, `sent`), `accounts_left`, `counts`, and `sent_on`, null until everyone has been dealt with. Safe to run by hand. |
+| `private.set_policy_notice_paused('connector_changes', true)` | Holds it; `false` goes on from where it stopped. In an emergency run it by hand, as under Emergency fallback. |
+| `private.retry_policy_notice_failures('connector_changes')` | Tries the `failed` emails again, after five refusals each. |
+| `private.give_up_policy_notice_failures('connector_changes')` | Counts them as not reached, so the notice can finish. |
+
+`sent_on` is the notice date. The 30 days count from it, never from the day the
+task ran.
+
 ## Checks
 
 `node scripts/prod_sync/check_prod_config.mjs` (in CI beside the parks checks,
 and again by the release before any stage runs) checks the shape, the
-sign-offs, that every name exists where it is read, the `function_env`
+sign-offs, the notice date on a connector switch, that every name exists where it is read, the `function_env`
 allow-list, paired web flags, cron invokers and task file names. Its tests are
 `scripts/prod_sync/lib/prod_config.test.mjs` and
 `scripts/prod_sync/lib/config_stages.test.mjs`; the database half is

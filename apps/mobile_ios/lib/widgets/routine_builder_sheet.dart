@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, FieldColumn, ListCard, SectionHeader;
 
 import '../gym_prs.dart' show namesAnExercise, normaliseExerciseName;
+import '../l10n/locale_support.dart';
+import '../l10n/number_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'entry_field_grid.dart';
 import '../metrics.dart';
 import '../local_routine_store.dart';
 import '../preferences.dart';
-import '../routine_editor_build.dart';
-import '../typed_decimal.dart';
+import '../routine_edit.dart';
 import 'full_screen_form.dart';
 import 'metric_label.dart';
 import '../screen_names.dart';
@@ -18,6 +20,11 @@ import '../screen_names.dart';
 /// [seedTitle] to prefill it (e.g. the output of `routineFromWorkout` for a
 /// "Save as routine" promotion). Resolves the created routine's id when saved,
 /// null when the user backed out.
+///
+/// With [existing] it edits that routine, whose author the caller has checked,
+/// and resolves its id. [onSaveUnfinished], when a session of the routine is
+/// still open, keeps its [unfinishedSets] as they are and answers whether that
+/// worked; the form offers it first.
 ///
 /// Flutter twin of web `RoutineEditor.svelte`: a free-text exercise name with
 /// history autocomplete, a per-exercise modality picker that swaps the target
@@ -30,13 +37,18 @@ Future<String?> showRoutineBuilderSheet({
   List<RoutineSeedExercise>? seedExercises,
   String seedTitle = '',
   List<String> suggestions = const [],
+  StoredRoutine? existing,
+  int unfinishedSets = 0,
+  Future<bool> Function()? onSaveUnfinished,
 }) {
   final l10n = AppLocalizations.of(context);
   final formKey = GlobalKey<_RoutineBuilderSheetState>();
   return showFullScreenForm<String>(
     context,
     name: ScreenName.routineForm,
-    title: l10n.gymRoutineEditorNewTitle,
+    title: existing == null
+        ? l10n.gymRoutineEditorNewTitle
+        : l10n.gymRoutineEditorEditTitle,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
     builder: (ctx) => RoutineBuilderSheet(
@@ -45,6 +57,9 @@ Future<String?> showRoutineBuilderSheet({
       seedExercises: seedExercises,
       seedTitle: seedTitle,
       suggestions: suggestions,
+      existing: existing,
+      unfinishedSets: unfinishedSets,
+      onSaveUnfinished: onSaveUnfinished,
     ),
   );
 }
@@ -93,12 +108,18 @@ class RoutineBuilderSheet extends StatefulWidget {
   final List<RoutineSeedExercise>? seedExercises;
   final String seedTitle;
   final List<String> suggestions;
+  final StoredRoutine? existing;
+  final int unfinishedSets;
+  final Future<bool> Function()? onSaveUnfinished;
   const RoutineBuilderSheet({
     super.key,
     required this.store,
     this.seedExercises,
     this.seedTitle = '',
     this.suggestions = const [],
+    this.existing,
+    this.unfinishedSets = 0,
+    this.onSaveUnfinished,
   });
 
   @override
@@ -110,72 +131,48 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
   late final TextEditingController _notesCtl;
   late List<_EditExercise> _exercises;
   // Per-field validation state (sign_up_screen idiom): the title error
-  // renders on the title field, the need-exercise flag on the
-  // (necessarily all-empty) exercise-name fields. _error stays for save
+  // renders on the title field, a missing exercise name on
+  // the empty name fields. _error stays for save
   // FAILURES only.
   String? _titleError;
-  bool _needExercise = false;
+  RoutineProblem? _problem;
   String? _error;
   bool _saving = false;
+  late final int _openedAtWipe;
+  late bool _unfinished = widget.onSaveUnfinished != null;
+
+  static final _weight = RoutineWeightFormat(
+    show: (kg) => kg == null
+        ? ''
+        : _displayStr(WeightFormat.toDisplay(kg, activeWeightUnit)),
+    parse: (raw) => WeightFormat.parseToKg(raw, activeWeightUnit),
+  );
 
   @override
   void initState() {
     super.initState();
-    _titleCtl = TextEditingController(text: widget.seedTitle);
-    _notesCtl = TextEditingController();
-    _exercises = _initExercises(widget.seedExercises);
+    final existing = widget.existing;
+    _openedAtWipe = widget.store.wipes;
+    _titleCtl =
+        TextEditingController(text: existing?.title ?? widget.seedTitle);
+    _notesCtl = TextEditingController(text: existing?.notes);
+    _exercises = existing == null
+        ? _initExercises(widget.seedExercises)
+        : [
+            for (final ex in editExercisesFrom(existing.exercises, _weight))
+              _EditExercise.from(ex),
+          ];
     _initialSnapshot = _snapshot();
   }
 
   late final String _initialSnapshot;
 
-  // Serialises every raw input so the guard fires on anything typed, and a
-  // seeded baseline reads clean until actually touched.
-  String _snapshot() {
-    final b = StringBuffer()
-      ..write(_titleCtl.text)
-      ..write('\u0000')
-      ..write(_notesCtl.text);
-    for (final ex in _exercises) {
-      b
-        ..write('\u0001')
-        ..write(ex.name.text)
-        ..write('\u0000')
-        ..write(ex.modality)
-        ..write('\u0000')
-        ..write(ex.progression)
-        ..write('\u0000')
-        ..write(ex.supersetWithNext)
-        ..write('\u0000')
-        ..write(ex.increment.text)
-        ..write('\u0000')
-        ..write(ex.percent.text)
-        ..write('\u0000')
-        ..write(ex.oneRm.text)
-        ..write('\u0000')
-        ..write(ex.targetRpe.text);
-      for (final s in ex.sets) {
-        b
-          ..write('\u0002')
-          ..write(s.setType)
-          ..write('\u0000')
-          ..write(s.reps.text)
-          ..write('\u0000')
-          ..write(s.repsMax.text)
-          ..write('\u0000')
-          ..write(s.weight.text)
-          ..write('\u0000')
-          ..write(s.rest.text)
-          ..write('\u0000')
-          ..write(s.duration.text)
-          ..write('\u0000')
-          ..write(s.distance.text)
-          ..write('\u0000')
-          ..write(s.rpe.text);
-      }
-    }
-    return b.toString();
-  }
+  // Fires on anything typed, and reads clean again once it is typed back.
+  String _snapshot() => [
+        _titleCtl.text,
+        _notesCtl.text,
+        exercisesSnapshot([for (final ex in _exercises) ex.toEdit()]),
+      ].join('\u0004');
 
   /// A save in flight; the form cannot be closed until it lands.
   bool get isBusy => _saving;
@@ -189,16 +186,13 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
         _EditExercise(
           name: ex.name,
           sets: ex.sets.isEmpty
-              ? [_EditSet()]
+              ? null
               : [
                   for (final s in ex.sets)
                     _EditSet(
                       reps: s.reps,
                       // Canonical kg -> display unit for the entry field.
-                      weight: s.weightKg == null
-                          ? ''
-                          : _displayStr(
-                              WeightFormat.toDisplay(s.weightKg!, activeWeightUnit)),
+                      weight: _weight.show(s.weightKg),
                     ),
                 ],
         ),
@@ -224,6 +218,26 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
     });
   }
 
+  void _moveExercise(int from, int to) {
+    setState(() => _exercises = moveExercise(_exercises, from, to));
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      AppLocalizations.of(context)
+          .gymRoutineEditorMoved(to + 1, _exercises.length),
+      Directionality.of(context),
+    );
+  }
+
+  Future<void> _saveUnfinished() async {
+    setState(() => _saving = true);
+    final kept = await widget.onSaveUnfinished!();
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (kept) _unfinished = false;
+    });
+  }
+
   void _addSet(_EditExercise ex) => setState(() => ex.sets.add(_EditSet()));
 
   void _removeSet(_EditExercise ex, int si) {
@@ -233,95 +247,48 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
     });
   }
 
-  Map<String, dynamic> _progressionParams(_EditExercise ex) {
-    final params = <String, dynamic>{};
-    final inc = WeightFormat.parseToKg(ex.increment.text, activeWeightUnit);
-    if (inc != null) params['incrementKg'] = inc;
-    if (ex.progression == 'percent_cycle') {
-      final pct = parseTypedDecimal(ex.percent.text);
-      final oneRm = WeightFormat.parseToKg(ex.oneRm.text, activeWeightUnit);
-      if (pct != null) params['percent'] = pct / 100;
-      if (oneRm != null) params['oneRmKg'] = oneRm;
-    }
-    if (ex.progression == 'rpe_autoreg') {
-      final rpe = parseTypedDecimal(ex.targetRpe.text);
-      if (rpe != null) params['targetRpe'] = rpe;
-    }
-    return params;
-  }
-
-  List<StoredRoutineExercise> _buildExercises() {
-    // Drop blank-named exercises first so superset linking only sees real rows
-    // (a blank row between two flagged blocks must not bridge them).
-    // Blank on the KEY: gym_routine_exercises.exercise_key carries
-    // `length(...) between 1 and 120`, so a name the canonical fold empties is
-    // a 23514 rather than a dropped row.
-    final named =
-        _exercises.where((e) => namesAnExercise(e.name.text)).toList();
-    if (named.isEmpty) return const [];
-    final groups = assignSupersetGroups([for (final e in named) e.supersetWithNext]);
-
-    final out = <StoredRoutineExercise>[];
-    for (var i = 0; i < named.length; i++) {
-      final ex = named[i];
-      final name = ex.name.text.trim();
-      final isRepModality =
-          ex.modality == 'weight_reps' || ex.modality == 'bodyweight_reps';
-      out.add(StoredRoutineExercise(
-        exerciseName: name,
-        exerciseKey: normaliseExerciseName(name),
-        supersetGroup: groups[i].supersetGroup,
-        supersetOrder: groups[i].supersetOrder,
-        modality: ex.modality,
-        progression: ex.progression,
-        progressionParams: _progressionParams(ex),
-        sets: [
-          for (final s in ex.sets)
-            StoredRoutineSet(
-              setType: s.setType,
-              targetRepsMin: isRepModality ? int.tryParse(s.reps.text.trim()) : null,
-              targetRepsMax:
-                  isRepModality ? int.tryParse(s.repsMax.text.trim()) : null,
-              // Entry is in the display unit; store canonical kg.
-              targetWeightKg: ex.modality == 'weight_reps'
-                  ? WeightFormat.parseToKg(s.weight.text, activeWeightUnit)
-                  : null,
-              targetRpe: parseTypedDecimal(s.rpe.text),
-              restS: int.tryParse(s.rest.text.trim()),
-              targetDurationS:
-                  ex.modality == 'time' ? int.tryParse(s.duration.text.trim()) : null,
-              targetDistanceM: ex.modality == 'distance'
-                  ? parseTypedDecimal(s.distance.text)
-                  : null,
-            ),
-        ],
-      ));
-    }
-    return out;
-  }
-
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final title = _titleCtl.text.trim();
-    final exercises = _buildExercises();
+    final form = [for (final ex in _exercises) ex.toEdit()];
     // Validate both in one pass so each invalid field is flagged inline
     // at once (sign_up_screen idiom).
     setState(() {
       _titleError = title.isEmpty ? l10n.gymRoutineEditorNeedTitle : null;
-      _needExercise = exercises.isEmpty;
+      _problem = routineProblem(form);
+      _error = _problem == RoutineProblem.repsRange
+          ? l10n.gymRoutineEditorRepsRange
+          : null;
     });
-    if (title.isEmpty || exercises.isEmpty) return;
+    if (title.isEmpty || _problem != null) return;
+    final existing = widget.existing;
+    // Saving an untouched form would move the routine's version under every
+    // other open copy for no change.
+    if (existing != null && !isDirty) {
+      Navigator.pop(context);
+      return;
+    }
     setState(() {
       _error = null;
       _saving = true;
     });
     try {
       final notes = _notesCtl.text.trim();
-      final stored = await widget.store.createLocal(
-        title: title,
-        notes: notes.isEmpty ? null : notes,
-        exercises: exercises,
-      );
+      final exercises = buildRoutineExercises(form, _weight);
+      final stored = existing == null
+          ? await widget.store.createLocal(
+              title: title,
+              notes: notes.isEmpty ? null : notes,
+              exercises: exercises,
+            )
+          : await widget.store.updateLocal(
+              existing,
+              openedAtWipe: _openedAtWipe,
+              title: title,
+              notes: notes.isEmpty ? null : notes,
+              exercises: exercises,
+            );
+      if (stored == null) throw StateError('the routine is being deleted');
       if (mounted) Navigator.pop(context, stored.id);
     } catch (e) {
       debugPrint('routine_builder_sheet: save failed: $e');
@@ -346,6 +313,22 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
         onPressed: _save,
       ),
       children: [
+        if (widget.existing case final existing?) ...[
+          if (_unfinished) ...[
+            _unfinishedCard(theme, l10n),
+            const SizedBox(height: 16),
+          ],
+          Text(
+            [
+              l10n.gymRoutineEditorLoggedKept,
+              if (existing.clubId != null || existing.isPublicTemplate)
+                l10n.gymRoutineEditorSharedNote,
+            ].join(' '),
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+        ],
         SectionHeader(label: l10n.gymRoutineEditorTitleLabel),
         const SizedBox(height: 8),
         TextField(
@@ -400,6 +383,25 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
       ],
     );
   }
+
+  Widget _unfinishedCard(ThemeData theme, AppLocalizations l10n) => ListCard(
+        margin: EdgeInsets.zero,
+        dense: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.gymRoutineEditorUnfinished(widget.unfinishedSets),
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _saving ? null : _saveUnfinished,
+              child: Text(l10n.gymDraftSave),
+            ),
+          ],
+        ),
+      );
 
   String _setTypeLabel(String s, AppLocalizations l10n) {
     switch (s) {
@@ -456,6 +458,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
     final isRep =
         ex.modality == 'weight_reps' || ex.modality == 'bodyweight_reps';
     return ListCard(
+      key: ObjectKey(ex),
       margin: const EdgeInsets.only(bottom: AppSpace.smPlus),
       dense: true,
       child: Column(
@@ -496,12 +499,32 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
             const SizedBox(height: 8),
             for (var si = 0; si < ex.sets.length; si++)
               _setRow(ex, ex.sets[si], si, isRep, theme, l10n),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => _addSet(ex),
-                child: Text(l10n.gymEditorAddSet),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => _addSet(ex),
+                      child: Text(l10n.gymEditorAddSet),
+                    ),
+                  ),
+                ),
+                if (_exercises.length > 1) ...[
+                  IconButton(
+                    tooltip: l10n.gymRoutineEditorMoveUp,
+                    icon: const Icon(Icons.arrow_upward),
+                    onPressed: i == 0 ? null : () => _moveExercise(i, i - 1),
+                  ),
+                  IconButton(
+                    tooltip: l10n.gymRoutineEditorMoveDown,
+                    icon: const Icon(Icons.arrow_downward),
+                    onPressed: i == _exercises.length - 1
+                        ? null
+                        : () => _moveExercise(i, i + 1),
+                  ),
+                ],
+              ],
             ),
             if (i != _exercises.length - 1)
               SwitchListTile(
@@ -514,6 +537,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
               ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
+              initiallyExpanded: ex.progression != 'none',
               title: Text(l10n.gymRoutineAdvanced, style: theme.textTheme.bodySmall),
               childrenPadding: const EdgeInsets.only(bottom: 8),
               children: [_advancedBody(ex, theme, l10n)],
@@ -528,6 +552,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
     // The set's type and its remove button on one line, its numbers in a
     // grid under them, so no name is cut on a phone (issue #1374 TO-7).
     return Padding(
+      key: ObjectKey(s),
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         children: [
@@ -567,6 +592,11 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
           const SizedBox(height: 12),
           EntryFieldGrid(
             onChanged: _clearError,
+            hints: {
+              if (percentTarget(s.toEdit()) case final percent?)
+                s.weight: l10n.gymPercentOfMax(
+                    formatTrimmed(percent, activeLocaleTag)),
+            },
             fields: [
               if (isRep) ...[
                 (
@@ -682,12 +712,18 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           hintText: l10n.gymEditorExercisePlaceholder,
-          errorText: _needExercise && !namesAnExercise(ex.name.text)
-              ? l10n.gymRoutineEditorNeedExercise
-              : null,
+          errorText: namesAnExercise(ex.name.text)
+              ? null
+              : switch (_problem) {
+                  RoutineProblem.needExercise =>
+                    l10n.gymRoutineEditorNeedExercise,
+                  RoutineProblem.needExerciseName when ex.stored != null =>
+                    l10n.gymRoutineEditorNeedExerciseName,
+                  _ => null,
+                },
         );
     void clearNeedExercise(String _) {
-      if (_needExercise) setState(() => _needExercise = false);
+      if (_problem != null) setState(() => _problem = null);
     }
 
     if (widget.suggestions.isEmpty) {
@@ -772,63 +808,95 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
 }
 
 class _EditSet {
-  String setType;
-  final TextEditingController reps;
-  final TextEditingController repsMax;
-  final TextEditingController weight;
-  final TextEditingController rest;
-  final TextEditingController duration;
-  final TextEditingController distance;
-  final TextEditingController rpe;
   _EditSet({String reps = '', String weight = ''})
-      : setType = 'working',
-        reps = TextEditingController(text: reps),
-        repsMax = TextEditingController(),
-        weight = TextEditingController(text: weight),
-        rest = TextEditingController(),
-        duration = TextEditingController(),
-        distance = TextEditingController(),
-        rpe = TextEditingController();
+      : this.from(RoutineEditSet(fields: {
+          RoutineSetField.reps: reps,
+          RoutineSetField.weight: weight,
+        }));
+
+  _EditSet.from(this._source)
+      : setType = _source.setType,
+        _fields = {
+          for (final f in RoutineSetField.values)
+            f: TextEditingController(text: _source.fields[f]),
+        };
+
+  final RoutineEditSet _source;
+  final Map<RoutineSetField, TextEditingController> _fields;
+  String setType;
+
+  TextEditingController get reps => _fields[RoutineSetField.reps]!;
+  TextEditingController get repsMax => _fields[RoutineSetField.repsMax]!;
+  TextEditingController get weight => _fields[RoutineSetField.weight]!;
+  TextEditingController get rest => _fields[RoutineSetField.rest]!;
+  TextEditingController get duration => _fields[RoutineSetField.duration]!;
+  TextEditingController get distance => _fields[RoutineSetField.distance]!;
+  TextEditingController get rpe => _fields[RoutineSetField.rpe]!;
+
+  RoutineEditSet toEdit() => RoutineEditSet(
+        setType: setType,
+        fields: {for (final f in _fields.entries) f.key: f.value.text},
+        stored: _source.stored,
+        shown: _source.shown,
+      );
+
   void dispose() {
-    reps.dispose();
-    repsMax.dispose();
-    weight.dispose();
-    rest.dispose();
-    duration.dispose();
-    distance.dispose();
-    rpe.dispose();
+    for (final c in _fields.values) {
+      c.dispose();
+    }
   }
 }
 
 class _EditExercise {
+  _EditExercise({String name = '', List<_EditSet>? sets})
+      : this._(RoutineEditExercise(name: name), sets ?? [_EditSet()]);
+
+  _EditExercise.from(RoutineEditExercise source)
+      : this._(source, [for (final s in source.sets) _EditSet.from(s)]);
+
+  _EditExercise._(this._source, this.sets)
+      : name = TextEditingController(text: _source.name),
+        modality = _source.modality,
+        progression = _source.progression,
+        supersetWithNext = _source.supersetWithNext,
+        _params = {
+          for (final f in RoutineParamField.values)
+            f: TextEditingController(text: _source.params[f]),
+        };
+
+  final RoutineEditExercise _source;
   final TextEditingController name;
-  final FocusNode nameFocus;
+  final FocusNode nameFocus = FocusNode();
   final List<_EditSet> sets;
   String modality;
   String progression;
   bool supersetWithNext;
-  final TextEditingController increment;
-  final TextEditingController percent;
-  final TextEditingController oneRm;
-  final TextEditingController targetRpe;
-  _EditExercise({String name = '', List<_EditSet>? sets})
-      : name = TextEditingController(text: name),
-        nameFocus = FocusNode(),
-        sets = sets ?? [_EditSet()],
-        modality = 'weight_reps',
-        progression = 'none',
-        supersetWithNext = false,
-        increment = TextEditingController(),
-        percent = TextEditingController(),
-        oneRm = TextEditingController(),
-        targetRpe = TextEditingController();
+  final Map<RoutineParamField, TextEditingController> _params;
+
+  StoredRoutineExercise? get stored => _source.stored;
+  TextEditingController get increment =>
+      _params[RoutineParamField.incrementKg]!;
+  TextEditingController get percent => _params[RoutineParamField.percent]!;
+  TextEditingController get oneRm => _params[RoutineParamField.oneRm]!;
+  TextEditingController get targetRpe => _params[RoutineParamField.targetRpe]!;
+
+  RoutineEditExercise toEdit() => RoutineEditExercise(
+        name: name.text,
+        modality: modality,
+        progression: progression,
+        supersetWithNext: supersetWithNext,
+        params: {for (final p in _params.entries) p.key: p.value.text},
+        sets: [for (final s in sets) s.toEdit()],
+        stored: _source.stored,
+        shown: _source.shown,
+      );
+
   void dispose() {
     name.dispose();
     nameFocus.dispose();
-    increment.dispose();
-    percent.dispose();
-    oneRm.dispose();
-    targetRpe.dispose();
+    for (final c in _params.values) {
+      c.dispose();
+    }
     for (final s in sets) {
       s.dispose();
     }

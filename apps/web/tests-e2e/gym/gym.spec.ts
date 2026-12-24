@@ -80,8 +80,8 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 		// Delete it via the confirm dialog → back to the list, row gone.
 		await page.getByRole('button', { name: 'Delete', exact: true }).click();
 		await page
+			.getByTestId('gym-delete-dialog')
 			.getByRole('button', { name: 'Delete', exact: true })
-			.last()
 			.click();
 		await expect(page).toHaveURL(/\/gym$/, { timeout: 10_000 });
 		await expect(page.locator('.workout-row', { hasText: title })).toHaveCount(0);

@@ -281,7 +281,7 @@ The update is acted on whatever its `updates` object carries. Strava's webhook d
 
 The documentation does not say whether Strava sends an update event at all for a move between Everyone and Followers. If it sends none, the run keeps its audience here until the next update event for that activity.
 
-A run imported before this that is public here and private on Strava is counted by a sync (`wider_than_strava`), not changed: a sync does not record the audience either, so only the webhook's read does. The archive has no visibility column, so an archive import takes the runner's default alone and records no audience.
+A run imported before this that is public here and private on Strava is counted by a sync (`wider_than_strava`), not changed: a sync does not record the audience either, so only the webhook's read does. The archive has no visibility column, so an archive import is always private and records no audience.
 
 ### Shoes
 
@@ -758,7 +758,70 @@ Every mobile importer therefore derives the local `id` **deterministically from 
 
 ### What an import does not set off
 
-`private.run_is_import(source, metadata)` (migration `20280217100000`) is true for a run whose source is another service or whose metadata has `imported_from`. Such a run takes no default shoe (nor does any run older than seven days), sends no "finished" message to safety contacts, and, once it started over 24 hours ago, its matching, scoring, photo, climb and moving-time jobs go in the bulk lane behind everyone's ordinary work ([api_database.md § jobs](../backend/api_database.md#jobs)).
+`private.run_is_import(source, metadata)` (migration `20280217100000`) is true for a run whose source is another service or whose metadata has `imported_from`, or `restored_at` (a run a backup brought back, migration `20280422170000`). Such a run takes no default shoe (nor does any run older than seven days), sends no "finished" message to safety contacts, and, once it started over 24 hours ago, its matching, scoring, photo, climb and moving-time jobs go in the bulk lane behind everyone's ordinary work ([api_database.md § jobs](../backend/api_database.md#jobs)).
+
+A write that holds only imports, at least one of them over seven days old, awards its badges without a notification, a push or an email: years of history climb every tier in turn, and each tier used to be announced. A restored run is not announced to followers however recent it is ([decisions § 3209](../architecture/decisions.md)).
+
+### What each way in sets off
+
+Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../architecture/decisions.md)). **Yes** is what should happen. A cell names a rule below the table, and the rule names its test. **Open** is a known gap.
+
+| Way in | Who can see it | Followers told | Badges, records | Safety contacts, default shoe | Challenges, clubs | Park course boards | Same run by two sources | Same import twice, or resumed |
+|---|---|---|---|---|---|---|---|---|
+| Strava archive, web | Private (V1) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | Only a course the runner picks (P1) | Skipped (D1) | Adds nothing (R1) |
+| Strava archive, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| Connected Strava, past activities | Default, never wider than on Strava (V3) | No, over a day old (F2) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D4) | Adds nothing (R3) |
+| Connected Strava, new activity | V3 | Yes, once each (F2) | Announced (B3) | No (S1) | Counted once (C1) | P1 | Skipped (D5); **open** O1 | Adds nothing (R3) |
+| Garmin export, `.fit`, `.gpx`, `.tcx`, web | Private (V4) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D1) | Adds nothing (R1) |
+| Health Connect, HealthKit | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| CSV, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| Backup restore, web | As it was (V5) | No (F3) | Quiet when old (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
+| Backup restore, phone | As it was (V5); private when restored before signing in (V6) | No (F3) | Quiet when old (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
+
+**Who can see it**
+
+- V1: `strava-zip.ts` sends private whatever the runner's default (`strava_archive_import.test.ts`).
+- V2: the phone's importers send no visibility, and a run without one is private (`save_imported_runs_test.dart`, `imports_quiet_private_once_test.sql`).
+- V3: [§ Who can see an imported run](#who-can-see-an-imported-run) (`_shared/strava.test.ts`, `handler_strava_event_test.go`).
+- V4: a Garmin file does not say who could see the activity on Garmin Connect, so all three savers in `garmin-zip.ts` send private. Until § 3209 they took the runner's default, and a public one published the whole history (`garmin_import_guard.test.ts`).
+- V5: a restore keeps the visibility the runner chose for each run (`restore_accounts.test.ts`, `backup_accounts_test.dart`). On the phone, a run or route the account still holds keeps who can see it now, not what the file says ([decisions § 3211](../architecture/decisions.md)).
+- V6: a run on the phone carries no visibility, so one restored there before signing in goes up private, or leaves the account's own row as it is. A route already on the phone keeps its setting (`backup_test.dart`).
+
+**Followers told**
+
+- F1: only a public run is announced, and these are private.
+- F2: `notify_run_completed` tells each follower once, for a public run under 24 hours old (`imports_quiet_private_once_test.sql`).
+- F3: a run with `restored_at` is never announced (same file; the stamp is in `restore_accounts.test.ts` and `backup_accounts_test.dart`).
+- The following feed shows public runs of the last 14 days and groups badges into one row per person per day ([achievements.md](achievements.md)), so old runs reach neither.
+
+**Badges and records**
+
+- B1: badges are awarded, and announced only when the write holds a run that was recorded here or is under seven days old (`imports_quiet_private_once_test.sql`).
+- B2: a personal record over seven days old is logged and not announced (`personal_record_notifications_test.sql`).
+- B3: a run synced on the day it was run is announced like any other.
+
+**Safety contacts, shoes, jobs**
+
+- S1: `run_is_import` (`imports_side_effects_test.sql`, `jobs_import_backlog_test.sql`).
+- S2: the same, by way of `restored_at` (`imports_quiet_private_once_test.sql`).
+
+**Challenges, clubs and courses**
+
+- C1: totals are recomputed from the runs held, so a run held once counts once (`imports_recompute_challenges_test.sql`).
+- P1: an imported effort on a park course is `unclaimed` until the runner says they ran that course, so it earns no place and no course badge (`park_course_unclaimed_effort_test.sql`, [park_courses.md](park_courses.md)).
+
+**The same run twice**
+
+- D1: compared with every run on the account, whatever its source, and the import refuses to start when those runs cannot be read to the end. The Garmin importer used to carry on with a short list (`garmin_paged_identities.test.ts`, `garmin_import_guard.test.ts`).
+- D2: compared with the runs on the phone (`cross_source_dedup_test.dart`).
+- D3: `ApiClient.saveImportedRuns` also compares with the server, for a run another phone, the website or connected Strava added since the last sync (`save_imported_runs_near_test.dart`). An import whose upload was put off makes the same comparison in `saveRunsBatch`, which every later push uses (`save_runs_batch_imports_test.dart`): the account's copy is kept and the phone's gives way, unless the phone's has a trace, a route, a name, notes or an edit the account's lacks. That one stays on the phone, is not uploaded or retried, and its page asks the runner (`yield_to_stored_test.dart`). When the comparison cannot be made the run waits on the phone. A recorded run is never compared.
+- D4, D5: [§ Cross-provider near-duplicate guard](#cross-provider-near-duplicate-guard) (`_shared/strava.test.ts`, `cross_provider_test.go`).
+- D6: a run the account already holds from another source is skipped (`restore_accounts.test.ts`, `backup_accounts_test.dart`). Before signing in, the phone compares with its own runs, and the upload makes the D3 comparison. Two runs that were both in the backup both come back.
+- R1: the provider's own id, then D1. R2: the id derived from `external_id`, and an insert that cannot replace a row (`save_imported_runs_test.dart`). R3: the unique index on `(user_id, external_id)` (`imports_quiet_private_once_test.sql`). R4: a run already here by id or `external_id` is skipped (`restore_accounts.test.ts`).
+
+**Open**
+
+- O1: the worker compares a new activity with the runs around it. When that read fails it saves nothing and the job is retried on the Strava schedule (decisions § 3212). A run recorded here and uploaded after its Strava copy arrived is kept on purpose: a recording is never refused.
 
 ### Where an imported run counts
 
@@ -786,10 +849,10 @@ Every ingest path adds a start-time + distance near-duplicate guard **across all
 
 The algorithm is kept byte-identical across every runtime so no provider drifts:
 
-- **Web** — `isCrossProviderDuplicate` in `apps/web/src/lib/integrations/garmin_dedupe.ts` (Garmin ZIP importer).
+- **Web** — `isCrossProviderDuplicate` in `apps/web/src/lib/integrations/garmin_dedupe.ts` (Garmin and Strava file importers, backup restore).
 - **Edge Function** — the same helper in `apps/backend/supabase/functions/_shared/strava.ts` (the `strava-import` backfill / manual sync).
-- **Go worker** — `IsCrossProviderDuplicate` in `apps/job_worker/internal/cross_provider.go`. This is the worker's Strava webhook path (`kind='strava_event'`): a dual-connected runner's Garmin-to-Strava auto-upload fires the webhook in real time, so the guard runs here on every ingest, querying only the runs within ±180 s of the candidate (a bounded index range, not the whole history).
-- **Mobile** — `isCrossSourceDuplicate` in `apps/mobile_android/lib/cross_source_dedup.dart` (the Strava ZIP / Health Connect / CSV importers, applied in `import_screen.dart`'s save loop). Same 180 s / 5 %-of-larger math, plus two mobile-specific guards: it compares cross-source only (same-source re-imports are handled by the stable local id above — a re-import maps to the same `Run.id`, so the local store and the server `(user_id, external_id)` upsert both dedupe idempotently) and ignores a zero-distance existing run.
+- **Go worker** — `IsCrossProviderDuplicate` in `apps/job_worker/internal/cross_provider.go`. This is the worker's Strava webhook path (`kind='strava_event'`): a dual-connected runner's Garmin-to-Strava auto-upload fires the webhook in real time, so the guard runs here on every ingest, querying only the runs within ±180 s of the candidate (a bounded index range, not the whole history). A query that fails puts the job back in the queue; the run is never saved unchecked.
+- **Mobile** — `isCrossSourceDuplicate` in `apps/mobile_android/lib/cross_source_dedup.dart` (the Strava ZIP / Health Connect / CSV importers, applied in `import_screen.dart`'s save loop). Same 180 s / 5 %-of-larger math (`isSameEffort` in `packages/core_models/lib/src/same_effort.dart`, which `ApiClient.saveImportedRuns` and `saveRunsBatch` also use against the server), plus two mobile-specific guards: it compares cross-source only (same-source re-imports are handled by the stable local id above — a re-import maps to the same `Run.id`, so the local store and the server `(user_id, external_id)` upsert both dedupe idempotently) and ignores a zero-distance existing run.
 
 The Strava backfill (`strava-import`) and the Garmin ZIP importer (`garmin-zip.ts`) fetch every existing run's `started_at` + `distance_m` once per import for this check — **paged** in 1000-row chunks (`collectRunIdentities`, mirroring the `fetchRuns` workaround) because PostgREST silently caps an unbounded SELECT at 1000 rows, which for the 1000+-run pros this guard protects would otherwise compare against an arbitrary slice and re-import duplicates anyway.
 

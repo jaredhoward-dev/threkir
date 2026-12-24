@@ -245,6 +245,7 @@ final class RunHapticsBridge {
     "step_work": 3,
     "step_ease": 2,
     "workout_complete": 4,
+    "switch_sides": 1,
     "pace_speed_up": 2,
     "pace_slow_down": 1,
   ]

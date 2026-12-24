@@ -1,0 +1,147 @@
+name: Park closure dates
+
+# Weekly refresh of the closure dates in the park specs (issue #1647,
+# decisions § 3206). scripts/parks/closure_dates.mjs lists the dated closures
+# that need a fresh look (no reopening date, a reopening date passed or close,
+# a yearly season due a check, then the rest), re-reads the pages each one
+# cites, one request at a time and only where robots.txt allows, and says
+# whether the dates still agree. Where a page clearly states one new date the
+# run opens one draft pull request with that date, the rebuilt park and the
+# sentence it came from. Everything else is listed for a person. No course is
+# opened or closed here: that takes a merge and a backend release.
+#
+# Text from those pages is untrusted. It reaches this workflow only inside
+# the report files, never as a step output or in a command.
+on:
+  schedule:
+    # 07:43 UTC every Wednesday: two days after the parks re-check, off the
+    # top of the hour.
+    - cron: '43 7 * * 3'
+  workflow_dispatch:
+    inputs:
+      max_closures:
+        description: Closures to check in this run, most pressing first, at least 1
+        required: false
+        default: '40'
+      park:
+        description: Check one park only, as <region>/<slug> (for example us-va/virginia-creeper-trail)
+        required: false
+        default: ''
+
+# Read-only by default. Only `open-pr`, which runs no repository code and
+# reads no outside page, may push a branch and open the pull request.
+permissions:
+  contents: read
+
+concurrency:
+  group: parks-closure-dates
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Compare closure dates with their sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+
+      # The parks scripts import nothing outside the repository and Node's
+      # standard library, so there is no install step.
+      - name: Check the closure dates
+        id: check
+        env:
+          MAX_CLOSURES: ${{ inputs.max_closures || '40' }}
+          ONLY_PARK: ${{ inputs.park }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/parks-closure-dates"
+          args=(--report-json "$RUNNER_TEMP/parks-closure-dates/report.json" --report-md "$RUNNER_TEMP/parks-closure-dates/report.md" --max-closures "$MAX_CLOSURES")
+          if [ -n "$ONLY_PARK" ]; then
+            args+=(--park "$ONLY_PARK")
+          fi
+          status=0
+          node scripts/parks/closure_dates.mjs "${args[@]}" || status=$?
+          if [ -f "$RUNNER_TEMP/parks-closure-dates/report.md" ]; then
+            cat "$RUNNER_TEMP/parks-closure-dates/report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The closure date check stopped: an input was refused (max_closures must be a whole number from 1 to 9999, park must be an existing <region>/<slug>), a park spec has a malformed closure, every cited source failed to load, or no proposed date could be written (the run summary names each park and why). No pull request is opened."
+            exit 1
+          fi
+
+      - name: Collect the changed catalogue files
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git add --all -- scripts/parks/catalogue
+          git diff --cached --binary -- scripts/parks/catalogue > "$RUNNER_TEMP/parks-closure-dates/catalogue.patch"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parks-closure-dates
+          path: ${{ runner.temp }}/parks-closure-dates/
+          if-no-files-found: error
+          retention-days: 30
+
+  open-pr:
+    name: Open the pull request
+    needs: check
+    # A manual run from another branch reports and uploads, and opens nothing.
+    if: needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the closure dates branch
+      pull-requests: write # open the draft pull request
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the report and the changed files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parks-closure-dates
+          path: ${{ runner.temp }}/parks-closure-dates
+
+      # A draft, because a pull request opened with the workflow token starts
+      # no workflow runs: marking it ready for review by hand is the event
+      # that starts CI on it.
+      - name: Push the branch and open a draft pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: parks-closure-dates/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          open_count=$(gh pr list --repo "$REPO" --state open --search "head:parks-closure-dates/" --json isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
+          if [ "$open_count" -gt 0 ]; then
+            echo "::notice::A closure dates pull request is still open, so this run opens no second one. Its report is in this run's parks-closure-dates artifact."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git apply --index --include='scripts/parks/catalogue/*' "$RUNNER_TEMP/parks-closure-dates/catalogue.patch"
+          if git diff --cached --quiet; then
+            echo "::error::The check reported a new date and its patch changes nothing under scripts/parks/catalogue/. The report is in this run's parks-closure-dates artifact."
+            exit 1
+          fi
+          git commit --quiet --message "chore(parks): update closure dates from their cited sources"
+          gh auth setup-git
+          git push "https://github.com/$REPO.git" "$BRANCH"
+          gh pr create --repo "$REPO" --draft --base "$GITHUB_REF_NAME" --head "$BRANCH" \
+            --title "chore(parks): update closure dates from their cited sources" \
+            --body-file "$RUNNER_TEMP/parks-closure-dates/report.md"

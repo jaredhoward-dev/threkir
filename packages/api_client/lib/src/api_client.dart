@@ -10,6 +10,7 @@ import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_version_policy.dart';
+import 'change_requests.dart';
 import 'chunk.dart';
 import 'direct_messages.dart';
 import 'effort_rank.dart';
@@ -141,6 +142,29 @@ class GymRoutineDeleteRefused implements Exception {
   final String routineId;
   @override
   String toString() => 'GymRoutineDeleteRefused($routineId)';
+}
+
+/// What [ApiClient.saveGymRoutine] did. Only [saved] wrote anything.
+enum GymRoutineSaveStatus {
+  saved,
+
+  /// Someone else saved the routine since the version named was read.
+  changed,
+
+  /// It was deleted, or is not this runner's to edit.
+  gone,
+}
+
+/// What [ApiClient.moveToTrash] did.
+enum TrashMove {
+  moved,
+
+  /// The runner has no such live item: it is in the trash already, was deleted
+  /// for good, never reached the server, or belongs to someone else.
+  notFound,
+
+  /// The `recently_deleted` switch is off, so nothing was done.
+  off,
 }
 
 
@@ -1383,22 +1407,277 @@ class ApiClient {
   /// [RunPushOutcome.refused]. Finding the refused rows costs at most
   /// [kMaxRefusalProbes] extra requests a call; rows not reached by then are
   /// retryable too, and go up once the refused ones are held back.
+  ///
+  /// An import ([runIsImport]) the server has no row for is compared with the
+  /// account first, as [saveImportedRuns] does: this is the way up for one
+  /// whose own push was put off. One the account holds as another row is not
+  /// sent and is reported in [RunPushOutcome.alreadyStored]. When the
+  /// comparison cannot be made the imports are retryable and the rest still
+  /// go. A recorded run is never compared (decisions § 3211).
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
     int rowChunkSize = 100,
     void Function(int saved)? onProgress,
-  }) =>
-      _saveRuns(runs,
+  }) async {
+    final imports = [for (final r in runs) if (runIsImport(r)) r];
+    var check = const _ImportCheck();
+    final waiting = <String>{};
+    if (imports.isNotEmpty) {
+      try {
+        check = await _checkImports(imports);
+      } catch (e) {
+        if (imports.length == runs.length) rethrow;
+        debugPrint('saveRunsBatch: ${imports.length} imports wait, the '
+            'account could not be read: $e');
+        waiting.addAll(imports.map((r) => r.id));
+      }
+    }
+    final send = [
+      for (final r in runs)
+        if (!waiting.contains(r.id) && !check.storedAs.containsKey(r.id))
+          check.neverRestored.contains(r.id) ? _withoutRestoredAt(r) : r,
+    ];
+    RunPushOutcome outcome;
+    try {
+      outcome = await _saveRuns(send,
           uploadConcurrency: uploadConcurrency,
           rowChunkSize: rowChunkSize,
           onProgress: onProgress);
+    } catch (e) {
+      // What the comparison found stands whether or not the rest landed.
+      if (check.storedAs.isEmpty) rethrow;
+      debugPrint('saveRunsBatch: push failed after the comparison: $e');
+      outcome = RunPushOutcome(retryable: {for (final r in send) r.id});
+    }
+    return _noteTrashed(
+        send,
+        RunPushOutcome(
+          retryable: {...outcome.retryable, ...waiting},
+          blocked: outcome.blocked,
+          refused: outcome.refused,
+          alreadyStored: check.storedAs,
+          holdsMore: check.holdsMore,
+        ));
+  }
+
+  /// [outcome] with the members of [sent] that are in Recently deleted told
+  /// apart. The account skips such a row without an error and refuses its
+  /// files, so without this one reads as saved and the other as a failure to
+  /// try again for 28 days (decisions § 3237).
+  ///
+  /// An imported copy is given up like one the account already has. Any other
+  /// run is parked, so the runner says whether to keep it. When the check
+  /// fails, a run that cannot be found on the account waits for the next sync.
+  Future<RunPushOutcome> _noteTrashed(
+      List<Run> sent, RunPushOutcome outcome) async {
+    if (sent.isEmpty) return outcome;
+    final trashed = <String>{};
+    try {
+      final all = await trashedRunIds();
+      if (all.isEmpty) return outcome;
+      trashed.addAll([
+        for (final r in sent)
+          if (all.contains(r.id)) r.id,
+      ]);
+      // Skipped for its external id, under another id than the deleted one.
+      final named = [
+        for (final r in sent)
+          if ((r.externalId ?? '').isNotEmpty &&
+              !trashed.contains(r.id) &&
+              !outcome.failedIds.contains(r.id))
+            r.id,
+      ];
+      if (named.isNotEmpty) {
+        final landed = await fetchRunOwners(named);
+        trashed.addAll(named.where((id) => !landed.containsKey(id)));
+      }
+    } catch (e) {
+      debugPrint('runs in the trash not checked: ${safeErrorLabel(e)}');
+      return _withUnseenRetried(sent, outcome);
+    }
+    if (trashed.isEmpty) return outcome;
+    final imports = {
+      for (final r in sent)
+        if (trashed.contains(r.id) && runIsImport(r)) r.id,
+    };
+    return RunPushOutcome(
+      retryable: outcome.retryable.difference(trashed),
+      blocked: {
+        for (final e in outcome.blocked.entries)
+          if (!trashed.contains(e.key)) e.key: e.value,
+        for (final id in trashed.difference(imports))
+          id: RunPushBlockReason.deletedElsewhere,
+      },
+      refused: {
+        for (final e in outcome.refused.entries)
+          if (!trashed.contains(e.key)) e.key: e.value,
+      },
+      alreadyStored: {
+        ...outcome.alreadyStored,
+        for (final id in imports) id: id,
+      },
+      holdsMore: outcome.holdsMore,
+      inTrash: imports,
+    );
+  }
+
+  /// [outcome] with every member of [sent] it counts as saved, and the account
+  /// does not show, back among the ones to try again.
+  Future<RunPushOutcome> _withUnseenRetried(
+      List<Run> sent, RunPushOutcome outcome) async {
+    final unseen = {
+      for (final r in sent)
+        if (!outcome.failedIds.contains(r.id) &&
+            !outcome.alreadyStored.containsKey(r.id))
+          r.id,
+    };
+    if (unseen.isEmpty) return outcome;
+    try {
+      unseen.removeAll((await fetchRunOwners(unseen.toList())).keys);
+    } catch (e) {
+      debugPrint('saved runs not confirmed: ${safeErrorLabel(e)}');
+    }
+    return RunPushOutcome(
+      retryable: {...outcome.retryable, ...unseen},
+      blocked: outcome.blocked,
+      refused: outcome.refused,
+      alreadyStored: outcome.alreadyStored,
+      holdsMore: outcome.holdsMore,
+      inTrash: outcome.inTrash,
+    );
+  }
+
+  /// What the account already holds of [imports]. One held under its own id is
+  /// an ordinary update and is not compared, however near another run it is.
+  Future<_ImportCheck> _checkImports(List<Run> imports) async {
+    final userId = _signedInUserId();
+    const restoredAt = MetadataKeys.restoredAt;
+    final own = await readChunked<Map<String, dynamic>>(
+      [for (final r in imports) r.id],
+      (chunk) async => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, '
+              '$restoredAt:${RunRow.colMetadata}->>$restoredAt')
+          .eq(RunRow.colUserId, userId)
+          .inFilter(RunRow.colId, chunk),
+    );
+    final held = {
+      for (final row in own) row[RunRow.colId] as String: row[restoredAt],
+    };
+    final fresh = [
+      for (final r in imports) if (!held.containsKey(r.id)) r,
+    ];
+    final byExternalId = await _storedExternalIds(userId, fresh);
+    final near = await _storedEffortsOf(userId, [
+      for (final r in fresh) if (byExternalId[r.externalId] == null) r,
+    ]);
+    final stored = {
+      for (final r in fresh) r.id: ?byExternalId[r.externalId],
+      ...near,
+    };
+    return _ImportCheck(
+      storedAs: {for (final e in stored.entries) e.key: e.value.id},
+      holdsMore: _holdingMore(imports, stored),
+      neverRestored: {
+        for (final r in imports)
+          if (held.containsKey(r.id) &&
+              held[r.id] == null &&
+              (r.metadata?.containsKey(restoredAt) ?? false))
+            r.id,
+      },
+    );
+  }
+
+  static Run _withoutRestoredAt(Run run) => Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: {...?run.metadata}..remove(MetadataKeys.restoredAt),
+        createdAt: run.createdAt,
+      );
+
+  /// Which of [runs] hold a trace, a route or the runner's own words that the
+  /// account's row for the same run, in [stored], does not.
+  static Set<String> _holdingMore(
+          List<Run> runs, Map<String, _StoredRun> stored) =>
+      {
+        for (final r in runs)
+          if (stored[r.id] case final row?
+              when _heldBy(r).difference(row.has).isNotEmpty)
+            r.id,
+      };
+
+  static const _ownWordsKeys = [
+    MetadataKeys.title,
+    MetadataKeys.notes,
+    MetadataKeys.perceivedEffort,
+  ];
+
+  static final _storedRunColumns = [
+    RunRow.colId,
+    RunRow.colTrackUrl,
+    RunRow.colRouteId,
+    for (final key in _ownWordsKeys) '$key:${RunRow.colMetadata}->>$key',
+  ].join(', ');
+
+  static bool _present(Object? value) =>
+      value != null && '$value'.trim().isNotEmpty;
+
+  static Set<String> _heldBy(Run run) => {
+        if (run.track.isNotEmpty) RunRow.colTrackUrl,
+        if (_present(run.routeId)) RunRow.colRouteId,
+        for (final key in _ownWordsKeys)
+          if (_present(run.metadata?[key])) key,
+      };
+
+  static _StoredRun _storedRunFrom(Map<String, dynamic> row) => (
+        id: row[RunRow.colId] as String,
+        has: {
+          for (final key in [
+            RunRow.colTrackUrl,
+            RunRow.colRouteId,
+            ..._ownWordsKeys,
+          ])
+            if (_present(row[key])) key,
+        },
+      );
+
+  /// The account's row for each external id of [runs] it holds.
+  Future<Map<String, _StoredRun>> _storedExternalIds(
+      String userId, List<Run> runs) async {
+    final rows = await readChunked<Map<String, dynamic>>(
+      [
+        for (final r in runs)
+          if (r.externalId case final ext? when ext.isNotEmpty) ext,
+      ],
+      (chunk) async => _client
+          .from(RunRow.table)
+          .select('$_storedRunColumns, ${RunRow.colExternalId}')
+          .eq(RunRow.colUserId, userId)
+          .inFilter(RunRow.colExternalId, chunk),
+    );
+    return {
+      for (final row in rows)
+        row[RunRow.colExternalId] as String: _storedRunFrom(row),
+    };
+  }
 
   /// Push runs a bulk import read, adding only. A run the server already
   /// holds, matched on its external id, is left as it is there and reported
   /// in [RunPushOutcome.alreadyStored]: [saveRunsBatch]'s upsert would write
   /// the archive's values, and the phone's id, over a row whose title, notes
   /// and heart rate another client wrote (decisions § 3019).
+  ///
+  /// So is one the server holds from another source ([isSameEffort]). The
+  /// importers compare with the runs on this phone, and another phone, the
+  /// website or the connected Strava account may have added it since the last
+  /// sync (decisions § 3209).
   ///
   /// The rows carry no visibility, so each is born private.
   Future<RunPushOutcome> saveImportedRuns(
@@ -1407,36 +1686,66 @@ class ApiClient {
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
-    final externalIds = [
+    final storedAs = await _storedExternalIds(userId, runs);
+    final fresh = [for (final r in runs) if (storedAs[r.externalId] == null) r];
+    final near = await _storedEffortsOf(userId, fresh);
+    final stored = {
       for (final r in runs)
-        if (r.externalId case final ext? when ext.isNotEmpty) ext,
-    ];
-    final rows = await readChunked<Map<String, dynamic>>(
-      externalIds,
-      (chunk) async => _client
-          .from(RunRow.table)
-          .select('${RunRow.colId}, ${RunRow.colExternalId}')
-          .eq(RunRow.colUserId, userId)
-          .inFilter(RunRow.colExternalId, chunk),
-    );
-    final storedAs = <String, String>{
-      for (final row in rows)
-        row[RunRow.colExternalId] as String: row[RunRow.colId] as String,
+        if (storedAs[r.externalId] case final row? when row.id != r.id)
+          r.id: row,
+      ...near,
     };
     // One with our own id is a push whose answer was lost: it has landed.
-    final outcome = await _saveRuns(
-        [for (final r in runs) if (storedAs[r.externalId] == null) r],
-        insertOnly: true,
-        onProgress: onProgress);
-    return RunPushOutcome(
-      retryable: outcome.retryable,
-      blocked: outcome.blocked,
-      refused: outcome.refused,
-      alreadyStored: {
-        for (final r in runs)
-          if (storedAs[r.externalId] case final id? when id != r.id) r.id: id,
-      },
+    final send = [for (final r in fresh) if (near[r.id] == null) r];
+    final outcome =
+        await _saveRuns(send, insertOnly: true, onProgress: onProgress);
+    return _noteTrashed(
+        send,
+        RunPushOutcome(
+          retryable: outcome.retryable,
+          blocked: outcome.blocked,
+          refused: outcome.refused,
+          alreadyStored: {for (final e in stored.entries) e.key: e.value.id},
+          holdsMore: _holdingMore(runs, stored),
+        ));
+  }
+
+  /// For each of [runs] the server already holds as another row, that row.
+  /// Reads only the stretch of history [runs] cover.
+  Future<Map<String, _StoredRun>> _storedEffortsOf(
+      String userId, List<Run> runs) async {
+    if (runs.isEmpty) return const {};
+    final starts = [for (final r in runs) r.startedAt.toUtc()]..sort();
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('$_storedRunColumns, ${RunRow.colStartedAt}, '
+              '${RunRow.colDistanceM}')
+          .eq(RunRow.colUserId, userId)
+          .gte(RunRow.colStartedAt,
+              starts.first.subtract(kCrossSourceTimeWindow).toIso8601String())
+          .lte(RunRow.colStartedAt,
+              starts.last.add(kCrossSourceTimeWindow).toIso8601String()),
     );
+    final held = [
+      for (final row in rows)
+        (
+          run: _storedRunFrom(row),
+          startedAt: parseIsoStrictRequired(
+              row[RunRow.colStartedAt], RunRow.colStartedAt),
+          distanceMetres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+        ),
+    ];
+    final ownIds = {for (final h in held) h.run.id};
+    return {
+      for (final r in runs)
+        if (!ownIds.contains(r.id))
+          for (final h in held)
+            if (isSameEffort(
+                r.startedAt, r.distanceMetres, h.startedAt, h.distanceMetres))
+              r.id: h.run,
+    };
   }
 
   /// The start, distance and identity of every run the caller owns, for an
@@ -2601,6 +2910,12 @@ class ApiClient {
         );
   }
 
+  /// Take back files [uploadTrackBytes] and [uploadHrSeriesBytes] put up for a
+  /// run that was then not saved. Nothing else names them.
+  Future<void> removeRunFiles(List<String> paths) async {
+    await _client.storage.from(StorageBuckets.runs).remove(paths);
+  }
+
   /// Give an imported run already on the server the heart-rate series of its
   /// file, gzipped as [fetchHrSeries] reads it. A run that has a series, or
   /// that is not the caller's, is left alone, so a repeat writes nothing.
@@ -2811,14 +3126,19 @@ class ApiClient {
   /// unranged select at `db.max-rows` with a 200 and no flag, so a read whose
   /// contract is "every row" has to walk — and an OFFSET walk skips or
   /// repeats a row that is inserted or deleted while it runs.
+  ///
+  /// [pageTimeout] is each page's own: a limit on the whole walk would refuse a
+  /// long account every time it asked.
   Future<List<Map<String, dynamic>>> _walk(
     List<KeysetKey> order,
-    PostgrestFilterBuilder<PostgrestList> Function() query,
-  ) =>
+    PostgrestFilterBuilder<PostgrestList> Function() query, {
+    Duration? pageTimeout,
+  }) =>
       walkKeyset(order, (after, limit) async {
         var q = query();
         if (after != null) q = q.or(after);
-        return await _orderBy(q, order).limit(limit);
+        final page = _orderBy(q, order).limit(limit);
+        return await (pageTimeout == null ? page : page.timeout(pageTimeout));
       });
 
   /// Upsert a raw run row. The backup restore path builds these
@@ -2826,13 +3146,15 @@ class ApiClient {
   /// column survive untouched.
   ///
   /// A route, race listing or event that is gone since the backup was made
-  /// costs the run that link, never the run.
-  Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {
+  /// costs the run that link, never the run. False when the account skipped the
+  /// row because the runner deleted that run and can still restore it.
+  Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async {
     var next = row;
     for (;;) {
       try {
-        await _client.from(RunRow.table).upsert(next);
-        return;
+        final saved =
+            await _client.from(RunRow.table).upsert(next).select(RunRow.colId);
+        return saved.isNotEmpty;
       } on PostgrestException catch (e) {
         final link = deadRunLink(e);
         if (link == null || !next.containsKey(link)) rethrow;
@@ -2932,7 +3254,10 @@ class ApiClient {
       _routeRowsOrder,
       () => _client
           .from(RunRow.table)
-          .select('${RunRow.colId}, ${RunRow.colExternalId}')
+          .select('${RunRow.colId}, ${RunRow.colExternalId}, '
+              '${RunRow.colStartedAt}, ${RunRow.colDistanceM}, '
+              '${MetadataKeys.restoredAt}:'
+              '${RunRow.colMetadata}->>${MetadataKeys.restoredAt}')
           .eq(RunRow.colUserId, userId),
     );
     Future<Set<String>> idsOf(String table) async {
@@ -2949,6 +3274,19 @@ class ApiClient {
         for (final r in runs)
           if (r[RunRow.colExternalId] is String)
             r[RunRow.colExternalId] as String: r[RunRow.colId] as String,
+      },
+      runEfforts: [
+        for (final r in runs)
+          (
+            startedAt: parseIsoStrictRequired(
+                r[RunRow.colStartedAt], RunRow.colStartedAt),
+            distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+          ),
+      ],
+      restoredAtByRunId: {
+        for (final r in runs)
+          if (r[MetadataKeys.restoredAt] case final String at)
+            r[RunRow.colId] as String: at,
       },
       routeIds: await idsOf(RouteRow.table),
       gymWorkoutIds: await idsOf(GymWorkoutRow.table),
@@ -7552,6 +7890,33 @@ class ApiClient {
     ];
   }
 
+  /// Photos attached to the year's runs, and personal records set in the year.
+  /// Year bounds are UTC. Mirrors web `fetchRecapExtras`, a month recap's
+  /// whole-year counts included, so either client publishes the same numbers.
+  /// Throws on a failed read: a 0 would be published as the answer.
+  Future<({int photoCount, int personalRecordCount})> fetchRecapCounts(
+      int year) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('not signed in');
+    final start = DateTime.utc(year).toIso8601String();
+    final end = DateTime.utc(year + 1).toIso8601String();
+    final photos = await _client
+        .from(RunPhotoRow.table)
+        .select('id, runs!inner(started_at)')
+        .eq(RunPhotoRow.colOwnerId, uid)
+        .gte('runs.started_at', start)
+        .lt('runs.started_at', end)
+        .limit(1)
+        .count(CountOption.exact);
+    final records = await _client
+        .from(PersonalRecordRow.table)
+        .count(CountOption.exact)
+        .eq(PersonalRecordRow.colUserId, uid)
+        .gte(PersonalRecordRow.colAchievedAt, start)
+        .lt(PersonalRecordRow.colAchievedAt, end);
+    return (photoCount: photos.count, personalRecordCount: records);
+  }
+
   static const List<KeysetKey> _effortIdOrder = [
     KeysetKey(GlobalSegmentEffortRow.colId, ascending: true, nullsFirst: false),
   ];
@@ -9487,11 +9852,23 @@ class ApiClient {
     }
   }
 
+  /// Each workout's sets in turn, in `set_index` order: the
+  /// `gym_sets_workout (workout_id, set_index)` index, with `id` making it
+  /// total.
+  static const List<KeysetKey> _gymSetOrder = [
+    KeysetKey(GymSetRow.colWorkoutId, ascending: true, nullsFirst: false),
+    KeysetKey(GymSetRow.colSetIndex, ascending: true, nullsFirst: false),
+    KeysetKey(GymSetRow.colId, ascending: true, nullsFirst: false),
+  ];
+
   /// The signed-in user's recent workouts each paired with their sets,
   /// newest-started first. Two round-trips (workouts, then every set whose
   /// `workout_id` is in that page) grouped client-side — the shape
   /// [LocalGymStore.replaceFromServer] consumes so the offline cache and
   /// the list screen's volume / PR stats hydrate in one refresh.
+  ///
+  /// The sets are walked: a hundred sessions of twenty-odd sets pass
+  /// `db.max-rows`, and a cut read cost sessions their later sets.
   Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
       fetchGymWorkoutsWithSets({int limit = 50}) async {
     final uid = _client.auth.currentUser?.id;
@@ -9507,14 +9884,16 @@ class ApiClient {
     final ids = [for (final w in workouts) w[GymWorkoutRow.colId] as String];
     final ss = await readChunked(
       ids,
-      (chunk) async => _client
-          .from(GymSetRow.table)
-          .select()
-          .inFilter(GymSetRow.colWorkoutId, chunk)
-          .order(GymSetRow.colSetIndex, ascending: true),
+      (chunk) => _walk(
+        _gymSetOrder,
+        () => _client
+            .from(GymSetRow.table)
+            .select()
+            .inFilter(GymSetRow.colWorkoutId, chunk),
+      ),
     );
     final byWorkout = <String, List<Map<String, dynamic>>>{};
-    for (final raw in (ss as List).cast<Map<String, dynamic>>()) {
+    for (final raw in ss) {
       (byWorkout[raw[GymSetRow.colWorkoutId] as String] ??= []).add(raw);
     }
     return [
@@ -9525,6 +9904,31 @@ class ApiClient {
         ),
     ];
   }
+
+  /// Every set the signed-in user logged in a workout started at or before
+  /// [at], each with its workout's `started_at` under `gym_workouts`: the
+  /// history behind the page [fetchGymWorkoutsWithSets] returns, which an
+  /// all-time record has to be judged against. Only the columns a record
+  /// reads. Walked, because it is the longer part of a long history; a failed
+  /// page throws rather than answering with a shorter one.
+  Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return [];
+    return _walk(
+      _gymSetOrder,
+      () => _client
+          .from(GymSetRow.table)
+          .select('id, workout_id, set_index, exercise_name, reps, weight_kg, '
+              'gym_workouts!inner(started_at, user_id)')
+          .eq('gym_workouts.user_id', uid)
+          .lte('gym_workouts.started_at', at.toUtc().toIso8601String()),
+      pageTimeout: gymSetsPageTimeout,
+    );
+  }
+
+  /// How long one page of [fetchGymSetsUpTo] may take before the read fails.
+  @visibleForTesting
+  static Duration gymSetsPageTimeout = const Duration(seconds: 15);
 
   /// Session plans (session_planner.md P1) the caller can see: their own plans
   /// plus any plan owned by a club they belong to (RLS owns the authority).
@@ -9665,6 +10069,9 @@ class ApiClient {
             SessionPlanItemRow.colPerSide: it.perSide,
             SessionPlanItemRow.colTempo: it.tempo,
             SessionPlanItemRow.colCue: it.cue,
+            SessionPlanItemRow.colRepeats: it.repeats,
+            SessionPlanItemRow.colRestS: it.restS,
+            SessionPlanItemRow.colSideOrder: it.sideOrder,
           },
       ], onConflict: SessionPlanItemRow.colId);
     }
@@ -9712,22 +10119,25 @@ class ApiClient {
 
   /// Every logged activity in the half-open range [from, to), newest first.
   /// Bounded by the range rather than a row count: the view holds meals too,
-  /// so the newest N rows can stop short of a day not long past.
+  /// so the newest N rows can stop short of a day not long past. Walked, for
+  /// the reason [fetchFoodLog] gives.
   Future<List<ActivityRow>> fetchActivitiesBetween({
     required DateTime from,
     required DateTime to,
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return [];
-    final data = await _client
-        .from('activities')
-        .select('id, kind, started_at, summary')
-        .eq('user_id', uid)
-        .gte('started_at', from.toUtc().toIso8601String())
-        .lt('started_at', to.toUtc().toIso8601String())
-        .order('started_at', ascending: false);
+    final rows = await _walk(
+      _newestLoggedOrder,
+      () => _client
+          .from('activities')
+          .select('id, kind, started_at, summary')
+          .eq('user_id', uid)
+          .gte('started_at', from.toUtc().toIso8601String())
+          .lt('started_at', to.toUtc().toIso8601String()),
+    );
     return [
-      for (final raw in (data as List).cast<Map<String, dynamic>>())
+      for (final raw in rows)
         ?ActivityRow.fromRow(raw),
     ];
   }
@@ -9840,6 +10250,36 @@ class ApiClient {
   /// Delete a workout. `gym_sets` cascade via the FK.
   Future<void> deleteGymWorkout(String id) async {
     await _client.from(GymWorkoutRow.table).delete().eq(GymWorkoutRow.colId, id);
+  }
+
+  // ─────────────────── Changes connected apps asked for (#1684) ───────────────
+
+  /// What waits for the runner's answer, and what can still be undone, newest
+  /// first. Each of these three calls throws [ChangeRequestsOff] while the
+  /// server's switch is off.
+  Future<List<ChangeRequest>> fetchChangeRequests() => _changeRequestCall(
+      () async => parseChangeRequests(await _client.rpc(
+          'list_change_requests',
+          params: const {},
+          get: true)));
+
+  Future<ChangeAnswer> answerChangeRequest(String id,
+          {required bool approve}) =>
+      _changeRequestCall(() async => ChangeAnswer.parse(await _client.rpc(
+          'answer_change_request',
+          params: {'p_id': id, 'p_approve': approve})));
+
+  Future<ChangeUndo> undoChangeRequest(String id) =>
+      _changeRequestCall(() async => ChangeUndo.parse(
+          await _client.rpc('undo_change_request', params: {'p_id': id})));
+
+  Future<T> _changeRequestCall<T>(Future<T> Function() send) async {
+    try {
+      return await send();
+    } on PostgrestException catch (e) {
+      if (e.code == '0A000') throw const ChangeRequestsOff();
+      rethrow;
+    }
   }
 
   // ─────────────────── Gym routines (gym_programming.md P1) ───────────────────
@@ -10042,7 +10482,46 @@ class ApiClient {
         .delete()
         .eq(GymRoutineRow.colId, id)
         .select(GymRoutineRow.colId);
-    if (removed.isNotEmpty) return;
+    if (removed.isEmpty) await requireGymRoutineGone(id);
+  }
+
+  /// Saves an edit of a routine whole or not at all, over the version it was
+  /// made on (`save_gym_routine`, decisions § 3161). Mirrors web
+  /// `data.ts#updateGymRoutine`.
+  ///
+  /// [expectedLastModifiedAt] is the `last_modified_at` text that version was
+  /// read with. [exercises] go as the function takes them: `id`,
+  /// `exercise_name`, `superset_group`, `superset_order`, `modality`,
+  /// `progression`, `progression_params` and `sets`, in the order to store. An
+  /// exercise or set sent with its id keeps the columns no form shows (an
+  /// exercise's notes, a set's tempo).
+  Future<({GymRoutineSaveStatus status, String? lastModifiedAt})>
+      saveGymRoutine({
+    required String id,
+    required String expectedLastModifiedAt,
+    required String title,
+    String? notes,
+    required List<Map<String, dynamic>> exercises,
+  }) async {
+    final res = await _client.rpc('save_gym_routine', params: {
+      'p_id': id,
+      'p_expected_last_modified_at': expectedLastModifiedAt,
+      'payload': {'title': title, 'notes': notes, 'exercises': exercises},
+    });
+    final row = (res as List).cast<Map<String, dynamic>>().single;
+    final status = GymRoutineSaveStatus.values.asNameMap()[row['status']];
+    if (status == null) {
+      throw FormatException('save_gym_routine: unknown answer ${row['status']}');
+    }
+    return (
+      status: status,
+      lastModifiedAt: row['last_modified_at'] as String?,
+    );
+  }
+
+  /// Throws [GymRoutineDeleteRefused] when a routine that a delete did not
+  /// touch is still there.
+  Future<void> requireGymRoutineGone(String id) async {
     final still = await _client
         .from(GymRoutineRow.table)
         .select(GymRoutineRow.colId)
@@ -10050,6 +10529,108 @@ class ApiClient {
         .maybeSingle();
     if (still != null) throw GymRoutineDeleteRefused(id);
   }
+
+  // ─────────────────── Recently deleted (decisions § 3202) ───────────────────
+
+  /// Puts one of the runner's own items in the trash, where it stays 28 days.
+  /// Any failure but the switch being off throws, and nothing has moved.
+  Future<TrashMove> moveToTrash(String kind, String id) async {
+    final Object? answer;
+    try {
+      answer = await _client
+          .rpc('move_to_trash', params: {'p_kind': kind, 'p_id': id});
+    } on PostgrestException catch (e) {
+      if (e.code == _recentlyDeletedOffCode) return TrashMove.off;
+      rethrow;
+    }
+    return switch (answer) {
+      'moved' => TrashMove.moved,
+      'not_found' => TrashMove.notFound,
+      _ => throw FormatException('move_to_trash: unknown answer $answer'),
+    };
+  }
+
+  /// Removes an item from the trash for good. One that is not there, or a
+  /// switch that is off, leaves nothing to remove.
+  Future<void> deleteFromTrash(String kind, String id) async {
+    try {
+      await _client
+          .rpc('delete_for_good', params: {'p_kind': kind, 'p_id': id});
+    } on PostgrestException catch (e) {
+      if (e.code != _recentlyDeletedOffCode) rethrow;
+    }
+  }
+
+  /// Whether deleted items are kept for this runner, or null when the server
+  /// did not say. The switch has no question of its own: the list is refused
+  /// while it is off.
+  Future<bool?> recentlyDeletedOn() async {
+    try {
+      await _client.rpc('list_deleted_items', params: {'p_limit': 1}, get: true);
+      return true;
+    } on PostgrestException catch (e) {
+      return e.code == _recentlyDeletedOffCode ? false : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [recentlyDeletedOn] for runs, which have a switch of their own that no
+  /// read is refused by. Moving a run that cannot exist asks it and changes
+  /// nothing (decisions § 3237).
+  Future<bool?> recentlyDeletedRunsOn() async {
+    try {
+      return await moveToTrash('run', '00000000-0000-0000-0000-000000000000') !=
+          TrashMove.off;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The runner's runs that are in Recently deleted. Empty while the switch is
+  /// off; throws when it could not be read.
+  Future<Set<String>> trashedRunIds() async {
+    const page = 200;
+    final out = <String>{};
+    String? before;
+    for (;;) {
+      final List<dynamic> rows;
+      try {
+        rows = await _client.rpc('list_deleted_items',
+            params: {'p_before': ?before, 'p_limit': page}, get: true);
+      } on PostgrestException catch (e) {
+        if (e.code == _recentlyDeletedOffCode) return const {};
+        rethrow;
+      }
+      for (final row in rows) {
+        if (row['item_kind'] == 'run') out.add(row['item_id'] as String);
+      }
+      if (rows.length < page) return out;
+      before = rows.last['deleted_at'] as String;
+    }
+  }
+
+  /// Brings [runId] back from Recently deleted. True when it is back, now or
+  /// already; false when it is not there to restore. Throws when something
+  /// saved since has its place, or the server did not answer.
+  Future<bool> restoreTrashedRun(String runId) async {
+    final Object? answer;
+    try {
+      answer = await _client.rpc('restore_deleted_item',
+          params: {'p_kind': 'run', 'p_id': runId});
+    } on PostgrestException catch (e) {
+      if (e.code == _recentlyDeletedOffCode) return false;
+      rethrow;
+    }
+    return switch (answer) {
+      'restored' || 'already_restored' => true,
+      'not_found' => false,
+      _ => throw FormatException('restore_deleted_item: answered $answer'),
+    };
+  }
+
+  /// `feature_not_supported`, which only the switch raises in these functions.
+  static const _recentlyDeletedOffCode = '0A000';
 
   /// Club-owned gym routines published as templates (`gym_routines.club_id`
   /// set). RLS exposes these to club members. Mirrors web
@@ -10228,23 +10809,31 @@ class ApiClient {
 
   // ─────────────────── Nutrition / food log (Phase 4) ───────────────────
 
-  /// Food entries in the half-open day range [from, to), newest first.
+  /// `food_log` and the `activities` view, newest first; `id` breaks a tie.
+  static const List<KeysetKey> _newestLoggedOrder = [
+    KeysetKey('started_at', ascending: false, nullsFirst: true),
+    KeysetKey('id', ascending: false, nullsFirst: true),
+  ];
+
+  /// Food entries in the half-open day range [from, to), newest first. Walked:
+  /// the day's calories are a sum over it, and the diary's store drops any
+  /// synced entry in the range the read did not return.
   Future<List<FoodLogRow>> fetchFoodLog({
     required DateTime from,
     required DateTime to,
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return [];
-    final data = await _client
-        .from(FoodLogRow.table)
-        .select()
-        .eq(FoodLogRow.colUserId, uid)
-        .gte(FoodLogRow.colStartedAt, from.toUtc().toIso8601String())
-        .lt(FoodLogRow.colStartedAt, to.toUtc().toIso8601String())
-        .order(FoodLogRow.colStartedAt, ascending: false);
-    return (data as List)
-        .map((r) => FoodLogRow.fromJson(r as Map<String, dynamic>))
-        .toList();
+    final rows = await _walk(
+      _newestLoggedOrder,
+      () => _client
+          .from(FoodLogRow.table)
+          .select()
+          .eq(FoodLogRow.colUserId, uid)
+          .gte(FoodLogRow.colStartedAt, from.toUtc().toIso8601String())
+          .lt(FoodLogRow.colStartedAt, to.toUtc().toIso8601String()),
+    );
+    return rows.map(FoodLogRow.fromJson).toList();
   }
 
   /// The newest [limit] food entries, whatever day they are dated.
@@ -12814,6 +13403,8 @@ class OwnedRows {
   const OwnedRows({
     this.runIds = const {},
     this.runIdByExternalId = const {},
+    this.runEfforts = const [],
+    this.restoredAtByRunId = const {},
     this.routeIds = const {},
     this.gymWorkoutIds = const {},
     this.foodIds = const {},
@@ -12823,6 +13414,13 @@ class OwnedRows {
 
   /// `external_id` to run id, for the per-account unique index on it.
   final Map<String, String> runIdByExternalId;
+
+  /// When each run started and how far it went, to tell the same run held from
+  /// another source.
+  final List<({DateTime startedAt, double distanceMetres})> runEfforts;
+
+  /// When a backup brought each run back, for the runs one did.
+  final Map<String, String> restoredAtByRunId;
   final Set<String> routeIds;
   final Set<String> gymWorkoutIds;
   final Set<String> foodIds;
@@ -12921,7 +13519,8 @@ typedef SessionPlanBlockInput = ({
 
 /// One movement item in a [ApiClient.createSessionPlan] call. [kind] is the raw
 /// `'hold' | 'reps' | 'flow' | 'rest'` wire value; [blockId] references a
-/// [SessionPlanBlockInput.id] (or null for a flat, blockless plan).
+/// [SessionPlanBlockInput.id] (or null for a flat, blockless plan); [sideOrder]
+/// is `'alternate' | 'halfway'`.
 typedef SessionPlanItemInput = ({
   String id,
   String? blockId,
@@ -12933,6 +13532,9 @@ typedef SessionPlanItemInput = ({
   bool perSide,
   String? tempo,
   String? cue,
+  int repeats,
+  int? restS,
+  String sideOrder,
 });
 
 /// One row of the `activities` UNION view (runs + gym_workouts + food_log),
@@ -13040,6 +13642,28 @@ Map<String, dynamic> _runUpsertBody(Map<String, dynamic> json) {
 /// the server refuses. A handful of bad rows among a hundred costs about
 /// fourteen each; without a bound, a hundred bad rows cost two hundred.
 const int kMaxRefusalProbes = 64;
+
+/// A run the account holds, and which of the things a copy could add it has.
+typedef _StoredRun = ({String id, Set<String> has});
+
+/// What [ApiClient.saveRunsBatch] learnt about the imports in a push.
+class _ImportCheck {
+  const _ImportCheck({
+    this.storedAs = const {},
+    this.holdsMore = const {},
+    this.neverRestored = const {},
+  });
+
+  /// Runs the account holds as another row: the id here to the id there.
+  final Map<String, String> storedAs;
+
+  /// Those of them whose copy here holds something that row does not.
+  final Set<String> holdsMore;
+
+  /// Runs restored on this phone that the account had all along, so the stamp
+  /// that says a backup brought them back is not theirs to carry.
+  final Set<String> neverRestored;
+}
 
 class _RefusalProbe {
   final Map<String, String> refused = {};

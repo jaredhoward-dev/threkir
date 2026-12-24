@@ -253,6 +253,15 @@ product logged since does not block the old rows.
   confirmation says so before it starts.
 - An id the destination already holds is never changed. A run whose
   `external_id` the account already has under another id is skipped and counted.
+  So is a run the account has from another source, by start and
+  distance ([integrations.md](../features/integrations.md#cross-provider-near-duplicate-guard)).
+- A run a restore brings back is stamped `metadata.restored_at` (and keeps
+  that stamp when the same file is restored again), so the
+  database treats it as an import: followers and safety contacts are not told
+  about it again and it takes no default shoe (decisions § 3209, § 3211).
+- On the phone, a run or route the account still holds keeps who can see it
+  now: `is_public`, `followers_only` and `safety_audience` are left out of the
+  upsert. A row the restore adds takes the file's.
 
 Routes are written before runs, because the database refuses a run whose route
 is not there. A route, race listing or event that is gone costs the run that
@@ -264,7 +273,10 @@ could not be read, and that restoring the same file again brings it back
 (decisions § 3185).
 
 Before signing in, the phone restores into its own stores under the archive's
-ids, because there is no account to derive new ones from yet.
+ids, because there is no account to derive new ones from yet. A run the phone
+has from another source is skipped, a route already there keeps who can see it,
+and when the runs go up after signing in each is compared with the account
+(decisions § 3211).
 
 ## `routes.json`, `goals.json`, `profile.json`
 

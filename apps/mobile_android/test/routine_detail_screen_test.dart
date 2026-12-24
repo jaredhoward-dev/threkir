@@ -5,10 +5,12 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show PageHeading;
 
 import '../lib/auth_stream_error.dart' show appNavigatorKey;
 import '../lib/backend_timeout.dart' show kLocalSaveSyncWait;
+import '../lib/gym_routine_edit_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
@@ -82,6 +84,9 @@ class _DeleteApi extends _HistoryApi {
   bool asked = false;
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
   Future<void> deleteGymRoutine(String id) async {
     asked = true;
     await hold?.future;
@@ -129,6 +134,64 @@ Map<String, dynamic> _aggregate(
         completedCount ?? verdicts.where((v) => v == 'completed').length,
     'recent_sessions': recent,
   };
+}
+
+class _EditApi extends _HistoryApi {
+  _EditApi(this.answer);
+
+  static const newer = '2026-07-01T00:00:00.000Z';
+  GymRoutineSaveStatus answer;
+  final versions = <String>[];
+
+  @override
+  Future<({GymRoutineSaveStatus status, String? lastModifiedAt})>
+      saveGymRoutine({
+    required String id,
+    required String expectedLastModifiedAt,
+    required String title,
+    String? notes,
+    required List<Map<String, dynamic>> exercises,
+  }) async {
+    versions.add(expectedLastModifiedAt);
+    return (
+      status: answer,
+      lastModifiedAt: answer == GymRoutineSaveStatus.gone ? null : newer,
+    );
+  }
+
+  @override
+  Future<
+      ({
+        GymRoutineRow routine,
+        List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})>
+            exercises,
+      })?> fetchGymRoutineDetail(String id) async => null;
+
+  @override
+  Future<GymRoutineRow> createGymRoutine({
+    String? id,
+    required String title,
+    String? notes,
+    DateTime? lastModifiedAt,
+    List<GymRoutineExerciseInput> exercises = const [],
+  }) async =>
+      GymRoutineRow.fromJson(
+          {..._row(id!, title, authorId: 'me'), 'periodisation': 'none'});
+}
+
+class _PolicyApi extends _HistoryApi {
+  _PolicyApi({required this.android, required this.ios});
+
+  final String android;
+  final String ios;
+  final asked = <String>[];
+
+  @override
+  Future<AppVersionPolicy?> fetchAppVersionPolicy(String platform) async {
+    asked.add(platform);
+    return AppVersionPolicy(
+        minimum: platform == 'android' ? android : ios);
+  }
 }
 
 ClubView _club(String id, String name, String role) => ClubView(
@@ -437,6 +500,154 @@ void main() {
           describe: 'the deleted banner');
       expect(api.deleted, ['r-1']);
       expect(f.store.byId('r-1'), isNull);
+    });
+  });
+
+  group('the version policy', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      gymRoutineEditGate.debugReset();
+    });
+    tearDown(gymRoutineEditGate.debugReset);
+
+    Future<void> open(WidgetTester tester, _PolicyApi api) async {
+      final f = await _fixture('policy');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: 'me'))));
+      await tester
+          .pumpWidget(_app(f.store, f.gym, 'r-1', viewerId: 'me', api: api));
+      await pumpUntil(tester, () => api.asked.length == 2,
+          describe: 'both minimum versions to be read');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('that retires both old builds brings Edit', (tester) async {
+      await open(tester, _PolicyApi(android: '99.0.0', ios: '99.0.0'));
+      expect(find.byTooltip('Edit'), findsOneWidget);
+    });
+
+    testWidgets('that still lets one of them run keeps Edit away',
+        (tester) async {
+      await open(
+          tester,
+          _PolicyApi(
+              android: '99.0.0', ios: kLastVersionsResumingByPosition['ios']!));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.byTooltip('Edit'), findsNothing);
+    });
+  });
+
+  group('edit', () {
+    setUp(() => gymRoutineEditGate.value = true);
+    tearDown(() => gymRoutineEditGate.value = false);
+
+    Future<LocalRoutineStore> show(
+      WidgetTester tester, {
+      String authorId = 'me',
+      ApiClient? api,
+      Future<void> Function(LocalRoutineStore store)? before,
+    }) async {
+      final f = await _fixture('edit');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() async {
+        await f.store
+            .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: authorId)));
+        await before?.call(f.store);
+      });
+      await tester
+          .pumpWidget(_app(f.store, f.gym, 'r-1', viewerId: 'me', api: api));
+      await tester.pump();
+      return f.store;
+    }
+
+    Future<void> refusedEdit(LocalRoutineStore store, _EditApi api) async {
+      final opened = store.byId('r-1')!;
+      await store.updateLocal(opened,
+          openedAtWipe: store.wipes,
+          title: 'Mine',
+          exercises: opened.exercises);
+      await store.syncWithServer(api);
+      expect(store.byId('r-1')!.conflict, isNotNull);
+    }
+
+    testWidgets('is offered to the author once older versions have retired',
+        (tester) async {
+      await show(tester);
+      expect(find.byTooltip('Edit'), findsOneWidget);
+    });
+
+    testWidgets('is not offered before that', (tester) async {
+      gymRoutineEditGate.value = false;
+      await show(tester);
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.byTooltip('Edit'), findsNothing);
+    });
+
+    testWidgets('is not offered for someone else\'s routine', (tester) async {
+      await show(tester, authorId: 'them');
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.byTooltip('Edit'), findsNothing);
+    });
+
+    testWidgets('opens the routine in the form and saves it on this phone',
+        (tester) async {
+      final store = await show(tester);
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit routine'), findsWidgets);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Push day'), 'Chest day');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.text('Save routine'));
+      await tester.pump();
+      await tester.tap(find.text('Save routine'));
+      await pumpUntil(tester, () => tester.any(find.text('Routine saved')),
+          describe: 'the saved banner');
+      expect(store.byId('r-1')!.title, 'Chest day');
+      expect(store.byId('r-1')!.syncState, RoutineSyncState.pendingUpdate);
+    });
+
+    testWidgets('a routine changed elsewhere asks which version to keep',
+        (tester) async {
+      final api = _EditApi(GymRoutineSaveStatus.changed);
+      final store =
+          await show(tester, api: api, before: (s) => refusedEdit(s, api));
+      expect(find.text('This routine changed while you were editing'),
+          findsOneWidget);
+      expect(find.byTooltip('Edit'), findsNothing,
+          reason: 'the refused edit is answered first');
+      api.answer = GymRoutineSaveStatus.saved;
+      await tester.tap(find.text('Save mine over it'));
+      await pumpUntil(tester, () => tester.any(find.text('Routine saved')),
+          describe: 'the edit saved over the newer version');
+      expect(store.byId('r-1')!.syncState, RoutineSyncState.synced);
+      expect(api.versions.last, _EditApi.newer);
+      expect(find.text('This routine changed while you were editing'),
+          findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+    });
+
+    testWidgets('a routine deleted elsewhere can be saved as a new one',
+        (tester) async {
+      final api = _EditApi(GymRoutineSaveStatus.gone);
+      final store =
+          await show(tester, api: api, before: (s) => refusedEdit(s, api));
+      expect(find.text('This routine was deleted while you were editing'),
+          findsOneWidget);
+      await tester.tap(find.text('Save as a new routine'));
+      await pumpUntil(tester, () => store.byId('r-1') == null,
+          describe: 'the old routine to go');
+      await pumpUntil(tester, () => tester.any(find.text('Routine saved')),
+          describe: 'the saved banner');
+      expect(store.routines.single.title, 'Mine');
+      await tester.pumpAndSettle(const Duration(seconds: 10));
     });
   });
 

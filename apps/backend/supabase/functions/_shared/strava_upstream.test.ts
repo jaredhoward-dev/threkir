@@ -225,6 +225,36 @@ function heldRun(have: [boolean, boolean] | null, metadata: Record<string, unkno
 	};
 }
 
+/// A run that is only in Recently deleted. With `live`, the first write finds
+/// that it was restored meanwhile.
+function trashedRun(have: [boolean, boolean], audience: string | null, live: ReturnType<typeof heldRun> | null = null) {
+	const calls: Record<string, unknown>[] = [];
+	let restored = false;
+	// deno-lint-ignore no-explicit-any
+	const table = (data: unknown): any => {
+		// deno-lint-ignore no-explicit-any
+		const b: any = { eq: () => b, or: () => b, limit: () => b, select: () => b };
+		b.maybeSingle = () => Promise.resolve({ data, error: null });
+		return b;
+	};
+	return {
+		calls,
+		client: {
+			from: (name: string) =>
+				name === 'runs'
+					? (restored ? live!.client.from('runs') : table(null))
+					: table(restored ? null : { id: 'r', is_public: have[0], followers_only: have[1], strava_audience: audience }),
+			rpc: (name: string, args: Record<string, unknown>) => {
+				assertEquals(name, 'narrow_trashed_strava_run');
+				calls.push(args);
+				if (live) restored = true;
+				return Promise.resolve({ data: live === null, error: null });
+			},
+			// deno-lint-ignore no-explicit-any
+		} as any,
+	};
+}
+
 const EVERYONE: Partial<StravaActivity> = { private: false, visibility: 'everyone' };
 const FOLLOWERS: Partial<StravaActivity> = { private: false, visibility: 'followers_only' };
 const ONLY_ME: Partial<StravaActivity> = { private: true, visibility: 'only_me' };
@@ -345,6 +375,28 @@ Deno.test('an update narrows only when Strava is narrower than it was last seen'
 		assertEquals(writes, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }], label);
 		assertEquals(row!.metadata, { strava_audience: seen, notes: 'kept' }, label);
 	}
+});
+
+Deno.test('a run in Recently deleted is narrowed there, for its restore', async () => {
+	const { client, calls } = trashedRun([true, false], 'everyone');
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(ONLY_ME).fetchActivity), 'narrowed');
+	assertEquals(calls, [{
+		p_user_id: 'u',
+		p_run_id: 'r',
+		p_is_public: false,
+		p_followers_only: false,
+		p_strava_audience: 'only_me',
+	}]);
+	const same = trashedRun([true, false], 'everyone');
+	assertEquals(await narrowRunOnStravaUpdate(same.client, 'u', 5, stravaSays(EVERYONE).fetchActivity), 'unchanged');
+	assertEquals(same.calls, []);
+});
+
+Deno.test('a run restored while Strava was asked is narrowed where it is now', async () => {
+	const live = heldRun([true, false], { strava_audience: 'everyone' });
+	const { client } = trashedRun([true, false], 'everyone', live);
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(ONLY_ME).fetchActivity), 'narrowed');
+	assertEquals(live.writes, [{ is_public: false, followers_only: false }]);
 });
 
 Deno.test('audienceAfterStravaUpdate never widens, whatever was recorded', () => {

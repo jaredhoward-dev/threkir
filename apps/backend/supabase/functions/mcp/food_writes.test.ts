@@ -99,7 +99,7 @@ function setup(o: Opts = {}) {
     },
     deleteFoodEntry: (token, entryId) => {
       calls.push({ dep: 'delete', token, args: [entryId] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false, restorable_until: null });
     },
   };
   const deps = testDeps({
@@ -257,7 +257,7 @@ Deno.test('log_food passes a request_id, and says so when the meal was already l
   assert(!res.result.isError, JSON.stringify(res));
   assertEquals((calls.find((c) => c.dep === 'log')?.args[0] as FoodWritePayload).request_id, '7c1d-req-0001');
   assertEquals(res.result.structuredContent.repeated, true);
-  assertStringIncludes(res.result.content[0].text, 'already logged by an earlier call with this request_id; nothing new was added');
+  assertStringIncludes(res.result.content[0].text, 'already in the food log; nothing new was added');
   const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string }>;
   assertStringIncludes(list.find((t) => t.name === 'log_food')?.description ?? '', 'request_id is required');
 });

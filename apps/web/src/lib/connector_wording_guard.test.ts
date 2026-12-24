@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { TRAINING_READ } from './oauth/consent.ts';
+import { LEVEL_COPY, TRAINING_READ } from './oauth/consent.ts';
 import { guide } from './help/guides/connect-claude.ts';
+import { guide as dataGuide } from './help/guides/your-data-and-privacy.ts';
 import { translatableStrings } from './help/translate.ts';
 import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
 
@@ -15,6 +16,20 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  *
  * `null` is an ability with no switch yet. When it gets one, name it here; the
  * condition may go once `prod_config.json` has that switch on for everyone.
+ *
+ * A list is one sentence that needs several switches: it is off until all of
+ * them are on. `planUpkeep` names races and goal times as well, which need
+ * `mcp_race_write` to draft and `mcp_training_write` to save (decisions § 3229).
+ *
+ * `mcp_training_load_read`, `mcp_saved_routes` and `mcp_saved_meals` are built
+ * and named nowhere here: `moreReads`, `moreHealthReads` and `nutrition` each
+ * promise something else in the same sentence (shoes and settings; the
+ * nutrition plan) that has no switch, so the condition stays until all of the
+ * sentence has one (decisions § 3203, § 3218, § 3228).
+ *
+ * `mcp_own_data_write` is built and named nowhere here either: `editOwn` covers
+ * runs, routines, meals and more, and the switch opens gym workouts alone
+ * (decisions § 3221).
  */
 const ABILITIES = {
 	sessionPlans: 'mcp_plan_write',
@@ -23,21 +38,21 @@ const ABILITIES = {
 	training: 'mcp_training_write',
 	goals: 'mcp_goal_write',
 	runNotes: null,
-	gymWorkouts: null,
+	gymWorkouts: 'mcp_gym_log_write',
 	bodyWeight: null,
 	moreReads: null,
 	moreHealthReads: null,
 	nutrition: null,
-	planUpkeep: null,
+	planUpkeep: ['mcp_plan_upkeep', 'mcp_race_write', 'mcp_training_write'],
 	// One switch for the list and the add; retiring an item and tagging a run
 	// are edits, with a switch of their own (decisions § 3198).
 	gearList: 'mcp_gear',
 	gear: 'mcp_gear',
 	gearEdit: 'mcp_gear_edit',
-	levels: null,
+	levels: 'connected_app_levels',
 	editOwn: null,
-	trash: null,
-} as const satisfies Record<string, string | null>;
+	trash: 'recently_deleted',
+} as const satisfies Record<string, string | readonly string[] | null>;
 type Ability = keyof typeof ABILITIES;
 /** A line or block that names several abilities keeps its condition while any of them is off. */
 type Abilities = Ability | readonly Ability[];
@@ -82,6 +97,8 @@ const HELP_LINES: Record<string, Abilities> = {
 	's3.b1.i0': 'levels',
 };
 
+const DATA_GUIDE_TRASH = 's3.b0';
+
 const PRIVACY_BLOCKS: Record<string, Abilities> = {
 	'ai-connector-run-notes': 'runNotes',
 	'ai-connector-writes-gym-workouts': 'gymWorkouts',
@@ -108,12 +125,13 @@ const { feature_flags: flags } = JSON.parse(read('apps/backend/ops/prod_config.j
 	feature_flags: Record<string, { enabled: boolean }>;
 };
 
-function isOff(abilities: Abilities): boolean {
+function isOff(abilities: Abilities, switches = flags): boolean {
 	return (typeof abilities === 'string' ? [abilities] : abilities).some((ability) => {
-		const flag = ABILITIES[ability];
-		if (flag === null) return true;
-		assert.ok(flags[flag], `prod_config.json has no ${flag}; re-anchor this guard`);
-		return flags[flag].enabled !== true;
+		const needs: string | readonly string[] | null = ABILITIES[ability];
+		if (needs === null) return true;
+		const names = typeof needs === 'string' ? [needs] : needs;
+		for (const name of names) assert.ok(switches[name], `prod_config.json has no ${name}; re-anchor this guard`);
+		return names.some((name) => switches[name]!.enabled !== true);
 	});
 }
 
@@ -139,6 +157,13 @@ function foldEditsList(page: string): string {
 
 const privacy = blocksOf(foldEditsList(read('apps/web/src/routes/privacy/+page.svelte')));
 const notice = blocksOf(read('apps/web/src/routes/health-data-notice/+page.svelte'));
+
+test('an ability with several switches is off until every one is on', () => {
+	const names = ABILITIES.planUpkeep;
+	const on = Object.fromEntries(names.map((name) => [name, { enabled: true }]));
+	assert.equal(isOff('planUpkeep', on), false);
+	for (const name of names) assert.equal(isOff('planUpkeep', { ...on, [name]: { enabled: false } }), true, name);
+});
 
 test('the Privacy Policy and health-data notice put each unreleased ability behind its switch', () => {
 	for (const [testid, ability] of Object.entries(PRIVACY_BLOCKS)) {
@@ -187,6 +212,15 @@ test('every consent line that is not on yet says so, in every language', async (
 	}
 });
 
+test('the choice of editing and deleting says it does nothing yet, in every language', async () => {
+	for (const locale of SUPPORTED_LOCALES) {
+		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
+		for (const key of [LEVEL_COPY.edit.hint, 'connectedApps.levelEditConfirmBody']) {
+			if (isOff('editOwn')) assert.match(catalogue[key] ?? '', APP_CONDITION[locale], `${locale} ${key}`);
+		}
+	}
+});
+
 test('the help guide says the same of each new ability, in every language', async () => {
 	for (const locale of SUPPORTED_LOCALES) {
 		const text = locale === 'en'
@@ -199,10 +233,30 @@ test('the help guide says the same of each new ability, in every language', asyn
 	}
 });
 
+test('the data guide says Recently deleted waits for its switch, in every language', async () => {
+	for (const locale of SUPPORTED_LOCALES) {
+		const text = locale === 'en'
+			? dataGuide
+			: (await import(`./help/translations/${locale}/your-data-and-privacy.ts`)).translation;
+		const said = new Map(translatableStrings(text)).get(DATA_GUIDE_TRASH) ?? '';
+		assert.match(said, /28/, `${locale} ${DATA_GUIDE_TRASH}`);
+		if (isOff('trash')) assert.match(said, APP_CONDITION[locale], `${locale} ${DATA_GUIDE_TRASH}`);
+	}
+});
+
 test('the consent screen says this connection does not carry editing and deleting what the runner entered', async () => {
 	const { en } = await import('./i18n/locales/en.ts');
 	assert.ok(TRAINING_READ.cannot.includes('oauthConsent.cannotEditOwn'));
 	const line = en['oauthConsent.cannotEditOwn'];
 	assert.match(line, /^Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself/);
 	assert.match(line, /no app gets it by itself/);
+});
+
+test('the levels are not on for everyone before Recently deleted', () => {
+	// Allowing deletes promises a restore for 28 days (decisions § 3216).
+	const on = (name: string) => {
+		assert.ok(flags[name], `prod_config.json has no ${name}; re-anchor this guard`);
+		return flags[name].enabled === true;
+	};
+	assert.ok(!on('connected_app_levels') || on('recently_deleted'));
 });

@@ -8,11 +8,13 @@ import 'package:flutter/widgets.dart' hide Route;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'backend_timeout.dart';
+import 'deleted_items.dart';
 import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
-import 'run_deletion.dart' show sendRunDelete;
+import 'offline_sync_store.dart' show OfflineSyncStore;
+import 'run_deletion.dart' show runDeleteInUse, sendRunDelete;
 import 'server_route_reconcile.dart';
 import 'social_service.dart';
 import 'watch_ingest_queue.dart';
@@ -421,7 +423,7 @@ class SyncService with WidgetsBindingObserver {
         final ok = await pushPendingRouteMarkers(api, store, reason: reason);
         if (!ok) anyFailure = true;
       }
-      if (unsynced.isNotEmpty) {
+      if (unsynced.isNotEmpty && userId != null) {
         debugPrint('SyncService: pushing ${unsynced.length} runs ($reason)');
         try {
           final outcome = await api.saveRunsBatch(unsynced);
@@ -438,13 +440,18 @@ class SyncService with WidgetsBindingObserver {
             await runStore.markBlocked(outcome.blocked);
           }
           await runStore.noteRefused(outcome.refused);
+          // The account has these from another source. Its copy is the one to
+          // keep, unless the one here holds more; then the runner is asked.
+          final stored = outcome.alreadyStored;
+          await runStore.yieldToStored(stored,
+              owner: userId, holdsMore: outcome.holdsMore);
           final failed = outcome.failedIds;
           final succeeded = unsynced
-              .where((r) => !failed.contains(r.id))
+              .where((r) => !failed.contains(r.id) && !stored.containsKey(r.id))
               .toList();
           await runStore.markManySynced(succeeded);
           debugPrint(
-            'SyncService: pushed ${unsynced.length - failed.length} '
+            'SyncService: pushed ${succeeded.length} '
             '(${outcome.retryable.length} deferred, '
             '${outcome.blocked.length} parked)',
           );
@@ -524,11 +531,30 @@ Future<bool> drainPendingDeletes(
       if (await sendRunDelete(api, runStore, id)) ok++;
     } catch (e) {
       debugPrint('Sync: retry delete failed for $id: $e');
+      if (e is DeleteNotKept || runDeleteInUse(e)) {
+        // Asking again would get the same answer: the run comes back instead.
+        await runStore.clearPendingRemoteDelete(id);
+        _sayRunNotDeleted(runStore, id);
+        continue;
+      }
       failed++;
     }
   }
   debugPrint('Sync: drained $ok / ${ids.length} pending deletes');
   return failed == 0;
+}
+
+void _sayRunNotDeleted(LocalRunStore runStore, String id) {
+  try {
+    final title = runStore.summaryRuns
+        .where((r) => r.id == id)
+        .firstOrNull
+        ?.metadata?['title'];
+    OfflineSyncStore.onDeleteNotKept
+        ?.call(DeletedItemKind.run, title is String ? title.trim() : '');
+  } catch (e) {
+    debugPrint('Sync: delete-not-kept notice failed: $e');
+  }
 }
 
 /// Push every pending field edit to a synced run of the signed-in runner's

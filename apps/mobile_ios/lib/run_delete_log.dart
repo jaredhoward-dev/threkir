@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'deleted_items.dart' show DeletePromise;
+
 /// Where a run the runner asked to delete has got to. A run with no record is
 /// an ordinary run.
 enum RunDeleteState {
@@ -30,6 +32,7 @@ class RunDeleteRecord {
     this.owner,
     this.until,
     this.token,
+    this.promise = DeletePromise.none,
   });
 
   final String id;
@@ -41,6 +44,10 @@ class RunDeleteRecord {
   /// When the request is given up on; for [RunDeleteState.done], when it was.
   final DateTime? until;
   final String? token;
+
+  /// What the runner was told about it. Written down because the delete can go
+  /// out long after they were asked.
+  final DeletePromise promise;
 
   bool get wanted =>
       state == RunDeleteState.asked || state == RunDeleteState.sent;
@@ -131,22 +138,27 @@ class RunDeleteLog {
   /// for, and that is still wanted, stays theirs: only they can have it done.
   ///
   /// Throws when it cannot be written down, with none of [ids] added.
-  void ask(Iterable<String> ids, String? owner) {
+  void ask(Iterable<String> ids, String? owner,
+      {DeletePromise promise = DeletePromise.none}) {
     var found = _list();
     final missing = [for (final id in ids) if (found[id] == null) id];
     if (missing.isNotEmpty) found = {...found, ..._list()};
     final added = <RunDeleteRecord>[];
     try {
       for (final id in ids) {
-        final next =
-            RunDeleteRecord(id: id, state: RunDeleteState.asked, owner: owner);
+        final next = RunDeleteRecord(
+            id: id,
+            state: RunDeleteState.asked,
+            owner: owner,
+            promise: promise);
         final now = _strongest(found[id] ?? const []);
         if (now == null) {
           dir.createSync(recursive: true);
           File(_path(next)).createSync();
           added.add(next);
         } else if (!now.wanted ||
-            (now.state == RunDeleteState.asked && now.owner == null)) {
+            (now.state == RunDeleteState.asked &&
+                (now.owner == null || now.owner == owner))) {
           _move(now, next);
         }
       }
@@ -184,7 +196,10 @@ class RunDeleteLog {
           now = _strongest(_of(id)), i++) {
         any = true;
         final next = RunDeleteRecord(
-            id: id, state: RunDeleteState.asked, owner: now!.owner ?? owner);
+            id: id,
+            state: RunDeleteState.asked,
+            owner: now!.owner ?? owner,
+            promise: now.promise);
         if (_move(now, next)) break;
       }
     }
@@ -342,14 +357,16 @@ class RunDeleteLog {
       state: RunDeleteState.sent,
       owner: from.owner,
       until: _now().add(lease),
-      token: token);
+      token: token,
+      promise: from.promise);
 
   RunDeleteRecord _to(RunDeleteRecord from, RunDeleteState state) =>
       RunDeleteRecord(
           id: from.id,
           state: state,
           owner: from.owner,
-          until: state == RunDeleteState.done ? _now() : null);
+          until: state == RunDeleteState.done ? _now() : null,
+          promise: from.promise);
 
   bool _move(RunDeleteRecord from, RunDeleteRecord to) {
     if (_path(from) == _path(to)) return File(_path(from)).existsSync();
@@ -382,6 +399,7 @@ class RunDeleteLog {
         _escape(r.owner ?? ''),
         '${r.until?.millisecondsSinceEpoch ?? ''}',
         r.token ?? '',
+        ?r.promise.wire,
       ].join('~')}';
 
   static String _escape(String s) =>
@@ -390,7 +408,7 @@ class RunDeleteLog {
   static RunDeleteRecord? _parse(String name) {
     try {
       final parts = name.split('~');
-      if (parts.length != 5) return null;
+      if (parts.length != 5 && parts.length != 6) return null;
       final state = RunDeleteState.values.asNameMap()[parts[1]];
       if (state == null) return null;
       final until = int.tryParse(parts[3]);
@@ -402,6 +420,7 @@ class RunDeleteLog {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(until, isUtc: true),
         token: parts[4].isEmpty ? null : parts[4],
+        promise: DeletePromise.fromWire(parts.elementAtOrNull(5)),
       );
     } on FormatException {
       return null;

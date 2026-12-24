@@ -429,6 +429,14 @@ export const PR_ADVISORY = new Map([
 			'wait on; it also runs on `closed`, after any gate could matter.',
 	],
 	[
+		'look-check.yml',
+		'it reads the pull request description, so it has to run on `edited`, which `ci.yml` ' +
+			'leaves out on purpose: folded in, a PR whose screenshots were just added would keep ' +
+			'the red it had without them. It also judges a look from source, which is a good ' +
+			'guess and not a proof, and requiring it is a repo setting left to the owner ' +
+			'(decisions § 3208).',
+	],
+	[
 		'dependabot-auto-merge.yml',
 		'it ACTS on a pull request (approve + enable auto-merge) rather than checking one. A ' +
 			'required check that merges the PR it is required by is a cycle.',
@@ -1397,7 +1405,10 @@ export const GATE_DOC_ADVISORY = /^###\s+What runs on a pull request and does no
 /// must name a workflow `PR_ADVISORY` still holds, and must be mentioned in
 /// the document at least once, so an entry cannot outlive either.
 /** @type {Map<string, string>} */
-export const ADVISORY_CHECK_NAMES = new Map([['pr-title-lint.yml', 'lint title']]);
+export const ADVISORY_CHECK_NAMES = new Map([
+	['pr-title-lint.yml', 'lint title'],
+	['look-check.yml', 'before and after screenshots'],
+]);
 
 /// The `## ` section a heading opens, up to the next `## `.
 /**

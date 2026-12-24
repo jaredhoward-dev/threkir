@@ -39,6 +39,7 @@ import '../typed_decimal.dart';
 import '../undo_queue.dart';
 import '../weekly_goal.dart';
 import '../widgets/async_switch_tile.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/top_banner.dart';
 import 'follow_requests_screen.dart';
 import 'nearby_area_screen.dart';
@@ -1470,30 +1471,12 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
         actions: [
           TextButton(
             onPressed: () async {
-              final ok =
-                  await showDialog<bool>(
-                    context: ctx,
-                    builder: (confirmCtx) => AlertDialog(
-                      title: Text(l10n.prefsHrZonesClearTitle),
-                      content: Text(l10n.prefsHrZonesClearBody),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, false),
-                          child: Text(l10n.prefsCancel),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, true),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(
-                              confirmCtx,
-                            ).colorScheme.error,
-                          ),
-                          child: Text(l10n.prefsHrZonesClearConfirm),
-                        ),
-                      ],
-                    ),
-                  ) ??
-                  false;
+              final ok = await confirmDestructive(
+                ctx,
+                title: l10n.prefsHrZonesClearTitle,
+                body: l10n.prefsHrZonesClearBody,
+                confirmLabel: l10n.prefsHrZonesClearConfirm,
+              );
               if (ok && ctx.mounted) Navigator.pop(ctx, <String, int>{});
             },
             child: Text(l10n.prefsClear),

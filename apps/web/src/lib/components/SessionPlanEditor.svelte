@@ -15,6 +15,7 @@
 		expandSessionSteps,
 		MAX_SESSION_ROUNDS,
 		type SessionItemKind,
+		type SessionSideOrder,
 		type SessionPlanInput as ExpandInput
 	} from '#lib/social/session_steps.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
@@ -56,6 +57,10 @@
 		per_side: boolean;
 		tempo: string;
 		cue: string;
+		/// Kept from the stored plan; the form has no fields for them yet.
+		repeats: number;
+		rest_s: number | null;
+		side_order: SessionSideOrder;
 		block_index: number | null;
 	};
 
@@ -101,6 +106,9 @@
 				per_side: it.per_side,
 				tempo: it.tempo ?? '',
 				cue: it.cue ?? '',
+				repeats: it.repeats,
+				rest_s: it.rest_s,
+				side_order: it.side_order,
 				block_index: it.block_id == null ? null : (blockIndexById.get(it.block_id) ?? null)
 			}));
 	}
@@ -115,6 +123,9 @@
 			per_side: false,
 			tempo: '',
 			cue: '',
+			repeats: 1,
+			rest_s: null,
+			side_order: 'alternate',
 			block_index: blockIndex
 		};
 	}
@@ -196,6 +207,13 @@
 		};
 	}
 
+	/// A movement turned into a rest has no repeats left.
+	function repeatInput(it: EditItem) {
+		return it.kind === 'rest'
+			? { repeats: 1, rest_s: null, side_order: it.side_order }
+			: { repeats: it.repeats, rest_s: it.rest_s, side_order: it.side_order };
+	}
+
 	const estMinutes = $derived.by(() => {
 		const expandInput: ExpandInput = {
 			blocks: blocks.map((b, i) => ({ id: `b${i}`, position: i, name: null, ...blockInput(b) })),
@@ -209,7 +227,8 @@
 				reps: parseIntOrNull(it.reps),
 				per_side: it.kind !== 'rest' && it.per_side,
 				tempo: null,
-				cue: null
+				cue: null,
+				...repeatInput(it)
 			}))
 		};
 		return Math.round(expandSessionSteps(expandInput).totalS / 60);
@@ -397,6 +416,7 @@
 			per_side: it.kind !== 'rest' && it.per_side,
 			tempo: it.tempo.trim() || null,
 			cue: it.cue.trim() || null,
+			...repeatInput(it),
 			block_index: it.block_index
 		}));
 

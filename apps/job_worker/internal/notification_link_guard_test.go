@@ -98,7 +98,7 @@ func webPageRoutes(t *testing.T) []*regexp.Regexp {
 
 func resolvesOnWeb(routes []*regexp.Regexp, base, url string) bool {
 	path := strings.TrimPrefix(url, base)
-	if q := strings.IndexByte(path, '?'); q >= 0 {
+	if q := strings.IndexAny(path, "?#"); q >= 0 {
 		path = path[:q]
 	}
 	if path == "" {

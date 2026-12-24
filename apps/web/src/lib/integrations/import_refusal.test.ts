@@ -26,7 +26,7 @@ import {
 /// nothing can ever show.
 const RAISED_BY: Record<ImportRefusalReason, string[]> = {
 	not_signed_in: ['strava-zip.ts', 'garmin-zip.ts'],
-	existing_runs_unread: ['strava_archive_store.ts'],
+	existing_runs_unread: ['strava_archive_store.ts', 'garmin-zip.ts'],
 	strava_zip_not_an_export: ['strava-zip.ts'],
 	strava_zip_no_rows: ['strava-zip.ts'],
 	strava_zip_missing_columns: ['strava-zip.ts'],

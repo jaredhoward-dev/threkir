@@ -463,6 +463,47 @@ void main() {
       expect(w.targetVolumeM, 6000);
     });
 
+    test(
+        'keeps the advice of a long run it shortens, and drops it with a run it rests',
+        () {
+      GeneratedWorkout first(double metres) => GeneratedWorkout(
+            scheduledDate: day,
+            kind: WorkoutKind.long,
+            targetDistanceM: metres,
+            advice: 'back_to_back',
+          );
+      final w = capReturnRamp([
+        week(0, [first(9000), first(4000), workout(WorkoutKind.easy, 4000)]),
+      ], 6000, 420)
+          .single;
+      expect(
+        [for (final wo in w.workouts) (wo.kind, wo.advice)],
+        [
+          (WorkoutKind.long, 'back_to_back'),
+          (WorkoutKind.rest, null),
+          (WorkoutKind.rest, null),
+        ],
+      );
+    });
+
+    test('keeps the advice of a week it caps', () {
+      final capped = capReturnRamp([
+        GeneratedWeek(
+          weekIndex: 0,
+          phase: PlanPhase.build,
+          targetVolumeM: 20000,
+          advice: 'step_back',
+          workouts: [
+            workout(WorkoutKind.long, 12000),
+            workout(WorkoutKind.easy, 8000),
+          ],
+        ),
+      ], 10000, 420)
+          .single;
+      expect(capped.targetVolumeM, 10000);
+      expect(capped.advice, 'step_back');
+    });
+
     test('labels an easy run it shortens under 4 km a recovery run', () {
       // Two 6 km easy runs against a 7 km cap become two 3.5 km runs.
       final w = capReturnRamp([

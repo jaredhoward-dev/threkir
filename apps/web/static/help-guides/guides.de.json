@@ -93,7 +93,7 @@
             "items": [
               "Erst wenn Threkir es freischaltet, wählst du für jede App eine Stufe: nur lesen; hinzufügen; oder hinzufügen, bearbeiten und löschen. Schaltet Threkir danach etwas frei, das auf dem Zustimmungsbildschirm einer verbundenen App nicht stand, bleibt es für diese App aus, bis du sie erneut verbindest oder es erlaubst.",
               "Threkir fragt dich vor jeder dieser Änderungen, im Chat oder in Threkir. Wenn du nicht antwortest, ändert sich nichts.",
-              "Was die App löscht, bleibt 30 Tage unter „Zuletzt gelöscht“. Du kannst es wiederherstellen oder jederzeit endgültig löschen.",
+              "Was die App löscht, bleibt 28 Tage unter **Zuletzt gelöscht**, in den Einstellungen unter **Konto**. Du kannst es wiederherstellen oder jederzeit endgültig löschen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]].",
               "Aktivitäten aus Apple Health, Health Connect, Strava und Garmin bleiben unverändert. Das gilt auch für Distanz und Zeit eines Laufs, den du aufgezeichnet hast.",
               "Mit der letzten Stufe kann sie auch deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan, deine Einheiten, deinen ersten Wochentag und deine Standardaktivität ändern."
             ]
@@ -591,6 +591,32 @@
               "**Andere Formate** enthält die bisherigen Optionen: ein auf deinem Gerät erstelltes Backup, deine Läufe als JSON im Web und die GPX-Dateien für sich. Kostenlose Konten können unseren Server zweimal pro Stunde um einen Download bitten, Pro-Konten achtmal.",
               "Um eine Kopie zurückzuholen, öffne unter **Deine Daten** die Option **Läufe importieren** und wähle **Eine Kopie wiederherstellen**."
             ]
+          }
+        ]
+      },
+      {
+        "heading": "Etwas Gelöschtes wiederherstellen",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Erst wenn Threkir es freischaltet: Ein Ernährungseintrag, ein Gym-Workout, eine Gym-Routine oder ein Session-Plan, den du löschst, kommt unter **Zuletzt gelöscht** und bleibt dort 28 Tage. Danach wird er endgültig gelöscht. Solange es nicht freigeschaltet ist, ist alles, was du löschst, sofort endgültig weg."
+          },
+          {
+            "type": "steps",
+            "items": [
+              "Öffne im Web in den Einstellungen **Konto** und dann **Zuletzt gelöscht** unter **Deine Daten**. In der Handy-App findest du es unter **Konto** im Tab **Du**.",
+              "Wähle **Wiederherstellen**, um etwas zurückzuholen. Die Seite zeigt, wie viel Zeit jeweils noch bleibt.",
+              "Um etwas früher zu entfernen, wähle **Endgültig löschen** und bestätige. Im Web kannst du **Endgültig löschen** auch direkt wählen, wenn du ein Gym-Workout, eine Gym-Routine oder einen Session-Plan löschst."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Wenn ein Club-Kurs eine Gym-Routine oder einen Session-Plan verwendet, den du löschst, verliert der Kurs ihn sofort. Beim Wiederherstellen kommt er nur zurück in den Kurs, wenn du den Kurs noch organisierst und seitdem nichts anderes angehängt wurde."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Läufe werden getrennt freigeschaltet. Danach kommt ein wiederhergestellter Lauf mit Karte, Fotos, Kudos und Kommentaren zurück. Wenn Threkir sagt, dass sich das Löschen nicht rückgängig machen lässt, ist der Lauf sofort endgültig weg."
           }
         ]
       },

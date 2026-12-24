@@ -461,6 +461,9 @@ export interface GeneratedWorkout {
 	/// Set only on a workout read from a JSON export a B/C race taper had
 	/// eased (decisions § 2063); the generator never sets it.
 	race_taper_applied_at?: string | null;
+	/// Structured advice the row alone cannot show (decisions § 3210); the
+	/// ultra generator sets it, each surface localizes it.
+	advice?: PlanWorkoutAdvice | null;
 }
 
 export interface GeneratedWeek {
@@ -1086,13 +1089,27 @@ function generateUltraPlan(input: GeneratePlanInput, ctx: UltraPlanContext): Gen
 		});
 	}
 	return {
-		weeks,
+		weeks: markBackToBackDays(weeks),
 		paces,
 		vdot: ctx.vdot,
 		endDate: formatISO(addDays(startDate, totalWeeks * 7 - 1)),
 		goalDistanceM,
 		pacesAreFallback: ctx.pacesAreFallback
 	};
+}
+
+/// Marks the first of two long runs on consecutive days. The pair straddles
+/// two plan weeks (the last day of one, the first of the next), so it is read
+/// off the finished plan: the last pair's second day is the taper's long run.
+function markBackToBackDays(weeks: GeneratedWeek[]): GeneratedWeek[] {
+	const days = weeks.flatMap((w) => w.workouts);
+	const first = new Set(
+		days.filter((d, i) => d.kind === 'long' && days[i + 1]?.kind === 'long')
+	);
+	return weeks.map((w) => ({
+		...w,
+		workouts: w.workouts.map((d) => (first.has(d) ? { ...d, advice: 'back_to_back' } : d))
+	}));
 }
 
 interface UltraWeekInput {
@@ -1273,6 +1290,10 @@ export function isStepBackWeek(i: number, masters: boolean): boolean {
 /// The `plan_weeks.advice` vocabulary (CHECK `plan_weeks_advice_check`).
 export const PLAN_WEEK_ADVICE = ['step_back'] as const;
 export type PlanWeekAdvice = (typeof PLAN_WEEK_ADVICE)[number];
+
+/// The `plan_workouts.advice` vocabulary (CHECK `plan_workouts_advice_check`).
+export const PLAN_WORKOUT_ADVICE = ['back_to_back'] as const;
+export type PlanWorkoutAdvice = (typeof PLAN_WORKOUT_ADVICE)[number];
 
 /// What the generator stores for a week the rows cannot tell apart: a
 /// step-back is set by the week index and the masters cadence, neither of

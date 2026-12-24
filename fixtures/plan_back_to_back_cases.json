@@ -1,0 +1,72 @@
+{
+  "about": "Which days of a generated plan carry advice 'back_to_back' (decisions § 3210), counted from start_date. Read by apps/web/src/lib/training/plan_advice.test.ts, apps/mobile_android/test/plan_advice_test.dart and apps/backend/supabase/functions/mcp/plan_tools.test.ts.",
+  "start_date": "2026-11-01",
+  "cases": [
+    {
+      "name": "100 km, five days a week",
+      "input": {
+        "goal_event": "custom",
+        "goal_distance_m": 100000,
+        "days_per_week": 5,
+        "recent_5k_sec": 1500
+      },
+      "first_days": [48, 62, 69, 76, 90, 97, 104]
+    },
+    {
+      "name": "100 miles, masters recovery, seven days",
+      "input": {
+        "goal_event": "custom",
+        "goal_distance_m": 160934.4,
+        "days_per_week": 7,
+        "recent_5k_sec": 1320,
+        "age": 55
+      },
+      "first_days": [55, 69, 76, 90, 97, 111, 118, 132, 139]
+    },
+    {
+      "name": "80 km, the shortest race with back-to-back weekends, three days, no fitness input",
+      "input": {
+        "goal_event": "custom",
+        "goal_distance_m": 80000,
+        "days_per_week": 3
+      },
+      "first_days": [48, 62, 69, 76, 90, 97, 104]
+    },
+    {
+      "name": "56 km: an ultra without back-to-back weekends",
+      "input": {
+        "goal_event": "custom",
+        "goal_distance_m": 56000,
+        "days_per_week": 6,
+        "recent_5k_sec": 1500
+      },
+      "first_days": []
+    },
+    {
+      "name": "marathon",
+      "input": {
+        "goal_event": "distance_full",
+        "days_per_week": 7,
+        "recent_5k_sec": 1200
+      },
+      "first_days": []
+    },
+    {
+      "name": "10 km",
+      "input": {
+        "goal_event": "distance_10k",
+        "days_per_week": 4
+      },
+      "first_days": []
+    },
+    {
+      "name": "couch to 5K",
+      "input": {
+        "goal_event": "distance_5k",
+        "days_per_week": 3,
+        "beginner_walk_run": true
+      },
+      "first_days": []
+    }
+  ]
+}

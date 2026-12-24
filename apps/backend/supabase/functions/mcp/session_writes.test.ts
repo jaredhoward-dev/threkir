@@ -51,7 +51,7 @@ function setup(o: Opts = {}) {
   const planWrites: PlanWriteDeps = {
     createPlan: (token, payload) => result('create', token, [payload], { plan_id: PLAN_ID, updated_at: UPDATED_AT, repeated: o.repeated ?? false }),
     updatePlan: (token, id, at, payload) => result('update', token, [id, at, payload], { plan_id: id, updated_at: UPDATED_AT }),
-    deletePlan: (token, id) => result('delete', token, [id], { plan_id: id, title: 'Morning A', sessions_kept: 2 }),
+    deletePlan: (token, id) => result('delete', token, [id], { plan_id: id, title: 'Morning A', sessions_kept: 2, restorable_until: null }),
   };
   const deps = testDeps({
     getSessionPlan: () => Promise.resolve(o.plan ?? null),

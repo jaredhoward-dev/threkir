@@ -17,13 +17,15 @@ abstract final class RunEditField {
 }
 
 /// Bag keys that never count as an edit: the read-side stashes of a column
-/// (`track_url`, `hr_series_url`), the server base itself, and the retired
-/// device clock, which no reader consults any more.
+/// (`track_url`, `hr_series_url`), the server base itself, the retired
+/// device clock, which no reader consults any more, and the mark an import
+/// edited before its upload carries.
 const Set<String> kRunEditIgnoredMetadataKeys = <String>{
   MetadataKeys.trackUrl,
   MetadataKeys.hrSeriesUrl,
   MetadataKeys.serverUpdatedAt,
   MetadataKeys.lastModifiedAt,
+  MetadataKeys.editedHere,
 };
 
 /// The server `updated_at` a copy of a run was read at, exactly as the server

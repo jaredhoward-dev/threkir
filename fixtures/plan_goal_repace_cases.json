@@ -1,0 +1,191 @@
+{
+  "workouts": [
+    {
+      "id": "past",
+      "scheduled_date": "2027-03-01",
+      "kind": "tempo",
+      "target_pace_sec_per_km": 300,
+      "target_duration_seconds": null,
+      "structure": null,
+      "skipped_at": null,
+      "done": false
+    },
+    {
+      "id": "done",
+      "scheduled_date": "2027-03-10",
+      "kind": "tempo",
+      "target_pace_sec_per_km": 300,
+      "target_duration_seconds": null,
+      "structure": null,
+      "skipped_at": null,
+      "done": true
+    },
+    {
+      "id": "skipped",
+      "scheduled_date": "2027-03-11",
+      "kind": "tempo",
+      "target_pace_sec_per_km": 300,
+      "target_duration_seconds": null,
+      "structure": null,
+      "skipped_at": "2027-03-09T08:00:00Z",
+      "done": false
+    },
+    {
+      "id": "today",
+      "scheduled_date": "2027-03-10",
+      "kind": "easy",
+      "target_pace_sec_per_km": 367,
+      "target_duration_seconds": null,
+      "structure": null,
+      "skipped_at": null,
+      "done": false
+    },
+    {
+      "id": "no-pace",
+      "scheduled_date": "2027-03-12",
+      "kind": "easy",
+      "target_pace_sec_per_km": null,
+      "target_duration_seconds": 2400,
+      "structure": null,
+      "skipped_at": null,
+      "done": false
+    },
+    {
+      "id": "interval",
+      "scheduled_date": "2027-03-13",
+      "kind": "interval",
+      "target_pace_sec_per_km": 273,
+      "target_duration_seconds": null,
+      "structure": {
+        "warmup": {
+          "distance_m": 2000,
+          "pace": "easy"
+        },
+        "repeats": {
+          "count": 6,
+          "distance_m": 800,
+          "pace_sec_per_km": 273,
+          "recovery_distance_m": 400,
+          "recovery_pace": "jog"
+        },
+        "cooldown": {
+          "distance_m": 1500,
+          "pace": "easy"
+        }
+      },
+      "skipped_at": null,
+      "done": false
+    },
+    {
+      "id": "nested",
+      "scheduled_date": "2027-03-15",
+      "kind": "long",
+      "target_pace_sec_per_km": null,
+      "target_duration_seconds": null,
+      "structure": {
+        "steps": [
+          {
+            "duration_s": 600,
+            "pace_sec_per_km": 331
+          },
+          {
+            "duration_s": 600,
+            "pace_sec_per_km": 299
+          },
+          {
+            "duration_s": 300,
+            "pace": "easy"
+          }
+        ]
+      },
+      "skipped_at": null,
+      "done": false
+    },
+    {
+      "id": "tune-up",
+      "scheduled_date": "2027-03-20",
+      "kind": "race",
+      "target_pace_sec_per_km": 250,
+      "target_duration_seconds": 1250,
+      "structure": null,
+      "skipped_at": null,
+      "done": false
+    },
+    {
+      "id": "goal-race",
+      "scheduled_date": "2027-04-04",
+      "kind": "race",
+      "target_pace_sec_per_km": 300,
+      "target_duration_seconds": 3000,
+      "structure": null,
+      "skipped_at": null,
+      "done": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "a faster 10k goal",
+      "today": "2027-03-10",
+      "distance_m": 10000,
+      "old_goal_s": 3000,
+      "new_goal_s": 2820,
+      "recent_5k_s": null
+    },
+    {
+      "name": "a slower 10k goal",
+      "today": "2027-03-10",
+      "distance_m": 10000,
+      "old_goal_s": 3000,
+      "new_goal_s": 3333,
+      "recent_5k_s": null
+    },
+    {
+      "name": "a half marathon goal",
+      "today": "2027-03-10",
+      "distance_m": 21097.5,
+      "old_goal_s": 6300,
+      "new_goal_s": 5999,
+      "recent_5k_s": null
+    },
+    {
+      "name": "a marathon goal",
+      "today": "2027-03-10",
+      "distance_m": 42195,
+      "old_goal_s": 14400,
+      "new_goal_s": 12599,
+      "recent_5k_s": null
+    },
+    {
+      "name": "a first goal time",
+      "today": "2027-03-10",
+      "distance_m": 10000,
+      "old_goal_s": null,
+      "new_goal_s": 3000,
+      "recent_5k_s": null
+    },
+    {
+      "name": "a goal time cleared",
+      "today": "2027-03-10",
+      "distance_m": 10000,
+      "old_goal_s": 3000,
+      "new_goal_s": null,
+      "recent_5k_s": null
+    },
+    {
+      "name": "a plan built from a recent 5K keeps its paces",
+      "today": "2027-03-10",
+      "distance_m": 10000,
+      "old_goal_s": 3000,
+      "new_goal_s": 2820,
+      "recent_5k_s": 1450
+    },
+    {
+      "name": "a recent 5K and a cleared goal time",
+      "today": "2027-03-10",
+      "distance_m": 10000,
+      "old_goal_s": 3000,
+      "new_goal_s": null,
+      "recent_5k_s": 1450
+    }
+  ]
+}

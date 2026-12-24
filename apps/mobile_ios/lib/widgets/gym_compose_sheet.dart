@@ -18,6 +18,7 @@ import '../typed_decimal.dart';
 import 'exercise_catalogue_picker.dart';
 import 'full_screen_form.dart';
 import '../screen_names.dart';
+import 'confirm_destructive.dart';
 
 /// One exercise-catalogue entry surfaced to the composer (migration
 /// 20270222_001): the display name plus the catalogue row id that gets bound to
@@ -541,26 +542,12 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
     final ex = _exercises[i];
     if (_exerciseHasData(ex)) {
       final l10n = AppLocalizations.of(context);
-      final ok = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: Text(l10n.gymEditorRemoveExerciseTitle),
-              content: Text(l10n.gymEditorRemoveExerciseBody),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(l10n.gymEditorCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(ctx).colorScheme.error),
-                  child: Text(l10n.gymEditorRemoveExerciseConfirm),
-                ),
-              ],
-            ),
-          ) ??
-          false;
+      final ok = await confirmDestructive(
+        context,
+        title: l10n.gymEditorRemoveExerciseTitle,
+        body: l10n.gymEditorRemoveExerciseBody,
+        confirmLabel: l10n.gymEditorRemoveExerciseConfirm,
+      );
       if (!ok) return;
     }
     if (!mounted) return;

@@ -36,9 +36,10 @@ const srcRoot = resolve(import.meta.dirname, '..');
  * the two membership tables are keyed on a pair whose other half the query
  * already fixes with `.eq()`, which is why their own readers tiebreak on the
  * user — or, for a user's own clubs, on the club — rather than on an id they
- * do not have.
+ * do not have. `set_id` is `gym_sets.id` under the name `gym_exercise_sets`
+ * returns it by.
  */
-const UNIQUE_TIEBREAKS = ['id', 'user_id', 'club_id', 'follower_id', 'followee_id'];
+const UNIQUE_TIEBREAKS = ['id', 'set_id', 'user_id', 'club_id', 'follower_id', 'followee_id'];
 
 function sources(dir: string): string[] {
 	const out: string[] = [];

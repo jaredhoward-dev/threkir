@@ -244,9 +244,9 @@ test.describe('/sessions — planner depth', () => {
 		// label with the header button, so scope the confirm to the dialog.
 		await page.getByTestId('session-actions-trigger').click();
 		await page.getByTestId('session-delete').click();
-		const dialog = page.locator('.modal', { hasText: 'Delete this session plan?' });
+		const dialog = page.getByTestId('session-delete-dialog');
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
-		await dialog.getByRole('button', { name: 'Delete' }).click();
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
 
 		// Navigated back to the list, and the deleted plan is no longer listed.
 		await page.waitForURL(/\/sessions$/, { timeout: 10_000 });

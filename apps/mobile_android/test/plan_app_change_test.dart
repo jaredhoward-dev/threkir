@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/l10n/gen/app_localizations.dart';
@@ -141,6 +142,71 @@ void main() {
       ]);
       expect(r.lines.single.after.distanceM, isNull);
     });
+  });
+
+  group('a goal time change', () {
+    final goal = {
+      'distance_m': 10000,
+      'recent_5k': false,
+      'before': {'goal_time_seconds': 3000, 'vdot': 40},
+      'after': {'goal_time_seconds': 2700, 'vdot': 45.4},
+    };
+    final repaced = [
+      {'id': 'w1', 'before': _w('2027-11-18'), 'after': _w('2027-11-18')},
+    ];
+
+    test('is one entry with the paces that follow it, not a line a workout', () {
+      final r = planAppChangeLines(repaced, goal);
+      expect(r.lines, isEmpty);
+      expect((r.goal!.beforeS, r.goal!.afterS, r.goal!.pacesFollow), (3000, 2700, true));
+      expect(planAppChangeLines(<Object>[], goal).goal!.pacesFollow, isFalse);
+      expect(planAppChangeLines(repaced, {...goal, 'recent_5k': true}).goal!.pacesFollow, isFalse);
+      expect(planAppChangeLines(repaced).goal, isNull);
+      expect(planAppChangeLines(repaced).lines, hasLength(1));
+    });
+
+    test('reads as its times, and says when there was none', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(planAppChangeLineTexts(l10n, 'en', planAppChangeLines(repaced, goal)),
+          ['Goal time: 50:00 → 45:00', 'The paces of coming workouts follow it.']);
+      final first = {...goal, 'before': {'goal_time_seconds': null, 'vdot': null}};
+      expect(planAppChangeLineTexts(l10n, 'en', planAppChangeLines(<Object>[], first)), ['Goal time: none → 45:00']);
+    });
+
+    test('an undo refused for the goal time is told from one for a workout', () {
+      expect(undoRefusal("The plan's goal time was changed again since, so this change cannot be undone.")!.reason,
+          UndoRefusalReason.goalChanged);
+    });
+  });
+
+  test('a race is named', () async {
+    await initializeDateFormatting('en');
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final lines = planAppChangeLines([
+      {'id': 'w1', 'before': null, 'after': {..._w('2027-11-18', kind: 'race', m: 5000), 'race_name': ' Harbour 5K '}},
+    ]);
+    expect(planAppChangeLineTexts(l10n, 'en', lines).single, contains('· Harbour 5K · '));
+  });
+
+  test('a race whose goal time or priority alone changed says which, in every language', () async {
+    final race = {
+      ..._w('2027-11-18', kind: 'race', m: 5000),
+      'race_name': 'Harbour 5K',
+      'target_duration_seconds': 1500,
+      'race_priority': 'B',
+    };
+    final lines = planAppChangeLines([
+      {'id': 'w1', 'before': race, 'after': {...race, 'target_duration_seconds': 1440}},
+      {'id': 'w1', 'before': race, 'after': {...race, 'race_priority': 'C'}},
+    ]);
+    await initializeDateFormatting();
+    for (final locale in AppLocalizations.supportedLocales) {
+      final texts = planAppChangeLineTexts(lookupAppLocalizations(locale), locale.toLanguageTag(), lines);
+      expect(texts.first, allOf(contains('25:00'), contains('24:00')), reason: '$locale');
+      expect(texts.last, allOf(matches(r'B →'), endsWith('C')), reason: '$locale');
+    }
+    final en = planAppChangeLineTexts(lookupAppLocalizations(const Locale('en')), 'en', lines);
+    expect(en.first, endsWith('Goal 24:00 · Priority B'));
   });
 
   group('undoRefusal', () {

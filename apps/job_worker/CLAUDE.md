@@ -34,7 +34,11 @@ through the Storage API; gated on `private.feature_flags`
 `clubs/<uuid>/logo.{jpg,png,webp}` with no club row: queued nightly, worklist from the
 service-role `club_logo_orphan_paths` RPC, erase through the Storage API; gated
 on `private.feature_flags` `club_logo_orphan_sweep`, seeded off, decisions
-§ 2979), and
+§ 2979), `run_file_erase` (erases the track, derived files and photos of a run
+deleted for good or purged from Recently deleted: queued by either and by the
+nightly purge while any are left, worklist from the service-role
+`run_file_erase_paths` RPC, which never lists a live or trashed run's files,
+decisions § 3224), and
 `distance_recompute`
 (owner-requested via the `request_distance_recompute(p_run_id)` RPC: replays
 the stored track of an `app` / `watch` run through the spec-v1.4 GPS distance
@@ -258,6 +262,10 @@ Function moves per
   itself the remaining bound on that endpoint (decisions § 708), and
   moving it to a `jobs` kind is a client-contract change, not a
   server-side one.
+- **`policy_notice` is the one `lifecycle_email` template that is at-most-once**
+  (`handler_policy_notice.go`, decisions § 3204). It claims the email through
+  `claim_policy_notice_email` before the send and returns nil after a refused
+  one, because the database's tick owns the retry. Don't give it a job retry.
 - A new **`NotificationKind`** (as opposed to a new `jobs.kind`) has its own
   three-file rule, because the notifications AFTER-INSERT triggers enqueue an
   email job **and** a push job for every kind with **no allowlist**. The

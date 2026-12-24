@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/session_steps.dart';
 
@@ -12,6 +15,8 @@ SessionPlanItemInput _item({
   bool perSide = false,
   String? tempo,
   String? cue,
+  int repeats = 1,
+  int? restS,
 }) {
   return SessionPlanItemInput(
     id: id,
@@ -24,8 +29,56 @@ SessionPlanItemInput _item({
     perSide: perSide,
     tempo: tempo,
     cue: cue,
+    repeats: repeats,
+    restS: restS,
   );
 }
+
+/// The case table web's session_steps.test.ts reads too.
+final Map<String, dynamic> _cases =
+    jsonDecode(File('../../fixtures/session_steps_cases.json').readAsStringSync())
+        as Map<String, dynamic>;
+
+SessionPlanItemInput _itemOf(Map<String, dynamic> j) => SessionPlanItemInput(
+      id: j['id'] as String? ?? 'i',
+      blockId: j['block_id'] as String?,
+      position: j['position'] as int? ?? 0,
+      movementName: j['movement_name'] as String? ?? 'Pose',
+      kind: SessionItemKind.values.byName(j['kind'] as String),
+      durationS: j['duration_s'] as int?,
+      reps: j['reps'] as int?,
+      perSide: j['per_side'] as bool,
+      tempo: j['tempo'] as String?,
+      cue: j['cue'] as String?,
+      repeats: j['repeats'] as int? ?? 1,
+      restS: j['rest_s'] as int?,
+      sideOrder:
+          sessionSideOrderFromString(j['side_order'] as String? ?? 'alternate'),
+    );
+
+SessionPlanBlockInput _blockOf(Map<String, dynamic> j) => SessionPlanBlockInput(
+      id: j['id'] as String,
+      position: j['position'] as int,
+      name: j['name'] as String?,
+      rounds: j['rounds'] as int? ?? 1,
+      restBetweenS: j['rest_between_s'] as int?,
+      restBetweenRoundsS: j['rest_between_rounds_s'] as int?,
+    );
+
+Map<String, Object?> _wire(SessionStep s) => {
+      'key': s.key,
+      'itemId': s.itemId,
+      'movementName': s.movementName,
+      'kind': s.kind.name,
+      'durationS': s.durationS,
+      'reps': s.reps,
+      'tempo': s.tempo,
+      'cue': s.cue,
+      'side': s.side?.name,
+      'cumulativeS': s.cumulativeS,
+      'round': s.round,
+      'roundCount': s.roundCount,
+    };
 
 void main() {
   test('block flatten: blocks in position order, items in position order within',
@@ -533,5 +586,69 @@ void main() {
     expect(out.completedSteps, 1);
     expect(out.adherencePct, 0.5);
     expect(out.verdict, SessionVerdict.partial);
+  });
+
+  test('a plan saved before items had repeats keeps exactly its old steps', () {
+    final columns = (_cases['columns'] as List).cast<String>();
+    final unchanged =
+        (_cases['unchanged'] as List).cast<Map<String, dynamic>>();
+    expect(unchanged.length, greaterThan(30));
+    for (final c in unchanged) {
+      final plan = c['plan'] as Map<String, dynamic>;
+      final out = expandSessionSteps(SessionPlanInput(
+        blocks: [
+          for (final b in plan['blocks'] as List)
+            _blockOf(b as Map<String, dynamic>),
+        ],
+        items: [
+          for (final i in plan['items'] as List)
+            _itemOf(i as Map<String, dynamic>),
+        ],
+      ));
+      expect([
+        for (final s in out.steps.map(_wire)) [for (final k in columns) s[k]],
+      ], c['steps']);
+      expect(out.totalS, c['totalS']);
+      expect(out.steps.every((s) => s.repeat == 1 && s.repeatCount == 1), isTrue);
+    }
+  });
+
+  test("a movement's time and steps: repeats, rests and side switches", () {
+    for (final c in (_cases['repeats'] as List).cast<Map<String, dynamic>>()) {
+      final out = expandSessionSteps(SessionPlanInput(
+        blocks: const [],
+        items: [_itemOf(c['item'] as Map<String, dynamic>)],
+      ));
+      expect([
+        for (final s in out.steps)
+          [s.key, s.side?.name, s.durationS, s.cumulativeS, s.repeat],
+      ], c['steps'], reason: c['name'] as String);
+      expect(out.totalS, c['totalS'], reason: c['name'] as String);
+    }
+  });
+
+  test('repeats: clamped to 1..20, inside a circuit, every key unique', () {
+    int count(int repeats) => expandSessionSteps(SessionPlanInput(
+          blocks: const [],
+          items: [_item(repeats: repeats)],
+        )).steps.length;
+    expect([0, -3, 1, 20, 21].map(count).toList(), [1, 1, 1, 20, 20]);
+
+    final out = expandSessionSteps(SessionPlanInput(
+      blocks: const [
+        SessionPlanBlockInput(id: 'b', position: 0, rounds: 2, restBetweenS: 15),
+      ],
+      items: [
+        _item(id: 'a', blockId: 'b', repeats: 3, restS: 10, perSide: true),
+        _item(id: 'c', blockId: 'b', position: 1),
+      ],
+    ));
+    final keys = out.steps.map((s) => s.key).toList();
+    expect(keys.toSet().length, keys.length);
+    expect([
+      for (final s in out.steps)
+        if (s.kind == SessionItemKind.rest && s.round == 1) s.itemId,
+    ], ['a:rest', 'a:rest', 'b:rest', 'b:rest']);
+    expect(out.steps.every((s) => s.roundCount == 2), isTrue);
   });
 }

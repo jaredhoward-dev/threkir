@@ -155,4 +155,82 @@ test.describe('gym detail — a partial read failure is a failure', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByText('Routine not found.')).toHaveCount(0);
 	});
+
+	test('a failed history read claims no record, says so, and Retry brings the chips', async ({ page }) => {
+		const admin = getAdminClient();
+		const now = new Date().toISOString();
+		const lift = `E2E History ${stamp()}`;
+		const { data: w, error } = await admin
+			.from('gym_workouts')
+			.insert({ user_id: USER_A.id, title: lift, started_at: now, last_modified_at: now })
+			.select('id')
+			.single();
+		if (error || !w) throw error ?? new Error('seed workout failed');
+		workoutId = w.id as string;
+		await admin.from('gym_sets').insert({
+			workout_id: workoutId,
+			exercise_name: lift,
+			set_index: 0,
+			reps: 5,
+			weight_kg: 100,
+		});
+
+		let failing = true;
+		await page.route('**/rest/v1/rpc/gym_exercise_sets*', async (route) => {
+			if (!failing) return route.fallback();
+			await route.fulfill({ status: 500, body: 'boom' });
+		});
+		await page.goto(`/gym/${workoutId}`);
+
+		const banner = page.getByTestId('gym-history-error');
+		await expect(banner).toBeVisible({ timeout: 15_000 });
+		// The sets themselves did load, and no lift is judged against nothing.
+		await expect(page.locator('.exercise-block h2', { hasText: lift })).toBeVisible();
+		await expect(page.locator('.pr-chip')).toHaveCount(0);
+
+		failing = false;
+		await banner.getByRole('button', { name: 'Retry' }).click();
+		await expect(banner).toHaveCount(0);
+		await expect(page.locator('.pr-chip').first()).toBeVisible();
+	});
+
+	test('a guided session says when past sets could not be read, and can still start', async ({ page }) => {
+		const admin = getAdminClient();
+		const { data: r, error } = await admin
+			.from('gym_routines')
+			.insert({ author_id: USER_A.id, title: `E2E prefill-failure ${stamp()}`, exercise_count: 1 })
+			.select('id')
+			.single();
+		if (error || !r) throw error ?? new Error('seed routine failed');
+		routineId = r.id as string;
+		const { data: ex } = await admin
+			.from('gym_routine_exercises')
+			.insert({
+				routine_id: routineId,
+				exercise_name: 'Back Squat',
+				exercise_key: 'back squat',
+				position: 0,
+				progression: 'linear',
+			})
+			.select('id')
+			.single();
+		await admin.from('gym_routine_sets').insert({
+			routine_exercise_id: (ex as { id: string }).id,
+			set_index: 0,
+			target_reps_min: 5,
+			target_weight_kg: 60,
+		});
+		await page.route('**/rest/v1/rpc/gym_exercise_sets*', async (route) => {
+			await route.fulfill({ status: 500, body: 'boom' });
+		});
+
+		await page.goto(`/gym/session/${routineId}`);
+		const notice = page.getByTestId('session-history-error');
+		await expect(notice).toBeVisible({ timeout: 15_000 });
+		await expect(notice.getByRole('button', { name: 'Retry' })).toBeVisible();
+
+		await page.getByTestId('session-start-without-history').click();
+		await expect(notice).toHaveCount(0);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	});
 });

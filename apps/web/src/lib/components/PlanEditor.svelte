@@ -159,6 +159,7 @@
 			recentRuns = await fetchRuns({
 				columns: ['started_at', 'distance_m', 'activity_type'] as const,
 				startedAtFrom: fromIso,
+				throwOnError: true,
 			});
 		} catch (e) {
 			console.error('Recent-volume read for the plan ramp note failed', e);
@@ -179,6 +180,7 @@
 					'source',
 				] as const,
 				startedAtFrom: new Date(now - GOAL_CHECK_WINDOW_DAYS * 86_400_000).toISOString(),
+				throwOnError: true,
 			});
 			recentEfforts = qualifyingRuns(runs).map((r) => ({
 				distanceM: r.distance_m,

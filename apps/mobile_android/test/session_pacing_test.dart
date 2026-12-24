@@ -363,6 +363,57 @@ void main() {
     expect(tickPacing(s, steps, 52000, _wait).phase, PacingPhase.done);
   });
 
+  test(
+      'a movement with repeats plays through on one Start, for as long as its estimate',
+      () {
+    for (final (perSide, sideOrder) in const [
+      (false, SessionSideOrder.alternate),
+      (true, SessionSideOrder.alternate),
+      (true, SessionSideOrder.halfway),
+    ]) {
+      final expanded = expandSessionSteps(SessionPlanInput(
+        blocks: const [],
+        items: [
+          SessionPlanItemInput(
+            id: 'a',
+            blockId: null,
+            position: 0,
+            movementName: 'Bird dog',
+            kind: SessionItemKind.hold,
+            durationS: 10,
+            perSide: perSide,
+            sideOrder: sideOrder,
+            repeats: 3,
+            restS: 10,
+          ),
+          const SessionPlanItemInput(
+            id: 'b',
+            blockId: null,
+            position: 1,
+            movementName: 'Bird dog',
+            kind: SessionItemKind.hold,
+            durationS: 10,
+          ),
+        ],
+      ));
+      final steps = expanded.steps.map(PacingStep.of).toList();
+      final last = steps.length - 1;
+      final endMs = (_wait.leadInS + expanded.totalS - 10) * 1000;
+      var s = tapPacing(
+          startPacing(steps, 0, _wait), steps, PacingTap.start, 0, _wait);
+      final phases = <PacingPhase>{};
+      for (var t = 0; t < endMs; t += 1000) {
+        s = tickPacing(s, steps, t, _wait);
+        phases.add(s.phase);
+        expect(s.index < last && s.phase != PacingPhase.waiting, isTrue,
+            reason: '${sideOrder.name} at $t');
+      }
+      expect(phases.contains(PacingPhase.switching), perSide);
+      s = tickPacing(s, steps, endMs, _wait);
+      expect((s.index, s.phase), (last, PacingPhase.waiting));
+    }
+  });
+
   test('an empty plan is done at once and ignores taps', () {
     final s = startPacing(const [], 0, _wait);
     expect(s.phase, PacingPhase.done);

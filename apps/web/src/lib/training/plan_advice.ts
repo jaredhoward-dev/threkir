@@ -50,6 +50,14 @@ export type WorkoutAdviceKind =
 	| 'ultra_race'
 	| 'rest';
 
+/// Whether a workout is the first of two long days: `advice` is its stored
+/// `plan_workouts.advice` key. The next day's workout is not loaded beside it,
+/// so the database clears the key once that day stops being a long run
+/// (decisions § 3210).
+export function startsBackToBack(w: { kind: string; advice?: string | null }): boolean {
+	return w.kind === 'long' && w.advice === 'back_to_back';
+}
+
 export interface AdviceWorkout {
 	kind: string;
 	target_distance_m: number | null;

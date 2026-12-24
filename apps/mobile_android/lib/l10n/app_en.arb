@@ -3585,10 +3585,6 @@
   "@runAbandonWorkoutBody": {
     "description": "Body of the confirm-abandon-workout dialog"
   },
-  "runCancel": "Cancel",
-  "@runCancel": {
-    "description": "Generic cancel action in run-screen dialogs"
-  },
   "runAbandon": "Abandon",
   "@runAbandon": {
     "description": "Confirm action on the abandon-workout dialog"
@@ -4316,10 +4312,6 @@
   "historyDeleteConfirmBody": "This cannot be undone.",
   "@historyDeleteConfirmBody": {
     "description": "Body of the bulk-delete confirmation dialog"
-  },
-  "historyCancel": "Cancel",
-  "@historyCancel": {
-    "description": "Cancel action in the bulk-delete confirmation dialog"
   },
   "historyDelete": "Delete",
   "@historyDelete": {
@@ -8157,7 +8149,7 @@
   "@profileNotifEffortBackOnBoard": {
     "description": "Notification text for one of the user's catalogue times restored to the boards by an admin"
   },
-  "profileNotifDataExportReady": "Your data export is ready to download",
+  "profileNotifDataExportReady": "Your data export is ready to download. It is kept for 7 days",
   "@profileNotifDataExportReady": {
     "description": "Notification text for the user's own Art 20 data export finishing its build"
   },
@@ -8165,9 +8157,21 @@
   "@profileNotifDataExportFailed": {
     "description": "Inbox line when an account export could not be made."
   },
+  "profileNotifDataExportExpired": "Your data export has expired. Ask for another if you still need it",
+  "@profileNotifDataExportExpired": {
+    "description": "Notification line for a finished data export that was removed after 7 days"
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"
+  },
+  "profileNotifPolicyNotice": "We're changing our Privacy Policy on AI assistants you connect. Open this to read what changes.",
+  "@profileNotifPolicyNotice": {
+    "description": "Inbox line for a coming Privacy Policy change. A tap opens the policy section on the web."
+  },
+  "profileNotifUnknown": "You have a new notification",
+  "@profileNotifUnknown": {
+    "description": "Inbox line for a notification kind this version of the app does not know, with nobody behind it."
   },
   "profileNotifGeneric": "{name} interacted with your activity",
   "@profileNotifGeneric": {
@@ -11409,6 +11413,10 @@
   "@workoutAdviceTimeOnFeet": {
     "description": "Advice text for a long run set by time with no pace (an ultra time-on-feet run)"
   },
+  "workoutAdviceBackToBack": "Tomorrow is a long run too. Keep today easy and finish with something left: the point of these two days is running long tomorrow on tired legs.",
+  "@workoutAdviceBackToBack": {
+    "description": "Second advice line on the first of two long runs on consecutive days (an ultra back-to-back); shown under the time-on-feet line"
+  },
   "workoutAdviceUltraRace": "Run by effort and fuel early — the clock looks after itself.",
   "@workoutAdviceUltraRace": {
     "description": "Advice text for an ultra-distance race day"
@@ -12379,6 +12387,671 @@
   "settingsAccountDownloadMyDataSubtitle": "Export everything, or just a list of your runs",
   "@settingsAccountDownloadMyDataSubtitle": {
     "description": "Subtitle of the Download my data row"
+  },
+  "recentlyDeletedTitle": "Recently deleted",
+  "@recentlyDeletedTitle": {
+    "description": "Recently deleted: page title and the Settings, Account row that opens it"
+  },
+  "recentlyDeletedSubtitle": "Restore an item, or delete it for good",
+  "@recentlyDeletedSubtitle": {
+    "description": "Settings, Account row: what the Recently deleted page is for"
+  },
+  "recentlyDeletedIntro": "You can restore anything here until its time runs out. After that it is deleted for good.",
+  "@recentlyDeletedIntro": {
+    "description": "Recently deleted: line under the title"
+  },
+  "recentlyDeletedEmptyTitle": "Nothing here",
+  "@recentlyDeletedEmptyTitle": {
+    "description": "Recently deleted: heading when the list is empty"
+  },
+  "recentlyDeletedEmptyBody": "Items you can still restore show here for 28 days after they are deleted.",
+  "@recentlyDeletedEmptyBody": {
+    "description": "Recently deleted: text when the list is empty"
+  },
+  "recentlyDeletedKindFood": "Food entry",
+  "@recentlyDeletedKindFood": {
+    "description": "Recently deleted: kind of item, one entry in the food log"
+  },
+  "recentlyDeletedKindWorkout": "Gym workout",
+  "@recentlyDeletedKindWorkout": {
+    "description": "Recently deleted: kind of item"
+  },
+  "recentlyDeletedKindRoutine": "Gym routine",
+  "@recentlyDeletedKindRoutine": {
+    "description": "Recently deleted: kind of item"
+  },
+  "recentlyDeletedKindSessionPlan": "Session plan",
+  "@recentlyDeletedKindSessionPlan": {
+    "description": "Recently deleted: kind of item, a yoga or pilates session plan"
+  },
+  "recentlyDeletedKindRun": "Run",
+  "@recentlyDeletedKindRun": {
+    "description": "Recently deleted: kind of item, one recorded run"
+  },
+  "recentlyDeletedOn": "Deleted {date}",
+  "@recentlyDeletedOn": {
+    "description": "Recently deleted: when an item was deleted",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedDaysLeft": "{days, plural, =0{Less than a day left} one{{days} day left} other{{days} days left}}",
+  "@recentlyDeletedDaysLeft": {
+    "description": "Recently deleted: whole days until an item is deleted for good; 0 in the last 24 hours",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRestore": "Restore",
+  "@recentlyDeletedRestore": {
+    "description": "Recently deleted: button that puts an item back"
+  },
+  "recentlyDeletedRestoring": "Restoring…",
+  "@recentlyDeletedRestoring": {
+    "description": "Recently deleted: the Restore button while it works"
+  },
+  "recentlyDeletedRestoreLabel": "Restore {name}",
+  "@recentlyDeletedRestoreLabel": {
+    "description": "Recently deleted: screen reader label of the Restore button; name is the item",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedForGood": "Delete for good",
+  "@recentlyDeletedForGood": {
+    "description": "Recently deleted: button that removes an item permanently, and the same button in its confirmation"
+  },
+  "recentlyDeletedForGoodLabel": "Delete {name} for good",
+  "@recentlyDeletedForGoodLabel": {
+    "description": "Recently deleted: screen reader label of the Delete for good button; name is the item",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedConfirmTitle": "Delete {name} for good?",
+  "@recentlyDeletedConfirmTitle": {
+    "description": "Recently deleted: confirmation title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedConfirmBody": "You can't get it back after this.",
+  "@recentlyDeletedConfirmBody": {
+    "description": "Recently deleted: confirmation text"
+  },
+  "recentlyDeletedRestored": "{name} is restored.",
+  "@recentlyDeletedRestored": {
+    "description": "Recently deleted: result, the item is back",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedAlreadyRestored": "{name} was already restored.",
+  "@recentlyDeletedAlreadyRestored": {
+    "description": "Recently deleted: result, the item had been restored before this",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedRestoredNotShown": "{name} is restored in your account, but this phone couldn't load it. Refresh the page it belongs to.",
+  "@recentlyDeletedRestoredNotShown": {
+    "description": "Recently deleted: result, the item is back on the server but this phone could not read it",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedRestoreGone": "{name} can't be restored. It is no longer in Recently deleted.",
+  "@recentlyDeletedRestoreGone": {
+    "description": "Recently deleted: result of Restore when the item expired or was deleted for good",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedConflict": "{name} can't be restored, because something you added later took its place. It stays here until its time runs out.",
+  "@recentlyDeletedConflict": {
+    "description": "Recently deleted: result of Restore when a newer item uses its place; it stays in the list",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedRestoreFailed": "Couldn't restore {name}. Please try again.",
+  "@recentlyDeletedRestoreFailed": {
+    "description": "Recently deleted: result, Restore failed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedDeletedForGood": "{name} is deleted for good.",
+  "@recentlyDeletedDeletedForGood": {
+    "description": "Recently deleted: result, the item is deleted for good",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedAlreadyGone": "{name} is no longer in Recently deleted. It may have been restored or deleted on another device.",
+  "@recentlyDeletedAlreadyGone": {
+    "description": "Recently deleted: result of Delete for good when the item had left the list already",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedDeleteFailed": "Couldn't delete {name}. Please try again.",
+  "@recentlyDeletedDeleteFailed": {
+    "description": "Recently deleted: result, Delete for good failed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedLoadFailed": "Couldn't load your recently deleted items.",
+  "@recentlyDeletedLoadFailed": {
+    "description": "Recently deleted: the list could not be loaded"
+  },
+  "recentlyDeletedLoadMoreFailed": "Couldn't load more.",
+  "@recentlyDeletedLoadMoreFailed": {
+    "description": "Recently deleted: the next page of the list could not be loaded"
+  },
+  "recentlyDeletedOff": "Recently deleted isn't available right now.",
+  "@recentlyDeletedOff": {
+    "description": "Recently deleted: shown when the feature is switched off while the page is open"
+  },
+  "waitingTitle": "Waiting for you",
+  "@waitingTitle": {
+    "description": "Waiting for you: page title, the Settings, Account row that opens it, and the name of the Today card"
+  },
+  "waitingIntro": "When a connected app wants to change something you logged, you decide here.",
+  "@waitingIntro": {
+    "description": "Waiting for you: line under the title"
+  },
+  "waitingSubtitle": "Approve or undo what connected apps change",
+  "@waitingSubtitle": {
+    "description": "Waiting for you: Settings, Account row: what the page is for while nothing waits"
+  },
+  "waitingCount": "{count, plural, one{{count} change is waiting for your answer} other{{count} changes are waiting for your answer}}",
+  "@waitingCount": {
+    "description": "Waiting for you: how many requests wait: the card on Today, and the Settings, Account row",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "waitingHomeHint": "Nothing changes until you approve it.",
+  "@waitingHomeHint": {
+    "description": "Waiting for you: card on Today, second line"
+  },
+  "waitingEmptyTitle": "Nothing is waiting for you",
+  "@waitingEmptyTitle": {
+    "description": "Waiting for you: heading when nothing waits"
+  },
+  "waitingEmptyBody": "If a connected app wants to change or delete something you logged, it shows here first.",
+  "@waitingEmptyBody": {
+    "description": "Waiting for you: text when nothing waits"
+  },
+  "waitingAskedHeading": "Needs your answer",
+  "@waitingAskedHeading": {
+    "description": "Waiting for you: section of requests that wait"
+  },
+  "waitingDoneHeading": "Already changed",
+  "@waitingDoneHeading": {
+    "description": "Waiting for you: section of changes already made, which can be undone"
+  },
+  "waitingKindOther": "Something you logged",
+  "@waitingKindOther": {
+    "description": "Waiting for you: kind of item this version of the app has no name for"
+  },
+  "waitingKindSavedMeal": "Saved meal",
+  "@waitingKindSavedMeal": {
+    "description": "Waiting for you: kind of item: a meal the runner saved to log again"
+  },
+  "waitingKindRecipe": "Recipe",
+  "@waitingKindRecipe": {
+    "description": "Waiting for you: kind of item: a recipe the runner saved"
+  },
+  "waitingKindDate": "{kind}, {date}",
+  "@waitingKindDate": {
+    "description": "Waiting for you: the kind of item and its date, in one line",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksEdit": "{app} wants to change this.",
+  "@waitingAsksEdit": {
+    "description": "Waiting for you: a request to edit; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksEditRemoved": "An app you removed wants to change this.",
+  "@waitingAsksEditRemoved": {
+    "description": "Waiting for you: a request to edit, from an app no longer connected"
+  },
+  "waitingAsksDelete": "{app} wants to delete this.",
+  "@waitingAsksDelete": {
+    "description": "Waiting for you: a request to delete; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksDeleteRemoved": "An app you removed wants to delete this.",
+  "@waitingAsksDeleteRemoved": {
+    "description": "Waiting for you: a request to delete, from an app no longer connected"
+  },
+  "waitingChangedBy": "Changed by {app}",
+  "@waitingChangedBy": {
+    "description": "Waiting for you: a change already made; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingChangedByRemoved": "Changed by an app you removed",
+  "@waitingChangedByRemoved": {
+    "description": "Waiting for you: a change already made, by an app no longer connected"
+  },
+  "waitingDeletedBy": "Deleted by {app}",
+  "@waitingDeletedBy": {
+    "description": "Waiting for you: a delete already made; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingDeletedByRemoved": "Deleted by an app you removed",
+  "@waitingDeletedByRemoved": {
+    "description": "Waiting for you: a delete already made, by an app no longer connected"
+  },
+  "waitingNow": "Now",
+  "@waitingNow": {
+    "description": "Waiting for you: label of the current value, in a waiting change and in one already made"
+  },
+  "waitingNew": "New",
+  "@waitingNew": {
+    "description": "Waiting for you: label of the value a field gets if the runner approves"
+  },
+  "waitingBefore": "Before",
+  "@waitingBefore": {
+    "description": "Waiting for you: label of the value a field had before a change already made"
+  },
+  "waitingNone": "None",
+  "@waitingNone": {
+    "description": "Waiting for you: the field had no value before"
+  },
+  "waitingRemoved": "Removed",
+  "@waitingRemoved": {
+    "description": "Waiting for you: the field has no value after the change"
+  },
+  "waitingEmptySet": "Nothing entered",
+  "@waitingEmptySet": {
+    "description": "Waiting for you: a gym set with no reps, weight or time"
+  },
+  "waitingProtein": "{n} g protein",
+  "@waitingProtein": {
+    "description": "Waiting for you: protein in one food or serving",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingCarbs": "{n} g carbs",
+  "@waitingCarbs": {
+    "description": "Waiting for you: carbohydrates in one food or serving",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingFat": "{n} g fat",
+  "@waitingFat": {
+    "description": "Waiting for you: fat in one food or serving",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingReps": "{count, plural, one{{count} rep} other{{count} reps}}",
+  "@waitingReps": {
+    "description": "Waiting for you: repetitions in one gym set",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "waitingFieldName": "Name",
+  "@waitingFieldName": {
+    "description": "Waiting for you: field: the title of the item"
+  },
+  "waitingFieldStart": "Date and time",
+  "@waitingFieldStart": {
+    "description": "Waiting for you: field: when it started"
+  },
+  "waitingFieldLength": "Length",
+  "@waitingFieldLength": {
+    "description": "Waiting for you: field: how long it took"
+  },
+  "waitingFieldNotes": "Notes",
+  "@waitingFieldNotes": {
+    "description": "Waiting for you: field: notes"
+  },
+  "waitingFieldExercises": "Exercises",
+  "@waitingFieldExercises": {
+    "description": "Waiting for you: field of an item to delete: how many exercises"
+  },
+  "waitingFieldSets": "Sets",
+  "@waitingFieldSets": {
+    "description": "Waiting for you: field of an item to delete: how many sets"
+  },
+  "waitingFieldSet": "{exercise}, set {n}",
+  "@waitingFieldSet": {
+    "description": "Waiting for you: field: one set of an exercise; n is its number within the exercise",
+    "placeholders": {
+      "exercise": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "waitingFieldServings": "Servings it makes",
+  "@waitingFieldServings": {
+    "description": "Waiting for you: field of a recipe: how many servings it makes"
+  },
+  "waitingFieldPerServing": "One serving",
+  "@waitingFieldPerServing": {
+    "description": "Waiting for you: field: calories and macros of one serving of a saved meal or recipe"
+  },
+  "waitingFieldWater": "Total for the day",
+  "@waitingFieldWater": {
+    "description": "Waiting for you: field: all the water logged for one day"
+  },
+  "waitingFieldOrder": "Order of exercises",
+  "@waitingFieldOrder": {
+    "description": "Waiting for you: field: the order the exercises are done in"
+  },
+  "waitingFieldFoodOrder": "Order of foods",
+  "@waitingFieldFoodOrder": {
+    "description": "Waiting for you: field: the order the foods of a saved meal are listed in"
+  },
+  "waitingFieldOther": "Another detail",
+  "@waitingFieldOther": {
+    "description": "Waiting for you: field this version of the app has no name for"
+  },
+  "waitingPartial": "Part of this change can't be shown here.",
+  "@waitingPartial": {
+    "description": "Waiting for you: shown when something about the change cannot be shown"
+  },
+  "waitingTrashNote": "If you approve, it goes to Recently deleted, where you can restore it for 28 days.",
+  "@waitingTrashNote": {
+    "description": "Waiting for you: under a request to delete: where the item goes"
+  },
+  "waitingAnswerBy": "If you don't answer by {when}, nothing changes.",
+  "@waitingAnswerBy": {
+    "description": "Waiting for you: when a waiting request runs out; when is a date and time",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoUntil": "You can undo this until {when}.",
+  "@waitingUndoUntil": {
+    "description": "Waiting for you: until when a change can be undone; when is a date and time",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingApprove": "Approve",
+  "@waitingApprove": {
+    "description": "Waiting for you: button that lets the change happen"
+  },
+  "waitingRefuse": "Refuse",
+  "@waitingRefuse": {
+    "description": "Waiting for you: button that turns the change down"
+  },
+  "waitingUndo": "Undo",
+  "@waitingUndo": {
+    "description": "Waiting for you: button that takes a change back"
+  },
+  "waitingSending": "Sending…",
+  "@waitingSending": {
+    "description": "Waiting for you: the pressed button while it works"
+  },
+  "waitingApplied": "{name} is changed. You can undo it here.",
+  "@waitingApplied": {
+    "description": "Waiting for you: result of Approve on a request to edit",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAppliedDelete": "{name} is deleted. You can undo it here.",
+  "@waitingAppliedDelete": {
+    "description": "Waiting for you: result of Approve on a request to delete",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingRefused": "{name} stays as it is.",
+  "@waitingRefused": {
+    "description": "Waiting for you: result of Refuse",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingStale": "Something changed after the app asked, so {name} was left as it is.",
+  "@waitingStale": {
+    "description": "Waiting for you: result of Approve or Refuse, the item, or what it would now clash with, changed meanwhile",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingExpired": "The time to answer ran out, so {name} was not changed.",
+  "@waitingExpired": {
+    "description": "Waiting for you: result of Approve or Refuse, the request had run out",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingGone": "This request is no longer waiting. You may have answered it on another device.",
+  "@waitingGone": {
+    "description": "Waiting for you: result of Approve or Refuse, it was already answered"
+  },
+  "waitingUnsent": "{name} has a change on this phone that isn't in your account yet. Try again once it has synced.",
+  "@waitingUnsent": {
+    "description": "Waiting for you: Approve or Undo held back: this phone has an edit of the same item that is not in the account yet",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAnswerFailed": "We couldn't confirm your answer. Please try again.",
+  "@waitingAnswerFailed": {
+    "description": "Waiting for you: Approve or Refuse failed"
+  },
+  "waitingUndone": "{name} is back to how it was.",
+  "@waitingUndone": {
+    "description": "Waiting for you: result of Undo",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoStale": "Something has changed since, so {name} can't be put back now.",
+  "@waitingUndoStale": {
+    "description": "Waiting for you: result of Undo, the item, or what it would now clash with, changed since",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoExpired": "The time to undo this ran out, so {name} was not changed.",
+  "@waitingUndoExpired": {
+    "description": "Waiting for you: result of Undo, it came too late",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoGone": "This can no longer be undone. You may have undone it on another device.",
+  "@waitingUndoGone": {
+    "description": "Waiting for you: result of Undo, nothing was left to undo"
+  },
+  "waitingUndoFailed": "We couldn't confirm the undo. Please try again.",
+  "@waitingUndoFailed": {
+    "description": "Waiting for you: Undo failed"
+  },
+  "waitingUnsure": "We couldn't confirm that. This list shows how things stand now.",
+  "@waitingUnsure": {
+    "description": "Waiting for you: the answer failed but the list has changed"
+  },
+  "waitingNotOnPhone": "{name} is up to date in your account, but this phone couldn't load it. Pull down on Today to refresh.",
+  "@waitingNotOnPhone": {
+    "description": "Waiting for you: result, the change is made but this phone could not read it",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingLoadFailed": "Couldn't load what is waiting for you.",
+  "@waitingLoadFailed": {
+    "description": "Waiting for you: the list could not be loaded"
+  },
+  "waitingOff": "Waiting for you isn't available right now.",
+  "@waitingOff": {
+    "description": "Waiting for you: shown when the feature is switched off while the page is open"
+  },
+  "recentlyDeletedChoice": "It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can't get it back.",
+  "@recentlyDeletedChoice": {
+    "description": "Delete dialog for a workout, routine or unfinished session while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)"
+  },
+  "recentlyDeletedChoiceMany": "They go to Recently deleted, where you can restore them for 28 days. “Delete for good” removes them now, and you can't get them back.",
+  "@recentlyDeletedChoiceMany": {
+    "description": "Delete dialog for several runs while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)"
+  },
+  "recentlyDeletedRunsNeverSent": "{count, plural, one{{count} run was never uploaded, so it can't be restored.} other{{count} runs were never uploaded, so they can't be restored.}}",
+  "@recentlyDeletedRunsNeverSent": {
+    "description": "Added to recentlyDeletedChoiceMany when some of the runs being deleted are only on this phone",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRunBody": "This deletes the run with its map and photos.",
+  "@recentlyDeletedRunBody": {
+    "description": "Delete dialog body for a run while the phone does not know if it can be restored afterwards"
+  },
+  "recentlyDeletedRunsBody": "This deletes the runs with their maps and photos.",
+  "@recentlyDeletedRunsBody": {
+    "description": "Delete dialog body for several runs while the phone does not know if they can be restored afterwards"
+  },
+  "recentlyDeletedRunsMoved": "{count, plural, one{Deleted {count} run. You can restore it for 28 days.} other{Deleted {count} runs. You can restore them for 28 days.}}",
+  "@recentlyDeletedRunsMoved": {
+    "description": "Banner after runs went to Recently deleted",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRunInUse": "This run can't be deleted right now. It is still being recorded, or its fundraiser has received donations.",
+  "@recentlyDeletedRunInUse": {
+    "description": "Shown when the account refuses to delete one run, for one of the two reasons named"
+  },
+  "recentlyDeletedRunsInUse": "{count, plural, one{{count} run was kept, because it is still being recorded or its fundraiser has received donations.} other{{count} runs were kept, because they are still being recorded or their fundraisers have received donations.}}",
+  "@recentlyDeletedRunsInUse": {
+    "description": "Added after a bulk delete: how many runs the account refused to delete",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} run was not added, because you deleted it. You can restore it from Recently deleted.} other{{count} runs were not added, because you deleted them. You can restore them from Recently deleted.}}",
+  "@recentlyDeletedRunsNotAdded": {
+    "description": "After an import or a restored backup: how many of its runs were left out because the runner deleted them. Names the page recentlyDeletedTitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedMoved": "{name} is deleted. You can restore it for 28 days.",
+  "@recentlyDeletedMoved": {
+    "description": "Banner after an item went to Recently deleted",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedNotDeleted": "{name} is back. It couldn't go to Recently deleted, so it wasn't deleted.",
+  "@recentlyDeletedNotDeleted": {
+    "description": "Banner when a deleted item is put back in its list, because Recently deleted was not available to keep it",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "dataDownloadTitle": "Download my data",
   "@dataDownloadTitle": {
@@ -14622,7 +15295,7 @@
   "@prefsAudioCues": {
     "description": "Toggle title for spoken audio cues"
   },
-  "prefsAudioCuesSubtitle": "Speak splits, pace and other cues while you run",
+  "prefsAudioCuesSubtitle": "Speak splits, pace and other cues while you run, and each step of a session plan",
   "@prefsAudioCuesSubtitle": {
     "description": "Subtitle of the audio-cues toggle"
   },
@@ -16101,10 +16774,6 @@
   "@goalEditorDeleteMessage": {
     "description": "Confirm dialog body before deleting a goal"
   },
-  "goalEditorCancel": "Cancel",
-  "@goalEditorCancel": {
-    "description": "Button to cancel the goal editor"
-  },
   "goalEditorSave": "Save",
   "@goalEditorSave": {
     "description": "Button to save the goal"
@@ -16637,10 +17306,6 @@
   "workoutEditErrRaceGoalTime": "Goal time must look like 6:30:00",
   "@workoutEditErrRaceGoalTime": {
     "description": "Validation error for the race goal time field"
-  },
-  "workoutEditCancel": "Cancel",
-  "@workoutEditCancel": {
-    "description": "Button to cancel the workout edit sheet"
   },
   "workoutEditSave": "Save",
   "@workoutEditSave": {
@@ -18124,6 +18789,18 @@
     }
   },
   "gymExerciseBack": "Back to records",
+  "gymOlderLoadFailed": "Couldn't load your older workouts, so records are left out.",
+  "@gymOlderLoadFailed": {
+    "description": "Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows."
+  },
+  "gymWorkoutOpenFailed": "Couldn't open this workout. Check your connection and try again.",
+  "@gymWorkoutOpenFailed": {
+    "description": "One exercise's history: the tapped session is not on this phone and could not be read"
+  },
+  "gymWorkoutGone": "This workout has been deleted.",
+  "@gymWorkoutGone": {
+    "description": "One exercise's history: the tapped session no longer exists on the server"
+  },
   "gymExerciseEmpty": "No history for this exercise yet.",
   "gymSinceFirstUp": "up {delta} since first session",
   "@gymSinceFirstUp": {
@@ -18156,6 +18833,10 @@
   "gymVolumeLabel": "Volume",
   "gymDeleteConfirmTitle": "Delete workout?",
   "gymDeleteConfirmBody": "This permanently removes the workout and its sets.",
+  "gymDeleteUnsureBody": "This deletes the workout and its sets.",
+  "@gymDeleteUnsureBody": {
+    "description": "Delete workout dialog body when the phone does not know whether the workout can be restored afterwards, so it says neither"
+  },
   "clubEventMembersOnly": "Members only",
   "@clubEventMembersOnly": {
     "description": "Badge on an event detail page shown when the event is members-only (events.is_public = false)."
@@ -18257,7 +18938,6 @@
   "gymEditorAddSet": "Add set",
   "gymEditorAddExercise": "Add exercise",
   "gymEditorShare": "Share to feed",
-  "gymEditorCancel": "Cancel",
   "gymEditorSave": "Save workout",
   "gymEditorNeedExercise": "Add at least one exercise with a name.",
   "gymCatalogueBrowse": "Browse catalogue",
@@ -18484,6 +19164,10 @@
   "gymRoutineDelete": "Delete",
   "gymRoutineDeleteConfirmTitle": "Delete routine?",
   "gymRoutineDeleteConfirmBody": "This permanently removes the routine. Logged workouts are unaffected.",
+  "gymRoutineDeleteUnsureBody": "This deletes the routine. Logged workouts are unaffected.",
+  "@gymRoutineDeleteUnsureBody": {
+    "description": "Delete routine dialog body when the phone does not know whether the routine can be restored afterwards, so it says neither"
+  },
   "gymRoutineDeleted": "Routine deleted",
   "gymRoutineCreated": "Routine saved",
   "gymRoutineSaveFailed": "Couldn't save routine.",
@@ -18504,9 +19188,93 @@
   "gymRoutineEditorTitlePlaceholder": "e.g. Push day A",
   "gymRoutineEditorNotesLabel": "Notes (optional)",
   "gymRoutineEditorSave": "Save routine",
-  "gymRoutineEditorCancel": "Cancel",
   "gymRoutineEditorNeedTitle": "Give the routine a name.",
   "gymRoutineEditorNeedExercise": "Add at least one exercise with a name.",
+  "gymRoutineEdit": "Edit",
+  "@gymRoutineEdit": {
+    "description": "Button and menu row that opens the form over a saved routine."
+  },
+  "gymRoutineEditorEditTitle": "Edit routine",
+  "@gymRoutineEditorEditTitle": {
+    "description": "Heading of the routine form when it edits a saved routine."
+  },
+  "gymRoutineEditorLoggedKept": "Workouts you already logged from this routine stay exactly as you logged them.",
+  "@gymRoutineEditorLoggedKept": {
+    "description": "Said at the top of the routine edit form."
+  },
+  "gymRoutineEditorSharedNote": "This routine is shared, so your club, the public library and any class that follows it show your changes. Copies people already made stay as they are.",
+  "@gymRoutineEditorSharedNote": {
+    "description": "Follows gymRoutineEditorLoggedKept when the routine is in a club or the public library."
+  },
+  "gymRoutineEditorNeedExerciseName": "Give every exercise a name, or remove it.",
+  "@gymRoutineEditorNeedExerciseName": {
+    "description": "Error on an exercise whose name was cleared."
+  },
+  "gymRoutineEditorRepsRange": "A rep range must go from the lower number to the higher one.",
+  "@gymRoutineEditorRepsRange": {
+    "description": "Error when a set's highest rep target is below its lowest."
+  },
+  "gymRoutineEditorMoveUp": "Move exercise up",
+  "@gymRoutineEditorMoveUp": {
+    "description": "Label of an arrow button in the routine form."
+  },
+  "gymRoutineEditorMoveDown": "Move exercise down",
+  "@gymRoutineEditorMoveDown": {
+    "description": "Label of an arrow button in the routine form."
+  },
+  "gymRoutineEditorMoved": "Exercise moved to position {position} of {total}.",
+  "@gymRoutineEditorMoved": {
+    "description": "Spoken by a screen reader after a move.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gymRoutineEditorChangedTitle": "This routine changed while you were editing",
+  "@gymRoutineEditorChangedTitle": {
+    "description": "The server refused an edit because the routine was saved elsewhere. Card title, list row and notice."
+  },
+  "gymRoutineEditorChangedBody": "It was saved somewhere else, by a connected app, on another device or in another tab, after you opened it. Nothing you typed is lost: save yours over it, or load the newer version and drop your changes.",
+  "@gymRoutineEditorChangedBody": {
+    "description": "Card body under gymRoutineEditorChangedTitle; the buttons are gymRoutineEditorKeepMine and gymRoutineEditorLoadNewer."
+  },
+  "gymRoutineEditorGoneTitle": "This routine was deleted while you were editing",
+  "@gymRoutineEditorGoneTitle": {
+    "description": "The server refused an edit because the routine was deleted elsewhere. Card title, list row and notice."
+  },
+  "gymRoutineEditorGoneBody": "Nothing you typed is lost. You can save it as a new routine.",
+  "@gymRoutineEditorGoneBody": {
+    "description": "Card body under gymRoutineEditorGoneTitle; the button is gymRoutineEditorSaveAsNew."
+  },
+  "gymRoutineEditorSaveAsNew": "Save as a new routine",
+  "@gymRoutineEditorSaveAsNew": {
+    "description": "Button that keeps an edit of a deleted routine."
+  },
+  "gymRoutineEditorKeepMine": "Save mine over it",
+  "@gymRoutineEditorKeepMine": {
+    "description": "Button that saves this phone's edit over the newer version."
+  },
+  "gymRoutineEditorLoadNewer": "Load the newer version",
+  "@gymRoutineEditorLoadNewer": {
+    "description": "Button that drops this phone's edit for the newer version."
+  },
+  "gymRoutineEditorLoadNewerFailed": "Could not load the newer version. Your changes are still here.",
+  "@gymRoutineEditorLoadNewerFailed": {
+    "description": "Notice when the newer version could not be read."
+  },
+  "gymRoutineEditorUnfinished": "You have an unfinished workout from this routine, with {sets, plural, one{{sets} set} other{{sets} sets}} logged. Finish it or save it as it is before you change the routine: a phone with an older version of the app would put those sets under the wrong exercises.",
+  "@gymRoutineEditorUnfinished": {
+    "description": "Said above the routine edit form; the button under it is gymDraftSave.",
+    "placeholders": {
+      "sets": {
+        "type": "int"
+      }
+    }
+  },
   "gymRoutineSaveAsRoutine": "Save as routine",
   "gymRoutineRepeatLast": "Repeat last",
   "gymRoutineTargetRepsMax": "to",
@@ -19920,6 +20688,18 @@
     "description": "Which round of a repeated circuit block the follow-along session player is on",
     "placeholders": {
       "round": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunRepeat": "Repeat {repeat} of {total}",
+  "@sessionRunRepeat": {
+    "description": "Which time through one movement the follow-along session player is on, for a movement done several times in a row with a rest or a change of side between. A repeat may itself be a number of reps, so use the word for a set where the word for a rep would be ambiguous",
+    "placeholders": {
+      "repeat": {
         "type": "int"
       },
       "total": {
@@ -28254,7 +29034,7 @@
   "@phoneSurfaceVibrationCues": {
     "description": "Settings toggle title: vibrate the phone on workout step changes, workout completion and pace alerts during a run"
   },
-  "phoneSurfaceVibrationCuesSubtitle": "Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off.",
+  "phoneSurfaceVibrationCuesSubtitle": "Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off. A session plan buzzes at each start, rest, switch of sides and finish.",
   "@phoneSurfaceVibrationCuesSubtitle": {
     "description": "Subtitle of the vibration-cues toggle"
   },
@@ -34906,6 +35686,10 @@
       }
     }
   },
+  "planAppChangeUndoRefusedGoal": "This can't be undone: the plan's goal time was changed again since.",
+  "@planAppChangeUndoRefusedGoal": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): undoRefusedGoal. Same text as web planAppChange.undoRefusedGoal"
+  },
   "planAppChangeUndoRefusedRemoved": "This can't be undone: a workout in it was removed since.",
   "@planAppChangeUndoRefusedRemoved": {
     "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedRemoved. Same text as web planAppChange.undoRefusedRemoved"
@@ -34933,6 +35717,44 @@
   "planAppChangeLoadFailed": "Couldn't load the changes connected apps made to this plan.",
   "@planAppChangeLoadFailed": {
     "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): loadFailed. Same text as web planAppChange.loadFailed"
+  },
+  "planAppChangeLineGoal": "Goal time: {from} → {to}",
+  "@planAppChangeLineGoal": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoal. Same text as web planAppChange.lineGoal",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeLineGoalPaces": "The paces of coming workouts follow it.",
+  "@planAppChangeLineGoalPaces": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): lineGoalPaces. Same text as web planAppChange.lineGoalPaces"
+  },
+  "planAppChangeGoalNone": "none",
+  "@planAppChangeGoalNone": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3229): goalNone. Same text as web planAppChange.goalNone"
+  },
+  "planAppChangeRaceGoal": "Goal {time}",
+  "@planAppChangeRaceGoal": {
+    "description": "Plan screen, changes a connected app made or drafted, one race: its goal time. Same text as web planAppChange.raceGoal",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeRacePriority": "Priority {priority}",
+  "@planAppChangeRacePriority": {
+    "description": "Plan screen, changes a connected app made or drafted, one race: its priority, the letter A, B or C. Same text as web planAppChange.racePriority",
+    "placeholders": {
+      "priority": {
+        "type": "String"
+      }
+    }
   },
   "planAppChangeLineAdded": "Added: {line}",
   "@planAppChangeLineAdded": {
@@ -35150,6 +35972,144 @@
   "planDraftDiscarded": "Plan discarded.",
   "@planDraftDiscarded": {
     "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): banner after discarding"
+  },
+  "connectedAppsLevelTitle": "How much {name} may change",
+  "@connectedAppsLevelTitle": {
+    "description": "Connected apps: the row under an app and the title of its level choice; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelRead": "Read only",
+  "@connectedAppsLevelRead": {
+    "description": "Connected apps level: the app may only read"
+  },
+  "connectedAppsLevelReadHint": "It can look at your training, but change nothing.",
+  "@connectedAppsLevelReadHint": {
+    "description": "Connected apps level choice: what Read only allows"
+  },
+  "connectedAppsLevelAdd": "Add new things",
+  "@connectedAppsLevelAdd": {
+    "description": "Connected apps level: the app may add"
+  },
+  "connectedAppsLevelAddHint": "It can do what is listed under “It can change”, and undo what it added.",
+  "@connectedAppsLevelAddHint": {
+    "description": "Connected apps level choice: what Add new things allows"
+  },
+  "connectedAppsLevelEdit": "Add, edit and delete",
+  "@connectedAppsLevelEdit": {
+    "description": "Connected apps level: the app may add, edit and delete"
+  },
+  "connectedAppsLevelEditHint": "Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change.",
+  "@connectedAppsLevelEditHint": {
+    "description": "Connected apps level choice: what Add, edit and delete allows"
+  },
+  "connectedAppsLevelEditConfirmTitle": "Let {name} edit and delete?",
+  "@connectedAppsLevelEditConfirmTitle": {
+    "description": "Confirm dialog title before raising an app to Add, edit and delete; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelEditConfirmBody": "{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.",
+  "@connectedAppsLevelEditConfirmBody": {
+    "description": "Confirm dialog body before raising an app to Add, edit and delete; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelEditConfirm": "Allow",
+  "@connectedAppsLevelEditConfirm": {
+    "description": "Confirm dialog button: let the app edit and delete"
+  },
+  "connectedAppsLevelSaved": "{name} is now set to “{level}”.",
+  "@connectedAppsLevelSaved": {
+    "description": "Banner after a level change; {name} is the app, {level} the level now in force",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelFailed": "Couldn't save this. Please try again.",
+  "@connectedAppsLevelFailed": {
+    "description": "Connected apps: a level change failed; the same text as web connectedApps.levelSaveFailed"
+  },
+
+  "connectedAppsLevelReconnect": "To choose “Add, edit and delete”, first connect it again from {name}.",
+  "@connectedAppsLevelReconnect": {
+    "description": "Why Add, edit and delete can't be chosen for an app approved on an earlier consent screen; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelSaving": "Saving…",
+  "@connectedAppsLevelSaving": {
+    "description": "Connected apps row: shown in place of the level while a change saves"
+  },
+  "connectedAppsLevelMixed": "Your connections to {name} have different settings. Choose one to use it for all of them.",
+  "@connectedAppsLevelMixed": {
+    "description": "Connected apps row: the connections behind it have different levels; the same text as web connectedApps.levelMixed; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelPartial": "Saved for some of your connections to {name}, but not all. Please try again.",
+  "@connectedAppsLevelPartial": {
+    "description": "Banner when a level change reached only some of an app's connections; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRevokePartial": "Some of your connections to {name} still have access. Please try again.",
+  "@connectedAppsRevokePartial": {
+    "description": "Banner when removing access reached only some of an app's connections; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsConnections": "{count, plural, one{Connected from {count} place.} other{Connected from {count} places.}} Each app or computer you connect from signs in on its own; removing access disconnects all of them.",
+  "@connectedAppsConnections": {
+    "description": "Connected apps row, under the date: how many connections it stands for; the same text as web connectedApps.connections",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectedAppsLevelUnknown": "Not known. Tap to choose.",
+  "@connectedAppsLevelUnknown": {
+    "description": "Connected apps row: the app's level is missing or not one this app version knows"
+  },
+  "connectedAppsLevelsLoadFailed": "Couldn't load how much each app may change.",
+  "@connectedAppsLevelsLoadFailed": {
+    "description": "Connected apps: the levels could not be loaded"
+  },
+  "connectedAppsOlderPage": "This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from {name}.",
+  "@connectedAppsOlderPage": {
+    "description": "Connected apps: the app was approved on an earlier consent page; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "connectedAppsAccessHeading": "What connected apps can see and change",
   "@connectedAppsAccessHeading": {
@@ -35676,9 +36636,17 @@
   "@connectedAppsChangeGear": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear"
   },
-  "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.",
+  "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.",
   "@connectedAppsCannotEditOwn": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn"
+  },
+  "runDetailAlreadyInAccountTitle": "Already in your account",
+  "@runDetailAlreadyInAccountTitle": {
+    "description": "Title of the card on an imported or restored run that was kept on this phone because the account already has the same run from another source."
+  },
+  "runDetailAlreadyInAccountBody": "Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.",
+  "@runDetailAlreadyInAccountBody": {
+    "description": "Body of that card. Its buttons are Delete (runDetailDelete), Retry (errorStateRetry) and an export of the GPS trace. Name the retry button with the words errorStateRetry uses."
   },
   "runDetailDeletedElsewhereTitle": "Deleted on another device",
   "@runDetailDeletedElsewhereTitle": {

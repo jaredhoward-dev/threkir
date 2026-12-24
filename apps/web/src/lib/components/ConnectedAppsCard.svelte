@@ -3,15 +3,28 @@
 	// training, from Supabase Auth's own grant list (issue #1650, decisions
 	// § 3032), one row per app (issue #1672 N4). Removing one is not reversible
 	// from here (the client has to run its sign-in again), so it confirms
-	// rather than offering undo.
+	// rather than offering undo. While levels are switched on, each row also
+	// carries how much the app may change (issue #1684 P3.2, decisions § 3216).
 	import { onMount } from 'svelte';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
+	import ConnectorLevelPicker from '#lib/components/ConnectorLevelPicker.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { groupConnectedApps, listConnectedApps, revokeConnectedAppGroup, type ConnectedApp } from '#lib/oauth/consent.ts';
+	import {
+		LEVEL_COPY,
+		appLevel,
+		groupConnectedApps,
+		listConnectedApps,
+		readConnectorLevels,
+		revokeConnectedAppGroup,
+		setConnectorLevels,
+		type ConnectedApp,
+		type ConnectorGrantLevel,
+		type ConnectorLevel,
+	} from '#lib/oauth/consent.ts';
 
 	let loading = $state(true);
 	let loadFailed = $state(false);
@@ -19,6 +32,11 @@
 	let confirming = $state<ConnectedApp | null>(null);
 	let revoking = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
+	let levels = $state<ConnectorGrantLevel[] | null>(null);
+	let levelsFailed = $state(false);
+	let savingLevel = $state<string | null>(null);
+	let levelErrorFor = $state<string | null>(null);
+	let allowingEdit = $state<ConnectedApp | null>(null);
 
 	async function load() {
 		loading = true;
@@ -33,7 +51,49 @@
 		}
 	}
 
-	onMount(load);
+	// Its own failure, so a runner can still see and remove their apps.
+	async function loadLevels() {
+		levelsFailed = false;
+		try {
+			levels = await readConnectorLevels(() => supabase.rpc('list_connector_levels', undefined, { get: true }));
+		} catch (e) {
+			console.error('connected apps: levels not read', e);
+			levels = null;
+			levelsFailed = true;
+		}
+	}
+
+	function pickLevel(app: ConnectedApp, level: ConnectorLevel) {
+		if (level === 'edit') allowingEdit = app;
+		else void saveLevel(app, level);
+	}
+
+	function allowEdit() {
+		const app = allowingEdit;
+		allowingEdit = null;
+		if (app) void saveLevel(app, 'edit');
+	}
+
+	async function saveLevel(app: ConnectedApp, level: ConnectorLevel) {
+		if (savingLevel || !levels) return;
+		savingLevel = app.name;
+		levelErrorFor = null;
+		levels = levels.map((l) => (app.clientIds.includes(l.clientId) ? { ...l, level } : l));
+		const saved = await setConnectorLevels((args) => supabase.rpc('set_connector_level', args), app.clientIds, level);
+		if (saved) {
+			showToast(m('connectedApps.levelSaved', { name: app.name, level: m(LEVEL_COPY[level].label) }), 'success');
+		} else {
+			levelErrorFor = app.name;
+			// Some of its connections may have been changed, so ask what holds now.
+			await loadLevels();
+		}
+		savingLevel = null;
+	}
+
+	onMount(() => {
+		void load();
+		void loadLevels();
+	});
 
 	function grantedOn(iso: string): string {
 		const d = new Date(iso);
@@ -79,6 +139,7 @@
 	{:else}
 		<ul class="apps" data-testid="connected-apps-list">
 			{#each apps as app (app.name)}
+				{@const access = levels ? appLevel(levels, app.clientIds) : null}
 				<li class="app" data-testid="connected-app-row">
 					<div class="info">
 						<span class="name">{app.name}</span>
@@ -97,9 +158,35 @@
 					>
 						{m('connectedApps.revoke')}
 					</button>
+					{#if access}
+						<div class="level">
+							{#if access.olderPage}
+								<p class="note" data-testid="connected-app-older-page">{m('connectedApps.olderPage', { name: app.name })}</p>
+							{/if}
+							{#if access.level === null}
+								<p class="note" data-testid="connected-app-level-mixed">{m('connectedApps.levelMixed', { name: app.name })}</p>
+							{/if}
+							<ConnectorLevelPicker
+								value={access.level}
+								canEdit={access.canEdit}
+								disabled={savingLevel !== null || revoking !== null}
+								onpick={(level) => pickLevel(app, level)}
+							/>
+							{#if !access.canEdit}
+								<p class="note" data-testid="connected-app-edit-needs-reconnect">{m('connectedApps.levelEditNeedsReconnect', { name: app.name })}</p>
+							{/if}
+						</div>
+					{/if}
+					{#if levelErrorFor === app.name}
+						<p class="error" role="alert" data-testid="connected-app-level-error">{m('connectedApps.levelSaveFailed')}</p>
+					{/if}
 				</li>
 			{/each}
 		</ul>
+		{#if levelsFailed}
+			<p class="error" role="alert" data-testid="connected-apps-levels-error">{m('connectedApps.levelsLoadFailed')}</p>
+			<button type="button" class="btn btn-outline btn-sm" onclick={loadLevels}>{m('connectedApps.retry')}</button>
+		{/if}
 		<details class="access" data-testid="connected-apps-access">
 			<summary>{m('connectedApps.accessHeading')}</summary>
 			<ConnectedAppAccess />
@@ -120,6 +207,15 @@
 	onconfirm={revoke}
 	oncancel={() => (confirming = null)}
 	data-testid="connected-app-revoke-confirm"
+/>
+<ConfirmDialog
+	open={allowingEdit !== null}
+	title={allowingEdit ? m('connectedApps.levelEditConfirmTitle', { name: allowingEdit.name }) : ''}
+	message={allowingEdit ? m('connectedApps.levelEditConfirmBody', { name: allowingEdit.name }) : ''}
+	confirmLabel={m('connectedApps.levelEditConfirm')}
+	onconfirm={allowEdit}
+	oncancel={() => (allowingEdit = null)}
+	data-testid="connected-app-edit-confirm"
 />
 
 <style>
@@ -155,6 +251,15 @@
 	.meta {
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
+	}
+	.level {
+		flex: 1 1 100%;
+		display: grid;
+		gap: var(--space-xs);
+	}
+	.note {
+		margin: 0;
+		font-size: 0.85rem;
 	}
 	.access {
 		margin-top: var(--space-sm);

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { getAdminClient } from '../fixtures/local-supabase';
+import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { readRows } from '../fixtures/db-read';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -11,6 +11,9 @@ import { expect, test } from '../fixtures/test';
  * positions, loose and wrapped in its own per-activity zip (issue #1638, gap
  * 7). The lap totals are unit-tested in tcx_indoor_summary.test.ts; this
  * holds the browser's XML read and the row it writes.
+ *
+ * And a run already in Recently deleted is not added again (decisions § 3237).
+ * That needs a `.fit`: a TCX has no external id for the database to know it by.
  */
 
 const DAY_MS = 86_400_000;
@@ -35,6 +38,51 @@ async function garminZip(files: Record<string, string | Uint8Array>) {
 	return { name: 'garmin_export.zip', mimeType: 'application/zip', buffer: Buffer.from(bytes) };
 }
 
+function fitCrc(bytes: Uint8Array): number {
+	let crc = 0;
+	for (const byte of bytes) {
+		crc ^= byte;
+		for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xa001 : crc >>> 1;
+	}
+	return crc;
+}
+
+/** A trackless 2 km, 10 minute run: a `file_id` and a `session`, no records. */
+function fitRun(): Buffer {
+	const startedAt = 1_000_000_000; // FIT seconds, September 2021
+	const definition = (local: number, global: number, fields: [number, number, number][]) =>
+		Buffer.from([0x40 | local, 0, 0, global, 0, fields.length, ...fields.flat()]);
+	const data = (local: number, ...values: [number, 1 | 4][]) => {
+		const out = Buffer.alloc(1 + values.reduce((n, [, size]) => n + size, 0));
+		out[0] = local;
+		let at = 1;
+		for (const [value, size] of values) {
+			out.writeUIntLE(value, at, size);
+			at += size;
+		}
+		return out;
+	};
+	const body = Buffer.concat([
+		// file_id: type, time_created, serial_number
+		definition(0, 0, [[0, 1, 0x00], [4, 4, 0x86], [3, 4, 0x8c]]),
+		data(0, [4, 1], [startedAt, 4], [4242, 4]),
+		// session: start_time, sport (running), elapsed ms, distance cm
+		definition(1, 18, [[2, 4, 0x86], [5, 1, 0x00], [7, 4, 0x86], [9, 4, 0x86]]),
+		data(1, [startedAt, 4], [1, 1], [600_000, 4], [200_000, 4])
+	]);
+	const header = Buffer.alloc(14);
+	header[0] = 14;
+	header[1] = 0x10;
+	header.writeUInt16LE(2140, 2);
+	header.writeUInt32LE(body.length, 4);
+	header.write('.FIT', 8, 'ascii');
+	header.writeUInt16LE(fitCrc(header.subarray(0, 12)), 12);
+	const file = Buffer.concat([header, body]);
+	const crc = Buffer.alloc(2);
+	crc.writeUInt16LE(fitCrc(file));
+	return Buffer.concat([file, crc]);
+}
+
 test.describe('Garmin export: treadmill TCX', () => {
 	let saga: SagaUser;
 	let page: Page;
@@ -51,7 +99,13 @@ test.describe('Garmin export: treadmill TCX', () => {
 		await deleteSagaUsers([saga]);
 	});
 
-	test('a treadmill run comes in from its laps; an indoor ride stays out', async () => {
+	test('a treadmill run comes in from its laps, private under a public default; an indoor ride stays out', async () => {
+		// Imports never take the runner's default visibility (decisions § 3209).
+		const { error } = await getAdminClient()
+			.from('user_settings')
+			.upsert({ user_id: saga.id, prefs: { privacy_default: 'public' } });
+		expect(error).toBeNull();
+
 		const JSZip = (await import('jszip')).default;
 		const wrapped = new JSZip();
 		wrapped.file('activity_2.tcx', treadmillTcx(daysAgo(4), 'Running', 4000));
@@ -76,7 +130,7 @@ test.describe('Garmin export: treadmill TCX', () => {
 			'runs by user_id',
 			getAdminClient()
 				.from('runs')
-				.select('distance_m, duration_s, activity_type, track_url, metadata')
+				.select('distance_m, duration_s, activity_type, track_url, metadata, is_public, followers_only')
 				.eq('user_id', saga.id)
 				.order('started_at', { ascending: false })
 		);
@@ -84,6 +138,39 @@ test.describe('Garmin export: treadmill TCX', () => {
 			[4000, 900, 'run', null],
 			[3000, 900, 'run', null]
 		]);
-		for (const r of rows) expect((r.metadata as Record<string, unknown>).indoor).toBe(true);
+		for (const r of rows) {
+			expect((r.metadata as Record<string, unknown>).indoor).toBe(true);
+			expect([r.is_public, r.followers_only]).toEqual([false, false]);
+		}
+	});
+
+	test('a run in Recently deleted is not added again, and the import says so', async () => {
+		const archive = await garminZip({ 'DI_CONNECT/DI-Connect-Fitness/activity_1.fit': fitRun() });
+		const runs = () =>
+			readRows('runs by user_id', getAdminClient().from('runs').select('id').eq('user_id', saga.id));
+		const importArchive = async (result: string) => {
+			await page.goto('/settings/integrations');
+			const card = page
+				.locator('section.bulk-import')
+				.filter({ hasText: 'Bulk import from a Garmin export' });
+			await expect(card).toBeVisible({ timeout: 10_000 });
+			await card.locator('input[type="file"]').setInputFiles(archive);
+			await expect(page.getByText(result)).toBeVisible({ timeout: 20_000 });
+		};
+
+		await importArchive('Garmin import: 1 new, 0 already present.');
+		const [imported] = await runs();
+		const { data: moved, error: moveError } = await (await getUserClient(saga)).rpc('move_to_trash', {
+			p_kind: 'run',
+			p_id: imported.id
+		});
+		expect(moveError).toBeNull();
+		expect(moved).toBe('moved');
+
+		await importArchive('Garmin import: 0 new, 0 already present.');
+		const note = page.getByTestId('runs-in-trash');
+		await expect(note).toContainText('1 run was not added, because you deleted it.');
+		await expect(note.getByRole('link')).toHaveAttribute('href', '/settings/account/deleted');
+		expect(await runs()).toEqual([]);
 	});
 });

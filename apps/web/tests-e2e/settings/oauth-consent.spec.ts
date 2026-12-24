@@ -277,6 +277,148 @@ test.describe('OAuth consent and connected apps', () => {
 		await ctx.close();
 	});
 
+	test('a page that dies while Read only is being saved leaves the app read-only in every browser', async ({ browser, mockRoute }) => {
+		const app = await registerClient('Interrupted tool');
+		const HOLD = '**/rest/v1/rpc/hold_connector_read_only*';
+		const open = async () => {
+			const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+			await acceptCookieConsent(ctx);
+			const page = await ctx.newPage();
+			await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+			return { ctx, page };
+		};
+
+		// Not held: nothing is approved, so the app is asked about again.
+		const first = await open();
+		await first.page.getByRole('radio', { name: 'Read only' }).check();
+		await mockRoute(first.page, HOLD, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await first.page.getByTestId('oauth-consent-approve').click();
+		await expect(first.page.getByTestId('oauth-consent-error')).toHaveAttribute('data-failure', 'levelNotSaved');
+		await first.ctx.close();
+
+		// Approved, then gone before the level is saved.
+		const second = await open();
+		await second.page.getByRole('radio', { name: 'Read only' }).check();
+		let reached = () => {};
+		const approved = new Promise<void>((resolve) => (reached = resolve));
+		await mockRoute(second.page, '**/rest/v1/rpc/record_connector_consent*', () => reached());
+		await second.page.getByTestId('oauth-consent-approve').click();
+		await approved;
+		await second.ctx.close();
+
+		const third = await open();
+		await expect(third.page.getByTestId('oauth-consent-level-now')).toContainText('Read only');
+		await third.page.goto('/settings/integrations');
+		await third.page.getByTestId('connected-app-revoke').click();
+		await third.page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
+		await expect(third.page.getByTestId('connected-apps-empty')).toBeVisible();
+		await third.ctx.close();
+	});
+
+	test('the runner sets how much an app may change, when connecting and later in Settings', async ({ browser, mockRoute }) => {
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		const visits: string[] = [];
+		await mockRoute(page, `${CALLBACK}**`, async (route) => {
+			visits.push(route.request().url());
+			await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' });
+		});
+		const app = await registerClient('Level tool');
+		const level = (name: string) => page.getByRole('radio', { name });
+
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await expect(level('Add new things')).toBeChecked();
+		await level('Read only').check();
+
+		// A choice that was not saved takes the approval back: the app would
+		// otherwise connect with more than they chose.
+		const SAVE = '**/rest/v1/rpc/set_connector_level*';
+		const REVOKE = '**/auth/v1/user/oauth/grants*';
+		const failure = page.getByTestId('oauth-consent-error');
+		const fail = async (pattern: string) =>
+			mockRoute(page, pattern, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await fail(SAVE);
+		await page.getByTestId('oauth-consent-approve').click();
+		await expect(failure).toHaveAttribute('data-failure', 'levelNotSaved');
+		await page.goto('/settings/integrations');
+		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+
+		// When that fails too, the approval is left behind and the page says so.
+		// The database already holds the choice, so connecting again, in any
+		// browser, lets the app in only as chosen.
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await level('Read only').check();
+		await mockRoute(page, REVOKE, async (route) => {
+			if (route.request().method() === 'DELETE') {
+				await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+			} else await route.fallback();
+		});
+		await page.getByTestId('oauth-consent-approve').click();
+		await expect(failure).toHaveAttribute('data-failure', 'levelNotUndone');
+		await page.reload();
+		await expect(failure).toBeVisible();
+		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
+		expect(visits, 'the page went nowhere').toEqual([]);
+		await page.unroute(SAVE);
+		await page.unroute(REVOKE);
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await expect(page.getByTestId('oauth-consent-level-now')).toContainText('Read only');
+		await page.getByTestId('oauth-consent-approve').click();
+		await page.waitForURL(`${CALLBACK}**`);
+
+		await page.goto('/settings/integrations');
+		await expect(level('Read only')).toBeChecked();
+		await expect(page.getByTestId('connected-app-older-page')).toHaveCount(0);
+		// The widest level asks first, and saying no leaves the app as it was.
+		const ask = page.getByTestId('connected-app-edit-confirm');
+		await level('Add, edit and delete').click();
+		await expect(ask).toContainText('Let Level tool edit and delete?');
+		await ask.getByRole('button', { name: 'Cancel' }).click();
+		await expect(ask).toHaveCount(0);
+		await expect(level('Read only')).toBeChecked();
+		await level('Add, edit and delete').click();
+		await ask.getByRole('button', { name: 'Allow' }).click();
+		await expect(page.getByText('Level tool is now set to “Add, edit and delete”.')).toBeVisible();
+		await page.reload();
+		await expect(level('Add, edit and delete')).toBeChecked();
+
+		// One that did not save goes back, so the runner is never shown less
+		// access than the app has.
+		await mockRoute(page, SAVE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await level('Read only').click();
+		await expect(page.getByTestId('connected-app-level-error')).toBeVisible();
+		await expect(level('Add, edit and delete')).toBeChecked();
+		await page.unroute(SAVE);
+
+		// Levels that cannot be read are said, and the app can still be removed.
+		await mockRoute(page, '**/rest/v1/rpc/list_connector_levels*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await page.reload();
+		await expect(page.getByTestId('connected-apps-levels-error')).toBeVisible();
+
+		await page.getByTestId('connected-app-revoke').click();
+		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
+		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		await page.unroute('**/rest/v1/rpc/list_connector_levels*');
+
+		// Connected again it starts from the middle, and with no page on record
+		// it is held to the oldest one, which offered no editing or deleting.
+		const RECORD = '**/rest/v1/rpc/record_connector_consent*';
+		await mockRoute(page, RECORD, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await expect(level('Add new things')).toBeChecked();
+		await page.getByTestId('oauth-consent-approve').click();
+		await page.waitForURL(`${CALLBACK}**`);
+		await page.goto('/settings/integrations');
+		await expect(level('Add new things')).toBeChecked();
+		await expect(level('Add, edit and delete')).toBeDisabled();
+		await expect(page.getByTestId('connected-app-older-page')).toContainText('connect it again from Level tool');
+		await page.getByTestId('connected-app-revoke').click();
+		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
+		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		await ctx.close();
+	});
+
 	test('denying sends the runner back with access_denied and leaves no grant', async ({ browser }) => {
 		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
 		const page = await ctx.newPage();

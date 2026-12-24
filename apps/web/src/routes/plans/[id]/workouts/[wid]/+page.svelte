@@ -16,7 +16,7 @@
 	} from '#lib/core/data.ts';
 	import { fmtHms, isWorkoutCompleted, isWorkoutSkipped } from '#lib/training/training.ts';
 	import { workoutKindLabel, WORKOUT_ADVICE_KEY } from '#lib/training/workout_labels.ts';
-	import { workoutAdviceKind } from '#lib/training/plan_advice.ts';
+	import { startsBackToBack, workoutAdviceKind } from '#lib/training/plan_advice.ts';
 	import { isEditedByCoach } from '#lib/training/workout_prescription.ts';
 	import { hrTargetLabel, rpeTargetLabel } from '#lib/training/workout_target_label.ts';
 	import { hrPrescriptionEnabled } from '#lib/training/hr_prescription_gate.ts';
@@ -558,6 +558,9 @@
 		<section class="card advice">
 			<SectionHeader label={t('workoutDetail.howToRunIt')} />
 			<p data-testid="workout-advice">{t(WORKOUT_ADVICE_KEY[workoutAdviceKind(workout)])}</p>
+			{#if startsBackToBack(workout)}
+				<p data-testid="workout-back-to-back">{t('workoutDetail.adviceBackToBack')}</p>
+			{/if}
 		</section>
 	</div>
 

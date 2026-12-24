@@ -1304,7 +1304,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             pausedOnIso:
                 p.pausedAt == null ? null : toIsoDate(p.pausedAt!.toLocal()),
             todayIso: toIsoDate(widget.now()),
-            weekCount: _weeks.length,
+            lastWeekIndex: _weeks.fold(
+                -1, (last, w) => w.weekIndex > last ? w.weekIndex : last),
           );
     if (shift != null) {
       final ok = await confirmDestructive(

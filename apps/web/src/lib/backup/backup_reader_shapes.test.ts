@@ -70,10 +70,14 @@ function recordingBackend() {
 		},
 		async uploadTrack() {},
 		async uploadHeartRate() {},
+		async removeRunFiles() {},
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
+				trashedRunIds: new Set<string>(),
 				runIdByExternalId: new Map<string, string>(),
+				runIdentities: [],
+				restoredAtByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
 				foodIds: new Set<string>(),
@@ -84,6 +88,7 @@ function recordingBackend() {
 		async upsertFood() {},
 		async upsertRun(row) {
 			runs.push(row);
+			return true;
 		},
 		async upsertRoute(row) {
 			routes.push(row);

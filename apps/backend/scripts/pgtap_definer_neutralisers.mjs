@@ -1007,6 +1007,31 @@ $neutralised$;`,
     },
   ],
   [
+    'gym_exercise_sets',
+    {
+      why: 'drops `gw.user_id = auth.uid()`; keeps the normalised name-array match',
+      sql: `create or replace function public.gym_exercise_sets(p_names text[])
+ returns table(set_id uuid, normalised_name text, workout_id uuid, started_at timestamptz,
+               exercise_name text, reps integer, weight_kg numeric, rpe numeric,
+               duration_s integer, set_type text)
+ language sql stable set search_path to 'public'
+as $neutralised$
+  select s.id, s.exercise_key, s.workout_id, gw.started_at, s.exercise_name, s.reps,
+         s.weight_kg, s.rpe, s.duration_s, s.set_type
+  from gym_sets s
+  join gym_workouts gw on gw.id = s.workout_id
+  where s.exercise_key <> ''
+    and s.exercise_key in (select normalise_exercise_name(n) from unnest(p_names) as n)
+    and ${mine('s')};
+$neutralised$;`,
+      subject: 'gym_sets s',
+      witness: {
+        setup: GYM_WITNESS_SETUP,
+        probe: `select count(*) from gym_exercise_sets(array['Pgtap Guard Witness']);`,
+      },
+    },
+  ],
+  [
     'gym_workout_summaries',
     {
       why: 'drops `gw.user_id = auth.uid()` from the `mine` CTE the whole body hangs off; the listing, the per-workout exercise count and the ordering are left as written',
@@ -3329,6 +3354,38 @@ $neutralised$;`,
       },
     },
   ],
+  [
+    'list_deleted_items',
+    {
+      why: 'drops `d.user_id = auth.uid()` and `private.require_recently_deleted()`; keeps the 28 days, the page start, the limit and the row shape',
+      sql: `create or replace function public.list_deleted_items(p_before timestamptz default null, p_limit integer default 100)
+ returns table(item_kind text, item_id uuid, name text, item_date timestamptz, deleted_at timestamptz, expires_at timestamptz)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at, d.deleted_at + private.deleted_item_lifetime()
+    from public.deleted_items d
+   where d.deleted_at > now() - private.deleted_item_lifetime()
+     and (p_before is null or d.deleted_at < p_before)
+     and ${mine('d')}
+   order by d.deleted_at desc, d.item_id
+   limit least(greatest(coalesce(p_limit, 100), 1), 200);
+$neutralised$;`,
+      subject: 'deleted_items d — the deleted item whose owner check was dropped',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c108', 'authenticated', 'authenticated',
+           'pgtap-guard-deleted-owner@witness.local', '', now(), now()),
+          ('00000000-0000-0000-0000-00000000c109', 'authenticated', 'authenticated',
+           'pgtap-guard-deleted-other@witness.local', '', now(), now());
+ insert into public.deleted_items (user_id, item_kind, item_id, content)
+   values ('00000000-0000-0000-0000-00000000c108', 'food', '00000000-0000-0000-0000-00000000c10a', '{}');
+ insert into private.feature_flags (name, enabled) values ('recently_deleted', true)
+   on conflict (name) do update set enabled = true;
+ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-00000000c109","role":"authenticated"}';`,
+        probe: `select count(*) from public.list_deleted_items();`,
+      },
+    },
+  ],
 ]);
 
 // Definer relations a zero-or-empty assertion reads and that deliberately have
@@ -3428,5 +3485,17 @@ export const UNREGISTERED_DEFINER_RELATIONS = [
     assertion: 'p_dist_max is exclusive; nothing under 8 km is popular here',
     reason:
       "the claim is about the length range, not a visibility: `p_dist_max` is the exclusive upper bound (20280126100000, `r.distance_m < p_dist_max`), a subject selector. A replacement may only drop the access-control half (`is_public = true`, `shadow_hidden = false`), and the two routes that would then come back - the private and the shadow-hidden one - are both exactly 8 km, so the exclusive bound still drops them and the un-run 2 km route is still outside the Popular lens: the assertion would survive, an EXPECTED_SURVIVORS entry bought with a copy of the function. What the access-control half hides is pinned by positives instead: assertion (1) names the run route past the closer private and hidden ones, and (7) watches a route made private stop being named. Emptiness is not what it turns on either: assertions (1) and (4) in the same file name the routes the function DOES return",
+  },
+  {
+    relation: 'run_file_erase_paths',
+    assertion: 'erased files are not given again',
+    reason:
+      "the function carries no access-control filter to drop. It is a definer so the job worker, calling as the service role, can read `storage.objects`, and who may call it is enforced by the EXECUTE grant (service_role only), which the same file's 42501 throws_ok assertion pins for authenticated. Its two empty assertions claim which files are owed: none while the run can still be restored, and none once they are erased. Emptiness is not what they turn on either: a `results_eq` between them, in the same transaction, counts the files the function DOES return after the run is deleted for good",
+  },
+  {
+    relation: 'list_connector_levels',
+    assertion: 'which does not list an app that is not connected',
+    reason:
+      "the zero is about the caller's own app, not somebody else's: the level is held for the caller's waiting request, and the claim is that the list names connected apps only, which is the grant `private.connector_grants()` reads, a subject selector. A replacement may only drop the owner check inside that helper, so an app with no grant stays absent and the assertion would survive: an EXPECTED_SURVIVORS entry bought with a copy of the grant query",
   },
 ];

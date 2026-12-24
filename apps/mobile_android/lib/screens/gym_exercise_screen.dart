@@ -6,11 +6,13 @@ import 'package:ui_kit/ui_kit.dart'
         AppSpace,
         EmptyState,
         ListCard,
+        ListSkeleton,
         PageHeader,
         PageState,
         ProgressBar,
         PushedPage;
 
+import '../backend_timeout.dart';
 import '../exercise_history.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -18,9 +20,12 @@ import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../metrics.dart';
 import '../preferences.dart';
+import '../widgets/error_state.dart';
 import '../widgets/metric_label.dart';
+import '../widgets/single_flight.dart';
+import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
-import 'gym_screen.dart' show gymSetHistory;
+import 'gym_screen.dart' show gymFullSetHistory;
 import '../screen_names.dart';
 
 /// Per-exercise progression over time — mobile mirror of web `/gym/exercise`.
@@ -47,6 +52,7 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
+    widget.store.ensureOlderSets(widget.api);
   }
 
   @override
@@ -56,12 +62,28 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
   }
 
   void _onStoreChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    widget.store.keepOlderSets(widget.api);
+    setState(() {});
   }
 
-  void _openWorkout(String workoutId) {
-    if (widget.store.byId(workoutId) == null) return;
-    Navigator.of(context).push(
+  void _retryOlder() => widget.store.retryOlderSets(widget.api);
+
+  final _open = SingleFlight();
+  String? _opening;
+
+  /// A session from behind the newest page is not on this phone yet, so it is
+  /// read first.
+  Future<void> _openWorkout(String workoutId) => _open.openOnce(() async {
+    if (widget.store.byId(workoutId) == null) {
+      final there = await _fetchWorkout(workoutId);
+      if (!mounted || there == null) return;
+      if (!there) {
+        showTopBanner(context, AppLocalizations.of(context).gymWorkoutGone);
+        return;
+      }
+    }
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: ScreenName.gymWorkout.settings,
         builder: (_) => GymDetailScreen(
@@ -71,6 +93,29 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
         ),
       ),
     );
+  });
+
+  /// Whether the server has the workout; null when it was not opened, said
+  /// here if that was a failure.
+  Future<bool?> _fetchWorkout(String workoutId) async {
+    final api = widget.api;
+    final reader = api?.userId;
+    setState(() => _opening = workoutId);
+    try {
+      if (api == null || reader == null) throw StateError('signed out');
+      return await widget.store
+          .pullOne(api, workoutId, mayWrite: () => api.userId == reader)
+          .timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('gym_exercise_screen: reading the workout failed: $e');
+      if (mounted) {
+        showTopBanner(
+            context, AppLocalizations.of(context).gymWorkoutOpenFailed);
+      }
+      return null;
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
   }
 
   @override
@@ -78,15 +123,32 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final progress =
-        exerciseProgress(gymSetHistory(widget.store.workouts), widget.exerciseName);
+        exerciseProgress(gymFullSetHistory(widget.store), widget.exerciseName);
     final title = progress?.exerciseName ?? widget.exerciseName;
     return PushedPage(
       title: title,
-      body: progress == null
-          ? PageState(title: title, child: EmptyState(
-              icon: Icons.fitness_center,
-              title: l10n.gymExerciseEmpty,
-            ))
+      body: widget.store.olderSetsMissing && !widget.store.olderSetsFailed
+          ? ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                PageHeader(
+                  title: title,
+                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                ),
+                ListSkeleton.section(
+                    label: l10n.commonLoading, hasLeading: false),
+              ],
+            )
+          : progress == null
+          ? PageState(
+              title: title,
+              child: widget.store.olderSetsFailed
+                  ? AppErrorState(
+                      message: l10n.gymOlderLoadFailed, onRetry: _retryOlder)
+                  : EmptyState(
+                      icon: Icons.fitness_center,
+                      title: l10n.gymExerciseEmpty,
+                    ))
           : _body(progress, title, theme, l10n),
     );
   }
@@ -96,6 +158,9 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
     final tag = localeToTag(Localizations.localeOf(context));
     // Most-recent first (sessions come oldest-first).
     final reversed = p.sessions.reversed.toList();
+    // Without the older sessions each row still says what was lifted that day;
+    // the count, the change since the first and the badges would be guesses.
+    final complete = !widget.store.olderSetsMissing;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -103,9 +168,13 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
           title: title,
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
         ),
-        _headline(p, theme, l10n),
+        if (widget.store.olderSetsFailed)
+          AppErrorState.inline(
+              message: l10n.gymOlderLoadFailed, onRetry: _retryOlder),
+        if (complete) _headline(p, theme, l10n),
         const SizedBox(height: 16),
-        for (final s in reversed) _sessionRow(s, p, tag, theme, l10n),
+        for (final s in reversed)
+          _sessionRow(s, p, tag, theme, l10n, complete: complete),
       ],
     );
   }
@@ -191,8 +260,9 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
     ExerciseProgress p,
     String tag,
     ThemeData theme,
-    AppLocalizations l10n,
-  ) {
+    AppLocalizations l10n, {
+    required bool complete,
+  }) {
     final dt = DateTime.tryParse(s.startedAt);
     final dateText = dt == null ? s.startedAt : formatDateMed(dt.toLocal(), tag);
     return ListCard(
@@ -217,10 +287,17 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (s.isWeightPr) _prBadge(theme, l10n.gymPrWeight),
-                        if (s.isEst1RmPr)
+                        if (complete && s.isWeightPr) _prBadge(theme, l10n.gymPrWeight),
+                        if (complete && s.isEst1RmPr)
                           _prBadge(theme,
                               metricText(l10n, Metric.e1rm, variant: 'best')),
+                        if (_opening == s.workoutId)
+                          SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: l10n.commonLoading),
+                          ),
                       ],
                     ),
                   ),
@@ -239,8 +316,10 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
               ),
               if (s.bestEst1RmKg != null) ...[
                 const SizedBox(height: 8),
-                ProgressBar(value: _barFraction(s, p)),
-                const SizedBox(height: 6),
+                if (complete) ...[
+                  ProgressBar(value: _barFraction(s, p)),
+                  const SizedBox(height: 6),
+                ],
                 Wrap(
                   spacing: 16,
                   children: [

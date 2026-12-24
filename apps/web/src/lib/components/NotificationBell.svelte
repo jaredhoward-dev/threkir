@@ -243,6 +243,10 @@
 				return m('notificationBell.dataExportReady');
 			case 'data_export_failed':
 				return m('notificationBell.dataExportFailed');
+			case 'data_export_expired':
+				return m('notificationBell.dataExportExpired');
+			case 'policy_notice':
+				return m('notificationBell.policyNotice');
 			case 'refund_failed':
 				return m('notificationBell.refundFailed');
 			default:

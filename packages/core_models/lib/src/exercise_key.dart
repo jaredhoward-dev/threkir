@@ -35,7 +35,7 @@ import 'exercise_fold_table.dart';
 /// `gym_routine_exercises.exercise_key` and `exercises.name_key`, so all three
 /// rails must produce an identical key or one exercise buckets as two: the
 /// local PR tracker says PR where `gym_workout_summaries.is_pr` says no, and
-/// `gym_exercise_set_history(p_name)` returns an empty history for a lift that
+/// `gym_exercise_sets(p_names)` returns an empty history for a lift that
 /// has one.
 ///
 /// Naming the set is what removes the dependency on each runtime's idea of

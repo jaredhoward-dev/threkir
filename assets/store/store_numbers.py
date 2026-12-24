@@ -190,14 +190,14 @@ class Numbers:
             return "numbers.json has no screens.session, so the session-plan capture did not run"
         if str(s.get("discipline") or "").lower() != "yoga":
             return f"the session plan's discipline is {s.get('discipline')!r}; the caption says yoga"
-        steps, in_view = s.get("steps", 0), s.get("steps_in_view", 0)
-        if in_view > steps:
-            return f"{in_view} step rows in view for a plan of {steps} steps: these are not the plan's rows"
-        if steps < 8 or in_view < 6:
-            return (f"the session plan has {steps} steps, {in_view} wholly in view; "
-                    "'step by step' needs at least 8, and 6 in view")
-        if not s.get("sided_pair_in_view"):
-            return "no left and right step of one movement are both in view"
+        movements, in_view = s.get("movements", 0), s.get("movements_in_view", 0)
+        if in_view > movements:
+            return f"{in_view} movement rows in view for a plan of {movements}: these are not the plan's rows"
+        if movements < 6 or in_view < 4:
+            return (f"the session plan has {movements} movements, {in_view} wholly in view; "
+                    "'step by step' needs at least 6, and 4 in view")
+        if not s.get("each_side_in_view"):
+            return "no movement done on each side is in view"
 
     def claim_routine_sets_planned(self):
         r = self._screen("routine")

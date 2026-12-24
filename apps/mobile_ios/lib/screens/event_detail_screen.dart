@@ -68,6 +68,7 @@ import 'club_detail_screen.dart' show ClubDetailScreen;
 import '../screen_names.dart';
 import 'profile_screen.dart';
 import 'public_run_screen.dart';
+import '../widgets/confirm_destructive.dart';
 
 /// Host-only attendance marking is offered iff the viewer organises the
 /// event's club AND the event is a `class` (instructor_business.md M6).
@@ -414,6 +415,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               perSide: it.perSide,
               tempo: it.tempo,
               cue: it.cue,
+              repeats: it.repeats,
+              restS: it.restS,
+              sideOrder: sessionSideOrderFromString(it.sideOrder),
             ),
         ],
       );
@@ -1296,31 +1300,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         : await widget.social.fetchRaceDnfPreview(e.row.id, inst);
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(isCancel ? l10n.eventRaceCancelRace : l10n.eventRaceEnd),
-            content: Text(isCancel
-                ? l10n.eventRaceCancelConfirmBody
-                : dnf != null && dnf > 0
-                    ? l10n.eventRaceEndConfirmBodyDnf(dnf)
-                    : l10n.eventRaceEndConfirmBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.eventSubmitCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(
-                    isCancel ? l10n.eventRaceCancelRace : l10n.eventRaceEnd),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: isCancel ? l10n.eventRaceCancelRace : l10n.eventRaceEnd,
+      body: isCancel
+          ? l10n.eventRaceCancelConfirmBody
+          : dnf != null && dnf > 0
+          ? l10n.eventRaceEndConfirmBodyDnf(dnf)
+          : l10n.eventRaceEndConfirmBody,
+      confirmLabel: isCancel ? l10n.eventRaceCancelRace : l10n.eventRaceEnd,
+    );
     if (ok) await _raceMutation(action);
   }
 
@@ -3122,26 +3111,12 @@ class EventResultsSection extends StatelessWidget {
   // onRemove. The host owns the actual deletion + error banner.
   Future<void> _confirmRemove(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.eventRemoveResultTitle),
-            content: Text(l10n.eventRemoveResultBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.eventSubmitCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.eventRemoveResultConfirm),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.eventRemoveResultTitle,
+      body: l10n.eventRemoveResultBody,
+      confirmLabel: l10n.eventRemoveResultConfirm,
+    );
     if (ok) onRemove();
   }
 

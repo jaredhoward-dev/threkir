@@ -745,6 +745,73 @@ and install from there.
   `apps/backend/ops/prod_config.json`; turn it on only in a later release,
   after the new function is live and the sign-off is linked. No web or phone
   build depends on it.
+- **The connector's training load, badge and challenge reads need `backend@*`
+  before the `mcp` function is used against it** (issue #1684 P5.1 and P5.10,
+  [decisions § 3203](../architecture/decisions.md)). Migration
+  `20280422130000` adds `mcp_training_load`, `mcp_badges_and_streaks` and
+  `mcp_challenges` and a `training_load_read` key in `mcp_tool_flags()`; it
+  goes after `20280422105000`, whose `gym_log_write` key it keeps. The
+  previous `mcp` function never calls them and ignores the new key.
+- **The connector's saved route tools need `backend@*` before the `mcp`
+  function is used against it** (issue #1684 P5.5,
+  [decisions § 3218](../architecture/decisions.md)). Migration
+  `20280427100000` adds `mcp_list_saved_routes`, `mcp_rename_saved_route` and
+  `mcp_link_run_to_route`; it goes after `20280422190000`, which holds the
+  switch, the page and the level it asks. The previous `mcp` function never
+  calls them.
+- **The connector's saved meal tools need `backend@*` before the `mcp`
+  function is used against it** (issue #1684 P5.7,
+  [decisions § 3228](../architecture/decisions.md)). Migration
+  `20280503100000` adds `mcp_list_saved_meals` and `mcp_log_saved_meal`; it
+  goes after the migration that holds the `mcp_saved_meals` switch. The
+  previous `mcp` function never calls them.
+- **Water from a connected app needs `backend@*` before `worker@*`** (issue
+  #1684 P5.6, [decisions § 3227](../architecture/decisions.md)). The worker's
+  data export reads `water_app_additions`, which migration `20280502100000`
+  adds with the three functions the `mcp` tools call. No web or phone build
+  depends on it.
+- **Waiting for you needs `backend@*` before `web@*`, the phone builds and
+  `worker@*`** (issue #1684 P3.3, [decisions § 3221](../architecture/decisions.md)).
+  Migration `20280430100000` adds `change_requests`, which the worker's data
+  export reads, and the functions both screens call. On an older database the
+  screens stay hidden.
+- **Plan copies and the park alerts page need `backend@*` before `web@*` and
+  the phone builds** ([decisions § 3207](../architecture/decisions.md),
+  [§ 3210](../architecture/decisions.md)). Web and phone write
+  `plan_workouts.advice` (migration `20280422180000`); an older database
+  refuses the unknown column, so making or copying a plan fails. "Close
+  course" on `/admin/park-alerts` sends `p_reopens_on`, and
+  `/admin/park-alerts/activity` calls a function only migration
+  `20280422140000` has.
+- **Goal times in plan changes and older gym sets need `backend@*` before
+  `web@*` and the phone builds** ([decisions § 3229](../architecture/decisions.md),
+  [§ 3230](../architecture/decisions.md)). Both read `goal` on `plan_changes`
+  and `plan_change_drafts` (migration `20280504100000`); an older database
+  refuses the unknown column, so the list of app changes fails to load. The
+  gym records and exercise pages call `gym_exercise_sets` (migration
+  `20280505100000`) once an account has a hundred workouts; without it they
+  show a notice and Retry.
+- **Recently deleted needs `backend@*` before `worker@*`**
+  ([decisions § 3202](../architecture/decisions.md)): the data export reads
+  `deleted_items` (migration `20280422110000`).
+  The same holds for runs (decisions § 3224): the worker calls
+  `trashed_runs_for_health_erase` in every `health_hr_erase` job (migration
+  `20280501100000`), so on an older database those jobs fail and retry.
+- **Web's deletes need `backend@*` before `web@*`**
+  ([decisions § 3225](../architecture/decisions.md)): deleting a food entry,
+  gym workout, gym routine or session plan calls `move_to_trash` or
+  `delete_for_good` (migration `20280422110000`) even while the switch is off.
+  On an older database the call fails and nothing can be deleted.
+- **The phone's deletes need `backend@*` first too**
+  ([decisions § 3226](../architecture/decisions.md)): on a database without
+  `20280422110000` a food, workout or routine delete stays queued on the phone
+  and is retried. Run deletes need `20280501100000` as well, on both clients
+  (§ 3237): without it web cannot delete a run and the phone keeps the delete
+  queued.
+- **The policy change notice has its own order** (backend, worker, web, then
+  the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
+  `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;
+  turn it on only in a later release. No web or phone build depends on it.
 - **The connector's shoe and bike tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.4, [decisions
   § 3198](../architecture/decisions.md)). Migration `20280412100000` adds

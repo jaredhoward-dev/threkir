@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
-import { getAdminClient } from '../fixtures/local-supabase';
+import { readRows } from '../fixtures/db-read';
+import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -79,6 +80,7 @@ function runRow(opts: {
 async function cleanup(ids: string[]): Promise<void> {
 	const admin = getAdminClient();
 	await admin.from('runs').delete().in('id', ids);
+	await admin.from('deleted_items').delete().in('item_id', ids);
 }
 
 /** Read the current week's distance from the Progress week lead, Progress's
@@ -382,5 +384,43 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 			expect(error).toBeNull();
 			expect(data).toHaveLength(1);
 			expect(data![0].distance_m).toBe(distanceM);
+		});
+
+	test('a run in Recently deleted is left there, and the result says so',
+		async ({ page }) => {
+			const row = (id: string, title: string) =>
+				runRow({ id, started_at: '2026-04-04T08:00:00.000Z', duration_s: 1500, distance_m: 5000, title });
+			const { error: insertError } = await getAdminClient()
+				.from('runs')
+				.insert({ ...row(RESTORE_ID_1, 'E2E deleted run'), user_id: USER_A.id });
+			expect(insertError).toBeNull();
+			const { data: moved, error: moveError } = await (await getUserClient(USER_A)).rpc('move_to_trash', {
+				p_kind: 'run',
+				p_id: RESTORE_ID_1
+			});
+			expect(moveError).toBeNull();
+			expect(moved).toBe('moved');
+
+			await page.goto('/settings/integrations');
+			await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
+				name: 'e2e-restore-trashed.zip',
+				mimeType: 'application/zip',
+				buffer: await buildBackupZip([
+					row(RESTORE_ID_1, 'E2E deleted run'),
+					row(RESTORE_ID_2, 'E2E other run')
+				])
+			});
+			const dialog = page.locator('.modal', { hasText: /Restore from backup/i });
+			await dialog.getByRole('button', { name: /^Restore$/ }).click();
+			await expect(page.getByText(/Restored 1 run,/)).toBeVisible({ timeout: 15_000 });
+			const note = page.getByTestId('runs-in-trash');
+			await expect(note).toContainText('1 run was not added, because you deleted it.');
+			await expect(note.getByRole('link')).toHaveAttribute('href', '/settings/account/deleted');
+
+			const kept = await readRows(
+				'the restored runs',
+				getAdminClient().from('runs').select('id').in('id', [RESTORE_ID_1, RESTORE_ID_2])
+			);
+			expect(kept).toEqual([{ id: RESTORE_ID_2 }]);
 		});
 });

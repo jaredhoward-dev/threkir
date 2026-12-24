@@ -62,6 +62,10 @@ export const MIGRATIONS = 'apps/backend/supabase/migrations';
  * @type {Array<{ name: string, reason: string }>}
  */
 export const EXCLUDED_JOBS = [
+	{
+		name: 'advance-policy-notices',
+		reason: 'Sends a policy change notice an operator started, in batches; deletes nothing.',
+	},
 	{ name: 'enqueue-token-refresh', reason: 'Enqueues integration token refreshes; deletes nothing.' },
 	{
 		name: 'build-direct-messages-body-trgm',
@@ -111,10 +115,15 @@ export const EXCLUDED_JOBS = [
 		name: 'requeue-lost-jobs',
 		reason: 'Puts a job whose worker died back in the queue, or fails it; updates and inserts jobs, deletes nothing.',
 	},
+	{
+		name: 'close-stalled-exports',
+		reason: 'Marks a data export nobody has touched failed and tells its owner; updates and inserts, deletes nothing.',
+	},
 	{ name: 'jobs-stuck-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-failed-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-backlog-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'mcp-tool-failures-alert', reason: 'Operational alert on the connector\'s tool-call audit; reads only.' },
+	{ name: 'deleted-items-overdue-alert', reason: 'Alerts when the trash holds anything past 29 days; purge-deleted-items is what deletes.' },
 	{
 		name: 'export-retention-overrun-alert',
 		reason: 'Alerts when the Art 20 window is overrun; the reap job is what deletes.',

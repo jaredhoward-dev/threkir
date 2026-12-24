@@ -23,9 +23,12 @@
 --   9. An app approved on consent page 2, which named no shoe or bike, is
 --      refused all four with both switches on (decisions § 3189).
 begin;
-select plan(66);
+select plan(67);
 -- What each consent page opens in general is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
+-- Which level refuses each write is mcp_app_levels_test.sql's subject.
+create or replace function private.mcp_app_level() returns text
+  language sql stable security definer set search_path = '' as $$ select 'edit'::text $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -67,7 +70,7 @@ select is((select (v -> 0 -> 'total_distance_m', v -> 0 -> 'run_count', v -> 0 -
   '(0,0,true)', 'a tagged run from another service is not counted, and the item says some runs are left out');
 select unalike((select v::text from mcpgear where k = 'list'), '%10000%', 'its distance is nowhere in the reply');
 select is((select array_agg(key order by key) from mcpgear, jsonb_object_keys(v -> 0) key where k = 'list'),
-  array['brand', 'gear_id', 'is_default', 'kind', 'model', 'name', 'purchased_at', 'retired', 'retired_at',
+  array['brand', 'details_withheld', 'gear_id', 'is_default', 'kind', 'model', 'name', 'purchased_at', 'retired', 'retired_at',
         'run_count', 'some_runs_not_included', 'target_distance_m', 'total_distance_m'],
   'an item carries these fields and no notes');
 
@@ -282,6 +285,14 @@ set local role mcp_connector;
 select throws_ok($$ select mcp_list_gear() $$, 'MCPF1', null, 'a revoked session reads nothing');
 
 reset role;
+savepoint strava_shoe;
+update gear set name = 'Strava shoe', brand = 'Acme', model = 'Fast', retired_at = current_date, strava_gear_id = 'g77'
+ where id = '41200000-0000-4000-8000-0000000000e1';
+select is((select concat_ws(',', v ->> 'name', v ->> 'brand', v ->> 'model', v ->> 'retired_at', v ->> 'retired', v ->> 'details_withheld')
+             from private.mcp_gear_item('41200000-0000-4000-8000-0000000000e1') v),
+  'true,true', 'a shoe linked to Strava shows that it is retired, and none of what Strava called it');
+rollback to savepoint strava_shoe;
+
 select ok(
   not exists (
     select 1 from unnest(array['public.mcp_list_gear()', 'public.mcp_add_gear(jsonb)', 'public.mcp_retire_gear(jsonb)',

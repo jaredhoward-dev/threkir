@@ -20,6 +20,8 @@ import '../auth_error.dart';
 import '../auth_validation.dart';
 import '../backup.dart';
 import '../backup_server_client.dart';
+import '../changed_items.dart';
+import '../deleted_items.dart';
 import '../full_backup_job.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
@@ -28,6 +30,7 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../password_change.dart';
 import '../preferences.dart';
+import '../restored_items.dart';
 import '../settings_sync.dart';
 import '../sign_out.dart';
 import '../web_base_url.dart';
@@ -39,6 +42,8 @@ import '../widgets/undo_bar.dart';
 import 'download_my_data_screen.dart';
 import 'edit_profile_screen.dart';
 import 'import_screen.dart';
+import 'recently_deleted_screen.dart';
+import 'waiting_for_you_screen.dart';
 import 'sign_in_screen.dart';
 import '../screen_names.dart';
 
@@ -62,6 +67,9 @@ class SettingsAccountScreen extends StatefulWidget {
   /// gets the one `main` registered.
   final AccountErasure? erasure;
 
+  /// Test-only DI seam for Recently deleted; production reads the server.
+  final DeletedItemsApi? deletedItemsApi;
+
   const SettingsAccountScreen({
     super.key,
     required this.apiClient,
@@ -75,6 +83,7 @@ class SettingsAccountScreen extends StatefulWidget {
     this.backupJob,
     this.createBackup,
     this.erasure,
+    this.deletedItemsApi,
   });
 
   @override
@@ -101,6 +110,17 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   /// has somewhere to go.
   bool get _aiConsentCurrent =>
       checkAiDisclosure(_disclosure, kAiDisclosureCurrentVersion).ok;
+  late final DeletedItemsApi? _deletedItems = widget.deletedItemsApi ??
+      (ApiClient.isInitialized ? SupabaseDeletedItemsApi() : null);
+
+  /// Recently deleted shows only once the server has answered for it, so it
+  /// stays hidden while the switch is off.
+  bool _deletedItemsOffered = false;
+
+  /// How many changes wait for the runner's answer. Waiting for you shows once
+  /// this is known, so it too stays hidden while its switch is off.
+  int? _waiting;
+
   // In-flight guard for sign-out, so a double-tap can't fire it twice.
   bool _accountBusy = false;
 
@@ -117,6 +137,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     super.initState();
     widget.preferences.addListener(_onChange);
     _loadAiDisclosure();
+    _askForDeletedItems();
+    _askForWaiting();
   }
 
   @override
@@ -134,8 +156,31 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   /// signed in now (the loaders no-op while signed out).
   @override
   void onAuthUserChanged(String? userId) {
-    setState(() => _disclosure = const AiDisclosureRecord());
+    setState(() {
+      _disclosure = const AiDisclosureRecord();
+      _deletedItemsOffered = false;
+      _waiting = null;
+    });
     _loadAiDisclosure();
+    _askForDeletedItems();
+    _askForWaiting();
+  }
+
+  Future<void> _askForWaiting() async {
+    final asked = widget.apiClient?.userId;
+    if (widget.runStore == null) return;
+    final count = await waitingChangeCount(widget.apiClient);
+    if (!mounted || widget.apiClient?.userId != asked) return;
+    setState(() => _waiting = count);
+  }
+
+  Future<void> _askForDeletedItems() async {
+    final items = _deletedItems;
+    final asked = widget.apiClient?.userId;
+    if (items == null || asked == null || widget.runStore == null) return;
+    final offered = await deletedItemsOffered(items);
+    if (!mounted || widget.apiClient?.userId != asked) return;
+    setState(() => _deletedItemsOffered = offered);
   }
 
   Future<void> _loadAiDisclosure() async {
@@ -546,6 +591,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
               challengeCtl.text.trim().toLowerCase() ==
               challengeTarget.trim().toLowerCase();
           return AlertDialog(
+            scrollable: true,
             title: Text(l10n.settingsAccountDeleteTitle),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -771,6 +817,54 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                       ),
                     ),
                   ),
+                  if ((widget.apiClient, _waiting)
+                      case (final api?, final waiting?))
+                    ListRow.nav(
+                      key: const Key('account-waiting-for-you'),
+                      icon: Icons.hourglass_empty,
+                      title: l10n.waitingTitle,
+                      subtitle: waiting > 0
+                          ? l10n.waitingCount(waiting)
+                          : l10n.waitingSubtitle,
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            settings: ScreenName.changeRequests.settings,
+                            builder: (_) => WaitingForYouScreen(
+                              api: api,
+                              items: ChangedItems(
+                                api: api,
+                                gymStore: widget.gymStore,
+                              ),
+                            ),
+                          ),
+                        );
+                        if (mounted) unawaited(_askForWaiting());
+                      },
+                    ),
+                  if (_deletedItemsOffered)
+                    ListRow.nav(
+                      key: const Key('account-recently-deleted'),
+                      icon: Icons.restore_from_trash_outlined,
+                      title: l10n.recentlyDeletedTitle,
+                      subtitle: l10n.recentlyDeletedSubtitle,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          settings: ScreenName.recentlyDeleted.settings,
+                          builder: (_) => RecentlyDeletedScreen(
+                            api: _deletedItems!,
+                            apiClient: widget.apiClient,
+                            restored: RestoredItems(
+                              api: widget.apiClient,
+                              gymStore: widget.gymStore,
+                              foodStore: widget.foodStore,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             if (signedIn)

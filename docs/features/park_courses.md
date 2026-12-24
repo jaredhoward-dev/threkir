@@ -41,6 +41,7 @@ decisions § 2383.
 | Badges (`park_courses` / `park_complete` / `park_passport`), passport challenge metric, recap entries, course share sticker | Shipped (migration `20271123002404`, decisions § 2404 / § 2405); see *Collections*. The `parks` metric and `park_collection_id` scope: migration `20280130110000`, decisions § 2903 |
 | "Report a problem with this course" (issue #1346, migrations `20271213000001`..`005`, decisions § 2449): signed in or signed out, on web and mobile, reviewed and acted on from `/admin/reports`. See *Reports and closures* | Shipped |
 | NPS closures job (`park-closures-sweep`, migrations `20271214131302` + `20271214131303`, decisions § 2454): a daily read of NPS alerts that flags courses for operator review at `/admin/park-alerts`, never closing one itself. Inert until `NPS_API_KEY` is set and the schedule is armed. See *Reports and closures* | Shipped (code); waits on the NPS key |
+| Closure pages of parks with no feed (issue #1647, decisions § 3205): a daily read of the pages each park's spec cites, which opens a draft pull request when a notice changed, never closing a course. See *Closure pages of parks with no feed* | Shipped (code); the workflow has not run yet |
 | Run detail park course chips: the owner sees each park course the run completed, its time and its place on that season's board, linking to the course (web + mobile). A course the run started and got no time on gets a card below the chips saying which rule it missed (stopped short, a missed checkpoint, too far off the course, the wrong way round) with a bar of how far along it got, linking to the course; owner only, and a failed read leaves the cards out (web `RunParkCourseAttempts.svelte` over `fetchParkCourseAttempts`, issue #1446) | Shipped |
 | Run detail park course attempts, mobile half (#1446): the owner sees one card per park course the run started but got no time on, the one sentence saying which rule it missed (stopped short, missed checkpoint n of count, off the course, wrong way round) and a bar of how far along it got in their unit, opening the course; a failed read leaves the section out (`RunParkCourseAttempts`, `get_run_park_course_attempts`) | Shipped on mobile |
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
@@ -2844,12 +2845,14 @@ pg_cron Edge Function, reads `developer.nps.gov/api/v1/alerts` for every active
 `nps` park with an `nps_park_code` and a course not closed (ten parks a request,
 the key in the `X-Api-Key` header, a second between requests) and records each
 alert that may affect a course as a row in `park_course_nps_alerts`. It never
-changes a course: alerts are free text written for visitors.
+closes a course: alerts are free text written for visitors. It can reopen one
+that was closed for an alert (below).
 Which other land managers publish closures a job could read, and what share
 of the catalogue each covers, is researched in
 [park_closure_feeds.md](park_closure_feeds.md) (issue #1647; a proposal,
 decisions § 3144, with the order of work and the terms of each source in
-decisions § 3199).
+decisions § 3199). Parks whose manager has no feed are covered by the closure
+page check below.
 
 - **The match** (`park-closures-sweep/lib.ts`): an alert *names* a course when
   its title or description holds the course name, or the name without a
@@ -2896,6 +2899,43 @@ decisions § 3199).
   daily, so `fetchParkNpsAlerts` walks the queue by keyset on `id` (no 200-row
   cap in the RPC, no cut at `db.max-rows`), puts it back in queue order
   (`parks/nps_alert_queue.ts`) and fails on a walk that ends short.
+- **Reopening** (issue #1647, decisions § 3207, migration `20280422140000`).
+  *Close course* ties the closure to its alert (`park_course_alert_closures`,
+  through `private.link_park_course_alert_closure`, which anything that later
+  closes a course for an alert must also call) and takes an optional *Opens
+  again on* day, the first open day on the park's calendar. After each park's
+  read the sweep calls `settle_park_alert_closures`, which reopens the course
+  when the alert is over: NPS has not listed it for three days and three
+  complete reads (longer than a weekend, when an alert taken down by mistake
+  has nobody at the park to put it back), or the recorded day has come. That
+  day is dropped the moment the alert's stored text changes (a trigger), since
+  it was read from the old text. The sweep hands over the text of every alert
+  it read, so a change is seen even when the alert no longer names the course;
+  the alert goes back to *To review*, where marking it reviewed takes the new
+  day, or none, which keeps the course closed until the alert ends. A listed
+  alert the sweep could not read may have changed, so the day waits. A failed
+  request is not settled at all, and an answer that lists nothing, lists fewer alerts than its own total or
+  holds an entry with no id only says which alerts are up, never that one is
+  over. A park with no alerts of its own counts as read when the same answer
+  listed another park's. The course stays closed while any other alert on it
+  stands (one an admin dismissed does not count), it is in a season, a report
+  waits on it or was open when it closed, an operator had marked it seasonal
+  with no dates, or anyone or anything has closed or reopened it since. A
+  closure made from `/admin/reports`, by the failing-runs sweep or by the
+  catalogue is never tied to an alert, so it is never touched. The reopening is
+  in the status history with no actor and the alert's title as its reason.
+  Closed courses waiting on an alert stay in the sweep
+  (`park_alert_watch_targets`), so a second alert on one is flagged. Gated on
+  the `park_course_alert_reopen` flag, off: until it is on, the sweep records
+  the day it would have reopened the course (`ready_at`) and leaves it closed.
+- **What the jobs did** at `/admin/park-alerts/activity` (web, admins; linked
+  from `/admin/park-alerts`), over 7, 30, 90 or 365 days: every status change
+  with no actor, with its source (an alert, failing runs, a season), note and
+  alert link; the reopenings held back by the flag; and the alerts first seen
+  in the period by where they stand. *Unclear* is a waiting alert that names
+  neither the course nor a trail it walks for certain (any `match` but `named`
+  and `trail`). An alert counts once per course it may affect. Read whole
+  through `admin_park_alert_activity`.
 - **Fail closed:** with `NPS_API_KEY` unset the function asks NPS nothing,
   records nothing, logs why and answers `{ "configured": false }`; with its
   Vault URL unset the schedule calls nothing.
@@ -3184,9 +3224,137 @@ script can be run locally with
 catalogue in place, so keep the caps small and review the diff. The first pull request needs the repository setting that lets Actions
 open pull requests (an owner step, [deployment.md](../ops/deployment.md), Scheduled park re-check).
 
+**The weekly closure dates check** (issue #1647, decisions § 3206). The **Park
+closure dates** workflow (`.github/workflows/parks-closure-dates.yml`,
+Wednesdays 07:43 UTC and by hand) runs `scripts/parks/closure_dates.mjs`. It
+lists the dated closures in the committed specs that need a fresh look, in
+this order: no reopening date; a reopening date that has passed (the park's
+own calendar day); one within 45 days; a yearly season last checked 180 days
+ago or more, or starting within 45 days; then one-off closures that reopen
+later, since those dates move too. It re-reads each closure's `source_urls`
+and gives one of four answers:
+
+- **Agrees**: a sentence naming the trail states the spec's own date, or, for
+  a closure with no date, says there is none yet.
+- **Moved**: the sentences that can be read state one new date, in full and in
+  the future, for the closure's first-named trail. Only this edits a spec.
+- **For a person**: everything else it read. No year, "until" a day (which may
+  or may not be the last closed day), a hedge ("could", "by", "delayed"), only
+  a section, a campground or another trail, two dates, or silence.
+- **Not checked**: nothing usable was found and a source could not be read (an
+  error, a PDF, a page drawn by script, robots.txt). Never read as agreeing.
+
+When a date moved, the run sets that closure's `reopens_on`, rebuilds the park
+offline, refuses if anything but closure dates changed, and opens one
+**draft** pull request from a `parks-closure-dates/<run id>` branch quoting
+the sentence. Nothing opens or closes until a person merges it and a
+`backend@*` release loads it. Read the sentence on its page first, and correct
+the entry's `closure` text and `checked_at`, which the job leaves alone. While
+one of these pull requests is open a later run opens no second one; a proposal
+closed without merging comes back the next week for as long as the page still
+says it. Everything else is in the run summary and the `parks-closure-dates`
+artifact, and is not raised anywhere else. The run is red when every source
+failed or no proposed date could be written.
+
+It reads the pages through the client it shares with the closure page check
+(see *Reading park websites* below). A cited page that now redirects to
+another page is not checked: put the new address in the spec. Page text is
+only matched, never run: it reaches the pull request shortened, inside code
+spans, and never a command.
+
 The fixture park in `seed.sql` is fictional and exists only so local and CI
 stacks have something to render.
 
+
+### Closure pages of parks with no feed
+
+The **Park closure pages** workflow (`.github/workflows/parks-closure-pages.yml`,
+11:43 UTC daily and by hand, optionally with `park` = `<region>/<slug>`) runs
+`scripts/parks/watch_closure_pages.mjs` (issue #1647, decisions § 3205). It
+covers every live park that is not an NPS park: 56 parks and about 100 pages
+on 2026-12-23. **It opens and closes nothing.** It tells a person that a
+notice changed.
+
+- **Pages.** A park's `website_url` and every page its `trail_review` cites
+  (`source_urls`, and those of its seasonal closures), less map data, PDFs,
+  archives and booking sites. A Forest Service page adds its forest's
+  `/alerts` page. A site with a closures page of its own is read there alone.
+- **What is compared.** For a Virginia State Parks page, its `#alert` box and
+  the closure lines of the "know before you go" box beside it. For a page
+  whose address says closures, detours, alerts or trail status, all of its
+  main text. For any other page, only the lines that speak of a closure.
+  Menus, footers, scripts, save dates ("Last updated ..."), tokens, letter
+  case, punctuation and order are ignored; a date inside a notice is not. A
+  notice that a general page splits over several lines is only seen in the
+  lines that hold a closure word.
+- **Baseline.** `closure_pages.json` in the park's catalogue folder: per page,
+  a fingerprint and a short quote of each notice, the day it was read, and the
+  validators for a conditional request. Nothing loads it into the database.
+- **When something changed** the run opens one **draft** pull request with the
+  new baselines and a report: each park, the page's link, and up to three
+  quotes of what it now says and no longer says. Look at each notice; if it
+  shuts a trail a course walks, date it in `trail_review.seasonal_closures`
+  and rebuild the park on the same branch; then mark the pull request ready
+  and merge. **Merging is what updates the baseline**, so an unread change
+  stays flagged. While one is open, a run that finds something else adds its
+  report as a comment and leaves the branch alone; whatever the branch does
+  not hold is flagged again after the merge.
+- **The first run** has no baselines, so its pull request lists every page
+  under **Read for the first time**. Check those against the specs once: they
+  are what changed since each park was built.
+- **Not checked** is never "unchanged". A site that refuses (HTTP 401, 403 or
+  451), robots.txt that disallows the page, a page that moved or is gone, a
+  missing alert box, and a page with no readable text are recorded on the
+  baseline and raised once, with the notices last read kept; every later
+  run's report still lists them under **Still not checked**. A moved or
+  missing page needs its new address in the spec. A timeout, a dead host name,
+  HTTP 429 or a 5xx is only listed, and the next run tries again.
+- **Raised again.** A page that moves or goes after a run has read it since
+  the last time is raised again. So is any page, whatever the reason, that no
+  run has read for 28 days, once per unbroken spell: that is how a page that
+  always answers 500 reaches a person, and a site that refuses every other day
+  does not come back each time.
+- **History.** The day each page was last read and the first day of its
+  failures since are in `history.json` in the run's `closure-pages` artifact,
+  which the next run downloads. They change daily, so they are not in the
+  baseline, which moves only when a pull request merges. With no earlier
+  artifact (kept 90 days) the 28 days start again: a page is raised later,
+  never forgotten.
+- **Manners.** See *Reading park websites* below.
+- **Safety.** Page text is data: it is reduced to plain text, quoted in code
+  spans, and passed to `gh` only as a file. The job that reads the sites has a
+  read-only token.
+
+By hand, on one park, writing nothing to the catalogue:
+
+```sh
+node scripts/parks/watch_closure_pages.mjs --dry-run --report-json "$TMPDIR/pages.json" --report-md "$TMPDIR/pages.md" --park us-va/douthat
+```
+
+### Reading park websites
+
+The closure page check and the weekly closure dates check read other people's
+websites through one client, `scripts/parks/lib/page_client.mjs`, and turn a
+page into text with one scanner, `lib/page_text.mjs` (decisions § 3205 and
+§ 3206). A new job that reads a park website uses them too.
+
+- One request at a time, 5 seconds between two to one host, or the host's own
+  `Crawl-delay`. A host that asks for more than 30 seconds is not read.
+- robots.txt is read first. A page it disallows is not requested, and no page
+  is when the file itself answers 429 or 5xx, or is over 500 KB.
+- One 30-second deadline covers the answer and its body, and a body stops at
+  3 MB. Nothing is retried within a run.
+- Only public https hosts are asked, with no port and no login, checked at
+  every hop. A redirect is followed only to the same page (http to https,
+  `www.`, a trailing slash, letter case); any other means the page moved.
+- Each job has its own user agent (`park-closure-page-check`,
+  `park-closure-dates`), which names no project, person or address, so a site
+  can refuse one by name.
+
+The two jobs read the text differently on purpose. The closure page check
+compares a page with itself, so menus, footers and controls are left out. The
+closure dates check looks for one sentence wherever it is, so it takes them
+all, the title included, and ends a line at a line break.
 
 ### Land-manager connectors
 
@@ -3870,6 +4038,17 @@ These gate going live, not the code:
   while a failure lasts, cleared when it passes), `recheckPark` against an
   injected fetch and build (the committed park is never written), and the
   pull request body. Nothing in it reaches a network.
+- The closure page check (issue #1647, decisions § 3205):
+  `scripts/parks/lib/closure_pages.test.mjs` on three trimmed real pages (two
+  Virginia State Parks pages, one with an alert and one without, and
+  Portland's closures page): unchanged, a changed alert, a moved date, noise
+  only, an alert taken down, a missing alert box, a refused, moved and removed
+  page, page text that tries to be markup, the baseline's checked parse, and
+  the pages each live park is read from. Nothing in them reaches a network.
+- Reading park websites, for both closure jobs: `page_client.test.mjs`
+  (robots.txt, spacing, redirects, refused addresses, caps, and the deadline
+  against a loopback server that stalls mid-body) and `page_text.test.mjs`
+  (broken and hostile markup, and what each job's text keeps).
 - The waits record (issue #1648, decisions § 3098): `scripts/parks/lib/course_waits.test.mjs`
   (19 tests): the checked parse of a park's `waits.json` and of
   `unbuilt_parks.json`, the reconcile against a manifest (a held course with
@@ -4250,6 +4429,9 @@ These gate going live, not the code:
   `challenge_detail_screen_test.dart` and `api_client`
   `park_course_reads_test.dart`.
 
+- The weekly closure dates check: `scripts/parks/lib/closure_dates.test.mjs`
+  (priority order, date phrasings, the park's day, the four answers, the edit,
+  a source read once a run), in CI's globbed parks suites.
 - NPS closures: Deno `supabase/functions/park-closures-sweep/lib.test.ts`
   (the match against a recorded NPS answer, `fixtures/nps_alerts_2026-11-10.json`,
   and written alerts, and in `trails.test.ts` the trail match against the 206

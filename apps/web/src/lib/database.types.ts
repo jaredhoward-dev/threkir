@@ -332,6 +332,69 @@ export type Database = {
           },
         ]
       }
+      change_requests: {
+        Row: {
+          action: string
+          after: Json | null
+          answered_at: string | null
+          applied_fingerprint: string | null
+          before: Json
+          client_id: string
+          created_at: string
+          fingerprint: string
+          id: string
+          item_date: string | null
+          item_id: string
+          item_kind: string
+          item_name: string | null
+          original: Json | null
+          payload_hash: string
+          request_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          after?: Json | null
+          answered_at?: string | null
+          applied_fingerprint?: string | null
+          before: Json
+          client_id: string
+          created_at?: string
+          fingerprint: string
+          id?: string
+          item_date?: string | null
+          item_id: string
+          item_kind: string
+          item_name?: string | null
+          original?: Json | null
+          payload_hash: string
+          request_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          after?: Json | null
+          answered_at?: string | null
+          applied_fingerprint?: string | null
+          before?: Json
+          client_id?: string
+          created_at?: string
+          fingerprint?: string
+          id?: string
+          item_date?: string | null
+          item_id?: string
+          item_kind?: string
+          item_name?: string | null
+          original?: Json | null
+          payload_hash?: string
+          request_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       checkpoint_crossings: {
         Row: {
           bib: string | null
@@ -1114,6 +1177,42 @@ export type Database = {
           status?: string
           total_runs?: number | null
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      deleted_items: {
+        Row: {
+          content: Json
+          deleted_at: string
+          internal: Json
+          item_date: string | null
+          item_id: string
+          item_kind: string
+          links: Json
+          name: string | null
+          user_id: string
+        }
+        Insert: {
+          content: Json
+          deleted_at?: string
+          internal?: Json
+          item_date?: string | null
+          item_id: string
+          item_kind: string
+          links?: Json
+          name?: string | null
+          user_id: string
+        }
+        Update: {
+          content?: Json
+          deleted_at?: string
+          internal?: Json
+          item_date?: string | null
+          item_id?: string
+          item_kind?: string
+          links?: Json
+          name?: string | null
           user_id?: string
         }
         Relationships: []
@@ -3818,6 +3917,71 @@ export type Database = {
         }
         Relationships: []
       }
+      park_course_alert_closures: {
+        Row: {
+          close_action_id: number
+          created_at: string
+          flag_id: number
+          id: number
+          park_course_id: string
+          ready_at: string | null
+          ready_reason: string | null
+          reopen_action_id: number | null
+          reopens_on: string | null
+        }
+        Insert: {
+          close_action_id: number
+          created_at?: string
+          flag_id: number
+          id?: never
+          park_course_id: string
+          ready_at?: string | null
+          ready_reason?: string | null
+          reopen_action_id?: number | null
+          reopens_on?: string | null
+        }
+        Update: {
+          close_action_id?: number
+          created_at?: string
+          flag_id?: number
+          id?: never
+          park_course_id?: string
+          ready_at?: string | null
+          ready_reason?: string | null
+          reopen_action_id?: number | null
+          reopens_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "park_course_alert_closures_close_action_id_fkey"
+            columns: ["close_action_id"]
+            isOneToOne: true
+            referencedRelation: "park_course_status_actions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_alert_closures_flag_id_fkey"
+            columns: ["flag_id"]
+            isOneToOne: false
+            referencedRelation: "park_course_nps_alerts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_alert_closures_park_course_id_fkey"
+            columns: ["park_course_id"]
+            isOneToOne: false
+            referencedRelation: "park_courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_alert_closures_reopen_action_id_fkey"
+            columns: ["reopen_action_id"]
+            isOneToOne: false
+            referencedRelation: "park_course_status_actions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       park_course_attempts: {
         Row: {
           checkpoint_count: number
@@ -3949,6 +4113,8 @@ export type Database = {
           match: string
           matched_text: string | null
           matched_trail: string | null
+          missing_reads: number
+          missing_since: string | null
           park_course_id: string
           review_status: string
           reviewed_at: string | null
@@ -3967,6 +4133,8 @@ export type Database = {
           match: string
           matched_text?: string | null
           matched_trail?: string | null
+          missing_reads?: number
+          missing_since?: string | null
           park_course_id: string
           review_status?: string
           reviewed_at?: string | null
@@ -3985,6 +4153,8 @@ export type Database = {
           match?: string
           matched_text?: string | null
           matched_trail?: string | null
+          missing_reads?: number
+          missing_since?: string | null
           park_course_id?: string
           review_status?: string
           reviewed_at?: string | null
@@ -4449,6 +4619,7 @@ export type Database = {
           decided_at: string | null
           expires_at: string
           fingerprint: string
+          goal: Json | null
           id: string
           operations: Json
           plan_id: string
@@ -4464,6 +4635,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint: string
+          goal?: Json | null
           id?: string
           operations: Json
           plan_id: string
@@ -4479,6 +4651,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint?: string
+          goal?: Json | null
           id?: string
           operations?: Json
           plan_id?: string
@@ -4556,6 +4729,7 @@ export type Database = {
           client_id: string | null
           client_name: string | null
           created_at: string
+          goal: Json | null
           id: string
           plan_id: string
           reasons: Json
@@ -4568,6 +4742,7 @@ export type Database = {
           client_id?: string | null
           client_name?: string | null
           created_at?: string
+          goal?: Json | null
           id: string
           plan_id: string
           reasons?: Json
@@ -4580,6 +4755,7 @@ export type Database = {
           client_id?: string | null
           client_name?: string | null
           created_at?: string
+          goal?: Json | null
           id?: string
           plan_id?: string
           reasons?: Json
@@ -4637,6 +4813,7 @@ export type Database = {
       }
       plan_workouts: {
         Row: {
+          advice: string | null
           completed_at: string | null
           completed_run_id: string | null
           id: string
@@ -4665,6 +4842,7 @@ export type Database = {
           week_id: string
         }
         Insert: {
+          advice?: string | null
           completed_at?: string | null
           completed_run_id?: string | null
           id?: string
@@ -4693,6 +4871,7 @@ export type Database = {
           week_id: string
         }
         Update: {
+          advice?: string | null
           completed_at?: string | null
           completed_run_id?: string | null
           id?: string
@@ -6947,7 +7126,10 @@ export type Database = {
           per_side: boolean
           plan_id: string
           position: number
+          repeats: number
           reps: number | null
+          rest_s: number | null
+          side_order: string
           tempo: string | null
         }
         Insert: {
@@ -6960,7 +7142,10 @@ export type Database = {
           per_side?: boolean
           plan_id: string
           position: number
+          repeats?: number
           reps?: number | null
+          rest_s?: number | null
+          side_order?: string
           tempo?: string | null
         }
         Update: {
@@ -6973,7 +7158,10 @@ export type Database = {
           per_side?: boolean
           plan_id?: string
           position?: number
+          repeats?: number
           reps?: number | null
+          rest_s?: number | null
+          side_order?: string
           tempo?: string | null
         }
         Relationships: [
@@ -7515,20 +7703,56 @@ export type Database = {
         }
         Relationships: []
       }
+      water_app_additions: {
+        Row: {
+          client_id: string
+          created_at: string
+          day: string
+          id: string
+          ml: number
+          request_id: string
+          requested_ml: number
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          day: string
+          id?: string
+          ml: number
+          request_id: string
+          requested_ml: number
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          day?: string
+          id?: string
+          ml?: number
+          request_id?: string
+          requested_ml?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       water_intake: {
         Row: {
+          app_ml: number
           day: string
           ml: number
           updated_at: string
           user_id: string
         }
         Insert: {
+          app_ml?: number
           day: string
           ml: number
           updated_at?: string
           user_id: string
         }
         Update: {
+          app_ml?: number
           day?: string
           ml?: number
           updated_at?: string
@@ -8295,6 +8519,14 @@ export type Database = {
           week_start: string
         }[]
       }
+      admin_park_alert_activity: { Args: { p_days?: number }; Returns: Json }
+      admin_park_alert_open_closures: {
+        Args: never
+        Returns: {
+          flag_id: number
+          reopens_on: string
+        }[]
+      }
       admin_park_nps_alerts: {
         Args: { p_status?: string }
         Returns: {
@@ -8360,7 +8592,12 @@ export type Database = {
         }[]
       }
       admin_review_park_nps_alert: {
-        Args: { p_action: string; p_id: number; p_note?: string }
+        Args: {
+          p_action: string
+          p_id: number
+          p_note?: string
+          p_reopens_on?: string
+        }
         Returns: number
       }
       admin_segment_effort: {
@@ -8452,6 +8689,10 @@ export type Database = {
       }
       ai_disclosure_current_version: { Args: never; Returns: number }
       am_i_admin: { Args: never; Returns: boolean }
+      answer_change_request: {
+        Args: { p_approve: boolean; p_id: string }
+        Returns: string
+      }
       answer_missed_workouts: {
         Args: { p_changes?: Json; p_plan_id: string; p_workout_ids: string[] }
         Returns: undefined
@@ -8714,6 +8955,10 @@ export type Database = {
         Args: { p_effort_id: string }
         Returns: string
       }
+      claim_policy_notice_email: {
+        Args: { p_notice_key: string; p_user_id: string }
+        Returns: Json
+      }
       claim_race_listing: {
         Args: { p_club_id: string; p_listing_id: string }
         Returns: undefined
@@ -8948,6 +9193,10 @@ export type Database = {
         Returns: string
       }
       delete_course_alert: { Args: { p_alert_id: string }; Returns: undefined }
+      delete_for_good: {
+        Args: { p_id: string; p_kind: string }
+        Returns: boolean
+      }
       delete_notifications: { Args: { p_ids: string[] }; Returns: number }
       delete_user_integration_secrets: {
         Args: { p_user_id: string }
@@ -9202,6 +9451,8 @@ export type Database = {
       export_connected_apps: {
         Args: { p_user_id: string }
         Returns: {
+          change_level: string
+          change_level_set_at: string
           client_id: string
           client_name: string
           consent_page_approved_at: string
@@ -9342,6 +9593,15 @@ export type Database = {
       }
       finish_job: {
         Args: { err?: string; job_id: number; result_status: string }
+        Returns: undefined
+      }
+      finish_policy_notice_email: {
+        Args: {
+          p_error?: string
+          p_notice_key: string
+          p_outcome: string
+          p_user_id: string
+        }
         Returns: undefined
       }
       flag_segment_effort: {
@@ -9671,6 +9931,21 @@ export type Database = {
           workout_id: string
         }[]
       }
+      gym_exercise_sets: {
+        Args: { p_names: string[] }
+        Returns: {
+          duration_s: number
+          exercise_name: string
+          normalised_name: string
+          reps: number
+          rpe: number
+          set_id: string
+          set_type: string
+          started_at: string
+          weight_kg: number
+          workout_id: string
+        }[]
+      }
       gym_has_weighted_sets: { Args: never; Returns: boolean }
       gym_routine_history: {
         Args: { p_recent_limit?: number; p_routine_id: string }
@@ -9744,6 +10019,10 @@ export type Database = {
       }
       hide_conversation: {
         Args: { p_conversation_id: string; p_through_message_id: string }
+        Returns: undefined
+      }
+      hold_connector_read_only: {
+        Args: { p_authorization_id: string }
         Returns: undefined
       }
       host_can_take_payment: { Args: { p_user_id: string }; Returns: boolean }
@@ -9892,6 +10171,43 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_change_requests: {
+        Args: never
+        Returns: {
+          action: string
+          after: Json
+          app_name: string
+          before: Json
+          created_at: string
+          expires_at: string
+          id: string
+          item_date: string
+          item_id: string
+          item_kind: string
+          item_name: string
+          status: string
+        }[]
+      }
+      list_connector_levels: {
+        Args: never
+        Returns: {
+          client_id: string
+          level: string
+          page_is_current: boolean
+          page_version: number
+        }[]
+      }
+      list_deleted_items: {
+        Args: { p_before?: string; p_limit?: number }
+        Returns: {
+          deleted_at: string
+          expires_at: string
+          item_date: string
+          item_id: string
+          item_kind: string
+          name: string
+        }[]
+      }
       live_heart_rate_shared: { Args: { p_user_id: string }; Returns: boolean }
       live_overlay_enabled: { Args: never; Returns: boolean }
       live_overlay_feed: {
@@ -9934,7 +10250,14 @@ export type Database = {
         Returns: undefined
       }
       mcp_add_gear: { Args: { payload: Json }; Returns: Json }
+      mcp_add_water: { Args: { payload: Json }; Returns: Json }
+      mcp_badges_and_streaks: { Args: never; Returns: Json }
+      mcp_challenges: { Args: never; Returns: Json }
       mcp_consent_page: { Args: never; Returns: number }
+      mcp_correct_added_water: {
+        Args: { p_addition_id: string; p_amount: number; p_unit: string }
+        Returns: Json
+      }
       mcp_create_gym_routine: {
         Args: { payload: Json }
         Returns: {
@@ -9955,6 +10278,7 @@ export type Database = {
         Args: { p_id: string }
         Returns: {
           id: string
+          restorable_until: string
           title: string
           workouts_kept: number
         }[]
@@ -9963,6 +10287,7 @@ export type Database = {
         Args: { p_id: string }
         Returns: {
           id: string
+          restorable_until: string
           sessions_kept: number
           title: string
         }[]
@@ -9975,6 +10300,10 @@ export type Database = {
         Args: { p_operations: Json; p_plan_id?: string }
         Returns: Json
       }
+      mcp_draft_race_change: {
+        Args: { p_change: Json; p_plan_id?: string }
+        Returns: Json
+      }
       mcp_draft_training_plan: {
         Args: {
           p_overlap?: string
@@ -9984,7 +10313,12 @@ export type Database = {
         }
         Returns: Json
       }
+      mcp_end_training_plan: {
+        Args: { p_end_as: string; p_plan_id: string }
+        Returns: Json
+      }
       mcp_get_goals: { Args: never; Returns: Json }
+      mcp_get_saved_meal: { Args: { p_id: string }; Returns: Json }
       mcp_gym_routines: {
         Args: never
         Returns: {
@@ -10029,12 +10363,25 @@ export type Database = {
           week_start: string
         }[]
       }
+      mcp_link_run_to_route: { Args: { payload: Json }; Returns: Json }
       mcp_list_gear: { Args: never; Returns: Json }
+      mcp_list_saved_meals: { Args: never; Returns: Json }
+      mcp_list_saved_routes: { Args: never; Returns: Json }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
           entry: Json
           repeated: boolean
+        }[]
+      }
+      mcp_log_gym_workout: {
+        Args: { payload: Json }
+        Returns: {
+          id: string
+          repeated: boolean
+          set_count: number
+          started_at: string
+          volume_kg: number
         }[]
       }
       mcp_log_manual_run: {
@@ -10048,6 +10395,17 @@ export type Database = {
           started_at: string
         }[]
       }
+      mcp_log_saved_meal: {
+        Args: { payload: Json }
+        Returns: {
+          entry: Json
+          repeated: boolean
+        }[]
+      }
+      mcp_mark_planned_workout: {
+        Args: { p_confirmed?: boolean; p_done: boolean; p_workout_id: string }
+        Returns: Json
+      }
       mcp_marked_done_workouts: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -10057,6 +10415,7 @@ export type Database = {
         }[]
       }
       mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
+      mcp_pause_training_plan: { Args: { p_plan_id: string }; Returns: Json }
       mcp_personal_records: {
         Args: never
         Returns: {
@@ -10107,6 +10466,22 @@ export type Database = {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
       }
+      mcp_rename_saved_route: { Args: { payload: Json }; Returns: Json }
+      mcp_rename_training_plan: {
+        Args: { p_current_name: string; p_new_name: string; p_plan_id: string }
+        Returns: Json
+      }
+      mcp_request_gym_workout_delete: {
+        Args: { p_request_id: string; p_workout_id: string }
+        Returns: Json
+      }
+      mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_saved_meal_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_water_total: { Args: { payload: Json }; Returns: Json }
+      mcp_resume_training_plan: {
+        Args: { p_new_end_date?: string; p_plan_id: string }
+        Returns: Json
+      }
       mcp_retire_gear: { Args: { payload: Json }; Returns: Json }
       mcp_run_laps: {
         Args: { p_run_id: string }
@@ -10128,6 +10503,17 @@ export type Database = {
           p_apply_without_coach?: boolean
           p_confirmed?: boolean
           p_draft_id: string
+        }
+        Returns: Json
+      }
+      mcp_search_races: {
+        Args: {
+          p_distance?: string
+          p_from?: string
+          p_limit?: number
+          p_name?: string
+          p_place?: string
+          p_to?: string
         }
         Returns: Json
       }
@@ -10169,6 +10555,7 @@ export type Database = {
       mcp_tag_run_gear: { Args: { payload: Json }; Returns: Json }
       mcp_tool_failures_summary: { Args: { p_within?: string }; Returns: Json }
       mcp_tool_flags: { Args: never; Returns: Json }
+      mcp_training_load: { Args: never; Returns: Json }
       mcp_training_plans: {
         Args: never
         Returns: {
@@ -10192,6 +10579,14 @@ export type Database = {
           week_start_day: string
         }[]
       }
+      mcp_undo_gym_workout: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          restorable_until: string
+          started_at: string
+        }[]
+      }
       mcp_undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       mcp_update_food_entry: {
         Args: { changes: Json; p_id: string }
@@ -10204,6 +10599,7 @@ export type Database = {
           updated_at: string
         }[]
       }
+      mcp_waiting_changes: { Args: never; Returns: Json }
       mcp_water_intake: { Args: { p_day: string }; Returns: Json }
       merge_my_device_settings: {
         Args: {
@@ -10219,6 +10615,7 @@ export type Database = {
         Args: { p_date: string; p_workout_id: string }
         Returns: string
       }
+      move_to_trash: { Args: { p_id: string; p_kind: string }; Returns: string }
       my_active_challenges: {
         Args: never
         Returns: {
@@ -10309,6 +10706,16 @@ export type Database = {
           visits: number
         }[]
       }
+      narrow_trashed_strava_run: {
+        Args: {
+          p_followers_only: boolean
+          p_is_public: boolean
+          p_run_id: string
+          p_strava_audience: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       nearby_routes: {
         Args: {
           lat: number
@@ -10363,6 +10770,14 @@ export type Database = {
           organiser_club_id: string
           organiser_club_name: string
           target_owner_id: string
+        }[]
+      }
+      park_alert_watch_targets: {
+        Args: never
+        Returns: {
+          courses: Json
+          nps_park_code: string
+          park_id: string
         }[]
       }
       park_collection_ticks: {
@@ -10925,6 +11340,10 @@ export type Database = {
         Args: { p_plan_id: string; p_start_date: string }
         Returns: string
       }
+      restore_deleted_item: {
+        Args: { p_id: string; p_kind: string }
+        Returns: string
+      }
       resume_training_plan: {
         Args: {
           p_from_week_index?: number
@@ -11138,6 +11557,13 @@ export type Database = {
           comment_count: number
           kudos_count: number
           run_id: string
+        }[]
+      }
+      run_file_erase_paths: {
+        Args: { p_limit?: number }
+        Returns: {
+          bucket: string
+          path: string
         }[]
       }
       run_park_course_times: {
@@ -11432,6 +11858,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_connector_level: {
+        Args: { p_client_id: string; p_level: string }
+        Returns: string
+      }
       set_conversation_archived: {
         Args: { p_archived: boolean; p_conversation_id: string }
         Returns: undefined
@@ -11545,6 +11975,18 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      settle_park_alert_closures: {
+        Args: {
+          p_alerts: Json
+          p_complete: boolean
+          p_park_id: string
+          p_seen_alert_ids: string[]
+        }
+        Returns: {
+          reopened: number
+          would_reopen: number
+        }[]
       }
       settle_strava_track: {
         Args: { p_bests?: Json; p_run_id: string; p_track_url: string }
@@ -11669,6 +12111,14 @@ export type Database = {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined
       }
+      trashed_runs_for_health_erase: {
+        Args: { p_after?: string; p_limit?: number; p_user_id: string }
+        Returns: {
+          has_hr: boolean
+          id: string
+          track_url: string
+        }[]
+      }
       trim_training_plan: {
         Args: { p_new_end_date: string; p_plan_id: string }
         Returns: undefined
@@ -11678,6 +12128,7 @@ export type Database = {
         Returns: boolean
       }
       unblock_user: { Args: { p_target: string }; Returns: undefined }
+      undo_change_request: { Args: { p_id: string }; Returns: string }
       undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       unlink_club_strava: { Args: { p_club_id: string }; Returns: boolean }
       unsend_direct_message: {

@@ -212,6 +212,57 @@ func TestStravaEvent_SkipsCrossProviderDuplicate(t *testing.T) {
 	}
 }
 
+// A near-duplicate read that failed says nothing about whether the effort is
+// here, whatever it failed with: the event waits, saves nothing and reads
+// again. The second attempt finds the copy, or saves the run once.
+func TestStravaEvent_AFailedNearDuplicateReadWaitsInsteadOfSaving(t *testing.T) {
+	held := []RunIdentity{{StartedAtMs: ms("2026-05-11T09:58:30Z"), DistanceM: 10100}}
+	for _, tc := range []struct {
+		name    string
+		err     error
+		near    []RunIdentity
+		inserts int
+	}{
+		{"an outage, then the copy is found", &HTTPError{StatusCode: 503}, held, 0},
+		{"a refusal, then the copy is found", &HTTPError{StatusCode: 400, Body: "bad filter"}, held, 0},
+		{"an unreadable answer, then nothing is near", errors.New("invalid character '<'"), nil, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			be := newFakeBackend()
+			be.integrationByAthlete[200] = "user-A"
+			be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-A", RefreshToken: "rt-A"}
+			be.nearIdentities, be.nearIdentitiesErr = tc.near, tc.err
+			w := newStravaWorker(be, &fakeStrava{
+				byActivity: map[int64]StravaActivityResult{
+					100: {Status: StravaFetchOK, Activity: &StravaActivity{
+						ID: 100, Name: "Morning Run", Distance: 10000, MovingTime: 3000,
+						StartDate: "2026-05-11T10:00:00Z", Type: "Run", SportType: "Run",
+					}},
+				},
+			})
+			job := &Job{ID: 1, Kind: "strava_event", Attempts: 1,
+				Payload: stravaEventPayload(t, StravaEventPayload{
+					ObjectType: "activity", AspectType: "create",
+					ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
+				})}
+
+			var wait *RetryAfterError
+			if err := w.handleStravaEvent(context.Background(), job); !errors.As(err, &wait) {
+				t.Fatalf("first attempt = %v, want a retry", err)
+			}
+			if len(be.insertedStravaRuns) != 0 {
+				t.Fatalf("a run was saved on an unread history: %v", be.insertedStravaRuns)
+			}
+			if err := w.handleStravaEvent(context.Background(), job); err != nil {
+				t.Fatalf("second attempt = %v", err)
+			}
+			if len(be.insertedStravaRuns) != tc.inserts {
+				t.Errorf("runs saved = %d, want %d", len(be.insertedStravaRuns), tc.inserts)
+			}
+		})
+	}
+}
+
 // A distinct run at a nearby time but a different distance must still ingest —
 // the guard gates on BOTH axes.
 func TestStravaEvent_IngestsWhenNearRunIsDifferentDistance(t *testing.T) {
@@ -355,6 +406,30 @@ func TestStravaEvent_DuplicateInsertRaceFinishesDone(t *testing.T) {
 
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("a duplicate-key insert race must finish done (benign duplicate); got %v", be.finished)
+	}
+}
+
+// The runner has the run in Recently deleted, so the database keeps no second
+// one. Every sync would meet it again, so it is finished rather than failed.
+func TestStravaEvent_RunInTheTrashFinishesDone(t *testing.T) {
+	be := newFakeBackend()
+	be.integrationByAthlete[200] = "user-A"
+	be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-A", RefreshToken: "rt-A"}
+	be.insertStravaRunErr = ErrStravaRunNotKept
+	st := &fakeStrava{byActivity: map[int64]StravaActivityResult{
+		100: {Status: StravaFetchOK, Activity: &StravaActivity{
+			ID: 100, Name: "Morning Run", Distance: 5000, MovingTime: 1500,
+			StartDate: "2026-05-11T10:00:00Z", Type: "Run", SportType: "Run",
+		}},
+	}}
+	job := &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+		ObjectType: "activity", AspectType: "create", ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
+	})}
+	if err := newStravaWorker(be, st).dispatch(context.Background(), job); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if len(be.insertedStravaRuns) != 0 {
+		t.Fatalf("inserted %v", be.insertedStravaRuns)
 	}
 }
 

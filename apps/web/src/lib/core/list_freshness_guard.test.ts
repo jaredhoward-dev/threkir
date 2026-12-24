@@ -142,6 +142,7 @@ test('writes that go through an RPC or an Edge Function mark the lists they chan
 		{ file: 'src/lib/core/data.ts', fn: 'importRaceResult', call: /invoke\('race-results-import'/, lists: LISTS_BY_TABLE.runs },
 		{ file: 'src/lib/integrations/strava.ts', fn: 'completeStravaOAuth', call: /invoke\('strava-import'/, lists: LISTS_BY_TABLE.runs },
 		{ file: 'src/lib/integrations/strava.ts', fn: 'syncStrava', call: /invoke\('strava-import'/, lists: LISTS_BY_TABLE.runs },
+		{ file: 'src/lib/settings/recently_deleted_api.ts', fn: 'restoreDeletedItem', call: /rpc\('restore_deleted_item'/, lists: LISTS_BY_TABLE.runs },
 	];
 	for (const c of cases) {
 		const body = exportedFunctions(stripComments(read(c.file))).get(c.fn);

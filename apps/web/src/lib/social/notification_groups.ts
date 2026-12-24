@@ -116,6 +116,9 @@ function targetKeyFor(n: GroupableNotification): string {
 		case 'effort_back_on_board':
 			// Each is one decision on one time: "and 1 other" would hide one.
 			return solo;
+		case 'policy_notice':
+			// Two notices are two different changes to the policy.
+			return solo;
 		case 'park_course_report':
 			// An admin notice with no target: each points at a course in the
 			// queue, and "and 1 other" would hide a land-manager deadline.

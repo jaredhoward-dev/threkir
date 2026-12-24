@@ -357,6 +357,25 @@ func TestJobs_StalenessCoversBothInFlightStatusesAndNoTerminalOne(t *testing.T) 
 	}
 }
 
+// private.close_stalled_exports closes the row a few minutes after the reader
+// has called it stalled; what the person is told must not change under them.
+func TestJobs_AStallKeepsItsNameOnceTheRowIsClosed(t *testing.T) {
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	for code, want := range map[string]string{"stalled": StatusStalled, "build_failed": "failed"} {
+		be := newRecordingBackend(&fakeBackend{})
+		be.rowsBySubject = map[string]*ExportJobRow{
+			"user-A": {ID: "exp-1", UserID: "user-A", Status: "failed", ErrorCode: code, Format: "csv",
+				CreatedAt: now, UpdatedAt: now, FinishedAt: now},
+		}
+		base, teardown := recordingServer(t, be)
+		_, body := getLatest(t, base, "user-A")
+		if body["status"] != want {
+			t.Errorf("error_code %q reported %v, want %q", code, body["status"], want)
+		}
+		teardown()
+	}
+}
+
 func TestJobs_StalenessMeasuresCreatedAtWhenNothingHasUpdatedTheRow(t *testing.T) {
 	// `updated_at` is trigger-maintained but a freshly-inserted row that
 	// nothing has claimed has never been updated in the sense that

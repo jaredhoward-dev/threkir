@@ -184,6 +184,41 @@ void main() {
         toIsoDate(generated.weeks.first.workouts.first.scheduledDate));
   });
 
+  test('createPlan sends the first long day\'s advice, and none on the second',
+      () async {
+    GeneratedWorkout long(int day, String? advice) => GeneratedWorkout(
+          scheduledDate: DateTime(2031, 3, day),
+          kind: WorkoutKind.long,
+          targetDistanceM: 20000,
+          advice: advice,
+        );
+    final g = plan();
+    await create(GeneratedPlan(
+      paces: g.paces,
+      vdot: g.vdot,
+      goalDistanceM: g.goalDistanceM,
+      pacesAreFallback: g.pacesAreFallback,
+      weeks: [
+        GeneratedWeek(
+          weekIndex: 0,
+          phase: PlanPhase.build,
+          targetVolumeM: 40000,
+          workouts: [long(8, 'back_to_back'), long(9, null)],
+        ),
+      ],
+      endDate: DateTime(2031, 3, 9),
+    ));
+    final body = fake.requests.firstWhere((r) => r.method == 'POST').body!
+        as Map<String, dynamic>;
+    final week = (body['p_weeks'] as List).single as Map<String, dynamic>;
+    expect([
+      for (final w in week['workouts'] as List) (w as Map<String, dynamic>)['advice']
+    ], [
+      'back_to_back',
+      null
+    ]);
+  });
+
   test('createPlan passes an imported workout\'s taper stamp through', () async {
     final g = plan();
     final first = g.weeks.first.workouts.first;
