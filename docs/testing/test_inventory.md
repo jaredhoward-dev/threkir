@@ -147,7 +147,7 @@ The `session_pacing` parity pair, the follow-along runner's clock-free state mac
 
 Which of start, rest, switch and done the player acts on: every way into a running clock, rest steps, a movement that ends into a wait or lead-in, the switching pause and the other side of a reps step, the finish, the moments that say nothing (wait, lead-in, Restart, Back), one pattern each, and a whole plan driven through the pacing machine.
 
-### `apps/mobile_android/test/session_player_cues_test.dart` — 8 tests
+### `apps/mobile_android/test/session_player_cues_test.dart` — 9 tests
 
 The player against the voice and vibration switches: both on, voice off, vibration off, both off, a change mid-session, a voice and a vibration that both throw, a pause and resume, and the phase in words at 2x text on a 320 dp phone.
 
@@ -293,7 +293,7 @@ HTTP-level coverage for the four `SupabaseClient` methods added in the May 2026 
 
 **Cross-cutting (5 tests):** `FetchExportRoutes` with every optional pointer field set decodes to non-nil pointers (DistanceM, ElevationM, Surface, IsPublic, Slug, Featured, RunCount, IsStarred, Description, ClubID, CreatedAt, UpdatedAt); context cancellation propagates; all 4 new methods carry both apikey + Authorization headers via the shared `do()` helper (defensive guard against a future refactor that bypasses it).
 
-### `apps/web/src/lib/backup/restore_orchestrator.test.ts` — 45 tests
+### `apps/web/src/lib/backup/restore_orchestrator.test.ts` — 46 tests
 
 Pure-logic coverage of the restore orchestrator extracted from `backup.ts`. The Supabase upserts live behind a small `RestoreBackend` interface; tests substitute a counter-tracking fake so the loop is observable without booting supabase-js. Production wires a thin supabase-js adapter (`supabaseRestoreBackend()` in `backup.ts`); tests wire the fake (`makeFakeBackend()`).
 
@@ -760,7 +760,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,140 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,141 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1206,7 +1206,7 @@ Pure tests for the Open Food Facts client (`food_search.ts`, injectable-fetcher 
 
 Pure tests for the daily nutrition aggregation (`nutrition_totals.ts`; Dart twin `nutrition_totals_test.dart`). `sumMacros` sums fields treating null as zero (zeros for an empty day); `groupByMealSlot` orders slots and omits empty ones (null slot folds into snack); `ringFraction` clamps to [0,1] and returns null on a missing/zero target.
 
-### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (88 widget) · `nutrition_log_sheet_test.dart` (65 widget)
+### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (89 widget) · `nutrition_log_sheet_test.dart` (65 widget)
 
 Dart twins of the web nutrition pure logic (equal counts) plus the mobile-only screen/widget coverage: `nutrition_screen_test.dart` (four meals, summary and water with nothing logged, a logged food under its meal with calories, water increment, and what the page must not get wrong: a loading or failed day never reads as 0 or empty, a usual food lands on the tapped day and account and Undo takes back only it, a stuck push holds up no refresh, one account's data never shows for another) and `nutrition_log_sheet_test.dart` (recent and saved foods added in one tap with the form staying open, manual entry logs to the store, Open Food Facts results render via the injected fetcher, and the barcode camera page keeps its back button, title and hint clear of the status and 3-button nav bars while the camera runs under both). Each new part of the page has its own suite: `nutrition_day_picker_test.dart`, `nutrition_summary_card_test.dart`, `nutrition_meal_card_test.dart`, `nutrition_water_card_test.dart`, `nutrition_edit_sheet_test.dart` and `food_memory_test.dart`. The iOS twin runs the same files byte-for-byte.
 
@@ -1741,7 +1741,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,094 declared tests across 766 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,103 declared tests across 766 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -1804,7 +1804,7 @@ tests-e2e/
     trace-order.spec.ts        — /live/[id] ping order + weak GPS (issue #1300): a ping that arrives after a newer one never rewinds the readout, and a weak_gps ping goes live with the "weak GPS" approximate line
     spectator_websocket.spec.ts — /live/[id] on the REAL Go live-hub WebSocket path. NOT run by the sharded suite (testIgnore'd) — only by the dedicated `playwright.livehub.config.ts`, which boots the actual job_worker live-hub binary on :8099 + a second dev server with PUBLIC_LIVE_HUB_URL set, so the page takes `openLiveWebSocket()`. Two cases: (1) push backlog before connect → on-connect WS replay flips badge to LIVE + lands last-ping stats + anon handle, then a post-connect push streams over the live subscribe; (2) single pre-load push → snapshot late-join hydrates. Pings POST to the hub via `fixtures/livehub.ts` (`pushLivePing`, throws on privacy-zone clip). Needs the Go toolchain; CI job `e2e-web-livehub` (unsharded). Run locally: `pnpm test:e2e:livehub`.
     settings/recently-deleted.spec.ts — /settings/account/deleted against the real trash functions: all four kinds listed newest first and restored under their own ids; delete for good asks, Cancel keeps; conflict, already gone and already restored each say so; paging; a failed read and a failed restore with a way to retry; switch off: no row on Account, page says not available
-    settings/delete-to-trash.spec.ts — deletes made in the app (§ 3225): for a gym workout, gym routine and session plan, Delete keeps it 28 days and the toast's link leads to a restore, Delete for good leaves nothing (an older trashed copy included), a failed move deletes nothing and says so, switch off is one permanent delete; switched off with the dialog open asks again; food keeps its undo bar, then waits in Recently deleted, where it can go for good
+    settings/delete-to-trash.spec.ts — deletes made in the app (§ 3225): for a gym workout, gym routine and session plan, Delete keeps it 28 days and the toast's link leads to a restore, Delete for good leaves nothing (an older trashed copy included), a failed move deletes nothing and says so, switch off is one permanent delete; switched off with the dialog open asks again; food keeps its undo bar, then waits in Recently deleted, where it can go for good; runs (§ 3237): Delete keeps the track file and a restore brings the run back to the list, Delete for good leaves neither row nor file, only the runs switch off, a run still being recorded, and bulk delete whole, part failed (the rest stays selected) and switched off part way.
     recap/load-failure.spec.ts — the year and month recap show an error with a working retry when the runs read fails
     settings/export_job.spec.ts — the QUEUED Art 20 export rail on /settings/account, against a real Go worker and a real Storage stack. NOT run by the sharded suite (testIgnore'd) — only by the dedicated `playwright.exporthub.config.ts`, which boots the job_worker on :8098 with auth ON (an export is the caller's own data, so unlike the live-hub lane the verifier is NOT disabled) and a dev server with PUBLIC_EXPORT_HUB_URL set. The same worker process drains the `data_export` queue, so there is one thing to boot. Two cases: (1) one journey — the archive is enqueued, a reload mid-flight finds it again with nothing stored locally (the property the queued rail exists for), and it lands as a real zip whose signed URL is fetched and magic bytes checked; (2) `POST /v1/export` answers 404 against the running binary, because a deleted route is worth checking where it was mounted. The journey is one test rather than three because each enqueue spends a `check_rate_limit_tiered` token, and it signs in as the PRO seed user for the same reason — free allows 2/h and the lane retries once on CI, so a free user would sit exactly on the ceiling with no headroom and a 429 would read as a broken rail. `scripts/start-exporthub.sh` verifies the JWT signing secret against the stack's own anon key before booting, so a wrong secret fails at boot instead of as a 401 mid-spec. Needs the Go toolchain; CI job `e2e-web-exporthub` (unsharded). Run locally: `pnpm test:e2e:exporthub`.
     settings/waiting-for-you.spec.ts — /settings/account/waiting with the three functions stubbed at the network: the ways in from Home and Account; an edit shows only what differs; approve, refuse and undo; stale, expired and not_found each say so; a failed answer stays on its request and sends once; a lost reply is not offered again; a failed read with Try again; 320 px and tap targets; switch off (0A000): no way in, page says not available
@@ -3737,7 +3737,7 @@ Pins migration `20280423100200` (decisions § 3212): with the switch missing or 
 
 Pins migrations `20280501090000` to `20280501100400` (decisions § 3224). A run with a row in every kept table goes in the trash and comes back with every row, record, plan tick, badge, challenge total, route count and shoe identical, and with no notice, email or rescore. Every column that points at a run and every insert or delete trigger on `runs` is read from the catalogue and must be named. Also both switches, the refusals, the conflict, a plan tick changed or taken meanwhile, ends that have gone, a deleted commenter, the skipped re-import, the closed files, their erasure after a purge or delete for good, and consent withdrawn or given meanwhile. The worker's list of trashed runs is capped, and its pages hold each of 1,203 runs once.
 
-### `apps/mobile_android/test/gym_older_history_test.dart` — 20 tests
+### `apps/mobile_android/test/gym_older_history_test.dart` — 22 tests
 
 The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out, when the workout is deleted (here, elsewhere, through another store, or during the read) and on a pull to refresh; records and an exercise's figures wait for that read and are hidden with a Retry when it fails; and an older session is fetched before it opens, or says why not.
 
@@ -3761,7 +3761,7 @@ The `save_gym_routine` call and its three answers.
 
 The counts a published recap carries: this runner's, in the UTC year, and an error rather than 0 when refused.
 
-### Deletes on the phone (decisions § 3226) — `apps/mobile_android/test/trash_deletes_test.dart` (12)
+### Deletes on the phone (decisions § 3226) — `apps/mobile_android/test/trash_deletes_test.dart` (18)
 
 `trash_deletes_test.dart` (each store's queued delete against the switch, failures, for good, two phones, a restore elsewhere, and that only `sendDelete` deletes), `delete_item_dialog_test.dart` (the dialog in each state, 320 dp at 2x in every language), `delete_dialog_guard_test.dart` (no plain delete dialog) and `packages/api_client/test/move_to_trash_test.dart`. `undo_bar_test.dart` and `nutrition_screen_test.dart` cover the second button on the food bar.
 
@@ -3769,7 +3769,7 @@ The counts a published recap carries: this runner's, in the UTC year, and an err
 
 The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs. An exercise history of 2,500 sets keeps a record at the 2,400th, a failed page is an error, and an unread recap count is null (decisions § 3230).
 
-### `apps/web/src/lib/settings/recently_deleted.test.ts` — 16 tests
+### `apps/web/src/lib/settings/recently_deleted.test.ts` — 20 tests
 
 The paging cursor, days left, every restore answer read from the migration, off only on `0A000`, focus after a removal, the copy's 28 days against the database's, the entry point under the switch (decisions § 3213); and which delete runs in each switch state, that a promised restore is never swapped for a permanent delete, and that a failed move removes nothing (decisions § 3225). On the phone (decisions § 3214): `deleted_items_test.dart`, `restored_items_test.dart` (waiting deletes, open instances, a delete on the wire, old workouts), `recently_deleted_screen_test.dart` and `settings_account_recently_deleted_test.dart`.
 

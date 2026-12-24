@@ -1165,11 +1165,19 @@ Rollback: the same entry with `"enabled": false`; the tools disappear and nothin
 
 Rollback: the same entry with `"enabled": false`; the four functions refuse at once. The daily purge, its overdue alert, the data export and the consent erasure do not read the switch, so what is already there is still erased on time.
 
-**Runs in Recently deleted (issue #1684 P3.6, decisions § 3224) — off until the apps delete into it.** `move_to_trash('run', …)` (migration `20280501100000`) refuses until `recently_deleted_runs` is on as well as `recently_deleted`. Before it is on:
+**Runs in Recently deleted (issue #1684 P3.6, decisions § 3224) — off until its retention line is published.** `move_to_trash('run', …)` (migration `20280501100000`) refuses until `recently_deleted_runs` is on as well as `recently_deleted`. Before it is on:
 
 1. Release `backend@*`, then `worker@*` (it erases the files, and reads trashed runs when health-data consent is withdrawn).
-2. Ship the web and phone deletes that call it, with what they need: the phone restores through `restore_deleted_item` when the runner keeps a run deleted elsewhere, and both importers treat a skipped insert as "in Recently deleted".
-3. Add runs, their photos and what others left on them to the 28-day line in Privacy Policy § 7.
+2. Release `web@*` and the phone builds that carry § 3237. Wait until most active phones run one: an older build deletes a run for good, and its Keep on a run deleted elsewhere uploads a run the account skips.
+3. Publish the 28-day line for runs in Privacy Policy § 7 (wording below).
+4. **Turn it on:** `"recently_deleted_runs"` in `apps/backend/ops/prod_config.json`, with its sign-off link, after `recently_deleted` is on.
+5. **Verify:** delete a run with a map and photos on web; the toast links to Recently deleted; restore it and its map, photos and kudos are back. Delete one on the phone in airplane mode, reconnect, and find it there.
+
+Rollback: `"enabled": false`; deletes are permanent again at once and say so, and what is already there can still be restored.
+
+**Privacy Policy § 7 wording, for approval** (`apps/web/src/routes/privacy/+page.svelte`; not changed on this branch). A new item before `ai-connector-trash-retention`:
+
+> **Things you delete** (only once we switch it on): a run, food entry, gym workout, gym routine or session plan you delete is kept in Recently deleted for 28 days, so that you can restore it, then erased with its files. For a run that includes its route, times, photos and heart rate, and the kudos and comments others left on it. Nobody else can see it during that time. It is erased sooner if you delete it for good or delete your account, and the health data in it if you withdraw health-data consent.
 
 **Expired data export notice (issue #1638, decisions § 3212): off until most phones know the kind.** `expire_stale_export_jobs()` (migration `20280423100200`) sends `data_export_expired` only while the `data_export_expired_notice` row in `private.feature_flags` is on. Phone builds older than `704d9d7e43` show an unknown kind as "Someone interacted with your activity".
 

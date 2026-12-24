@@ -802,7 +802,7 @@ and install from there.
   gym workout, gym routine or session plan calls `move_to_trash` or
   `delete_for_good` (migration `20280422110000`) even while the switch is off.
   On an older database the call fails and nothing can be deleted.
-- **The phone's deletes need `backend@*` first too**
+- **The phone's deletes need `backend@*` first too** Run deletes ask too (decisions § 3237): on both clients they also need `20280501100000`. Without it web cannot delete a run and the phone keeps the delete queued.
   ([decisions § 3226](../architecture/decisions.md)): on a database without
   `20280422110000` a food, workout or routine delete stays queued on the phone
   and is retried.
