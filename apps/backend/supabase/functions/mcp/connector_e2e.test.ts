@@ -61,6 +61,7 @@ const SEED_CLUB_PLAN_ID = '5e551011-0000-0000-0000-000000000001';
 
 const READ_TOOLS = [
   'get_goals',
+  'get_nutrition_plan',
   'get_run',
   'get_nutrition_targets',
   'get_saved_meal',
@@ -100,6 +101,7 @@ const WRITE_TOOLS = [
   'draft_training_plan',
   'end_training_plan',
   'link_run_to_route',
+  'log_body_weight',
   'log_food',
   'log_gym_workout',
   'log_manual_run',
@@ -117,6 +119,7 @@ const WRITE_TOOLS = [
   'retire_gear',
   'save_plan_change',
   'set_goals',
+  'set_nutrition_plan',
   'tag_run_gear',
   'undo_gym_workout',
   'undo_plan_change',
@@ -1210,6 +1213,39 @@ Deno.test({
       const raw = await rest(alexMcp.token, '/rest/v1/water_app_additions?select=ml&limit=1');
       await raw.body?.cancel();
       assert(raw.status === 401 || raw.status === 403, `a connector token cannot read the additions (got ${raw.status})`);
+    });
+
+    await t.step('a nutrition plan is set and read back as the app has it, and a weight is saved and never comes back', async () => {
+      const title = `Connector plan ${crypto.randomUUID().slice(0, 8)}`;
+      const plan = { title, target_calories: 2500, target_protein_g: 130 };
+      const set = ok(await alexMcp.call('set_nutrition_plan', plan), 'set_nutrition_plan');
+      assertEquals(set.created, true, 'with no plan followed, one is made');
+      const inApp = await rest(alex.token, `/rest/v1/nutrition_plans?select=id,target_calories&author_id=eq.${alex.userId}&title=eq.${encodeURIComponent(title)}`);
+      assertEquals(inApp.status, 200, 'first-party nutrition_plans');
+      const plans = await inApp.json();
+      assertEquals(plans.map((p: { target_calories: number }) => p.target_calories), [2500], 'the app holds the plan');
+      const read = ok(await alexMcp.call('get_nutrition_plan', {}), 'get_nutrition_plan');
+      assertEquals([read.following, read.plan.title, read.written_by_runner], [true, title, true], 'and the runner follows it');
+      refused(await alexMcp.call('set_nutrition_plan', { ...plan, target_calories: 2700 }), 'set_nutrition_plan over a followed plan without the edit level');
+
+      const entry = { request_id: crypto.randomUUID(), amount: 187.3, unit: 'lb' };
+      const first = await alexMcp.call('log_body_weight', entry);
+      assertEquals(Object.keys(ok(first, 'log_body_weight')).sort(), ['date', 'repeated', 'saved']);
+      const again = await alexMcp.call('log_body_weight', entry);
+      assertEquals(ok(again, 'log_body_weight again').repeated, true, 'a retry saves nothing twice');
+      const bad = await alexMcp.call('log_body_weight', { ...entry, request_id: crypto.randomUUID(), amount: 9393.9 });
+      refused(bad, 'log_body_weight out of range');
+      assert(!/187\.3|84\.9|9393/.test(JSON.stringify([first, again, bad])), 'no weight is in a reply or a refusal');
+      const held = await rest(alex.token, `/rest/v1/body_metrics?select=id,weight_kg&user_id=eq.${alex.userId}&order=recorded_at.desc`);
+      assertEquals(held.status, 200, 'first-party body_metrics');
+      const weights = await held.json();
+      assertEquals(weights.filter((w: { weight_kg: number }) => w.weight_kg === 84.96).length, 1, 'the app holds the one entry, in kg');
+      assertEquals(weights[0].weight_kg, 84.96, 'as the newest, which the targets read');
+      const raw = await rest(alexMcp.token, '/rest/v1/body_metrics?select=weight_kg&limit=1');
+      await raw.body?.cancel();
+      assert(raw.status === 401 || raw.status === 403, `a connector token cannot read a weight (got ${raw.status})`);
+      await (await rest(alex.token, `/rest/v1/body_metrics?id=eq.${weights[0].id}`, { method: 'DELETE' })).body?.cancel();
+      await (await rest(alex.token, `/rest/v1/nutrition_plans?id=eq.${plans[0].id}`, { method: 'DELETE' })).body?.cancel();
     });
 
     await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {
