@@ -24753,6 +24753,12 @@ abstract class AppLocalizations {
   /// **'Round {round} of {total}'**
   String sessionRunRound(int round, int total);
 
+  /// Which time through one movement the follow-along session player is on, for a movement done several times in a row with a rest or a change of side between. A repeat may itself be a number of reps, so use the word for a set where the word for a rep would be ambiguous
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat {repeat} of {total}'**
+  String sessionRunRepeat(int repeat, int total);
+
   /// Preview of the step after a rest in the follow-along session player
   ///
   /// In en, this message translates to:

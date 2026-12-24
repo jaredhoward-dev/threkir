@@ -4335,6 +4335,7 @@
   "sessionRest": "休憩",
   "sessionStepRest": "{name}・{seconds}秒",
   "sessionRunRound": "ラウンド {round} / {total}",
+  "sessionRunRepeat": "セット {repeat} / {total}",
   "sessionRunNext": "次：{step}",
   "coachingTitle": "アスリートとコーチ",
   "coachingLede": "招待リンクを共有してアスリートを指導し、トレーニングを確認できます。あるいは自分のコーチをここでフォローできます。",

@@ -4335,6 +4335,7 @@
   "sessionRest": "Repos",
   "sessionStepRest": "{name} · {seconds}s",
   "sessionRunRound": "Tour {round} sur {total}",
+  "sessionRunRepeat": "Série {repeat} sur {total}",
   "sessionRunNext": "Ensuite : {step}",
   "coachingTitle": "Athlètes et coachs",
   "coachingLede": "Encadrez des athlètes en partageant un lien d'invitation, puis suivez leur entraînement. Ou suivez votre propre coach ici.",

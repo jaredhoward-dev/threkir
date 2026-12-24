@@ -16147,6 +16147,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String sessionRunRepeat(int repeat, int total) {
+    return 'Série $repeat de $total';
+  }
+
+  @override
   String sessionRunNext(String step) {
     return 'A seguir: $step';
   }
@@ -44444,6 +44449,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String sessionRunRound(int round, int total) {
     return 'Rodada $round de $total';
+  }
+
+  @override
+  String sessionRunRepeat(int repeat, int total) {
+    return 'Série $repeat de $total';
   }
 
   @override

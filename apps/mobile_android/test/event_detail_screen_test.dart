@@ -600,6 +600,8 @@ class _RoutineApi extends ApiClient {
                 kind: 'flow',
                 durationS: 30,
                 perSide: false,
+                repeats: 1,
+                sideOrder: 'alternate',
                 cue: 'Breathe with the spine',
               ),
               SessionPlanItemRow(
@@ -611,6 +613,8 @@ class _RoutineApi extends ApiClient {
                 kind: 'hold',
                 durationS: 45,
                 perSide: true,
+                repeats: 1,
+                sideOrder: 'alternate',
               ),
             ]
           : [
@@ -623,6 +627,8 @@ class _RoutineApi extends ApiClient {
                 kind: 'reps',
                 reps: 100,
                 perSide: false,
+                repeats: 1,
+                sideOrder: 'alternate',
               ),
             ],
       isOfficial: false,

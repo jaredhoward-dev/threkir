@@ -20490,6 +20490,18 @@
       }
     }
   },
+  "sessionRunRepeat": "Repeat {repeat} of {total}",
+  "@sessionRunRepeat": {
+    "description": "Which time through one movement the follow-along session player is on, for a movement done several times in a row with a rest or a change of side between. A repeat may itself be a number of reps, so use the word for a set where the word for a rep would be ambiguous",
+    "placeholders": {
+      "repeat": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "sessionRunNext": "Next: {step}",
   "@sessionRunNext": {
     "description": "Preview of the step after a rest in the follow-along session player",

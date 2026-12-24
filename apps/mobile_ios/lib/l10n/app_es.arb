@@ -4335,6 +4335,7 @@
   "sessionRest": "Descanso",
   "sessionStepRest": "{name} · {seconds}s",
   "sessionRunRound": "Ronda {round} de {total}",
+  "sessionRunRepeat": "Serie {repeat} de {total}",
   "sessionRunNext": "Siguiente: {step}",
   "coachingTitle": "Atletas y entrenadores",
   "coachingLede": "Entrena a atletas compartiendo un enlace de invitación y revisa su preparación. O sigue aquí a tu propio entrenador.",

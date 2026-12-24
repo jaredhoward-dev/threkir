@@ -13,6 +13,8 @@ SessionPlanItemInput _item(
   int? reps,
   bool perSide = false,
   String? name,
+  int repeats = 1,
+  int? restS,
 }) =>
     SessionPlanItemInput(
       id: id,
@@ -23,6 +25,8 @@ SessionPlanItemInput _item(
       durationS: durationS,
       reps: reps,
       perSide: perSide,
+      repeats: repeats,
+      restS: restS,
     );
 
 final _warmAndCircuit = SessionPlanInput(
@@ -220,5 +224,30 @@ void main() {
     expect(_statuses(_run(plan, [], 0)), [
       ['a:current'],
     ]);
+  });
+
+  test('a movement with repeats is one movement, its rests inside its time', () {
+    final plan = SessionPlanInput(
+      blocks: const [SessionPlanBlockInput(id: 'b', position: 0, name: 'Core')],
+      items: [
+        _item('a', 'b', 0, durationS: 10, repeats: 3, restS: 10),
+        _item('c', 'b', 1),
+      ],
+    );
+    final block = outlineSession(plan).single;
+    expect(block.items.map((i) => i.id).toList(), ['a', 'c']);
+    expect((block.restBetweenS, block.seconds), (0, 80));
+    final resting = _run(plan, [_done(10)], 1);
+    expect(_statuses(resting), [
+      ['a:current', 'c:upcoming'],
+    ]);
+    expect(resting.total, 2);
+    final after =
+        _run(plan, [_done(10), _done(10), _done(10), _done(10), _skip()], 5);
+    expect(_statuses(after), [
+      ['a:partial', 'c:current'],
+    ]);
+    final first = after.blocks.first.movements.first;
+    expect((first.completedSteps, first.plannedS, first.actualS), (2, 30, 20));
   });
 }

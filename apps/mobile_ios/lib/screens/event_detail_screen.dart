@@ -415,6 +415,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               perSide: it.perSide,
               tempo: it.tempo,
               cue: it.cue,
+              repeats: it.repeats,
+              restS: it.restS,
+              sideOrder: sessionSideOrderFromString(it.sideOrder),
             ),
         ],
       );

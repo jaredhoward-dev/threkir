@@ -148,6 +148,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
               perSide: it.perSide,
               tempo: it.tempo,
               cue: it.cue,
+              repeats: it.repeats,
+              restS: it.restS,
+              sideOrder: sessionSideOrderFromString(it.sideOrder),
             ),
         ],
       );
@@ -1727,6 +1730,11 @@ class _SessionExecutionBand extends StatelessWidget {
                 line(l10n.sessionRunThen(_stepName(l10n, next))),
               if (step.roundCount > 1)
                 line(l10n.sessionRunRound(step.round, step.roundCount),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant)),
+              if (step.repeatCount > 1)
+                line(l10n.sessionRunRepeat(step.repeat, step.repeatCount),
+                    key: const Key('session-repeat-count'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant)),
               if (!pinned) ...[
