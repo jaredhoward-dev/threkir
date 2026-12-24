@@ -3741,15 +3741,15 @@ Pins migrations `20280501090000` to `20280501100400` (decisions § 3224). A run 
 
 The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out, when the workout is deleted (here, elsewhere, through another store, or during the read) and on a pull to refresh; records and an exercise's figures wait for that read and are hidden with a Retry when it fails; and an older session is fetched before it opens, or says why not.
 
-### `apps/mobile_android/test/local_routine_store_edit_test.dart` (iOS twin identical) — 16 tests
+### `apps/mobile_android/test/local_routine_store_edit_test.dart` — 16 tests
 
 Editing a saved routine offline (decisions § 3233): the queue across a relaunch, folding into an unsent create, lost answers, changed and deleted elsewhere with each choice, an edit during a push, ids for an older cache, a second open store, a sign out.
 
-### `apps/mobile_android/test/routine_edit_test.dart` (iOS twin identical) — 10 tests
+### `apps/mobile_android/test/routine_edit_test.dart` — 10 tests
 
 Dart half of the `routine_edit` pair; the web file has one more, for `reshowWeights`.
 
-### `apps/mobile_android/test/gym_routine_edit_gate_test.dart` (iOS twin identical) — 3 tests
+### `apps/mobile_android/test/gym_routine_edit_gate_test.dart` — 3 tests
 
 When Edit is offered: both minimums past the versions resuming by position, off with no answer, the last answer kept.
 
