@@ -286,8 +286,9 @@ tests rather than the shared helper, because their stack is `LiveRunMap`'s
 own inside a scrolling page. Rules 5 and 6 are measured on the rendered page
 by `test/screen_rules.dart` (framed pages) and `test/map_page_actions.dart`
 (template pages), and `panelFilledIn` in `map_first_page_guard_test.dart`
-holds every template page's panel to one filled button in source (decisions
-§ 3289, § 3290). Nothing here was seen on a
+holds every template page's panel to one filled button in source, counting
+only the buttons written in the screen's own file and its builders, not one a
+child widget class draws (decisions § 3289, § 3290). Nothing here was seen on a
 device.
 
 Not map pages: the share cards (`RouteShareCard`, `RunShareCard`) are
