@@ -23,12 +23,14 @@ import { chooseRunsList, chooseEverything, openOtherFormats } from '../fixtures/
 test.describe('/settings/account/data — data export', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('Your data is two rows: Import runs, where restoring lives, and Download my data', async ({
+	test('Your data lists Import runs, where restoring lives, Download my data, and what apps asked for or deleted', async ({
 		page
 	}) => {
 		await page.goto('/settings/account');
-		const rows = page.getByTestId('your-data').getByRole('link');
-		await expect(rows).toHaveCount(2);
+		// The last two follow their own reads, so wait for each before counting.
+		await expect(page.getByTestId('your-data-waiting')).toBeVisible();
+		await expect(page.getByTestId('your-data-deleted')).toBeVisible();
+		await expect(page.getByTestId('your-data').getByRole('link')).toHaveCount(4);
 		await expect(page.getByTestId('your-data-import')).toContainText('Import runs');
 		await expect(page.getByTestId('your-data-import')).toHaveAttribute('href', '/settings/integrations');
 
