@@ -582,3 +582,33 @@ func TestCycleAllowedStreetsValidation(t *testing.T) {
 		t.Errorf("three names of 80 characters: status = %d, want 200", rec.Code)
 	}
 }
+
+func TestCycleAllowedStreetsFieldsArePresentWhenNamesWereSent(t *testing.T) {
+	s := quietServer(graph.BuildTestConnectorTown(40.0, -77.0))
+	post := func(target string) string {
+		rec := do(t, s, http.MethodPost, "/cycle",
+			`{"start":{"lat":40.000898,"lng":-77},"targetDistanceM":`+target+`,"preference":"quiet_strict","allowedStreets":["Elm Street"]}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("target %s: status = %d", target, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	unused := post("800")
+	for _, want := range []string{`"preferenceApplied":"quiet_strict"`, `"allowedStreetsUsed":[]`, `"allowedStreetsNotFound":[]`} {
+		if !strings.Contains(unused, want) {
+			t.Errorf("found but not run along: body lacks %s: %s", want, unused)
+		}
+	}
+
+	unserved := post("9000")
+	if strings.Contains(unserved, `"preferenceApplied":"quiet_strict"`) {
+		t.Fatalf("a 9 km strict loop was served from a 1.8 km network: %s", unserved)
+	}
+	if !strings.Contains(unserved, `"allowedStreetsNotFound":[]`) {
+		t.Errorf("strict not served: body lacks an empty allowedStreetsNotFound: %s", unserved)
+	}
+	if strings.Contains(unserved, `"allowedStreetsUsed"`) {
+		t.Errorf("strict not served: body names streets a loop it did not serve used: %s", unserved)
+	}
+}

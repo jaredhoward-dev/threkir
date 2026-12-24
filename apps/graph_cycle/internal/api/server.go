@@ -277,7 +277,9 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), s.searchTimeout())
 	defer cancel()
 	var res graph.CycleResult
-	if pref := graph.ParsePreference(req.Preference); pref == graph.PrefQuietStrict {
+	pref := graph.ParsePreference(req.Preference)
+	strict := pref == graph.PrefQuietStrict
+	if strict {
 		res = s.g.SearchQuietStrict(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, req.AllowedStreets)
 	} else {
 		res = s.g.SearchCycle(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, pref)
@@ -331,11 +333,13 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 			resp["quietNetworkCapped"] = true
 		}
 	}
-	if len(res.AllowedUsed) > 0 {
-		resp["allowedStreetsUsed"] = res.AllowedUsed
-	}
-	if len(res.AllowedNotFound) > 0 {
-		resp["allowedStreetsNotFound"] = res.AllowedNotFound
+	// Both are arrays even when empty once names were sent: a reader takes a
+	// missing field to mean the list was never looked at.
+	if strict && len(req.AllowedStreets) > 0 {
+		resp["allowedStreetsNotFound"] = append([]string{}, res.AllowedNotFound...)
+		if res.Best != nil && res.Applied == graph.PrefQuietStrict {
+			resp["allowedStreetsUsed"] = append([]string{}, res.AllowedUsed...)
+		}
 	}
 	if o := res.QuietOffer; o != nil {
 		resp["largestQuietLoop"] = quietOfferJSON{
