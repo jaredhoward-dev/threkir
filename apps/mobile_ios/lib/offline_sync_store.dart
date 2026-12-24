@@ -739,6 +739,37 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         }
       });
 
+  /// Replace row [id] with what [change] makes of it as it stands when this
+  /// write's turn comes (null when it is not here), in every open store over
+  /// these files: another one's refresh would otherwise write its older copy
+  /// over the file. A peer holding other unsent work on the row keeps it.
+  /// Answers null, with nothing written, when [change] does.
+  @protected
+  Future<S?> changeRow(String id, S? Function(S? existing) change) {
+    requireInitialised('changeRow');
+    return _serialised(() async {
+      final existing = rowsById[id];
+      final next = change(existing);
+      if (next == null) return null;
+      for (final store in [..._peers, this]) {
+        if (!identical(store, this)) {
+          final held = store.rowsById[id];
+          if (held == null) {
+            // Only the store that made a row knows whether it was sent.
+            if (next.syncState == SyncState.pendingCreate) continue;
+          } else if (!identical(held, existing) &&
+              held.syncState != SyncState.synced) {
+            continue;
+          }
+        }
+        await store._persistRow(next);
+        await store._persistIndex();
+        store.notifyListeners();
+      }
+      return next;
+    });
+  }
+
   /// Drains for at most [wait], then answers whether row [id] has reached the
   /// server (a deleted row counts once it is gone). The drain keeps running
   /// past [wait]; only the caller stops waiting for it. A save that has
