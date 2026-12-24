@@ -47,6 +47,8 @@ class _Api extends ApiClient {
         kind: kind,
         durationS: 5,
         perSide: perSide,
+        repeats: 1,
+        sideOrder: 'alternate',
       );
 
   @override
