@@ -465,15 +465,11 @@ class _GymScreenState extends State<GymScreen>
   }
 
   /// The run screen's "Finish" analogue: keep the logged sets as a plain
-  /// workout without re-entering the runner. Strips the draft marker (no
-  /// adherence verdict is claimed — the session never ran to completion).
+  /// workout without re-entering the runner.
   Future<void> _saveDraftAsIs(StoredGymWorkout draft) async {
     final l10n = AppLocalizations.of(context);
     try {
-      final meta = Map<String, dynamic>.from(
-          (draft.row['metadata'] as Map?) ?? const <String, dynamic>{});
-      meta.remove(MetadataKeys.gymSessionDraft);
-      await widget.store.updateLocal(draft.id, metadata: meta);
+      await saveGymDraftAsIs(widget.store, draft);
       await _maybeSync();
       if (mounted) showTopBanner(context, l10n.gymSessionSaved);
     } catch (e) {

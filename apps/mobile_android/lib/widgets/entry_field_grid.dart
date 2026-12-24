@@ -23,7 +23,15 @@ class EntryFieldGrid extends StatelessWidget {
   final List<EntryField> fields;
   final VoidCallback? onChanged;
 
-  const EntryFieldGrid({super.key, required this.fields, this.onChanged});
+  /// What an empty field stands for, by its controller.
+  final Map<TextEditingController, String> hints;
+
+  const EntryFieldGrid({
+    super.key,
+    required this.fields,
+    this.onChanged,
+    this.hints = const {},
+  });
 
   static const double _gap = 8;
   static const double _inset = 10;
@@ -86,6 +94,7 @@ class EntryFieldGrid extends StatelessWidget {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: _inset, vertical: 10),
           labelText: f.label,
+          hintText: hints[f.controller],
           floatingLabelBehavior: FloatingLabelBehavior.always,
         ),
         onChanged: onChanged == null ? null : (_) => onChanged!(),

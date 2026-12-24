@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show MetadataKeys;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppBarAction, DetailHero, DetailMeta, DetailPage, EmptyState;
@@ -8,8 +9,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, ListCard, StatusPill, StatusPillSize;
 
+import '../backend_timeout.dart';
 import '../fab_clearance.dart';
 import '../gym_prs.dart';
+import '../gym_routine_edit_gate.dart';
+import '../gym_session_draft.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/number_format.dart';
@@ -17,11 +21,14 @@ import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
 import '../preferences.dart';
+import '../routine_edit_conflict.dart';
 import '../routine_history.dart';
 import '../social_service.dart';
 import '../widgets/pending_sync_banner.dart';
+import '../widgets/routine_builder_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
+import 'gym_screen.dart' show gymExerciseSuggestions;
 import 'gym_session_screen.dart';
 import '../screen_names.dart';
 import '../widgets/delete_item_dialog.dart';
@@ -75,7 +82,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   bool _isOnline = true;
   bool _isAuthor = false;
   bool _isOwner = false;
-  bool _canDelete = false;
+  /// The author, or a routine built on this phone that has none yet.
+  bool _isMine = false;
+  bool _resolving = false;
   List<ClubView> _adminClubs = const [];
   String _publishingTo = '';
   bool _publishBusy = false;
@@ -87,6 +96,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
+    gymRoutineEditGate.addListener(_onStoreChange);
+    unawaited(gymRoutineEditGate.ask(widget.api));
     unawaited(recentlyDeletedSwitch.ask(widget.api));
     _computeOwner();
     _loadAdminClubs();
@@ -101,8 +112,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void _computeOwner() {
     final r = widget.store.byId(widget.routineId);
     if (r == null) return;
-    // A routine built on this phone carries no author until it syncs.
-    _canDelete = r.row['author_id'] == null;
+    _isMine = r.row['author_id'] == null;
     String? uid = widget.viewerIdOverride;
     if (uid == null) {
       try {
@@ -114,7 +124,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     }
     if (uid == null || r.row['author_id'] != uid) return;
     _isAuthor = true;
-    _canDelete = true;
+    _isMine = true;
     _isOwner = r.clubId == null;
   }
 
@@ -182,6 +192,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   @override
   void dispose() {
     widget.store.removeListener(_onStoreChange);
+    gymRoutineEditGate.removeListener(_onStoreChange);
     super.dispose();
   }
 
@@ -269,6 +280,101 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     return synced;
   }
 
+  Future<void> _edit(StoredRoutine r) async {
+    final l10n = AppLocalizations.of(context);
+    final drafts = [
+      for (final w in widget.gymStore.workouts)
+        if (w.row['metadata'] case final Map meta
+            when hasGymSessionDraft(meta) &&
+                meta[MetadataKeys.routineId] == r.id)
+          w,
+    ];
+    final saved = await showRoutineBuilderSheet(
+      context: context,
+      store: widget.store,
+      suggestions: gymExerciseSuggestions(widget.gymStore.workouts),
+      existing: r,
+      unfinishedSets: [
+        for (final w in drafts) gymDraftLoggedCount(w.row['metadata']),
+      ].fold(0, (a, b) => a + b),
+      onSaveUnfinished: drafts.isEmpty ? null : () => _keepDrafts(drafts),
+    );
+    if (saved == null) return;
+    final synced = await _maybeSync(r.id);
+    if (!mounted || widget.store.byId(r.id)?.conflict != null) return;
+    showTopBanner(
+        context, synced ? l10n.gymRoutineCreated : l10n.commonSavedOnPhone);
+  }
+
+  Future<bool> _keepDrafts(List<StoredGymWorkout> drafts) async {
+    final l10n = AppLocalizations.of(context);
+    final api = widget.api;
+    try {
+      for (final draft in drafts) {
+        await saveGymDraftAsIs(widget.gymStore, draft);
+      }
+      if (api != null) unawaited(widget.gymStore.syncWithServer(api));
+      if (mounted) showTopBanner(context, l10n.gymSessionSaved);
+      return true;
+    } catch (e) {
+      debugPrint('routine_detail_screen: draft save-as-is failed: $e');
+      if (mounted) showTopBanner(context, l10n.gymSessionSaveFailed);
+      return false;
+    }
+  }
+
+  /// Runs the runner's answer to a refused edit; [failed] is said when it
+  /// throws, with the edit still here.
+  Future<void> _resolve(Future<void> Function() answer, String failed) async {
+    if (_resolving) return;
+    setState(() => _resolving = true);
+    try {
+      await answer();
+    } catch (e) {
+      debugPrint('routine_detail_screen: resolving the edit failed: $e');
+      if (mounted) showTopBanner(context, failed);
+    } finally {
+      if (mounted) setState(() => _resolving = false);
+    }
+  }
+
+  Future<void> _keepMine(StoredRoutine r) async {
+    final l10n = AppLocalizations.of(context);
+    await widget.store.keepMine(r.id);
+    final synced = await _maybeSync(r.id);
+    if (!mounted || widget.store.byId(r.id)?.conflict != null) return;
+    showTopBanner(
+        context, synced ? l10n.gymRoutineCreated : l10n.commonSavedOnPhone);
+  }
+
+  Future<void> _loadNewer(StoredRoutine r) async {
+    final api = widget.api;
+    if (api == null) throw StateError('no server to read');
+    await widget.store.loadNewer(api, r.id).timeout(kBackendLoadTimeout);
+  }
+
+  Future<void> _saveAsNew(StoredRoutine r) async {
+    final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final created = await widget.store.saveAsNew(r.id);
+    if (created == null) return;
+    final synced = await _maybeSync(created.id);
+    if (!mounted) return;
+    showTopBanner(
+        context, synced ? l10n.gymRoutineCreated : l10n.commonSavedOnPhone);
+    unawaited(navigator.pushReplacement(MaterialPageRoute<void>(
+      settings: ScreenName.routineDetail.settings,
+      builder: (_) => RoutineDetailScreen(
+        api: widget.api,
+        store: widget.store,
+        gymStore: widget.gymStore,
+        routineId: created.id,
+        social: widget.social,
+        viewerIdOverride: widget.viewerIdOverride,
+      ),
+    )));
+  }
+
   Future<void> _delete(StoredRoutine r) async {
     final l10n = AppLocalizations.of(context);
     final choice = await confirmDeleteItem(
@@ -315,7 +421,17 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       title: title == null || title.isEmpty ? l10n.gymRoutineTitle : title,
       moreTooltip: l10n.commonMore,
       actions: [
-        if (r != null && _canDelete)
+        // A refused edit is answered on the page before another is made.
+        if (r != null &&
+            _isMine &&
+            r.conflict == null &&
+            gymRoutineEditGate.value)
+          AppBarAction(
+            icon: const Icon(Icons.edit_outlined),
+            label: l10n.gymRoutineEdit,
+            onPressed: () => _edit(r),
+          ),
+        if (r != null && _isMine)
           AppBarAction(
             icon: const Icon(Icons.delete_outline),
             label: l10n.gymRoutineDelete,
@@ -372,6 +488,10 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       padding: EdgeInsets.fromLTRB(
           16, 16, 16, fabScrollClearance(context)),
       children: [
+        if (r.conflict case final conflict?) ...[
+          _conflictCard(r, conflict, theme, l10n),
+          const SizedBox(height: 16),
+        ],
         DetailHero(
           title: r.title.trim().isEmpty ? l10n.gymRoutineTitle : r.title.trim(),
           padding: EdgeInsets.zero,
@@ -405,6 +525,58 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       ],
     );
   }
+
+  Widget _conflictCard(StoredRoutine r, RoutineEditConflict conflict,
+          ThemeData theme, AppLocalizations l10n) =>
+      ListCard(
+        margin: EdgeInsets.zero,
+        dense: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(routineConflictTitle(l10n, conflict),
+                style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              conflict.isGone
+                  ? l10n.gymRoutineEditorGoneBody
+                  : l10n.gymRoutineEditorChangedBody,
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (conflict.isGone)
+                  FilledButton(
+                    onPressed: _resolving
+                        ? null
+                        : () => _resolve(
+                            () => _saveAsNew(r), l10n.gymRoutineSaveFailed),
+                    child: Text(l10n.gymRoutineEditorSaveAsNew),
+                  )
+                else ...[
+                  FilledButton(
+                    onPressed: _resolving
+                        ? null
+                        : () => _resolve(
+                            () => _keepMine(r), l10n.gymRoutineSaveFailed),
+                    child: Text(l10n.gymRoutineEditorKeepMine),
+                  ),
+                  OutlinedButton(
+                    onPressed: _resolving
+                        ? null
+                        : () => _resolve(() => _loadNewer(r),
+                            l10n.gymRoutineEditorLoadNewerFailed),
+                    child: Text(l10n.gymRoutineEditorLoadNewer),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      );
 
   Widget _historyErrorCard(ThemeData theme, AppLocalizations l10n) => ListCard(
         margin: const EdgeInsets.only(bottom: AppSpace.smPlus),

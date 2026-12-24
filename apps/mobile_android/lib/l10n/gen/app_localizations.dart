@@ -22755,6 +22755,114 @@ abstract class AppLocalizations {
   /// **'Add at least one exercise with a name.'**
   String get gymRoutineEditorNeedExercise;
 
+  /// Button and menu row that opens the form over a saved routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get gymRoutineEdit;
+
+  /// Heading of the routine form when it edits a saved routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit routine'**
+  String get gymRoutineEditorEditTitle;
+
+  /// Said at the top of the routine edit form.
+  ///
+  /// In en, this message translates to:
+  /// **'Workouts you already logged from this routine stay exactly as you logged them.'**
+  String get gymRoutineEditorLoggedKept;
+
+  /// Follows gymRoutineEditorLoggedKept when the routine is in a club or the public library.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine is shared, so your club, the public library and any class that follows it show your changes. Copies people already made stay as they are.'**
+  String get gymRoutineEditorSharedNote;
+
+  /// Error on an exercise whose name was cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Give every exercise a name, or remove it.'**
+  String get gymRoutineEditorNeedExerciseName;
+
+  /// Error when a set's highest rep target is below its lowest.
+  ///
+  /// In en, this message translates to:
+  /// **'A rep range must go from the lower number to the higher one.'**
+  String get gymRoutineEditorRepsRange;
+
+  /// Label of an arrow button in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'Move exercise up'**
+  String get gymRoutineEditorMoveUp;
+
+  /// Label of an arrow button in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'Move exercise down'**
+  String get gymRoutineEditorMoveDown;
+
+  /// Spoken by a screen reader after a move.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise moved to position {position} of {total}.'**
+  String gymRoutineEditorMoved(int position, int total);
+
+  /// The server refused an edit because the routine was saved elsewhere. Card title, list row and notice.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine changed while you were editing'**
+  String get gymRoutineEditorChangedTitle;
+
+  /// Card body under gymRoutineEditorChangedTitle; the buttons are gymRoutineEditorKeepMine and gymRoutineEditorLoadNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'It was saved somewhere else, by a connected app, on another device or in another tab, after you opened it. Nothing you typed is lost: save yours over it, or load the newer version and drop your changes.'**
+  String get gymRoutineEditorChangedBody;
+
+  /// The server refused an edit because the routine was deleted elsewhere. Card title, list row and notice.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine was deleted while you were editing'**
+  String get gymRoutineEditorGoneTitle;
+
+  /// Card body under gymRoutineEditorGoneTitle; the button is gymRoutineEditorSaveAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing you typed is lost. You can save it as a new routine.'**
+  String get gymRoutineEditorGoneBody;
+
+  /// Button that keeps an edit of a deleted routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a new routine'**
+  String get gymRoutineEditorSaveAsNew;
+
+  /// Button that saves this phone's edit over the newer version.
+  ///
+  /// In en, this message translates to:
+  /// **'Save mine over it'**
+  String get gymRoutineEditorKeepMine;
+
+  /// Button that drops this phone's edit for the newer version.
+  ///
+  /// In en, this message translates to:
+  /// **'Load the newer version'**
+  String get gymRoutineEditorLoadNewer;
+
+  /// Notice when the newer version could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the newer version. Your changes are still here.'**
+  String get gymRoutineEditorLoadNewerFailed;
+
+  /// Said above the routine edit form; the button under it is gymDraftSave.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an unfinished workout from this routine, with {sets, plural, one{{sets} set} other{{sets} sets}} logged. Finish it or save it as it is before you change the routine: a phone with an older version of the app would put those sets under the wrong exercises.'**
+  String gymRoutineEditorUnfinished(int sets);
+
   /// No description provided for @gymRoutineSaveAsRoutine.
   ///
   /// In en, this message translates to:
