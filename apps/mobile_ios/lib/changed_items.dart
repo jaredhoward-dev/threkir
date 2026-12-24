@@ -56,8 +56,9 @@ class ChangedItems {
     return store;
   }
 
-  // A store opened here shares every write with the ones the screens hold
-  // over the same files (OfflineSyncStore's peers), as RestoredItems relies on.
+  // Food has one store for the whole app. Routine screens each open their own
+  // over the same files, so the one opened here is one more of those: what it
+  // sends and reads reaches the others through OfflineSyncStore's peers.
   Future<LocalRoutineStore> _routineStore() async {
     final store = _routines ??= LocalRoutineStore();
     if (store.dir == null) await store.init();
@@ -65,7 +66,7 @@ class ChangedItems {
   }
 
   Future<LocalFoodStore> _foodStore() async {
-    final store = _food ??= LocalFoodStore();
+    final store = _food ??= LocalFoodStore.app ?? LocalFoodStore();
     if (store.dir == null) await store.init();
     return store;
   }
