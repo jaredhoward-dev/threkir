@@ -41,3 +41,12 @@ test('a file with no start time is refused, not dated today', () => {
 	assert.doesNotMatch(source, /firstTs \?\? new Date/);
 	assert.match(source, /if \(firstTs === undefined\) throw new Error/);
 });
+
+test('an activity the runner deleted and can restore is not counted as a failure or as already here', () => {
+	assert.equal((source.match(/return saved \? 'imported' : 'trashed';/g) ?? []).length, 3);
+	assert.equal((source.match(/else if \(handled === 'trashed'\) progress\.trashed/g) ?? []).length, 2);
+	const data = stripComments(readFileSync(resolve('src/lib/core/data.ts'), 'utf-8'));
+	const from = data.indexOf('export async function saveRun(input');
+	const body = data.slice(from, data.indexOf('\n}\n', from));
+	assert.match(body, /\.maybeSingle\(\);[\s\S]*?if \(!data\) return null;/);
+});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import RunsInTrashNote from '#lib/components/RunsInTrashNote.svelte';
 	import RestoreBackupCard from '#lib/components/RestoreBackupCard.svelte';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -260,8 +261,13 @@
 	let garminProgress = $state<GarminZipProgress | null>(null);
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
+	let garminTrashed = $state(0);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
+
+	function garminDone(p: GarminZipProgress): number {
+		return p.imported + p.skipped + p.failed + (p.trashed ?? 0);
+	}
 
 	async function handleGarminSelect(e: Event) {
 		const input = e.target as HTMLInputElement;
@@ -270,6 +276,7 @@
 		garminError = '';
 		garminFailures = null;
 		garminHeartRateDropped = 0;
+		garminTrashed = 0;
 		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
@@ -283,6 +290,7 @@
 				'success',
 			);
 			garminHeartRateDropped = result.heartRateDropped ?? 0;
+			garminTrashed = result.trashed ?? 0;
 			if (result.hrZonesImported) {
 				showToast(m('settingsIntegrations.garminHrZonesImported'), 'success');
 			}
@@ -595,6 +603,7 @@
 					message={m('healthConsent.importHeartRateDropped', { count: garminHeartRateDropped })}
 				/>
 			{/if}
+			<RunsInTrashNote count={garminTrashed} />
 			{#if garminError}
 				<p class="zip-error" role="alert">{garminError}</p>
 			{/if}
@@ -607,7 +616,7 @@
 								style="width: {Math.min(
 									100,
 									Math.round(
-										((garminProgress.imported + garminProgress.skipped + garminProgress.failed) /
+										(garminDone(garminProgress) /
 											garminProgress.total) *
 											100,
 									),
@@ -619,7 +628,7 @@
 						{#if garminProgress.total === 0}
 							{garminProgress.currentName ?? '…'}
 						{:else}
-							{m('settingsIntegrations.progressDone', { done: garminProgress.imported + garminProgress.skipped + garminProgress.failed, total: garminProgress.total })} · {m('settingsIntegrations.progressImported', { imported: garminProgress.imported })} ·
+							{m('settingsIntegrations.progressDone', { done: garminDone(garminProgress), total: garminProgress.total })} · {m('settingsIntegrations.progressImported', { imported: garminProgress.imported })} ·
 							{m('settingsIntegrations.progressSkipped', { skipped: garminProgress.skipped })}{garminProgress.failed
 								? ` · ${m('settingsIntegrations.progressFailed', { failed: garminProgress.failed })}`
 								: ''}

@@ -7,6 +7,7 @@
 	import type { ImportFailureLog } from '#lib/integrations/import_failures.ts';
 	import HealthConsentNotice from './HealthConsentNotice.svelte';
 	import ImportFailureReport from './ImportFailureReport.svelte';
+	import RunsInTrashNote from './RunsInTrashNote.svelte';
 
 	interface Props {
 		result: StravaZipProgress;
@@ -71,6 +72,7 @@
 			})}
 		</p>
 	{/if}
+	<RunsInTrashNote count={result.trashed} />
 	{#if missingMaps > 0}
 		<p class="owed" data-testid="strava-import-missing-maps">
 			{m('settingsIntegrations.stravaResultMissingMaps', { count: missingMaps })}

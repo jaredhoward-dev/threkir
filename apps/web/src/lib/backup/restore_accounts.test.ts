@@ -48,6 +48,7 @@ class Database {
 			fetchValidEventIds: async () => new Set(),
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
+				trashedRunIds: new Set<string>(),
 				runIdByExternalId: new Map(
 					this.owned(this.runs, uid)
 						.filter((r) => typeof r.external_id === 'string')
@@ -82,6 +83,7 @@ class Database {
 				);
 				if (clash) throw new DbError('duplicate key value', '23505');
 				this.put(this.runs, row, uid);
+				return true;
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
 			upsertGymSets: async (rows) => {

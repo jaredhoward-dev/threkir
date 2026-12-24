@@ -73,6 +73,7 @@ function recordingBackend() {
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
+				trashedRunIds: new Set<string>(),
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
 				restoredAtByRunId: new Map(),
@@ -86,6 +87,7 @@ function recordingBackend() {
 		async upsertFood() {},
 		async upsertRun(row) {
 			runs.push(row);
+			return true;
 		},
 		async upsertRoute(row) {
 			routes.push(row);
