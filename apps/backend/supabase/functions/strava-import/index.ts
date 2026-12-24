@@ -17,6 +17,7 @@ import { isExactRedirectAllowed, parseRedirectAllowlist } from '../_shared/redir
 import { backfill } from './backfill.ts';
 import { connectRefusal } from './connect_errors.ts';
 import { readLiveStravaTokens, storeStravaLink } from './connect_store.ts';
+import { accessTokenForSync } from './sync_token.ts';
 import {
 	connectLinkDecision,
 	deauthorizePreviousGrant,
@@ -446,35 +447,25 @@ async function handleSync(
 		return Response.json({ error: 'strava_not_connected' }, { status: 400 });
 	}
 
-	let accessToken = tokenRow.access_token as string;
-
-	// Refresh on-demand if the stored token is within 5 minutes of expiry.
-	// This path runs independently of the scheduled refresh job so an
-	// ad-hoc sync after a long gap still works.
-	//
-	// /audit/strava May 2026 Medium #4: a null `refreshed` means the
-	// Strava refresh endpoint returned 4xx (revoked grant) or 5xx
-	// (transient). The handler used to silently proceed with the stale
-	// access token; the next page fetch 401'd and we'd return "imported
-	// 0, skipped 0" with no signal to the user that they need to
-	// reconnect. Surface the failure as a structured 401 so the UI can
-	// prompt Reconnect Strava — matches the shape of `strava_not_connected`
-	// 400 above. The token-refresh cron (Go worker handler_token_refresh)
-	// stamps `disconnected_at` on a 4xx refresh; the next sync attempt
-	// won't even reach this branch.
-	if (tokenRow.token_expiry) {
-		const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
-		if (Date.now() + 300_000 > expiryMs) {
-			const refreshed = await refreshStravaToken(supabase, userId, tokenRow.refresh_token as string);
-			if (!refreshed) {
-				return Response.json(
-					{ error: 'refresh_failed', reconnect_required: true },
-					{ status: 401 },
-				);
-			}
-			accessToken = refreshed;
-		}
+	// A stored token within 5 minutes of expiry is refreshed here, so a sync
+	// after a long gap works without waiting for the scheduled refresh. Only a
+	// refresh Strava refused for good asks the runner to connect again; one
+	// that failed for now (a throttle, an outage) says so instead.
+	const token = await accessTokenForSync(
+		tokenRow,
+		(refreshToken, onPermanentFailure) =>
+			refreshStravaToken(supabase, userId, refreshToken, onPermanentFailure),
+	);
+	if (token.kind === 'reconnect') {
+		return Response.json(
+			{ error: 'refresh_failed', reconnect_required: true },
+			{ status: 401 },
+		);
 	}
+	if (token.kind === 'unavailable') {
+		return Response.json({ error: 'strava_unavailable' }, { status: 503 });
+	}
+	const accessToken = token.accessToken;
 
 	// As in handleConnect: the service role writes the runs, the caller reads.
 	const importWriter = createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey());
