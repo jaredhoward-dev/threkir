@@ -36386,6 +36386,35 @@
       }
     }
   },
+  "sessionItemRepeats": "{repeats, plural, one{{repeats} time} other{{repeats} times}}",
+  "@sessionItemRepeats": {
+    "description": "Under a movement on the saved plan: how many times it is done",
+    "placeholders": {
+      "repeats": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionItemRepeatsRest": "{repeats, plural, one{{repeats} time} other{{repeats} times}}, resting {seconds} s in between",
+  "@sessionItemRepeatsRest": {
+    "description": "Under a movement on the saved plan: how many times it is done and the rest between",
+    "placeholders": {
+      "repeats": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionItemSidesAlternate": "Switch sides each time",
+  "@sessionItemSidesAlternate": {
+    "description": "Under a repeated movement with two sides: left, right, left, right"
+  },
+  "sessionItemSidesHalfway": "One side first, then the other",
+  "@sessionItemSidesHalfway": {
+    "description": "Under a repeated movement with two sides: every repeat on the left, then every repeat on the right"
+  },
   "sessionBlockMinutes": "{minutes} min",
   "@sessionBlockMinutes": {
     "description": "Estimated minutes one block of a session plan takes",

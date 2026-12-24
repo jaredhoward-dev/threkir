@@ -677,6 +677,22 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                             Text(item.cue!, style: muted),
                           if (item.tempo?.isNotEmpty ?? false)
                             Text(item.tempo!, style: muted),
+                          if (item.repeats > 1) ...[
+                            Text(
+                              (item.restS ?? 0) > 0
+                                  ? l10n.sessionItemRepeatsRest(
+                                      item.repeats, item.restS!)
+                                  : l10n.sessionItemRepeats(item.repeats),
+                              style: muted,
+                            ),
+                            if (item.perSide)
+                              Text(
+                                item.sideOrder == SessionSideOrder.halfway
+                                    ? l10n.sessionItemSidesHalfway
+                                    : l10n.sessionItemSidesAlternate,
+                                style: muted,
+                              ),
+                          ],
                         ],
                       ),
                     ),

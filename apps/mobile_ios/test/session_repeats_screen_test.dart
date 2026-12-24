@@ -98,6 +98,8 @@ void main() {
           api: _RepeatingFakeApi(), gymStore: gym, planId: 'p1'),
     ));
     await tester.pumpAndSettle();
+    expect(find.text('2 times, resting 5 s in between'), findsOneWidget);
+    expect(find.text('One side first, then the other'), findsOneWidget);
     await tester.tap(find.text('Start session'));
     await tester.pumpAndSettle();
 
