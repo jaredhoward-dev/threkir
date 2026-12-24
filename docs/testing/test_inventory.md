@@ -3713,7 +3713,7 @@ Pins migration `20280501100000` (decisions § 3224). A run with a row in every k
 
 The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out; a badge and the records list judged against an older lift; and a failed read that keeps what loaded, offers Retry, and claims neither "no history" nor a record it could not check.
 
-### Deletes on the phone (decisions § 3226)
+### Deletes on the phone (decisions § 3226) — `apps/mobile_android/test/trash_deletes_test.dart` (12)
 
 `trash_deletes_test.dart` (each store's queued delete against the switch, failures, for good, two phones, a restore elsewhere, and that only `sendDelete` deletes), `delete_item_dialog_test.dart` (the dialog in each state, 320 dp at 2x in every language), `delete_dialog_guard_test.dart` (no plain delete dialog) and `packages/api_client/test/move_to_trash_test.dart`. `undo_bar_test.dart` and `nutrition_screen_test.dart` cover the second button on the food bar.
 
