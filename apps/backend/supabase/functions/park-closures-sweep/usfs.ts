@@ -96,8 +96,10 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v.trim().l
 /// else, for the `{ error }` body ArcGIS sends with HTTP 200, and for a list
 /// the server cut short. `seen` holds the id of every area that is closed or
 /// whose status this side cannot read, so only an area the layer plainly
-/// marks open (or gives no status) counts as a closure that is over.
-export function parseRecAreas(payload: unknown): { areas: RecArea[]; seen: string[] } | null {
+/// marks open (or gives no status) counts as a closure that is over. `listed`
+/// is how many areas the answer held: an answer with none says nothing about
+/// any closure being over.
+export function parseRecAreas(payload: unknown): { areas: RecArea[]; seen: string[]; listed: number } | null {
   if (!payload || typeof payload !== 'object') return null;
   const p = payload as Record<string, unknown>;
   if ('error' in p || !Array.isArray(p.features) || p.exceededTransferLimit === true) return null;
@@ -123,7 +125,7 @@ export function parseRecAreas(payload: unknown): { areas: RecArea[]; seen: strin
       url: url !== null && /^https:\/\/www\.fs\.usda\.gov\/\S+$/.test(url) && url.length <= URL_MAX ? url : null,
     });
   }
-  return { areas, seen };
+  return { areas, seen, listed: p.features.length };
 }
 
 export function siteAlert(area: RecArea): NpsAlert {
@@ -206,7 +208,13 @@ async function readPark(park: UsfsPark, io: SourceIo): Promise<ParkRead | null> 
     console.error('park-closures-sweep: Forest Service body is not a recreation-area list');
     return null;
   }
-  return { park_id: park.park_id, flags: usfsFlags(park, parsed.areas), seen: parsed.seen };
+  return {
+    park_id: park.park_id,
+    flags: usfsFlags(park, parsed.areas),
+    seen: parsed.seen,
+    complete: parsed.listed > 0,
+    alerts: parsed.areas.map(siteAlert).map(({ id, title, description, category }) => ({ id, title, description, category })),
+  };
 }
 
 export const usfsSites: ClosureSource<UsfsPark> = {
