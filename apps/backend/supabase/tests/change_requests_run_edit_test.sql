@@ -163,7 +163,7 @@ select is((select row(metadata ->> 'title', activity_type)::text from runs where
 insert into t select 'elsewhere', pg_temp.app(pg_temp.edit('0301', '{"is_dnf": true}'));
 select pg_temp.phone_later('0301', $$metadata = metadata || '{"weather": "sun"}'$$);
 insert into t select 'run2', pg_temp.run('0301');
-select is((select row(v ->> 'title', v ->> 'notes', v ->> 'activity_type', v ->> 'is_dnf')::text from t where k = 'run2'),
+select is((select row(v -> 'metadata' ->> 'title', v -> 'metadata' ->> 'notes', v ->> 'activity_type', v ->> 'is_dnf')::text from t where k = 'run2'),
   '("Phone title","Phone wrote this",walk,false)', 'a later change on the phone that touches none of the four fields');
 select is(pg_temp.answer((select v from t where k = 'elsewhere')), 'stale', 'still makes the request stale, by the time the run was last changed');
 select is(pg_temp.run('0301'), (select v from t where k = 'run2'), 'and nothing is changed');
