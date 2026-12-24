@@ -22,7 +22,12 @@ void simulateThreeButtonBar(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+/// Reads the screen and its navigation bar from the test view, so it measures
+/// under [simulateThreeButtonBar] and under the worst-case phone alike.
 void expectMapPageSeat(WidgetTester tester) {
+  final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final navBar = tester.view.viewPadding.bottom / tester.view.devicePixelRatio;
+  expect(navBar, greaterThan(0), reason: 'measured over a navigation bar');
   final column = find.byKey(const ValueKey('map-first-controls'));
   expect(column, findsOneWidget);
   final columnRect = tester.getRect(column);
@@ -33,8 +38,8 @@ void expectMapPageSeat(WidgetTester tester) {
     for (final e in buttons.evaluate()) tester.getRect(find.byWidget(e.widget)),
   ].reduce((a, b) => a.bottom >= b.bottom ? a : b);
 
-  final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
-  expect(kSeatScreen.width - lowest.right, closeTo(MapControlSeat.end, 0.5),
+  final barTop = screen.height - navBar;
+  expect(screen.width - lowest.right, closeTo(MapControlSeat.end, 0.5),
       reason: 'the end inset every map page gives its stack');
 
   final rows = <Rect>[];
@@ -71,16 +76,17 @@ void expectMapPageSeat(WidgetTester tester) {
         .first);
     expect(list.bottom, lessThanOrEqualTo(barTop + 0.5),
         reason: "the sheet's list ends above the navigation bar");
-    expect(surface.bottom, closeTo(kSeatScreen.height, 0.5),
+    expect(surface.bottom, closeTo(screen.height, 0.5),
         reason: "the sheet's surface runs on under the bar");
   } else if (panel.evaluate().isNotEmpty) {
     foot = tester.getRect(panel).top;
-    final texts = find.descendant(of: panel, matching: find.byType(Text));
-    for (final e in texts.evaluate()) {
-      expect(tester.getRect(find.byWidget(e.widget)).bottom,
-          lessThanOrEqualTo(barTop + 0.5),
-          reason: "the panel's text is above the navigation bar");
-    }
+    final list = tester.getRect(find
+        .descendant(of: panel, matching: find.byType(SingleChildScrollView))
+        .first);
+    expect(list.bottom, lessThanOrEqualTo(barTop + 0.5),
+        reason: "the panel's content ends above the navigation bar");
+    expect(tester.getRect(panel).bottom, closeTo(screen.height, 0.5),
+        reason: "the panel's surface runs on under the bar");
   } else {
     foot = barTop;
   }

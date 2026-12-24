@@ -554,7 +554,7 @@ void main() {
       'void $_sharedSeatCall(',
       'closeTo(MapControlSeat.end, 0.5)',
       'closeTo(MapControlSeat.gap, 0.5)',
-      'kThreeButtonBar.bottom',
+      'viewPadding.bottom',
       'MapAttribution',
     ]) {
       expect(helper0, contains(needle),
