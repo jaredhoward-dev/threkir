@@ -313,10 +313,7 @@ void main() {
         found.add('${f.path}: ${line.trim()}');
       }
     }
-    // An edited routine is replaced under its own id, which is not a delete.
-    expect(found, {
-      'lib/local_routine_store.dart: await api.deleteGymRoutine(stored.id);',
-    });
+    expect(found, isEmpty);
   });
 }
 

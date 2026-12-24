@@ -362,6 +362,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     if (!mounted) return;
     showTopBanner(
         context, synced ? l10n.gymRoutineCreated : l10n.commonSavedOnPhone);
+    // single-flight: _resolving is set before the write and drops a second tap.
     unawaited(navigator.pushReplacement(MaterialPageRoute<void>(
       settings: ScreenName.routineDetail.settings,
       builder: (_) => RoutineDetailScreen(

@@ -376,8 +376,7 @@ void main() {
     testWidgets('an unchanged save writes nothing', (tester) async {
       final f = await open(tester);
       await save(tester);
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.runAsync(f.store.debugWritesSettled);
       expect(f.persisted(), isFalse);
       expect(f.store.byId('r-1')!.syncState, SyncState.synced);
     });
