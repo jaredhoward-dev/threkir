@@ -71,6 +71,8 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   link_run_to_route: { runner_agreed: true, run_id: ID, route_id: ID },
   undo_plan_change: { change_id: ID },
   add_water: { request_id: REQUEST, amount: 500, unit: 'ml' },
+  log_body_weight: { request_id: REQUEST, amount: 70, unit: 'kg' },
+  set_nutrition_plan: { title: 'Base', target_calories: 2400 },
   correct_added_water: { addition_id: ID, amount: 250, unit: 'ml' },
   mark_planned_workout: { workout_id: ID, done: true },
   pause_training_plan: { plan_id: ID },
@@ -159,6 +161,7 @@ const READS: Readonly<Record<string, unknown>> = {
     estimated_entries: 0,
   },
   'nutrition.readWaterIntake': null,
+  'nutritionPlan.read': { date: '2026-12-22', following: false, plan: null, following_since: null, written_by_runner: null },
   'progress.trainingLoad': {
     time_zone: null,
     now: null,

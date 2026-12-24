@@ -22,6 +22,7 @@ const read: ToolEffect = { does: 'read', repeatable: true };
 
 export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   get_goals: read,
+  get_nutrition_plan: read,
   get_nutrition_targets: read,
   get_run: read,
   get_saved_meal: read,
@@ -58,6 +59,11 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     does: 'add',
     repeatable: true,
     adds_only_because: 'it shares its writer with update_session_plan, and here that writer only fills the plan just inserted',
+  },
+  log_body_weight: {
+    does: 'add',
+    repeatable: true,
+    adds_only_because: 'the update sets the settings mirror of the newest weight entry, as the app does with each entry it saves',
   },
   log_food: { does: 'add', repeatable: true },
   log_gym_workout: { does: 'add', repeatable: true },
@@ -100,6 +106,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   // Each sets a state, so a repeat finds it set.
   retire_gear: { does: 'change', repeatable: true },
   set_goals: { does: 'change', repeatable: true },
+  set_nutrition_plan: { does: 'change', repeatable: true },
   tag_run_gear: { does: 'change', repeatable: true },
   undo_plan_change: { does: 'change', repeatable: true },
   update_food_entry: { does: 'change', repeatable: true },

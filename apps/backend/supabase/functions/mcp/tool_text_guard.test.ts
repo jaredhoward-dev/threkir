@@ -98,6 +98,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   savedMeals: {} as McpDeps['savedMeals'],
   savedRoutes: {} as McpDeps['savedRoutes'],
   water: {} as McpDeps['water'],
+  nutritionPlan: {} as McpDeps['nutritionPlan'],
   planDrafts: {} as McpDeps['planDrafts'],
   gear: {} as McpDeps['gear'],
 };

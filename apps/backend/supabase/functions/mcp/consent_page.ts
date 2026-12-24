@@ -74,6 +74,9 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   draft_race_change: 3,
   add_water: 3,
   correct_added_water: 3,
+  get_nutrition_plan: 3,
+  set_nutrition_plan: 3,
+  log_body_weight: 3,
 
   add_gear: 3,
   list_gear: 3,

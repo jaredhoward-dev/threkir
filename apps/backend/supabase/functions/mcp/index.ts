@@ -44,6 +44,7 @@ import type { WholePlanDraftReply } from './plan_tools.ts';
 import type { AskedChange, WaitingChange } from './own_data_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
 import type { AddedWater, CorrectedWater } from './water_tools.ts';
+import type { BodyWeightSaved, NutritionPlanRead, NutritionPlanSaved } from './nutrition_plan_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -657,6 +658,25 @@ const handler = makeMcpHandler({
       });
       if (error) throw trainingWriteFailure(error, 'water_correct_failed');
       return data as unknown as CorrectedWater;
+    },
+  },
+  // The read with `mcp_food_log` on, the writes with `mcp_food_write` on as
+  // well (decisions § 3275). A failure is named by its code, never its message.
+  nutritionPlan: {
+    read: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_nutrition_plan');
+      if (error) throw new Error(error.code ?? 'nutrition_plan_read_failed');
+      return data as unknown as NutritionPlanRead | null;
+    },
+    set: async (token, plan) => {
+      const { data, error } = await userClient(token).rpc('mcp_set_nutrition_plan', { payload: plan });
+      if (error) throw trainingWriteFailure(error, 'nutrition_plan_set_failed');
+      return data as unknown as NutritionPlanSaved;
+    },
+    logWeight: async (token, entry) => {
+      const { data, error } = await userClient(token).rpc('mcp_log_body_weight', { payload: entry });
+      if (error) throw trainingWriteFailure(error, 'body_weight_log_failed');
+      return data as unknown as BodyWeightSaved;
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions
