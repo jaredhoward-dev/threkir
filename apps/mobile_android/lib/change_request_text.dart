@@ -38,6 +38,7 @@ String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
       'saved_meal' => l10n.waitingKindSavedMeal,
       'recipe' => l10n.waitingKindRecipe,
       'run' => l10n.recentlyDeletedKindRun,
+      'gym_routine' => l10n.recentlyDeletedKindRoutine,
       _ => l10n.waitingKindOther,
     };
 

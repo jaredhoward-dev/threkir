@@ -72,6 +72,7 @@ test('a kind, an app or a name this build does not know is still shown', () => {
 	assert.equal(r.name, null);
 	assert.equal(kindKey(r.kind), 'waiting.kindOther');
 	assert.equal(kindKey('gym_workout'), 'recentlyDeleted.kindWorkout');
+	assert.equal(en[kindKey('gym_routine')], 'Gym routine');
 });
 
 test('a day of water shows as that day, in litres, and a day with none says so', () => {
