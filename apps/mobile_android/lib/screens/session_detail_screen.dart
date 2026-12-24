@@ -923,6 +923,11 @@ final Stopwatch _sessionMonotonic = Stopwatch()..start();
 @visibleForTesting
 int Function() sessionRunnerClock = () => _sessionMonotonic.elapsedMilliseconds;
 
+/// The shortest hold the halfway call speaks on, and how late past the
+/// midpoint it may still be said (decisions § 3246).
+const sessionHalfwayMinS = 30;
+const sessionHalfwayLateMs = 2000;
+
 /// The wall clock the in-progress record's anchors use (persisted, so they
 /// must survive a restart); a test swaps it.
 @visibleForTesting
@@ -989,6 +994,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   PacingPhase? _lastPhase;
   SessionMoment? _lastMoment;
   int? _lastCountdownSpoken;
+  // The hold the halfway call is watching, and how far it had run.
+  int _halfwayIndex = -1;
+  int? _halfwaySeenMs;
   // What a 3 s countdown had no room for, said after "Go".
   List<String> _owed = const [];
   bool _lastLineOwed = false;
@@ -1214,6 +1222,40 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       _announceCountdown(remaining);
     }
     _lastPhase = s.phase;
+    _callHalfway(s, step);
+  }
+
+  // Said once as a long hold's clock crosses its midpoint, from the step's
+  // length alone. A clock first seen past the midpoint, or one that jumped
+  // over it, says nothing: the moment has gone.
+  void _callHalfway(PacingState s, SessionStep step) {
+    try {
+      if (s.index != _halfwayIndex) {
+        _halfwayIndex = s.index;
+        _halfwaySeenMs = null;
+      }
+      final durationS = step.durationS;
+      if (s.phase != PacingPhase.running ||
+          step.kind != SessionItemKind.hold ||
+          durationS == null ||
+          durationS < sessionHalfwayMinS) {
+        return;
+      }
+      final halfMs = durationS * 500;
+      final seenMs = _halfwaySeenMs;
+      final nowMs = runElapsedMs(s, sessionRunnerClock());
+      _halfwaySeenMs = nowMs;
+      if (seenMs == null ||
+          seenMs >= halfMs ||
+          nowMs < halfMs ||
+          nowMs - halfMs > sessionHalfwayLateMs) {
+        return;
+      }
+      if (!(activePreferences?.sessionHalfwayCall ?? false)) return;
+      _say(AppLocalizations.of(context).sessionRunHalfway);
+    } catch (e) {
+      debugPrint('session runner halfway cue failed: $e');
+    }
   }
 
   void _openSummary(_SummaryKind kind) {
