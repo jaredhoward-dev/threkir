@@ -6565,7 +6565,7 @@ export const messages = {
 	"nutrition.delete": "削除",
 	"nutrition.estimate": "推定値",
 	"nutrition.estimateHint": "この食品の栄養価は推定値です",
-	"nutrition.deleteFailed": "削除に失敗しました：{error}",
+	"nutrition.deleteFailed": "エントリーを削除できませんでした：{error}",
 	"nutrition.addFailed": "記録できませんでした：{error}",
 	"nutrition.weeklyTrend": "直近7日間",
 	"nutrition.weekUnderGoal": "目標より1日 {n} 少ない",

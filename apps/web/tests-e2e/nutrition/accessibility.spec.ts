@@ -149,8 +149,8 @@ test.describe('/nutrition — accessibility', () => {
 		await page.goto('/nutrition');
 		const menu = page.getByRole('button', { name: 'More for Lunch' });
 		for (const [item, field] of [
-			['Save as meal', 'meal-name'],
-			['Save as recipe', 'recipe-name'],
+			['Save as a meal', 'meal-name'],
+			['Save as a recipe', 'recipe-name'],
 		]) {
 			await menu.press('Enter');
 			await page.getByRole('menuitem', { name: item }).press('Enter');
