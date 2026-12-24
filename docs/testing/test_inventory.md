@@ -143,6 +143,14 @@ The reader the apps hand `RunRecorder(batteryReader:)`, over a mocked `battery_p
 
 The `session_pacing` parity pair, the follow-along runner's clock-free state machine (issue #1653, [decisions § 3037](../architecture/decisions.md)); both files carry the same 19 cases. The first timed step waits for Start when the plan sets `wait_between_steps`, and leads in when it does not; Start runs the 3 s lead-in, then the step clock; a phase ends at its exact boundary, not at the late tick that noticed it; a timed step that runs out waits on the next one; the right side of a per-side item gets the "Switch sides" pause instead of a wait (none at 0 s); rest and reps steps run at once and a reps step has no deadline; a second tap inside the guard window is ignored, but Done never is; pause freezes the clock and resume picks it up, and a waiting or reps step cannot be paused; Skip records skipped and Done records completed with the seconds actually run; Back restarts the step past the threshold, goes to the previous one (clearing its outcome) before it, and restarts the first; Restart returns to the lead-in; an empty plan is done at once.
 
+### `apps/mobile_android/test/session_change_test.dart` — 8 tests
+
+Which of start, rest, switch and done the player acts on: every way into a running clock, rest steps, a movement that ends into a wait or lead-in, the switching pause and the other side of a reps step, the finish, the moments that say nothing (wait, lead-in, Restart, Back), one pattern each, and a whole plan driven through the pacing machine.
+
+### `apps/mobile_android/test/session_player_cues_test.dart` — 8 tests
+
+The player against the voice and vibration switches: both on, voice off, vibration off, both off, a change mid-session, a voice and a vibration that both throw, a pause and resume, and the phase in words at 2x text on a 320 dp phone.
+
 ### `apps/web/src/lib/social/session_outline.test.ts` — 11 tests · `apps/mobile_android/test/session_outline_test.dart` — 11 tests
 
 The `session_outline` parity pair ([decisions § 3168](../architecture/decisions.md)): an empty plan has no outline; blocks come in running order with their rounds, rests and own time, blockless items last under a null id; the rest between rounds falls back to the rest between movements; a movement is one item whose sides and rounds are its steps, and a rest is never one; done, partly done, skipped, current and upcoming are told apart, one side of two being partly done; on a rest the current movement is the next one, or the last; an ended run has no current movement and counts what was left as not reached; reps have no seconds; a block of rests alone has no progress row.
@@ -277,7 +285,7 @@ HTTP-level coverage for the four `SupabaseClient` methods added in the May 2026 
 
 **Cross-cutting (5 tests):** `FetchExportRoutes` with every optional pointer field set decodes to non-nil pointers (DistanceM, ElevationM, Surface, IsPublic, Slug, Featured, RunCount, IsStarred, Description, ClubID, CreatedAt, UpdatedAt); context cancellation propagates; all 4 new methods carry both apikey + Authorization headers via the shared `do()` helper (defensive guard against a future refactor that bypasses it).
 
-### `apps/web/src/lib/backup/restore_orchestrator.test.ts` — 44 tests
+### `apps/web/src/lib/backup/restore_orchestrator.test.ts` — 45 tests
 
 Pure-logic coverage of the restore orchestrator extracted from `backup.ts`. The Supabase upserts live behind a small `RestoreBackend` interface; tests substitute a counter-tracking fake so the loop is observable without booting supabase-js. Production wires a thin supabase-js adapter (`supabaseRestoreBackend()` in `backup.ts`); tests wire the fake (`makeFakeBackend()`).
 
@@ -303,7 +311,7 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 77 tests
+### `apps/mobile_android/test/backup_test.dart` — 78 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
@@ -744,7 +752,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,132 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,136 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1363,7 +1371,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1278 tests across 135 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1282 tests across 136 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1669,7 +1677,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2185 deno tests across 163 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2199 deno tests across 164 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1725,7 +1733,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,087 declared tests across 764 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,088 declared tests across 765 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -2236,7 +2244,7 @@ fix, and a companion case proves it reads all of them and bites on a bump.
 
 `segment-match` is the only writer of catalogue efforts (`20280214120000`, decisions § 2987): `global_segment_efforts` has no INSERT, UPDATE or DELETE policy, anon and authenticated hold no write privilege on it, and the client-bounds trigger and its function are gone. The owner cannot insert an effort on their own run or delete their own effort, anon cannot insert one, and the refused writes change nothing. `record_segment_match`, called by the service role, records a pass whose effort carries the pass's time and `server_matched_at`, and leaves the effort on a segment it did not score alone. Replaces `global_segment_effort_client_bounds_test.sql`, whose trigger the migration drops.
 
-### `apps/web/src/lib/core/data.test.ts` — 62 tests
+### `apps/web/src/lib/core/data.test.ts` — 63 tests
 
 Source guards on the data layer, plus one for the catalogue efforts: no web module (`src/**`, tests aside) inserts, upserts, updates or deletes `global_segment_efforts`, since the run-detail fallback writer is retired and `segment-match` is the only writer (decisions § 2987).
 
@@ -3649,9 +3657,9 @@ The one self-hiding row for a runner with runs ([decisions § 2975](../architect
 
 A seeded runner with runs on `/dashboard`, the place a remembered Explore map view. Against the seeded stack the row shows under the progress summary with its heading, no full section, no geolocation call, and a link that loads. With `happening_near` mocked: a race in two days beats an event in four and links to its page; a read with an event in nine days, a race in thirty and undated rows draws nothing; a 500 draws nothing, no error, and the progress summary still shows. With no known place nothing is read, drawn or asked. A new account with no runs gets the full section and no row.
 
-### `apps/backend/supabase/tests/mcp_deletes_to_trash_test.sql` — 67 tests
+### `apps/backend/supabase/tests/mcp_deletes_to_trash_test.sql` — 74 tests
 
-Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off the connector's four deletes delete for good, answer no `restorable_until` and leave the trash empty. On, every refusal still refuses and puts nothing there; each item goes in whole for 28 days, a restore gives identical rows and an app may undo it again, also after its request record was cleared; food covers the repeated delete, a restore and an undo of one entry in either order, the undo twice, another runner's id and ordinary request ids, delete for good and consent withdrawal; no daily limit is spent; the connector role reaches nothing in the trash.
+Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off the connector's four deletes delete for good, answer no `restorable_until` and leave the trash empty. On, every refusal still refuses and puts nothing there; each item goes in whole for 28 days, a restore gives identical rows and an app may undo it again, also after its request record was cleared; food covers the repeated delete, a restore and an undo of one entry in either order, the undo twice, another runner's id and ordinary request ids, delete for good and consent withdrawal; no daily limit is spent; the connector role reaches nothing in the trash. A run's or a meal's request sent again after the runner or an app deleted it is refused and spends no slot, and answers the run again once it is restored.
 
 ### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 44 tests
 
@@ -3713,13 +3721,17 @@ Rows read fail-soft, the before and after wording (own weight unit, sets paired 
 
 Pins migration `20280423100200` (decisions § 3212): with the switch missing or off an export expires in silence and is not announced when it comes on; an expired export is announced once and not when replaced; a stall is closed on both windows, announced once, and in silence when old; the cron and the grants.
 
-### `apps/backend/supabase/tests/deleted_runs_test.sql` — 82 tests
+### `apps/backend/supabase/tests/deleted_runs_test.sql` — 84 tests
 
-Pins migration `20280501100000` (decisions § 3224). A run with a row in every kept table goes in the trash and comes back with every row, record, plan tick, badge, challenge total, route count and shoe identical, and with no notice, email or rescore. Every column that points at a run and every insert or delete trigger on `runs` is read from the catalogue and must be named. Also both switches, the refusals, the conflict, a plan tick changed or taken meanwhile, ends that have gone, a deleted commenter, the skipped re-import, the closed files, their erasure after a purge or delete for good, and consent withdrawn or given meanwhile.
+Pins migrations `20280501090000` to `20280501100400` (decisions § 3224). A run with a row in every kept table goes in the trash and comes back with every row, record, plan tick, badge, challenge total, route count and shoe identical, and with no notice, email or rescore. Every column that points at a run and every insert or delete trigger on `runs` is read from the catalogue and must be named. Also both switches, the refusals, the conflict, a plan tick changed or taken meanwhile, ends that have gone, a deleted commenter, the skipped re-import, the closed files, their erasure after a purge or delete for good, and consent withdrawn or given meanwhile. The worker's list of trashed runs is capped, and its pages hold each of 1,203 runs once.
 
-### `apps/mobile_android/test/gym_older_history_test.dart` — 9 tests
+### `apps/mobile_android/test/gym_older_history_test.dart` — 20 tests
 
-The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out; a badge and the records list judged against an older lift; and a failed read that keeps what loaded, offers Retry, and claims neither "no history" nor a record it could not check.
+The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out, when the workout is deleted (here, elsewhere, through another store, or during the read) and on a pull to refresh; records and an exercise's figures wait for that read and are hidden with a Retry when it fails; and an older session is fetched before it opens, or says why not.
+
+### `packages/api_client/test/recap_counts_test.dart` — 2 tests
+
+The counts a published recap carries: this runner's, in the UTC year, and an error rather than 0 when refused.
 
 ### Deletes on the phone (decisions § 3226) — `apps/mobile_android/test/trash_deletes_test.dart` (12)
 
