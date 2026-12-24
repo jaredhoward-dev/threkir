@@ -2935,8 +2935,11 @@ page check below.
   area near the park that is marked closed is matched by the same course-name
   and trail rules, and when it is the park's own site (its name stands in the
   park's name) every course of the park is flagged `park_wide`. Flags sit in
-  the same queue with ids `usfs-recarea-<id>`; the source never closes or
-  reopens a course, and a failed or malformed read records nothing. Off until
+  the same queue with ids `usfs-recarea-<id>`; the source never closes a
+  course, and a failed or malformed read records nothing. A course an admin
+  closes from one of its flags stays in the read and is reopened by the same
+  settle step as an NPS one, under the same `park_course_alert_reopen` flag.
+  It runs after the NPS half, in the time that half left. Off until
   the `park_closures_usfs_sites` flag is on. Detail in
   [park_closure_feeds.md](park_closure_feeds.md#built-forest-service-site-status-2026-12-24).
 - **What the jobs did** at `/admin/park-alerts/activity` (web, admins; linked
