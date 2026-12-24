@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
-import 'package:core_models/core_models.dart' show ClubRow, UserProfileRow;
+import 'package:core_models/core_models.dart'
+    show ClubRow, RouteConditionRow, RoutePhotoRow, SegmentRow, UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -137,6 +140,23 @@ class _EditStore extends LocalRouteStore {
     edits.add((isPublic: isPublic, isStarred: isStarred, pushed: pushed));
     return null;
   }
+}
+
+/// Signed-in owner whose photo, conditions and segment sections load empty.
+class _SectionsApi extends ApiClient {
+  @override
+  String? get userId => 'test-user';
+  @override
+  Future<List<RoutePhotoRow>> fetchRoutePhotos(String routeId,
+          {int limit = 50}) async =>
+      const [];
+  @override
+  Future<List<RouteConditionRow>> fetchRouteConditions(String routeId) async =>
+      const [];
+  @override
+  Future<List<SegmentRow>> fetchSegmentsForRoute(String routeId,
+          {int limit = 100}) async =>
+      const [];
 }
 
 /// Owner ApiClient that records each star and visibility write.
@@ -415,21 +435,60 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing);
     });
 
-    testWidgets('no page action floats over the map, and Start run is the '
-        'one filled button on the page', (tester) async {
-      tester.view.physicalSize = const Size(800, 4000);
+    testWidgets('no page action floats over the map, and Start run stays the '
+        'one filled button with each composer open', (tester) async {
+      tester.view.physicalSize = const Size(800, 5000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      final dir = Directory.systemTemp.createTempSync('route_detail_pick_');
+      final picked = File('${dir.path}/p.png')..writeAsBytesSync(const [0]);
+      addTearDown(() => dir.deleteSync(recursive: true));
+      const pickerChannel = MethodChannel('plugins.flutter.io/image_picker');
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(pickerChannel, (_) async => picked.path);
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(pickerChannel, null));
+
       await _pump(
           tester,
-          _route(userId: '', waypoints: const [
+          _route(waypoints: const [
             cm.Waypoint(lat: 51.5, lng: -0.12),
             cm.Waypoint(lat: 51.51, lng: -0.13),
-          ]));
+          ]),
+          isOwner: true,
+          apiClient: _SectionsApi());
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      await pumpUntil(
+          tester,
+          () =>
+              find.text(l10n.routePhotosAdd).evaluate().isNotEmpty &&
+              find.text(l10n.routeConditionsReport).evaluate().isNotEmpty &&
+              find.text(l10n.segmentsPanelNew).evaluate().isNotEmpty,
+          describe: 'the photo, conditions and segment sections');
+      Iterable<Key?> filled() => filledPrimaries(tester).map((b) => b.key);
+      Finder submit(String label) => find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is FilledButton));
+
       expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
       expect(find.byType(FloatingActionButton), findsNothing);
-      expect(filledPrimaries(tester).map((b) => b.key),
-          [const Key('route-detail-start-run')]);
+      expect(filled(), [const Key('route-detail-start-run')]);
+
+      await tester.tap(find.text(l10n.routeConditionsReport));
+      await tester.pump();
+      expect(submit(l10n.routeConditionsReport), findsOneWidget);
+      expect(filled(), [const Key('route-detail-start-run')]);
+
+      await tester.tap(find.text(l10n.segmentsPanelNew));
+      await tester.pump();
+      expect(submit(l10n.segmentsPanelCreate), findsOneWidget);
+      expect(filled(), [const Key('route-detail-start-run')]);
+
+      await tester.tap(find.text(l10n.routePhotosAdd));
+      await pumpUntil(
+          tester, () => submit(l10n.routePhotosUpload).evaluate().isNotEmpty,
+          describe: 'the picked photo\'s Upload button');
+      expect(filled(), [const Key('route-detail-start-run')]);
     });
 
     group('Drive this course', () {
