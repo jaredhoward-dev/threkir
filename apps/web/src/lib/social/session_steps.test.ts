@@ -31,7 +31,7 @@ function item(over: Partial<SessionPlanInput['items'][number]> = {}) {
 		per_side: false,
 		repeats: 1,
 		rest_s: null,
-		side_order: 'alternate',
+		side_order: 'alternate' as const,
 		tempo: null,
 		cue: null,
 		...over
@@ -326,6 +326,8 @@ function step(over: Partial<SessionStep> = {}): SessionStep {
 		cumulativeS: 30,
 		round: 1,
 		roundCount: 1,
+		repeat: 1,
+		repeatCount: 1,
 		...over
 	};
 }
