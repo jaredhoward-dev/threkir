@@ -181,9 +181,10 @@ select is(pg_temp.motion_jobs('3f000000-0000-4000-8000-0000000007c1'), 1::bigint
 
 set local role mcp_connector;
 select is(
-  (select count(*) from public.mcp_run_motion(array['3f000000-0000-4000-8000-0000000007c1']::uuid[])),
-  0::bigint,
-  'splits scaled to the old distance are no longer read');
+  (select array_agg(run_id) from public.mcp_run_motion(array[
+     '3f000000-0000-4000-8000-0000000007c1', '3f000000-0000-4000-8000-0000000007c2']::uuid[])),
+  array['3f000000-0000-4000-8000-0000000007c2']::uuid[],
+  'splits scaled to the old distance are no longer read, another run''s still are');
 reset role;
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
@@ -210,9 +211,10 @@ select is(pg_temp.motion_jobs('3f000000-0000-4000-8000-0000000007c3'), 0::bigint
 update run_motion set axis_distance_m = null where run_id = '3f000000-0000-4000-8000-0000000007c1';
 set local role mcp_connector;
 select is(
-  (select count(*) from public.mcp_run_motion(array['3f000000-0000-4000-8000-0000000007c1']::uuid[])),
-  0::bigint,
-  'a recorder''s row that names no distance is not read');
+  (select array_agg(run_id) from public.mcp_run_motion(array[
+     '3f000000-0000-4000-8000-0000000007c1', '3f000000-0000-4000-8000-0000000007c2']::uuid[])),
+  array['3f000000-0000-4000-8000-0000000007c2']::uuid[],
+  'a recorder''s row that names no distance is not read, one that names its own is');
 reset role;
 
 -- ── backfill, deletion, grants ───────────────────────────────────────────
