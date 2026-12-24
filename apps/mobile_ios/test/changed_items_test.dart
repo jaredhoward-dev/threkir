@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/changed_items.dart';
+import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_meal_template_store.dart';
+import '../lib/local_routine_store.dart';
 import '../lib/offline_sync_store.dart';
 import '../lib/water_days.dart';
 
@@ -64,6 +66,107 @@ class _Server extends ApiClient {
   @override
   String? get userId => viewer;
 
+  final Map<String, GymRoutineRow> routines = {};
+  final Map<String, FoodLogRow> food = {};
+
+  @override
+  Future<
+      ({
+        GymRoutineRow routine,
+        List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})>
+            exercises,
+      })?> fetchGymRoutineDetail(String id) async {
+    final e = readError;
+    if (e != null) throw e;
+    duringRead?.call();
+    final r = routines[id];
+    if (r == null) return null;
+    return (
+      routine: r,
+      exercises: [
+        (
+          exercise: GymRoutineExerciseRow(
+            id: 'e1',
+            routineId: id,
+            exerciseName: 'Row',
+            exerciseKey: 'row',
+            position: 0,
+            modality: 'weight_reps',
+            progression: 'none',
+            progressionParams: const <String, dynamic>{},
+          ),
+          sets: [
+            GymRoutineSetRow(
+              id: 'rs1',
+              routineExerciseId: 'e1',
+              setIndex: 0,
+              setType: 'working',
+              targetRepsMin: 8,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<({GymRoutineSaveStatus status, String? lastModifiedAt})>
+      saveGymRoutine({
+    required String id,
+    required String expectedLastModifiedAt,
+    required String title,
+    String? notes,
+    required List<Map<String, dynamic>> exercises,
+  }) async {
+    final e = writeError;
+    if (e != null) throw e;
+    updates.add('$id $title');
+    return (
+      status: GymRoutineSaveStatus.saved,
+      lastModifiedAt: _at.add(const Duration(days: 2)).toIso8601String(),
+    );
+  }
+
+  @override
+  Future<List<FoodLogRow>> fetchFoodLog({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final e = readError;
+    if (e != null) throw e;
+    duringRead?.call();
+    return [
+      for (final f in food.values)
+        if (!f.startedAt.isBefore(from) && f.startedAt.isBefore(to)) f,
+    ];
+  }
+
+  @override
+  Future<void> updateFoodLog(
+    String id, {
+    String? itemName,
+    String? mealSlot,
+    double? calories,
+    bool clearCalories = false,
+    double? proteinG,
+    bool clearProteinG = false,
+    double? carbsG,
+    bool clearCarbsG = false,
+    double? fatG,
+    bool clearFatG = false,
+    double? fiberG,
+    double? sugarG,
+    double? sodiumMg,
+    double? saturatedFatG,
+    double? cholesterolMg,
+    bool? isPublic,
+    DateTime? lastModifiedAt,
+  }) async {
+    final e = writeError;
+    if (e != null) throw e;
+    updates.add('$id $itemName');
+  }
+
   @override
   Future<List<ChangeRequest>> fetchChangeRequests() async {
     final e = listError;
@@ -113,20 +216,47 @@ class _Server extends ApiClient {
   }
 }
 
+GymRoutineRow _routine(String id, String title) => GymRoutineRow(
+      id: id,
+      authorId: 'u1',
+      title: title,
+      periodisation: 'none',
+      exerciseCount: 1,
+      lastModifiedAt: _at,
+      createdAt: _at,
+      isPublicTemplate: false,
+    );
+
+FoodLogRow _meal(String id, String name, {DateTime? at}) => FoodLogRow(
+      id: id,
+      userId: 'u1',
+      itemName: name,
+      isPublic: false,
+      isEstimate: false,
+      loggedByConnector: false,
+      startedAt: at ?? _at,
+      createdAt: _at,
+      lastModifiedAt: _at,
+    );
+
 ChangeRequest _request({
   String id = 'r',
   String? item = 'w',
   String kind = 'gym_workout',
   String status = 'waiting',
   Map<String, dynamic> before = const {},
+  Map<String, dynamic>? after,
+  DateTime? date,
 }) =>
     ChangeRequest(
       id: id,
       itemKind: kind,
       itemId: item,
+      itemDate: date,
       action: 'edit',
       status: status,
       before: before,
+      after: after,
     );
 
 const _day = '2027-01-05';
@@ -284,6 +414,144 @@ void main() {
       ..duringRead = null;
     expect(await changed.show(meal), isTrue);
     expect(meals.byId('m'), isNull);
+  });
+
+  group('a routine', () {
+    late LocalRoutineStore routines;
+    late ChangedItems changed;
+    final asked = _request(kind: 'gym_routine', item: 'p');
+
+    setUp(() async {
+      routines = LocalRoutineStore();
+      await routines.init(
+          overrideDirectory: await Directory('${tmp.path}/routines').create());
+      changed = ChangedItems(api: server, routineStore: routines);
+      final row = _routine('p', 'Push day').toJson();
+      await routines.persist(StoredRoutine(
+        row: row,
+        exercises: const [],
+        syncState: SyncState.synced,
+        lastModifiedAt: _at,
+      ));
+    });
+
+    Future<void> edit(String title) async {
+      final opened = routines.byId('p')!;
+      await routines.updateLocal(opened,
+          openedAtWipe: routines.wipes,
+          title: title,
+          exercises: [
+            StoredRoutineExercise(
+                exerciseName: 'Row', exerciseKey: 'row', sets: const []),
+          ]);
+    }
+
+    test('changed by an approved request is on the phone at once', () async {
+      server.routines['p'] = _routine('p', 'Push day, heavier');
+      expect(await changed.show(asked), isTrue);
+      expect(routines.byId('p')!.title, 'Push day, heavier');
+      expect(routines.byId('p')!.exercises.single.exerciseName, 'Row');
+      final reopened = LocalRoutineStore();
+      await reopened.init(overrideDirectory: Directory('${tmp.path}/routines'));
+      expect(reopened.byId('p')!.title, 'Push day, heavier');
+    });
+
+    test('deleted by an approved request leaves the phone', () async {
+      expect(await changed.show(asked), isTrue);
+      expect(routines.byId('p'), isNull);
+    });
+
+    test('an unsent edit goes first, and holds the answer back if it cannot',
+        () async {
+      server.routines['p'] = _routine('p', 'Push day');
+      expect(await changed.prepare(asked), isTrue);
+      expect(server.updates, isEmpty);
+      await edit('Mine');
+      server.writeError = const SocketException('no network');
+      expect(await changed.prepare(asked), isFalse);
+      server.writeError = null;
+      expect(await changed.prepare(asked), isTrue);
+      expect(server.updates, ['p Mine']);
+    });
+
+    test('an unsent edit is not replaced, and a failed read is said', () async {
+      await edit('Mine');
+      server.routines['p'] = _routine('p', 'Theirs');
+      await changed.show(asked);
+      expect(routines.byId('p')!.title, 'Mine');
+      server.readError = const SocketException('no network');
+      expect(await changed.show(asked), isFalse);
+    });
+  });
+
+  group('a food entry', () {
+    late LocalFoodStore food;
+    late ChangedItems changed;
+    final asked = _request(kind: 'food', item: 'f', date: _at);
+
+    setUp(() async {
+      food = LocalFoodStore();
+      await food.init(
+          overrideDirectory: await Directory('${tmp.path}/food').create());
+      changed = ChangedItems(api: server, foodStore: food);
+      final row = _meal('f', 'Porridge').toJson();
+      await food.persist(StoredFood(
+        row: row,
+        syncState: SyncState.synced,
+        lastModifiedAt: _at,
+      ));
+    });
+
+    String? name() => food.rowsById['f']?.row['item_name'] as String?;
+
+    test('changed by an approved request is on the phone at once', () async {
+      server.food['f'] = _meal('f', 'Porridge with banana');
+      expect(await changed.show(asked), isTrue);
+      expect(name(), 'Porridge with banana');
+    });
+
+    test('moved to another time is found there', () async {
+      final later = _at.add(const Duration(hours: 4));
+      server.food['f'] = _meal('f', 'Lunch porridge', at: later);
+      expect(
+          await changed.show(_request(
+              kind: 'food',
+              item: 'f',
+              date: _at,
+              after: {'started_at': later.toIso8601String()})),
+          isTrue);
+      expect(name(), 'Lunch porridge');
+    });
+
+    test('deleted by an approved request leaves the phone', () async {
+      expect(await changed.show(asked), isTrue);
+      expect(food.rowsById['f'], isNull);
+    });
+
+    test('with no time to read it by, the copy is said to be out of date',
+        () async {
+      expect(await changed.show(_request(kind: 'food', item: 'f')), isFalse);
+      expect(name(), 'Porridge');
+    });
+
+    test('an unsent edit goes first, and holds the answer back if it cannot',
+        () async {
+      expect(await changed.prepare(asked), isTrue);
+      expect(server.updates, isEmpty);
+      await food.updateLocal('f', itemName: 'Mine');
+      server.writeError = const SocketException('no network');
+      expect(await changed.prepare(asked), isFalse);
+      server.writeError = null;
+      expect(await changed.prepare(asked), isTrue);
+      expect(server.updates, ['f Mine']);
+    });
+
+    test('nothing read for one account is applied for the next', () async {
+      server.food['f'] = _meal('f', 'Theirs');
+      server.duringRead = () => server.viewer = 'u2';
+      expect(await changed.show(asked), isFalse);
+      expect(name(), 'Porridge');
+    });
   });
 
   test('a kind with no copy on the phone needs nothing', () async {
