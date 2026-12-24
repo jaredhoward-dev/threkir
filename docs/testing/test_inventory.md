@@ -163,7 +163,7 @@ The session plan form's repeat fields (decisions § 3244): the limits `sessionRe
 
 Web-only: the session player on a movement with repeats (decisions § 3245). Drives `session_pacing` as `SessionRunner.svelte` does (250 ms ticks, Start, Done, Skip) and finds Start asked once for a three-repeat per-side movement and once for the next, over alternate and halfway sides and with and without rests; a source guard that the runner's every `pacing =` write comes from `tickPacing` / `tapPacing` and the band shows Start only on `waiting`; `sessionProgress` counts the repeated movement once for the strip and summary; `session_phase_line.ts`'s words and the screen-reader status line. `apps/web/tests-e2e/sessions/runner-repeats.spec.ts` asserts the `session-phase-status` line.
 
-### `apps/web/src/lib/components/gym_session_runner_writes.test.ts` — 3 tests
+### `apps/web/src/lib/components/gym_session_runner_writes.test.ts` — 4 tests
 
 Web-only, source-level (decisions § 3245): `GymSessionRunner.svelte`'s autosave, discard and finish all write inside `inTurn(`; the discard sets `abandoned` before waiting and reads `draftId` after; a queued autosave re-checks `abandoned`. The queue itself is `serialWrites` in `apps/web/src/lib/gym/gym_session_draft.test.ts` (a discard asked for during the first autosave deletes the row it made; writes run in order and a failed one does not block the next), and on the phone `gym_session_screen_test.dart` holds `createLocal` open across a Discard and finds no draft left behind.
 
@@ -3745,7 +3745,7 @@ The flags, reply shape, withheld names, bad input, refusals, and bounds equal to
 
 The web helpers against each case in `fixtures/saved_meal_log_cases.json` (one declaration), and that the generated pgTAP file is current. `saved_meal_log_cases_test.dart` holds the Dart helpers to the same answers in both twins.
 
-### `apps/web/src/lib/nutrition/saved_food_estimate.test.ts` — 4 tests
+### `apps/web/src/lib/nutrition/saved_food_estimate.test.ts` — 8 tests
 
 The estimate mark on a saved meal logged from web (decisions § 3251): the key (trimmed name, amounts to 0.1, null is not zero), per-item marks for a saved meal, the any-ingredient mark for a recipe, and that `logMealTemplate` / `logRecipe` in `core/data.ts` write `is_estimate`. `i18n/cross_platform_terms.test.ts` pins sixteen nutrition pairs to the phone's ARB text per locale in its `PAIRS` list.
 
@@ -3757,7 +3757,7 @@ Pins migration `20280430100000` (decisions § 3221): asking stores the exact val
 
 The other kinds a connected app may ask about (decisions § 3235): a day's water, a saved meal and a recipe asked for, approved, stale and undone; what the app is told; the level and switches each needs; and the waiting requests closed when an app is removed or set below the edit level.
 
-### `apps/backend/supabase/tests/change_requests_run_edit_test.sql` — 38 tests
+### `apps/backend/supabase/tests/change_requests_run_edit_test.sql` — 45 tests
 
 A run edit a connected app asks for (decisions § 3248): asked, shown before and after, approved and undone exactly; a change on the phone meanwhile is refused and not overwritten, for the answer and for the undo; expired, reused and refused requests change nothing; another runner's run, a deleted run and values the forms refuse; no reply, list or refusal holds a title or note; the level and the switch.
 
