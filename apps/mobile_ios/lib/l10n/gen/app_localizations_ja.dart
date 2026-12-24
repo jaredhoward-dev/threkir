@@ -26656,13 +26656,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exerciseDemoSetup => '準備';
 
   @override
-  String get exerciseDemoFeel => '意識する感覚';
+  String get exerciseDemoSteps => '手順';
+
+  @override
+  String get exerciseDemoFeel => '効いている場所';
 
   @override
   String get exerciseDemoAvoid => '避けること';
 
   @override
-  String get exerciseDemoEasier => 'やさしくするには';
+  String get exerciseDemoEasier => '楽にするには';
 
   @override
   String get exerciseDemoSides => '左右';

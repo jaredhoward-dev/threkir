@@ -28348,6 +28348,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exerciseDemoSetup => 'Set up';
 
   @override
+  String get exerciseDemoSteps => 'Steps';
+
+  @override
   String get exerciseDemoFeel => 'You should feel';
 
   @override

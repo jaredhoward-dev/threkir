@@ -28678,6 +28678,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exerciseDemoSetup => 'Ausgangsposition';
 
   @override
+  String get exerciseDemoSteps => 'Schritte';
+
+  @override
   String get exerciseDemoFeel => 'Das solltest du spüren';
 
   @override
@@ -28691,5 +28694,5 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exerciseDemoNotReviewed =>
-      'Noch nicht von einer qualifizierten Person geprüft';
+      'Noch nicht von einer Fachperson geprüft';
 }

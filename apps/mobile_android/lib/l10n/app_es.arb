@@ -7567,11 +7567,12 @@
   "routeBuilderLoopUseShorter": "Usar el circuito tranquilo",
   "routeBuilderLoopPadded": "Este circuito entra y sale de calles sin salida para completar la distancia.",
   "routeBuilderLoopShorterPadded": "El circuito más corto entra y sale de calles sin salida para completar su distancia.",
-  "exerciseDemoHowTo": "Cómo se hace",
+  "exerciseDemoHowTo": "Cómo hacerlo",
   "exerciseDemoSetup": "Preparación",
-  "exerciseDemoFeel": "Deberías sentir",
+  "exerciseDemoSteps": "Pasos",
+  "exerciseDemoFeel": "Deberías notar",
   "exerciseDemoAvoid": "Evita",
   "exerciseDemoEasier": "Más fácil",
   "exerciseDemoSides": "Lados",
-  "exerciseDemoNotReviewed": "Aún no revisado por una persona cualificada"
+  "exerciseDemoNotReviewed": "Aún no lo ha revisado una persona cualificada"
 }

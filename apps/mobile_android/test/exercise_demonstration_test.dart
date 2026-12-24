@@ -4,6 +4,7 @@
 // at a large text size.
 
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -15,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/exercise_demo_gate.dart';
+import '../lib/exercise_demo_pose.dart';
 import '../lib/exercise_demonstration.dart';
 import '../lib/exercise_demos.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -281,6 +283,51 @@ void main() {
       expect(SchedulerBinding.instance.transientCallbackCount, 0);
     });
 
+    testWidgets('iOS Reduce Motion alone: the still pose, and no ticker',
+        (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.pumpWidget(figure());
+      expect(MediaQuery.disableAnimationsOf(tester.element(_figure)), isFalse);
+      expect(SchedulerBinding.instance.transientCallbackCount, 0);
+      expect(painter(tester).position.value, demo.movement.stillAt);
+      await tester.pump(const Duration(seconds: 2));
+      expect(painter(tester).position.value, demo.movement.stillAt);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await tester.pump();
+      expect(SchedulerBinding.instance.transientCallbackCount, 1,
+          reason: 'turned off while on screen, the loop starts');
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      await tester.pump();
+      expect(SchedulerBinding.instance.transientCallbackCount, 0,
+          reason: 'turned on while on screen, the loop stops');
+      expect(painter(tester).position.value, demo.movement.stillAt);
+    });
+
+    test('a drawing that throws leaves the canvas as it found it', () {
+      final json = poseFile('squat');
+      final movement = DemoMovement.fromJson(json);
+      movement.keyframes.first.angles.remove('head');
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder);
+      final before = canvas.getSaveCount();
+      ExerciseDemoPainter(
+        movement: movement,
+        position: const AlwaysStoppedAnimation(0),
+        ink: const Color.from(alpha: 1, red: 0, green: 0, blue: 0),
+        muted: const Color.from(alpha: 1, red: 0, green: 0, blue: 0),
+        accent: const Color.from(alpha: 1, red: 0, green: 0, blue: 0),
+        surface: const Color.from(alpha: 1, red: 0, green: 0, blue: 0),
+      ).paint(canvas, const Size(320, 200));
+      expect(canvas.getSaveCount(), before);
+      recorder.endRecording().dispose();
+    });
+
     testWidgets('draws in the theme\'s colours, light and dark',
         (tester) async {
       for (final theme in [ThemeData.light(), ThemeData.dark()]) {
@@ -312,6 +359,7 @@ void main() {
       )));
       for (final heading in [
         'Set up',
+        'Steps',
         'You should feel',
         'Avoid',
         'Easier',

@@ -28755,6 +28755,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exerciseDemoSetup => 'Mise en place';
 
   @override
+  String get exerciseDemoSteps => 'Étapes';
+
+  @override
   String get exerciseDemoFeel => 'Vous devriez sentir';
 
   @override

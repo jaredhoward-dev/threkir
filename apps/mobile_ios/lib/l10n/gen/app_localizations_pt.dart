@@ -28687,10 +28687,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exerciseDemoSetup => 'Preparação';
 
   @override
-  String get exerciseDemoFeel => 'O que deve sentir';
+  String get exerciseDemoSteps => 'Passos';
 
   @override
-  String get exerciseDemoAvoid => 'A evitar';
+  String get exerciseDemoFeel => 'Deve sentir';
+
+  @override
+  String get exerciseDemoAvoid => 'Evite';
 
   @override
   String get exerciseDemoEasier => 'Mais fácil';
@@ -57361,6 +57364,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exerciseDemoSetup => 'Preparação';
+
+  @override
+  String get exerciseDemoSteps => 'Passos';
 
   @override
   String get exerciseDemoFeel => 'Você deve sentir';

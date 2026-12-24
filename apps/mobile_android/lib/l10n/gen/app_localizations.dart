@@ -43930,6 +43930,12 @@ abstract class AppLocalizations {
   /// **'Set up'**
   String get exerciseDemoSetup;
 
+  /// Heading above the numbered steps in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get exerciseDemoSteps;
+
   /// Heading above the muscles or sensation an exercise should produce, in its how-to text
   ///
   /// In en, this message translates to:
