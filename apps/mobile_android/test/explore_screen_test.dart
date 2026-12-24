@@ -30,6 +30,7 @@ import 'pump_until.dart';
 import 'shell_harness.dart';
 import 'store_write_watch.dart';
 import 'supabase_test_init.dart';
+import 'worst_case_layout.dart';
 
 // The Explore map (issue #1558, decisions § 2886): one map whose layers are
 // switches in Filters, a sheet that counts what is in view and becomes a
@@ -459,6 +460,26 @@ void main() {
     await _settle(tester, _count(1), 'one route in view');
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
+    expectMapPageSeat(tester);
+  });
+
+  worstCaseTestWidgets('Explore, its stack in the seat above the sheet',
+      (tester, locale) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: ExploreScreen(
+        apiClient: api,
+        preferences: await _prefs(tester),
+        quietFixes: () => const Stream.empty(),
+        geocodingFetcher: (_) async => '[]',
+      ),
+    ));
+    await _settle(
+        tester,
+        find.text(l10nFor(locale).exploreInView(1)),
+        'one route in view');
+    await tester.pump(const Duration(milliseconds: 400));
     expectMapPageSeat(tester);
   });
 
