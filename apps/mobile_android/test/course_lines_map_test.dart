@@ -10,6 +10,7 @@ import '../lib/screens/course_lines_map_screen.dart';
 import '../lib/widgets/course_lines_map.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
 import '../lib/widgets/race_preflight_dialog.dart';
+import 'map_page_actions.dart';
 
 // #1305: the course map draws a course's start and finish timing lines, and
 // the race director's Arm preflight asks on a warning and blocks on an error.
@@ -159,6 +160,11 @@ void main() {
       await tester.drag(full, const Offset(-120, 60));
       await tester.pump();
       expect(tester.widget(whole), isA<MapRoundButton>());
+      // A map to look at: no action of its own, so no filled button, no
+      // labelled one and nothing in the bar (issue #1631 rules 5 and 6).
+      expectMapPageActions(tester, filled: null);
+      expect(tester.widget<AppBar>(find.byType(AppBar)).actions ?? const [],
+          isEmpty);
       expect(tester.getBottomLeft(whole).dy,
           lessThanOrEqualTo(tester.getTopLeft(find.byTooltip('Zoom in')).dy));
       expect(tester.getTopLeft(find.byTooltip('Zoom in')), zoomIn);
