@@ -485,6 +485,7 @@ class _ImportScreenState extends State<ImportScreen> {
     final userId = api?.userId;
     var pushDeferredCount = 0;
     var alreadyStoredCount = 0;
+    var inTrashCount = 0;
     var parkedCount = 0;
     if (api != null && userId != null && savedRuns.isNotEmpty) {
       if (mounted) setState(() => _status = l10n.importStatusSyncingToCloud);
@@ -518,7 +519,10 @@ class _ImportScreenState extends State<ImportScreen> {
           parkedCount = stored
               .where((id) => widget.runStore.blockedReason(id) != null)
               .length;
-          alreadyStoredCount = stored.length - parkedCount;
+          inTrashCount = outcome.inTrash
+              .where((id) => widget.runStore.blockedReason(id) == null)
+              .length;
+          alreadyStoredCount = stored.length - parkedCount - inTrashCount;
           savedRuns.removeWhere((r) => stored.contains(r.id));
         }
         // Mark only the runs that successfully uploaded — same
@@ -558,6 +562,9 @@ class _ImportScreenState extends State<ImportScreen> {
       );
       if (alreadyStoredCount > 0) {
         _status = '$_status\n${l10n.importStatusAlreadyHere(alreadyStoredCount)}';
+      }
+      if (inTrashCount > 0) {
+        _status = '$_status\n${l10n.recentlyDeletedRunsNotAdded(inTrashCount)}';
       }
       if (parkedCount > 0) {
         _status = '$_status\n${l10n.historySyncBlocked(parkedCount)}';

@@ -5,12 +5,15 @@ import 'dart:typed_data';
 import 'package:api_client/api_client.dart';
 import 'package:archive/archive.dart';
 import 'package:core_models/core_models.dart' as cm;
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/backup.dart';
 import '../lib/imported_run_id.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/restore_warning.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_run_store.dart';
@@ -30,6 +33,9 @@ String _run(int n) => '22222222-2222-4222-8222-00000000000$n';
 typedef _Row = Map<String, dynamic>;
 
 class _Database {
+  final trash = <String>{};
+  final trashedExternalIds = <String>{};
+  bool trashUnread = false;
   final runs = <String, _Row>{};
   final routes = <String, _Row>{};
   final gym = <String, _Row>{};
@@ -104,14 +110,23 @@ class _Account extends ApiClient {
   @override
   Future<void> upsertRouteRowRaw(_Row row) async => db.put(db.routes, row, uid);
   @override
-  Future<void> upsertRunRowRaw(_Row row) async {
+  Future<bool> upsertRunRowRaw(_Row row) async {
     final route = row['route_id'];
     if (route != null && !db.routes.containsKey(route)) {
       throw const PostgrestException(
           message: 'violates "runs_route_id_fkey"', code: '23503');
     }
+    if (db.trash.contains(row['id']) ||
+        db.trashedExternalIds.contains(row['external_id'])) {
+      return false;
+    }
     db.put(db.runs, row, uid);
+    return true;
   }
+
+  @override
+  Future<Set<String>> trashedRunIds() async =>
+      db.trashUnread ? throw const SocketException('offline') : db.trash;
 
   @override
   Future<void> upsertGymWorkoutRowRaw(_Row row) async =>
@@ -255,6 +270,31 @@ void main() {
     expect(res.runsAlreadyHere, 1);
     expect(res.runsImported, 2);
     expect(res.warnings, isEmpty);
+  });
+
+  test('a run in Recently deleted is counted apart, and none of its files go up',
+      () async {
+    final db = _Database()..trash.add(_run(1));
+    final res = await into(db, _alice);
+    expect(res.runsInTrash, 1);
+    expect(res.runsImported, 2);
+    expect(res.warnings, isEmpty);
+    expect(db.runs.keys, isNot(contains(_run(1))));
+    expect(db.files.where((f) => f.contains(_run(1))), isEmpty);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final notes = restoreResultNotes(l10n, res);
+    expect(notes, contains(l10n.recentlyDeletedRunsNotAdded(1)));
+    expect(notes, isNot(contains(l10n.importStatusAlreadyHere(1))));
+  });
+
+  test('one the account skips is never called restored', () async {
+    final db = _Database()
+      ..trashUnread = true
+      ..trash.add(_run(1))
+      ..trashedExternalIds.add('strava:3');
+    final res = await into(db, _alice);
+    expect(res.runsInTrash, 2);
+    expect(res.runsImported, 1);
   });
 
   test('a run the account did not hold is marked as brought back, one it holds '

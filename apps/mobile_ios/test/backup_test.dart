@@ -172,8 +172,9 @@ class _CapturingOnlineApi extends ApiClient {
   Future<bool> fetchHealthDataConsented() async => true;
 
   @override
-  Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {
+  Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async {
     upsertedRuns.add(Map<String, dynamic>.from(row));
+    return true;
   }
 }
 
