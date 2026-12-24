@@ -404,6 +404,21 @@ const handler = makeMcpHandler({
       return data as unknown as AskedChange;
     },
   },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3272).
+  routineEdits: {
+    requestRoutineEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_routine_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'gym_routine_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestRoutineDelete: async (token, routineId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_routine_delete', { p_routine_id: routineId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'gym_routine_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
+  },
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
   planUpkeep: {
     markWorkout: async (token, workoutId, done, confirmed) => {
