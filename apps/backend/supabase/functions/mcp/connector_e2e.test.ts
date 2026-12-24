@@ -1124,6 +1124,39 @@ Deno.test({
       }
     });
 
+    await t.step('a correction to a meal the runner logged waits for them, and the day follows their answer', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const answer = async (fn: string, body: unknown) =>
+        await (await rest(runner.token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) })).json();
+      const added = await rest(runner.token, '/rest/v1/food_log', {
+        method: 'POST',
+        headers: { ...json, Prefer: 'return=representation' },
+        body: JSON.stringify({ user_id: runner.userId, item_name: 'E2E typed in the app', meal_slot: 'lunch', calories: 300 }),
+      });
+      assertEquals(added.status, 201, 'first-party food_log');
+      const entry_id: string = (await added.json())[0].id;
+      const kcal = async () => (await (await rest(runner.token, `/rest/v1/food_log?select=calories&id=eq.${entry_id}`)).json())[0]?.calories;
+      try {
+        const args = { request_id: crypto.randomUUID(), entry_id, calories: 450 };
+        refused(await runnerMcp.call('update_food_entry', { entry_id, calories: 450 }), 'update_food_entry on an entry the runner logged');
+        refused(await runnerMcp.call('request_food_entry_edit', args), 'request_food_entry_edit without the edit level');
+        await setLevel(runner.token, clientId, 'edit');
+        const asked = ok(await runnerMcp.call('request_food_entry_edit', args), 'request_food_entry_edit');
+        assertEquals([asked.kind, asked.status, asked.fields, asked.repeated], ['food', 'waiting', ['calories'], false]);
+        const again = ok(await runnerMcp.call('request_food_entry_edit', args), 'request_food_entry_edit sent twice');
+        assertEquals([again.change_id, again.repeated], [asked.change_id, true], 'a retry asks nothing new');
+        assertEquals(await kcal(), 300, 'asking changed nothing');
+        refused(await alexMcp.call('request_food_entry_edit', { ...args, request_id: crypto.randomUUID() }), "request_food_entry_edit on another runner's entry");
+        assertEquals(await answer('answer_change_request', { p_id: asked.change_id, p_approve: true }), 'applied', 'the runner approves');
+        assertEquals(await kcal(), 450, 'approved, it applies');
+        assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', 'the runner undoes it');
+        assertEquals(await kcal(), 300, 'the undo puts it back');
+      } finally {
+        await setLevel(runner.token, clientId, 'add');
+        await (await rest(runner.token, `/rest/v1/food_log?id=eq.${entry_id}`, { method: 'DELETE' })).body?.cancel();
+      }
+    });
+
     await t.step('saved routes are listed without where they are, and no app may change one yet', async () => {
       const app = async (path: string) => {
         const res = await rest(alex.token, path);
