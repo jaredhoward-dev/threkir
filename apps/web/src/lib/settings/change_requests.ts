@@ -354,22 +354,33 @@ export const APP_SETTINGS: Record<string, { label: MessageKey; values: Record<st
 	weight_unit: { label: 'prefs.weightUnit', values: { kg: 'prefs.kilograms', lbs: 'prefs.pounds' } },
 };
 
+const PACE = 'units_pace_format';
+
 /// One line: the setting by its own name, and its value before and after. A
 /// setting or a value this build does not know is not put in words.
 function settingText(r: ChangeRequest, w: Wording): ChangeText {
 	const name = text(r.before.setting);
 	const known = name && Object.hasOwn(APP_SETTINGS, name) ? APP_SETTINGS[name] : null;
 	if (!known || r.after.setting !== name) return { lines: [], partial: true };
-	const say = (v: unknown): string[] | null => {
+	const say = (of: (typeof APP_SETTINGS)[string], v: unknown): string[] | null => {
 		if (v === null || v === undefined) return [w.m('waiting.settingDefault')];
-		if (typeof v !== 'string' || !Object.hasOwn(known.values, v)) return null;
-		const label = known.values[v];
+		if (typeof v !== 'string' || !Object.hasOwn(of.values, v)) return null;
+		const label = of.values[v];
 		return [typeof label === 'string' ? w.m(label) : label.text];
 	};
-	const from = say(r.before.value);
-	const to = say(r.after.value);
+	const from = say(known, r.before.value);
+	const to = say(known, r.after.value);
 	if (!from || !to || same(from, to)) return { lines: [], partial: true };
-	return { lines: [{ label: w.m(known.label), before: from, after: to }], partial: r.partial };
+	const lines: ChangeLine[] = [{ label: w.m(known.label), before: from, after: to }];
+	// The pace format the distance unit takes with it, as the unit picker does.
+	if (PACE in r.before || PACE in r.after) {
+		const pace = APP_SETTINGS[PACE];
+		const was = say(pace, r.before[PACE]);
+		const becomes = say(pace, r.after[PACE]);
+		if (name !== 'preferred_unit' || !was || !becomes || same(was, becomes)) return { lines, partial: true };
+		lines.push({ label: w.m(pace.label), before: was, after: becomes });
+	}
+	return { lines, partial: r.partial };
 }
 
 /// What a waiting or applied edit changes, and nothing it leaves alone.

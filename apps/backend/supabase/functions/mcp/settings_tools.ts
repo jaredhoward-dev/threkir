@@ -73,8 +73,13 @@ export function settingRefusal(setting: unknown): string {
   return `Nothing was changed and nothing was asked: a connected app cannot change ${named}. Only the runner can, in Threkir under Settings. You can ask to change only ${SETTING_NAMES.join(', ')}.`;
 }
 
+/// The one setting null cannot be asked for: without its key the profile's
+/// own copy of the unit decides, so there is no default to go back to.
+export const NO_DEFAULT: SettingName = 'preferred_unit';
+
 export function valueRefusal(setting: SettingName): string {
-  return `Nothing was changed and nothing was asked: "value" for ${setting} must be one of ${SETTINGS[setting].join(', ')}, or null for the app's own default.`;
+  const or = setting === NO_DEFAULT ? '. It has no default to go back to, so null is not taken' : ", or null for the app's own default";
+  return `Nothing was changed and nothing was asked: "value" for ${setting} must be one of ${SETTINGS[setting].join(', ')}${or}.`;
 }
 
 function refusal(text: string) {
@@ -100,7 +105,7 @@ export function registerSettingsTools(
     {
       title: 'Display settings',
       description:
-        `Five of the runner's display settings in Threkir, and no others: ${LIST_TEXT}. "value" is what the runner chose, or null when they have not chosen, in which case the app uses "app_default" (except that an unset week_start_day shows as the usual day for the runner's region, and an unset weight_unit follows the distance unit). One of the runner's devices can be set differently from this. No other setting can be read here: nothing about privacy, sharing, safety, notifications, health or the account.`,
+        `Five of the runner's display settings in Threkir, and no others: ${LIST_TEXT}. "value" is what the runner chose, or null when they have not chosen, in which case the app uses "app_default"; preferred_unit is the unit the runner sees, from their profile when they never chose one in Settings (except that an unset week_start_day shows as the usual day for the runner's region, and an unset weight_unit follows the distance unit). One of the runner's devices can be set differently from this. No other setting can be read here: nothing about privacy, sharing, safety, notifications, health or the account.`,
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -122,7 +127,7 @@ export function registerSettingsTools(
     {
       title: 'Ask the runner to approve a change to a display setting',
       description:
-        `Asks the runner to approve a new value for one display setting, one setting a call: ${LIST_TEXT}. Use it only when the runner asks for that setting to change; call list_settings first and tell them the old value and the new one. "value" null asks to go back to the app's own default. Every other setting is refused by name and can only be changed by the runner in Threkir: privacy, sharing, safety, notifications, health, payments, the account, connected apps and anything set per device. This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. They can undo it there afterwards. A new request about the same setting replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time, and connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
+        `Asks the runner to approve a new value for one display setting, one setting a call: ${LIST_TEXT}. Use it only when the runner asks for that setting to change; call list_settings first and tell them the old value and the new one. "value" null asks to go back to the app's own default, except for preferred_unit, which takes only km or mi. Changing preferred_unit also moves units_pace_format between min_per_km and min_per_mi to match, as Threkir's own unit picker does, and leaves kph or mph alone: when the reply's "also_changes" names units_pace_format, tell the runner that too. Threkir shows them both. Every other setting is refused by name and can only be changed by the runner in Threkir: privacy, sharing, safety, notifications, health, payments, the account, connected apps and anything set per device. This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. They can undo it there afterwards. A new request about the same setting replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time, and connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
       inputSchema: strictInput<SettingChangeRequest>({
         type: 'object',
         properties: {
@@ -133,7 +138,7 @@ export function registerSettingsTools(
               'A new UUID you make up for this one request. Send the same request_id again only to retry the same call (after a timeout or a lost reply): a repeat answers how the first one stands and asks nothing new.',
           },
           setting: { type: 'string', minLength: 1, maxLength: 64, description: `One of ${SETTING_NAMES.join(', ')}.` },
-          value: { type: ['string', 'null'], maxLength: 32, description: "One of the setting's choices, or null for the app's own default." },
+          value: { type: ['string', 'null'], maxLength: 32, description: "One of the setting's choices, or null for the app's own default (not for preferred_unit)." },
         },
         required: ['request_id', 'setting', 'value'],
         additionalProperties: false,
@@ -143,7 +148,7 @@ export function registerSettingsTools(
     async (args, ctx) => {
       if (!isSettingName(args.setting)) return refusal(settingRefusal(args.setting));
       const choices: readonly string[] = SETTINGS[args.setting];
-      if (args.value !== null && !choices.includes(args.value)) return refusal(valueRefusal(args.setting));
+      if (args.value === null ? args.setting === NO_DEFAULT : !choices.includes(args.value)) return refusal(valueRefusal(args.setting));
       try {
         const asked = await deps.requestChange(tokenOf(ctx.http?.authInfo), {
           request_id: args.request_id,
@@ -155,6 +160,7 @@ export function registerSettingsTools(
           kind: 'setting' as const,
           setting: args.setting,
           action: 'edit' as const,
+          also_changes: Array.isArray(asked.fields) && asked.fields.includes('units_pace_format') ? ['units_pace_format'] : [],
           status: asked.status,
           expires_at: asked.expires_at,
           repeated: asked.repeated === true,

@@ -5,12 +5,13 @@
 --
 --   1. The list is what it is said to be, and each setting has its values.
 --   2. Reading: the five, the runner's own, nothing else of the bag.
---   3. Asking, approving and undoing; the distance unit's second copy.
+--   3. Asking, approving and undoing; the distance unit, read from the bag or the
+--      profile, with the pace format that follows it.
 --   4. Stale only when the same setting changed.
 --   5. Every other setting is refused by name, and so is a wrong value.
 --   6. Switches, page, level, session, another runner, a retry, one request a setting.
 begin;
-select plan(60);
+select plan(87);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@settings.local', '', now(), now()
@@ -141,11 +142,11 @@ select is(mcp_tool_flags() -> 'settings', 'true'::jsonb, 'the switch is one of t
 select is(pg_temp.app('mcp_list_settings()'),
   jsonb_build_object('settings', jsonb_build_array(
     jsonb_build_object('setting', 'default_activity_type', 'value', null, 'choices', '["run", "walk", "hike", "cycle", "stroller"]'::jsonb, 'app_default', 'run'),
-    jsonb_build_object('setting', 'preferred_unit', 'value', null, 'choices', '["km", "mi"]'::jsonb, 'app_default', 'km'),
+    jsonb_build_object('setting', 'preferred_unit', 'value', 'km', 'choices', '["km", "mi"]'::jsonb, 'app_default', 'km'),
     jsonb_build_object('setting', 'units_pace_format', 'value', 'kph', 'choices', '["min_per_km", "min_per_mi", "kph", "mph"]'::jsonb, 'app_default', 'min_per_km'),
     jsonb_build_object('setting', 'week_start_day', 'value', null, 'choices', '["monday", "sunday"]'::jsonb, 'app_default', 'monday'),
     jsonb_build_object('setting', 'weight_unit', 'value', null, 'choices', '["kg", "lbs"]'::jsonb, 'app_default', 'kg'))),
-  'the app reads the five, the runner''s choice where there is one, and null for a stored value that is none of the choices');
+  'the app reads the five, the runner''s choice where there is one, the unit from the profile when the bag has none, and null for a stored value that is none of the choices');
 select doesnt_match(pg_temp.app('mcp_list_settings()')::text, 'privacy|public|71\.5|body_weight|resting|48|time_zone|UTC|stone|map_style|dark',
   'and nothing else the bag holds');
 
@@ -185,13 +186,77 @@ select is(pg_temp.bag(), (select bag from kept) - 'units_pace_format', 'which ta
 select is(pg_temp.undo((select v from t where k = 'clear')), 'undone', 'and its undo');
 select is(pg_temp.bag(), (select bag from kept), 'puts the choice back');
 
+-- The distance unit: the bag, else the profile's column, and the pace format with it.
+create function pg_temp.units() returns text language sql as $$
+  select concat_ws('/', coalesce(s.prefs ->> 'preferred_unit', 'none'), coalesce(p.preferred_unit, 'null'),
+                   coalesce(s.prefs ->> 'units_pace_format', 'none'))
+    from public.user_profiles p join public.user_settings s on s.user_id = p.id where p.id = pg_temp.id('00a1');
+$$;
+create function pg_temp.set_units(p_bag text, p_column text, p_pace text) returns void language sql as $$
+  delete from public.change_requests where user_id = pg_temp.id('00a1');
+  update public.user_profiles set preferred_unit = p_column where id = pg_temp.id('00a1');
+  update public.user_settings
+     set prefs = (prefs - 'preferred_unit' - 'units_pace_format')
+                 || jsonb_strip_nulls(jsonb_build_object('preferred_unit', p_bag, 'units_pace_format', p_pace))
+   where user_id = pg_temp.id('00a1');
+$$;
+create function pg_temp.listed_unit() returns text language sql as $$
+  select pg_temp.app('mcp_list_settings()') -> 'settings' -> 1 ->> 'value';
+$$;
+
 insert into t select 'unit', pg_temp.app(pg_temp.ask('preferred_unit', 'mi'));
+select is(pg_temp.listed() -> 0 -> 'after', '{"setting": "preferred_unit", "value": "mi"}'::jsonb,
+  'a runner who reads speed is shown the unit alone, as a speed does not follow it');
 select is(pg_temp.answer((select v from t where k = 'unit')), 'applied', 'the distance unit is approved');
-select is((select pg_temp.bag() ->> 'preferred_unit' || '/' || p.preferred_unit from user_profiles p where p.id = pg_temp.id('00a1')), 'mi/mi',
-  'and written where the app''s own picker writes it, the bag and the profile');
+select is(pg_temp.units(), 'mi/mi/kph', 'and written where the app''s own picker writes it, the bag and the profile, with the speed left alone');
 select is(pg_temp.undo((select v from t where k = 'unit')), 'undone', 'its undo');
-select is((select coalesce(pg_temp.bag() ->> 'preferred_unit', 'none') || '/' || p.preferred_unit from user_profiles p where p.id = pg_temp.id('00a1')), 'none/km',
-  'puts both back');
+select is(pg_temp.bag() || jsonb_build_object('u', pg_temp.units()), (select bag from kept) || '{"u": "none/km/kph"}', 'puts all of it back');
+
+select pg_temp.set_units(null, 'mi', null);
+select is(pg_temp.listed_unit(), 'mi', 'with no key in the bag the unit is the profile''s, as the app reads it');
+select is(pg_temp.app_error(pg_temp.ask('preferred_unit', 'mi')), 'MCPV1 change: nothing would change; preferred_unit is already that',
+  'so asking for the unit the runner already sees is refused');
+insert into t select 'column', pg_temp.app(pg_temp.ask('preferred_unit', 'km'));
+select is(pg_temp.listed() -> 0 -> 'before' ->> 'value', 'mi', 'and a change is shown from the unit they see');
+select is(pg_temp.answer((select v from t where k = 'column')), 'applied', 'approved');
+select is(pg_temp.units(), 'km/km/min_per_km', 'the bag, the profile and the pace all say kilometres');
+select is(pg_temp.undo((select v from t where k = 'column')), 'undone', 'undone');
+select is(pg_temp.units(), 'none/mi/none', 'the bag has no key again and the profile its miles');
+
+select pg_temp.set_units('km', 'mi', 'min_per_km');
+select is(pg_temp.listed_unit(), 'km', 'where the bag and the profile disagree the bag wins, as in the app');
+select is(left(pg_temp.app_error(pg_temp.ask('preferred_unit', 'km')), 35), 'MCPV1 change: nothing would change;', 'so the bag''s unit cannot be asked for');
+insert into t select 'to mi', pg_temp.app(pg_temp.ask('preferred_unit', 'mi'));
+select is((select v -> 'fields' from t where k = 'to mi'), '["units_pace_format", "value"]'::jsonb, 'the app is told the pace format goes with it');
+select is(jsonb_build_array(pg_temp.listed() -> 0 -> 'before', pg_temp.listed() -> 0 -> 'after'),
+  '[{"setting": "preferred_unit", "value": "km", "units_pace_format": "min_per_km"},
+    {"setting": "preferred_unit", "value": "mi", "units_pace_format": "min_per_mi"}]'::jsonb,
+  'and the runner sees both changes before and after');
+select is(pg_temp.answer((select v from t where k = 'to mi')), 'applied', 'approved');
+select is(pg_temp.units(), 'mi/mi/min_per_mi', 'minutes per kilometre became minutes per mile, as the app''s picker does');
+select is(pg_temp.undo((select v from t where k = 'to mi')), 'undone', 'undone');
+select is(pg_temp.units(), 'km/mi/min_per_km', 'each of the three is as it was, the profile''s differing unit included');
+
+select pg_temp.set_units('mi', 'mi', 'min_per_mi');
+insert into t select 'to km', pg_temp.app(pg_temp.ask('preferred_unit', 'km'));
+select is(pg_temp.answer((select v from t where k = 'to km')), 'applied', 'the other way is approved');
+select is(pg_temp.units(), 'km/km/min_per_km', 'and minutes per mile became minutes per kilometre');
+select is(pg_temp.undo((select v from t where k = 'to km')), 'undone', 'undone');
+select is(pg_temp.units(), 'mi/mi/min_per_mi', 'it is miles again');
+select is(pg_temp.app_error(pg_temp.ask('preferred_unit', null)), 'MCPV1 change: preferred_unit has no default to go back to; ask for km or mi',
+  'the unit cannot be cleared: the profile''s copy would still decide it');
+insert into t select 'pace moved', pg_temp.app(pg_temp.ask('preferred_unit', 'km'));
+update user_settings set prefs = prefs || '{"units_pace_format": "mph"}' where user_id = pg_temp.id('00a1');
+select is(pg_temp.answer((select v from t where k = 'pace moved')), 'stale', 'the runner choosing a pace format meanwhile makes a unit request stale');
+
+select pg_temp.set_units(null, null, 'mph');
+select is(pg_temp.listed_unit(), null, 'a runner with no unit anywhere has none chosen');
+insert into t select 'no column', pg_temp.app(pg_temp.ask('preferred_unit', 'mi'));
+select is(pg_temp.answer((select v from t where k = 'no column')), 'applied', 'and can be given one');
+select is(pg_temp.units(), 'mi/mi/mph', 'in the bag and the profile');
+select is(pg_temp.undo((select v from t where k = 'no column')), 'undone', 'whose undo');
+select is(pg_temp.units(), 'none/null/mph', 'leaves the profile with none again');
+select pg_temp.set_units(null, 'km', 'kph');
 select pg_temp.clear();
 
 -- ── 4. Stale ──

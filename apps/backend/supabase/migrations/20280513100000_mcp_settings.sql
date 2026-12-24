@@ -20,8 +20,14 @@
 --   * The item has no row of its own, so its id is made from the runner and the
 --     setting, and its fingerprint is that one key: the runner changing the
 --     same setting meanwhile makes the request stale, any other key does not.
---   * preferred_unit is also user_profiles.preferred_unit, which the app's own
---     picker writes with the bag key; so does this, and the undo puts both back.
+--   * preferred_unit is read as the app reads it: the bag key, and without one
+--     user_profiles.preferred_unit, which a new account gets from its region.
+--     An approved change writes both, as the app's own picker does, and moves
+--     units_pace_format between min_per_km and min_per_mi with it, leaving kph
+--     and mph alone; the request shows that second change before and after.
+--     The undo puts back all three exactly, a null column included. null is
+--     refused for this one setting: taking the bag key out would leave the
+--     column deciding, so there is no default to go back to.
 --
 -- Replaced, each from its latest definition: public.mcp_tool_flags,
 -- private.mcp_first_page_listing and private.mcp_capability_reads
@@ -162,7 +168,8 @@ $$;
 revoke execute on function private.mcp_setting_choices() from public, anon, authenticated;
 
 -- The runner's choice for a setting on the list, or null: for none, and for a
--- stored value the list does not hold.
+-- stored value the list does not hold. The distance unit falls back to the
+-- profile's column, as the app does.
 create or replace function private.mcp_setting_chosen(p_user_id uuid, p_setting text)
 returns text
 language sql
@@ -170,15 +177,37 @@ stable
 security definer
 set search_path = ''
 as $$
-  select s.prefs ->> c.setting
+  select coalesce(
+    (select s.prefs ->> c.setting
+       from public.user_settings s
+      where s.user_id = p_user_id
+        and jsonb_typeof(s.prefs -> c.setting) = 'string'
+        and s.prefs ->> c.setting = any (c.choices)),
+    case when c.setting = 'preferred_unit' then
+      (select p.preferred_unit from public.user_profiles p
+        where p.id = p_user_id and p.preferred_unit = any (c.choices)) end)
     from private.mcp_setting_choices() c
-    join public.user_settings s on s.user_id = p_user_id
-   where c.setting = p_setting
-     and jsonb_typeof(s.prefs -> c.setting) = 'string'
-     and s.prefs ->> c.setting = any (c.choices);
+   where c.setting = p_setting;
 $$;
 
 revoke execute on function private.mcp_setting_chosen(uuid, text) from public, anon, authenticated;
+
+-- The pace format the app's unit picker would leave behind: minutes per
+-- kilometre or mile follow the unit, a speed is a choice of its own and stays.
+create or replace function private.setting_pace_for_unit(p_user_id uuid, p_unit text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when coalesce(private.mcp_setting_chosen(p_user_id, 'units_pace_format'), 'min_per_km') in ('kph', 'mph')
+              then private.mcp_setting_chosen(p_user_id, 'units_pace_format')
+              when p_unit = 'mi' then 'min_per_mi'
+              else 'min_per_km' end;
+$$;
+
+revoke execute on function private.setting_pace_for_unit(uuid, text) from public, anon, authenticated, service_role;
 
 create or replace function private.setting_item_id(p_user_id uuid, p_setting text)
 returns uuid
@@ -239,29 +268,34 @@ declare
   v_setting text := p_request.before ->> 'setting';
   v_value text := p_request.after ->> 'value';
   v_original jsonb;
+  v_set jsonb;
 begin
   if not exists (select 1 from private.mcp_setting_choices() c
-                  where c.setting = v_setting and (v_value is null or v_value = any (c.choices))) then
+                  where c.setting = v_setting and (v_value is null or v_value = any (c.choices)))
+     or (v_setting = 'preferred_unit' and v_value is null) then
     return null;
   end if;
   v_original := jsonb_build_object(
     'setting', v_setting,
     'had', coalesce((select s.prefs ? v_setting from public.user_settings s where s.user_id = p_request.user_id), false),
     'value', (select s.prefs -> v_setting from public.user_settings s where s.user_id = p_request.user_id));
+  v_set := case when v_value is null then '{}'::jsonb else jsonb_build_object(v_setting, v_value) end;
 
-  insert into public.user_settings as s (user_id, prefs)
-  values (p_request.user_id, case when v_value is null then '{}'::jsonb else jsonb_build_object(v_setting, v_value) end)
-  on conflict (user_id) do update
-    set prefs = case when v_value is null then s.prefs - v_setting
-                     else s.prefs || jsonb_build_object(v_setting, v_value) end,
-        updated_at = now();
-
-  if v_setting = 'preferred_unit' and v_value is not null then
+  if v_setting = 'preferred_unit' then
     v_original := v_original || jsonb_build_object(
-      'profile_unit', (select p.preferred_unit from public.user_profiles p where p.id = p_request.user_id));
+      'profile_unit', (select p.preferred_unit from public.user_profiles p where p.id = p_request.user_id),
+      'pace_had', coalesce((select s.prefs ? 'units_pace_format' from public.user_settings s where s.user_id = p_request.user_id), false),
+      'pace_value', (select s.prefs -> 'units_pace_format' from public.user_settings s where s.user_id = p_request.user_id));
+    v_set := v_set || jsonb_build_object('units_pace_format', private.setting_pace_for_unit(p_request.user_id, v_value));
     update public.user_profiles p set preferred_unit = v_value
      where p.id = p_request.user_id and p.preferred_unit is distinct from v_value;
   end if;
+
+  insert into public.user_settings as s (user_id, prefs)
+  values (p_request.user_id, v_set)
+  on conflict (user_id) do update
+    set prefs = case when v_value is null then s.prefs - v_setting else s.prefs || v_set end,
+        updated_at = now();
   return v_original;
 end;
 $$;
@@ -275,19 +309,24 @@ set search_path = ''
 as $$
 declare
   v_setting text := p_request.original ->> 'setting';
+  v_prefs jsonb;
 begin
   if not exists (select 1 from private.mcp_setting_choices() c where c.setting = v_setting) then
     raise exception 'undo_setting_edit: % is not a setting a connected app can change', v_setting;
   end if;
-  update public.user_settings s
-     set prefs = case when (p_request.original ->> 'had')::boolean
-                      then s.prefs || jsonb_build_object(v_setting, p_request.original -> 'value')
-                      else s.prefs - v_setting end,
-         updated_at = now()
-   where s.user_id = p_request.user_id;
-  if p_request.original ->> 'profile_unit' in ('km', 'mi') then
+  select s.prefs into v_prefs from public.user_settings s where s.user_id = p_request.user_id;
+  v_prefs := case when (p_request.original ->> 'had')::boolean
+                  then v_prefs || jsonb_build_object(v_setting, p_request.original -> 'value')
+                  else v_prefs - v_setting end;
+  if p_request.original ? 'pace_had' then
+    v_prefs := case when (p_request.original ->> 'pace_had')::boolean
+                    then v_prefs || jsonb_build_object('units_pace_format', p_request.original -> 'pace_value')
+                    else v_prefs - 'units_pace_format' end;
+  end if;
+  update public.user_settings s set prefs = v_prefs, updated_at = now() where s.user_id = p_request.user_id;
+  if p_request.original ? 'profile_unit' then
     update public.user_profiles p set preferred_unit = p_request.original ->> 'profile_unit'
-     where p.id = p_request.user_id;
+     where p.id = p_request.user_id and p.preferred_unit is distinct from p_request.original ->> 'profile_unit';
   end if;
 end;
 $$;
@@ -327,7 +366,7 @@ end;
 $$;
 
 -- From 20280507100000, plus settings: the one key, and for the distance unit
--- the profile's copy. A setting nobody chose is an item like any other.
+-- the profile's copy and the pace format that moves with it. A setting nobody chose is an item like any other.
 create or replace function private.change_item_fingerprint(p_request public.change_requests)
 returns text
 language plpgsql
@@ -346,8 +385,10 @@ begin
     when 'setting' then md5(concat_ws('/',
       coalesce((select (s.prefs -> (p_request.before ->> 'setting'))::text from public.user_settings s
                  where s.user_id = p_request.user_id), 'none'),
-      case when p_request.before ->> 'setting' = 'preferred_unit'
-           then (select p.preferred_unit from public.user_profiles p where p.id = p_request.user_id) end))
+      case when p_request.before ->> 'setting' = 'preferred_unit' then concat_ws('/',
+        coalesce((select p.preferred_unit from public.user_profiles p where p.id = p_request.user_id), 'none'),
+        coalesce((select (s.prefs -> 'units_pace_format')::text from public.user_settings s
+                   where s.user_id = p_request.user_id), 'none')) end))
   end;
 end;
 $$;
@@ -421,7 +462,7 @@ $$;
 -- ─────────────────────────── Asking ───────────────────────────
 
 -- payload: { request_id, setting, value }. value is one of the setting's
--- choices, or null for the app's own default.
+-- choices, or null for the app's own default; preferred_unit takes no null.
 create or replace function public.mcp_request_setting_change(payload jsonb)
 returns jsonb
 language plpgsql
@@ -437,6 +478,7 @@ declare
   v_choices text[];
   v_value text;
   v_was text;
+  v_pace text;
 begin
   perform private.mcp_require_level('edit');
   if not private.mcp_settings_enabled() then
@@ -468,6 +510,9 @@ begin
       v_setting, array_to_string(v_choices, ', ') using errcode = 'MCPV1';
   end if;
   v_value := payload ->> 'value';
+  if v_setting = 'preferred_unit' and v_value is null then
+    raise exception 'change: preferred_unit has no default to go back to; ask for km or mi' using errcode = 'MCPV1';
+  end if;
 
   v_request.request_id := payload ->> 'request_id';
   v_request.payload_hash := encode(sha256(convert_to('setting' || (payload - 'request_id')::text, 'UTF8')), 'hex');
@@ -490,6 +535,15 @@ begin
   v_request.action := 'edit';
   v_request.before := jsonb_build_object('setting', v_setting, 'value', v_was);
   v_request.after := jsonb_build_object('setting', v_setting, 'value', v_value);
+  -- The pace format the unit takes with it, when that shows as a change too.
+  if v_setting = 'preferred_unit' then
+    v_pace := private.mcp_setting_chosen(v_uid, 'units_pace_format');
+    if coalesce(v_pace, 'min_per_km') <> private.setting_pace_for_unit(v_uid, v_value) then
+      v_request.before := v_request.before || jsonb_build_object('units_pace_format', v_pace);
+      v_request.after := v_request.after
+        || jsonb_build_object('units_pace_format', private.setting_pace_for_unit(v_uid, v_value));
+    end if;
+  end if;
   v_request.fingerprint := private.change_item_fingerprint(v_request);
   return private.store_change_request(v_request);
 end;
