@@ -11,6 +11,8 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/park_courses.dart' show CourseCheckpoint;
 import '../lib/screens/park_course_map_screen.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
+import 'map_page_seat.dart';
+import 'worst_case_layout.dart';
 
 const _lat = 37.4;
 const _lng = -78.4;
@@ -91,6 +93,28 @@ MapCameraReading _camera(WidgetTester tester) {
 typedef MapCameraReading = ({LatLng center, double zoom});
 
 void main() {
+  worstCaseTestWidgets('The full-screen course map, its stack in the seat',
+      (tester, locale) async {
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: ParkCourseMapScreen(
+        name: 'Beaver Lake Trail',
+        meta: '3.6 km · Trail',
+        line: _line,
+        checkpoints: const [
+          CourseCheckpoint(lat: _lat + 500 / _mPerDegLat, lng: _lng),
+        ],
+        distanceM: 2000,
+        onRun: () {},
+        directionsTo: (lat: _lat, lng: _lng),
+        launch: (_) async => true,
+        locateFn: () async => _fix(_lat, _lng),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+    expectMapPageSeat(tester);
+  });
+
   testWidgets('opens framed on the whole course, named, with Run this course '
       'and Directions below the map, each running the page\'s handler',
       (tester) async {

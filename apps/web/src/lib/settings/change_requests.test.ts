@@ -122,7 +122,7 @@ test('a setting shows by its own name with its value before and after, as the se
 });
 
 test('the settings it can word are the ones the database lets an app ask about, value for value', () => {
-	const sql = readFileSync(resolve('../backend/supabase/migrations/20280513100000_mcp_settings.sql'), 'utf8');
+	const sql = readFileSync(resolve('../backend/supabase/migrations/20280522100000_mcp_settings.sql'), 'utf8');
 	const body = sql.slice(sql.indexOf('function private.mcp_setting_choices()'));
 	const rows = [...body.slice(0, body.indexOf('$$;')).matchAll(/\('([a-z_]+)', array\[([^\]]+)\], '[a-z_]+'\)/g)];
 	assert.deepEqual(
@@ -153,6 +153,50 @@ test('a day of water shows as that day, in litres, and a day with none says so',
 	});
 	const cleared = changeText({ ...r, before: { water_ml: 3500 }, after: { water_ml: 0 } }, wording());
 	assert.deepEqual(cleared.lines, [{ label: 'Total for the day', before: ['3.5 L'], after: ['0 L'] }]);
+});
+
+test('a run edit shows its title, notes, activity type and did-not-finish in words', () => {
+	const r = request({
+		item_kind: 'run',
+		item_name: 'Morning run',
+		before: { title: 'Morning run', notes: null, activity_type: 'run', is_dnf: false },
+		after: { title: 'River loop', notes: 'Cut short at the bridge', activity_type: 'hike', is_dnf: true },
+	});
+	assert.equal(en[kindKey(r.kind)], 'Run');
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Name', before: ['Morning run'], after: ['River loop'] },
+			{ label: 'Notes', before: [], after: ['Cut short at the bridge'] },
+			{ label: 'Activity type', before: ['Run'], after: ['Trail run'] },
+			{ label: 'Did not finish', before: ['No'], after: ['Yes'] },
+		],
+		partial: false,
+	});
+	const kept = changeText({ ...r, before: { title: 'Same', is_dnf: true }, after: { title: 'Same', is_dnf: false } }, wording());
+	assert.deepEqual(
+		kept.lines,
+		[
+			{ label: 'Name', before: ['Same'], after: ['No change'] },
+			{ label: 'Did not finish', before: ['Yes'], after: ['No'] },
+		],
+		'a title sent unchanged is shown as staying',
+	);
+	const only = changeText({ ...r, before: { title: 'Same', notes: null }, after: { title: 'Same', notes: null } }, wording());
+	assert.deepEqual(
+		only,
+		{
+			lines: [
+				{ label: 'Name', before: ['Same'], after: ['No change'] },
+				{ label: 'Notes', before: [], after: ['No change'] },
+			],
+			partial: false,
+		},
+		'a request that changes nothing still shows the runner what was sent',
+	);
+	const meal = changeText({ ...r, kind: 'saved_meal', before: { name: 'Same', servings: 1 }, after: { name: 'Same', servings: 2 } }, wording());
+	assert.deepEqual(meal.lines.map((l) => l.label), ['Servings it makes'], 'which is a rule for runs only');
+	assert.equal(changeText({ ...r, before: { activity_type: 'run' }, after: { activity_type: 'swim' } }, wording()).lines[0].after[0], 'swim');
+	assert.equal(changeText({ ...r, before: { is_public: false }, after: { is_public: true } }, wording()).partial, true);
 });
 
 const food = (id: string | null, item_name: string, more: Record<string, unknown> = {}) => ({

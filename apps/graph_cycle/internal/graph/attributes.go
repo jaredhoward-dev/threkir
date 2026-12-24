@@ -27,17 +27,20 @@ func busyAttr(attr uint8) bool {
 	return attr&classMask == classArterial || attr&attrFast != 0
 }
 
-// strictQuietAttr is whether strict mode may travel along an edge.
+// strictQuietAttr is whether strict mode may travel along an edge by its
+// attributes alone. The searches ask strictQuiet, which also knows the streets
+// a request allows (allowed.go).
 func strictQuietAttr(attr uint8) bool {
 	return !busyAttr(attr) && attr&attrBarred == 0
 }
 
-// busyNode is whether any busy edge touches a node. The busy road's interior is
+// busyNode is whether any busy edge touches a node, an allowed street not being
+// one. The busy road's interior is
 // unusable in strict mode, but its nodes stay in the graph: that is what lets a
 // quiet street reach the far side of it.
 func (g *Graph) busyNode(n int32) bool {
 	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
-		if busyAttr(g.edgeAttr[e]) {
+		if g.busyEdge(e) {
 			return true
 		}
 	}
@@ -58,6 +61,17 @@ func roadClassFor(highway string) uint8 {
 		return classFootFirst
 	}
 	return classResidential
+}
+
+// edgeBetween returns the directed edge u→v, and whether the two nodes are
+// adjacent at all.
+func (g *Graph) edgeBetween(u, v int32) (int32, bool) {
+	for e := g.edgeHead[u]; e < g.edgeHead[u+1]; e++ {
+		if g.edgeTo[e] == v {
+			return e, true
+		}
+	}
+	return 0, false
 }
 
 // attrBetween returns the attribution of the directed edge u→v, and whether the

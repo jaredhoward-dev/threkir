@@ -1,10 +1,13 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type PlanWriteDeps } from './handler.ts';
 import {
+  PLAN_CREATE_SCHEMA,
+  PLAN_UPDATE_SCHEMA,
   type PlanCreatePayload,
   planCreatePayload,
   type PlanUpdatePayload,
   PlanWriteError,
+  type PlanWriteItem,
   planWriteErrorText,
   planWriteFailure,
 } from './session_writes.ts';
@@ -256,10 +259,10 @@ const STORED: SessionPlanDetailRow = {
     { id: '3d000000-0000-4000-8000-0000000000b4', position: 2, name: 'Empty', rounds: 1, rest_between_s: null, rest_between_rounds_s: null },
   ],
   items: [
-    { id: ITEM_ID, block_id: BLOCK_ID, position: 0, movement_name: 'Side plank', kind: 'hold', duration_s: 20, reps: null, per_side: true, tempo: '3-1-1', cue: 'Hips high' },
-    { id: '3d000000-0000-4000-8000-0000000000c2', block_id: BLOCK_ID, position: 1, movement_name: '', kind: 'rest', duration_s: 4000, reps: null, per_side: false, tempo: null, cue: null },
-    { id: '3d000000-0000-4000-8000-0000000000c3', block_id: '3d000000-0000-4000-8000-0000000000b2', position: 2, movement_name: 'Dead bug', kind: 'reps', duration_s: null, reps: 10, per_side: false, tempo: null, cue: null },
-    { id: '3d000000-0000-4000-8000-0000000000c4', block_id: null, position: 3, movement_name: 'Breathe', kind: 'flow', duration_s: null, reps: null, per_side: false, tempo: null, cue: null },
+    { id: ITEM_ID, block_id: BLOCK_ID, position: 0, movement_name: 'Side plank', kind: 'hold', duration_s: 20, reps: null, per_side: true, tempo: '3-1-1', cue: 'Hips high', repeats: 3, rest_s: 10, side_order: 'halfway' },
+    { id: '3d000000-0000-4000-8000-0000000000c2', block_id: BLOCK_ID, position: 1, movement_name: '', kind: 'rest', duration_s: 4000, reps: null, per_side: false, tempo: null, cue: null, repeats: 1, rest_s: null, side_order: 'alternate' },
+    { id: '3d000000-0000-4000-8000-0000000000c3', block_id: '3d000000-0000-4000-8000-0000000000b2', position: 2, movement_name: 'Dead bug', kind: 'reps', duration_s: null, reps: 10, per_side: false, tempo: null, cue: null, repeats: 20, rest_s: 600, side_order: 'alternate' },
+    { id: '3d000000-0000-4000-8000-0000000000c4', block_id: null, position: 3, movement_name: 'Breathe', kind: 'flow', duration_s: null, reps: null, per_side: false, tempo: null, cue: null, repeats: 1, rest_s: null, side_order: 'alternate' },
   ],
 };
 
@@ -314,6 +317,74 @@ Deno.test('an unknown field is refused by name at every level, before anything i
   }
 });
 
+const MOVES: PlanWriteItem[] = [
+  { movement_name: 'Leg swings, front to back', kind: 'flow', duration_s: 30, per_side: true },
+  { movement_name: 'Leg swings, side to side', kind: 'flow', duration_s: 30, per_side: true },
+  { movement_name: 'Curl-up', kind: 'hold', duration_s: 10, repeats: 3, rest_s: 10 },
+  { movement_name: 'Bird dog', kind: 'hold', duration_s: 10, per_side: true, repeats: 3, side_order: 'alternate' },
+  { movement_name: 'Side plank', kind: 'hold', duration_s: 10, per_side: true, repeats: 20, rest_s: 600, side_order: 'halfway' },
+];
+
+Deno.test('create and update take repeats, rest_s and side_order and pass them on as written', async () => {
+  const plan = { title: 'Core', blocks: [{ items: MOVES }] };
+  const created = setup();
+  const made = await call(created.handler, 'create_session_plan', { ...plan, request_id: 'core-0001' });
+  assert(!made.result.isError, JSON.stringify(made));
+  assertEquals((created.calls[0].args[0] as PlanCreatePayload).blocks[0].items, MOVES);
+
+  const changed = setup();
+  const kept = { item_id: ITEM_ID, movement_name: 'Curl-up', kind: 'hold', repeats: 4, rest_s: null, side_order: null };
+  const res = await call(changed.handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, blocks: [{ block_id: BLOCK_ID, items: [kept] }] });
+  assert(!res.result.isError, JSON.stringify(res));
+  assertEquals(changed.calls[0].args[2], { blocks: [{ block_id: BLOCK_ID, items: [kept] }] });
+});
+
+Deno.test('repeats, rest_s and side_order outside the database limits are refused before anything is written', async () => {
+  const base = { movement_name: 'Curl-up', kind: 'hold', duration_s: 10 };
+  const bad: Array<Record<string, unknown>> = [
+    { repeats: 0 },
+    { repeats: 21 },
+    { repeats: 2.5 },
+    { repeats: '3' },
+    { rest_s: 0 },
+    { rest_s: 601 },
+    { side_order: 'left' },
+    { side_order: 'never' },
+  ];
+  for (const over of bad) {
+    const plan = { title: 'T', blocks: [{ items: [{ ...base, ...over }] }] };
+    for (const [tool, args] of [['create_session_plan', { ...plan, request_id: 'core-0002' }], ['update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...plan }]] as const) {
+      const { handler, calls } = setup();
+      const res = await call(handler, tool, args);
+      assert(res.error || res.result.isError, `${tool} took ${JSON.stringify(over)}`);
+      assertEquals(calls.length, 0);
+    }
+  }
+});
+
+Deno.test('the item schema holds the limits the columns do', () => {
+  const item = PLAN_CREATE_SCHEMA.properties.blocks.items.properties.items.items.properties;
+  assertEquals([item.repeats.minimum, item.repeats.maximum], [1, 20]);
+  assertEquals([item.rest_s.minimum, item.rest_s.maximum], [1, 600]);
+  assertEquals(item.side_order.enum, ['alternate', 'halfway', null]);
+  assertEquals(PLAN_UPDATE_SCHEMA.properties.blocks.items.properties.items.items.properties.repeats, item.repeats);
+});
+
+Deno.test('the tool text sends times and counts to the fields, never a cue, and splits a movement with two directions', async () => {
+  const byName = new Map((await tools()).map((t) => [t.name, JSON.stringify(t)]));
+  const create = byName.get('create_session_plan') ?? '';
+  for (const phrase of ['repeats 3, rest_s 10', 'never in a cue or a name', 'A movement with two directions is two items', 'halfway', 'Never a time, a count']) {
+    assertStringIncludes(create, phrase);
+  }
+  const update = byName.get('update_session_plan') ?? '';
+  for (const phrase of ['move it into duration_s, repeats and rest_s', 'split a movement with two directions into two items']) {
+    assertStringIncludes(update, phrase);
+  }
+  const { handler } = setup();
+  const read = JSON.stringify((await rpc(handler, { method: 'tools/list' })).result.tools.find((t: { name: string }) => t.name === 'get_session_plan'));
+  for (const phrase of ['repeats (how many times it is done)', 'rest_s', 'side_order']) assertStringIncludes(read, phrase);
+});
+
 Deno.test('create passes request_id on, and a repeat says nothing new was added', async () => {
   const { handler, calls } = setup({ repeated: true });
   const missing = await call(handler, 'create_session_plan', { title: 'T', blocks: PLAN.blocks });
@@ -331,7 +402,7 @@ Deno.test('a plan past create\'s limits goes back whole; one past what the read 
   const items = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
       id: `3d000000-0000-4000-8000-${String(i).padStart(12, '0')}`, block_id: BLOCK_ID, position: i, movement_name: `Move ${i}`,
-      kind: 'hold', duration_s: 30, reps: null, per_side: false, tempo: null, cue: null,
+      kind: 'hold', duration_s: 30, reps: null, per_side: false, tempo: null, cue: null, repeats: 1, rest_s: null, side_order: 'alternate',
     }));
   const big = { ...STORED, blocks: [STORED.blocks[0]], items: items(150) };
   const { handler, calls } = setup({ plan: big });

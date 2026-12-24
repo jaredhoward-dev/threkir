@@ -157,8 +157,10 @@ export const PACE_SMOOTHING_HALF_WINDOW_S = 15;
 export const PACE_GRADIENT_BINS = 128;
 
 /// Per-point speed (m/s) over a centred ±PACE_SMOOTHING_HALF_WINDOW_S window,
-/// measured as along-track distance over elapsed time. Null where the point
-/// has no timestamp or the window spans no time.
+/// measured as along-track distance over elapsed time. A fix with no other in
+/// its window (a battery-saving recording fixes less often than the window is
+/// wide) is measured between its neighbours instead. Null where the point has
+/// no timestamp or the span has no time.
 export function smoothedSpeeds(track: TrackPoint[]): (number | null)[] {
 	const n = track.length;
 	const out = new Array<number | null>(n).fill(null);
@@ -185,9 +187,12 @@ export function smoothedSpeeds(track: TrackPoint[]): (number | null)[] {
 		) {
 			hi++;
 		}
-		const dt = (secs[hi] as number) - (secs[lo] as number);
+		const alone = lo === i && hi === i;
+		const from = alone && i > 0 && secs[i - 1] != null ? i - 1 : lo;
+		const to = alone && i + 1 < n && secs[i + 1] != null ? i + 1 : hi;
+		const dt = (secs[to] as number) - (secs[from] as number);
 		if (dt <= 0) continue;
-		out[i] = (cum[hi] - cum[lo]) / dt;
+		out[i] = (cum[to] - cum[from]) / dt;
 	}
 	return out;
 }

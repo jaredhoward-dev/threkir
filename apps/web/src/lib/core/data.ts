@@ -60,6 +60,11 @@ import { stripExifFromFile } from '../util/exif_strip';
 import { entriesFromTemplate } from '../nutrition/meal_template';
 import { logInputFromRecipe } from '../nutrition/recipe';
 import {
+	estimatedFoodKeysOrNone,
+	mealItemEstimates,
+	recipeIsEstimate,
+} from '../nutrition/saved_food_estimate';
+import {
 	assignmentsToEnd,
 	stopFollowingAction,
 	type PlanAssignment,
@@ -15860,6 +15865,32 @@ export async function deleteMealTemplate(id: string): Promise<void> {
 	if (error) throw dbError(error);
 }
 
+const ESTIMATED_FOOD_ORDER: readonly KeysetKey[] = [{ column: 'id', ascending: true, nullsFirst: false }];
+
+/// The keys of the runner's estimated diary entries (decisions § 3251). The
+/// saved-food tables carry no estimate column, so a logged saved meal reads
+/// the mark back from the diary. No food name goes into the request: a name
+/// is free text, and the match is the trimmed key the phone and
+/// `private.food_key` use, which a filter on the stored name cannot apply.
+/// The mark is auxiliary to the log, so a failed read logs the food unmarked
+/// (`estimatedFoodKeysOrNone`).
+function fetchEstimatedFoodKeys(userId: string): Promise<Set<string>> {
+	return estimatedFoodKeysOrNone(async () => {
+		const walk = await walkKeyset(ESTIMATED_FOOD_ORDER, (after, limit) => {
+			let q = supabase
+				.from(TABLES.food_log)
+				.select('id, item_name, calories, protein_g, carbs_g, fat_g')
+				.eq('user_id', userId)
+				.eq('is_estimate', true);
+			if (after) q = q.or(after);
+			for (const k of ESTIMATED_FOOD_ORDER) q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+			return q.limit(limit);
+		});
+		if (!walk.complete) throw dbError(walk.error ?? new Error('fetchEstimatedFoodKeys: the walk ended short'));
+		return walk.rows;
+	});
+}
+
 /// Log every item of a template as a food_log entry at `startedAt` (default
 /// now), one round-trip. Returns the count logged. This is the one-tap
 /// "Log meal template" path; the slot/item shaping (item → template-default →
@@ -15891,7 +15922,15 @@ export async function logMealTemplate(
 	if (inputs.length === 0) return 0;
 	const startedAt = opts.startedAt ?? new Date().toISOString();
 	const nowIso = new Date().toISOString();
-	const rows = inputs.map((it) => ({
+	const foods = inputs.map((it) => ({
+		item_name: it.itemName,
+		calories: it.calories,
+		protein_g: it.proteinG,
+		carbs_g: it.carbsG,
+		fat_g: it.fatG,
+	}));
+	const estimates = mealItemEstimates(foods, await fetchEstimatedFoodKeys(userId));
+	const rows = inputs.map((it, i) => ({
 		user_id: userId,
 		item_name: it.itemName,
 		meal_slot: it.mealSlot,
@@ -15901,6 +15940,7 @@ export async function logMealTemplate(
 		fat_g: it.fatG,
 		started_at: startedAt,
 		product_ref: it.productRef,
+		is_estimate: estimates[i],
 		last_modified_at: nowIso,
 	}));
 	markListsStale('history');
@@ -16087,6 +16127,7 @@ export async function logRecipe(
 	if (!input) return 0;
 	const startedAt = opts.startedAt ?? new Date().toISOString();
 	const nowIso = new Date().toISOString();
+	const keys = await fetchEstimatedFoodKeys(userId);
 	markListsStale('history');
 	const { error } = await supabase.from(TABLES.food_log).insert({
 		user_id: userId,
@@ -16098,6 +16139,7 @@ export async function logRecipe(
 		fat_g: input.fatG,
 		started_at: startedAt,
 		product_ref: input.productRef,
+		is_estimate: recipeIsEstimate(detail.ingredients, keys),
 		last_modified_at: nowIso,
 	});
 	if (error) throw dbError(error);

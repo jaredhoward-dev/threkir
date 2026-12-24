@@ -12,7 +12,11 @@
 // the registrations, not from a list kept here) and it is not a field: a name
 // the connector's sources use as an object key, such as an argument
 // (`draft_id`) or a reply field, is never read as a tool, while
-// `draft_plan_changes` is caught as a misspelling.
+// `draft_plan_changes` is caught as a misspelling. Every other backticked
+// snake_case name must be a word the connector's sources use somewhere (an
+// argument, a reply field or a value such as `withheld_heart_rate`), so a skill
+// cannot tell Claude to send or read a field the connector does not have
+// (decisions § 3249).
 //
 // It also checks what Anthropic's directory blocks on and `claude plugin
 // validate` does not: the manifest's name and required fields, a README of at
@@ -71,6 +75,25 @@ export function connectorFields(dir = MCP_DIR) {
 	return fields;
 }
 
+/** Every snake_case word in the connector's sources: tools, arguments, reply fields and values. */
+export function connectorWords(dir = MCP_DIR) {
+	/** @type {Set<string>} */
+	const words = new Set();
+	for (const src of connectorSources(dir)) {
+		for (const m of src.matchAll(/[a-z][a-z0-9]*_[a-z0-9_]+/g)) words.add(m[0]);
+	}
+	return words;
+}
+
+/**
+ * The backticked snake_case names in a skill's text that the connector's sources never use.
+ * @param {string} text
+ * @param {Set<string>} words
+ */
+export function unknownNames(text, words) {
+	return [...new Set([...text.matchAll(BACKTICKED)].map((m) => m[1]))].filter((n) => !words.has(n));
+}
+
 /**
  * The tool names a skill's text refers to: backticked snake_case words whose
  * first word starts some registered tool, less the connector's field names.
@@ -125,9 +148,10 @@ function walk(dir) {
  * @param {string} pluginDir
  * @param {Set<string>} tools
  * @param {Set<string>} [fields]
+ * @param {Set<string>} [words]
  * @returns {string[]}
  */
-export function checkPlugin(pluginDir, tools, fields = connectorFields()) {
+export function checkPlugin(pluginDir, tools, fields = connectorFields(), words = connectorWords()) {
 	/** @type {string[]} */
 	const errors = [];
 	const at = (/** @type {string} */ p) => relative(pluginDir, p) || '.';
@@ -218,6 +242,10 @@ export function checkPlugin(pluginDir, tools, fields = connectorFields()) {
 			if (!tools.has(tool)) {
 				errors.push(`skills/${skill}/SKILL.md: names \`${tool}\`, which the connector does not register`);
 			}
+		}
+		for (const word of unknownNames(text, words)) {
+			if (named.includes(word)) continue;
+			errors.push(`skills/${skill}/SKILL.md: names \`${word}\`, a field or value the connector's sources never use`);
 		}
 	}
 	return errors;

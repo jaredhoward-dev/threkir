@@ -5,6 +5,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/changed_items.dart';
 import '../lib/local_run_store.dart';
 import '../lib/sync_service.dart';
 
@@ -269,6 +270,59 @@ void main() {
       );
       return store;
     }
+
+    test(
+      'approving a connected app\'s run edit sends this phone\'s edit first',
+      () async {
+        final store = await withEdit();
+        final api = _CasApi(_server());
+        const asked = ChangeRequest(
+          id: 'c1',
+          itemKind: 'run',
+          itemId: 'run-1',
+          action: 'edit',
+          status: 'waiting',
+          before: {'title': 'Easy'},
+          after: {'title': 'App title'},
+        );
+
+        expect(
+          await ChangedItems(api: api, runStore: store).prepare(asked),
+          isTrue,
+        );
+
+        expect(api.swaps.single.fields, {RunEditField.metadata('title')});
+        expect(api.row!.metadata?['title'], 'Phone title');
+        expect(
+          serverUpdatedAtOf(api.row!),
+          isNot(_base1),
+          reason: 'the server clock moved, so the request is now stale there',
+        );
+        expect(store.pendingEdit('run-1'), isNull);
+      },
+    );
+
+    test('a run edit that cannot be sent holds the answer back', () async {
+      final store = await withEdit();
+      final api = _CasApi(_server())
+        ..interleave.addAll([
+          _server(updatedAt: _base2),
+          _server(updatedAt: _base3),
+        ]);
+      const asked = ChangeRequest(
+        id: 'c1',
+        itemKind: 'run',
+        itemId: 'run-1',
+        action: 'edit',
+        status: 'waiting',
+      );
+
+      expect(
+        await ChangedItems(api: api, runStore: store).prepare(asked),
+        isFalse,
+      );
+      expect(store.pendingEdit('run-1'), isNotNull);
+    });
 
     test('a returned row clears the edit and is adopted', () async {
       final store = await withEdit();

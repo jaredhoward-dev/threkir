@@ -223,7 +223,7 @@ const handler = makeMcpHandler({
     const { data, error } = await userClient(token)
       .from('session_plans')
       .select(
-        `${SESSION_PLAN_COLUMNS}, wait_between_steps, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue)`,
+        `${SESSION_PLAN_COLUMNS}, wait_between_steps, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue, repeats, rest_s, side_order)`,
       )
       .eq('author_id', userId)
       .eq('id', planId)
@@ -394,6 +394,15 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_waiting_changes');
       if (error) throw gymWriteFailure(error, 'waiting_changes_read_failed');
       return data as unknown as WaitingChange[];
+    },
+  },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3248).
+  runEdits: {
+    requestRunEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_run_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'run_edit_request_failed');
+      return data as unknown as AskedChange;
     },
   },
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).

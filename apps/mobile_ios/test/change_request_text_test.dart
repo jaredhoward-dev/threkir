@@ -199,6 +199,51 @@ void main() {
     expect(changeRequestDate(_edit({'day': 'soon'}, const {})), isNull);
   });
 
+  test('a run edit shows its title, notes, activity and did-not-finish in words',
+      () {
+    final r = _edit({
+      'title': 'Morning run',
+      'notes': null,
+      'activity_type': 'run',
+      'is_dnf': false,
+    }, {
+      'title': 'River loop',
+      'notes': 'Cut short at the bridge',
+      'activity_type': 'hike',
+      'is_dnf': true,
+    }, kind: 'run');
+    expect(changeRequestKind(_l10n, r), 'Run');
+    final t = changeText(_l10n, 'en', r);
+    expect(_lines(t), [
+      'Name: Morning run > River loop',
+      'Notes:  > Cut short at the bridge',
+      'Activity: Run > Trail run',
+      'Did not finish: No > Yes',
+    ]);
+    expect(t.partial, isFalse);
+    final only = changeText(
+        _l10n,
+        'en',
+        _edit({'title': 'Same', 'notes': null},
+            {'title': 'Same', 'notes': null},
+            kind: 'run'));
+    expect(_lines(only), ['Name: Same > No change', 'Notes:  > No change'],
+        reason: 'a request that changes nothing still shows what was sent');
+    expect(only.partial, isFalse);
+    expect(
+        _lines(changeText(
+            _l10n,
+            'en',
+            _edit({'name': 'Same', 'servings': 1},
+                {'name': 'Same', 'servings': 2},
+                kind: 'saved_meal'))),
+        ['Servings it makes: 1 > 2'],
+        reason: 'which is a rule for runs only');
+    expect(_lines(_text({'activity_type': 'run'}, {'activity_type': 'swim'})),
+        ['Activity: Run > swim']);
+    expect(_text({'is_public': false}, {'is_public': true}).partial, isTrue);
+  });
+
   test('a saved meal shows its foods by what they are, a renamed one as one change',
       () {
     final t = _text(

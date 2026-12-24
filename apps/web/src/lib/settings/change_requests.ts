@@ -73,6 +73,7 @@ const KIND_KEYS: Record<string, MessageKey> = {
 	water_day: 'nutrition.water',
 	saved_meal: 'waiting.kindSavedMeal',
 	recipe: 'waiting.kindRecipe',
+	run: 'recentlyDeleted.kindRun',
 	setting: 'waiting.kindSetting',
 };
 
@@ -111,6 +112,8 @@ const FIELDS: Record<string, MessageKey> = {
 	started_at: 'waiting.fieldStart',
 	duration_s: 'waiting.fieldLength',
 	notes: 'waiting.fieldNotes',
+	activity_type: 'runs.activityTypeGroup',
+	is_dnf: 'liveEvent.didNotFinish',
 	exercise_count: 'gym.exercisesLabel',
 	set_count: 'gym.setsLabel',
 };
@@ -125,6 +128,19 @@ function slotText(slot: string, w: Wording): string {
 			return w.m(`nutrition.slot_${slot}`);
 		default:
 			return slot;
+	}
+}
+
+function activityText(type: string, w: Wording): string {
+	switch (type) {
+		case 'run':
+		case 'walk':
+		case 'hike':
+		case 'cycle':
+		case 'stroller':
+			return w.m(`activityType.${type}`);
+		default:
+			return type;
 	}
 }
 
@@ -151,8 +167,10 @@ function fieldText(key: string, v: unknown, w: Wording): string[] | null {
 	if (typeof v === 'string') {
 		if (key === 'started_at') return instant(v) ? [w.when(v)] : null;
 		if (key === 'meal_slot') return [slotText(v, w)];
+		if (key === 'activity_type') return [activityText(v, w)];
 		return v.trim() ? [v.trim()] : [];
 	}
+	if (typeof v === 'boolean') return key === 'is_dnf' ? [w.m(v ? 'compare.cellYes' : 'compare.cellNo')] : null;
 	if (typeof v === 'number') {
 		if (key === 'duration_s') return [w.duration(v)];
 		if (key === 'water_ml') return [`${(v / 1000).toLocaleString(w.locale)} L`];
@@ -383,7 +401,8 @@ function settingText(r: ChangeRequest, w: Wording): ChangeText {
 	return { lines, partial: r.partial };
 }
 
-/// What a waiting or applied edit changes, and nothing it leaves alone.
+/// What a waiting or applied edit changes. What it leaves alone is left out,
+/// but for a field of a run the app asked to set to what it already is.
 export function changeText(r: ChangeRequest, w: Wording): ChangeText {
 	if (r.kind === 'setting') return settingText(r, w);
 	const lines: ChangeLine[] = [];
@@ -392,7 +411,13 @@ export function changeText(r: ChangeRequest, w: Wording): ChangeText {
 	for (const key of keys) {
 		const from = r.before[key];
 		const to = r.after[key];
-		if (same(from, to)) continue;
+		if (same(from, to)) {
+			// A run request keeps a title or note the app sent although it matches
+			// (decisions § 3248), so the runner is shown it and told it stays.
+			const kept = r.kind === 'run' && Object.hasOwn(r.after, key) ? fieldText(key, from, w) : null;
+			if (kept) lines.push({ label: w.m(FIELDS[key] ?? 'waiting.fieldOther'), before: kept, after: [w.m('waiting.noChange')] });
+			continue;
+		}
 		if (key === 'sets') {
 			const a = readSets(from, w);
 			const b = readSets(to, w);

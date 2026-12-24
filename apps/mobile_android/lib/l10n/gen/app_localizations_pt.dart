@@ -9835,6 +9835,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingRemoved => 'Removido';
 
   @override
+  String get waitingNoChange => 'Sem alterações';
+
+  @override
+  String get waitingYes => 'Sim';
+
+  @override
+  String get waitingNo => 'Não';
+
+  @override
   String get waitingEmptySet => 'Nada preenchido';
 
   @override
@@ -11832,6 +11841,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'Anuncia parciais, ritmo e outros avisos enquanto corre, e cada passo de um plano de sessão';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Aviso de metade nas sessões';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dizer «Metade» uma vez durante uma posição mantida 30 segundos ou mais num plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -28287,6 +28303,34 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+
+  @override
+  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -28330,6 +28374,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Mantenha';
+
+  @override
+  String get sessionRunHalfway => 'Metade';
 
   @override
   String get sessionRunLeftSide => 'Lado esquerdo';
@@ -28526,6 +28573,101 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Ruas a preferir';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Sem preferência';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais tranquilas';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Paisagem';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Ruas sem saída';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Só ruas tranquilas';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Não foi possível usar a sua preferência de ruas. Este circuito foi criado no seu telemóvel sem ela.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Nenhum circuito aqui segue a sua preferência de ruas, e este também não.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'Não há nenhuma rua tranquila neste início, por isso este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Todos os circuitos tranquilos a partir daqui atravessam demasiadas vias movimentadas, por isso este circuito pode seguir por elas.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Nenhum circuito tranquilo a partir daqui se aproxima dessa distância, por isso este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Não foi possível verificar as ruas tranquilas, por isso este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Este circuito atravessa $count vias movimentadas.',
+      one: 'Este circuito atravessa 1 via movimentada.',
+      zero: 'Este circuito não atravessa nenhuma via movimentada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Este circuito fica em ruas tranquilas. As suas travessias de vias movimentadas não são conhecidas.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Via sem nome';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'semáforo';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'sinal de stop';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'passadeira marcada';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'sem semáforo, sinal de stop ou passadeira marcada no mapa';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Há um circuito de $distance a partir daqui que fica em ruas tranquilas.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Usar o circuito tranquilo';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Este circuito entra e sai de becos sem saída para completar a distância.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'O circuito mais curto entra e sai de becos sem saída para completar a sua distância.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -38351,6 +38493,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get waitingRemoved => 'Removido';
 
   @override
+  String get waitingNoChange => 'Sem alterações';
+
+  @override
+  String get waitingYes => 'Sim';
+
+  @override
+  String get waitingNo => 'Não';
+
+  @override
   String get waitingEmptySet => 'Nada preenchido';
 
   @override
@@ -40341,6 +40492,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get prefsAudioCuesSubtitle =>
       'Anuncia parciais, ritmo e outros avisos enquanto você corre, e cada passo de um plano de sessão';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Aviso de metade nas sessões';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dizer “Metade” uma vez durante uma posição mantida por 30 segundos ou mais em um plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -56788,6 +56946,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats vezes',
+      one: '$repeats vez',
+    );
+    return '$_temp0, com $seconds s de descanso entre elas';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+
+  @override
+  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes min';
   }
@@ -56831,6 +57017,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunHold => 'Segure';
+
+  @override
+  String get sessionRunHalfway => 'Metade';
 
   @override
   String get sessionRunLeftSide => 'Lado esquerdo';
@@ -57027,4 +57216,99 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Ruas a preferir';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Sem preferência';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Ruas mais tranquilas';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Paisagem';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Ruas sem saída';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Somente ruas tranquilas';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Não foi possível usar sua preferência de ruas. Este circuito foi criado no seu celular sem ela.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Nenhum circuito aqui segue sua preferência de ruas, e este também não.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'Não há nenhuma rua tranquila neste início, então este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Todos os circuitos tranquilos a partir daqui cruzam um número excessivo de vias movimentadas, então este circuito pode seguir por elas.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Nenhum circuito tranquilo a partir daqui chega perto dessa distância, então este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Não foi possível verificar as ruas tranquilas, então este circuito pode seguir por vias movimentadas.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Este circuito cruza $count vias movimentadas.',
+      one: 'Este circuito cruza 1 via movimentada.',
+      zero: 'Este circuito não cruza nenhuma via movimentada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Este circuito fica em ruas tranquilas. Os cruzamentos com vias movimentadas não são conhecidos.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Via sem nome';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'semáforo';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'placa de pare';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'faixa de pedestres';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'sem semáforo, placa de pare ou faixa sinalizada no mapa';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Há um circuito de $distance a partir daqui que fica em ruas tranquilas.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Usar o circuito tranquilo';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Este circuito entra e sai de ruas sem saída para completar a distância.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'O circuito mais curto entra e sai de ruas sem saída para completar sua distância.';
 }

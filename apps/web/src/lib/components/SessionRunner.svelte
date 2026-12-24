@@ -27,6 +27,7 @@
 	import SessionExecutionBand from '#lib/components/SessionExecutionBand.svelte';
 	import SessionProgressStrip from '#lib/components/SessionProgressStrip.svelte';
 	import SessionSummary from '#lib/components/SessionSummary.svelte';
+	import { sessionPhaseStatus } from '#lib/components/session_phase_line.ts';
 	import { sessionProgress, type SessionOutlineBlock } from '#lib/social/session_outline.ts';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import {
@@ -143,13 +144,8 @@
 	const remainingS = $derived(pacingRemainingS(pacing, pacingSteps, nowMs, config));
 	// Spoken once per phase change by the always-mounted status region; the
 	// countdown itself is a silent role="timer" (decisions § 736).
-	const leadInLabel = $derived(
-		shownPhase === 'switching'
-			? m('session.run.switchSides')
-			: shownPhase === 'lead_in'
-				? m('session.run.getReady')
-				: ''
-	);
+	// A movement with repeats also says each hold and rest with its repeat.
+	const phaseStatus = $derived(sessionPhaseStatus(m, current, shownPhase));
 	const progress = $derived(
 		sessionProgress(outline, steps, pacing.outcomes, summary === null ? currentIndex : null)
 	);
@@ -425,7 +421,7 @@
 	tabindex="-1"
 >
 	<div class="runner-body">
-		<span class="visually-hidden" role="status" data-testid="session-phase-status">{leadInLabel}</span>
+		<span class="visually-hidden" role="status" data-testid="session-phase-status">{phaseStatus}</span>
 		{#if summary !== null}
 			<header class="bar">
 				{#if summary === 'early'}

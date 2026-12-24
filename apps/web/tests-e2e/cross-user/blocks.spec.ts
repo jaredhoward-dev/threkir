@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 
 /**
@@ -21,6 +22,15 @@ import { USER_A, USER_C_PRO } from '../fixtures/users';
 
 test.describe('cross-user blocks', () => {
 	test.use({ storageState: USER_C_PRO.storageStatePath });
+
+	// A block deletes the follows between the two and unblocking does not bring
+	// them back, so put the seed's back: the live race page names Morgan by it.
+	test.afterEach(async () => {
+		const { error } = await getAdminClient()
+			.from('user_follows')
+			.upsert({ follower_id: USER_A.id, followee_id: USER_C_PRO.id }, { ignoreDuplicates: true });
+		if (error) throw error;
+	});
 
 	test('morgan blocks runner via confirm, then unblock restores the un-pressed state', async ({
 		page,

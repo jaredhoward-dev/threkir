@@ -50,8 +50,8 @@ test('every source-scanning guard blanks comments through the one shared strippe
 		},
 		{
 			file: 'src/lib/map_control_stack_guard.test.ts',
-			count: 2,
-			why: 'the corner matcher reads one CSS rule\'s declarations, and its self-test spells a CSS comment in a fixture.',
+			count: 4,
+			why: 'the corner matcher and the run map\'s positioned-rule check each read CSS rules, and the self-test spells a CSS comment in a fixture.',
 		},
 		{
 			file: 'src/lib/rtl_css_guards.test.ts',

@@ -7,8 +7,10 @@ library;
 import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show parseIsoStrictValue;
+import 'package:core_models/core_models.dart'
+    show ActivityType, parseIsoStrictValue;
 
+import 'activity_type_labels.dart';
 import 'l10n/date_format.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/list_format.dart';
@@ -35,6 +37,7 @@ String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
       'water_day' => l10n.nutritionWater,
       'saved_meal' => l10n.waitingKindSavedMeal,
       'recipe' => l10n.waitingKindRecipe,
+      'run' => l10n.recentlyDeletedKindRun,
       'setting' => l10n.waitingKindSetting,
       _ => l10n.waitingKindOther,
     };
@@ -71,6 +74,8 @@ const _fieldOrder = [
   'started_at',
   'duration_s',
   'notes',
+  'activity_type',
+  'is_dnf',
   'exercise_count',
   'set_count',
 ];
@@ -84,6 +89,8 @@ String _label(AppLocalizations l10n, String key) => switch (key) {
       'started_at' => l10n.waitingFieldStart,
       'duration_s' => l10n.waitingFieldLength,
       'notes' => l10n.waitingFieldNotes,
+      'activity_type' => l10n.addRunSectionActivity,
+      'is_dnf' => l10n.planRecapRaceDnf,
       'exercise_count' => l10n.waitingFieldExercises,
       'set_count' => l10n.waitingFieldSets,
       _ => l10n.waitingFieldOther,
@@ -128,7 +135,17 @@ List<String>? _fieldText(
       return at == null ? null : [formatDateTime(at, tag)];
     }
     if (key == 'meal_slot') return [_slot(l10n, v)];
+    if (key == 'activity_type') {
+      return [
+        ActivityType.values.any((t) => t.name == v)
+            ? activityTypeLabelFor(l10n, v)
+            : v
+      ];
+    }
     return v.trim().isEmpty ? const [] : [v.trim()];
+  }
+  if (v is bool) {
+    return key == 'is_dnf' ? [v ? l10n.waitingYes : l10n.waitingNo] : null;
   }
   if (v is num) {
     return switch (key) {
@@ -368,7 +385,6 @@ ChangeText _foodLines(
   return (lines: lines, partial: partial || lines.isEmpty);
 }
 
-/// What a waiting or applied edit changes, and nothing it leaves alone.
 /// A display setting's name and the word for one of its values, as the
 /// preferences screen says them (decisions § 3269). Null for a setting or a
 /// value this build does not know. The list is the database's
@@ -451,6 +467,8 @@ ChangeText _settingText(AppLocalizations l10n, ChangeRequest r) {
   return (lines: lines, partial: r.action != 'edit');
 }
 
+/// What a waiting or applied edit changes. What it leaves alone is left out,
+/// but for a field of a run the app asked to set to what it already is.
 ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
   final after = r.after ?? const <String, dynamic>{};
   if (r.itemKind == 'setting') return _settingText(l10n, r);
@@ -459,7 +477,21 @@ ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
   for (final key in {..._fieldOrder, ...r.before.keys, ...after.keys}) {
     final from = r.before[key];
     final to = after[key];
-    if (_same(from, to)) continue;
+    if (_same(from, to)) {
+      // A run request keeps a title or note the app sent although it matches
+      // (decisions § 3248), so the runner is shown it and told it stays.
+      final kept = r.itemKind == 'run' && after.containsKey(key)
+          ? _fieldText(l10n, tag, key, from)
+          : null;
+      if (kept != null) {
+        lines.add((
+          label: _label(l10n, key),
+          before: kept,
+          after: [l10n.waitingNoChange],
+        ));
+      }
+      continue;
+    }
     if (key == 'sets') {
       final a = _readSets(l10n, tag, from);
       final b = _readSets(l10n, tag, to);

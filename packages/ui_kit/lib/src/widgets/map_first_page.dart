@@ -543,18 +543,21 @@ class _MapFirstPageState extends State<MapFirstPage> {
 
   Widget _panel(BuildContext context, double pageHeight) {
     final theme = Theme.of(context);
+    final foot = MediaQuery.paddingOf(context).bottom + widget.bottomClearance;
     return Material(
       key: const ValueKey('map-first-panel'),
       color: widget.panelColor ?? theme.colorScheme.surfaceContainerHighest,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: _bandMax(pageHeight)),
-        child: SingleChildScrollView(
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: widget.bottomClearance),
-              child: widget.panel,
-            ),
+      // The panel scrolls above the nav bar and its surface runs on under
+      // it, as the sheet's does: a panel taller than its band (large text on
+      // a small phone) rested with its lines under a 3-button bar (issue
+      // #1631 rule 1).
+      child: Padding(
+        padding: EdgeInsets.only(bottom: foot),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: math.max(0, _bandMax(pageHeight) - foot)),
+          child: SingleChildScrollView(
+            child: SafeArea(top: false, bottom: false, child: widget.panel!),
           ),
         ),
       ),

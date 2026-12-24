@@ -36,7 +36,6 @@ export function accuracyRingPx(accuracyM: number, lat: number, zoom: number): nu
 export function readerPlaceElement(): HTMLDivElement {
 	const place = document.createElement('div');
 	place.dataset.testid = 'map-reader-place';
-	place.style.position = 'relative';
 	place.style.width = '16px';
 	place.style.height = '16px';
 	place.style.pointerEvents = 'none';

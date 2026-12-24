@@ -33,7 +33,8 @@
 -- private.mcp_first_page_listing and private.mcp_capability_reads
 -- (20280429090000); private.lock_change_item, private.change_item_fingerprint,
 -- private.apply_change_edit, private.undo_change_edit and
--- private.change_request_reply (20280507100000).
+-- private.change_request_reply (20280510100000, which added a run; each keeps
+-- it).
 --
 -- SQLSTATEs as there: MCPV1 refused as asked, MCPF1 switched off or not
 -- allowed, MCPL1 a limit.
@@ -46,7 +47,7 @@ set local lock_timeout = '5s';
 alter table public.change_requests
   drop constraint change_requests_item_kind_check,
   add constraint change_requests_item_kind_check
-    check (item_kind in ('gym_workout', 'water_day', 'saved_meal', 'recipe', 'setting'));
+    check (item_kind in ('gym_workout', 'water_day', 'saved_meal', 'recipe', 'run', 'setting'));
 
 -- ─────────────────────────── Switch and consent page ───────────────────────────
 
@@ -336,7 +337,12 @@ revoke execute on function private.undo_setting_edit(public.change_requests) fro
 
 -- ─────────────────────────── What differs between kinds of item ───────────────────────────
 
--- From 20280507100000, plus settings.
+-- Each of the five below is 20280510100000's, which added a run, plus a
+-- setting. A setting's fingerprint is its one key, and for the distance unit
+-- the profile's copy and the pace format that moves with it; a setting nobody
+-- chose is an item like any other. Its one field is its value, so `fields`
+-- leaves the name out.
+
 create or replace function private.lock_change_item(p_request public.change_requests)
 returns void
 language plpgsql
@@ -358,6 +364,12 @@ begin
     when 'recipe' then
       perform 1 from public.recipes r
         where r.id = p_request.item_id and r.user_id = p_request.user_id for update;
+    when 'run' then
+      -- The owner's lock every write to runs takes before its row
+      -- (20270918000002), taken in that order so the two cannot deadlock.
+      perform pg_advisory_xact_lock(hashtext('achievements:' || p_request.user_id::text));
+      perform 1 from public.runs r
+        where r.id = p_request.item_id and r.user_id = p_request.user_id for update;
     when 'setting' then
       perform 1 from public.user_settings s where s.user_id = p_request.user_id for update;
     else null;
@@ -365,8 +377,6 @@ begin
 end;
 $$;
 
--- From 20280507100000, plus settings: the one key, and for the distance unit
--- the profile's copy and the pace format that moves with it. A setting nobody chose is an item like any other.
 create or replace function private.change_item_fingerprint(p_request public.change_requests)
 returns text
 language plpgsql
@@ -382,6 +392,7 @@ begin
         where w.user_id = p_request.user_id and w.day = (p_request.before ->> 'day')::date), 'none')
     when 'saved_meal' then private.saved_meal_content_hash('saved_meal', p_request.item_id)
     when 'recipe' then private.saved_meal_content_hash('recipe', p_request.item_id)
+    when 'run' then private.run_edit_fingerprint(p_request.user_id, p_request.item_id)
     when 'setting' then md5(concat_ws('/',
       coalesce((select (s.prefs -> (p_request.before ->> 'setting'))::text from public.user_settings s
                  where s.user_id = p_request.user_id), 'none'),
@@ -406,6 +417,7 @@ begin
     when 'water_day' then private.apply_water_day_edit(p_request)
     when 'saved_meal' then private.apply_saved_meal_edit(p_request)
     when 'recipe' then private.apply_saved_meal_edit(p_request)
+    when 'run' then private.apply_run_edit(p_request)
     when 'setting' then private.apply_setting_edit(p_request)
   end;
 end;
@@ -423,6 +435,7 @@ begin
     when 'gym_workout' then return private.undo_gym_workout_edit(p_request);
     when 'water_day' then perform private.undo_water_day_edit(p_request);
     when 'saved_meal', 'recipe' then perform private.undo_saved_meal_edit(p_request);
+    when 'run' then perform private.undo_run_edit(p_request);
     when 'setting' then perform private.undo_setting_edit(p_request);
     -- No else: a kind with no undo here raises, and nothing is recorded as undone.
   end case;
@@ -430,8 +443,6 @@ begin
 end;
 $$;
 
--- From 20280507100000, plus the setting's name. A setting's one field is its
--- value, so `fields` has nothing to add and is left out of the name.
 create or replace function private.change_request_reply(p_id uuid, p_repeated boolean)
 returns jsonb
 language sql
@@ -452,6 +463,7 @@ as $$
          || case c.item_kind
               when 'gym_workout' then jsonb_build_object('workout_id', c.item_id, 'started_at', c.item_date)
               when 'water_day' then jsonb_build_object('date', c.before -> 'day')
+              when 'run' then jsonb_build_object('run_id', c.item_id, 'started_at', c.item_date)
               when 'setting' then jsonb_build_object('setting', c.before -> 'setting')
               else jsonb_build_object('saved_meal_id', c.item_id)
             end
