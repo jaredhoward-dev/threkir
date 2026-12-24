@@ -23,7 +23,7 @@ The other three write (issue #1684 P5.11, decisions § 3249), each change one at
 | Fix a mistake | `undo_gym_workout`, `update_food_entry`, `delete_food_entry`, `correct_added_water`, `undo_plan_change`, `mark_planned_workout`; and the asks `request_gym_workout_edit`, `request_gym_workout_delete`, `request_run_edit`, `request_run_delete`, `request_water_total`, `request_saved_meal_edit` | the three above, `mcp_food_write`, `mcp_water_write`, `mcp_own_data_write` |
 | Weekly tidy-up | `undo_gym_workout`, `delete_food_entry`, `mark_planned_workout`, `add_water`, `log_food`; and the asks `request_gym_workout_delete`, `request_water_total` | the same |
 
-A `request_` tool changes nothing: the runner approves it in Threkir under Waiting for you, and the skills say that it waits. No tool changes a run's distance, time or start, and the skills say so; `request_run_edit` asks to change its title, notes, activity type or did-not-finish, and `request_run_delete` asks to delete it, into Recently deleted. A tool whose flag is off is not offered, and each skill then sends the runner to the app.
+A `request_` tool changes nothing: the runner approves it in Threkir under Waiting for you, and the skills say that it waits. `request_run_edit` asks to change a run's title, notes, activity type or did-not-finish, and to correct the distance, time or start of a run that was typed in; `request_run_delete` asks to delete a run, into Recently deleted. A recorded or imported run's distance, time and start cannot be changed, and the skills say so. A tool whose flag is off is not offered, and each skill then sends the runner to the app.
 
 ## Fill in the connector URL
 
