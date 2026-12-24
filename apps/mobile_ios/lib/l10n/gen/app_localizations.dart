@@ -15006,6 +15006,12 @@ abstract class AppLocalizations {
   /// **'Another detail'**
   String get waitingFieldOther;
 
+  /// Waiting for you: label beside the number of logged workouts that stay when a gym routine is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Logged workouts that are kept'**
+  String get waitingFieldWorkoutsKept;
+
   /// Waiting for you: shown when something about the change cannot be shown
   ///
   /// In en, this message translates to:

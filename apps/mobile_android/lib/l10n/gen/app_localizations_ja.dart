@@ -9153,6 +9153,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingFieldOther => 'その他の項目';
 
   @override
+  String get waitingFieldWorkoutsKept => '残る記録済みワークアウト';
+
+  @override
   String get waitingPartial => 'この変更の一部はここに表示できません。';
 
   @override

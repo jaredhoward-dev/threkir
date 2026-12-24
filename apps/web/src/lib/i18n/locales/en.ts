@@ -2370,6 +2370,7 @@ export const en = {
 	"waiting.fieldOrder": "Order of exercises",
 	"waiting.fieldFoodOrder": "Order of foods",
 	"waiting.fieldOther": "Another detail",
+	"waiting.fieldWorkoutsKept": "Logged workouts that are kept",
 	"waiting.partial": "Part of this change can't be shown here.",
 	"waiting.trashNote": "If you approve, it goes to Recently deleted, where you can restore it for 28 days.",
 	"waiting.answerBy": "If you don't answer by {when}, nothing changes.",

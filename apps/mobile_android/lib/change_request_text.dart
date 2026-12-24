@@ -84,6 +84,7 @@ const _fieldOrder = [
   'photo_count',
   'comment_count',
   'kudos_count',
+  'workouts_kept',
   'calories',
   'protein_g',
   'carbs_g',
@@ -113,6 +114,7 @@ String _label(AppLocalizations l10n, String key) => switch (key) {
       'photo_count' => l10n.runPhotosTitle,
       'comment_count' => l10n.waitingFieldComments,
       'kudos_count' => l10n.waitingFieldKudos,
+      'workouts_kept' => l10n.waitingFieldWorkoutsKept,
       'calories' => l10n.nutritionCalories,
       'protein_g' => l10n.nutritionProtein,
       'carbs_g' => l10n.nutritionCarbs,
@@ -220,6 +222,14 @@ const _setKeys = {
   'duration_s',
   'rpe',
   'set_type',
+  'target_reps_min',
+  'target_reps_max',
+  'target_weight_kg',
+  'target_percent_1rm',
+  'target_rpe',
+  'rest_s',
+  'target_duration_s',
+  'target_distance_m',
 };
 
 /// Whether a set holds a value [_readSets] leaves out of its text.
@@ -271,6 +281,109 @@ List<_Set>? _readSets(AppLocalizations l10n, String tag, Object? v) {
     ));
   }
   return out;
+}
+
+typedef _Routine = ({
+  List<_Set> sets,
+  Map<String, String> notes,
+
+  /// Each exercise's kind, which shows only through its sets.
+  List<String> modalities,
+});
+
+/// A routine's exercises as one list of sets, worded as targets. Null when it
+/// is not a list of exercises.
+_Routine? _readRoutine(AppLocalizations l10n, String tag, Object? v) {
+  final sets = <_Set>[];
+  final notes = <String, String>{};
+  final modalities = <String>[];
+  if (v == null) return (sets: sets, notes: notes, modalities: modalities);
+  if (v is! List) return null;
+  String? words(Object? s) =>
+      s is String && s.trim().isNotEmpty ? s.trim() : null;
+  String n(num x) => formatTrimmed(x.toDouble(), tag);
+  for (final e in v) {
+    if (e is! Map) return null;
+    final list = e['sets'];
+    if (list is! List) return null;
+    final exercise = words(e['exercise_name']) ?? l10n.waitingFieldOther;
+    if (words(e['notes']) case final note?) {
+      notes[exercise] =
+          notes.containsKey(exercise) ? '${notes[exercise]}\n$note' : note;
+    }
+    modalities.add('$exercise/${words(e['modality']) ?? ''}');
+    for (final s in list) {
+      if (s is! Map) return null;
+      final min = s['target_reps_min'];
+      final top = s['target_reps_max'];
+      final max = top is num && top != min ? top : null;
+      final kg = s['target_weight_kg'];
+      final percent = s['target_percent_1rm'];
+      final load = kg is num
+          ? WeightFormat.format(kg.toDouble(), activeWeightUnit)
+          : percent is num
+              ? '${n(percent)} ${l10n.gymRoutineProgressionPercentLabel}'
+              : null;
+      final reps =
+          min is! num ? null : (max == null ? n(min) : '${n(min)}–${n(max)}');
+      final seconds = s['target_duration_s'];
+      final metres = s['target_distance_m'];
+      final rpe = s['target_rpe'];
+      final rest = s['rest_s'];
+      final type = s['set_type'];
+      final parts = [
+        if (reps != null && load != null)
+          '$reps × $load'
+        else if (min is num)
+          max == null
+              ? l10n.waitingReps(min)
+              : '${l10n.gymRoutineTargetReps} $reps'
+        else
+          ?load,
+        if (seconds is num) formatSpokenDuration(l10n, spokenDuration(seconds)),
+        if (metres is num) formatDistanceForPref(metres.toDouble()),
+        if (rpe is num) '${l10n.gymRpe} ${n(rpe)}',
+        if (rest is num) '${l10n.gymRoutineRestLabel} ${n(rest)}',
+        if (type is String && type.trim().isNotEmpty && type != 'working')
+          _setType(l10n, type),
+      ];
+      sets.add((
+        exercise: exercise,
+        text: parts.isEmpty
+            ? l10n.waitingEmptySet
+            : formatList(l10n, parts, kind: ListKind.plain),
+        raw: {...s, 'exercise': exercise},
+      ));
+    }
+  }
+  return (sets: sets, notes: notes, modalities: modalities);
+}
+
+ChangeText _routineLines(
+    AppLocalizations l10n, _Routine before, _Routine after) {
+  final sets = _setLines(l10n, before.sets, after.sets);
+  final lines = [...sets.lines];
+  bool there(_Routine side, String exercise) =>
+      side.sets.any((s) => s.exercise == exercise);
+  for (final exercise in {...before.notes.keys, ...after.notes.keys}) {
+    final a = before.notes[exercise];
+    final b = after.notes[exercise];
+    if (a == b || !there(before, exercise) || !there(after, exercise)) continue;
+    lines.add((
+      label: formatList(l10n, [exercise, l10n.waitingFieldNotes],
+          kind: ListKind.plain),
+      before: [?a],
+      after: [?b],
+    ));
+  }
+  final setsDiffer = !_same(
+      [for (final s in before.sets) s.raw], [for (final s in after.sets) s.raw]);
+  return (
+    lines: lines,
+    partial: (setsDiffer && sets.partial) ||
+        (sets.lines.isEmpty && !_same(before.modalities, after.modalities)) ||
+        lines.isEmpty,
+  );
 }
 
 Map<String, List<_Set>> _byExercise(List<_Set> sets) {
@@ -455,6 +568,18 @@ ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
       final sets = _setLines(l10n, a, b);
       lines.addAll(sets.lines);
       partial = partial || sets.partial;
+      continue;
+    }
+    if (key == 'exercises') {
+      final a = _readRoutine(l10n, tag, from);
+      final b = _readRoutine(l10n, tag, to);
+      if (a == null || b == null) {
+        partial = true;
+        continue;
+      }
+      final routine = _routineLines(l10n, a, b);
+      lines.addAll(routine.lines);
+      partial = partial || routine.partial;
       continue;
     }
     if (key == 'foods') {

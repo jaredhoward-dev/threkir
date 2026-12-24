@@ -304,6 +304,88 @@ test('an exercise added or taken out is one line with its sets', () => {
 	]);
 });
 
+const routineSet = (reps: number, kg: number | null, more: Record<string, unknown> = {}) => ({
+	set_type: 'working',
+	target_reps_min: reps,
+	target_reps_max: reps,
+	target_weight_kg: kg,
+	target_percent_1rm: null,
+	target_rpe: null,
+	rest_s: null,
+	target_duration_s: null,
+	target_distance_m: null,
+	...more,
+});
+const exercise = (exercise_name: string, sets: unknown[], more: Record<string, unknown> = {}) => ({
+	exercise_name,
+	modality: 'weight_reps',
+	notes: null,
+	sets,
+	...more,
+});
+
+test('a routine request shows a changed load and a removed exercise, before and after', () => {
+	const before = [
+		exercise('Back squat', [routineSet(5, 80), routineSet(5, 85)]),
+		exercise('Row', [routineSet(8, 40)]),
+		exercise('Plank', [routineSet(0, null, { target_reps_min: null, target_reps_max: null, target_duration_s: 60 })], { modality: 'time' }),
+	];
+	const after = [
+		exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)]),
+		exercise('Plank', [routineSet(0, null, { target_reps_min: null, target_reps_max: null, target_duration_s: 60 })], { modality: 'time' }),
+	];
+	const r = request({ item_kind: 'gym_routine', item_date: null, before: { exercises: before }, after: { exercises: after } });
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Back squat, set 2', before: ['5 × 85 kg'], after: ['5 × 90 kg'] },
+			{ label: 'Row', before: ['8 × 40 kg'], after: [] },
+		],
+		partial: false,
+	});
+	assert.deepEqual(changeText(r, wording('lbs')).lines[0].after, ['5 × 198.4 lbs']);
+});
+
+test('a routine set says its rep range, percent of one-rep max, rest, time and distance, and a note that changed', () => {
+	const before = [exercise('Bench press', [routineSet(5, 60)], { notes: 'Pause on the chest' })];
+	const after = [
+		exercise(
+			'Bench press',
+			[routineSet(6, null, { target_reps_max: 8, target_percent_1rm: 80, target_rpe: 8, rest_s: 120, set_type: 'amrap' })],
+			{ notes: 'Touch and go' },
+		),
+		exercise('Sled push', [routineSet(0, null, { target_reps_min: null, target_reps_max: null, target_distance_m: 40 })], { modality: 'distance' }),
+		exercise('Push-up', [routineSet(6, null, { target_reps_max: 10 })], { modality: 'bodyweight_reps' }),
+	];
+	const r = request({ item_kind: 'gym_routine', before: { exercises: before }, after: { exercises: after } });
+	const t = changeText(r, wording());
+	assert.equal(t.partial, false);
+	assert.deepEqual(t.lines, [
+		{ label: 'Bench press, set 1', before: ['5 × 60 kg'], after: ['6–8 × 80 % of 1RM, RPE 8, Rest (s) 120, AMRAP'] },
+		{ label: 'Sled push', before: [], after: [formatShortDistance(40, 'km', 'en')] },
+		{ label: 'Push-up', before: [], after: ['Target reps 6–10'] },
+		{ label: 'Bench press, Notes', before: ['Pause on the chest'], after: ['Touch and go'] },
+	]);
+	const tempo = request({
+		item_kind: 'gym_routine',
+		before: { exercises: [exercise('Row', [routineSet(8, 40, { tempo: '3110' })])] },
+		after: { exercises: [exercise('Row', [routineSet(8, 45)])] },
+	});
+	assert.equal(changeText(tempo, wording()).partial, true, 'a set detail with no words is said to be missing');
+	const broken = request({ item_kind: 'gym_routine', before: { exercises: 'x' }, after: { exercises: [] } });
+	assert.deepEqual(changeText(broken, wording()), { lines: [], partial: true });
+});
+
+test('a routine delete says how many logged workouts are kept', () => {
+	const r = request({ item_kind: 'gym_routine', action: 'delete', after: null, before: { title: 'Leg day', exercise_count: 4, workouts_kept: 3 } });
+	assert.deepEqual(deleteFacts(r, wording()), {
+		facts: [
+			{ label: 'Exercises', value: '4' },
+			{ label: 'Logged workouts that are kept', value: '3' },
+		],
+		partial: false,
+	});
+});
+
 test('a new order of the same exercises is said', () => {
 	const a = set('Squat', 5, 80);
 	const b = set('Row', 8, 40);

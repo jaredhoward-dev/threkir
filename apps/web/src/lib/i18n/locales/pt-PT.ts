@@ -2353,6 +2353,7 @@ export const messages = {
 	"waiting.fieldOrder": "Ordem dos exercícios",
 	"waiting.fieldFoodOrder": "Ordem dos alimentos",
 	"waiting.fieldOther": "Outro detalhe",
+	"waiting.fieldWorkoutsKept": "Treinos registados que ficam",
 	"waiting.partial": "Uma parte desta alteração não pode ser mostrada aqui.",
 	"waiting.trashNote": "Se aprovar, o item vai para Eliminados recentemente, onde o pode restaurar durante 28 dias.",
 	"waiting.answerBy": "Se não responder até {when}, nada muda.",

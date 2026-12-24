@@ -2575,6 +2575,7 @@
   "waitingFieldOrder": "Ordem dos exercícios",
   "waitingFieldFoodOrder": "Ordem dos alimentos",
   "waitingFieldOther": "Outro detalhe",
+  "waitingFieldWorkoutsKept": "Treinos registrados que ficam",
   "waitingPartial": "Uma parte desta mudança não pode ser mostrada aqui.",
   "waitingTrashNote": "Se você aprovar, o item vai para Excluídos recentemente, onde pode ser restaurado por 28 dias.",
   "waitingAnswerBy": "Se você não responder até {when}, nada muda.",

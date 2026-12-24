@@ -2575,6 +2575,7 @@
   "waitingFieldOrder": "Orden de los ejercicios",
   "waitingFieldFoodOrder": "Orden de los alimentos",
   "waitingFieldOther": "Otro dato",
+  "waitingFieldWorkoutsKept": "Entrenamientos registrados que se conservan",
   "waitingPartial": "Una parte de este cambio no se puede mostrar aquí.",
   "waitingTrashNote": "Si lo apruebas, pasa a Eliminados recientemente, donde puedes restaurarlo durante 28 días.",
   "waitingAnswerBy": "Si no respondes antes del {when}, nada cambia.",

@@ -2349,6 +2349,7 @@ export const messages = {
 	"waiting.fieldOrder": "種目の順番",
 	"waiting.fieldFoodOrder": "食品の順番",
 	"waiting.fieldOther": "その他の項目",
+	"waiting.fieldWorkoutsKept": "残る記録済みワークアウト",
 	"waiting.partial": "この変更の一部はここに表示できません。",
 	"waiting.trashNote": "承認すると「最近削除した項目」に移り、28日間は元に戻せます。",
 	"waiting.answerBy": "{when} までに回答しない場合、何も変わりません。",
