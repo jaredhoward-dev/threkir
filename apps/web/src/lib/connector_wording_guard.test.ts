@@ -49,7 +49,7 @@ const ABILITIES = {
 	gearList: 'mcp_gear',
 	gear: 'mcp_gear',
 	gearEdit: 'mcp_gear_edit',
-	// The units, first day of the week and default activity (decisions § 3259).
+	// The units, first day of the week and default activity (decisions § 3269).
 	settings: 'mcp_settings',
 	levels: 'connected_app_levels',
 	editOwn: null,

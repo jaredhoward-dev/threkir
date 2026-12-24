@@ -40,7 +40,7 @@ decisions § 2383.
 | Start and end lines; loop courses | Shipped (#1308, migration `20271122002402`, decisions § 2402 / § 2403). See *Matching* |
 | Badges (`park_courses` / `park_complete` / `park_passport`), passport challenge metric, recap entries, course share sticker | Shipped (migration `20271123002404`, decisions § 2404 / § 2405); see *Collections*. The `parks` metric and `park_collection_id` scope: migration `20280130110000`, decisions § 2903 |
 | "Report a problem with this course" (issue #1346, migrations `20271213000001`..`005`, decisions § 2449): signed in or signed out, on web and mobile, reviewed and acted on from `/admin/reports`. See *Reports and closures* | Shipped |
-| NPS closures job (`park-closures-sweep`, migrations `20271214131302` + `20271214131303`, decisions § 2454): a daily read of NPS alerts that flags courses for operator review at `/admin/park-alerts`, closing one itself only for an alert that leaves nothing to weigh and only with `park_course_alert_close` on (decisions § 3254). Inert until `NPS_API_KEY` is set and the schedule is armed. See *Reports and closures* | Shipped (code); waits on the NPS key |
+| NPS closures job (`park-closures-sweep`, migrations `20271214131302` + `20271214131303`, decisions § 2454): a daily read of NPS alerts that flags courses for operator review at `/admin/park-alerts`, closing one itself only for an alert that leaves nothing to weigh and only with `park_course_alert_close` on (decisions § 3268). Inert until `NPS_API_KEY` is set and the schedule is armed. See *Reports and closures* | Shipped (code); waits on the NPS key |
 | Closure pages of parks with no feed (issue #1647, decisions § 3205): a daily read of the pages each park's spec cites, which opens a draft pull request when a notice changed, never closing a course. See *Closure pages of parks with no feed* | Shipped (code); the workflow has not run yet |
 | Run detail park course chips: the owner sees each park course the run completed, its time and its place on that season's board, linking to the course (web + mobile). A course the run started and got no time on gets a card below the chips saying which rule it missed (stopped short, a missed checkpoint, too far off the course, the wrong way round) with a bar of how far along it got, linking to the course; owner only, and a failed read leaves the cards out (web `RunParkCourseAttempts.svelte` over `fetchParkCourseAttempts`, issue #1446) | Shipped |
 | Run detail park course attempts, mobile half (#1446): the owner sees one card per park course the run started but got no time on, the one sentence saying which rule it missed (stopped short, missed checkpoint n of count, off the course, wrong way round) and a bar of how far along it got in their unit, opening the course; a failed read leaves the section out (`RunParkCourseAttempts`, `get_run_park_course_attempts`) | Shipped on mobile |
@@ -2892,7 +2892,7 @@ page check below.
   is not recorded at all, so an outage never reads as an alert gone.
 - **Closing with no review** (`park-closures-sweep/close.ts`,
   `close_park_courses_for_alerts`, migration `20280512100000`, decisions
-  § 3254). After the record, the sweep sends the database the flags that pass
+  § 3268). After the record, the sweep sends the database the flags that pass
   all six of these, one per course:
   1. the match is `trail`: a trail the course walks is what a sentence closes,
      whole. `trail_unclear`, `park_wide` and `named` (the course's name with

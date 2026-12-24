@@ -1,4 +1,4 @@
-/// Five display settings (issue #1684 P5.9, decisions § 3259), behind the
+/// Five display settings (issue #1684 P5.9, decisions § 3269), behind the
 /// `mcp_settings` flag: list_settings reads them, and request_setting_change
 /// asks the runner to approve a new value for one. The database holds the list
 /// and refuses every other setting by name (migration 20280513100000,

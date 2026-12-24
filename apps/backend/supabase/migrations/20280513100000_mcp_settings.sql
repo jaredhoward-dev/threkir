@@ -1,6 +1,6 @@
 -- A connected app reads five display settings and asks to change one; the
 -- runner's answer in Threkir is what changes it (issue #1684 P5.9, "Safety
--- design" 2 and 3; decisions § 3259). Behind the `mcp_settings` switch, which no
+-- design" 2 and 3; decisions § 3269). Behind the `mcp_settings` switch, which no
 -- migration turns on.
 --
 --   * private.mcp_setting_choices() is the whole list: the setting, the values

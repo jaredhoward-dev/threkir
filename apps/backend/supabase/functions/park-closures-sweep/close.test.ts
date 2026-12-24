@@ -1,5 +1,5 @@
 /// Which flags close a course with nobody reading the alert (./close.ts,
-/// decisions § 3254), against every recorded NPS alert (./fixtures) and a few
+/// decisions § 3268), against every recorded NPS alert (./fixtures) and a few
 /// written ones for the case the recorded answers never hold: one that passes.
 /// No network.
 ///

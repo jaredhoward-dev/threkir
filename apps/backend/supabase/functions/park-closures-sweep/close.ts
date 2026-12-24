@@ -1,5 +1,5 @@
 /// Which flags the sweep may close a course for with nobody reading the alert
-/// (issue #1647, decisions § 3254). Everything else stays in the review queue
+/// (issue #1647, decisions § 3268). Everything else stays in the review queue
 /// at /admin/park-alerts, exactly as before.
 ///
 /// An NPS alert is free text with no date fields (the API gives an id, a

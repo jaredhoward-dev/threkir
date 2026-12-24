@@ -217,7 +217,7 @@ need a notarised log of changes prior to a specific date, email
 
 ## Planned — AI assistants a runner connects — display settings (no new sub-processor)
 
-* **What changes** (issue #1684 P5.9, decisions § 3259): with `mcp_settings` on, a connected assistant reads five display settings (distance unit, pace format, weight unit, first day of the week, default activity) and, for an app the runner lets edit, asks to change one. Nothing changes until the runner approves the request in Threkir, where they can also undo it.
+* **What changes** (issue #1684 P5.9, decisions § 3269): with `mcp_settings` on, a connected assistant reads five display settings (distance unit, pace format, weight unit, first day of the week, default activity) and, for an app the runner lets edit, asks to change one. Nothing changes until the runner approves the request in Threkir, where they can also undo it.
 * **Nothing else of the settings**: privacy, sharing, safety, notification, health, payment and account settings, and anything set per device, are neither read nor changed; the database refuses each by name. The weight unit is a unit, never a weight.
 * **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
 * **Gate**: built and off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen already names "your units, first day of the week and default activity" (decisions § 3157); no wording was added.

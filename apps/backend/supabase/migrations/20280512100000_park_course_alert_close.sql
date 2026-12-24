@@ -1,5 +1,5 @@
 -- Close a course for an NPS alert that leaves nothing to weigh (issue #1647,
--- decisions § 3254).
+-- decisions § 3268).
 --
 -- Until now every alert that matched a course waited at /admin/park-alerts
 -- for a person. The sweep (park-closures-sweep/close.ts) now picks out the
@@ -45,7 +45,7 @@ alter table public.park_course_nps_alerts
 
 comment on column public.park_course_nps_alerts.close_ready_at is
   'When a sweep first found that this alert closes its course with nothing left to weigh. Written by '
-  'close_park_courses_for_alerts, whether or not park_course_alert_close let it close the course (decisions § 3254).';
+  'close_park_courses_for_alerts, whether or not park_course_alert_close let it close the course (decisions § 3268).';
 
 create or replace function public.close_park_courses_for_alerts(
   p_park_id uuid,
@@ -155,7 +155,7 @@ comment on function public.close_park_courses_for_alerts(uuid, jsonb) is
   'Closure, is still listed and pending and has never closed the course, and the course is open. Stamps '
   'close_ready_at, then closes the course with a note naming the source (the alert''s link, or the park''s conditions page when there is none or it would not fit in 500 characters), logs it with a null actor, ties it to the '
   'alert so settle_park_alert_closures reopens it, and files the flag as reviewed. With the '
-  'park_course_alert_close flag off it only stamps close_ready_at (decisions § 3254).';
+  'park_course_alert_close flag off it only stamps close_ready_at (decisions § 3268).';
 
 revoke execute on function public.close_park_courses_for_alerts(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.close_park_courses_for_alerts(uuid, jsonb) to service_role;

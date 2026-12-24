@@ -11,7 +11,7 @@
 /// The few flags whose words leave nothing to weigh (./close.ts) then go to
 /// `close_park_courses_for_alerts`, which closes the course, or only records
 /// that it would while the `park_course_alert_close` flag is off (decisions
-/// § 3254). Every other flag stays in the queue.
+/// § 3268). Every other flag stays in the queue.
 ///
 /// A course closed for an alert stays in the sweep (`park_alert_watch_targets`)
 /// until it reopens. After each park's read `settle_park_alert_closures`

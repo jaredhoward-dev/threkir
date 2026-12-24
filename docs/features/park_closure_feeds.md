@@ -490,7 +490,7 @@ found, that is Boulder's layer, a forest order where one exists, and a Cook
 County trail-system closure whose text names the trail. NPS alerts, New York
 City's property-level notices and every page re-read are free text.
 
-What is built for NPS alerts (decisions § 3254) holds to that: the sweep
+What is built for NPS alerts (decisions § 3268) holds to that: the sweep
 closes a course with no review only when the alert's own words close a whole
 trail the course walks, the alert is filed as a `Park Closure`, that sentence
 gives a date that is not already past, and nothing in the alert speaks of a
