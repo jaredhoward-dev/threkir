@@ -2861,9 +2861,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'O plano estruturado termina aqui; a gravação continua como corrida livre. Pode parar a qualquer momento para guardar o que fez.';
 
   @override
-  String get runCancel => 'Cancelar';
-
-  @override
   String get runAbandon => 'Abandonar';
 
   @override
@@ -3414,9 +3411,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get historyDeleteConfirmBody => 'Isto não pode ser desfeito.';
-
-  @override
-  String get historyCancel => 'Cancelar';
 
   @override
   String get historyDelete => 'Eliminar';
@@ -9727,6 +9721,15 @@ class AppLocalizationsPt extends AppLocalizations {
       'Eliminados recentemente não está disponível neste momento.';
 
   @override
+  String get recentlyDeletedChoice =>
+      'O item vai para Eliminados recentemente, onde pode restaurá-lo durante 28 dias. “Eliminar definitivamente” apaga-o já, e não poderá recuperá-lo.';
+
+  @override
+  String recentlyDeletedMoved(String name) {
+    return '$name: item eliminado. Pode restaurá-lo durante 28 dias.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Transferir os meus dados';
 
   @override
@@ -12580,9 +12583,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta meta e o acompanhamento de progresso serão removidos. Pode criar uma nova quando quiser.';
 
   @override
-  String get goalEditorCancel => 'Cancelar';
-
-  @override
   String get goalEditorSave => 'Guardar';
 
   @override
@@ -12971,9 +12971,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get workoutEditErrRaceGoalTime =>
       'O tempo-alvo deve ter o formato 6:30:00';
-
-  @override
-  String get workoutEditCancel => 'Cancelar';
 
   @override
   String get workoutEditSave => 'Guardar';
@@ -14246,6 +14243,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Isto remove permanentemente o treino e as suas séries.';
 
   @override
+  String get gymDeleteUnsureBody => 'Isto elimina o treino e as suas séries.';
+
+  @override
   String get clubEventMembersOnly => 'Apenas membros';
 
   @override
@@ -14349,9 +14349,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymEditorShare => 'Partilhar no feed';
-
-  @override
-  String get gymEditorCancel => 'Cancelar';
 
   @override
   String get gymEditorSave => 'Guardar treino';
@@ -14597,6 +14594,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Isto remove a rotina permanentemente. Os treinos registados não são afetados.';
 
   @override
+  String get gymRoutineDeleteUnsureBody =>
+      'Isto elimina a rotina. Os treinos registados não são afetados.';
+
+  @override
   String get gymRoutineDeleted => 'Rotina eliminada';
 
   @override
@@ -14634,9 +14635,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymRoutineEditorSave => 'Guardar rotina';
-
-  @override
-  String get gymRoutineEditorCancel => 'Cancelar';
 
   @override
   String get gymRoutineEditorNeedTitle => 'Dê um nome à rotina.';
@@ -30909,9 +30907,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'O plano estruturado termina aqui; a gravação continua como corrida livre. Você pode parar a qualquer momento para salvar o que fez.';
 
   @override
-  String get runCancel => 'Cancelar';
-
-  @override
   String get runAbandon => 'Abandonar';
 
   @override
@@ -31463,9 +31458,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get historyDeleteConfirmBody => 'Isso não pode ser desfeito.';
-
-  @override
-  String get historyCancel => 'Cancelar';
 
   @override
   String get historyDelete => 'Excluir';
@@ -37764,6 +37756,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Excluídos recentemente não está disponível no momento.';
 
   @override
+  String get recentlyDeletedChoice =>
+      'O item vai para Excluídos recentemente, onde você pode restaurá-lo por 28 dias. “Excluir de vez” apaga o item agora, e não dá para recuperá-lo.';
+
+  @override
+  String recentlyDeletedMoved(String name) {
+    return '$name: item excluído. Você pode restaurá-lo por 28 dias.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Baixar meus dados';
 
   @override
@@ -40612,9 +40613,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Esta meta e o acompanhamento de progresso serão removidos. Você pode criar uma nova quando quiser.';
 
   @override
-  String get goalEditorCancel => 'Cancelar';
-
-  @override
   String get goalEditorSave => 'Salvar';
 
   @override
@@ -41003,9 +41001,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get workoutEditErrRaceGoalTime =>
       'O tempo-alvo deve estar no formato 6:30:00';
-
-  @override
-  String get workoutEditCancel => 'Cancelar';
 
   @override
   String get workoutEditSave => 'Salvar';
@@ -42280,6 +42275,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Isso remove permanentemente o treino e suas séries.';
 
   @override
+  String get gymDeleteUnsureBody => 'Isso exclui o treino e as séries dele.';
+
+  @override
   String get clubEventMembersOnly => 'Somente membros';
 
   @override
@@ -42383,9 +42381,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymEditorShare => 'Compartilhar no feed';
-
-  @override
-  String get gymEditorCancel => 'Cancelar';
 
   @override
   String get gymEditorSave => 'Salvar treino';
@@ -42631,6 +42626,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Isso remove a rotina permanentemente. Os treinos registrados não são afetados.';
 
   @override
+  String get gymRoutineDeleteUnsureBody =>
+      'Isso exclui a rotina. Os treinos registrados não são afetados.';
+
+  @override
   String get gymRoutineDeleted => 'Rotina excluída';
 
   @override
@@ -42668,9 +42667,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymRoutineEditorSave => 'Salvar rotina';
-
-  @override
-  String get gymRoutineEditorCancel => 'Cancelar';
 
   @override
   String get gymRoutineEditorNeedTitle => 'Dê um nome à rotina.';

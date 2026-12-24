@@ -22,6 +22,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show HubTabBody;
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/deleted_items.dart';
 import '../lib/diary_day.dart';
 import '../lib/disclosure_state.dart';
 import '../lib/local_food_store.dart';
@@ -84,7 +85,7 @@ class _FakePathProvider extends PathProviderPlatform
 
 class _ThrowingDeleteFoodStore extends LocalFoodStore {
   @override
-  Future<void> deleteLocal(String id) async {
+  Future<void> deleteLocal(String id, {bool forGood = false}) async {
     throw StateError('disk full');
   }
 }
@@ -624,6 +625,62 @@ void main() {
     await _finish(tester);
     expect(store.rows, isEmpty);
     expect(find.text('Oats'), findsNothing);
+  }));
+
+  testWidgets('with Recently deleted on, the food goes there and says so',
+      _diary((tester, store) async {
+    addTearDown(() => recentlyDeletedSwitch.debugSet(null, null));
+    recentlyDeletedSwitch.debugSet('u1', true);
+    final api = _DiaryApi()
+      ..trashOn = true
+      ..serve('u1', 'oats', 'Oats');
+    await _openToday(tester, api, store, headline: '2,210 kcal left');
+    await _tapDelete(tester, 'Oats');
+    expect(api.trashed, isEmpty, reason: 'nothing moves while undo is offered');
+
+    await tester.pump(const Duration(seconds: 9));
+    await pumpUntil(tester, () => api.trashed.isNotEmpty,
+        describe: 'the food to move');
+    await pumpUntil(
+        tester,
+        () => tester.any(
+            find.text('Oats is deleted. You can restore it for 28 days.')),
+        describe: 'the page to say where it went');
+    expect(api.deleted, isEmpty);
+  }));
+
+  testWidgets('Delete for good asks first, then skips the trash',
+      _diary((tester, store) async {
+    addTearDown(() => recentlyDeletedSwitch.debugSet(null, null));
+    recentlyDeletedSwitch.debugSet('u1', true);
+    final api = _DiaryApi()
+      ..trashOn = true
+      ..serve('u1', 'oats', 'Oats');
+    await _openToday(tester, api, store, headline: '2,210 kcal left');
+    await _tapDelete(tester, 'Oats');
+    await tester.tap(find.text('Delete for good'));
+    await _turnPage(tester);
+    expect(api.deleted, isEmpty);
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('Delete for good')));
+    await _turnPage(tester);
+    await pumpUntil(tester, () => api.deleted.isNotEmpty,
+        describe: 'the food to go');
+    expect(api.erased, ['oats']);
+    expect(api.trashed, isEmpty);
+  }));
+
+  testWidgets('with the switch off, Undo is the only offer',
+      _diary((tester, store) async {
+    final api = _DiaryApi()..serve('u1', 'oats', 'Oats');
+    await _openToday(tester, api, store, headline: '2,210 kcal left');
+    await _tapDelete(tester, 'Oats');
+    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text('Delete for good'), findsNothing);
+    await tester.pump(const Duration(seconds: 9));
+    await pumpUntil(tester, () => api.deleted.isNotEmpty,
+        describe: 'the food to go');
+    expect(find.textContaining('restore'), findsNothing);
   }));
 
   testWidgets('a failed commit restores the entry and surfaces a banner',
@@ -1936,6 +1993,27 @@ class _DiaryApi extends ApiClient {
     logged.add(itemName);
     return row;
   }
+
+  /// Whether Recently deleted is on for this account.
+  bool trashOn = false;
+  final List<String> trashed = [];
+  final List<String> erased = [];
+
+  @override
+  Future<bool?> recentlyDeletedOn() async => trashOn;
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async {
+    if (!trashOn) return TrashMove.off;
+    for (final rows in _food.values) {
+      rows.removeWhere((r) => r.id == id);
+    }
+    trashed.add(id);
+    return TrashMove.moved;
+  }
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async => erased.add(id);
 
   @override
   Future<void> deleteFoodLog(String id) async {

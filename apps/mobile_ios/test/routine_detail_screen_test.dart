@@ -82,6 +82,9 @@ class _DeleteApi extends _HistoryApi {
   bool asked = false;
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
   Future<void> deleteGymRoutine(String id) async {
     asked = true;
     await hold?.future;

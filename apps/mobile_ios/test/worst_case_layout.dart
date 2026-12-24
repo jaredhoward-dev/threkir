@@ -268,3 +268,27 @@ bool isNestedScrollOuter(Element scrollable) {
   });
   return outer;
 }
+
+/// Fails unless a dialog's [body] can be read to its end by scrolling and every
+/// button in the dialog is on screen.
+Future<void> expectDialogReadable(WidgetTester tester, String body) async {
+  final dialog = find.byType(AlertDialog);
+  expectNoOverflow(tester, 'the dialog');
+  final screen = Offset.zero & kWorstCasePhone;
+  final buttons = find.descendant(
+      of: dialog, matching: find.bySubtype<ButtonStyleButton>());
+  for (final button in buttons.evaluate()) {
+    final rect = tester.getRect(find.byWidget(button.widget));
+    expect(screen.contains(rect.topLeft) && screen.contains(rect.bottomRight),
+        isTrue,
+        reason: 'a button is off the screen at $rect');
+  }
+  final text = find.descendant(of: dialog, matching: find.text(body));
+  final view = find.ancestor(of: text, matching: find.byType(Scrollable)).first;
+  final position = tester.state<ScrollableState>(view).position;
+  position.jumpTo(position.maxScrollExtent);
+  await tester.pump();
+  expect(tester.getRect(text).bottom,
+      lessThanOrEqualTo(tester.getRect(view).bottom + 0.5),
+      reason: 'the end of the body cannot be scrolled into view');
+}

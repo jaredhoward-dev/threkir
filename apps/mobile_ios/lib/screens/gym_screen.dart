@@ -26,6 +26,7 @@ import 'gym_session_screen.dart';
 import 'routine_library_screen.dart';
 import 'sessions_screen.dart';
 import '../screen_names.dart';
+import '../widgets/delete_item_dialog.dart';
 
 /// Total working volume (Σ reps·weight, rounded) for a stored workout — the
 /// list-row stat. Sets missing reps or weight contribute nothing.
@@ -456,29 +457,20 @@ class _GymScreenState extends State<GymScreen>
 
   Future<void> _discardDraft(StoredGymWorkout draft) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.gymSessionDiscardTitle),
-            content: Text(l10n.gymSessionDiscardBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(l10n.gymRoutineEditorCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(ctx).colorScheme.error),
-                child: Text(l10n.gymSessionDiscardConfirm),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ok) return;
+    final choice = await confirmDeleteItem(
+      context,
+      api: widget.api,
+      store: widget.store,
+      id: draft.id,
+      title: l10n.gymSessionDiscardTitle,
+      permanentBody: l10n.gymSessionDiscardBody,
+      unsureBody: l10n.gymSessionDiscardBody,
+      confirmLabel: l10n.gymSessionDiscardConfirm,
+    );
+    if (choice == null) return;
     try {
-      await widget.store.deleteLocal(draft.id);
+      await widget.store
+          .deleteLocal(draft.id, forGood: choice == DeleteChoice.forGood);
       await _maybeSync();
     } catch (e) {
       debugPrint('gym_screen: draft discard failed: $e');

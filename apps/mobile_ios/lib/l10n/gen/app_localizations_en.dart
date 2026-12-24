@@ -2820,9 +2820,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The structured plan stops here; the recorder keeps running as a free run. You can stop anytime to save what you did.';
 
   @override
-  String get runCancel => 'Cancel';
-
-  @override
   String get runAbandon => 'Abandon';
 
   @override
@@ -3366,9 +3363,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyDeleteConfirmBody => 'This cannot be undone.';
-
-  @override
-  String get historyCancel => 'Cancel';
 
   @override
   String get historyDelete => 'Delete';
@@ -9616,6 +9610,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Recently deleted isn\'t available right now.';
 
   @override
+  String get recentlyDeletedChoice =>
+      'It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can\'t get it back.';
+
+  @override
+  String recentlyDeletedMoved(String name) {
+    return '$name is deleted. You can restore it for 28 days.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Download my data';
 
   @override
@@ -12438,9 +12441,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This goal and its progress tracking will be removed. You can create a new one anytime.';
 
   @override
-  String get goalEditorCancel => 'Cancel';
-
-  @override
   String get goalEditorSave => 'Save';
 
   @override
@@ -12827,9 +12827,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workoutEditErrRaceGoalTime => 'Goal time must look like 6:30:00';
-
-  @override
-  String get workoutEditCancel => 'Cancel';
 
   @override
   String get workoutEditSave => 'Save';
@@ -14083,6 +14080,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This permanently removes the workout and its sets.';
 
   @override
+  String get gymDeleteUnsureBody => 'This deletes the workout and its sets.';
+
+  @override
   String get clubEventMembersOnly => 'Members only';
 
   @override
@@ -14185,9 +14185,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymEditorShare => 'Share to feed';
-
-  @override
-  String get gymEditorCancel => 'Cancel';
 
   @override
   String get gymEditorSave => 'Save workout';
@@ -14430,6 +14427,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This permanently removes the routine. Logged workouts are unaffected.';
 
   @override
+  String get gymRoutineDeleteUnsureBody =>
+      'This deletes the routine. Logged workouts are unaffected.';
+
+  @override
   String get gymRoutineDeleted => 'Routine deleted';
 
   @override
@@ -14467,9 +14468,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymRoutineEditorSave => 'Save routine';
-
-  @override
-  String get gymRoutineEditorCancel => 'Cancel';
 
   @override
   String get gymRoutineEditorNeedTitle => 'Give the routine a name.';

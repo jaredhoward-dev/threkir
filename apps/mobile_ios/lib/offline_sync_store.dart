@@ -247,10 +247,45 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   static const _createSentKey = 'create_sent';
 
+  /// Tombstones the runner chose to delete for good, so the drain does not put
+  /// the item in Recently deleted however much later it is sent.
+  final Set<String> _forGood = <String>{};
+
+  static const _forGoodKey = 'delete_for_good';
+
+  @protected
+  bool isDeleteForGood(String id) => _forGood.contains(id);
+
+  /// Rows whose delete the server answered by putting them in Recently
+  /// deleted, for the screen that asked to say so.
+  final Set<String> _trashed = <String>{};
+
+  bool wentToTrash(String id) =>
+      _trashed.contains(id) && !rowsById.containsKey(id);
+
+  @protected
+  void noteDeleteAnswer(String id, TrashMove answer) =>
+      answer == TrashMove.moved ? _trashed.add(id) : _trashed.remove(id);
+
+  /// Whether the server holds row [id]. False for a row never sent and for one
+  /// whose INSERT has no answer yet.
+  bool isOnServer(String id) => switch (rowsById[id]?.syncState) {
+        SyncState.synced || SyncState.pendingUpdate => true,
+        _ => false,
+      };
+
+  /// Whether nothing of row [id] has left this phone, so deleting it leaves no
+  /// copy anywhere.
+  bool isOnlyHere(String id) =>
+      rowsById[id]?.syncState == SyncState.pendingCreate &&
+      !_createSent.contains(id);
+
   Map<String, dynamic> _recordOf(S stored) => {
         ...stored.toJson(),
         if (stored.syncState == SyncState.pendingCreate)
           _createSentKey: _createSent.contains(stored.id),
+        if (stored.isTombstone && _forGood.contains(stored.id))
+          _forGoodKey: true,
       };
 
   int _wipes = 0;
@@ -381,6 +416,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _summaries.clear();
     _writtenJson.clear();
     _createSent.clear();
+    _forGood.clear();
     _indexDirty = false;
     final d = dir;
     if (d == null) return;
@@ -404,6 +440,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         if (stored.syncState == SyncState.pendingCreate &&
             json[_createSentKey] != false) {
           _createSent.add(stored.id);
+        }
+        if (stored.isTombstone && json[_forGoodKey] == true) {
+          _forGood.add(stored.id);
         }
         // Baseline for the rewriteAll diff: the bytes actually on disk. If a
         // later rewrite's serialized form matches this, the write is skipped;
@@ -663,9 +702,13 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   }
 
   /// Delete row [id]: at once when the server cannot have it, otherwise as the
-  /// tombstone [tombstoneOf] builds, so the next drain issues the DELETE.
+  /// tombstone [tombstoneOf] builds, so the next drain sends the delete.
   @protected
-  Future<void> deleteRow(String id, S Function(S existing) tombstoneOf) =>
+  Future<void> deleteRow(
+    String id,
+    S Function(S existing) tombstoneOf, {
+    bool forGood = false,
+  }) =>
       _serialised(() async {
         final existing = rowsById[id];
         if (existing == null) return;
@@ -674,7 +717,13 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           await dropRow(id);
           return;
         }
-        await persist(tombstoneOf(existing));
+        if (forGood) _forGood.add(id);
+        try {
+          await persist(tombstoneOf(existing));
+        } catch (_) {
+          if (!existing.isTombstone) _forGood.remove(id);
+          rethrow;
+        }
       });
 
   /// Drains for at most [wait], then answers whether row [id] has reached the
@@ -783,6 +832,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> _dropRow(String id) async {
     rowsById.remove(id);
     _createSent.remove(id);
+    _forGood.remove(id);
     _writtenJson.remove(id);
     final file = File('${dir!.path}/$id.json');
     if (file.existsSync()) file.deleteSync();
@@ -816,6 +866,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     requireInitialised('persist');
     final previous = rowsById[stored.id];
     rowsById[stored.id] = stored;
+    if (!stored.isTombstone) _forGood.remove(stored.id);
+    _trashed.remove(stored.id);
     try {
       await _writeRow(stored);
     } catch (_) {
@@ -1006,6 +1058,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _wipes++;
     rowsById.clear();
     _createSent.clear();
+    _forGood.clear();
+    _trashed.clear();
     _summaries.clear();
     _writtenJson.clear();
     _indexDirty = false;

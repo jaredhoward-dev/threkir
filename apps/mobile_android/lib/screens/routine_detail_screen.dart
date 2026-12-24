@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -22,6 +24,8 @@ import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
 import 'gym_session_screen.dart';
 import '../screen_names.dart';
+import '../widgets/delete_item_dialog.dart';
+import '../deleted_items.dart';
 
 /// Detail view for a single routine — mirrors web `/gym/routines/[id]`.
 /// Planned targets per exercise; ONE primary action, `Start session`, which
@@ -83,6 +87,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStoreChange);
+    unawaited(recentlyDeletedSwitch.ask(widget.api));
     _computeOwner();
     _loadAdminClubs();
     _loadHistory();
@@ -266,35 +271,36 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
 
   Future<void> _delete(StoredRoutine r) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.gymRoutineDeleteConfirmTitle),
-            content: Text(l10n.gymRoutineDeleteConfirmBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.gymRoutineEditorCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.gymRoutineDelete),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ok) return;
-    await widget.store.deleteLocal(r.id);
+    final choice = await confirmDeleteItem(
+      context,
+      api: widget.api,
+      store: widget.store,
+      id: r.id,
+      title: l10n.gymRoutineDeleteConfirmTitle,
+      permanentBody: l10n.gymRoutineDeleteConfirmBody,
+      unsureBody: l10n.gymRoutineDeleteUnsureBody,
+      confirmLabel: l10n.gymRoutineDelete,
+    );
+    if (choice == null) return;
+    final forGood = choice == DeleteChoice.forGood;
+    await widget.store.deleteLocal(r.id, forGood: forGood);
     final synced = await _maybeSync(r.id);
     if (!mounted) return;
     // The server refused it: the store put it back and has said so itself
     // (LocalRoutineStore.onDeleteRefused).
     if (widget.store.byId(r.id) != null) return;
-    showTopBanner(context,
-        synced ? l10n.gymRoutineDeleted : l10n.commonDeletedOnPhone);
+    final title = r.title.trim();
+    final name = title.isEmpty ? l10n.recentlyDeletedKindRoutine : title;
+    if (!synced) {
+      showTopBanner(context, l10n.commonDeletedOnPhone);
+    } else if (forGood) {
+      showTopBanner(context, l10n.recentlyDeletedDeletedForGood(name));
+    } else if (widget.store.wentToTrash(r.id)) {
+      showTopBanner(context, l10n.recentlyDeletedMoved(name),
+          duration: kTopBannerMaxDuration);
+    } else {
+      showTopBanner(context, l10n.gymRoutineDeleted);
+    }
     Navigator.pop(context);
   }
 

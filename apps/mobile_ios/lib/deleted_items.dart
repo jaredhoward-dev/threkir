@@ -5,7 +5,9 @@
 /// None of them returns what an item held, only its name and dates.
 library;
 
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'backend_timeout.dart';
@@ -129,6 +131,81 @@ class DeletedItemsOff implements Exception {
   @override
   String toString() => 'DeletedItemsOff';
 }
+
+/// Sends one delete of an item the trash can take, and says what became of it
+/// (decisions § 3226).
+///
+/// Only the switch being off leads from the trash to [permanently]. Any other
+/// failure throws with the item untouched, so the queued delete is sent again.
+/// An item no longer there counts as deleted: another device got to it first,
+/// or the answer to this one was lost.
+Future<TrashMove> sendDelete(
+  ApiClient api,
+  DeletedItemKind kind,
+  String id, {
+  required bool forGood,
+  required Future<void> Function() permanently,
+}) async {
+  if (forGood) {
+    // An older copy may be there from another device's delete.
+    await api.deleteFromTrash(kind.wire, id);
+  } else {
+    final answer = await api.moveToTrash(kind.wire, id);
+    if (answer != TrashMove.off) return answer;
+    recentlyDeletedSwitch.sawOff();
+  }
+  await permanently();
+  return TrashMove.off;
+}
+
+/// What this phone last heard about the `recently_deleted` switch, so a delete
+/// can say what will happen to the item without waiting for the server.
+class RecentlyDeletedSwitch {
+  String? _runner;
+  bool? _on;
+  DateTime? _heardAt;
+
+  static const _freshFor = Duration(minutes: 5);
+
+  /// Null when it is not known: never asked, no signal, or another account.
+  bool? onFor(String? runner) =>
+      runner != null && runner == _runner ? _on : null;
+
+  /// Asks unless there is a recent answer. Never throws; with no answer the
+  /// last one stands.
+  Future<void> ask(ApiClient? api) async {
+    try {
+      final runner = api?.userId;
+      if (api == null || runner == null) return;
+      final heardAt = _heardAt;
+      if (onFor(runner) != null &&
+          heardAt != null &&
+          DateTime.now().difference(heardAt).abs() < _freshFor) {
+        return;
+      }
+      final on = await api.recentlyDeletedOn().timeout(kBackendLoadTimeout);
+      if (on == null || api.userId != runner) return;
+      _runner = runner;
+      _on = on;
+      _heardAt = DateTime.now();
+    } catch (e) {
+      debugPrint('recently deleted: asking for the switch failed: $e');
+    }
+  }
+
+  void sawOff() {
+    if (_runner != null) _on = false;
+  }
+
+  @visibleForTesting
+  void debugSet(String? runner, bool? on) {
+    _runner = runner;
+    _on = on;
+    _heardAt = on == null ? null : DateTime.now();
+  }
+}
+
+final RecentlyDeletedSwitch recentlyDeletedSwitch = RecentlyDeletedSwitch();
 
 const int kDeletedItemsPageSize = 50;
 

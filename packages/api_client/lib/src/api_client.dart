@@ -143,6 +143,18 @@ class GymRoutineDeleteRefused implements Exception {
   String toString() => 'GymRoutineDeleteRefused($routineId)';
 }
 
+/// What [ApiClient.moveToTrash] did.
+enum TrashMove {
+  moved,
+
+  /// The runner has no such live item: it is in the trash already, was deleted
+  /// for good, never reached the server, or belongs to someone else.
+  notFound,
+
+  /// The `recently_deleted` switch is off, so nothing was done.
+  off,
+}
+
 
 class ApiClient {
   /// Custom-scheme deep link GoTrue redirects the signup-confirmation /
@@ -10254,7 +10266,12 @@ class ApiClient {
         .delete()
         .eq(GymRoutineRow.colId, id)
         .select(GymRoutineRow.colId);
-    if (removed.isNotEmpty) return;
+    if (removed.isEmpty) await requireGymRoutineGone(id);
+  }
+
+  /// Throws [GymRoutineDeleteRefused] when a routine that a delete did not
+  /// touch is still there.
+  Future<void> requireGymRoutineGone(String id) async {
     final still = await _client
         .from(GymRoutineRow.table)
         .select(GymRoutineRow.colId)
@@ -10262,6 +10279,54 @@ class ApiClient {
         .maybeSingle();
     if (still != null) throw GymRoutineDeleteRefused(id);
   }
+
+  // ─────────────────── Recently deleted (decisions § 3202) ───────────────────
+
+  /// Puts one of the runner's own items in the trash, where it stays 28 days.
+  /// Any failure but the switch being off throws, and nothing has moved.
+  Future<TrashMove> moveToTrash(String kind, String id) async {
+    final Object? answer;
+    try {
+      answer = await _client
+          .rpc('move_to_trash', params: {'p_kind': kind, 'p_id': id});
+    } on PostgrestException catch (e) {
+      if (e.code == _recentlyDeletedOffCode) return TrashMove.off;
+      rethrow;
+    }
+    return switch (answer) {
+      'moved' => TrashMove.moved,
+      'not_found' => TrashMove.notFound,
+      _ => throw FormatException('move_to_trash: unknown answer $answer'),
+    };
+  }
+
+  /// Removes an item from the trash for good. One that is not there, or a
+  /// switch that is off, leaves nothing to remove.
+  Future<void> deleteFromTrash(String kind, String id) async {
+    try {
+      await _client
+          .rpc('delete_for_good', params: {'p_kind': kind, 'p_id': id});
+    } on PostgrestException catch (e) {
+      if (e.code != _recentlyDeletedOffCode) rethrow;
+    }
+  }
+
+  /// Whether deleted items are kept for this runner, or null when the server
+  /// did not say. The switch has no question of its own: the list is refused
+  /// while it is off.
+  Future<bool?> recentlyDeletedOn() async {
+    try {
+      await _client.rpc('list_deleted_items', params: {'p_limit': 1}, get: true);
+      return true;
+    } on PostgrestException catch (e) {
+      return e.code == _recentlyDeletedOffCode ? false : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// `feature_not_supported`, which only the switch raises in these functions.
+  static const _recentlyDeletedOffCode = '0A000';
 
   /// Club-owned gym routines published as templates (`gym_routines.club_id`
   /// set). RLS exposes these to club members. Mirrors web

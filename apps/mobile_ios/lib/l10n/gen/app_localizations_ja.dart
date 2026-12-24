@@ -2679,9 +2679,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '構成プランはここで終了しますが、記録はフリーランとして続きます。いつでも停止して、これまでの内容を保存できます。';
 
   @override
-  String get runCancel => 'キャンセル';
-
-  @override
   String get runAbandon => '中止';
 
   @override
@@ -3202,9 +3199,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get historyDeleteConfirmBody => 'この操作は元に戻せません。';
-
-  @override
-  String get historyCancel => 'キャンセル';
 
   @override
   String get historyDelete => '削除';
@@ -8977,6 +8971,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recentlyDeletedOff => '「最近削除した項目」は現在利用できません。';
 
   @override
+  String get recentlyDeletedChoice =>
+      '「最近削除した項目」に移動し、28日間は元に戻せます。「完全に削除」を選ぶとすぐに削除され、元に戻せません。';
+
+  @override
+  String recentlyDeletedMoved(String name) {
+    return '$name を削除しました。28日間は元に戻せます。';
+  }
+
+  @override
   String get dataDownloadTitle => 'データをダウンロード';
 
   @override
@@ -11672,9 +11675,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get goalEditorDeleteMessage => 'この目標と進捗の記録が削除されます。いつでも新しく作成できます。';
 
   @override
-  String get goalEditorCancel => 'キャンセル';
-
-  @override
   String get goalEditorSave => '保存';
 
   @override
@@ -12056,9 +12056,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get workoutEditErrRaceGoalTime => '目標タイムは 6:30:00 の形式で入力してください';
-
-  @override
-  String get workoutEditCancel => 'キャンセル';
 
   @override
   String get workoutEditSave => '保存';
@@ -13149,6 +13146,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymDeleteConfirmBody => 'ワークアウトとそのセットが完全に削除されます。';
 
   @override
+  String get gymDeleteUnsureBody => 'ワークアウトとそのセットを削除します。';
+
+  @override
   String get clubEventMembersOnly => 'メンバー限定';
 
   @override
@@ -13246,9 +13246,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymEditorShare => 'フィードに共有';
-
-  @override
-  String get gymEditorCancel => 'キャンセル';
 
   @override
   String get gymEditorSave => 'ワークアウトを保存';
@@ -13484,6 +13481,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'ルーティンを完全に削除します。記録済みのワークアウトには影響しません。';
 
   @override
+  String get gymRoutineDeleteUnsureBody => 'ルーティンを削除します。記録済みのワークアウトには影響しません。';
+
+  @override
   String get gymRoutineDeleted => 'ルーティンを削除しました';
 
   @override
@@ -13520,9 +13520,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymRoutineEditorSave => 'ルーティンを保存';
-
-  @override
-  String get gymRoutineEditorCancel => 'キャンセル';
 
   @override
   String get gymRoutineEditorNeedTitle => 'ルーティンに名前を付けてください。';

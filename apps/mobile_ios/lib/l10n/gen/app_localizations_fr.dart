@@ -2862,9 +2862,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le plan structuré s\'arrête ici ; l\'enregistrement continue en course libre. Vous pouvez arrêter à tout moment pour enregistrer ce que vous avez fait.';
 
   @override
-  String get runCancel => 'Annuler';
-
-  @override
   String get runAbandon => 'Abandonner';
 
   @override
@@ -3417,9 +3414,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get historyDeleteConfirmBody => 'Cette action est irréversible.';
-
-  @override
-  String get historyCancel => 'Annuler';
 
   @override
   String get historyDelete => 'Supprimer';
@@ -9750,6 +9744,15 @@ class AppLocalizationsFr extends AppLocalizations {
       'Supprimés récemment n\'est pas disponible pour le moment.';
 
   @override
+  String get recentlyDeletedChoice =>
+      'L\'élément va dans Supprimés récemment, où vous pouvez le restaurer pendant 28 jours. « Supprimer définitivement » l\'efface tout de suite, et vous ne pourrez plus le récupérer.';
+
+  @override
+  String recentlyDeletedMoved(String name) {
+    return 'Supprimé : $name. Vous pouvez restaurer cet élément pendant 28 jours.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Télécharger mes données';
 
   @override
@@ -12607,9 +12610,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cet objectif et son suivi de progression seront supprimés. Vous pouvez en créer un nouveau à tout moment.';
 
   @override
-  String get goalEditorCancel => 'Annuler';
-
-  @override
   String get goalEditorSave => 'Enregistrer';
 
   @override
@@ -12999,9 +12999,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get workoutEditErrRaceGoalTime =>
       'Le temps visé doit être au format 6:30:00';
-
-  @override
-  String get workoutEditCancel => 'Annuler';
 
   @override
   String get workoutEditSave => 'Enregistrer';
@@ -14271,6 +14268,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette action supprime définitivement la séance et ses séries.';
 
   @override
+  String get gymDeleteUnsureBody => 'Cela supprime la séance et ses séries.';
+
+  @override
   String get clubEventMembersOnly => 'Membres uniquement';
 
   @override
@@ -14373,9 +14373,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gymEditorShare => 'Partager dans le fil';
-
-  @override
-  String get gymEditorCancel => 'Annuler';
 
   @override
   String get gymEditorSave => 'Enregistrer la séance';
@@ -14621,6 +14618,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cela supprime définitivement la routine. Les séances enregistrées ne sont pas affectées.';
 
   @override
+  String get gymRoutineDeleteUnsureBody =>
+      'Cela supprime la routine. Les séances enregistrées ne sont pas affectées.';
+
+  @override
   String get gymRoutineDeleted => 'Routine supprimée';
 
   @override
@@ -14658,9 +14659,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gymRoutineEditorSave => 'Enregistrer la routine';
-
-  @override
-  String get gymRoutineEditorCancel => 'Annuler';
 
   @override
   String get gymRoutineEditorNeedTitle => 'Donnez un nom à la routine.';

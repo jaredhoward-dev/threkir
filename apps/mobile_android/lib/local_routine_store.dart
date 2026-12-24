@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'deleted_items.dart';
 import 'gym_prs.dart';
 import 'offline_sync_store.dart';
 
@@ -300,13 +301,17 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// disappears immediately; a synced routine becomes a pendingDelete
   /// tombstone so the next sync issues the server DELETE (which cascades the
   /// exercises + sets). Logged gym_workouts are untouched.
-  Future<void> deleteLocal(String id) => deleteRow(
+  ///
+  /// It goes to Recently deleted when it is sent, unless [forGood] or the
+  /// switch is off (decisions § 3226).
+  Future<void> deleteLocal(String id, {bool forGood = false}) => deleteRow(
         id,
         (existing) => StoredRoutine(
           row: existing.row,
           exercises: existing.exercises,
           syncState: SyncState.pendingDelete,
         ),
+        forGood: forGood,
       );
 
   /// Install / refresh ONE routine the caller fetched by id, without touching
@@ -432,7 +437,17 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   @override
   Future<void> pushDelete(ApiClient api, StoredRoutine stored) async {
     try {
-      await api.deleteGymRoutine(stored.id);
+      final moved = await sendDelete(
+        api,
+        DeletedItemKind.gymRoutine,
+        stored.id,
+        forGood: isDeleteForGood(stored.id),
+        permanently: () => api.deleteGymRoutine(stored.id),
+      );
+      noteDeleteAnswer(stored.id, moved);
+      if (moved == TrashMove.notFound) {
+        await api.requireGymRoutineGone(stored.id);
+      }
     } on GymRoutineDeleteRefused {
       // Retrying cannot succeed, and the tombstone would hide a routine that
       // still exists, so it comes back as it was.

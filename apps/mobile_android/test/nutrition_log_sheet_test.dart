@@ -68,9 +68,9 @@ class _StuckFoodStore extends LocalFoodStore {
   bool stuck = true;
 
   @override
-  Future<void> deleteLocal(String id) async {
+  Future<void> deleteLocal(String id, {bool forGood = false}) async {
     if (stuck) throw StateError('disk');
-    await super.deleteLocal(id);
+    await super.deleteLocal(id, forGood: forGood);
   }
 }
 

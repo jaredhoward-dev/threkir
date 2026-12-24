@@ -4463,12 +4463,6 @@ abstract class AppLocalizations {
   /// **'The structured plan stops here; the recorder keeps running as a free run. You can stop anytime to save what you did.'**
   String get runAbandonWorkoutBody;
 
-  /// Generic cancel action in run-screen dialogs
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get runCancel;
-
   /// Confirm action on the abandon-workout dialog
   ///
   /// In en, this message translates to:
@@ -5350,12 +5344,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This cannot be undone.'**
   String get historyDeleteConfirmBody;
-
-  /// Cancel action in the bulk-delete confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get historyCancel;
 
   /// Confirm action in the bulk-delete confirmation dialog
   ///
@@ -14718,6 +14706,18 @@ abstract class AppLocalizations {
   /// **'Recently deleted isn\'t available right now.'**
   String get recentlyDeletedOff;
 
+  /// Delete dialog for a workout, routine or unfinished session while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)
+  ///
+  /// In en, this message translates to:
+  /// **'It goes to Recently deleted, where you can restore it for 28 days. “Delete for good” removes it now, and you can\'t get it back.'**
+  String get recentlyDeletedChoice;
+
+  /// Banner after an item went to Recently deleted
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is deleted. You can restore it for 28 days.'**
+  String recentlyDeletedMoved(String name);
+
   /// Download my data screen title
   ///
   /// In en, this message translates to:
@@ -19203,12 +19203,6 @@ abstract class AppLocalizations {
   /// **'This goal and its progress tracking will be removed. You can create a new one anytime.'**
   String get goalEditorDeleteMessage;
 
-  /// Button to cancel the goal editor
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get goalEditorCancel;
-
   /// Button to save the goal
   ///
   /// In en, this message translates to:
@@ -19904,12 +19898,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Goal time must look like 6:30:00'**
   String get workoutEditErrRaceGoalTime;
-
-  /// Button to cancel the workout edit sheet
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get workoutEditCancel;
 
   /// Button to save the workout
   ///
@@ -21717,6 +21705,12 @@ abstract class AppLocalizations {
   /// **'This permanently removes the workout and its sets.'**
   String get gymDeleteConfirmBody;
 
+  /// Delete workout dialog body when the phone does not know whether the workout can be restored afterwards, so it says neither
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the workout and its sets.'**
+  String get gymDeleteUnsureBody;
+
   /// Badge on an event detail page shown when the event is members-only (events.is_public = false).
   ///
   /// In en, this message translates to:
@@ -21890,12 +21884,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share to feed'**
   String get gymEditorShare;
-
-  /// No description provided for @gymEditorCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get gymEditorCancel;
 
   /// No description provided for @gymEditorSave.
   ///
@@ -22305,6 +22293,12 @@ abstract class AppLocalizations {
   /// **'This permanently removes the routine. Logged workouts are unaffected.'**
   String get gymRoutineDeleteConfirmBody;
 
+  /// Delete routine dialog body when the phone does not know whether the routine can be restored afterwards, so it says neither
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the routine. Logged workouts are unaffected.'**
+  String get gymRoutineDeleteUnsureBody;
+
   /// No description provided for @gymRoutineDeleted.
   ///
   /// In en, this message translates to:
@@ -22376,12 +22370,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save routine'**
   String get gymRoutineEditorSave;
-
-  /// No description provided for @gymRoutineEditorCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get gymRoutineEditorCancel;
 
   /// No description provided for @gymRoutineEditorNeedTitle.
   ///

@@ -11,6 +11,7 @@ import '../adaptive_width.dart';
 import '../auth_change_aware.dart';
 import '../fab_clearance.dart';
 import '../auth_error.dart';
+import '../deleted_items.dart';
 import '../diary_day.dart';
 import '../disclosure_state.dart';
 import '../exercise_day.dart';
@@ -47,6 +48,7 @@ import 'plate_photo_screen.dart';
 import 'nutrition_targets_screen.dart';
 import 'settings_body_metrics_screen.dart';
 import '../screen_names.dart';
+import '../widgets/delete_item_dialog.dart';
 
 /// Daily calorie + macro targets for the signed-in user, or null when a
 /// required body metric is missing. Shared by [NutritionScreen] and the
@@ -232,6 +234,7 @@ class _NutritionScreenState extends State<NutritionScreen>
       readActivities: (api, {required from, required to}) =>
           api.fetchActivitiesBetween(from: from, to: to),
     )..addListener(_onDaysChange);
+    unawaited(recentlyDeletedSwitch.ask(widget.api));
     _loadWater();
     _initOwnedStores();
     _refresh();
@@ -887,13 +890,17 @@ class _NutritionScreenState extends State<NutritionScreen>
       _entriesCache = null;
       _deferredDeleteIds = {..._deferredDeleteIds, e.id};
     });
+    var forGood = false;
+    final canKeep = recentlyDeletedSwitch.onFor(widget.api?.userId) == true &&
+        store.isOnServer(e.id);
     deferDestructive(
       context,
       DeferredDestruction(
         message: l10n.nutritionEntryRemoved(e.itemName),
         commit: () async {
-          await store.deleteLocal(e.id);
+          await store.deleteLocal(e.id, forGood: forGood);
           await _maybeSync();
+          _sayDeleted(e.id, e.itemName, forGood: forGood);
         },
         restore: () {
           if (!mounted) return;
@@ -909,7 +916,29 @@ class _NutritionScreenState extends State<NutritionScreen>
               context, l10n.nutritionDeleteFailed(friendlyError(l10n, err)));
         },
       ),
+      alternative: canKeep
+          ? UndoAlternative(
+              label: l10n.recentlyDeletedForGood,
+              confirm: (context) => confirmDeleteForGood(context, e.itemName),
+              choose: () => forGood = true,
+            )
+          : null,
     );
+  }
+
+  /// Says where a food entry went once its delete has been sent. Nothing is
+  /// said of one still waiting to be.
+  void _sayDeleted(String id, String name, {required bool forGood}) {
+    // Another delete's undo offer sits where the banner would.
+    if (!mounted || undoQueue.hasPending()) return;
+    final store = widget.store;
+    final l10n = AppLocalizations.of(context);
+    if (store.wentToTrash(id)) {
+      showTopBanner(context, l10n.recentlyDeletedMoved(name),
+          duration: kTopBannerMaxDuration);
+    } else if (forGood && !store.rowsById.containsKey(id)) {
+      showTopBanner(context, l10n.recentlyDeletedDeletedForGood(name));
+    }
   }
 
   /// Entries whose delete is deferred behind an open undo offer. They are
