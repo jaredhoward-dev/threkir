@@ -25898,7 +25898,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderLoopCrossingMarked => '横断歩道';
 
   @override
-  String get routeBuilderLoopCrossingNoneMapped => '地図上に信号機も横断歩道もなし';
+  String get routeBuilderLoopCrossingNoneMapped =>
+      '地図上に信号機、一時停止の標識、横断歩道のいずれもなし';
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
@@ -25907,4 +25908,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeBuilderLoopUseShorter => '静かなループを使う';
+
+  @override
+  String get routeBuilderLoopPadded => 'このループは距離を補うため、行き止まりの通りを往復します。';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      '短いほうのループは距離を補うため、行き止まりの通りを往復します。';
 }

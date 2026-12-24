@@ -42817,7 +42817,7 @@ abstract class AppLocalizations {
   /// What helps a runner cross a busy road: nothing is on the map, which does not mean nothing is there
   ///
   /// In en, this message translates to:
-  /// **'no signal or crossing on the map'**
+  /// **'no signal, stop sign or marked crossing on the map'**
   String get routeBuilderLoopCrossingNoneMapped;
 
   /// Route builder notice offering a shorter loop that stays on quiet streets; distance is already formatted with its unit
@@ -42831,6 +42831,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use the quiet loop'**
   String get routeBuilderLoopUseShorter;
+
+  /// Route builder notice on a quiet-streets loop that was lengthened with out-and-back runs along dead-end streets
+  ///
+  /// In en, this message translates to:
+  /// **'This loop runs out and back along dead-end streets to make up the distance.'**
+  String get routeBuilderLoopPadded;
+
+  /// Route builder notice under the shorter quiet-streets loop on offer, when that loop is lengthened with out-and-back runs along dead-end streets
+  ///
+  /// In en, this message translates to:
+  /// **'The shorter loop runs out and back along dead-end streets to make up its distance.'**
+  String get routeBuilderLoopShorterPadded;
 }
 
 class _AppLocalizationsDelegate

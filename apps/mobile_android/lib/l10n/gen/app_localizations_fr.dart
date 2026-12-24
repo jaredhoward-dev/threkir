@@ -27943,7 +27943,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>
-      'ni feu ni passage piéton sur la carte';
+      'ni feu, ni panneau stop, ni passage marqué sur la carte';
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
@@ -27952,4 +27952,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeBuilderLoopUseShorter => 'Utiliser la boucle calme';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Cette boucle fait des allers-retours dans des impasses pour atteindre la distance.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'La boucle plus courte fait des allers-retours dans des impasses pour atteindre sa distance.';
 }

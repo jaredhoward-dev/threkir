@@ -27547,7 +27547,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeBuilderLoopCrossingNoneMapped =>
-      'no signal or crossing on the map';
+      'no signal, stop sign or marked crossing on the map';
 
   @override
   String routeBuilderLoopShorterOffer(String distance) {
@@ -27556,4 +27556,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeBuilderLoopUseShorter => 'Use the quiet loop';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'This loop runs out and back along dead-end streets to make up the distance.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'The shorter loop runs out and back along dead-end streets to make up its distance.';
 }

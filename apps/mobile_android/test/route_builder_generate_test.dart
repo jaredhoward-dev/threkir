@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_map/flutter_map.dart' show PolylineLayer;
+import 'package:flutter_map/flutter_map.dart' show FlutterMap, PolylineLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
@@ -218,7 +220,7 @@ void main() {
     expect(find.text('This loop crosses 2 busy roads.'), findsOneWidget);
     expect(find.text('High Street: traffic signal'), findsOneWidget);
     expect(
-      find.text('Unnamed road: no signal or crossing on the map'),
+      find.text('Unnamed road: no signal, stop sign or marked crossing on the map'),
       findsOneWidget,
     );
   });
@@ -293,5 +295,191 @@ void main() {
     expect(asked, [null]);
     expect(notice, findsNothing);
     expect(find.textContaining('street preference'), findsNothing);
+  });
+
+  const padded = 'This loop runs out and back along dead-end streets to make '
+      'up the distance.';
+  const shorterPadded = 'The shorter loop runs out and back along dead-end '
+      'streets to make up its distance.';
+
+  testWidgets('a padded quiet-streets loop says it runs out and back',
+      (tester) async {
+    await pumpBuilder(
+      tester,
+      ({required start, required targetDistanceM, preference}) async =>
+          const RouteGenerateReply(
+        preferenceApplied: true,
+        loop: ServedLoop(
+          coordinates: _served,
+          distanceM: 4200,
+          crossings: [],
+          padded: true,
+        ),
+      ),
+    );
+    await generate(tester, preference: 'quiet_strict');
+    await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+        describe: 'the padded notice');
+    expect(find.text(padded), findsOneWidget);
+    expect(find.text(shorterPadded), findsNothing);
+  });
+
+  testWidgets('a padded shorter loop says so on offer and once it is used',
+      (tester) async {
+    await pumpBuilder(
+      tester,
+      ({required start, required targetDistanceM, preference}) async =>
+          const RouteGenerateReply(
+        loop: ServedLoop(coordinates: _served, distanceM: 4200),
+        strictFallbackReason: StrictFallbackReason.distance,
+        shorterQuietLoop: ServedLoop(
+          coordinates: _shorter,
+          distanceM: 1500,
+          crossings: [],
+          padded: true,
+        ),
+      ),
+    );
+    await generate(tester, preference: 'quiet_strict');
+    await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+        describe: 'the offer notice');
+    expect(find.text(shorterPadded), findsOneWidget);
+    expect(find.text(padded), findsNothing);
+
+    await tester.tap(find.byKey(const Key('route-builder-use-shorter-loop')));
+    await tester.pump();
+    expect(find.text(padded), findsOneWidget);
+    expect(find.text(shorterPadded), findsNothing);
+  });
+
+  Future<void> placeTwoPins(WidgetTester tester) async {
+    final map = tester.getRect(find.byType(FlutterMap));
+    for (final dx in [-60.0, 60.0]) {
+      await tester.tapAt(map.center.translate(dx, 0));
+      await tester.pump(kDoubleTapTimeout);
+    }
+    await pumpUntil(tester, () => draft.evaluate().isNotEmpty,
+        describe: 'the route through the two tapped pins');
+  }
+
+  Finder pin(String label) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.label == label);
+
+  Future<void> expectGenerateBlocked(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Generate loop'), warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.widgetWithText(FilledButton, 'Generate'), findsNothing);
+  }
+
+  for (final late in ['a loop', 'a failure']) {
+    testWidgets(
+        'pins placed while the server call is pending survive $late arriving '
+        'late, and Generate cannot start twice', (tester) async {
+      final pending = Completer<RouteGenerateReply>();
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) =>
+            pending.future,
+      );
+      await generate(tester, preference: 'quiet_strict');
+      expect(asked, hasLength(1));
+
+      await placeTwoPins(tester);
+      expect(draftPoints(tester), 2);
+      expect(pin('Point 2 of 2, finish'), findsOneWidget);
+
+      await expectGenerateBlocked(tester);
+      expect(asked, hasLength(1));
+
+      if (late == 'a loop') {
+        pending.complete(const RouteGenerateReply(
+          preferenceApplied: true,
+          loop: ServedLoop(coordinates: _served, distanceM: 4200, crossings: []),
+        ));
+      } else {
+        pending.completeError(const SocketException('offline'));
+      }
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(draftPoints(tester), 2);
+      expect(pin('Point 2 of 2, finish'), findsOneWidget);
+      expect(notice, findsNothing);
+      expect(find.textContaining('street preference'), findsNothing);
+    });
+  }
+
+  testWidgets('the crossings notice goes when Undo leaves one pin',
+      (tester) async {
+    await pumpBuilder(
+      tester,
+      ({required start, required targetDistanceM, preference}) async =>
+          const RouteGenerateReply(
+        preferenceApplied: true,
+        loop: ServedLoop(
+          coordinates: [
+            LatLng(51.50, -0.10),
+            LatLng(51.50, -0.09),
+            LatLng(51.50, -0.10),
+          ],
+          distanceM: 1400,
+          crossings: [],
+        ),
+      ),
+    );
+    await generate(tester, preference: 'quiet_strict');
+    await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+        describe: 'the crossings notice');
+    expect(pin('Point 2 of 2, finish'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pump();
+    expect(draft, findsNothing);
+    expect(notice, findsNothing);
+  });
+
+  testWidgets('the crossings notice goes when a drawing replaces the loop',
+      (tester) async {
+    await pumpBuilder(
+      tester,
+      ({required start, required targetDistanceM, preference}) async =>
+          const RouteGenerateReply(
+        preferenceApplied: true,
+        loop: ServedLoop(coordinates: _served, distanceM: 4200, crossings: []),
+      ),
+    );
+    await generate(tester, preference: 'quiet_strict');
+    await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+        describe: 'the crossings notice');
+
+    await tester.tap(find.byKey(const Key('route-builder-draw-toggle')));
+    await tester.pump();
+    final c =
+        tester.getCenter(find.byKey(const Key('route-builder-draw-surface')));
+    const h = 75.0;
+    final corners = [
+      c + const Offset(-h, -h),
+      c + const Offset(h, -h),
+      c + const Offset(h, h),
+      c + const Offset(-h, h),
+      c + const Offset(-h, -h),
+    ];
+    final g = await tester.startGesture(corners.first);
+    for (var k = 0; k < corners.length - 1; k++) {
+      for (var i = 1; i <= 10; i++) {
+        await g.moveTo(Offset.lerp(corners[k], corners[k + 1], i / 10)!);
+      }
+    }
+    await g.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.textContaining('Matches your drawing'), findsOneWidget);
+    expect(notice, findsNothing);
   });
 }

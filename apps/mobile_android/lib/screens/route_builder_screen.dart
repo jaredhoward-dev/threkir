@@ -203,6 +203,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   // Mode toggle + in-flight flags.
   RouteBuilderMode _mode = RouteBuilderMode.trail;
   bool _routing = false;
+  bool _serverGenerating = false;
   bool _saving = false;
 
   /// Whether OSRM road-snapping is available in this build. `false` on
@@ -396,6 +397,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     // Any edit means the route is no longer the drawing that was scored.
     _artFidelity = null;
     _stroke.clear();
+    // Bump the generation on entry; the captured snapshot is the
+    // version this pass owns. Any newer pass during our awaits will
+    // increment _routeGeneration, the `cancelled` gate will fire,
+    // and we'll drop the result on the way back. The two branches
+    // that finish without awaiting own it too, so an in-flight pass
+    // or a pending server loop cannot land over them.
+    final myGen = ++_routeGeneration;
     if (_effectiveStraight) {
       setState(() {
         _waypoints
@@ -404,6 +412,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         _polyline = List<cm.Waypoint>.from(waypoints);
         _distanceM = straightLineDistance(waypoints);
         _overlapSpans = const [];
+        _routing = false;
+        _loopNotice = null;
       });
       _announceRouteState();
       unawaited(_refreshElevation());
@@ -418,15 +428,12 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         _distanceM = 0;
         _elevationGainM = 0;
         _overlapSpans = const [];
+        _routing = false;
+        _loopNotice = null;
       });
       _announceRouteState();
       return;
     }
-    // Bump the generation on entry; the captured snapshot is the
-    // version this pass owns. Any newer pass during our awaits will
-    // increment _routeGeneration, the `cancelled` gate will fire,
-    // and we'll drop the result on the way back.
-    final myGen = ++_routeGeneration;
     setState(() {
       _routing = true;
       _loopNotice = null;
@@ -658,7 +665,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// the runner's street preference, then [_generateLoopOnDevice] whenever
   /// the server gives no loop (decisions § 3233).
   Future<void> _generateLoop() async {
-    if (_routing || _saving) return;
+    if (_routing || _saving || _serverGenerating) return;
     final centre = _map.camera.center;
     final unit = activeDistanceUnit;
     final choice = await _pickLoopDistance(unit);
@@ -672,8 +679,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     }
 
     setState(() => _loopNotice = null);
-    final reply = await _generateOnServer(centre, picked, preference);
-    if (!mounted) return;
+    final answer = await _generateOnServer(centre, picked, preference);
+    if (!mounted || answer.stale) return;
+    final reply = answer.reply;
     final served = reply?.loop;
     if (reply != null && served != null) {
       _applyServedLoop(served);
@@ -681,6 +689,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         crossings: served.crossings,
         strictServed:
             preference == LoopPreference.quietStrict && reply.preferenceApplied,
+        padded: served.padded,
         preferenceMissed: preference != null &&
             preference != LoopPreference.quietStrict &&
             !reply.preferenceApplied,
@@ -703,14 +712,20 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   }
 
   /// The server generator, as an auxiliary layer over the on-device loop:
-  /// every failure is logged and answered with null, and the caller builds
-  /// the loop on the phone.
-  Future<RouteGenerateReply?> _generateOnServer(
+  /// every failure is logged and answered with a null reply, and the caller
+  /// builds the loop on the phone. Map taps stay live during the call, so an
+  /// edit made while it is pending wins: the answer comes back `stale`, and
+  /// the caller neither draws it nor falls back over the runner's pins.
+  Future<({RouteGenerateReply? reply, bool stale})> _generateOnServer(
     LatLng centre,
     double targetDistanceM,
     LoopPreference? preference,
   ) async {
-    setState(() => _routing = true);
+    final myGen = ++_routeGeneration;
+    setState(() {
+      _routing = true;
+      _serverGenerating = true;
+    });
     RouteGenerateReply? reply;
     try {
       reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
@@ -721,8 +736,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     } catch (e) {
       debugPrint('route builder: server loop generation failed: $e');
     }
-    if (mounted) setState(() => _routing = false);
-    return reply;
+    if (!mounted) return (reply: null, stale: true);
+    final stale = myGen != _routeGeneration;
+    setState(() {
+      _serverGenerating = false;
+      if (!stale) _routing = false;
+    });
+    return (reply: stale ? null : reply, stale: stale);
   }
 
   void _applyServedLoop(ServedLoop loop) {
@@ -762,10 +782,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
   void _useShorterQuietLoop() {
     final loop = _loopNotice?.shorterLoop;
-    if (loop == null || _routing || _saving) return;
+    if (loop == null || _routing || _saving || _serverGenerating) return;
     _applyServedLoop(loop);
     setState(() {
-      _loopNotice = _LoopNotice(crossings: loop.crossings, strictServed: true);
+      _loopNotice = _LoopNotice(
+        crossings: loop.crossings,
+        strictServed: true,
+        padded: loop.padded,
+      );
     });
   }
 
@@ -1213,6 +1237,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     final profile = _osrmProfile;
     setState(() {
       _routing = true;
+      _loopNotice = null;
       _artFidelity = null;
       _dragIndex = null;
       _waypoints.clear();
@@ -1367,7 +1392,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
     final canUndo = _waypoints.isNotEmpty && !_routing && !_saving;
     final canClear = _waypoints.isNotEmpty && !_routing && !_saving;
-    final canGenerate = !_routing && !_saving;
+    final canGenerate = !_routing && !_saving && !_serverGenerating;
     final canSave = _polyline.length >= 2 && !_routing && !_saving;
     // The list stays usable while routing — _rerouteThrough's
     // generation counter cancels a stale in-flight pass, same as
@@ -2252,6 +2277,7 @@ class _LoopNotice {
   const _LoopNotice({
     this.crossings,
     this.strictServed = false,
+    this.padded = false,
     this.preferenceMissed = false,
     this.reason,
     this.shorterLoop,
@@ -2259,6 +2285,7 @@ class _LoopNotice {
 
   final List<LoopCrossing>? crossings;
   final bool strictServed;
+  final bool padded;
   final bool preferenceMissed;
   final StrictFallbackReason? reason;
   final ServedLoop? shorterLoop;
@@ -2310,9 +2337,12 @@ class _LoopNoticeCard extends StatelessWidget {
                 l10n.routeBuilderLoopCrossingNoneMapped,
             },
           ),
+      if (notice.strictServed && notice.padded) l10n.routeBuilderLoopPadded,
       if (shorter != null)
         l10n.routeBuilderLoopShorterOffer(
             formatDistanceForPref(shorter.distanceM)),
+      if (shorter != null && shorter.padded)
+        l10n.routeBuilderLoopShorterPadded,
     ];
     return ListCard(
       key: const Key('route-builder-loop-notice'),
