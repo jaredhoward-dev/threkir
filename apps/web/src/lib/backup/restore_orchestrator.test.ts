@@ -41,6 +41,7 @@ interface FakeBackend extends RestoreBackend {
 	validEventIds: Set<string>;
 	consented: boolean;
 	uploadTrackSelectiveFailure?: (path: string) => Error | null;
+	inTheTrash?: Set<string>;
 	upsertRunSelectiveFailure?: (row: Record<string, unknown>) => Error | null;
 	upsertRouteSelectiveFailure?: (row: Record<string, unknown>) => Error | null;
 }
@@ -79,6 +80,7 @@ function makeFakeBackend(): FakeBackend {
 			if (failures.upsertRun) throw failures.upsertRun;
 			const selective = fake.upsertRunSelectiveFailure?.(row);
 			if (selective) throw selective;
+			return !fake.inTheTrash?.has(row.id as string);
 		},
 		async uploadHeartRate(path, bytes) {
 			calls.push({ method: 'uploadHeartRate', arg: { path, byteLength: bytes.length } });
@@ -588,6 +590,25 @@ test('upsertRun failure becomes a warning, other rows continue', async () => {
 	assert.equal(
 		result.warnings.filter((w) => w.kind === 'run' && w.itemId === 'r-bad').length,
 		1
+	);
+});
+
+test('a run in Recently deleted is left alone, not counted as restored or as a problem', async () => {
+	const backend = makeFakeBackend();
+	backend.inTheTrash = new Set(['r-trash']);
+	backend.uploadTrackSelectiveFailure = (path) =>
+		path.includes('r-trash') ? new Error('refused') : null;
+	const result = await restoreOrchestrate(
+		makeParsedBackup({
+			runs: [{ id: 'r-trash' }, { id: 'r-1' }],
+			tracks: { 'r-trash': new Uint8Array([1]), 'r-1': new Uint8Array([1]) }
+		}),
+		'uid',
+		backend
+	);
+	assert.deepEqual(
+		[result.runsImported, result.runsAlreadyHere, result.tracksUploaded, result.warnings],
+		[1, 1, 1, []]
 	);
 });
 

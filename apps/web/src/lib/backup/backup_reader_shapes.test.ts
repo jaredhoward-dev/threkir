@@ -86,6 +86,7 @@ function recordingBackend() {
 		async upsertFood() {},
 		async upsertRun(row) {
 			runs.push(row);
+			return true;
 		},
 		async upsertRoute(row) {
 			routes.push(row);

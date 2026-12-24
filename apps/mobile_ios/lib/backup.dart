@@ -897,6 +897,7 @@ class BackupService {
           continue;
         }
 
+        final warningsBefore = result.warnings.length;
         // Upload track from archive.
         String? trackUrl;
         final trackFile = archive.findFile('tracks/$origId.json.gz');
@@ -980,8 +981,15 @@ class BackupService {
         droppedRunColumns.addAll(known.dropped);
 
         try {
-          await apiNonNull.upsertRunRowRaw(known.row);
-          result.runsImported++;
+          if (await apiNonNull.upsertRunRowRaw(known.row)) {
+            result.runsImported++;
+          } else {
+            result.runsAlreadyHere++;
+            // Storage refuses a trashed run's files, which is no problem to
+            // report.
+            result.warnings.length = warningsBefore;
+            if (trackUrl != null) result.tracksUploaded--;
+          }
         } catch (e) {
           result.warn(
               RestoreWarning(RestoreWarningKind.run, itemId: origId, error: e));

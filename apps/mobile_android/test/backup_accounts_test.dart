@@ -104,13 +104,14 @@ class _Account extends ApiClient {
   @override
   Future<void> upsertRouteRowRaw(_Row row) async => db.put(db.routes, row, uid);
   @override
-  Future<void> upsertRunRowRaw(_Row row) async {
+  Future<bool> upsertRunRowRaw(_Row row) async {
     final route = row['route_id'];
     if (route != null && !db.routes.containsKey(route)) {
       throw const PostgrestException(
           message: 'violates "runs_route_id_fkey"', code: '23503');
     }
     db.put(db.runs, row, uid);
+    return true;
   }
 
   @override

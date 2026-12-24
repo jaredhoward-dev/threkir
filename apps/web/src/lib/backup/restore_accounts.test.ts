@@ -82,6 +82,7 @@ class Database {
 				);
 				if (clash) throw new DbError('duplicate key value', '23505');
 				this.put(this.runs, row, uid);
+				return true;
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
 			upsertGymSets: async (rows) => {
