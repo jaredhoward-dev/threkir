@@ -11,6 +11,7 @@ import {
 	isRecentlyDeletedOff,
 	parseRestoreResult,
 	runDelete,
+	runIdsInTrash,
 	type DeleteChoice,
 	type DeletedItem,
 	type DeletedItemKind,
@@ -83,20 +84,7 @@ export async function deleteItem(
 /// The ids of the runner's runs in the trash; none while it is off. Throws when
 /// they could not all be read.
 export async function trashedRunIds(): Promise<Set<string>> {
-	const ids = new Set<string>();
-	let before: string | null = null;
-	do {
-		let page: DeletedItemsPage;
-		try {
-			page = await fetchDeletedItems(before);
-		} catch (e) {
-			if (isRecentlyDeletedOff(e)) return ids;
-			throw e;
-		}
-		for (const item of page.items) if (item.kind === 'run') ids.add(item.id);
-		before = page.before;
-	} while (before !== null);
-	return ids;
+	return runIdsInTrash(fetchDeletedItems);
 }
 
 /// One page of the runner's deleted items, newest first.
