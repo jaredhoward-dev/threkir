@@ -320,7 +320,12 @@ import {
 } from '../social/feed_merge';
 import { deleteRunsBounded } from './bulk_delete';
 import { deleteItem } from '../settings/recently_deleted_api';
-import type { DeleteChoice, DeleteOutcome } from '../settings/recently_deleted';
+import {
+	bulkDeleteOutcome,
+	type BulkDeleteOutcome,
+	type DeleteChoice,
+	type DeleteOutcome,
+} from '../settings/recently_deleted';
 import {
 	assignCompetitionRanks,
 	type SegmentAgeBand,
@@ -1419,7 +1424,15 @@ export async function fetchPublicRunAttribution(
 	};
 }
 
-export async function deleteRun(id: string): Promise<void> {
+/// Deletes a run, to the trash when it takes runs (decisions § 3237). The
+/// trash keeps the run's files, so they are removed only with the permanent
+/// delete.
+export async function deleteRun(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	markListsStale('runs', 'history', 'routes');
+	return deleteItem('run', id, choice, () => eraseRun(id));
+}
+
+async function eraseRun(id: string): Promise<void> {
 	// Best-effort sweep of attached Storage objects before the row delete:
 	//   - the gzipped track file in the `runs` bucket
 	//   - every photo blob in the `run-photos` bucket
@@ -1452,7 +1465,7 @@ export async function deleteRun(id: string): Promise<void> {
 			// hook redacts known signed-URL patterns but the row's
 			// storage path doesn't match those. The run id is
 			// sufficient to triangulate from server logs.
-			console.warn('deleteRun: storage removal failed (orphaned file)', { run_id: id, error: e });
+			console.warn('eraseRun: storage removal failed (orphaned file)', { run_id: id, error: e });
 		}
 	}
 	const { data: photos } = await supabase
@@ -1478,26 +1491,25 @@ export async function deleteRun(id: string): Promise<void> {
 			try {
 				await supabase.storage.from(BUCKETS.run_photos).remove(paths);
 			} catch (e) {
-				console.warn('deleteRun: photo storage removal failed (orphaned files)', { run_id: id, count: paths.length, error: e });
+				console.warn('eraseRun: photo storage removal failed (orphaned files)', { run_id: id, count: paths.length, error: e });
 			}
 		}
 	}
-	markListsStale('runs', 'history', 'routes');
 	const { error } = await supabase.from(TABLES.runs).delete().eq('id', id);
 	if (error) throw dbError(error);
 }
 
-/// Delete a batch of runs plus their Storage track files. One RLS-scoped
-/// REST call per delete because Supabase's batch delete doesn't return
-/// the pre-delete `track_url` we need to clean up Storage. Each delete is
+/// Delete a batch of runs, each as `deleteRun` does. One call per run, because
+/// `move_to_trash` takes one and a permanent delete needs each run's
+/// `track_url` to clean up Storage. A permanent delete is
 /// up to five sequential REST + Storage round-trips, so the ids are
 /// processed in bounded `DELETE_RUNS_CONCURRENCY`-sized waves rather than
 /// all at once — a full-page selection otherwise fires hundreds of
 /// simultaneous requests. The wave orchestration lives in the pure
 /// `deleteRunsBounded` so it is unit-testable without this Supabase-backed
-/// module. Individual failures don't stop the rest; returns the failed ids.
-export async function deleteRuns(ids: string[]): Promise<{ failed: string[] }> {
-	return deleteRunsBounded(ids, deleteRun);
+/// module. Individual failures don't stop the rest.
+export async function deleteRuns(ids: string[], choice: DeleteChoice): Promise<BulkDeleteOutcome> {
+	return bulkDeleteOutcome(ids, await deleteRunsBounded(ids, (id) => deleteRun(id, choice)), choice);
 }
 
 /// Flip a route's visibility. Mirrors the Android
@@ -1944,10 +1956,19 @@ export function isFoodConsentRequiredError(err: unknown): boolean {
 	return err instanceof DbError && err.code === '42501' && /food_log/.test(err.message);
 }
 
+export interface SavedRun {
+	id: string;
+	trackUploaded: boolean;
+	trackError?: string;
+	heartRateDropped: boolean;
+}
+
 /// Insert a run from an importer (Strava zip, GPX bulk, etc). Uploads
 /// an optional `track` to the Storage bucket and stores the path in
 /// `track_url`. For callers without a GPS track, pass `track: undefined`
 /// and the row is saved without one.
+/// Null when the runner deleted this activity and can still restore it:
+/// nothing was added (decisions § 3224).
 export async function saveRun(input: {
 	started_at: string;
 	distance_m: number;
@@ -1977,7 +1998,7 @@ export async function saveRun(input: {
 	/// false: a file does not say who could see the activity where it came from.
 	isPublic?: boolean;
 	followersOnly?: boolean;
-}): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean }> {
+}): Promise<SavedRun | null> {
 	const { data: authUser } = await supabase.auth.getUser();
 	const userId = authUser.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -2020,8 +2041,10 @@ export async function saveRun(input: {
 		.from(TABLES.runs)
 		.insert(row)
 		.select('id')
-		.single();
+		.maybeSingle();
 	if (error) throw dbError(error);
+	// The database skips a run whose external_id is in Recently deleted.
+	if (!data) return null;
 	const runId = data.id as string;
 
 	// Track upload runs as a separate transaction (no DB-level FK between

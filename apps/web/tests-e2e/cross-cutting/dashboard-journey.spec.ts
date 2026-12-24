@@ -176,9 +176,9 @@ test.describe('dashboard end-to-end journey', () => {
 			});
 
 			// Header actions row has a Delete icon button (title="Delete")
-			// that opens a ConfirmDialog with confirmLabel="Delete".
+			// that opens a DeleteItemDialog with confirmLabel="Delete".
 			await page.locator('button[title="Delete"]').click();
-			const dialog = page.locator('.modal', { hasText: /Delete this run/ });
+			const dialog = page.getByTestId('run-delete-dialog');
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
 			await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
 

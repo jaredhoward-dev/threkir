@@ -18,7 +18,7 @@ import { readCount, readMaybeRow, readRows } from '../fixtures/db-read';
  * that drops `cascade` on any of them would silently leak rows.
  *
  * pgtap pins the SQL-level rule, but we want a smoke-test that the
- * UI delete (deleteRun in data.ts → goto('/runs')) actually fires the
+ * UI's Delete for good (deleteRun in data.ts → goto('/runs')) actually fires the
  * cascade against a row that has children. This plants a run with
  * kudos + comment, drives the trash-icon delete from /runs/[id],
  * then asserts via service-role that ZERO child rows remain. Also
@@ -83,7 +83,8 @@ test.describe('/runs/[id] — delete cascades through every child table', () => 
 		await page.locator('button[title="Delete"]').click();
 		const dialog = page.locator('.modal');
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
-		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+		// For good: a run sent to Recently deleted keeps its files.
+		await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
 		await page.waitForURL(/\/runs$/, { timeout: 10_000 });
 
 		// ── Cascade verification ──
@@ -131,7 +132,7 @@ test.describe('/runs/[id] — delete cascades through every child table', () => 
 		);
 		expect(stillThere).toBeNull();
 
-		// Storage object swept by deleteRun()'s pre-delete remove.
+		// Storage object swept by the permanent delete.
 		const list = await readRows(
 			'runs Storage objects under the owner prefix',
 			admin.storage.from('runs').list(USER_A.id, { search: runId })

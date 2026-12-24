@@ -11,9 +11,11 @@ import { en } from '../i18n/locales/en';
 import {
 	DELETED_ITEM_KIND_KEYS,
 	RESTORE_RESULTS,
+	bulkDeleteOutcome,
 	daysLeft,
 	deletedItemsPage,
 	isRecentlyDeletedOff,
+	isRunInUse,
 	parseRestoreResult,
 	rowAfterRemoval,
 	runDelete,
@@ -31,6 +33,7 @@ function row(over: Partial<DeletedItemRow> = {}): DeletedItemRow {
 		item_kind: 'food',
 		item_id: '11111111-1111-4111-8111-111111111111',
 		name: 'Porridge',
+		item_date: '2026-12-20T08:00:00+00:00',
 		deleted_at: '2026-12-21T10:00:00.123456+00:00',
 		expires_at: '2027-01-18T10:00:00.123456+00:00',
 		...over,
@@ -191,4 +194,40 @@ test('delete for good clears an older copy from the trash first, then the item',
 		calls: ['eraseCopy', 'remove'],
 		error: BROKEN,
 	});
+});
+
+const fulfilled = (value: 'trashed' | 'deleted') => ({ status: 'fulfilled', value }) as const;
+const rejected = (reason: unknown) => ({ status: 'rejected', reason }) as const;
+
+test('a bulk delete says which runs can be restored, which are gone and which are still there', () => {
+	const results = [fulfilled('trashed'), rejected(BROKEN), fulfilled('deleted'), fulfilled('trashed')];
+	assert.deepEqual(bulkDeleteOutcome(['a', 'b', 'c', 'd'], results, 'restorable'), {
+		trashed: ['a', 'd'],
+		deleted: ['c'],
+		failed: ['b'],
+		off: null,
+	});
+});
+
+test('a bulk delete that promised a restore and lost the trash part way asks again', () => {
+	const results = [fulfilled('trashed'), rejected(OFF), rejected(BROKEN)];
+	const out = bulkDeleteOutcome(['a', 'b', 'c'], results, 'restorable');
+	assert.equal(out.off, OFF);
+	assert.deepEqual(out.failed, ['b', 'c']);
+	assert.equal(bulkDeleteOutcome(['b'], [rejected(OFF)], 'for_good').off, null);
+});
+
+test('a run the database will not delete now is told apart from a failure', () => {
+	const runs = readFileSync(resolve('../backend/supabase/migrations/20280501100000_deleted_runs.sql'), 'utf8');
+	assert.equal((runs.match(/using errcode = 'object_in_use'/g) ?? []).length, 2);
+	assert.equal(isRunInUse({ code: '55006' }), true);
+	for (const e of [OFF, BROKEN, null, new Error('x')]) assert.equal(isRunInUse(e), false);
+});
+
+test('runs have a switch of their own, and the dialog asks for the one its kind needs', () => {
+	const api = readFileSync(resolve('src/lib/settings/recently_deleted_api.ts'), 'utf8');
+	assert.match(api, /kind === 'run' \? 'runs' : 'items'/);
+	assert.match(api, /which === 'runs'\s*\? supabase\.rpc\('move_to_trash', \{ p_kind: 'run', p_id: NO_RUN \}\)/);
+	const dialog = readFileSync(resolve('src/lib/components/DeleteItemDialog.svelte'), 'utf8');
+	assert.match(dialog, /trashIsOn\(kind\)/);
 });

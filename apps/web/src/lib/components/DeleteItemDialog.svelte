@@ -10,6 +10,7 @@
 	import { deletedItemName, toastMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
 	import {
 		isRecentlyDeletedOff,
+		isRunInUse,
 		type DeleteChoice,
 		type DeletedItemKind,
 		type DeleteOutcome,
@@ -18,18 +19,21 @@
 	interface Props {
 		open: boolean;
 		kind: DeletedItemKind;
-		name: string | null | undefined;
+		name?: string | null;
 		title: string;
 		/// Shown when the delete is permanent.
 		message: string;
 		confirmLabel: string;
-		failed: string;
+		failed: string | ((e: unknown) => string);
 		/// Toast after a delete with no trash to name.
 		deleted?: string;
 		/// False when the item belongs to someone else, whose trash is not ours.
 		mine?: boolean;
 		remove: (choice: DeleteChoice) => Promise<DeleteOutcome>;
 		ondeleted: () => unknown;
+		/// Says what happened in place of the dialog's own toasts, for a delete
+		/// of several items.
+		announce?: (outcome: DeleteOutcome) => void;
 		'data-testid'?: string;
 	}
 
@@ -45,6 +49,7 @@
 		mine = true,
 		remove,
 		ondeleted,
+		announce,
 		'data-testid': testId,
 	}: Props = $props();
 
@@ -59,7 +64,7 @@
 			return;
 		}
 		let current = true;
-		trashIsOn().then(
+		trashIsOn(kind).then(
 			(on) => {
 				if (current) trash = on;
 			},
@@ -75,7 +80,7 @@
 	function fail(e: unknown) {
 		console.error(`delete ${kind} failed`, e);
 		open = false;
-		showToast(failed, 'error');
+		showToast(isRunInUse(e) ? m('recentlyDeleted.runInUse') : typeof failed === 'string' ? failed : failed(e), 'error');
 	}
 
 	async function run(choice: DeleteChoice) {
@@ -93,7 +98,8 @@
 			} else fail(e);
 			return;
 		}
-		if (outcome === 'trashed') toastMovedToTrash(kind, name);
+		if (announce) announce(outcome);
+		else if (outcome === 'trashed') toastMovedToTrash(kind, name);
 		else if (chosen) showToast(m('recentlyDeleted.deletedForGood', { name: said }), 'success');
 		else if (deleted) showToast(deleted, 'success');
 		open = false;

@@ -26,7 +26,7 @@ test('deleteRunsBounded never exceeds the concurrency cap in flight', async () =
 	const t = makeTracker();
 	const cap = 4;
 	const all = ids(20);
-	const { failed } = await deleteRunsBounded(all, t.fn, cap);
+	const results = await deleteRunsBounded(all, t.fn, cap);
 	// Peak simultaneous in-flight deletes must stay within the cap — the
 	// whole point of issue #343 (an unbounded fan-out would peak at 20).
 	assert.ok(t.peak() <= cap, `peak ${t.peak()} exceeded cap ${cap}`);
@@ -36,7 +36,7 @@ test('deleteRunsBounded never exceeds the concurrency cap in flight', async () =
 	// Every id is still processed exactly once.
 	assert.equal(t.calls.length, 20);
 	assert.deepEqual([...t.calls].sort(), [...all].sort());
-	assert.deepEqual(failed, []);
+	assert.ok(results.length === 20 && results.every((r) => r.status === 'fulfilled'));
 });
 
 test('an UNBOUNDED fan-out peaks at N — proving the harness detects the bound', async () => {
@@ -53,16 +53,16 @@ test('deleteRunsBounded preserves allSettled semantics — one failure does not 
 	const all = ids(10);
 	const rejects = new Set(['run-2', 'run-7']);
 	const t = makeTracker(rejects);
-	const { failed } = await deleteRunsBounded(all, t.fn, 3);
+	const results = await deleteRunsBounded(all, t.fn, 3);
 	// Every id was attempted despite the two rejections.
 	assert.equal(t.calls.length, 10);
-	assert.deepEqual([...failed].sort(), ['run-2', 'run-7']);
+	const failed = all.filter((_, i) => results[i].status === 'rejected');
+	assert.deepEqual(failed, ['run-2', 'run-7']);
 });
 
 test('deleteRunsBounded handles an empty id list without calling deleteFn', async () => {
 	const t = makeTracker();
-	const { failed } = await deleteRunsBounded([], t.fn);
-	assert.deepEqual(failed, []);
+	assert.deepEqual(await deleteRunsBounded([], t.fn), []);
 	assert.equal(t.calls.length, 0);
 });
 
@@ -85,7 +85,7 @@ test('the /runs bulk delete reconciles the list against the ids it issued', () =
 	);
 	const start = page.indexOf('async function handleBulkDelete(');
 	assert.ok(start >= 0, 'handleBulkDelete moved — re-anchor this guard');
-	const body = page.slice(start, page.indexOf('\n\t}', start));
+	const body = page.slice(start, page.indexOf('\n\t}\n', start));
 	assert.match(
 		body,
 		/const ids = Array\.from\(selected\);/,

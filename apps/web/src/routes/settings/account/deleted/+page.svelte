@@ -88,8 +88,16 @@
 		return m(DELETED_ITEM_KIND_KEYS[item.kind]);
 	}
 
+	/// Runs carry their day: most have no name, and a bulk delete puts many
+	/// here at once.
+	function kindLine(item: DeletedItem): string {
+		return item.kind === 'run' && item.itemDate
+			? `${kindOf(item)} · ${formatDate(item.itemDate)}`
+			: kindOf(item);
+	}
+
 	function nameOf(item: DeletedItem): string {
-		return item.name ?? kindOf(item);
+		return item.name ?? kindLine(item);
 	}
 
 	/// Being offline has a remedy of its own; any other failure says what did
@@ -209,7 +217,7 @@
 					<li data-testid="deleted-item">
 						<ListCard>
 							<span class="name" id="name-{item.key}">{nameOf(item)}</span>
-							<span class="line">{kindOf(item)}</span>
+							{#if item.name !== null || item.kind !== 'run'}<span class="line">{kindLine(item)}</span>{/if}
 							<span class="line">{m('recentlyDeleted.on', { date: formatDate(item.deletedAt) })}</span>
 							<span class="line left" data-testid="deleted-time-left">{m('recentlyDeleted.daysLeft', { days: daysLeft(item.expiresAt, now) })}</span>
 							{#if problem?.key === item.key}
