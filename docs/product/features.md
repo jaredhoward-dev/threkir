@@ -613,6 +613,8 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 
 ---
 
+**Repeats inside a movement (issue #1690, decisions § 3231):** the player on web and phone runs a movement's `repeats`, the rest between them and its side switches, and says "Repeat 2 of 3". No screen can set them yet.
+
 ## Resume an unfinished session
 
 **Phase:** 4 (built) | **Platform:** Web, Android + iOS twin (runner) | **Parity:** [see matrix](parity.md) | **Issue:** #1655
