@@ -242,6 +242,31 @@ export function featureFlagState(flag) {
 }
 
 /**
+ * Names written twice in one object. `JSON.parse` keeps the last without a word,
+ * so a switch turned on in the first entry would be released off.
+ *
+ * @param {string} text  valid JSON
+ * @returns {string[]}
+ */
+export function duplicateKeys(text) {
+	/** @type {string[]} */
+	const found = [];
+	/** @type {Array<Set<string> | null>} */
+	const open = [];
+	for (const m of text.matchAll(/"((?:[^"\\]|\\.)*)"(\s*:)?|[{}[\]]/g)) {
+		if (m[0] === '{') open.push(new Set());
+		else if (m[0] === '[') open.push(null);
+		else if (m[0] === '}' || m[0] === ']') open.pop();
+		else if (m[2]) {
+			const keys = open.at(-1);
+			if (keys?.has(m[1])) found.push(m[1]);
+			keys?.add(m[1]);
+		}
+	}
+	return found;
+}
+
+/**
  * Parses the committed file and reports every shape problem at once.
  *
  * @param {unknown} json

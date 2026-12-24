@@ -13,6 +13,7 @@ import test from 'node:test';
 
 import { checkProdConfig, paths, prodConfigStages, REPO as ROOT } from '../config.mjs';
 import {
+	duplicateKeys,
 	connectorFlagNamesFromMigrations,
 	noticeEndsOn,
 	ON_BEFORE_NOTICE_RULE,
@@ -131,6 +132,11 @@ test('only a flag whose newest gate asks the shared check can be on for testers'
 	assert.deepEqual([...testerFlagNamesFromMigrations([revoked])], ['a_gate'], 'a revoke that names the gate is not a new definition of it');
 	const withGrants = `${shared}\nrevoke execute on function private.a_gate_enabled() from public, anon;\ngrant execute on function private.a_gate_enabled() to service_role;\ncreate function public.other() returns boolean as $$\n  select true;\n$$;`;
 	assert.deepEqual([...testerFlagNamesFromMigrations([withGrants])], ['a_gate'], 'a revoke or grant naming the gate is not a new definition of it');
+});
+
+test('a switch written twice in one object is found, and the same name in two objects is not', () => {
+	assert.deepEqual(duplicateKeys('{"a":{"x":1,"y":{"x":2}},"b":[{"x":"x"},{"x":"say \\"x\\": no"}]}'), []);
+	assert.deepEqual(duplicateKeys('{"flags":{"x":{"enabled":true},"y":1,"x" : {"enabled":false}}}'), ['x']);
 });
 
 test('enabling needs a sign-off that links the approval', () => {

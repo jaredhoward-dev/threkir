@@ -14,6 +14,7 @@ import {
 	cronFunctionsFromMigrations,
 	flagNamesFromMigrations,
 	functionEnvReads,
+	duplicateKeys,
 	parseProdConfig,
 	testerFlagNamesFromMigrations,
 	webFlagsFrom,
@@ -80,7 +81,9 @@ export function checkProdConfig(root = REPO, now = new Date()) {
 	const problems = [];
 	let json;
 	try {
-		json = JSON.parse(read(p.config));
+		const text = read(p.config);
+		json = JSON.parse(text);
+		problems.push(...duplicateKeys(text).map((k) => `${path.relative(root, p.config)}: "${k}" is written twice, and only the last one counts`));
 	} catch (err) {
 		return { config: null, problems: [`${path.relative(root, p.config)}: ${err instanceof Error ? err.message : String(err)}`], notices: [], tasks: [] };
 	}

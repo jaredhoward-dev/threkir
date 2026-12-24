@@ -29,7 +29,6 @@
     "recently_deleted": { "enabled": false },
     "recently_deleted_runs": { "enabled": false },
     "data_export_expired_notice": { "enabled": false },
-    "mcp_gym_write": { "enabled": false },
     "mcp_gear": { "enabled": false },
     "mcp_gear_edit": { "enabled": false }
   },
