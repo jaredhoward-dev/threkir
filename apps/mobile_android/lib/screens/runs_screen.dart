@@ -973,11 +973,11 @@ class _RunsScreenState extends State<RunsScreen>
   Future<void> _deleteSelected() async {
     final l10n = AppLocalizations.of(context);
     if (_selected.isEmpty) return;
-    final answer = await confirmDeleteRuns(context,
+    final promise = await confirmDeleteRuns(context,
         api: widget.apiClient,
         store: widget.runStore,
         ids: Set<String>.from(_selected));
-    if (answer == null || !mounted || _deleting) return;
+    if (promise == null || !mounted || _deleting) return;
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);
     final RunDeletionOutcome outcome;
@@ -988,7 +988,7 @@ class _RunsScreenState extends State<RunsScreen>
     try {
       outcome =
           await deleteRunsEverywhere(widget.apiClient, widget.runStore, ids,
-              forGood: answer.forGood, promised: answer.promised);
+              promise: promise);
     } catch (e) {
       debugPrint('RunsScreen: delete failed: $e');
       if (mounted) showTopBanner(context, friendlyError(l10n, e));

@@ -8,14 +8,10 @@ import '../local_run_store.dart';
 import 'confirm_destructive.dart';
 import 'delete_item_dialog.dart';
 
-/// What the runner answered: whether to skip Recently deleted, and whether a
-/// restore was offered, which the delete then has to keep.
-typedef RunDeleteAnswer = ({bool forGood, bool promised});
-
-/// Asks before deleting [ids], one or many, and answers null when the runner
-/// backs out. [confirmDeleteItem] for runs, which live in a store of their own
+/// Asks before deleting [ids], one or many, and answers what the runner was
+/// told, or null when they back out. [confirmDeleteItem] for runs, which live in a store of their own
 /// and are deleted in bulk (decisions § 3237).
-Future<RunDeleteAnswer?> confirmDeleteRuns(
+Future<DeletePromise?> confirmDeleteRuns(
   BuildContext context, {
   required ApiClient? api,
   required LocalRunStore store,
@@ -40,17 +36,17 @@ Future<RunDeleteAnswer?> confirmDeleteRuns(
       ].join('\n\n'),
       confirmLabel: confirmLabel,
     );
-    if (choice == null) return null;
-    final forGood = choice == DeleteChoice.forGood;
-    return (forGood: forGood, promised: !forGood);
+    return choice?.promise;
   }
   final String body;
+  var told = DeletePromise.none;
   if (elsewhere) {
     body = one
         ? l10n.runDetailDeletedElsewhereDeleteBody
         : l10n.historyDeleteElsewhereBody;
   } else if (on == false || neverSent == ids.length || api?.userId == null) {
     body = one ? l10n.runDetailDeleteBody : l10n.historyDeleteConfirmBody;
+    if (on == false) told = DeletePromise.forGood;
   } else {
     body = one ? l10n.recentlyDeletedRunBody : l10n.recentlyDeletedRunsBody;
   }
@@ -60,5 +56,5 @@ Future<RunDeleteAnswer?> confirmDeleteRuns(
     body: body,
     confirmLabel: confirmLabel,
   );
-  return ok ? (forGood: false, promised: false) : null;
+  return ok ? told : null;
 }

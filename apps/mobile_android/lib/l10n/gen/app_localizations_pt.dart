@@ -10075,6 +10075,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedNotDeleted(String name) {
+    return '$name está de volta. Não foi possível mover este item para Eliminados recentemente, por isso não foi eliminado.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Transferir os meus dados';
 
   @override
@@ -38570,6 +38575,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String recentlyDeletedMoved(String name) {
     return '$name: item excluído. Você pode restaurá-lo por 28 dias.';
+  }
+
+  @override
+  String recentlyDeletedNotDeleted(String name) {
+    return '$name está de volta. Não foi possível mover este item para Excluídos recentemente, por isso ele não foi excluído.';
   }
 
   @override

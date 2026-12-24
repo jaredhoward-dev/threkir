@@ -3859,12 +3859,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final l10n = AppLocalizations.of(context);
     var again = true;
     while (again) {
-      final answer = await confirmDeleteRuns(context,
+      final promise = await confirmDeleteRuns(context,
           api: widget.apiClient, store: widget.runStore, ids: {run.id});
-      if (answer == null || _deleting || !mounted || !context.mounted) return;
+      if (promise == null || _deleting || !mounted || !context.mounted) return;
       setState(() => _deleting = true);
       try {
-        again = await _deleteConfirmed(context, l10n, answer);
+        again = await _deleteConfirmed(context, l10n, promise);
       } finally {
         if (mounted) setState(() => _deleting = false);
       }
@@ -3875,12 +3875,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// True when the runner has to be asked again: the restore they were offered
   /// has been switched off, and nothing was deleted.
   Future<bool> _deleteConfirmed(BuildContext context, AppLocalizations l10n,
-      RunDeleteAnswer answer) async {
+      DeletePromise promise) async {
     final RunDeletionOutcome outcome;
     try {
       outcome = await deleteRunsEverywhere(
           widget.apiClient, widget.runStore, [run.id],
-          forGood: answer.forGood, promised: answer.promised);
+          promise: promise);
     } catch (e) {
       debugPrint('run_detail: delete of ${run.id} failed: $e');
       if (context.mounted) showTopBanner(context, l10n.groupRunDeleteFailed);

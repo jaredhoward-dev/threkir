@@ -2605,6 +2605,7 @@
   "recentlyDeletedRunsInUse": "{count, plural, one{{count} corrida foi mantida, porque ainda está a ser gravada ou a angariação de fundos associada recebeu donativos.} other{{count} corridas foram mantidas, porque ainda estão a ser gravadas ou as angariações de fundos associadas receberam donativos.}}",
   "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} corrida não foi adicionada porque a eliminou. Pode restaurá-la em Eliminados recentemente.} other{{count} corridas não foram adicionadas porque as eliminou. Pode restaurá-las em Eliminados recentemente.}}",
   "recentlyDeletedMoved": "{name}: item eliminado. Pode restaurá-lo durante 28 dias.",
+  "recentlyDeletedNotDeleted": "{name} está de volta. Não foi possível mover este item para Eliminados recentemente, por isso não foi eliminado.",
   "dataDownloadTitle": "Transferir os meus dados",
   "dataDownloadSubtitle": "Uma cópia do que o Threkir guarda sobre si.",
   "dataDownloadEverything": "Tudo",

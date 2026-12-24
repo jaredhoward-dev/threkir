@@ -2605,6 +2605,7 @@
   "recentlyDeletedRunsInUse": "{count, plural, one{{count} Lauf wurde behalten, weil er noch aufgezeichnet wird oder seine Spendenaktion Spenden erhalten hat.} other{{count} Läufe wurden behalten, weil sie noch aufgezeichnet werden oder ihre Spendenaktionen Spenden erhalten haben.}}",
   "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} Lauf wurde nicht hinzugefügt, weil du ihn gelöscht hast. Du kannst ihn unter „Zuletzt gelöscht“ wiederherstellen.} other{{count} Läufe wurden nicht hinzugefügt, weil du sie gelöscht hast. Du kannst sie unter „Zuletzt gelöscht“ wiederherstellen.}}",
   "recentlyDeletedMoved": "{name} ist gelöscht. Du kannst es 28 Tage lang wiederherstellen.",
+  "recentlyDeletedNotDeleted": "{name} ist wieder da. Der Eintrag konnte nicht nach „Zuletzt gelöscht“ verschoben werden und wurde deshalb nicht gelöscht.",
   "dataDownloadTitle": "Meine Daten herunterladen",
   "dataDownloadSubtitle": "Eine Kopie dessen, was Threkir über dich speichert.",
   "dataDownloadEverything": "Alles",

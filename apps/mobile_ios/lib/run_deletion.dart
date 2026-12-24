@@ -10,27 +10,18 @@ import 'deleted_items.dart';
 import 'local_run_store.dart';
 import 'run_delete_log.dart';
 
-/// Recently deleted was switched off after the runner was told a run could be
-/// restored from it, so the run was left alone.
-class RunTrashSwitchedOff implements Exception {
-  const RunTrashSwitchedOff();
-  @override
-  String toString() => 'RunTrashSwitchedOff';
-}
-
 /// Send one queued delete ([LocalRunStore.sendDelete]). The screens and the
 /// sync's drain both go through here.
 ///
-/// The run goes to Recently deleted unless the runner chose Delete for good,
-/// or its switch is off; then it is deleted at once, unless [promised] says a
-/// restore was offered. [onTrashed] is told when it went there
-/// (decisions § 3237).
+/// The run goes to Recently deleted unless the runner was told the delete is
+/// permanent, or its switch is off; then it is deleted at once, unless they
+/// were told it can be restored, which throws [DeleteNotKept]. [onTrashed] is
+/// told when it went there (decisions § 3237).
 Future<bool> sendRunDelete(
   ApiClient api,
   LocalRunStore store,
   String id, {
   bool Function()? dropNow,
-  bool promised = false,
   void Function()? onTrashed,
 }) =>
     store.sendDelete(
@@ -42,11 +33,8 @@ Future<bool> sendRunDelete(
           api,
           DeletedItemKind.run,
           id,
-          forGood: store.deletesForGood(id),
-          permanently: () {
-            if (promised) throw const RunTrashSwitchedOff();
-            return api.deleteRunById(id, stillWanted: stillWanted);
-          },
+          promise: store.deletePromiseOf(id),
+          permanently: () => api.deleteRunById(id, stillWanted: stillWanted),
         );
         if (move == TrashMove.moved) onTrashed?.call();
         if (move != TrashMove.notFound) return;
@@ -66,7 +54,7 @@ Future<bool> sendRunDelete(
 /// it stopped waiting for may still be carried out.
 bool _answered(Object e) =>
     e is RunDeleteRefusedException ||
-    e is RunTrashSwitchedOff ||
+    e is DeleteNotKept ||
     e is PostgrestException && !RegExp(r'^5\d\d$').hasMatch(e.code ?? '500');
 
 /// The account will not delete this run: it is still being recorded, or its
@@ -100,9 +88,9 @@ typedef RunDeletionOutcome = ({
 /// kept on another device since; the server is asked which. Back there, it is
 /// deleted like any other. Not there, or no answer, only the copy here goes.
 ///
-/// [forGood] skips Recently deleted. [promised] says the runner was offered a
-/// restore; if that has been switched off since, nothing more is deleted and
-/// the rest come back as `off`.
+/// [promise] is what the runner was told. If it was that they can restore the
+/// runs, and that has been switched off since, nothing more is deleted and the
+/// rest come back as `off`.
 ///
 /// Signed out, only the copy here goes, but a delete an account is still owed
 /// stays queued for it. Throws when the deletes cannot be written down; then
@@ -112,13 +100,12 @@ Future<RunDeletionOutcome> deleteRunsEverywhere(
   LocalRunStore store,
   Iterable<String> ids, {
   Duration timeout = kBackendLoadTimeout,
-  bool forGood = false,
-  bool promised = false,
+  DeletePromise promise = DeletePromise.none,
 }) async {
   final wanted = ids.toSet();
   final owner = api?.userId;
   await store.markManyPendingRemoteDelete(wanted,
-      ownerUserId: owner, forGood: forGood);
+      ownerUserId: owner, promise: promise);
   final trashed = <String>{};
   final inUse = <String>{};
   final off = <String>{};
@@ -144,9 +131,8 @@ Future<RunDeletionOutcome> deleteRunsEverywhere(
       try {
         await sendRunDelete(api, store, id,
             dropNow: () => over,
-            promised: promised && !forGood,
             onTrashed: () => trashed.add(id)).timeout(timeout);
-      } on RunTrashSwitchedOff {
+      } on DeleteNotKept {
         off.addAll(store
             .deleteStates(wanted)
             .entries

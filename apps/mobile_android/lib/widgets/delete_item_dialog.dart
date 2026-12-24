@@ -6,7 +6,18 @@ import '../l10n/gen/app_localizations.dart';
 import '../offline_sync_store.dart';
 import 'confirm_destructive.dart';
 
-enum DeleteChoice { delete, forGood }
+/// What the runner answered, which is also what they were told.
+enum DeleteChoice {
+  unasked(DeletePromise.none),
+  restorable(DeletePromise.restorable),
+  permanent(DeletePromise.forGood),
+
+  /// The second button, beside a delete that could be taken back.
+  forGood(DeletePromise.forGood);
+
+  const DeleteChoice(this.promise);
+  final DeletePromise promise;
+}
 
 /// Asks before deleting an item Recently deleted can keep, and answers null
 /// when the runner backs out. The mobile half of web's `DeleteItemDialog`.
@@ -41,7 +52,8 @@ Future<DeleteChoice?> confirmDeleteItem(
     body: permanent ? permanentBody : unsureBody,
     confirmLabel: confirmLabel,
   );
-  return ok ? DeleteChoice.delete : null;
+  if (!ok) return null;
+  return permanent ? DeleteChoice.permanent : DeleteChoice.unasked;
 }
 
 /// Offers both kinds of delete, for an item Recently deleted will keep.
@@ -71,7 +83,7 @@ Future<DeleteChoice?> askWhichDelete(
           child: Text(l10n.recentlyDeletedForGood),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(ctx, DeleteChoice.delete),
+          onPressed: () => Navigator.pop(ctx, DeleteChoice.restorable),
           child: Text(confirmLabel),
         ),
       ],

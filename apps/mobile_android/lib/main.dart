@@ -20,6 +20,7 @@ import 'app_update_gate.dart';
 import 'auth_stream_error.dart';
 import 'background_sync.dart';
 import 'crash_context.dart';
+import 'delete_not_kept.dart';
 import 'dev_auto_login.dart';
 import 'dm_drafts.dart';
 import 'engagement_cache.dart';
@@ -268,6 +269,7 @@ void main() async {
   LocalRoutineStore.onDeleteRefused = showRoutineDeleteRefused;
   LocalRoutineStore.onEditConflict = showRoutineEditConflict;
   if (kDebugMode) gymRoutineEditGate.pinOn();
+  OfflineSyncStore.onDeleteNotKept = showDeleteNotKept;
   final foodStore = LocalFoodStore();
   final prefs = Preferences();
   final watchQueue = WatchIngestQueue();

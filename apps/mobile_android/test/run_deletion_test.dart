@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../lib/backup.dart';
 import '../lib/deleted_items.dart';
 import '../lib/local_run_store.dart';
+import '../lib/offline_sync_store.dart' show OfflineSyncStore;
 import '../lib/run_delete_log.dart';
 import '../lib/run_deletion.dart';
 import '../lib/runs_csv_export.dart';
@@ -526,7 +527,7 @@ void main() {
 
     test('a delete goes there, and its files are left alone', () async {
       final out =
-          await deleteRunsEverywhere(api, store, ['a', 'b'], promised: true);
+          await deleteRunsEverywhere(api, store, ['a', 'b'], promise: DeletePromise.restorable);
       expect(out.deleted, {'a', 'b'});
       expect(out.trashed, {'a', 'b'});
       expect(api.trash, {'a', 'b'});
@@ -536,13 +537,13 @@ void main() {
     });
 
     test('Delete for good skips it, now or after a restart offline', () async {
-      final out = await deleteRunsEverywhere(api, store, ['a'], forGood: true);
+      final out = await deleteRunsEverywhere(api, store, ['a'], promise: DeletePromise.forGood);
       expect(out.trashed, isEmpty);
       expect(api.forGood, ['a']);
       await expectGone('a');
 
       api.deleteError = const SocketException('offline');
-      await deleteRunsEverywhere(api, store, ['b'], forGood: true);
+      await deleteRunsEverywhere(api, store, ['b'], promise: DeletePromise.forGood);
       api.deleteError = null;
       await sync(await open());
       expect(api.trash, isEmpty);
@@ -554,7 +555,7 @@ void main() {
       api.moveError = const SocketException('offline');
       expect((await deleteRunsEverywhere(api, store, ['a'])).queued, {'a'});
       api.moveError = null;
-      await deleteRunsEverywhere(api, store, ['a'], forGood: true);
+      await deleteRunsEverywhere(api, store, ['a'], promise: DeletePromise.forGood);
       expect(api.trash, isEmpty);
       expect(api.forGood, ['a']);
       await expectGone('a');
@@ -562,13 +563,35 @@ void main() {
 
     test('offline: queued, and it goes there when sent', () async {
       api.moveError = const SocketException('offline');
-      final out = await deleteRunsEverywhere(api, store, ['a'], promised: true);
+      final out = await deleteRunsEverywhere(api, store, ['a'], promise: DeletePromise.restorable);
       expect(out.queued, {'a'});
       expect(out.trashed, isEmpty);
       api.moveError = null;
       await sync(await open());
       expect(api.trash, {'a'});
       await expectGone('a');
+    });
+
+    test('offline, told it can be restored, and switched off before it is '
+        'sent: the run is back and they are told', () async {
+      final told = <(DeletedItemKind, String)>[];
+      OfflineSyncStore.onDeleteNotKept = (k, name) => told.add((k, name));
+      addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
+      api.moveError = const SocketException('offline');
+      await deleteRunsEverywhere(api, store, ['a'],
+          promise: DeletePromise.restorable);
+      api
+        ..moveError = null
+        ..trashOn = false;
+      final later = await open();
+      await sync(later);
+      expect(api.asked, isEmpty);
+      expect(api.holds, contains('a'));
+      expect(later.hasRun('a'), isTrue);
+      expect(later.pendingRemoteDeleteIds, isEmpty);
+      expect(told, [(DeletedItemKind.run, '')]);
+      await sync(later);
+      expect(told, hasLength(1));
     });
 
     test('a run that never left the phone is simply removed', () async {
@@ -599,7 +622,7 @@ void main() {
         if (id == 'b') api.trashOn = false;
       };
       final out =
-          await deleteRunsEverywhere(api, store, ['a', 'b'], promised: true);
+          await deleteRunsEverywhere(api, store, ['a', 'b'], promise: DeletePromise.restorable);
       expect(out.trashed, {'a'});
       expect(out.off, {'b'});
       expect(api.holds, {'b'});
@@ -616,7 +639,7 @@ void main() {
         () async {
       api.moveError =
           const PostgrestException(message: 'in use', code: '55006');
-      final out = await deleteRunsEverywhere(api, store, ['a'], promised: true);
+      final out = await deleteRunsEverywhere(api, store, ['a'], promise: DeletePromise.restorable);
       expect(out.inUse, {'a'});
       expect(out.kept, {'a'});
       expect(store.hasRun('a'), isTrue);
@@ -636,9 +659,9 @@ void main() {
     final log = RunDeleteLog(Directory('${dir.path}/older'), () => now);
     log.dir.createSync();
     File('${log.dir.path}/a~asked~me~~').createSync();
-    expect(log.read()['a']!.forGood, isFalse);
-    log.ask(['a'], _me, forGood: true);
-    expect(log.read()['a']!.forGood, isTrue);
+    expect(log.read()['a']!.promise, DeletePromise.none);
+    log.ask(['a'], _me, promise: DeletePromise.forGood);
+    expect(log.read()['a']!.promise, DeletePromise.forGood);
     expect(log.dir.listSync(), hasLength(1));
   });
 

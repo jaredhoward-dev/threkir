@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'backend_timeout.dart';
+import 'deleted_items.dart';
 
 /// Sync state for a single offline-first row. Mirrors the lifecycle of an
 /// offline CRUD entry: a freshly-created row is `pendingCreate` until the
@@ -247,14 +248,26 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   static const _createSentKey = 'create_sent';
 
-  /// Tombstones the runner chose to delete for good, so the drain does not put
-  /// the item in Recently deleted however much later it is sent.
-  final Set<String> _forGood = <String>{};
+  /// What the runner was told about each tombstone, so the drain keeps to it
+  /// however much later it is sent.
+  final Map<String, DeletePromise> _promises = {};
 
-  static const _forGoodKey = 'delete_for_good';
+  static const _promiseKey = 'delete_promise';
 
   @protected
-  bool isDeleteForGood(String id) => _forGood.contains(id);
+  DeletePromise deletePromiseOf(String id) =>
+      _promises[id] ?? DeletePromise.none;
+
+  /// What each tombstone changed in its row's record, so the row can come back
+  /// with its clock and its unsent edit.
+  final Map<String, Map<String, dynamic>> _beforeDelete = {};
+
+  static const _beforeDeleteKey = 'before_delete';
+
+  /// Told of each item a drain put back because it was promised as restorable
+  /// and there was no trash to take it. Static because the answer can reach any
+  /// store, long after the screen that deleted the item has gone.
+  static void Function(DeletedItemKind kind, String name)? onDeleteNotKept;
 
   /// Rows whose delete the server answered by putting them in Recently
   /// deleted, for the screen that asked to say so.
@@ -284,8 +297,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         ...stored.toJson(),
         if (stored.syncState == SyncState.pendingCreate)
           _createSentKey: _createSent.contains(stored.id),
-        if (stored.isTombstone && _forGood.contains(stored.id))
-          _forGoodKey: true,
+        if (stored.isTombstone) ...{
+          _promiseKey: ?_promises[stored.id]?.wire,
+          _beforeDeleteKey: ?_beforeDelete[stored.id],
+        },
       };
 
   int _wipes = 0;
@@ -416,7 +431,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _summaries.clear();
     _writtenJson.clear();
     _createSent.clear();
-    _forGood.clear();
+    _promises.clear();
+    _beforeDelete.clear();
     _indexDirty = false;
     final d = dir;
     if (d == null) return;
@@ -441,8 +457,12 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             json[_createSentKey] != false) {
           _createSent.add(stored.id);
         }
-        if (stored.isTombstone && json[_forGoodKey] == true) {
-          _forGood.add(stored.id);
+        if (stored.isTombstone) {
+          _promises[stored.id] = DeletePromise.fromWire(json[_promiseKey]);
+          final before = json[_beforeDeleteKey];
+          if (before is Map<String, dynamic>) {
+            _beforeDelete[stored.id] = before;
+          }
         }
         // Baseline for the rewriteAll diff: the bytes actually on disk. If a
         // later rewrite's serialized form matches this, the write is skipped;
@@ -615,6 +635,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             case SyncState.pendingDelete:
               try {
                 await pushDelete(api, stored);
+              } on DeleteNotKept catch (e) {
+                if (await _putBack(stored)) _sayNotKept(e.kind, stored);
+                break;
               } finally {
                 _deletesOut.remove(id)?.complete();
               }
@@ -720,7 +743,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> deleteRow(
     String id,
     S Function(S existing) tombstoneOf, {
-    bool forGood = false,
+    DeletePromise promise = DeletePromise.none,
   }) =>
       _serialised(() async {
         final existing = rowsById[id];
@@ -730,11 +753,25 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           await dropRow(id);
           return;
         }
-        if (forGood) _forGood.add(id);
+        final tombstone = tombstoneOf(existing);
+        final promised = _promises[id];
+        _promises[id] = promise;
+        if (promise == DeletePromise.restorable && !existing.isTombstone) {
+          final after = tombstone.toJson();
+          _beforeDelete[id] = {
+            for (final MapEntry(:key, :value) in existing.toJson().entries)
+              if (jsonEncode(value) != jsonEncode(after[key])) key: value,
+          };
+        }
         try {
-          await persist(tombstoneOf(existing));
+          await persist(tombstone);
         } catch (_) {
-          if (!existing.isTombstone) _forGood.remove(id);
+          if (promised == null) {
+            _promises.remove(id);
+          } else {
+            _promises[id] = promised;
+          }
+          if (!existing.isTombstone) _beforeDelete.remove(id);
           rethrow;
         }
       });
@@ -768,6 +805,38 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       }
       return next;
     });
+  }
+
+  /// Undo the delete [pushed] stands for, in every open store over these files,
+  /// because it could not be done as promised. The row returns as it was before
+  /// the delete, so nothing is left to send but an edit already waiting then.
+  /// Answers false when the runner has done something else with it meanwhile.
+  Future<bool> _putBack(S pushed) => _serialised(() async {
+        final id = pushed.id;
+        if (!identical(rowsById[id], pushed)) return false;
+        final kept = entryFromJson({
+          ...asSynced(pushed).toJson(),
+          ...?_beforeDelete[id],
+        });
+        await persist(kept);
+        for (final store in _peers) {
+          if (store.rowsById[id]?.isTombstone != true ||
+              store.deletePromiseOf(id) != DeletePromise.restorable) {
+            continue;
+          }
+          await store.persist(kept);
+        }
+        return true;
+      });
+
+  void _sayNotKept(DeletedItemKind kind, S item) {
+    final row = item.toJson()['row'];
+    final name = row is Map ? row['title'] ?? row['item_name'] : null;
+    try {
+      onDeleteNotKept?.call(kind, name is String ? name.trim() : '');
+    } catch (e) {
+      debugPrint('$debugLabel: delete-not-kept notice failed: $e');
+    }
   }
 
   /// Drains for at most [wait], then answers whether row [id] has reached the
@@ -876,7 +945,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> _dropRow(String id) async {
     rowsById.remove(id);
     _createSent.remove(id);
-    _forGood.remove(id);
+    _promises.remove(id);
+    _beforeDelete.remove(id);
     _writtenJson.remove(id);
     final file = File('${dir!.path}/$id.json');
     if (file.existsSync()) file.deleteSync();
@@ -910,7 +980,6 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     requireInitialised('persist');
     final previous = rowsById[stored.id];
     rowsById[stored.id] = stored;
-    if (!stored.isTombstone) _forGood.remove(stored.id);
     _trashed.remove(stored.id);
     try {
       await _writeRow(stored);
@@ -924,6 +993,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         notifyListeners();
       }
       rethrow;
+    }
+    // Only once the row is written: a tombstone that stays must keep its word.
+    if (!stored.isTombstone) {
+      _promises.remove(stored.id);
+      _beforeDelete.remove(stored.id);
     }
     if (stored.isTombstone) {
       if (_summaries.remove(stored.id) != null) _indexDirty = true;
@@ -1102,7 +1176,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _wipes++;
     rowsById.clear();
     _createSent.clear();
-    _forGood.clear();
+    _promises.clear();
+    _beforeDelete.clear();
     _trashed.clear();
     _summaries.clear();
     _writtenJson.clear();

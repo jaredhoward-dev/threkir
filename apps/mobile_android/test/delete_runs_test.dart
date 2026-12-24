@@ -198,7 +198,7 @@ void main() {
     expect(find.textContaining('Delete run?'), findsOneWidget);
     expect(store.hasRun('b'), isTrue);
     await choose(tester, 'Delete', () => !store.hasRun('b'));
-    expect(api.sent, ['move a', 'remove b']);
+    expect(api.sent, ['move a', 'erase b', 'remove b']);
   });
 
   testWidgets('bulk: a run that was never uploaded is said to be beyond restore',
@@ -247,7 +247,10 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 100),
           EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
       expect(find.byType(RunDetailScreen), findsNothing);
-      expect(api.sent, [on == true ? 'move a' : 'remove a']);
+      expect(api.sent, [
+        if (on == false) 'erase a',
+        on == true ? 'move a' : 'remove a',
+      ]);
       expect(shows('You can restore it for 28 days'), on == true);
       expect(store.hasRun('a'), isFalse);
     });
@@ -260,7 +263,7 @@ void main() {
     expect(
         l10n.recentlyDeletedChoiceMany, contains(l10n.recentlyDeletedForGood),
         reason: 'the body names the button');
-    late Future<RunDeleteAnswer?> answer;
+    late Future<DeletePromise?> answer;
     await tester.pumpWidget(worstCaseApp(
       locale: locale,
       home: Builder(
@@ -280,6 +283,6 @@ void main() {
     await tester.tap(
         find.widgetWithText(TextButton, l10n.historyDelete).hitTestable());
     await tester.pumpAndSettle();
-    expect(await answer, (forGood: false, promised: true));
+    expect(await answer, DeletePromise.restorable);
   });
 }

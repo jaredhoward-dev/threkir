@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'deleted_items.dart' show DeletePromise;
+
 /// Where a run the runner asked to delete has got to. A run with no record is
 /// an ordinary run.
 enum RunDeleteState {
@@ -30,7 +32,7 @@ class RunDeleteRecord {
     this.owner,
     this.until,
     this.token,
-    this.forGood = false,
+    this.promise = DeletePromise.none,
   });
 
   final String id;
@@ -43,9 +45,9 @@ class RunDeleteRecord {
   final DateTime? until;
   final String? token;
 
-  /// The runner chose Delete for good, so it skips Recently deleted. Written
-  /// down because the delete can go out long after the choice.
-  final bool forGood;
+  /// What the runner was told would happen to the run. Written down because
+  /// the delete can go out long after they were asked.
+  final DeletePromise promise;
 
   bool get wanted =>
       state == RunDeleteState.asked || state == RunDeleteState.sent;
@@ -136,7 +138,8 @@ class RunDeleteLog {
   /// for, and that is still wanted, stays theirs: only they can have it done.
   ///
   /// Throws when it cannot be written down, with none of [ids] added.
-  void ask(Iterable<String> ids, String? owner, {bool forGood = false}) {
+  void ask(Iterable<String> ids, String? owner,
+      {DeletePromise promise = DeletePromise.none}) {
     var found = _list();
     final missing = [for (final id in ids) if (found[id] == null) id];
     if (missing.isNotEmpty) found = {...found, ..._list()};
@@ -147,7 +150,7 @@ class RunDeleteLog {
             id: id,
             state: RunDeleteState.asked,
             owner: owner,
-            forGood: forGood);
+            promise: promise);
         final now = _strongest(found[id] ?? const []);
         if (now == null) {
           dir.createSync(recursive: true);
@@ -196,7 +199,7 @@ class RunDeleteLog {
             id: id,
             state: RunDeleteState.asked,
             owner: now!.owner ?? owner,
-            forGood: now.forGood);
+            promise: now.promise);
         if (_move(now, next)) break;
       }
     }
@@ -355,7 +358,7 @@ class RunDeleteLog {
       owner: from.owner,
       until: _now().add(lease),
       token: token,
-      forGood: from.forGood);
+      promise: from.promise);
 
   RunDeleteRecord _to(RunDeleteRecord from, RunDeleteState state) =>
       RunDeleteRecord(
@@ -363,7 +366,7 @@ class RunDeleteLog {
           state: state,
           owner: from.owner,
           until: state == RunDeleteState.done ? _now() : null,
-          forGood: from.forGood);
+          promise: from.promise);
 
   bool _move(RunDeleteRecord from, RunDeleteRecord to) {
     if (_path(from) == _path(to)) return File(_path(from)).existsSync();
@@ -396,10 +399,8 @@ class RunDeleteLog {
         _escape(r.owner ?? ''),
         '${r.until?.millisecondsSinceEpoch ?? ''}',
         r.token ?? '',
-        if (r.forGood) _forGood,
+        ?r.promise.wire,
       ].join('~')}';
-
-  static const _forGood = 'for-good';
 
   static String _escape(String s) =>
       Uri.encodeComponent(s).replaceAll('~', '%7E');
@@ -407,9 +408,11 @@ class RunDeleteLog {
   static RunDeleteRecord? _parse(String name) {
     try {
       final parts = name.split('~');
-      if (parts.length != 5 && (parts.length != 6 || parts[5] != _forGood)) {
-        return null;
-      }
+      if (parts.length != 5 && parts.length != 6) return null;
+      final promise = parts.length == 6
+          ? DeletePromise.fromWire(parts[5])
+          : DeletePromise.none;
+      if (parts.length == 6 && promise == DeletePromise.none) return null;
       final state = RunDeleteState.values.asNameMap()[parts[1]];
       if (state == null) return null;
       final until = int.tryParse(parts[3]);
@@ -421,7 +424,7 @@ class RunDeleteLog {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(until, isUtc: true),
         token: parts[4].isEmpty ? null : parts[4],
-        forGood: parts.length == 6,
+        promise: promise,
       );
     } on FormatException {
       return null;

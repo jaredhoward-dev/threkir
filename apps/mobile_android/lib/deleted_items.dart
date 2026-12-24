@@ -133,10 +133,41 @@ class DeletedItemsOff implements Exception {
   String toString() => 'DeletedItemsOff';
 }
 
+/// What the runner was told when they deleted an item, kept with the queued
+/// delete because the switch can change before it is sent (decisions § 3226).
+/// Web's `DeleteChoice`.
+enum DeletePromise {
+  /// Neither: the item goes to the trash when there is one.
+  none(null),
+
+  /// That they can restore it, so it may only go to the trash.
+  restorable('restorable'),
+
+  /// That nothing brings it back.
+  forGood('for_good');
+
+  const DeletePromise(this.wire);
+  final String? wire;
+
+  static DeletePromise fromWire(Object? wire) => values
+      .firstWhere((p) => p.wire != null && p.wire == wire, orElse: () => none);
+}
+
+/// The runner was told the item can be restored, and there is no trash to keep
+/// it in, so it was not deleted.
+class DeleteNotKept implements Exception {
+  const DeleteNotKept(this.kind);
+  final DeletedItemKind kind;
+
+  @override
+  String toString() => 'DeleteNotKept(${kind.wire})';
+}
+
 /// Sends one delete of an item the trash can take, and says what became of it
 /// (decisions § 3226).
 ///
-/// Only the switch being off leads from the trash to [permanently]. Any other
+/// Only the switch being off leads from the trash to [permanently], and not
+/// for an item promised as restorable: that throws [DeleteNotKept]. Any other
 /// failure throws with the item untouched, so the queued delete is sent again.
 /// An item no longer there counts as deleted: another device got to it first,
 /// or the answer to this one was lost.
@@ -144,16 +175,17 @@ Future<TrashMove> sendDelete(
   ApiClient api,
   DeletedItemKind kind,
   String id, {
-  required bool forGood,
+  required DeletePromise promise,
   required Future<void> Function() permanently,
 }) async {
-  if (forGood) {
+  if (promise == DeletePromise.forGood) {
     // An older copy may be there from another device's delete.
     await api.deleteFromTrash(kind.wire, id);
   } else {
     final answer = await api.moveToTrash(kind.wire, id);
     if (answer != TrashMove.off) return answer;
     recentlyDeletedSwitchOf(kind).sawOff();
+    if (promise == DeletePromise.restorable) throw DeleteNotKept(kind);
   }
   await permanently();
   return TrashMove.off;

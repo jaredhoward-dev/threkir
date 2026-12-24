@@ -2605,6 +2605,7 @@
   "recentlyDeletedRunsInUse": "{count, plural, other{{count}件のランは、記録中か、募金ページに寄付が集まっているため、削除しませんでした。}}",
   "recentlyDeletedRunsNotAdded": "{count, plural, other{{count}件のランは、削除済みのため追加しませんでした。「最近削除した項目」から元に戻せます。}}",
   "recentlyDeletedMoved": "{name} を削除しました。28日間は元に戻せます。",
+  "recentlyDeletedNotDeleted": "{name} は元に戻りました。「最近削除した項目」に移動できなかったため、削除されていません。",
   "dataDownloadTitle": "データをダウンロード",
   "dataDownloadSubtitle": "Threkir が保存しているあなたのデータのコピーです。",
   "dataDownloadEverything": "すべて",

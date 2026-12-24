@@ -6,6 +6,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'deleted_items.dart' show DeletePromise;
 import 'legacy_route_id.dart';
 import 'run_delete_log.dart';
 import 'run_upload_signal.dart';
@@ -2656,26 +2657,27 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> markManyPendingRemoteDelete(
     Iterable<String> runIds, {
     String? ownerUserId,
-    bool forGood = false,
+    DeletePromise promise = DeletePromise.none,
   }) =>
       _serialised(() =>
-          _markManyPendingRemoteDelete(runIds, ownerUserId, forGood: forGood));
+          _markManyPendingRemoteDelete(runIds, ownerUserId, promise: promise));
 
-  /// Whether the runner chose Delete for good for [runId], so that sending it
-  /// skips Recently deleted.
-  bool deletesForGood(String runId) => _deletes[runId]?.forGood ?? false;
+  /// What the runner was told when they deleted [runId], which sending it has
+  /// to keep to.
+  DeletePromise deletePromiseOf(String runId) =>
+      _deletes[runId]?.promise ?? DeletePromise.none;
 
   Future<void> _markManyPendingRemoteDelete(
       Iterable<String> runIds, String? ownerUserId,
-      {bool forGood = false}) async {
+      {DeletePromise promise = DeletePromise.none}) async {
     final ids = runIds.toSet();
     bool recorded(String id) =>
         _deletes[id] != null &&
         _deletes[id]!.wanted &&
         _deletes[id]!.owner == ownerUserId &&
-        _deletes[id]!.forGood == forGood;
+        _deletes[id]!.promise == promise;
     if (ids.every(recorded)) return;
-    _deleteLog.ask(ids, ownerUserId, forGood: forGood);
+    _deleteLog.ask(ids, ownerUserId, promise: promise);
     _readDeletes();
     notifyListeners();
   }

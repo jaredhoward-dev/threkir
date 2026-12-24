@@ -2605,6 +2605,7 @@
   "recentlyDeletedRunsInUse": "{count, plural, one{Se conservó {count} carrera porque todavía se está grabando o su recaudación ha recibido donaciones.} other{Se conservaron {count} carreras porque todavía se están grabando o sus recaudaciones han recibido donaciones.}}",
   "recentlyDeletedRunsNotAdded": "{count, plural, one{No se añadió {count} carrera porque la eliminaste. Puedes restaurarla en Eliminados recientemente.} other{No se añadieron {count} carreras porque las eliminaste. Puedes restaurarlas en Eliminados recientemente.}}",
   "recentlyDeletedMoved": "Se ha eliminado {name}. Puedes restaurarlo durante 28 días.",
+  "recentlyDeletedNotDeleted": "{name} ha vuelto. No se pudo mover a Eliminados recientemente, así que no se eliminó.",
   "dataDownloadTitle": "Descargar mis datos",
   "dataDownloadSubtitle": "Una copia de lo que Threkir guarda sobre ti.",
   "dataDownloadEverything": "Todo",

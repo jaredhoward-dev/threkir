@@ -13044,6 +13044,15 @@
       }
     }
   },
+  "recentlyDeletedNotDeleted": "{name} is back. It couldn't go to Recently deleted, so it wasn't deleted.",
+  "@recentlyDeletedNotDeleted": {
+    "description": "Banner when a deleted item is put back in its list, because Recently deleted was not available to keep it",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dataDownloadTitle": "Download my data",
   "@dataDownloadTitle": {
     "description": "Download my data screen title"

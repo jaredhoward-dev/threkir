@@ -323,15 +323,17 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// disappears immediately; a synced or pendingUpdate entry becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.
   ///
-  /// It goes to Recently deleted when it is sent, unless [forGood] or the
+  /// It goes to Recently deleted when it is sent, unless [promise] or the
   /// switch is off (decisions § 3226).
-  Future<void> deleteLocal(String id, {bool forGood = false}) => deleteRow(
+  Future<void> deleteLocal(String id,
+          {DeletePromise promise = DeletePromise.none}) =>
+      deleteRow(
         id,
         (existing) => StoredFood(
           row: existing.row,
           syncState: SyncState.pendingDelete,
         ),
-        forGood: forGood,
+        promise: promise,
       );
 
   /// Refresh from the server's newest meals, whatever day they are dated. Home
@@ -481,7 +483,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
           api,
           DeletedItemKind.food,
           stored.id,
-          forGood: isDeleteForGood(stored.id),
+          promise: deletePromiseOf(stored.id),
           permanently: () => api.deleteFoodLog(stored.id),
         ),
       );

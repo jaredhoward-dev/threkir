@@ -5,10 +5,13 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/auth_stream_error.dart' show appNavigatorKey;
+import '../lib/delete_not_kept.dart';
 import '../lib/deleted_items.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
+import '../lib/offline_sync_store.dart';
 import '../lib/screens/gym_detail_screen.dart';
 import '../lib/screens/routine_detail_screen.dart';
 import '../lib/widgets/delete_item_dialog.dart';
@@ -22,6 +25,7 @@ class _Api extends ApiClient {
   /// What the server says about the switch; null is no answer.
   final bool? on;
   final sent = <String>[];
+  int moves = 0;
 
   @override
   String? get userId => 'u1';
@@ -29,6 +33,7 @@ class _Api extends ApiClient {
   Future<bool?> recentlyDeletedOn() async => on;
   @override
   Future<TrashMove> moveToTrash(String kind, String id) async {
+    moves++;
     if (on == false) return TrashMove.off;
     sent.add('move $kind $id');
     return TrashMove.moved;
@@ -50,6 +55,7 @@ class _Api extends ApiClient {
 const _stamp = '2027-01-09T10:00:00Z';
 
 Widget _app(Widget home) => MaterialApp(
+      navigatorKey: appNavigatorKey,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Builder(
@@ -75,7 +81,8 @@ void main() {
 
   setUp(() => recentlyDeletedSwitch.debugSet(null, null));
 
-  Future<void> stores(WidgetTester tester, {bool synced = true}) async {
+  Future<void> stores(WidgetTester tester,
+      {bool synced = true, String title = 'Leg day'}) async {
     await tester.runAsync(() async {
       dir = Directory.systemTemp.createTempSync('delete_item_dialog');
       gym = LocalGymStore();
@@ -88,7 +95,7 @@ void main() {
             workout: {
               'id': 'w',
               'user_id': 'u1',
-              'title': 'Leg day',
+              'title': title,
               'started_at': _stamp,
               'last_modified_at': _stamp,
               'created_at': _stamp,
@@ -180,8 +187,45 @@ void main() {
         findsOneWidget);
     expect(_button('Delete for good'), findsNothing);
     await choose(tester, 'Delete', () => gym.rowsById.isEmpty);
-    expect(api.sent, ['remove w']);
+    expect(api.sent, ['erase gym_workout w', 'remove w'],
+        reason: 'told it is permanent, so the trash is never asked to keep it');
   });
+
+  testWidgets('told it is permanent, it is, though the switch came on since',
+      (tester) async {
+    await stores(tester);
+    recentlyDeletedSwitch.debugSet('u1', false);
+    final api = _Api(on: true);
+    await openWorkout(tester, api);
+    expect(find.text('This permanently removes the workout and its sets.'),
+        findsOneWidget);
+    await choose(tester, 'Delete', () => gym.rowsById.isEmpty);
+    expect(api.sent, ['erase gym_workout w', 'remove w']);
+  });
+
+  for (final name in ['Leg day', '']) {
+    testWidgets(
+        'told it can be restored, it is put back when the trash has gone '
+        '(${name.isEmpty ? 'no title' : name})', (tester) async {
+      OfflineSyncStore.onDeleteNotKept = showDeleteNotKept;
+      addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
+      await stores(tester, title: name);
+      recentlyDeletedSwitch.debugSet('u1', true);
+      final api = _Api(on: false);
+      await openWorkout(tester, api);
+      await choose(tester, 'Delete', () => api.moves > 0);
+      await pumpUntil(tester, () => gym.byId('w') != null,
+          describe: 'the workout to come back');
+      expect(api.sent, isEmpty);
+      final said = "${name.isEmpty ? 'Gym workout' : name} is back. It couldn't "
+          "go to Recently deleted, so it wasn't deleted.";
+      await pumpUntil(tester, () => tester.any(find.text(said)),
+          describe: 'the runner to be told');
+      expect(find.byType(GymDetailScreen), findsOneWidget);
+      hideTopBanner();
+      await tester.pump();
+    });
+  }
 
   testWidgets('when the phone does not know, it promises neither',
       (tester) async {
@@ -258,6 +302,6 @@ void main() {
     final delete = find.widgetWithText(TextButton, l10n.gymDelete);
     await tester.tap(delete.hitTestable());
     await tester.pumpAndSettle();
-    expect(await answer, DeleteChoice.delete);
+    expect(await answer, DeleteChoice.restorable);
   });
 }

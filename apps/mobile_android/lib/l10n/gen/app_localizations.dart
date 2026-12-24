@@ -15186,6 +15186,12 @@ abstract class AppLocalizations {
   /// **'{name} is deleted. You can restore it for 28 days.'**
   String recentlyDeletedMoved(String name);
 
+  /// Banner when a deleted item is put back in its list, because Recently deleted was not available to keep it
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is back. It couldn\'t go to Recently deleted, so it wasn\'t deleted.'**
+  String recentlyDeletedNotDeleted(String name);
+
   /// Download my data screen title
   ///
   /// In en, this message translates to:

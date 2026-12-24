@@ -10080,6 +10080,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedNotDeleted(String name) {
+    return '$name ist wieder da. Der Eintrag konnte nicht nach „Zuletzt gelöscht“ verschoben werden und wurde deshalb nicht gelöscht.';
+  }
+
+  @override
   String get dataDownloadTitle => 'Meine Daten herunterladen';
 
   @override

@@ -827,16 +827,23 @@ class _NutritionScreenState extends State<NutritionScreen>
       DeferredDestruction(
         message: l10n.nutritionEntryRemoved(e.itemName),
         commit: () async {
-          await store.deleteLocal(e.id, forGood: forGood);
+          await store.deleteLocal(
+            e.id,
+            // Delete for good beside it says that this one is not.
+            promise: forGood
+                ? DeletePromise.forGood
+                : canKeep
+                    ? DeletePromise.restorable
+                    : DeletePromise.none,
+          );
+          // The store hides it now, and shows it again if it is put back.
+          _showDeferred(e.id);
           await _maybeSync();
           _sayDeleted(e.id, e.itemName, forGood: forGood);
         },
         restore: () {
           if (!mounted) return;
-          setState(() {
-            _entriesCache = null;
-            _deferredDeleteIds = _deferredDeleteIds.difference({e.id});
-          });
+          _showDeferred(e.id);
         },
         onCommitError: (err) {
           debugPrint('nutrition delete failed: $err');
@@ -853,6 +860,14 @@ class _NutritionScreenState extends State<NutritionScreen>
             )
           : null,
     );
+  }
+
+  void _showDeferred(String id) {
+    if (!mounted) return;
+    setState(() {
+      _entriesCache = null;
+      _deferredDeleteIds = _deferredDeleteIds.difference({id});
+    });
   }
 
   /// Says where a food entry went once its delete has been sent. Nothing is

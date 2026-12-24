@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -72,7 +73,7 @@ const _stamp = '2027-01-09T10:00:00Z';
 typedef _Kind = ({
   OfflineSyncStore Function() open,
   Future<void> Function(OfflineSyncStore, List<String>) fromServer,
-  Future<void> Function(OfflineSyncStore, bool forGood) delete,
+  Future<void> Function(OfflineSyncStore, DeletePromise) delete,
 });
 
 final _kinds = <DeletedItemKind, _Kind>{
@@ -89,7 +90,7 @@ final _kinds = <DeletedItemKind, _Kind>{
               sets: const [],
             ),
         ]),
-    delete: (s, g) => (s as LocalGymStore).deleteLocal('a', forGood: g),
+    delete: (s, p) => (s as LocalGymStore).deleteLocal('a', promise: p),
   ),
   DeletedItemKind.food: (
     open: LocalFoodStore.new,
@@ -102,7 +103,7 @@ final _kinds = <DeletedItemKind, _Kind>{
               'last_modified_at': _stamp,
             },
         ]),
-    delete: (s, g) => (s as LocalFoodStore).deleteLocal('a', forGood: g),
+    delete: (s, p) => (s as LocalFoodStore).deleteLocal('a', promise: p),
   ),
   DeletedItemKind.gymRoutine: (
     open: LocalRoutineStore.new,
@@ -117,7 +118,7 @@ final _kinds = <DeletedItemKind, _Kind>{
               exercises: const [],
             ),
         ]),
-    delete: (s, g) => (s as LocalRoutineStore).deleteLocal('a', forGood: g),
+    delete: (s, p) => (s as LocalRoutineStore).deleteLocal('a', promise: p),
   ),
 };
 
@@ -144,7 +145,7 @@ void main() {
       }
 
       test('goes to the trash when it is sent, however late', () async {
-        await k.delete(store, false);
+        await k.delete(store, DeletePromise.none);
         expect(server.calls, isEmpty);
 
         final later = await relaunch();
@@ -158,7 +159,7 @@ void main() {
       test('is the permanent delete it always was while the switch is off',
           () async {
         server.on = false;
-        await k.delete(store, false);
+        await k.delete(store, DeletePromise.none);
         await store.syncWithServer(server);
         expect(server.calls, ['move ${kind.wire}', 'remove']);
         expect(server.live, isEmpty);
@@ -166,7 +167,7 @@ void main() {
       });
 
       test('chosen for good stays for good, after a relaunch too', () async {
-        await k.delete(store, true);
+        await k.delete(store, DeletePromise.forGood);
         final later = await relaunch();
         // Another phone put it in the trash meanwhile.
         server
@@ -179,10 +180,92 @@ void main() {
         expect(later.hasPending, isFalse);
       });
 
+      group('promised as restorable', () {
+        late List<(DeletedItemKind, String)> told;
+        setUp(() {
+          told = [];
+          OfflineSyncStore.onDeleteNotKept = (k, name) => told.add((k, name));
+          addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
+        });
+
+        test('goes to the trash like any other', () async {
+          await k.delete(store, DeletePromise.restorable);
+          await (await relaunch()).syncWithServer(server);
+          expect(server.trash, {'a'});
+          expect(told, isEmpty);
+        });
+
+        test('is put back, never deleted, once there is no trash', () async {
+          final was = store.rowsById['a']!.toJson();
+          await k.delete(store, DeletePromise.restorable);
+          server.on = false;
+
+          final later = await relaunch();
+          expect(await later.syncWithServer(server), 0);
+          expect(server.calls, ['move ${kind.wire}']);
+          expect(server.live, {'a'});
+          expect(later.rowsById['a']!.toJson(), was,
+              reason: 'its clock too, or a newer copy would lose to it');
+          expect(told, hasLength(1));
+          expect(told.single.$1, kind);
+
+          // Nothing is left to send, now or after another start.
+          expect(later.hasPending, isFalse);
+          await later.syncWithServer(server);
+          final again = await relaunch();
+          await again.syncWithServer(server);
+          expect(server.calls, hasLength(1));
+          expect(told, hasLength(1));
+          expect(again.rowsById['a']!.toJson(), was);
+        });
+
+        test('another open store over the same files shows it again too',
+            () async {
+          await k.delete(store, DeletePromise.restorable);
+          final other = await relaunch();
+          server.on = false;
+          await store.syncWithServer(server);
+          expect(other.rowsById['a']!.syncState, SyncState.synced);
+          await other.syncWithServer(server);
+          expect(server.calls, hasLength(1));
+        });
+
+        test('keeps its word when putting it back cannot be written', () async {
+          await k.delete(store, DeletePromise.restorable);
+          server.on = false;
+          // A directory in the way of the rename fails the write.
+          final file = File('${dir.path}/a.json');
+          final bytes = file.readAsStringSync();
+          file.deleteSync();
+          Directory('${file.path}/x').createSync(recursive: true);
+          await store.syncWithServer(server);
+          expect(store.rowsById['a']!.isTombstone, isTrue);
+          Directory(file.path).deleteSync(recursive: true);
+          file.writeAsStringSync(bytes);
+
+          await store.syncWithServer(server);
+          expect(server.calls, isNot(contains('remove')));
+          expect(store.rowsById['a']!.syncState, SyncState.synced);
+          expect(told, hasLength(1));
+        });
+      });
+
+      test('a tombstone from an older build promised nothing', () async {
+        await k.delete(store, DeletePromise.restorable);
+        final file = File('${dir.path}/a.json');
+        final json = jsonDecode(file.readAsStringSync()) as Map
+          ..remove('delete_promise')
+          ..remove('before_delete');
+        file.writeAsStringSync(jsonEncode(json));
+        server.on = false;
+        await (await relaunch()).syncWithServer(server);
+        expect(server.calls, ['move ${kind.wire}', 'remove']);
+      });
+
       test('a failed move waits, and never deletes the item for good',
           () async {
         server.moveError = StateError('timeout');
-        await k.delete(store, false);
+        await k.delete(store, DeletePromise.none);
         expect(await store.syncWithServer(server), 0);
         expect(server.calls, ['move ${kind.wire}']);
         expect(server.live, {'a'});
@@ -200,7 +283,7 @@ void main() {
           () => server.removeError = StateError('down'),
         ]) {
           fail();
-          await k.delete(store, true);
+          await k.delete(store, DeletePromise.forGood);
           expect(await store.syncWithServer(server), 0);
           expect(store.hasPending, isTrue);
           server
@@ -214,7 +297,7 @@ void main() {
 
       test('two phones deleting it, or one deleting what is in the trash, end '
           'quietly', () async {
-        await k.delete(store, false);
+        await k.delete(store, DeletePromise.none);
         server
           ..live.clear()
           ..trash.add('a');
@@ -225,7 +308,7 @@ void main() {
       });
 
       test('restored on another device, it comes back here', () async {
-        await k.delete(store, false);
+        await k.delete(store, DeletePromise.none);
         await store.syncWithServer(server);
         expect(store.rowsById, isEmpty);
 
@@ -235,7 +318,7 @@ void main() {
 
         // And deleting it again is a new choice.
         server.live.add('a');
-        await k.delete(store, true);
+        await k.delete(store, DeletePromise.forGood);
         await store.syncWithServer(server);
         expect(server.trash, isEmpty);
       });
@@ -255,6 +338,21 @@ void main() {
     final server = _Server();
     expect(await store.syncWithServer(server), 0);
     expect(server.calls, isEmpty);
+  });
+
+  test('an edit still waiting when the food was deleted is sent once it is back',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('trash_edit_');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = LocalFoodStore();
+    await store.init(overrideDirectory: dir);
+    await _kinds[DeletedItemKind.food]!.fromServer(store, ['a']);
+    await store.updateLocal('a', itemName: 'Oats');
+    final was = store.rowsById['a']!.toJson();
+    expect(store.rowsById['a']!.syncState, SyncState.pendingUpdate);
+    await store.deleteLocal('a', promise: DeletePromise.restorable);
+    await store.syncWithServer(_Server()..on = false);
+    expect(store.rowsById['a']!.toJson(), was);
   });
 
   test('a routine the trash cannot take because it is still there comes back',
