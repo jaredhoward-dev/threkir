@@ -2485,3 +2485,15 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] A run the indoor repair marks keeps a `metadata.distance_map_matched_m` the worker measured before; the road-distance job skips indoor runs but nothing clears the stored figure.
 - [ ] Not checked on a phone: whether a phone holding its own synced copy of a repaired run pulls the new `indoor` key or writes its older metadata back on the next edit.
 - [ ] **First CI run:** migration `20280421100000`, pgTAP `imports_count_everywhere_test.sql` and `mark_stored_strava_runs_indoor_test.sql` were written without a local stack.
+- [ ] graph_cycle: a crossing made from an allowed street at a node with fewer than two quiet edges reports control `none_mapped`, because the crossing table only has rows for nodes crossable without an allowance. Widen the table to nodes where two differently named busy roads meet, and measure the memory on the Virginia extract (decisions § 3231).
+- [ ] graph_cycle: `largestQuietLoop` may travel an allowed street and the response does not say which; add `allowedStreetsUsed` inside the offer if the page needs it (decisions § 3231).
+- [ ] graph_cycle: allowed-street matching and the 9-byte busy-edge table have only run on synthetic graphs. Measure boot memory and match real names (abbreviations such as "St", roads split into differently named ways, `ref`-only roads) on a real extract (decisions § 3231).
+- [ ] **Quiet streets on web (issue #1646, decisions § 3232)** is tested against a mocked endpoint only: try it against a deployed sidecar on a real map extract.
+- [ ] **The route assistant cannot ask for quiet streets** (`ROUTE_PREFERENCES` excludes `quiet_strict`, decisions § 3232), and the crossings are listed in text only, not marked on the map.
+- [ ] **Phone Generate loop has no allow-a-street control** (web has one, decisions § 3232, § 3233).
+- [ ] **Have the i18n-checker agent review the web quiet-streets strings** in the six non-English locales; they were translated in the lane without a second pass (decisions § 3232).
+- [ ] Phone Generate loop: show the rest of the strict reply (`runOnceShare`, `turnArounds`, `padding`, `quietNetworkM`) and the loop-poor `largestLoopM` choice; draw each busy-road crossing as a map marker (issue #1646, decisions § 3233).
+- [ ] Phone Generate loop: decide whether a 403 `pro_required` should say so (paywall registry entry) instead of the generic "preference could not be used" banner (decisions § 3233).
+- [ ] Phone Generate loop: the dialog body string `routeBuilderLoopDialogBody` still says "we'll build a radial loop", which is only true of the on-device fallback; reword in all seven locales.
+- [ ] Phone Generate loop: run once on a device against preview (signed-in Pro, free, airplane mode) and confirm the 25 s bound is right for the Lambda's worst case.
+- [ ] Have the i18n-checker agent review the 22 `routeBuilderLoop*` strings in de/fr/es/ja/pt-PT/pt-BR; they were translated in the lane without a second pass.
