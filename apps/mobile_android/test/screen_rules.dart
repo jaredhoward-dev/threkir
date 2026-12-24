@@ -9,7 +9,8 @@ final Finder _controls = find.byWidgetPredicate((w) =>
 
 /// The filled buttons a page draws outside its dialogs and sheets (issue
 /// #1631, rule 6). A tonal button is a [FilledButton] too, so the fill is
-/// read from the button's own default style.
+/// read from the `Material` the button draws: anything but the tonal fill
+/// counts. A disabled button draws the same grey either way, so it counts.
 List<FilledButton> filledPrimaries(WidgetTester tester) {
   final filled = <FilledButton>[];
   for (final element
@@ -18,10 +19,21 @@ List<FilledButton> filledPrimaries(WidgetTester tester) {
         element.findAncestorWidgetOfExactType<BottomSheet>() != null) {
       continue;
     }
-    final button = element.widget as FilledButton;
-    final fill =
-        button.defaultStyleOf(element).backgroundColor?.resolve(const {});
-    if (fill == Theme.of(element).colorScheme.primary) filled.add(button);
+    Material? surface;
+    void visit(Element child) {
+      if (surface != null) return;
+      final widget = child.widget;
+      if (widget is Material) {
+        surface = widget;
+      } else {
+        child.visitChildren(visit);
+      }
+    }
+
+    element.visitChildren(visit);
+    if (surface?.color != Theme.of(element).colorScheme.secondaryContainer) {
+      filled.add(element.widget as FilledButton);
+    }
   }
   return filled;
 }
