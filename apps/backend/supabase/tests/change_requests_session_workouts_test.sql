@@ -1,4 +1,4 @@
--- Pins migration 20280604100100 (issue #1684 P4.6; decisions § 3273): a
+-- Pins migration 20280604100100 (issue #1684 P4.6; decisions § 3283): a
 -- connected app may ask to change or delete a finished follow-along session.
 --
 --   1. Its sets cannot be asked for: they come from the plan.

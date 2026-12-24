@@ -1,5 +1,5 @@
 /// The shape every closure source after NPS takes (issue #1647, decisions
-/// § 3199 and § 3277): pick the parks, read the source, record what may
+/// § 3199 and § 3287): pick the parks, read the source, record what may
 /// affect a course. A source owns its own request shape, paging and pacing
 /// and hands back flags built by the shared matching (./lib.ts). Recording
 /// goes through the same RPC and the same review queue as an NPS alert, and a

@@ -1,5 +1,5 @@
 /// Asking to correct or delete a food log entry the runner logged (issue #1684
-/// P4.7, decisions § 3274). Each tool stores a request and changes nothing; only
+/// P4.7, decisions § 3284). Each tool stores a request and changes nothing; only
 /// the runner's own answer in Threkir applies it. An entry the app logged
 /// itself goes through update_food_entry and delete_food_entry instead. Each is
 /// one SECURITY DEFINER function (migration 20280605100000) behind the

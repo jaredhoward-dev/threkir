@@ -1,6 +1,6 @@
 -- A connected app reads and sets the nutrition plan the runner follows, and
 -- saves a body-weight entry it can never read back (issue #1684 P5.8,
--- decisions § 3275). Behind the food switches already there: the read needs
+-- decisions § 3285). Behind the food switches already there: the read needs
 -- `mcp_food_log`, the two writes `mcp_food_write` as well, and all three an
 -- app approved on consent page 3, the first to list them (asked through the
 -- page's `saved_meals` and `water_write` capabilities). Off in production.
@@ -47,7 +47,7 @@ create index mcp_body_weight_requests_created_at on private.mcp_body_weight_requ
 create index mcp_body_weight_requests_body_metric on private.mcp_body_weight_requests (body_metric_id);
 
 comment on table private.mcp_body_weight_requests is
-  'Which body_metrics row a connected app''s request id made, never the weight, so a retry saves nothing twice. Purged 30 days after created_at (decisions § 3275).';
+  'Which body_metrics row a connected app''s request id made, never the weight, so a retry saves nothing twice. Purged 30 days after created_at (decisions § 3285).';
 
 create or replace function private.purge_stale_mcp_body_weight_requests()
 returns integer

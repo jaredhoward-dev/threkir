@@ -1,5 +1,5 @@
 -- Park closures: the Forest Service recreation-site status as a second source
--- for the daily sweep (issue #1647, decisions § 3277).
+-- for the daily sweep (issue #1647, decisions § 3287).
 --
 -- The sweep reads the Forest Service's public Recreation Opportunities layer
 -- for each active Forest Service park with a course and flags a course for
@@ -51,7 +51,7 @@ $$;
 
 comment on function public.park_usfs_sweep_targets() is
   'The active Forest Service parks, each with its centroid and its courses that are not closed or are closed for an '
-  'alert nobody has acted on since, for the closures sweep''s Forest Service source. Empty while the park_closures_usfs_sites flag is off (decisions § 3277).';
+  'alert nobody has acted on since, for the closures sweep''s Forest Service source. Empty while the park_closures_usfs_sites flag is off (decisions § 3287).';
 
 revoke execute on function public.park_usfs_sweep_targets() from public, anon, authenticated;
 grant execute on function public.park_usfs_sweep_targets() to service_role;
@@ -312,7 +312,7 @@ comment on function public.settle_park_alert_closures(uuid, text[], boolean, jso
   'for three days and three reads, or past its recorded reopening day on the park''s calendar. Holds a course '
   'with a later status change, a report, a season or another standing alert. Logs the reopening with a null '
   'actor. With the park_course_alert_reopen flag off it only records ready_at (decisions § 3207). Takes a National '
-  'Park Service or a Forest Service park (decisions § 3277).';
+  'Park Service or a Forest Service park (decisions § 3287).';
 
 revoke execute on function public.settle_park_alert_closures(uuid, text[], boolean, jsonb) from public, anon, authenticated;
 grant execute on function public.settle_park_alert_closures(uuid, text[], boolean, jsonb) to service_role;

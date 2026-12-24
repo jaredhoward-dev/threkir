@@ -1,5 +1,5 @@
 /// The connector's follow-along session log (issue #1684 P4.6, decisions
-/// § 3273): log_session, one SECURITY DEFINER function (migration
+/// § 3283): log_session, one SECURITY DEFINER function (migration
 /// 20280604100000) behind the gym log's `mcp_gym_log_write` flag, because a
 /// finished session is a gym workout. The function checks the session, the
 /// flag, the plan's owner and every count, and works out adherence; this file

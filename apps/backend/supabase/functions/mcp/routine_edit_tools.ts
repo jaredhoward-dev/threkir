@@ -1,5 +1,5 @@
 /// Asking to change or delete a gym routine the runner made (issue #1684
-/// P4.5c, decisions § 3272). Both tools store a request and change nothing;
+/// P4.5c, decisions § 3282). Both tools store a request and change nothing;
 /// only the runner's own answer in Threkir applies one. Each is one SECURITY
 /// DEFINER function behind the `mcp_own_data_write` flag (migration
 /// 20280603100000), which checks the session, the consent page, the runner's

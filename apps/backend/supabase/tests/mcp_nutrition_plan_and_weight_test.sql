@@ -1,4 +1,4 @@
--- Pins migration 20280606100000 (issue #1684 P5.8, decisions § 3275): the
+-- Pins migration 20280606100000 (issue #1684 P5.8, decisions § 3285): the
 -- nutrition plan read and set, and a body weight saved and never read back,
 -- by a connected app.
 --

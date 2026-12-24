@@ -1,4 +1,4 @@
--- Issue #1684 P4.6, decisions § 3273: a connected app logs a follow-along
+-- Issue #1684 P4.6, decisions § 3283: a connected app logs a follow-along
 -- session the runner finished.
 --
 -- A finished session is a gym workout that carries the session keys of

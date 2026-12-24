@@ -1,6 +1,6 @@
 -- A connected app asks to correct or delete a food log entry the runner logged,
 -- and the runner's answer in Threkir is what does it (issue #1684 "Safety
--- design" 2, P4.7; decisions § 3274).
+-- design" 2, P4.7; decisions § 3284).
 --
 -- It uses public.change_requests as gym workouts, water, saved meals and runs do
 -- (20280430100000, 20280507100000, 20280510100000): its limits, 24 hours,

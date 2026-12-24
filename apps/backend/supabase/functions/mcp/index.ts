@@ -365,7 +365,7 @@ const handler = makeMcpHandler({
       return { workout_id: row.id, started_at: row.started_at, ...restorableOf(data) };
     },
   },
-  // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3273).
+  // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3283).
   sessionLog: {
     logSession: async (token, payload) => {
       const { data, error } = await userClient(token)
@@ -432,7 +432,7 @@ const handler = makeMcpHandler({
       return data as unknown as AskedChange;
     },
   },
-  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3271).
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3281).
   runDeletes: {
     requestRunDelete: async (token, runId, requestId) => {
       const { data, error } = await userClient(token)
@@ -441,7 +441,7 @@ const handler = makeMcpHandler({
       return data as unknown as AskedChange;
     },
   },
-  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3272).
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3282).
   routineEdits: {
     requestRoutineEdit: async (token, payload) => {
       const { data, error } = await userClient(token)
@@ -457,7 +457,7 @@ const handler = makeMcpHandler({
     },
   },
   // Off unless the `mcp_own_data_write`, `mcp_food_write` and `mcp_food_log`
-  // feature flags are on (decisions § 3274).
+  // feature flags are on (decisions § 3284).
   foodEntryRequests: {
     requestFoodEntryEdit: async (token, payload) => {
       const { data, error } = await userClient(token)
@@ -661,7 +661,7 @@ const handler = makeMcpHandler({
     },
   },
   // The read with `mcp_food_log` on, the writes with `mcp_food_write` on as
-  // well (decisions § 3275). A failure is named by its code, never its message.
+  // well (decisions § 3285). A failure is named by its code, never its message.
   nutritionPlan: {
     read: async (token) => {
       const { data, error } = await userClient(token).rpc('mcp_nutrition_plan');

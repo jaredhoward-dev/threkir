@@ -18,7 +18,7 @@ Of the recommendations, the page re-read for managers with no feed is built
 Two closure feeds are wired in: the NPS alerts sweep described in
 [park_courses.md § Reports and closures](park_courses.md#reports-and-closures),
 and, since 2026-12-24, the Forest Service recreation-site status (item 6,
-decisions § 3277; see [Built: Forest Service site status](#built-forest-service-site-status-2026-12-24)),
+decisions § 3287; see [Built: Forest Service site status](#built-forest-service-site-status-2026-12-24)),
 which is off until its flag is turned on. It was built ahead of the three
 connectors of item 5 because it is the only one with no terms question open.
 
@@ -477,7 +477,7 @@ agreement), BLM (no parks), USFWS (no feed).
 
 ### Built: Forest Service site status (2026-12-24)
 
-Item 6 is built first of the connectors (decisions § 3277), because each of
+Item 6 is built first of the connectors (decisions § 3287), because each of
 item 5's three waits on a terms question (below) and this layer does not: no
 key, access constraints "None", and no counsel item names it.
 

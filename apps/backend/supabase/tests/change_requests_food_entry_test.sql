@@ -1,4 +1,4 @@
--- Pins migration 20280605100000 (issue #1684 P4.7; decisions § 3274): a
+-- Pins migration 20280605100000 (issue #1684 P4.7; decisions § 3284): a
 -- connected app asks to correct or delete a food log entry the runner logged,
 -- and only the runner's answer does it. What every kind shares (who may ask
 -- and answer, limits, purge) is change_requests_test.sql's.

@@ -1,4 +1,4 @@
-/// Asking to delete a run (issue #1684 P4.3, decisions § 3271).
+/// Asking to delete a run (issue #1684 P4.3, decisions § 3281).
 /// request_run_delete stores a request and deletes nothing; only the runner's
 /// own answer in Threkir moves the run to Recently deleted, where they can
 /// restore it. It is one SECURITY DEFINER function behind the

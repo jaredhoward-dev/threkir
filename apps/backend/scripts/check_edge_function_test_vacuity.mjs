@@ -117,7 +117,7 @@ export const EXPECTED_SURVIVORS = [
   {
     file: './supabase/functions/mcp/session_log_tools.test.ts',
     name: "adherence is the app's: the pgTAP figures come out of computeSessionAdherence",
-    reason: "its subject is the web's expandSessionSteps and computeSessionAdherence and the figures mcp_log_session_test.sql asserts, none of which is a function module; it is what holds the database's adherence to the app's (decisions § 3273)",
+    reason: "its subject is the web's expandSessionSteps and computeSessionAdherence and the figures mcp_log_session_test.sql asserts, none of which is a function module; it is what holds the database's adherence to the app's (decisions § 3283)",
   },
   {
     file: './supabase/functions/_shared/offline_worker_boot_guard.test.ts',

@@ -1,6 +1,6 @@
 /// Asking to change a run's title, notes, activity type or did-not-finish
 /// (issue #1684 P4.1, decisions § 3248), and to correct the distance, time or
-/// start of a run the runner typed in (P4.2, decisions § 3270).
+/// start of a run the runner typed in (P4.2, decisions § 3280).
 /// request_run_edit stores a request and changes nothing; only the runner's own
 /// answer in Threkir applies it. It is one SECURITY DEFINER function behind the
 /// `mcp_own_data_write` flag (migrations 20280510100000, 20280601100000). The

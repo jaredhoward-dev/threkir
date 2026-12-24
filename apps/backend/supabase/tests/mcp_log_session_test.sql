@@ -1,4 +1,4 @@
--- Pins migration 20280604100000 (issue #1684 P4.6; decisions § 3273): a
+-- Pins migration 20280604100000 (issue #1684 P4.6; decisions § 3283): a
 -- connected app logs a follow-along session the runner finished.
 --
 --   1. Adherence is the app's. The three figures below are the ones

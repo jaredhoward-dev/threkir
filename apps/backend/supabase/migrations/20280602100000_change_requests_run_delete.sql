@@ -1,6 +1,6 @@
 -- A connected app asks to delete one of the runner's runs, and the runner's
 -- answer in Threkir is what moves it to Recently deleted (issue #1684 "Safety
--- design" 2 to 4, P4.3; decisions § 3271).
+-- design" 2 to 4, P4.3; decisions § 3281).
 --
 -- It uses public.change_requests as a gym workout's delete does
 -- (20280430100000) and the run's kind from 20280510100000: its 24 hours, the

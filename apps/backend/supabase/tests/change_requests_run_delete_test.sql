@@ -1,4 +1,4 @@
--- Pins migration 20280602100000 (issue #1684 P4.3; decisions § 3271): a
+-- Pins migration 20280602100000 (issue #1684 P4.3; decisions § 3281): a
 -- connected app asks to delete a run, and only the runner's answer moves it to
 -- Recently deleted. What every kind shares (who may answer, the 24 hours,
 -- purge) is change_requests_test.sql's, and what a run's trash keeps and puts

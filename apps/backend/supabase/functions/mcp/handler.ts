@@ -265,7 +265,7 @@ export interface McpDeps extends RunDetailDeps {
   /// undo_gym_workout are not registered at all (decisions § 3201).
   gymLog?: GymLogDeps;
   /// Absent, or the `gym_log_write` flag off, and log_session is not
-  /// registered at all (decisions § 3273).
+  /// registered at all (decisions § 3283).
   sessionLog?: SessionLogDeps;
   /// Absent, or the `plan_upkeep` flag off, and mark_planned_workout and the
   /// pause, resume, rename and end tools are not registered (decisions § 3219).
@@ -279,15 +279,15 @@ export interface McpDeps extends RunDetailDeps {
   /// registered; its function reads the same flag (decisions § 3248).
   runEdits?: RunEditDeps;
   /// Absent, or the `own_data_write` flag off, and request_run_delete is not
-  /// registered; its function reads the same flag (decisions § 3271).
+  /// registered; its function reads the same flag (decisions § 3281).
   runDeletes?: RunDeleteDeps;
   /// Absent, or the `own_data_write` flag off, and request_gym_routine_edit and
   /// request_gym_routine_delete are not registered; their functions read the
-  /// same flag (decisions § 3272).
+  /// same flag (decisions § 3282).
   routineEdits?: RoutineEditDeps;
   /// Absent, or any of the `own_data_write`, `food_write` and `food_log` flags
   /// off, and request_food_entry_edit and request_food_entry_delete are not
-  /// registered; their functions read the same flags (decisions § 3274).
+  /// registered; their functions read the same flags (decisions § 3284).
   foodEntryRequests?: FoodEntryRequestDeps;
   /// Absent, or the `saved_routes` flag off, and list_saved_routes,
   /// rename_route and link_run_to_route are not registered; the functions read
@@ -303,7 +303,7 @@ export interface McpDeps extends RunDetailDeps {
   water?: WaterDeps;
   /// Absent, or the `food_log` flag off, and get_nutrition_plan is not
   /// registered; set_nutrition_plan and log_body_weight need `food_write` as
-  /// well, as their functions do (decisions § 3275).
+  /// well, as their functions do (decisions § 3285).
   nutritionPlan?: NutritionPlanDeps;
   /// Absent, or the `gear` flag off for the request, and no shoe or bike tool
   /// is registered; retire_gear and tag_run_gear need `gear_edit` too

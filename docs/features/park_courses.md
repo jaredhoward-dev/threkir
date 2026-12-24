@@ -2929,7 +2929,7 @@ page check below.
   the `park_course_alert_reopen` flag, off: until it is on, the sweep records
   the day it would have reopened the course (`ready_at`) and leaves it closed.
 - **Forest Service site status** (`park-closures-sweep/usfs.ts`, issue #1647,
-  decisions § 3277, migration `20280607100000`): the same daily sweep reads
+  decisions § 3287, migration `20280607100000`): the same daily sweep reads
   the Forest Service's public Recreation Opportunities layer for each active
   `usfs` park, through the shared source shape in `source.ts`. A recreation
   area near the park that is marked closed is matched by the same course-name

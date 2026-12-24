@@ -17,7 +17,7 @@ import 'sync_service.dart';
 import 'water_days.dart';
 
 /// The phone's own copy around an answer in "Waiting for you" (issue #1684
-/// P3.4, decisions §§ 3223, 3235, 3248, 3272): workouts, routines, food
+/// P3.4, decisions §§ 3223, 3235, 3248, 3282): workouts, routines, food
 /// entries, a day's water, saved meals, recipes and runs. For any other kind
 /// there is nothing to do.
 class ChangedItems {

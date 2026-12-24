@@ -1,6 +1,6 @@
 -- A connected app asks to change or delete a gym routine the runner made, and
 -- the runner's answer in Threkir is what does it (issue #1684 "Safety design"
--- 2 to 4, P4.5c; decisions § 3272).
+-- 2 to 4, P4.5c; decisions § 3282).
 --
 -- It uses public.change_requests as gym workouts, water, saved meals and runs
 -- do (20280430100000, 20280507100000, 20280510100000): its limits, 24 hours,

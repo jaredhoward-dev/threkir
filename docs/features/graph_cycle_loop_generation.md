@@ -761,7 +761,7 @@ substitute: it comes from the unpreferenced search and may run along busy roads.
 ### Strict quiet mode, no mid-street turn-around in any served loop — BUILT (2026-12-24, sidecar)
 
 Closes the "Strict padding" line of issue #1646: the part § 3180 left open,
-[decisions § 3276](../architecture/decisions.md), `searchStrict` in
+[decisions § 3286](../architecture/decisions.md), `searchStrict` in
 `internal/graph/strict.go`. Synthetic graphs only.
 
 Until now a loop the first search found in the band was served as found, and

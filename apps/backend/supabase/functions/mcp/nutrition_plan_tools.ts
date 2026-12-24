@@ -1,5 +1,5 @@
 /// The nutrition plan and body weight from a connected app (issue #1684 P5.8,
-/// decisions § 3275): read the plan the runner follows, save one when they
+/// decisions § 3285): read the plan the runner follows, save one when they
 /// follow none, and save a weight entry that is never read back. Each tool is one SECURITY DEFINER
 /// function (migration 20280606100000) that checks the switches, the consent
 /// page, the app's level, health data consent and the limits; this file

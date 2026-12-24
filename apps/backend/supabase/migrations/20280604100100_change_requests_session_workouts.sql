@@ -1,4 +1,4 @@
--- Issue #1684 P4.6, decisions § 3273: a connected app may ask to change or
+-- Issue #1684 P4.6, decisions § 3283: a connected app may ask to change or
 -- delete a follow-along session the runner finished, as it may for any other
 -- workout of theirs (20280430100000_change_requests.sql). A session is a
 -- gym_workouts row, so the request, the runner's answer, the fingerprint, the

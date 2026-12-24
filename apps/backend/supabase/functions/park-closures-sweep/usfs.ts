@@ -1,4 +1,4 @@
-/// The Forest Service source (issue #1647, decisions § 3277): the national
+/// The Forest Service source (issue #1647, decisions § 3287): the national
 /// Recreation Opportunities layer, one point per recreation area with the
 /// `openstatus` the forest's own website shows. No key. It knows sites (a
 /// day-use area, a trailhead, a campground), never a trail section.

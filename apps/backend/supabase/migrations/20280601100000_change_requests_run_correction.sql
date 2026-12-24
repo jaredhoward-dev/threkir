@@ -1,6 +1,6 @@
 -- A connected app asks to correct the distance, time or start of a run the
 -- runner typed in, and the runner's answer in Threkir is what changes it
--- (issue #1684 P4.2; decisions § 3270).
+-- (issue #1684 P4.2; decisions § 3280).
 --
 -- It is the run edit of 20280510100000 with three more fields, so one request
 -- can rename a run and correct its distance, and the runner answers once.

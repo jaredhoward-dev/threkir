@@ -1,4 +1,4 @@
--- Pins migration 20280601100000 (issue #1684 P4.2; decisions § 3270): a
+-- Pins migration 20280601100000 (issue #1684 P4.2; decisions § 3280): a
 -- connected app asks to correct the distance, time or start of a run the
 -- runner typed in, and only the runner's answer changes it. What a run edit
 -- shares with it is change_requests_run_edit_test.sql's, and what every kind

@@ -1,4 +1,4 @@
--- Pins 20280607100000 (issue #1647, decisions § 3277): the Forest Service
+-- Pins 20280607100000 (issue #1647, decisions § 3287): the Forest Service
 -- source of the closures sweep is off by default and lists no park while it
 -- is, its target list is the service role's alone, and a Forest Service park
 -- may record flags through the NPS record call while any other agency's park

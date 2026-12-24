@@ -1,4 +1,4 @@
--- Pins migration 20280603100000 (issue #1684 P4.5c; decisions § 3272): a
+-- Pins migration 20280603100000 (issue #1684 P4.5c; decisions § 3282): a
 -- connected app asks to change or delete a gym routine the runner made, and
 -- only the runner's answer does it. What every kind shares (who may ask and
 -- answer, limits, purge) is change_requests_test.sql's.
