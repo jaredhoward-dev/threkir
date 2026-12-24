@@ -1,4 +1,4 @@
--- A connected app reads six display settings and asks to change one; the
+-- A connected app reads five display settings and asks to change one; the
 -- runner's answer in Threkir is what changes it (issue #1684 P5.9, "Safety
 -- design" 2 and 3; decisions § 3255). Behind the `mcp_settings` switch, which no
 -- migration turns on.
@@ -8,7 +8,7 @@
 --     the request and the apply all ask it, so a setting cannot be on the list
 --     without its values. Every other key of user_settings.prefs is refused by
 --     name, here and not only in the Edge Function.
---   * public.mcp_list_settings(): those six, each with the runner's choice or
+--   * public.mcp_list_settings(): those five, each with the runner's choice or
 --     null. Nothing else of the bag is read.
 --   * public.mcp_request_setting_change(payload): one setting a call. It stores
 --     a public.change_requests row of kind 'setting' and changes nothing else;
@@ -142,8 +142,9 @@ $$;
 
 -- ─────────────────────────── The list ───────────────────────────
 
--- Display and convenience only. Nothing about who sees what, safety, notices to
--- other people, consent, health, money, the account or one device goes here.
+-- The units, the first day of the week and the default activity, which is what
+-- consent page 3 names. Nothing about who sees what, safety, notices to other
+-- people, consent, health, money, the account or one device goes here.
 create or replace function private.mcp_setting_choices()
 returns table (setting text, choices text[], app_default text)
 language sql
@@ -152,7 +153,6 @@ set search_path = ''
 as $$
   values
     ('default_activity_type', array['run', 'walk', 'hike', 'cycle', 'stroller'], 'run'),
-    ('map_style', array['streets', 'satellite', 'outdoors', 'dark'], 'streets'),
     ('preferred_unit', array['km', 'mi'], 'km'),
     ('units_pace_format', array['min_per_km', 'min_per_mi', 'kph', 'mph'], 'min_per_km'),
     ('week_start_day', array['monday', 'sunday'], 'monday'),

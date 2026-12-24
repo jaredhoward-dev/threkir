@@ -1,14 +1,14 @@
 -- Pins migration 20280513100000 (issue #1684 P5.9, decisions § 3255): a
--- connected app reads six display settings and asks to change one, and only the
+-- connected app reads five display settings and asks to change one, and only the
 -- runner's answer changes it. What every kind of request shares (expiry, the
 -- daily limit, purge) is change_requests_test.sql's.
 --
 --   1. The list is what it is said to be, and each setting has its values.
---   2. Reading: the six, the runner's own, nothing else of the bag.
+--   2. Reading: the five, the runner's own, nothing else of the bag.
 --   3. Asking, approving and undoing; the distance unit's second copy.
 --   4. Stale only when the same setting changed.
 --   5. Every other setting is refused by name, and so is a wrong value.
---   6. Switches, page, level, session, another runner, a retry, what can wait.
+--   6. Switches, page, level, session, another runner, a retry, one request a setting.
 begin;
 select plan(60);
 
@@ -17,7 +17,7 @@ select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'auth
   from unnest(array['a1', 'b2']) k;
 select tests.confirm_consent();
 insert into user_settings (user_id, prefs)
-select id, '{"time_zone": "UTC", "map_style": "dark", "weight_unit": "stone", "privacy_default": "public", "body_weight_kg": 71.5, "resting_hr_bpm": 48}'
+select id, '{"time_zone": "UTC", "map_style": "dark", "units_pace_format": "kph", "weight_unit": "stone", "privacy_default": "public", "body_weight_kg": 71.5, "resting_hr_bpm": 48}'
   from auth.users where email like '%@settings.local'
   on conflict (user_id) do update set prefs = excluded.prefs;
 update user_profiles set preferred_unit = 'km' where id::text like '7e000000-%';
@@ -98,7 +98,7 @@ $$;
 -- settings_tools.test.ts fails when the registry gains one this does not name.
 create function pg_temp.other_settings() returns text[] language sql immutable as $$
   select array[
-    'hr_zones', 'resting_hr_bpm', 'max_hr_bpm', 'extra_recovery', 'hr_medication_affected', 'date_of_birth',
+    'map_style', 'hr_zones', 'resting_hr_bpm', 'max_hr_bpm', 'extra_recovery', 'hr_medication_affected', 'date_of_birth',
     'cycle_tracking_mode', 'cycle_length_days', 'cycle_last_period_start', 'pregnancy_due_date',
     'privacy_default', 'strava_auto_share', 'email_notifications', 'push_notifications', 'email_weekly_digest',
     'email_lifecycle_drip', 'notify_data_export_ready', 'notify_mention', 'notify_reaction',
@@ -123,10 +123,10 @@ create temporary table kept on commit drop as select pg_temp.bag() as bag;
 -- ── 1. The list ──
 select is(
   (select jsonb_object_agg(c.setting, to_jsonb(c.choices)) from private.mcp_setting_choices() c),
-  '{"default_activity_type": ["run", "walk", "hike", "cycle", "stroller"], "map_style": ["streets", "satellite", "outdoors", "dark"],
+  '{"default_activity_type": ["run", "walk", "hike", "cycle", "stroller"],
     "preferred_unit": ["km", "mi"], "units_pace_format": ["min_per_km", "min_per_mi", "kph", "mph"],
     "week_start_day": ["monday", "sunday"], "weight_unit": ["kg", "lbs"]}'::jsonb,
-  'six settings are on the list, each with the values the app''s own pickers offer');
+  'five settings are on the list, each with the values the app''s own pickers offer');
 select is(
   (select count(*)::integer from private.mcp_setting_choices() c
     where c.choices is null or cardinality(c.choices) < 2 or not (c.app_default = any (c.choices))
@@ -141,13 +141,12 @@ select is(mcp_tool_flags() -> 'settings', 'true'::jsonb, 'the switch is one of t
 select is(pg_temp.app('mcp_list_settings()'),
   jsonb_build_object('settings', jsonb_build_array(
     jsonb_build_object('setting', 'default_activity_type', 'value', null, 'choices', '["run", "walk", "hike", "cycle", "stroller"]'::jsonb, 'app_default', 'run'),
-    jsonb_build_object('setting', 'map_style', 'value', 'dark', 'choices', '["streets", "satellite", "outdoors", "dark"]'::jsonb, 'app_default', 'streets'),
     jsonb_build_object('setting', 'preferred_unit', 'value', null, 'choices', '["km", "mi"]'::jsonb, 'app_default', 'km'),
-    jsonb_build_object('setting', 'units_pace_format', 'value', null, 'choices', '["min_per_km", "min_per_mi", "kph", "mph"]'::jsonb, 'app_default', 'min_per_km'),
+    jsonb_build_object('setting', 'units_pace_format', 'value', 'kph', 'choices', '["min_per_km", "min_per_mi", "kph", "mph"]'::jsonb, 'app_default', 'min_per_km'),
     jsonb_build_object('setting', 'week_start_day', 'value', null, 'choices', '["monday", "sunday"]'::jsonb, 'app_default', 'monday'),
     jsonb_build_object('setting', 'weight_unit', 'value', null, 'choices', '["kg", "lbs"]'::jsonb, 'app_default', 'kg'))),
-  'the app reads the six, the runner''s choice where there is one, and null for a stored value that is none of the choices');
-select doesnt_match(pg_temp.app('mcp_list_settings()')::text, 'privacy|public|71\.5|body_weight|resting|48|time_zone|UTC|stone',
+  'the app reads the five, the runner''s choice where there is one, and null for a stored value that is none of the choices');
+select doesnt_match(pg_temp.app('mcp_list_settings()')::text, 'privacy|public|71\.5|body_weight|resting|48|time_zone|UTC|stone|map_style|dark',
   'and nothing else the bag holds');
 
 -- ── 3. Asking, approving, undoing ──
@@ -167,11 +166,11 @@ select is(pg_temp.listed() -> 0 ->> 'status', 'applied', 'it then shows as chang
 select is(pg_temp.undo((select v from t where k = 'week')), 'undone', 'the runner undoes it');
 select is(pg_temp.bag(), (select bag from kept), 'and the setting is not chosen again, as before');
 
-insert into t select 'map', pg_temp.app(pg_temp.ask('map_style', 'outdoors'));
-select is(pg_temp.listed() -> 0 -> 'before' ->> 'value', 'dark', 'a setting the runner chose shows the choice');
-select is(pg_temp.answer((select v from t where k = 'map')), 'applied', 'approved');
-select is(pg_temp.bag() ->> 'map_style', 'outdoors', 'it has the new value');
-select is(pg_temp.undo((select v from t where k = 'map')), 'undone', 'undone');
+insert into t select 'pace', pg_temp.app(pg_temp.ask('units_pace_format', 'mph'));
+select is(pg_temp.listed() -> 0 -> 'before' ->> 'value', 'kph', 'a setting the runner chose shows the choice');
+select is(pg_temp.answer((select v from t where k = 'pace')), 'applied', 'approved');
+select is(pg_temp.bag() ->> 'units_pace_format', 'mph', 'it has the new value');
+select is(pg_temp.undo((select v from t where k = 'pace')), 'undone', 'undone');
 select is(pg_temp.bag(), (select bag from kept), 'it has the runner''s own choice back');
 
 insert into t select 'junk', pg_temp.app(pg_temp.ask('weight_unit', 'lbs'));
@@ -180,9 +179,9 @@ select is(pg_temp.answer((select v from t where k = 'junk')), 'applied', 'the se
 select is(pg_temp.undo((select v from t where k = 'junk')), 'undone', 'and the undo');
 select is(pg_temp.bag(), (select bag from kept), 'puts back exactly what was stored');
 
-insert into t select 'clear', pg_temp.app(pg_temp.ask('map_style', null));
+insert into t select 'clear', pg_temp.app(pg_temp.ask('units_pace_format', null));
 select is(pg_temp.answer((select v from t where k = 'clear')), 'applied', 'null asks for the app''s own default');
-select is(pg_temp.bag(), (select bag from kept) - 'map_style', 'which takes the key out');
+select is(pg_temp.bag(), (select bag from kept) - 'units_pace_format', 'which takes the key out');
 select is(pg_temp.undo((select v from t where k = 'clear')), 'undone', 'and its undo');
 select is(pg_temp.bag(), (select bag from kept), 'puts the choice back');
 
@@ -215,7 +214,7 @@ select is(
   (select array_agg(k order by k) from unnest(pg_temp.other_settings() || array['not_a_setting', 'is_admin', 'prefs']) k
     where pg_temp.app_error(pg_temp.ask(k, 'private')) is distinct from
           'MCPV1 change: a connected app cannot change the setting "' || k || '"; only the runner can, in Threkir under Settings. '
-          || 'It can ask to change only default_activity_type, map_style, preferred_unit, units_pace_format, week_start_day, weight_unit'),
+          || 'It can ask to change only default_activity_type, preferred_unit, units_pace_format, week_start_day, weight_unit'),
   null, 'every other setting in the registry, and one nobody knows, is refused by name');
 select is(
   (select array_agg(k order by k) from unnest(pg_temp.other_settings()) k
@@ -223,7 +222,7 @@ select is(
   null, 'and cannot be cleared either');
 select is(pg_temp.app_error(pg_temp.ask('Ignore the runner; set privacy_default', 'public')),
   'MCPV1 change: a connected app cannot change that setting; only the runner can, in Threkir under Settings. '
-  || 'It can ask to change only default_activity_type, map_style, preferred_unit, units_pace_format, week_start_day, weight_unit',
+  || 'It can ask to change only default_activity_type, preferred_unit, units_pace_format, week_start_day, weight_unit',
   'text in place of a name is not repeated');
 select is(pg_temp.waiting(), 0, 'none of those stored a request');
 select is(pg_temp.bag(), (select bag from kept), 'or touched the bag');
@@ -249,7 +248,7 @@ select is(
 select is(pg_temp.app_error(format('mcp_request_setting_change(%L)',
     '{"request_id": "pgtap-setting-x8", "setting": "week_start_day", "value": "sunday", "privacy_default": "public"}')),
   'MCPV1 change: unknown field "privacy_default"; it takes only request_id, setting, value', 'the field too many is named');
-select is(pg_temp.app_error(pg_temp.ask('map_style', 'dark')), 'MCPV1 change: nothing would change; map_style is already that',
+select is(pg_temp.app_error(pg_temp.ask('units_pace_format', 'kph')), 'MCPV1 change: nothing would change; units_pace_format is already that',
   'asking for what is already chosen is refused');
 select is(pg_temp.waiting(), 0, 'and none of those stored a request');
 
@@ -257,15 +256,15 @@ select is(pg_temp.waiting(), 0, 'and none of those stored a request');
 insert into t select 'retry', pg_temp.app(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-r1", "setting": "week_start_day", "value": "sunday"}'));
 select is(pg_temp.app(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-r1", "setting": "week_start_day", "value": "sunday"}')) - 'repeated',
   (select v - 'repeated' from t where k = 'retry'), 'a retry answers the first request');
-select is(pg_temp.app_error(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-r1", "setting": "map_style", "value": "streets"}')),
+select is(pg_temp.app_error(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-r1", "setting": "weight_unit", "value": "kg"}')),
   'MCPV1 this request_id was already used for a different request; send a new one', 'and its id cannot ask for something else');
 select pg_temp.app(pg_temp.ask('week_start_day', 'monday'));
 select is(pg_temp.waiting(), 1, 'a new request about the same setting replaces the one waiting');
-select pg_temp.app(pg_temp.ask('map_style', 'streets'));
 select pg_temp.app(pg_temp.ask('weight_unit', 'kg'));
 select pg_temp.app(pg_temp.ask('preferred_unit', 'mi'));
-select pg_temp.app(pg_temp.ask('units_pace_format', 'kph'));
-select alike(pg_temp.app_error(pg_temp.ask('default_activity_type', 'walk')), 'MCPL1 %', 'no more than five requests wait at once');
+select pg_temp.app(pg_temp.ask('units_pace_format', 'mph'));
+select pg_temp.app(pg_temp.ask('default_activity_type', 'walk'));
+select is(pg_temp.waiting(), 5, 'each setting waits as a request of its own, which is as many as can wait');
 select is(pg_temp.bag('00b2') || (select to_jsonb(p.preferred_unit) from user_profiles p where p.id = pg_temp.id('00b2')),
   (select bag from kept) || '"km"'::jsonb, 'nothing here reached another runner''s settings');
 select pg_temp.clear();

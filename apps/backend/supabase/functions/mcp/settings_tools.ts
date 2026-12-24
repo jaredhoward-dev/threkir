@@ -1,4 +1,4 @@
-/// Six display settings (issue #1684 P5.9, decisions § 3255), behind the
+/// Five display settings (issue #1684 P5.9, decisions § 3255), behind the
 /// `mcp_settings` flag: list_settings reads them, and request_setting_change
 /// asks the runner to approve a new value for one. The database holds the list
 /// and refuses every other setting by name (migration 20280513100000,
@@ -19,7 +19,6 @@ import { REQUEST_ID_PATTERN } from './training_writes.ts';
 /// takes. Display and convenience only.
 export const SETTINGS = {
   default_activity_type: ['run', 'walk', 'hike', 'cycle', 'stroller'],
-  map_style: ['streets', 'satellite', 'outdoors', 'dark'],
   preferred_unit: ['km', 'mi'],
   units_pace_format: ['min_per_km', 'min_per_mi', 'kph', 'mph'],
   week_start_day: ['monday', 'sunday'],
@@ -31,7 +30,6 @@ export const SETTING_NAMES = Object.keys(SETTINGS) as SettingName[];
 
 const MEANS: Record<SettingName, string> = {
   default_activity_type: 'what a new recording starts as',
-  map_style: 'the background map',
   preferred_unit: 'kilometres or miles for distances',
   units_pace_format: 'how pace or speed is shown',
   week_start_day: 'the first day of the week in totals, goals and plans',
@@ -102,7 +100,7 @@ export function registerSettingsTools(
     {
       title: 'Display settings',
       description:
-        `Six of the runner's display settings in Threkir, and no others: ${LIST_TEXT}. "value" is what the runner chose, or null when they have not chosen, in which case the app uses "app_default" (for week_start_day a phone may show the usual day for the runner's region). One of the runner's devices can be set differently from this. No other setting can be read here: nothing about privacy, sharing, safety, notifications, health or the account.`,
+        `Five of the runner's display settings in Threkir, and no others: ${LIST_TEXT}. "value" is what the runner chose, or null when they have not chosen, in which case the app uses "app_default" (for week_start_day a phone may show the usual day for the runner's region). One of the runner's devices can be set differently from this. No other setting can be read here: nothing about privacy, sharing, safety, notifications, health or the account.`,
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },

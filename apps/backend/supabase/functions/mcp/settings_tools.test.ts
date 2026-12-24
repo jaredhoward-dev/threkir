@@ -152,7 +152,7 @@ Deno.test('every setting on the list is in the registry as a universal one, and 
 Deno.test('every other setting in the registry, and one nobody knows, is refused by name before the database', async () => {
   const others = (await registryKeys()).filter((k) => !(SETTING_NAMES as string[]).includes(k));
   assert(others.length > 60, `the registry gave ${others.length} other settings`);
-  for (const must of ['privacy_default', 'privacy_zones', 'body_weight_kg', 'hr_zones', 'safety_overdue_minutes', 'push_notifications', 'dm_requests', 'auto_live_share', 'undo_window_s']) {
+  for (const must of ['privacy_default', 'privacy_zones', 'body_weight_kg', 'hr_zones', 'safety_overdue_minutes', 'push_notifications', 'dm_requests', 'auto_live_share', 'undo_window_s', 'map_style']) {
     assert(others.includes(must), `${must} is not among the others`);
   }
   for (const setting of [...others, 'not_a_setting']) {
@@ -218,8 +218,8 @@ Deno.test('every value on the list, and null, is passed on as asked, one setting
   }
 });
 
-Deno.test('list_settings gives the six settings and nothing else the function returned', async () => {
-  const { handler } = setup({ stored: { week_start_day: 'sunday', map_style: 'neon', preferred_unit: 71.5 } });
+Deno.test('list_settings gives the five settings and nothing else the function returned', async () => {
+  const { handler } = setup({ stored: { week_start_day: 'sunday', weight_unit: 'stone', preferred_unit: 71.5 } });
   const res = (await call(handler, 'list_settings')).result;
   assertEquals(res.structuredContent, {
     settings: SETTING_NAMES.map((setting) => ({
@@ -257,7 +257,7 @@ Deno.test('a refusal the function raised says nothing was asked, and a fault is 
   assert(!JSON.stringify(fault).includes('Nothing was changed and nothing was asked'));
 });
 
-Deno.test('the tool text names the six settings and the limits the functions hold, and the function refuses by name', async () => {
+Deno.test('the tool text names the five settings and the limits the functions hold, and the function refuses by name', async () => {
   const tools = (await rpc(setup().handler, 'tools/list')).result.tools as Array<{ name: string; description: string; annotations: Record<string, boolean> }>;
   const ask = tools.find((t) => t.name === 'request_setting_change')!;
   const list = tools.find((t) => t.name === 'list_settings')!;

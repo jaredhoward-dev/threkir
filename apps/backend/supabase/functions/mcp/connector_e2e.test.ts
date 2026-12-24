@@ -1049,8 +1049,8 @@ Deno.test({
       assertEquals(
         // deno-lint-ignore no-explicit-any
         listed.map((s: any) => s.setting),
-        ['default_activity_type', 'map_style', 'preferred_unit', 'units_pace_format', 'week_start_day', 'weight_unit'],
-        'the six settings and no other',
+        ['default_activity_type', 'preferred_unit', 'units_pace_format', 'week_start_day', 'weight_unit'],
+        'the five settings and no other',
       );
       // deno-lint-ignore no-explicit-any
       const held = listed.find((s: any) => s.setting === 'week_start_day').value;
@@ -1058,7 +1058,7 @@ Deno.test({
       const ask = (setting: string, to: string | null) =>
         morganMcp.call('request_setting_change', { request_id: crypto.randomUUID(), setting, value: to });
 
-      for (const setting of ['privacy_default', 'privacy_zones', 'body_weight_kg', 'hr_zones', 'push_notifications', 'safety_overdue_minutes', 'not_a_setting']) {
+      for (const setting of ['privacy_default', 'privacy_zones', 'body_weight_kg', 'hr_zones', 'push_notifications', 'safety_overdue_minutes', 'map_style', 'not_a_setting']) {
         refused(await ask(setting, 'private'), `request_setting_change for ${setting}`);
       }
       refused(await ask('week_start_day', 'saturday'), 'request_setting_change with a value off the list');
