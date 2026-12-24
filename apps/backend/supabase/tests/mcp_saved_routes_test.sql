@@ -163,7 +163,7 @@ select is((select to_jsonb(r) - 'updated_at' from routes r where id = pg_temp.ro
 set local role mcp_connector;
 select is(pg_temp.rename('01', 'Canal loop') - 'route', '{"changed": false, "undo": null}'::jsonb, 'the same name again changes nothing');
 select is(mcp_rename_saved_route((select v -> 'undo' || '{"runner_agreed": true}' from said where k = 'renamed')) -> 'route' ->> 'name',
-  'River loop', 'the undo is a call that works');
+  'River loop', 'a rename''s undo is a call that works');
 select is(pg_temp.rename('01', repeat('x', 120)) -> 'changed', 'true', '120 characters fit');
 select matches(pg_temp.refusal($$ select pg_temp.rename('01', repeat('x', 121)) $$), '^MCPV1 name is required', '121 do not');
 select matches(pg_temp.refusal($$ select pg_temp.rename('01', '   ') $$), '^MCPV1 name is required', 'a blank name is refused');
@@ -229,7 +229,7 @@ select matches(pg_temp.refusal($$ select pg_temp.link('09', '01') $$), '^MCPV1 N
 select matches(pg_temp.refusal($$ select pg_temp.link('05', '09') $$), '^MCPV1 No saved route', 'a bookmarked route is not one to link to');
 select matches(pg_temp.refusal($$ select mcp_link_run_to_route(jsonb_build_object('runner_agreed', true, 'run_id', pg_temp.run('05'), 'route_id', pg_temp.route('05'), 'linked', 'no')) $$),
   '^MCPV1 linked is true', 'linked is a yes or a no');
-select is(mcp_link_run_to_route((select v -> 'undo' || '{"runner_agreed": true}' from said where k = 'linked')) -> 'changed', 'true', 'the undo is a call that works');
+select is(mcp_link_run_to_route((select v -> 'undo' || '{"runner_agreed": true}' from said where k = 'linked')) -> 'changed', 'true', 'a link''s undo is a call that works');
 reset role;
 select is((select route_id from runs where id = pg_temp.run('06')), null, 'and the run has no route again');
 insert into segments (id, route_id, name, start_distance_m, end_distance_m)

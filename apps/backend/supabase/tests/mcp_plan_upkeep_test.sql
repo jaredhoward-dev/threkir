@@ -135,7 +135,7 @@ select is(pg_temp.connector('mcp_mark_planned_workout(' || pg_temp.w('3010b') ||
 select pg_temp.app($$update plan_workouts set completed_run_id = null, manually_completed = true, completed_at = now(), skipped_at = null where id = $$ || pg_temp.w('3010a'));
 select is(pg_temp.b(), pg_temp.a(), 'as the app ticks it');
 create temporary table version on commit drop as select ctid as v from plan_workouts where id = pg_temp.id('3010b');
-select is(pg_temp.connector('mcp_mark_planned_workout(' || pg_temp.w('3010b') || ', true)') -> 'changed', 'false', 'again changes nothing');
+select is(pg_temp.connector('mcp_mark_planned_workout(' || pg_temp.w('3010b') || ', true)') -> 'changed', 'false', 'ticking it again changes nothing');
 select is((select ctid from plan_workouts where id = pg_temp.id('3010b')), (select v from version), 'and writes nothing');
 
 select is(pg_temp.connector('mcp_mark_planned_workout(' || pg_temp.w('3010b') || ', false)') -> 'changed', 'true', 'it is ticked off again');
@@ -201,7 +201,7 @@ select is(pg_temp.connector('mcp_rename_training_plan(' || pg_temp.w('1000b') ||
                      'start_date', current_date - 21, 'end_date', current_date + 20, 'written_by', 'coach'), 'a plan is renamed, and says whose words it holds');
 select pg_temp.app($$update training_plans set name = 'Winter 10k' where id = $$ || pg_temp.w('1000a'));
 select is(pg_temp.b(), pg_temp.a(), 'as the app renames it');
-select is(pg_temp.connector('mcp_rename_training_plan(' || pg_temp.w('1000b') || $$, 'Autumn 10k', 'Winter 10k')$$) -> 'changed', 'false', 'again changes nothing');
+select is(pg_temp.connector('mcp_rename_training_plan(' || pg_temp.w('1000b') || $$, 'Autumn 10k', 'Winter 10k')$$) -> 'changed', 'false', 'the same name again changes nothing');
 select throws_like($$ select pg_temp.connector('mcp_rename_training_plan(' || pg_temp.w('1000b') || ', ''Autumn 10k'', ''Spring 10k'')') $$,
   'The plan''s name is not the current_name you sent%', 'a name changed on the phone is not overwritten');
 select throws_like($$ select pg_temp.connector('mcp_rename_training_plan(' || pg_temp.w('1000b') || ', null, ''Spring 10k'')') $$,
@@ -226,7 +226,7 @@ select is(pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || 
 select pg_temp.app($$update training_plans set status = 'paused' where id = $$ || pg_temp.w('1000a'));
 select is(pg_temp.b(), pg_temp.a(), 'as the app pauses it');
 update training_plans set paused_at = now() - interval '10 days' where id in (pg_temp.id('1000a'), pg_temp.id('1000b'));
-select is(pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')') -> 'changed', 'false', 'again changes nothing');
+select is(pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')') -> 'changed', 'false', 'pausing it again changes nothing');
 select is(pg_temp.b(), pg_temp.a(), 'and keeps the day it was paused');
 
 -- Paused ten days ago in week 1; today is the first day of week 3.
@@ -244,7 +244,7 @@ delete from training_plans where id = pg_temp.id('1001b');
 select is(pg_temp.connector('mcp_resume_training_plan(' || pg_temp.w('1000b') || ', current_date + 34)') -> 'weeks_moved', '2', 'with the date it is resumed');
 select pg_temp.app('select resume_training_plan(' || pg_temp.w('1000a') || ', 2, 2)');
 select is(pg_temp.b(), pg_temp.a(), 'as the app resumes it, weeks and workouts moved alike');
-select is(pg_temp.connector('mcp_resume_training_plan(' || pg_temp.w('1000b') || ', current_date + 34)') -> 'changed', 'false', 'again changes nothing');
+select is(pg_temp.connector('mcp_resume_training_plan(' || pg_temp.w('1000b') || ', current_date + 34)') -> 'changed', 'false', 'resuming it again changes nothing');
 select is(pg_temp.b(), pg_temp.a(), 'and moves nothing twice');
 select pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')');
 select throws_like($$ select pg_temp.connector('mcp_resume_training_plan(' || pg_temp.w('1000b') || ', current_date + 41)') $$,
@@ -289,7 +289,7 @@ select is(pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || $$
 select pg_temp.app($$update training_plans set status = 'completed' where status = 'active' and id = $$ || pg_temp.w('1000a'));
 select is(pg_temp.b(), pg_temp.a(), 'as Finish plan does it');
 select ok(jsonb_array_length(pg_temp.b() -> 'badges') > 0, 'badge included');
-select is(pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || $$, 'completed')$$) -> 'changed', 'false', 'again changes nothing');
+select is(pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || $$, 'completed')$$) -> 'changed', 'false', 'ending it again changes nothing');
 select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''abandoned'')') $$,
   'This plan has already ended (it is completed)%', 'a finished plan is not relabelled');
 select throws_like($$ select pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')') $$,

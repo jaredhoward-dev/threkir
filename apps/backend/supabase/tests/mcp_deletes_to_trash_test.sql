@@ -142,17 +142,17 @@ update gym_routines set is_public_template = true where id = pg_temp.id_of('gym_
 update session_plans set is_public = true where id = pg_temp.id_of('session_plan', 'shared');
 set local role mcp_connector;
 select throws_ok($$ select mcp_delete_food_entry('7a000000-0000-4000-8000-00000000f001') $$, 'MCPN1', null, 'on: a food entry the runner typed is refused');
-select throws_ok($$ select mcp_delete_food_entry('7a000000-0000-4000-8000-00000000f002') $$, 'MCPN1', null, 'on: another runner''s is');
+select throws_ok($$ select mcp_delete_food_entry('7a000000-0000-4000-8000-00000000f002') $$, 'MCPN1', null, 'on: another runner''s food entry is');
 select throws_ok($$ select mcp_undo_gym_workout('7a000000-0000-4000-8000-00000000d001') $$, 'MCPN1', null, 'on: a workout the runner typed is');
-select throws_ok($$ select mcp_undo_gym_workout('7a000000-0000-4000-8000-00000000d002') $$, 'MCPN1', null, 'on: another runner''s is');
-select throws_ok($$ select mcp_undo_gym_workout(pg_temp.id_of('gym_workout', 'edited')) $$, 'MCPP1', null, 'on: an edited one is');
-select throws_ok($$ select mcp_undo_gym_workout(pg_temp.id_of('gym_workout', 'shared')) $$, 'MCPP1', null, 'on: a shared one is');
+select throws_ok($$ select mcp_undo_gym_workout('7a000000-0000-4000-8000-00000000d002') $$, 'MCPN1', null, 'on: another runner''s workout is');
+select throws_ok($$ select mcp_undo_gym_workout(pg_temp.id_of('gym_workout', 'edited')) $$, 'MCPP1', null, 'on: an edited workout is');
+select throws_ok($$ select mcp_undo_gym_workout(pg_temp.id_of('gym_workout', 'shared')) $$, 'MCPP1', null, 'on: a shared workout is');
 select throws_ok($$ select mcp_delete_gym_routine('7a000000-0000-4000-8000-00000000a001') $$, 'MCPN1', null, 'on: a routine the runner made is');
-select throws_ok($$ select mcp_delete_gym_routine('7a000000-0000-4000-8000-00000000a002') $$, 'MCPN1', null, 'on: another runner''s is');
-select throws_ok($$ select mcp_delete_gym_routine(pg_temp.id_of('gym_routine', 'edited')) $$, 'MCPP1', null, 'on: an edited one is');
-select throws_ok($$ select mcp_delete_gym_routine(pg_temp.id_of('gym_routine', 'shared')) $$, 'MCPP1', null, 'on: a shared one is');
+select throws_ok($$ select mcp_delete_gym_routine('7a000000-0000-4000-8000-00000000a002') $$, 'MCPN1', null, 'on: another runner''s routine is');
+select throws_ok($$ select mcp_delete_gym_routine(pg_temp.id_of('gym_routine', 'edited')) $$, 'MCPP1', null, 'on: an edited routine is');
+select throws_ok($$ select mcp_delete_gym_routine(pg_temp.id_of('gym_routine', 'shared')) $$, 'MCPP1', null, 'on: a shared routine is');
 select throws_ok($$ select mcp_delete_session_plan('7a000000-0000-4000-8000-00000000b002') $$, 'MCPN1', null, 'on: another runner''s session plan is');
-select throws_ok($$ select mcp_delete_session_plan(pg_temp.id_of('session_plan', 'shared')) $$, 'MCPP1', null, 'on: a shared one is');
+select throws_ok($$ select mcp_delete_session_plan(pg_temp.id_of('session_plan', 'shared')) $$, 'MCPP1', null, 'on: a shared session plan is');
 reset role;
 select is(pg_temp.trashed() + (select count(*)::int from deleted_items where user_id = '7a000000-0000-4000-8000-0000000000b2'), 0,
   'on: a refusal puts nothing in the trash');
