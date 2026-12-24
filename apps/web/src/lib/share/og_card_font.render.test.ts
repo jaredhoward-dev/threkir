@@ -70,7 +70,6 @@ const CARDS: ReadonlyArray<readonly [string, string]> = [
 			distance_m: 10000,
 			duration_s: 3000,
 			started_at: '2026-11-01T08:00:00Z',
-			source: 'Threkir',
 			displayName: 'Alex',
 		}),
 	],

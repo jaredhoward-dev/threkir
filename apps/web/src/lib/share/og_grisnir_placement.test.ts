@@ -31,8 +31,8 @@ function only(svg: string): Box {
 
 const LONG = 'Annemarie-Charlotte Wolkenstein-Trostburg of the Saturday Long Run Club';
 
-test('run: top-right, above the centred distance and clear of the source tag', () => {
-	const b = only(buildRunOgSvg({ distance_m: 42195, duration_s: 12000, started_at: '2026-04-04T06:00:00Z', source: 'strava', displayName: LONG }));
+test('run: top-right, above the centred distance', () => {
+	const b = only(buildRunOgSvg({ distance_m: 42195, duration_s: 12000, started_at: '2026-04-04T06:00:00Z', displayName: LONG }));
 	assert.ok(b.x + b.w > 1000, 'right edge');
 	// The hero's 180 px numeral has its baseline at 335, so its glyphs start near 205.
 	assert.ok(b.y + b.h < 205);

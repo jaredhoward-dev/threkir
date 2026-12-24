@@ -54,7 +54,7 @@ const HOMES: Record<string, Home> = {
 	cycle_last_period_start: { page: 'account' },
 	pregnancy_due_date: { page: 'account' },
 	privacy_default: { page: 'privacy' },
-	strava_auto_share: { page: 'privacy' },
+	strava_auto_share: { none: 'removed: no surface reads or writes it (issue #1693)' },
 	email_notifications: { page: 'notifications' },
 	push_notifications: { page: 'notifications' },
 	email_weekly_digest: { page: 'notifications' },

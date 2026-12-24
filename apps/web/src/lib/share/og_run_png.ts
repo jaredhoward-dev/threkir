@@ -26,7 +26,6 @@ export async function renderRunOgPng(
 			distance_m: lookup.run?.distance_m,
 			duration_s: lookup.run?.duration_s,
 			started_at: lookup.run?.started_at,
-			source: lookup.run?.source,
 			displayName: lookup.displayName,
 		}),
 	);

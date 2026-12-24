@@ -25,7 +25,7 @@
 /// Measured against `bg` (#FFFFFF):
 ///   brand  4.763:1 — the "Threkir" wordmark, the light theme's coral accent.
 ///   ink   17.653:1 — the hero numeral.
-///   muted  6.643:1 — the sub-line and source label.
+///   muted  6.643:1 — the sub-line.
 export const OG_CARD_LIGHT = {
 	bg: '#FFFFFF',
 	brand: '#C24E24',

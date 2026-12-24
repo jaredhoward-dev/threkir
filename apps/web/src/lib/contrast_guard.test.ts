@@ -27,12 +27,11 @@ const css = readFileSync(resolve(__dirname, '../app.css'), 'utf-8');
 import { RUN_SOURCES, sourceColor, sourceInk } from './runs/source_badge.js';
 import { planWorkoutStatusLook } from './training/plan_workout_status_style.js';
 
-/** The four surfaces that render a `.source-badge`. */
+/** The three surfaces that render a `.source-badge`. */
 const BADGE_SURFACES = [
 	'routes/runs/+page.svelte',
 	'routes/dashboard/DashboardView.svelte',
 	'lib/components/PeriodSummary.svelte',
-	'lib/components/RunShareView.svelte',
 ];
 
 function relativeLuminance(hex: string): number {
@@ -2030,7 +2029,7 @@ test('no source badge dims itself with opacity', () => {
 test('the opacity scan reads the badge block it claims to', () => {
 	// Population + direction, per § 534: the matcher must find all four blocks,
 	// and must actually flag a planted opacity rather than passing over prose.
-	assert.equal(BADGE_SURFACES.length, 4);
+	assert.equal(BADGE_SURFACES.length, 3);
 	const planted = /\.source-badge\s*\{([\s\S]*?)\}/.exec('.source-badge { opacity: 0.92; }');
 	assert.ok(planted && /\bopacity\s*:/.test(planted[1]));
 	const commented = /\.source-badge\s*\{([\s\S]*?)\}/.exec('.source-badge { /* opacity: 1 */ }');

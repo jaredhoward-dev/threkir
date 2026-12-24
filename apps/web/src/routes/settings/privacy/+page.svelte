@@ -29,7 +29,6 @@
 	import StreamerOverlayCard from '#lib/components/StreamerOverlayCard.svelte';
 
 	let privacyDefault = $state<'public' | 'followers' | 'private'>('followers');
-	let stravaAutoShare = $state(false);
 	// Default true for back-compat: every existing account stays findable until
 	// it opts out. The `search_user_profiles` RPC reads the same key.
 	let discoverableInSearch = $state(true);
@@ -64,7 +63,6 @@
 
 	const prefs = createPrefsPage(async ({ settings }) => {
 		privacyDefault = effective(settings, 'privacy_default', 'private') ?? 'private';
-		stravaAutoShare = effective(settings, 'strava_auto_share', false) ?? false;
 		discoverableInSearch = effective(settings, 'discoverable_in_search', true) ?? true;
 		discoverableNearby = effective(settings, 'discoverable_nearby', false) ?? false;
 		if (NEARBY_RUNNERS_ENABLED) {
@@ -210,14 +208,6 @@
 				</label>
 				<p class="hint" id="default-visibility-hint">{m('prefs.defaultVisibilityHint')}</p>
 			</div>
-			<ListRow
-				kind="toggle"
-				id={settingRowId('prefs.autoPushStrava')}
-				title={m('prefs.autoPushStrava')}
-				subtitle={m('prefs.autoPushStravaHint')}
-				bind:checked={stravaAutoShare}
-				onchange={() => prefs.save({ strava_auto_share: stravaAutoShare })}
-			/>
 		</div>
 	</section>
 

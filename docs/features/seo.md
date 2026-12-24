@@ -506,6 +506,11 @@ e2e-tested without standing up the Lambda.
 
 ### Privacy invariants (do not regress)
 
+- **Runs**: the shared run page (`RunShareView`, on `/share/run/[id]` and the
+  non-owner branch of `/runs/[id]`) and the `/og/run/[id].png` card print no
+  source label, so a run imported from another app names no other company in
+  public (issue #1693). `runs.source` stays in `public_runs` because the page's
+  elevation gain reads it; `og_run_image.test.ts` pins both surfaces.
 - **Events**: JSON-LD `location` is the club's coarse `location_label`
   only — never the precise `meet_lat/meet_lng` (§147).
 - **Races**: only `location_label` is surfaced; the `location_point`

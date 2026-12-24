@@ -1,8 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { onMount } from 'svelte';
-	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
-	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
+	import { formatPace, formatDistance } from '#lib/core/mock-data.ts';
 	import { formatDate, formatDuration } from '#lib/format/time.ts';
 	import { fetchViewableRun, fetchClippedTrackForRun, fetchTrackByPath } from '#lib/core/data.ts';
 	import RunMap from '#lib/components/RunMap.svelte';
@@ -183,8 +182,6 @@
 		<span>{formatDuration(run.duration_s)}</span>
 		<span class="meta-sep">&middot;</span>
 		<span>{formatPace(run.duration_s, run.distance_m)}</span>
-		<span class="meta-sep">&middot;</span>
-		<span class="source-badge" style="background: {sourceColor(run.source)}; color: {sourceInk(run.source)}">{sourceLabel(run.source)}</span>
 		{#if sharedWithMe}
 			<span class="meta-sep">&middot;</span>
 			<span class="shared-chip" data-testid="run-shared-with-you" title={m('audience.sharedWithYouHint')}>
@@ -312,14 +309,6 @@
 
 	.meta-sep {
 		color: var(--color-text-tertiary);
-	}
-
-	.source-badge {
-		font-size: var(--font-size-section-label);
-		font-weight: 600;
-		padding: 0.15rem 0.5rem;
-		border-radius: 9999px;
-		text-transform: uppercase;
 	}
 
 	.map-container {

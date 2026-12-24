@@ -129,7 +129,6 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchPage[] = [
 		rows: [
 			'prefs.yourRunsHeading',
 			'prefs.defaultVisibility',
-			'prefs.autoPushStrava',
 			'prefs.beingFoundHeading',
 			'prefs.privateProfile',
 			'prefs.followRequestsLink',

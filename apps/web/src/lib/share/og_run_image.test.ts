@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildRunOgSvg, buildSubline } from './og_run_image';
 import { escapeHtml } from '../util/html_escape';
+import { RUN_SOURCES } from '../runs/source_badge';
+import { stripComments, stripSvelteComments } from '../core/strip_comments';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 // ---------------- buildRunOgSvg ----------------
 
@@ -37,26 +44,35 @@ test('buildRunOgSvg — sub-line carries runner + date', () => {
 	assert.ok(svg.includes('by Jared Howard on 11 May 2026'));
 });
 
-test('buildRunOgSvg — source tag rendered when present', () => {
-	const svg = buildRunOgSvg({ distance_m: 5000, source: 'strava' });
-	assert.ok(svg.includes('strava'));
+// Issue #1693: a shared run names no other company. The run's `source` stays
+// in the row; the preview picture and the shared page do not print it.
+test('a run imported from another app renders no source label in the preview picture', () => {
+	for (const source of RUN_SOURCES) {
+		const run = { distance_m: 5000, started_at: '2026-05-11T00:00:00Z', source, displayName: 'Sam' };
+		const svg = buildRunOgSvg(run);
+		const texts = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((t) => t[1]);
+		assert.deepEqual(texts, ['Threkir', '5.0 km', 'by Sam on 11 May 2026'], source);
+	}
 });
 
-test('buildRunOgSvg — null source omits the bottom-right tag', () => {
-	const svg = buildRunOgSvg({ distance_m: 5000 });
-	// Only two text elements expected (brand strap + hero); no source.
-	const sourceTags = (svg.match(/text-anchor="end"/g) ?? []).length;
-	assert.equal(sourceTags, 0);
+test('the preview renderer passes the run no source to draw', () => {
+	const src = stripComments(readFileSync(resolve(HERE, 'og_run_png.ts'), 'utf8'));
+	assert.doesNotMatch(src, /\bsource\b/);
 });
 
-test('buildRunOgSvg — escapes display name + source', () => {
-	const svg = buildRunOgSvg({
-		distance_m: 5000,
-		displayName: 'A&B',
-		source: '<x>',
-	});
+test('a run imported from another app renders no source label on the shared page', () => {
+	const view = stripSvelteComments(readFileSync(resolve(HERE, '../components/RunShareView.svelte'), 'utf8'));
+	assert.doesNotMatch(view, /sourceLabel|sourceColor|sourceInk|source-badge/);
+	const page = stripSvelteComments(
+		readFileSync(resolve(HERE, '../../routes/share/run/[id]/+page.svelte'), 'utf8'),
+	);
+	assert.match(page, /<RunShareView\b/, 'the shared run page no longer renders RunShareView; move this pin');
+	assert.doesNotMatch(page, /sourceLabel|sourceColor|sourceInk|source-badge/);
+});
+
+test('buildRunOgSvg — escapes the display name', () => {
+	const svg = buildRunOgSvg({ distance_m: 5000, displayName: 'A&B' });
 	assert.ok(svg.includes('by A&amp;B'));
-	assert.ok(svg.includes('&lt;x&gt;'));
 });
 
 // ---------------- buildSubline ----------------

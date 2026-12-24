@@ -197,8 +197,8 @@ const AT_OR_UNDER_TOKEN = <Record<string, number>>{
 	//
 	// `.bar-label` (base + a 0.6rem narrow-viewport shrink, the same pattern the
 	// two week ribbons and `PlanCalendar` have now lost) and `.source-badge` —
-	// the last member of its family still under the floor, the other three being
-	// `PeriodSummary`, `RunShareView` and `/runs`, all now on the token.
+	// the last member of its family still under the floor, the other two being
+	// `PeriodSummary` and `/runs`, both now on the token.
 	'routes/dashboard/DashboardView.svelte': 3,
 	// `.collapse-toggle-label`, the sidebar section-label toggle.
 	'routes/+layout.svelte': 1,

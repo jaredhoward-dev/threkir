@@ -33,7 +33,6 @@ export type RunImageInput = {
 	distance_m?: number | null;
 	duration_s?: number | null;
 	started_at?: string | null;
-	source?: string | null;
 	displayName?: string | null;
 };
 
@@ -53,9 +52,9 @@ export function buildRunOgSvg(input: RunImageInput): string {
 		`<text x="${PAD}" y="${PAD + 24}" font-family="${OG_FONT_STACK}" font-size="28" font-weight="700" fill="${BRAND}">Threkir</text>`,
 	);
 
-	// Grisnir, top-right: the hero is centred below him and the source tag
-	// holds the bottom-right corner. A little under the shared height, so he
-	// ends above the numeral's glyphs (y 205) however wide it runs.
+	// Grisnir, top-right: the hero is centred below him. A little under the
+	// shared height, so he ends above the numeral's glyphs (y 205) however
+	// wide it runs.
 	parts.push(grisnirBadgeSvg(W - PAD - grisnirBadgeWidth(RUN_GRISNIR_HEIGHT), PAD - 8, RUN_GRISNIR_HEIGHT));
 
 	// Main stat — distance, centred horizontally. The 1200×630 canvas
@@ -72,13 +71,6 @@ export function buildRunOgSvg(input: RunImageInput): string {
 	if (sub) {
 		parts.push(
 			`<text x="${W / 2}" y="${H / 2 + 100}" font-family="${OG_FONT_STACK}" font-size="44" font-weight="500" fill="${META_FILL}" text-anchor="middle">${escapeXml(sub)}</text>`,
-		);
-	}
-
-	// Source tag (strava / parkrun / etc) bottom-right when present.
-	if (input.source) {
-		parts.push(
-			`<text x="${W - PAD}" y="${H - PAD}" font-family="${OG_FONT_STACK}" font-size="28" font-weight="600" fill="${META_FILL}" text-anchor="end">${escapeXml(input.source)}</text>`,
 		);
 	}
 

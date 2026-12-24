@@ -58,13 +58,12 @@ test('finisher certificate: hostile finisher name, event title and club name sti
 	assert.ok(!/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(svg));
 });
 
-test('run card: a control character in the display name or source still parses', () => {
+test('run card: a control character in the display name still parses', () => {
 	parses(
 		buildRunOgSvg({
 			distance_m: 5000,
 			duration_s: 1500,
 			started_at: '2026-01-01T00:00:00Z',
-			source: 'app\u0007',
 			displayName: HOSTILE
 		})
 	);
