@@ -115,6 +115,11 @@ export const EXPECTED_SURVIVORS = [
     reason: "its subject is the guard's own holdsLocaleTable, run on planted source strings; the cases that read the catalogues and the functions tree are the ones that test the function modules",
   },
   {
+    file: './supabase/functions/mcp/session_log_tools.test.ts',
+    name: "adherence is the app's: the pgTAP figures come out of computeSessionAdherence",
+    reason: "its subject is the web's expandSessionSteps and computeSessionAdherence and the figures mcp_log_session_test.sql asserts, none of which is a function module; it is what holds the database's adherence to the app's (decisions § 3273)",
+  },
+  {
     file: './supabase/functions/_shared/offline_worker_boot_guard.test.ts',
     name: "the root supabase-js pin is apps/web's own release, so npm installs one copy",
     reason: "its subject is the root and apps/web package.json manifests, which the mutation leaves intact; a drift between them doubles supabase-js in the web bundle (decisions § 2341)",

@@ -38069,7 +38069,7 @@ A routine shared in the public library, a club's routine and one a club class fo
 
 Logged workouts keep their sets: `gym_workouts` and `gym_sets` hold no key to a routine's exercises (§ 3161), and the pgTAP test compares a workout logged from the routine before and after.
 
-Known gaps, both in followups: Waiting for you names the kind and shows title and notes but does not draw a request's exercises yet (the card is marked partial), which must land before the switch is on for anyone; and the exercise checks now exist twice, in `mcp_create_gym_routine` and in `private.mcp_gym_routine_payload_exercises`.
+Waiting for you draws a request's exercises on web and phone, set by set, before and after, so the runner sees what they approve; a set's tempo or a change to only an exercise's kind still marks the card partial. Known gap, in followups: the exercise checks now exist twice, in `mcp_create_gym_routine` and in `private.mcp_gym_routine_payload_exercises`.
 
 ## 3273. The connector logs a finished follow-along session under the gym log's switch, and the database works out adherence
 
