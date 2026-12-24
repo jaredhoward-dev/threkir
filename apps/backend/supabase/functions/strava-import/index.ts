@@ -130,11 +130,10 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('strava-import', async (req
 
 	// Connect is one-shot per user (re-running just rotates tokens),
 	// so 10/h is plenty and tier doesn't matter. Sync is the heavy
-	// path: free 4/h, pro 16/h. Strava's own per-user budget is
-	// 100 requests / 15 min and our backfill walks ~20 pages per call;
-	// the pro 16/h still stays well inside that envelope while
-	// removing the "refresh again in an hour" UX friction for paying
-	// users.
+	// path: free 4/h, pro 16/h. A sync walks up to 20 pages and fetches a
+	// track per new run, against Strava limits the whole deployment shares
+	// (integrations.md § Rate limits), so the cap keeps one runner from
+	// spending them.
 	// Every action is fail-closed, `sync` most of all. It used to be the one
 	// exception here, on the grounds that it is "idempotent and read-mostly" —
 	// but the resource a sync spends is not ours: it walks ~20 pages of Strava's

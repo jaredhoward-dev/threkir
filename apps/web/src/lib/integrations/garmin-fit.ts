@@ -423,7 +423,7 @@ export function computeEmbeddedBests(
 /// the rest of a marathon (#1387). Rebased so the axis starts where the
 /// split clock does, at the first positioned record. The mobile Strava ZIP
 /// importer stamps `cumulativeDistanceMetres` the same way
-/// (`_parseTrackFile` in apps/mobile_android/lib/strava_importer.dart).
+/// (`_parseTrack` in apps/mobile_android/lib/strava_importer.dart).
 export function withDeviceDistances<T extends TrackPoint>(
 	track: T[],
 	stream: readonly unknown[] | null | undefined,
