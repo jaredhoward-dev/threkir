@@ -32,7 +32,8 @@
     "data_export_expired_notice": { "enabled": false },
     "mcp_gear": { "enabled": false },
     "mcp_gear_edit": { "enabled": false },
-    "mcp_settings": { "enabled": false }
+    "mcp_settings": { "enabled": false },
+    "exercise_demos": { "enabled": false }
   },
   "function_env": {
     "MCP_CONNECTOR_ENABLED": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/issues/1650#issuecomment-7871055079" }
