@@ -3786,7 +3786,9 @@
     }
   },
   "gymExerciseBack": "Voltar aos recordes",
-  "gymOlderLoadFailed": "Não foi possível carregar seus treinos mais antigos, então alguns recordes e sessões podem não aparecer.",
+  "gymOlderLoadFailed": "Não foi possível carregar seus treinos mais antigos, então os recordes não aparecem.",
+  "gymWorkoutOpenFailed": "Não foi possível abrir este treino. Verifique sua conexão e tente novamente.",
+  "gymWorkoutGone": "Este treino foi excluído.",
   "gymExerciseEmpty": "Ainda não há histórico deste exercício.",
   "gymSinceFirstUp": "+{delta} desde o primeiro treino",
   "@gymSinceFirstUp": {

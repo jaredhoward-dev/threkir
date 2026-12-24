@@ -3786,7 +3786,9 @@
     }
   },
   "gymExerciseBack": "Retour aux records",
-  "gymOlderLoadFailed": "Impossible de charger vos séances plus anciennes : des records et des séances peuvent manquer.",
+  "gymOlderLoadFailed": "Impossible de charger vos séances plus anciennes : les records ne sont donc pas affichés.",
+  "gymWorkoutOpenFailed": "Impossible d’ouvrir cette séance. Vérifiez votre connexion et réessayez.",
+  "gymWorkoutGone": "Cette séance a été supprimée.",
   "gymExerciseEmpty": "Aucun historique pour cet exercice.",
   "gymSinceFirstUp": "+{delta} depuis la première séance",
   "@gymSinceFirstUp": {

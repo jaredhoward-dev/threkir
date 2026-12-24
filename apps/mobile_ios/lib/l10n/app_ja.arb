@@ -3786,7 +3786,9 @@
     }
   },
   "gymExerciseBack": "記録に戻る",
-  "gymOlderLoadFailed": "以前のトレーニングを読み込めなかったため、一部の記録やセッションが表示されない場合があります。",
+  "gymOlderLoadFailed": "以前のトレーニングを読み込めなかったため、記録は表示していません。",
+  "gymWorkoutOpenFailed": "このトレーニングを開けませんでした。接続を確認して、もう一度お試しください。",
+  "gymWorkoutGone": "このトレーニングは削除されました。",
   "gymExerciseEmpty": "この種目の履歴はまだありません。",
   "gymSinceFirstUp": "初回から+{delta}",
   "@gymSinceFirstUp": {

@@ -3786,7 +3786,9 @@
     }
   },
   "gymExerciseBack": "Volver a récords",
-  "gymOlderLoadFailed": "No se pudieron cargar tus entrenamientos más antiguos, así que pueden faltar récords y sesiones.",
+  "gymOlderLoadFailed": "No se pudieron cargar tus entrenamientos más antiguos, así que no se muestran los récords.",
+  "gymWorkoutOpenFailed": "No se pudo abrir este entrenamiento. Comprueba tu conexión e inténtalo de nuevo.",
+  "gymWorkoutGone": "Este entrenamiento se ha eliminado.",
   "gymExerciseEmpty": "Aún no hay historial de este ejercicio.",
   "gymSinceFirstUp": "+{delta} desde la primera sesión",
   "@gymSinceFirstUp": {

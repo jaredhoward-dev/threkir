@@ -273,6 +273,10 @@ class _GymScreenState extends State<GymScreen>
     _refresh();
   }
 
+  /// A pull to refresh asks for the older sets again too; a plain [_refresh]
+  /// keeps the ones in hand.
+  Future<void> _pullRefresh() => _refresh(olderToo: true);
+
   Future<void> _initRoutines() async {
     if (widget.routineStore == null) {
       try {
@@ -306,7 +310,7 @@ class _GymScreenState extends State<GymScreen>
     });
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool olderToo = false}) async {
     final api = widget.api;
     if (api == null || api.userId == null) {
       if (mounted) setState(() => _isOnline = false);
@@ -326,6 +330,7 @@ class _GymScreenState extends State<GymScreen>
       _isOnline = false;
       debugPrint('gym_screen: refresh failed, using cache: $e');
     }
+    if (olderToo && _isOnline) widget.store.discardOlderSets();
     // After the page, which says whether there is more behind it. Not awaited:
     // the list does not wait for its badges.
     unawaited(widget.store.ensureOlderSets(api));
@@ -607,7 +612,7 @@ class _GymScreenState extends State<GymScreen>
           if (_resumableDraft() case final d?) _draftCard(d, theme, l10n),
         ],
       ),
-      onRefresh: _refresh,
+      onRefresh: _pullRefresh,
       body: contentColumn(
         context,
         workouts.isEmpty
