@@ -26,6 +26,7 @@ const REASON_KEY: Record<ImportRefusalReason, MessageKey> = {
 	strava_zip_no_rows: 'importRefusal.stravaZipNoRows',
 	strava_zip_missing_columns: 'importRefusal.stravaZipMissingColumns',
 	garmin_unsupported_file: 'importRefusal.garminUnsupportedFile',
+	threkir_download: 'importRefusal.threkirDownload',
 };
 
 export function importRefusalMessage(

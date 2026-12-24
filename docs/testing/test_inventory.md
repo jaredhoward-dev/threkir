@@ -335,13 +335,15 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 78 tests
+### `apps/mobile_android/test/backup_test.dart` — 88 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
 The streaming-writer group exercises the testable seam extracted from `createBackup`: writes a valid backup that round-trips through the existing restore decoder; emits stage + tracks progress callbacks in order; downloads tracks in bounded-concurrency batches (peak `inFlight` counter ≤ supplied `concurrency`, observable parallelism with 20 tasks); a single download failure doesn't sink the rest of the backup; `runsWithTracks=[]` produces a valid manifest-only ZIP; overwrites an existing output file rather than appending junk; rejects `concurrency < 1`.
 
 The **BackupOutcome** group covers what the settings screen is allowed to claim about a finished archive: a whole local archive discloses nothing; a blob-short one reports what it could not fetch; an outcome with no summary claims nothing. Since [decisions § 724](../architecture/decisions.md) this class builds ONE thing — the on-device archive — so there is no server verdict here to read and no fall-back to hide. LOCALLY-built archive makes no completeness claim either way (the local writer has no server verdict to read); and the English disclosure copy names both counts plus `manifest.json`.
+
+The **member names a re-zip changed** group (10 tests, decisions § 3267) restores a backup whose member names use `\` and compares it with the same backup under `/` names, signed out and signed in; heart rate under `hr\` still counts as health data and the owner in the manifest is still read. The first of two members that fold to one name is the one read, a name that differs by case or holds `..` segments is not the member and writes nothing outside the store, a run or route whose id holds a separator is skipped, and a backup zipped inside one folder is refused.
 
 ### `apps/mobile_android/test/csv_run_importer_test.dart` — 34 tests
 
@@ -776,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,150 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,151 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1399,7 +1401,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1285 tests across 137 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1291 tests across 137 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -3879,3 +3881,27 @@ The phone's request body and its reading of the reply: the preference sent, a 42
 Generate loop on the builder screen with the server call faked: the crossings card, crossings not known, a soft preference not followed, a strict ask served another loop or none (the phone's own loop stays beside the reason and the shorter loop), the padded lines, the fallback banner, and silence when no preference was chosen. Edits: pins placed while the server call is out, or while the phone builds its own loop, are kept; a map tap, Undo and a drawing each withdraw the card. The camera (decisions § 3258): with the app's font on a 360 x 780 phone, every point of the loop and its pin stand between the search field and the card and clear of the buttons, at 1x and 1.5x text, for the crossings card, the reason card, the shorter loop, the phone's own loop and a side bar; a new text size frames it again until a zoom or a drag, an undo moves nothing, and a long crossings list scrolls inside the card.
 
 `apps/web/tests-e2e/routes/generate-loop.spec.ts` gains six cases: the crossings list with allowed streets, the panel withdrawn on edit, a strict ask not kept (200) and one with no loop at all (422, the browser's own route beside the reason and the offer), the lines for what is not known, and loops only with a separate end point.
+
+### `apps/web/src/lib/integrations/strava_archive_xml_members.test.ts` — 8 tests
+
+A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`, parsed through jsdom's `DOMParser` (`xml_test_dom.ts`, decisions § 3264): points, times and heart rate; Strava's own distance over the file's; a TCX without GPS kept from its laps, and one that caught a single fix read the same way; a GPX with no positions kept without a map; unreadable XML failing only its own activity; a gzip that will not unpack keeping its run; and the activity read matching the route read.
+
+### `apps/web/src/lib/integrations/own_download.test.ts` — 8 tests
+
+`ownDownloadFormat` (decisions § 3266): the format list against every manifest format the worker, the export Edge Function and the phone write (web's is the list's own constant); each format recognised (one declaration, run once per format), at the root and one folder down; a Garmin export, another program's manifest and a manifest two folders down left alone; a source check that the Garmin import refuses before it lists a member; and the Strava import called on each format, at the root and one folder down, refusing with `threkir_download` and saving nothing, while another program's manifest is still refused as not a Strava export.
+
+### `apps/web/src/lib/integrations/activity_file_trackless.test.ts` — 7 tests
+
+`parseActivityFile` and `tracklessActivityKind` through jsdom: a file with one position and no lap totals is a lone fix (the Garmin import skips it), one with lap totals is read from its laps, one with no position at all is empty; and a source check that the Garmin import maps the three kinds to skip, laps and fail.
+
+### `packages/api_client/test/strava_disconnect_call_test.dart` — 4 tests
+
+`disconnectIntegration('strava')` posts the `disconnect` action to `strava-import` and deletes no row, a coded refusal throws its reason, a failed teardown throws and is not followed by a delete, and another provider's row is still deleted.
+
+### `apps/mobile_android/test/settings_integrations_strava_disconnect_test.dart` — 3 tests
+
+The Strava tile's Disconnect on the phone: what it says when the call succeeds, when the function refuses with a worded reason and when it fails any other way, with the tile left connected on a failure.
+
+### Export worker's conditional writes (decisions § 3265) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (23)
+
+The running stamp and the outcome write carry their state filter and ask for the row back; no row matched is false and not an error, an unreadable answer is an error. In the handler, a row closed as stalled before the stamp is not built, one closed while building does not become ready, and a failure against a closed row is neither recorded nor announced.

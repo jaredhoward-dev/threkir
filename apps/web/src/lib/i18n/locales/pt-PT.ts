@@ -2637,6 +2637,7 @@ export const messages = {
 	"importRefusal.stravaZipNoRows": "O activities.csv dessa exportação não tem linhas, por isso não há nada para importar.",
 	"importRefusal.stravaZipMissingColumns": "Faltam no activities.csv dessa exportação colunas que a importação precisa: {columns}. Peça uma nova exportação ao Strava e tente novamente.",
 	"importRefusal.garminUnsupportedFile": "Escolha um ficheiro .fit ou um pacote .zip — nenhum outro tipo de ficheiro pode ser importado aqui.",
+	"importRefusal.threkirDownload": "Esse zip é uma transferência do Threkir, não uma exportação de outra app, por isso nada foi importado. Para recuperar as corridas dele, utilize Restaurar uma cópia nesta página com uma transferência de Tudo ou uma cópia de segurança completa.",
 	"settingsIntegrations.garminHrZonesImported": "As suas zonas de frequência cardíaca foram importadas da Garmin.",
 	"settingsIntegrations.stravaSyncComplete": "Sincronização do Strava concluída. {imported} novas, {skipped} já presentes.",
 	"settingsIntegrations.stravaSyncCompleteWithFailed": "Sincronização do Strava concluída. {imported} novas, {skipped} já presentes, {failed} com falha.",

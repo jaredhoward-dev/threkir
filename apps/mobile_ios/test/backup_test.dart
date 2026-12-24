@@ -2055,4 +2055,275 @@ void main() {
       expect(api.upsertedRuns.single['track_url'], '$uid/run-1.json.gz');
     });
   });
+
+  group('member names a re-zip changed', () {
+    const uid = 'aaaaaaaa-0000-0000-0000-0000000000a1';
+    const track = [
+      {'lat': 47.37, 'lng': 8.54, 'ele': 408.0, 'ts': '2026-04-10T08:00:00.000Z'},
+      {'lat': 47.371, 'lng': 8.541, 'ele': 410.0, 'ts': '2026-04-10T08:00:30.000Z'},
+    ];
+    const series = [
+      {'bpm': 140},
+      {'bpm': 150},
+    ];
+
+    Uint8List backup() => buildBackupZip(
+          runs: [runRow(id: 'r-1'), runRow(id: 'r-2', source: 'treadmill')],
+          tracksByRunId: {'r-1': track},
+          hrByRunId: {'r-2': series},
+        );
+
+    Uint8List renamed(Uint8List zip, String Function(String) rename) {
+      final out = Archive();
+      for (final f in ZipDecoder().decodeBytes(zip)) {
+        final bytes = f.content as List<int>;
+        out.addFile(ArchiveFile(rename(f.name), bytes.length, bytes));
+      }
+      return Uint8List.fromList(ZipEncoder().encode(out));
+    }
+
+    String backslashed(String name) => name.replaceAll('/', '\\');
+
+    List<String> namesIn(Uint8List zip) =>
+        [for (final f in ZipDecoder().decodeBytes(zip)) f.name];
+
+    Future<LocalRunStore> restoredOffline(Uint8List zip, String dir) async {
+      final store = LocalRunStore();
+      await store.init(
+          overrideDirectory: Directory('${tempDir.path}/$dir')..createSync());
+      final file = File('${tempDir.path}/$dir.zip');
+      await file.writeAsBytes(zip);
+      await BackupService(api: _OfflineApi())
+          .restore(zipFile: file, runStore: store);
+      return store;
+    }
+
+    Future<_CapturingOnlineApi> restoredOnline(Uint8List zip) async {
+      final api = _CapturingOnlineApi(uid);
+      await zipFile.writeAsBytes(zip);
+      await BackupService(api: api).restore(zipFile: zipFile);
+      return api;
+    }
+
+    List<String> filesUnder(Directory dir) => [
+          for (final e in dir.listSync(recursive: true))
+            if (e is File) e.path.substring(dir.path.length + 1),
+        ]..sort();
+
+    test('the fixture really holds backslash names', () {
+      expect(
+          namesIn(renamed(backup(), backslashed)),
+          containsAll(
+              ['tracks\\r-1.json.gz', 'hr\\r-2.hr.json.gz', 'manifest.json']));
+    });
+
+    test('a signed-out restore of backslash names matches its twin', () async {
+      final plain = await restoredOffline(backup(), 'plain');
+      final rezipped =
+          await restoredOffline(renamed(backup(), backslashed), 'rezipped');
+
+      expect(rezipped.runs.map((r) => r.id).toSet(), {'r-1', 'r-2'});
+      final r1 = rezipped.runs.firstWhere((r) => r.id == 'r-1');
+      expect(r1.track, hasLength(2));
+      expect(r1.track.first.lat, 47.37);
+      expect(rezipped.waitingHeartRateIds, {'r-2'});
+      expect(await rezipped.readImportedHeartRate('r-2'),
+          await plain.readImportedHeartRate('r-2'));
+      expect(await rezipped.readImportedHeartRate('r-2'), isNotNull);
+      expect(filesUnder(Directory('${tempDir.path}/rezipped')),
+          filesUnder(Directory('${tempDir.path}/plain')));
+    });
+
+    test('a signed-in restore of backslash names matches its twin', () async {
+      final plain = await restoredOnline(backup());
+      final rezipped = await restoredOnline(renamed(backup(), backslashed));
+
+      expect(rezipped.trackUploads, [(uid, 'r-1')]);
+      expect(rezipped.hrUploads, [(uid, 'r-2')]);
+      expect(rezipped.trackUploads, plain.trackUploads);
+      expect(rezipped.hrUploads, plain.hrUploads);
+      expect(rezipped.upsertedRuns, hasLength(2));
+      for (final key in ['id', 'track_url', 'hr_series_url']) {
+        expect([for (final r in rezipped.upsertedRuns) r[key]],
+            [for (final r in plain.upsertedRuns) r[key]]);
+      }
+    });
+
+    test('heart rate under a backslash name still counts as health data', () {
+      Archive holding(String name) =>
+          Archive()..addFile(ArchiveFile(name, 1, [0]));
+      expect(holdsHealthData(holding('hr\\a.hr.json.gz'), null, const []),
+          isTrue);
+      expect(holdsHealthData(holding('HR\\a.hr.json.gz'), null, const []),
+          isFalse);
+      expect(holdsHealthData(holding('x\\..\\hr\\a.hr.json.gz'), null, const []),
+          isFalse);
+    });
+
+    test('the first of two members that fold to one name is the one read',
+        () async {
+      final archive = Archive();
+      addJson(archive, 'manifest.json',
+          {'format': 'run-app-backup', 'version': 1});
+      addJson(archive, 'runs.json', [runRow(id: 'r-1')]);
+      addGzippedTrack(archive, 'r-1', track);
+      final other = Uint8List.fromList(GZipEncoder().encode(utf8.encode('[]')));
+      archive.addFile(ArchiveFile('tracks\\r-1.json.gz', other.length, other));
+
+      final store = await restoredOffline(
+          Uint8List.fromList(ZipEncoder().encode(archive)), 'both');
+      expect(store.runs.single.track, hasLength(2));
+    });
+
+    test('a name that differs only by case is not the member', () async {
+      final zip = renamed(
+          backup(),
+          (n) => n
+              .replaceFirst('tracks/', 'Tracks/')
+              .replaceFirst('hr/', 'HR/'));
+      final store = await restoredOffline(zip, 'cased');
+      expect(store.runs.map((r) => r.id).toSet(), {'r-1', 'r-2'});
+      expect(store.runs.firstWhere((r) => r.id == 'r-1').track, isEmpty);
+      expect(store.waitingHeartRateIds, isEmpty);
+
+      final api = await restoredOnline(zip);
+      expect(api.trackUploads, isEmpty);
+      expect(api.hrUploads, isEmpty);
+
+      final shouted = renamed(
+          backup(), (n) => n == 'manifest.json' ? 'MANIFEST.JSON' : n);
+      await zipFile.writeAsBytes(shouted);
+      expect(
+        () => BackupService(api: _OfflineApi())
+            .restore(zipFile: zipFile, runStore: runStore),
+        throwsException,
+      );
+    });
+
+    test('a name with .. segments is not the member and nothing is written '
+        'for it', () async {
+      for (final sep in ['/', '\\']) {
+        final zip = renamed(
+            backup(),
+            (n) => n
+                .replaceFirst('tracks/', 'x$sep..${sep}tracks$sep')
+                .replaceFirst('hr/', '..${sep}hr$sep'));
+        expect(namesIn(zip), contains('x$sep..${sep}tracks${sep}r-1.json.gz'));
+        final dir = sep == '/' ? 'dots' : 'backdots';
+        final store = await restoredOffline(zip, dir);
+        expect(store.runs.firstWhere((r) => r.id == 'r-1').track, isEmpty);
+        expect(store.waitingHeartRateIds, isEmpty);
+
+        final api = await restoredOnline(zip);
+        expect(api.trackUploads, isEmpty);
+        expect(api.hrUploads, isEmpty);
+      }
+      final written = filesUnder(tempDir);
+      expect(written.where((p) => p.contains('..')), isEmpty);
+      expect(
+          written.where((p) =>
+              !p.startsWith('dots/') &&
+              !p.startsWith('backdots/') &&
+              !p.startsWith('runs/') &&
+              !p.startsWith('routes/') &&
+              !p.endsWith('.zip')),
+          isEmpty);
+      expect(Directory.systemTemp.listSync().whereType<File>().where(
+          (f) => f.path.endsWith('r-1.json.gz') || f.path.endsWith('r-2.hr.json.gz')),
+          isEmpty);
+
+      final manifestElsewhere = renamed(
+          backup(), (n) => n == 'manifest.json' ? 'x\\..\\manifest.json' : n);
+      await zipFile.writeAsBytes(manifestElsewhere);
+      expect(
+        () => BackupService(api: _OfflineApi())
+            .restore(zipFile: zipFile, runStore: runStore),
+        throwsException,
+      );
+    });
+
+    test('a run or route whose id names a path is skipped, not written',
+        () async {
+      for (final sep in ['/', '\\']) {
+        final dir = sep == '/' ? 'ids' : 'backids';
+        final id = '..$sep..${sep}escaped-$dir';
+        final archive = Archive();
+        addJson(archive, 'manifest.json',
+            {'format': 'run-app-backup', 'version': 1});
+        addJson(archive, 'runs.json', [runRow(id: id), runRow(id: 'r-1')]);
+        addJson(archive, 'routes.json', [routeRow(id: id)]);
+        final gz = Uint8List.fromList(
+            GZipEncoder().encode(utf8.encode(jsonEncode(series))));
+        archive.addFile(ArchiveFile('hr/$id.hr.json.gz', gz.length, gz));
+        addGzippedTrack(archive, id, track);
+        final zip = Uint8List.fromList(ZipEncoder().encode(archive));
+
+        final home = Directory('${tempDir.path}/$dir/deep/runs')
+          ..createSync(recursive: true);
+        final routesHome = Directory('${tempDir.path}/$dir/deep/routes')
+          ..createSync(recursive: true);
+        final runs = LocalRunStore();
+        await runs.init(overrideDirectory: home);
+        final routes = LocalRouteStore();
+        await routes.init(overrideDirectory: routesHome);
+        final file = File('${tempDir.path}/$dir.zip');
+        await file.writeAsBytes(zip);
+        final result = await BackupService(api: _OfflineApi())
+            .restore(zipFile: file, runStore: runs, routeStore: routes);
+
+        expect(runs.runs.map((r) => r.id), ['r-1']);
+        expect(routes.routes, isEmpty);
+        expect(result.runsImported, 1);
+        expect(result.routesImported, 0);
+        expect(
+            result.warnings.map((w) => w.kind),
+            containsAll(
+                [RestoreWarningKind.runNoId, RestoreWarningKind.routeNoId]));
+
+        final api = await restoredOnline(zip);
+        expect(api.trackUploads, isEmpty);
+        expect(api.hrUploads, isEmpty);
+        expect(api.upsertedRuns.map((r) => r['id']), ['r-1']);
+      }
+      expect(filesUnder(tempDir).where((p) => p.contains('escaped')), isEmpty);
+      expect(
+          filesUnder(tempDir).where((p) =>
+              !p.endsWith('.zip') &&
+              !p.startsWith('runs/') &&
+              !p.startsWith('routes/') &&
+              !RegExp(r'^(ids|backids)/deep/(runs|routes)/').hasMatch(p)),
+          isEmpty);
+    });
+
+    test('a backup zipped inside one folder is refused, as on web', () async {
+      for (final sep in ['/', '\\']) {
+        await zipFile
+            .writeAsBytes(renamed(backup(), (n) => 'my-backup$sep$n'));
+        expect(
+          () => BackupService(api: _OfflineApi())
+              .restore(zipFile: zipFile, runStore: runStore),
+          throwsException,
+        );
+        expect(await BackupService.fileIsFromAnotherAccount(zipFile, uid),
+            isFalse);
+      }
+    });
+
+    test('the owner of a backslash-named backup is still read', () async {
+      final zip = renamed(
+          buildBackupZip(manifestOverride: {
+            'format': 'run-app-backup',
+            'version': 1,
+            'exported_by_user_id': 'someone-else',
+          }, runs: [
+            runRow(id: 'r-1')
+          ], tracksByRunId: {
+            'r-1': track
+          }),
+          backslashed);
+      await zipFile.writeAsBytes(zip);
+      expect(
+          await BackupService.fileIsFromAnotherAccount(zipFile, uid), isTrue);
+    });
+  });
 }

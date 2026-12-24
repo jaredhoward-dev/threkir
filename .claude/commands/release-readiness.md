@@ -1,15 +1,15 @@
 ---
-description: Pre-tag readiness gate for a release. Checks the local + remote state of the chosen app (CI green on main, twin parity, schema drift, untracked files, last-tag delta) and reports a green/red checklist. Read-only; never tags.
+description: Pre-release readiness gate for one app. Reads origin/main (CI green on the head commit, twin parity, schema drift, last-tag delta, worker and backend release order) and reports a green/red checklist. Read-only; never tags or publishes.
 argument-hint: [app] (mobile_android | mobile_ios | watch_wear | watch_ios | web | backend | worker | osrm)
 ---
 
-Run a pre-tag readiness audit for one of the per-app release workflows. Report a green/red checklist; never tag, push, or publish anything. The user does the actual `git tag` after they've reviewed the report.
+Run a pre-release readiness audit for one of the per-app release workflows. Report a green/red checklist; never tag, push, or publish anything. The user publishes the Release after they've reviewed the report.
 
 ## Why this exists
 
-Every app ships on its own cadence via `<app>@<version>` tags ([docs/ops/releasing.md](../../docs/ops/releasing.md)). Cutting a tag triggers an irreversible publish (Play Internal, Lambda update, Supabase migrate, Fly deploy). A bad tag means rollback work — easy to avoid by checking the obvious gates first.
+Every app ships on its own cadence via `<app>@<version>` Releases ([docs/ops/releasing.md](../../docs/ops/releasing.md)). Publishing one triggers an irreversible deploy (Play Internal, Lambda update, Supabase migrate, Fly deploy). A bad release means rollback work — easy to avoid by checking the obvious gates first.
 
-The gates are scattered (CI status, twin invariant, schema codegen, untracked work, doc drift, last-tag commit window) and the human-eyeball version is unreliable. This command runs them in one shot.
+The gates are scattered (CI status, twin invariant, schema codegen, release order, last-tag commit window) and the human-eyeball version is unreliable. This command runs them in one shot.
 
 ## When to use
 
@@ -17,7 +17,6 @@ The gates are scattered (CI status, twin invariant, schema codegen, untracked wo
 
 **Wrong fit — refuse:**
 - Argument doesn't match a known app from [docs/ops/releasing.md](../../docs/ops/releasing.md).
-- The user is on a feature branch (not `main`) — explain that releases tag from `main`, ask whether to switch.
 
 ## Procedure
 
@@ -27,117 +26,130 @@ Accept exactly one of: `mobile_android`, `mobile_ios`, `watch_wear`, `watch_ios`
 
 If `$ARGUMENTS` is empty, ask the user which app — don't guess.
 
-### 2. Confirm we're on main
+### 2. Read `origin/main`, never the checkout
+
+A release is cut from the commit `origin/main` points at. The local checkout is shared by several sessions and is routinely behind, so every gate below reads the remote ref. Do not switch branches, pull, or write into the checkout.
 
 ```
-git rev-parse --abbrev-ref HEAD
+git fetch origin --tags
+HEAD_SHA=$(git rev-parse origin/main)
 ```
 
-If not `main`, abort with: "release tags must be cut from `main`; you're on `<branch>`. Switch with `git checkout main && git pull`, then re-run."
+Use `origin/main` (or `$HEAD_SHA`) wherever a ref is needed, and `git show origin/main:<path>` to read a file. A gate that needs a built tree (the web Lambda build) runs in a throwaway detached worktree beside the repo (`git worktree add --detach ../threkir-readiness origin/main`), removed afterwards.
 
 ### 3. Run the universal gates (every app)
 
 For each, mark **green** / **red** and capture a one-line reason for any red.
 
-#### 3a. Working tree is clean
+#### 3a. Nothing local is waiting to ship
 
 ```
 git status --porcelain
-```
-
-Empty → green. Anything → red ("uncommitted changes in: <files>").
-
-#### 3b. main is up to date with origin
-
-```
-git fetch origin main
-git rev-list --count HEAD..origin/main
 git rev-list --count origin/main..HEAD
 ```
 
-Both `0` → green. Behind → red. Ahead → red ("local main has commits not on origin/main — main is protected, so these can't be pushed directly; open a PR, land it once the CI gate is green, then re-run").
+Both empty / `0` → green. Uncommitted files or local commits not on `origin/main` → **note, not red**: they are not part of the release. Say so, in case the user expected them to be ("local work not in this release: <files or commit count>"). Being behind `origin/main` is normal and is not reported.
 
-#### 3c. Latest CI run on main is green
+#### 3b. CI is green on the head commit
 
-```
-gh run list --branch main --limit 1 --json status,conclusion,workflowName,headSha,createdAt
-```
-
-`status=completed` and `conclusion=success` → green. Anything else → red ("CI on the head commit is `<status>/<conclusion>` — wait for green or investigate").
-
-If the user has the GitHub CLI but isn't logged in, recommend `gh auth login` and skip — don't fail the whole report.
-
-#### 3d. Twin invariant intact
+`--limit 1` on the branch returns whichever workflow ran last (often a scan), so ask for the `CI` workflow on the exact commit:
 
 ```
-diff -rq apps/mobile_android/lib apps/mobile_ios/lib
-diff -rq apps/mobile_android/test apps/mobile_ios/test
-diff <(grep -vE '^(name|description):' apps/mobile_android/pubspec.yaml) \
-     <(grep -vE '^(name|description):' apps/mobile_ios/pubspec.yaml)
+gh run list --workflow ci.yml --commit "$HEAD_SHA" --json databaseId,status,conclusion,event
 ```
 
-All three empty → green. Any drift → red, list the diverged paths.
+A `push` run with `status=completed` and `conclusion=success` → green. Queued or in progress → red ("CI on `<sha>` is still running — wait for it"). Failed → red; name the failed jobs (`gh run view <id> --json jobs`). A job cancelled with "The job was not acquired by Runner" is runner starvation, not a code failure: say so and suggest `gh run rerun <id> --failed`.
+
+If `gh` isn't logged in, recommend `gh auth login` and skip — don't fail the whole report.
+
+#### 3c. Twin invariant intact
+
+Compare the tree hashes on `origin/main`; no checkout needed:
+
+```
+for d in lib test integration_test; do
+  [ "$(git rev-parse origin/main:apps/mobile_android/$d)" = "$(git rev-parse origin/main:apps/mobile_ios/$d)" ] || echo "differs: $d"
+done
+diff <(git show origin/main:apps/mobile_android/pubspec.yaml | grep -vE '^(name|description):') \
+     <(git show origin/main:apps/mobile_ios/pubspec.yaml | grep -vE '^(name|description):')
+```
+
+No output → green. Any drift → red, list the diverged paths (`git diff --stat origin/main:apps/mobile_android/lib origin/main:apps/mobile_ios/lib`).
 
 (This applies to every release — even a `web` release: a stale twin will fail the next mobile release CI, and it's cheaper to fix here.)
 
-#### 3e. Schema codegen is in sync
+#### 3d. Schema codegen is in sync
+
+Do not run the generators here: they write into the checkout. CI runs both on every commit, so read their jobs from the run found in 3b:
 
 ```
-dart run scripts/gen_dart_models.dart
-git diff --stat packages/core_models/lib/src/generated/db_rows.dart \
-                apps/watch_wear/android/app/src/main/kotlin/com/runapp/watchwear/generated/DbRows.kt
+gh run view <id> --json jobs --jq '.jobs[] | select(.name | test("Codegen drift|Schema / type drift")) | "\(.name): \(.conclusion)"'
 ```
 
-No diff → green. Diff → red ("regenerated row classes differ — commit `dart run scripts/gen_dart_models.dart` output before tagging").
-
-For the TS side, document that the user can run `npm run gen:types:check --workspace=apps/backend` separately — it needs a running Supabase stack which we don't want to spin up just for this report. Note it in the output as **manual** with a one-liner the user can copy.
+Both `success` → green. Either failed → red ("generated row classes or `database.types.ts` differ from the migrations"). Run still going → pending, with 3b.
 
 ### 4. Run app-specific gates
 
+Find the last tag from the remote ref, and count only the commits that touch the app:
+
+```
+LAST=$(git describe --tags --match "<app>@*" --abbrev=0 origin/main)
+git rev-list --count "$LAST"..origin/main -- <paths>
+git log --oneline "$LAST"..origin/main -- <paths>
+```
+
+Zero commits → red ("no new commits since `<last-tag>` — nothing to release"). The log is the **changelog draft** in the report.
+
+Then read the release-order items in [docs/ops/releasing.md](../../docs/ops/releasing.md) that name anything in this delta (`git show origin/main:docs/ops/releasing.md | grep -n -iE "ships before|before \`(backend|worker|web)@|needs \`backend@"`) and list each one that applies under **Release order** in the report. When two items ask for opposite orders, say so plainly and put the choice to the user; do not pick silently.
+
 #### `mobile_android` and `mobile_ios`
 
-- Find last tag: `git describe --tags --match "<app>@*" --abbrev=0` (`<app>` = `mobile_android` or `mobile_ios`).
-- Count commits since: `git rev-list --count <last-tag>..HEAD`. Zero → red ("no new commits since `<last-tag>` — nothing to release").
-- List the commits: `git log --oneline <last-tag>..HEAD -- apps/<app> packages/ apps/backend/supabase/migrations/`. Show as the **changelog draft** in the report — useful for the GitHub Release notes.
-- Check for new migrations since the last `<app>` tag (the migrations apply server-side via `backend@*` but app code may depend on them): list any `apps/backend/supabase/migrations/*.sql` newer than the last `backend@*` tag and flag them as a **migration ordering concern** if the user is about to ship `<app>` ahead of `backend`.
+- Paths: `apps/<app>`, `packages/`.
+- Migrations the build may depend on that production does not have yet: list `apps/backend/supabase/migrations/` files added since the last `backend@*` tag (`git diff --name-only --diff-filter=A <last-backend-tag> origin/main -- apps/backend/supabase/migrations/`). Any → **migration ordering concern** if the user is about to ship `<app>` ahead of `backend`.
+- Run `node scripts/check_store_declarations.mjs` and report every `[OWNER TO CONFIRM]` line that touches what this release adds.
+- Store rollouts are not visible from here. Add a **manual** row: confirm the previous release has finished its staged rollout (Play) or cleared review (App Store) before cutting the next.
 
 #### `watch_wear` and `watch_ios`
 
-Same as above but scoped to `apps/<app>`.
+Same as above but scoped to `apps/<app>`. `watch_ios@*` is a build smoke-check only; the Apple Watch app ships inside `mobile_ios@*`.
 
 #### `web`
 
-- Last tag: `git describe --tags --match "web@*" --abbrev=0`.
-- Commits since: `git rev-list --count <last-tag>..HEAD`. Zero → red.
-- Confirm `apps/web/lambda/coach/build.mjs` builds (run `node apps/web/lambda/coach/build.mjs` if it exists; success → green). The release workflow re-runs this; failing here is a pre-flight catch.
-- Note: production hits `threkir.com` / `www.threkir.com` (per [`apps/web/deployment.md`](../../apps/web/deployment.md)), preview at `preview.threkir.com`. Mention which one this tag will deploy to.
+- Paths: `apps/web`.
+- Migrations added since the last `backend@*` tag, as for mobile: web calls into the new schema.
+- In the detached worktree, run `node apps/web/lambda/coach/build.mjs` (success → green). The release workflow re-runs this; failing here is a pre-flight catch.
+- Note: production is `threkir.com` / `www.threkir.com` (per [`apps/web/deployment.md`](../../apps/web/deployment.md)), preview at `preview.threkir.com`. Mention which one this release deploys to.
 
 #### `backend`
 
-- Last tag: `git describe --tags --match "backend@*" --abbrev=0`.
-- New migrations since: `git log --oneline <last-tag>..HEAD -- apps/backend/supabase/migrations/`. List them — these will run on the linked project.
-- Flag any migration whose name suggests destructive changes (`drop`, `delete`, `revoke`, `truncate`) as a **review carefully** entry. Don't block; let the user judge.
-- Edge functions changed since: `git log --oneline <last-tag>..HEAD -- apps/backend/supabase/functions/`. List them.
+- Paths: `apps/backend`.
+- New migrations since the last tag: `git diff --name-only --diff-filter=A "$LAST" origin/main -- apps/backend/supabase/migrations/`. List them — these will run on the linked project.
+- Flag any migration whose name or body suggests destructive changes (`drop`, `delete`, `revoke`, `truncate`) as a **review carefully** entry. Don't block; let the user judge.
+- Ops tasks and Edge Functions changed since: the same listing for `apps/backend/ops/` and `apps/backend/supabase/functions/`.
+- **The worker goes first.** Run `node scripts/prod_sync/check_released_worker.mjs` (read-only; run it from a tree at `origin/main`). It fails when this release admits a job kind the deployed worker's dispatch lacks → red, naming the kinds. It compares kinds only: a changed function signature or payload shape the worker calls still needs the release-order read above.
 
 #### `worker` and `osrm`
 
-- Last tag, commits-since count, scope to `apps/job_worker/` (worker) or `apps/osrm/` if it exists. Treat zero-commits as red.
+- Paths: `apps/job_worker/` (worker) or `apps/osrm/` if it exists.
+- The deployed worker is the last `worker@*` whose Release worker run succeeded: `gh run list --workflow release-worker.yml --limit 40 --json headBranch,conclusion --jq '.[] | select(.headBranch | startswith("worker@"))'`. If the last tag's run did not succeed, say which tag is really deployed.
+- New job kinds this worker handles: compare `case "<kind>"` lines in `apps/job_worker/internal/worker.go` at `$LAST` and at `origin/main`. List them; production may already be queuing kinds the deployed worker refuses.
+- **What the new worker needs that production does not have.** Nothing checks this direction. Collect the functions and tables created by migrations added since the last `backend@*` tag, and report each one the worker's non-test Go code names (`git grep -n '"<name>"' origin/main -- apps/job_worker ':!*_test.go'`). For each hit, say whether the caller tolerates its absence (a 404 / 400 fallback next to the call) or fails the job. Any failing caller → **Release order** entry: the worker would need `backend@*` first, or a short window between the two releases.
 
 ### 5. Build the report
 
 ```
 # Release readiness — `<app>@<proposed-version>`
 
+Head: `<sha>` on origin/main
+
 ## Universal gates
 
 | Gate | Status | Detail |
 |---|---|---|
-| Working tree clean | ✓ / ✗ | ... |
-| main pushed + ahead-of/behind | ✓ / ✗ | ... |
-| CI green on HEAD | ✓ / ✗ | ... |
+| CI green on the head commit | ✓ / ✗ | ... |
 | Twin invariant | ✓ / ✗ | ... |
-| Schema codegen (Dart + Kotlin) | ✓ / ✗ | ... |
-| Schema codegen (TS) | ⚠ manual | run `npm run gen:types:check --workspace=apps/backend` |
+| Schema codegen (Dart, Kotlin, TS) | ✓ / ✗ | from CI's two drift jobs |
+| Local work not in this release | — / ⚠ | ... |
 
 ## App-specific (`<app>`)
 
@@ -147,6 +159,10 @@ Same as above but scoped to `apps/<app>`.
 | Commits since last tag | ✓ / ✗ | <count> commits |
 | ...app-specific extras... | | |
 
+## Release order
+
+- <each item from releasing.md or the worker check that applies, and any conflict between them>
+
 ## Changelog draft (commits since `<app>@<x.y.z>`)
 
 - abcd123 commit subject
@@ -154,26 +170,25 @@ Same as above but scoped to `apps/<app>`.
 
 ## Verdict
 
-<ALL GREEN — ready to tag with `git tag -a <app>@<version> -m '...'`>
+<ALL GREEN — ready to publish `<app>@<version>` at `<sha>`>
 or
 <NOT READY — fix the red items above first>
 ```
 
 ### 6. Hand off
 
-End with:
+A bare tag push deploys nothing: every release workflow runs on a published GitHub Release. End with the command, pinned to the commit the report read:
 
 > If everything's green, the next step is:
 > ```
-> git tag -a <app>@<version> -m '<short summary>'
-> git push origin <app>@<version>
+> gh release create <app>@<version> --target <sha> --title "<App> <version>" --generate-notes
 > ```
-> I won't run those — that's your call.
+> I won't run that — it's your call.
 
-**Do not tag, do not push, do not auto-fix any of the red gates.** This command is read-only.
+**Do not tag, do not publish, do not auto-fix any of the red gates.** This command is read-only.
 
 ## Notes
 
-- The whole thing should take under a minute. If a gate hangs (e.g. `gh run list` on a slow connection), skip it with a `⚠ skipped — <reason>` row rather than blocking the report.
+- The whole thing should take under a minute, apart from waiting on CI. If a gate hangs (e.g. `gh run list` on a slow connection), skip it with a `⚠ skipped — <reason>` row rather than blocking the report.
 - `gh` is required for the CI-status check. If unavailable, fall back to a one-line note: "install `gh` to auto-check CI; manual: open the Actions tab and confirm green on the head commit".
 - This command does NOT replace [`docs/ops/releasing.md`](../../docs/ops/releasing.md). It's a pre-flight, not the release procedure itself.
