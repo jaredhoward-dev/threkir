@@ -60,8 +60,8 @@ select is((select to_jsonb(r) - 'updated_at' from runs r where id = '1f000000-00
 select is((select count(*)::int from run_gear where run_id = '1f000000-0000-0000-0000-00000000f001'), 1, 'with its shoe');
 select is(private.restore_held_strava_activities() ->> 'still_held', '0', 'and then the rest');
 select ok(
-  not has_function_privilege('service_role', 'private.hold_misfiled_strava_activities(boolean)', 'execute')
-  and not has_function_privilege('authenticated', 'private.hold_misfiled_strava_activities(boolean)', 'execute')
+  not has_function_privilege('service_role', 'private.hold_misfiled_strava_activities(boolean, integer)', 'execute')
+  and not has_function_privilege('authenticated', 'private.hold_misfiled_strava_activities(boolean, integer)', 'execute')
   and not has_table_privilege('authenticated', 'private.held_strava_activities', 'select'),
   'only an operator can run it or read what is held');
 
