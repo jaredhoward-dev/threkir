@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ROUTE_PREFERENCES } from './generate/graphhopper';
+import { GENERATE_PREFERENCES, ROUTE_PREFERENCES } from './generate/graphhopper';
 import { en } from '../i18n/locales/en';
 
 const PAGE = 'src/routes/routes/new/+page.svelte';
@@ -36,7 +36,7 @@ test('the preference control is one radio group, so two preferences cannot be se
 	const radios = [...src.matchAll(/type="radio"\s*\n?\s*name="route-preference"/g)];
 	assert.equal(
 		radios.length,
-		ROUTE_PREFERENCES.length + 1,
+		GENERATE_PREFERENCES.length + 1,
 		`expected one radio per preference plus an explicit "no preference"; found ${radios.length}`,
 	);
 	// A checkbox bound to the preference is the shape this replaced: two of
@@ -50,7 +50,7 @@ test('the preference control is one radio group, so two preferences cannot be se
 
 test('every preference in the generator vocabulary has an option a runner can pick', () => {
 	const src = read(PAGE);
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		assert.match(
 			src,
 			new RegExp(`preference = '${pref}'`),
@@ -76,7 +76,7 @@ test('each option states its hint in visible text, not in a tooltip', () => {
 	assert.doesNotMatch(group, /title=/, 'a preference hint must not live in a tooltip');
 	assert.equal(
 		(group.match(/class="pref-hint"/g) ?? []).length,
-		ROUTE_PREFERENCES.length + 1,
+		GENERATE_PREFERENCES.length + 1,
 		'every preference AND the opt-out carries a visible hint',
 	);
 	// The hint describes the option, so it sits outside the <label> and the
