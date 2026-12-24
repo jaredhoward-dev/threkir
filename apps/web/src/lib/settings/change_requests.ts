@@ -29,6 +29,12 @@ function instant(v: unknown): string | null {
 	return typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null;
 }
 
+/// A day has no zone: read as an instant it would show as the day before, west
+/// of Greenwich.
+function localDay(v: unknown): string | null {
+	return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? instant(`${v}T00:00:00`) : null;
+}
+
 function bag(v: unknown): Record<string, unknown> | null {
 	return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
@@ -47,7 +53,7 @@ export function parseChangeRequest(row: unknown): ChangeRequest | null {
 		app: text(r.app_name),
 		kind: text(r.item_kind) ?? '',
 		name: text(r.item_name) ?? text(before?.title),
-		date: instant(r.item_date) ?? instant(before?.started_at),
+		date: instant(r.item_date) ?? instant(before?.started_at) ?? localDay(before?.day),
 		action: isDelete ? 'delete' : 'edit',
 		applied: r.status === 'applied',
 		before: before ?? {},
@@ -64,6 +70,9 @@ export function parseChangeRequests(rows: unknown): ChangeRequest[] {
 
 const KIND_KEYS: Record<string, MessageKey> = {
 	gym_workout: 'recentlyDeleted.kindWorkout',
+	water_day: 'nutrition.water',
+	saved_meal: 'waiting.kindSavedMeal',
+	recipe: 'waiting.kindRecipe',
 };
 
 export function kindKey(kind: string): MessageKey {
@@ -93,6 +102,11 @@ export interface ChangeText {
 
 const FIELDS: Record<string, MessageKey> = {
 	title: 'waiting.fieldName',
+	name: 'waiting.fieldName',
+	meal_slot: 'nutrition.mealSlot',
+	servings: 'waiting.fieldServings',
+	per_serving: 'waiting.fieldPerServing',
+	water_ml: 'waiting.fieldWater',
 	started_at: 'waiting.fieldStart',
 	duration_s: 'waiting.fieldLength',
 	notes: 'waiting.fieldNotes',
@@ -101,17 +115,50 @@ const FIELDS: Record<string, MessageKey> = {
 };
 const FIELD_ORDER = Object.keys(FIELDS);
 
+function slotText(slot: string, w: Wording): string {
+	switch (slot) {
+		case 'breakfast':
+		case 'lunch':
+		case 'dinner':
+		case 'snack':
+			return w.m(`nutrition.slot_${slot}`);
+		default:
+			return slot;
+	}
+}
+
+const AMOUNTS = ['calories', 'protein_g', 'carbs_g', 'fat_g'];
+
+/// The amounts that are known, in the order the diary shows them.
+function amountParts(v: Record<string, unknown>, w: Wording): string[] {
+	const n = (key: string) => {
+		const x = v[key];
+		return typeof x === 'number' ? x.toLocaleString(w.locale) : null;
+	};
+	const [kcal, protein, carbs, fat] = AMOUNTS.map(n);
+	return [
+		kcal && `${kcal} kcal`,
+		protein && w.m('waiting.protein', { n: protein }),
+		carbs && w.m('waiting.carbs', { n: carbs }),
+		fat && w.m('waiting.fat', { n: fat }),
+	].filter((p) => p !== null);
+}
+
 /// Null for a value that cannot be put in words.
 function fieldText(key: string, v: unknown, w: Wording): string[] | null {
 	if (v === null || v === undefined) return [];
 	if (typeof v === 'string') {
 		if (key === 'started_at') return instant(v) ? [w.when(v)] : null;
+		if (key === 'meal_slot') return [slotText(v, w)];
 		return v.trim() ? [v.trim()] : [];
 	}
 	if (typeof v === 'number') {
 		if (key === 'duration_s') return [w.duration(v)];
+		if (key === 'water_ml') return [`${(v / 1000).toLocaleString(w.locale)} L`];
 		return [v.toLocaleString(w.locale)];
 	}
+	const amounts = key === 'per_serving' ? bag(v) : null;
+	if (amounts && Object.keys(amounts).every((k) => AMOUNTS.includes(k))) return amountParts(amounts, w);
 	return null;
 }
 
@@ -229,6 +276,60 @@ function setLines(before: ShownSet[], after: ShownSet[], w: Wording): ChangeText
 	return { lines, partial: partial || lines.length === 0 };
 }
 
+interface ShownFood {
+	id: string | null;
+	name: string;
+	text: string;
+	raw: Record<string, unknown>;
+}
+
+const FOOD_KEYS = ['id', 'item_name', 'meal_slot', 'quantity', ...AMOUNTS];
+
+function readFoods(v: unknown, w: Wording): ShownFood[] | null {
+	if (v === null || v === undefined) return [];
+	if (!Array.isArray(v)) return null;
+	const out: ShownFood[] = [];
+	for (const item of v) {
+		const f = bag(item);
+		if (!f) return null;
+		const parts = amountParts(f, w);
+		const amounts = parts.length ? formatList(parts, 'plain', w.locale) : w.m('waiting.emptySet');
+		const times = typeof f.quantity === 'number' && f.quantity !== 1 ? f.quantity.toLocaleString(w.locale) : null;
+		const shown = times ? `${times} × (${amounts})` : amounts;
+		const slot = text(f.meal_slot);
+		out.push({
+			id: text(f.id),
+			name: text(f.item_name) ?? w.m('waiting.fieldOther'),
+			text: slot ? formatList([slotText(slot, w), shown], 'plain', w.locale) : shown,
+			raw: f,
+		});
+	}
+	return out;
+}
+
+/// Foods are matched by id, so a renamed one is one change and not two.
+function foodLines(before: ShownFood[], after: ShownFood[], w: Wording): ChangeText {
+	const lines: ChangeLine[] = [];
+	let partial = [...before, ...after].some((f) =>
+		Object.keys(f.raw).some((k) => !FOOD_KEYS.includes(k) && f.raw[k] != null),
+	);
+	const kept = (f: ShownFood, side: ShownFood[]) => (f.id ? side.find((o) => o.id === f.id) : undefined);
+	for (const f of before) {
+		const now = kept(f, after);
+		if (!now) lines.push({ label: f.name, before: [f.text], after: [] });
+		else if (f.name !== now.name) lines.push({ label: f.name, before: [f.name, f.text], after: [now.name, now.text] });
+		else if (f.text !== now.text) lines.push({ label: f.name, before: [f.text], after: [now.text] });
+		else if (!same(f.raw, now.raw)) partial = true;
+	}
+	for (const f of after) if (!kept(f, before)) lines.push({ label: f.name, before: [], after: [f.text] });
+	const from = before.filter((f) => kept(f, after));
+	const to = after.filter((f) => kept(f, before));
+	if (from.some((f, i) => f.id !== to[i].id)) {
+		lines.push({ label: w.m('waiting.fieldFoodOrder'), before: from.map((f) => f.name), after: to.map((f) => f.name) });
+	}
+	return { lines, partial: partial || lines.length === 0 };
+}
+
 /// What a waiting or applied edit changes, and nothing it leaves alone.
 export function changeText(r: ChangeRequest, w: Wording): ChangeText {
 	const lines: ChangeLine[] = [];
@@ -244,6 +345,14 @@ export function changeText(r: ChangeRequest, w: Wording): ChangeText {
 			const sets = a && b ? setLines(a, b, w) : { lines: [], partial: true };
 			lines.push(...sets.lines);
 			partial ||= sets.partial;
+			continue;
+		}
+		if (key === 'foods') {
+			const a = readFoods(from, w);
+			const b = readFoods(to, w);
+			const foods = a && b ? foodLines(a, b, w) : { lines: [], partial: true };
+			lines.push(...foods.lines);
+			partial ||= foods.partial;
 			continue;
 		}
 		const a = fieldText(key, from, w);

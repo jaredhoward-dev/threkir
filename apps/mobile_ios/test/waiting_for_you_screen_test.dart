@@ -258,7 +258,7 @@ void main() {
   });
 
   final answers = {
-    ChangeAnswer.stale: 'was edited after the app asked',
+    ChangeAnswer.stale: 'Something changed after the app asked',
     ChangeAnswer.expired: 'The time to answer ran out',
     ChangeAnswer.notFound: 'This request is no longer waiting',
   };
@@ -277,7 +277,7 @@ void main() {
   }
 
   final undos = {
-    ChangeUndo.stale: 'was edited again since',
+    ChangeUndo.stale: 'Something has changed since',
     ChangeUndo.expired: 'The time to undo this ran out',
     ChangeUndo.notFound: 'This can no longer be undone',
   };

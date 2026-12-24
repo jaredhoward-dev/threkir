@@ -109,11 +109,12 @@ const WRITE_TOOLS = [
   'rename_training_plan',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
+  'request_saved_meal_edit',
+  'request_water_total',
   'resume_training_plan',
   'retire_gear',
   'save_plan_change',
   'set_goals',
-  'set_water_total',
   'tag_run_gear',
   'undo_gym_workout',
   'undo_plan_change',
@@ -1075,6 +1076,9 @@ Deno.test({
         // deno-lint-ignore no-explicit-any
         const mine = listed.saved_meals.find((m: any) => m.saved_meal_id === meal.id);
         assertEquals([mine?.name, mine?.per_serving], [name, { calories: 303.5, protein_g: 10.6, carbs_g: null, fat_g: null }]);
+        const { food_list } = ok(await runnerMcp.call('get_saved_meal', { saved_meal_id: meal.id }), 'get_saved_meal');
+        assert(food_list.length > 0 && food_list.every((f: { food_id?: string }) => f.food_id), 'its foods come with their ids');
+        refused(await alexMcp.call('get_saved_meal', { saved_meal_id: meal.id }), "get_saved_meal on another runner's meal");
         const args = { saved_meal_id: meal.id, servings: 0.5, request_id: crypto.randomUUID() };
         const first = ok(await runnerMcp.call('log_saved_meal', args), 'log_saved_meal');
         const again = ok(await runnerMcp.call('log_saved_meal', args), 'log_saved_meal sent twice');
@@ -1103,8 +1107,8 @@ Deno.test({
       };
       assertEquals(added.day_total_ml, await inApp(), 'the reply is the total the app shows');
       assertEquals(ok(await alexMcp.call('add_water', drink), 'add_water again').day_total_ml, added.day_total_ml, 'a retry adds nothing');
-      const total = { runner_agreed: true, date: added.date, current_ml: added.day_total_ml, amount: 1, unit: 'ml' };
-      refused(await alexMcp.call('set_water_total', total), 'set_water_total without the edit level');
+      const total = { request_id: crypto.randomUUID(), date: added.date, amount: 1, unit: 'ml' };
+      refused(await alexMcp.call('request_water_total', total), 'request_water_total without the edit level');
       const back = ok(await alexMcp.call('correct_added_water', { addition_id: added.addition_id, amount: 0, unit: 'ml' }), 'correct_added_water');
       assertEquals(back.day_total_ml, added.day_total_ml - 500, 'what it added is gone');
       assertEquals(await inApp(), back.day_total_ml, 'in the app too');

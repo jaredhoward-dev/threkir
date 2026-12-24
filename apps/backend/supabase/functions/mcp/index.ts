@@ -33,7 +33,7 @@ import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type Pl
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
 import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_route_tools.ts';
-import { savedMealLogRow, type SavedMealsRow } from './saved_meal_tools.ts';
+import { savedMealLogRow, type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import type { GearAddReply, GearRetireReply, GearRow, GearTagReply } from './gear_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
@@ -43,7 +43,7 @@ import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_t
 import type { WholePlanDraftReply } from './plan_tools.ts';
 import type { AskedChange, WaitingChange } from './own_data_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
-import type { AddedWater, CorrectedWater, WaterTotal } from './water_tools.ts';
+import type { AddedWater, CorrectedWater } from './water_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -378,6 +378,17 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'gym_workout_delete_request_failed');
       return data as unknown as AskedChange;
     },
+    requestWaterTotal: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_request_water_total', { payload });
+      if (error) throw gymWriteFailure(error, 'water_total_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestSavedMealEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_saved_meal_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'saved_meal_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
     waitingChanges: async (token) => {
       const { data, error } = await userClient(token).rpc('mcp_waiting_changes');
       if (error) throw gymWriteFailure(error, 'waiting_changes_read_failed');
@@ -543,6 +554,11 @@ const handler = makeMcpHandler({
       if (error) throw foodWriteFailure(error);
       return data as unknown as SavedMealsRow;
     },
+    get: async (token, savedMealId) => {
+      const { data, error } = await userClient(token).rpc('mcp_get_saved_meal', { p_id: savedMealId });
+      if (error) throw foodWriteFailure(error);
+      return data as unknown as SavedMealFoodsRow;
+    },
     log: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_saved_meal', { payload });
       if (error) throw foodWriteFailure(error);
@@ -565,18 +581,6 @@ const handler = makeMcpHandler({
       });
       if (error) throw trainingWriteFailure(error, 'water_correct_failed');
       return data as unknown as CorrectedWater;
-    },
-    setTotal: async (token, change) => {
-      const { data, error } = await userClient(token).rpc('mcp_set_water_total', {
-        p_runner_agreed: change.runner_agreed,
-        p_day: change.date,
-        // The generated type leaves out that an argument can be null.
-        p_current_ml: change.current_ml as number,
-        p_amount: change.amount,
-        p_unit: change.unit,
-      });
-      if (error) throw trainingWriteFailure(error, 'water_total_failed');
-      return data as unknown as WaterTotal;
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions

@@ -2437,17 +2437,10 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [x] **An offline delete on a second phone still deletes a restored item for good (decisions § 3214).** Restoring takes back only this phone's waiting delete. Closed 2026-12-23 by P3.10 of issue #1684: offline deletes go to the trash too, so the second delete can be restored again.
 - [x] **A second long pause late in a plan can offer no shift (decisions § 3219).** `resumeShift` (web, Dart, and the SQL copy) now compares the pause week's index with the highest `week_index`, not the number of weeks.
 - [ ] **A race or goal time change cannot be sent to a coach (decisions § 3229).** `plan_change_requests` has no field for a race's name or priority, or for the plan's goal time, so a runner with a coach applies it and the coach is only told. Needs the request shape, `apply_plan_edit_changes` and the coach's review screen on every client.
-- [ ] **Asking for a change inside the chat, and for more kinds (decisions § 3221).** The question in the chat waits for the #1684 P0.5 spike. Another kind needs a value in the `change_requests.item_kind` CHECK, a fingerprint, and branches in `answer_change_request` and `undo_change_request`.
-- [ ] **Split the connector's nutrition write wording before water or saved meals are on for everyone (decisions § 3227, § 3228).** `oauthConsent.changeNutrition` and the Privacy Policy item also name the nutrition plan and changing a saved meal, which are not built.
-- [ ] **A connected app cannot change a saved meal or recipe (issue #1684 P5.7, decisions § 3228).** For the approval path to take this type it needs:
-  - two kinds, saved meal and recipe, asked for by the id `list_saved_meals` gives, at the 'edit' level, with the `mcp_saved_meals` switch, health-data consent and a consent-page capability of its own;
-  - a read of the foods inside one, which the list leaves out, so there is a "before" to show;
-  - the change stored as the parent row and all its item rows, before and after, since the clients replace the items whole;
-  - the write to stamp `last_modified_at` and the client-stamped `item_count` or `ingredient_count` with the rows, or the phone's newer-wins sync undoes it;
-  - a refusal when `last_modified_at` moved between the request and the approval;
-  - the clients' limits on names, counts, amounts and yield;
-  - an undo that restores the old parent and items. `deleted_items` has no kind for either, so a delete could not be restored;
-  - no renaming of one whose name is withheld for mentioning heart rate, since the old name could not be shown back.
+- [ ] **Asking for a change inside the chat, and for more kinds (decisions § 3221).** The question in the chat waits for the #1684 P0.5 spike. Another kind needs a value in the `change_requests.item_kind` CHECK and a branch in each of `private.lock_change_item`, `change_item_fingerprint`, `apply_change_edit` and `undo_change_edit` (§ 3235).
+- [ ] **Split the connector's nutrition write wording before water or saved meals are on for everyone (decisions § 3227, § 3228).** `oauthConsent.changeNutrition` and the Privacy Policy item also name the nutrition plan, which is not built.
+- [x] **A connected app cannot change a saved meal or recipe (issue #1684 P5.7, decisions § 3228).** Closed 2026-12-23 ([decisions § 3235](../architecture/decisions.md)): it asks, and the runner answers in Threkir.
+- [ ] **A connected app cannot ask to delete a saved meal (decisions § 3235).** Recently deleted does not hold saved meals, so a delete could not be undone. The trash needs the kind first.
 - [ ] **The web drops the estimate mark when it logs a saved meal or recipe (decisions § 3228).** The phone and the connector carry it.
 - [ ] **The web and the phone put a saved meal in different meals of the day (decisions § 3228).** The web keeps the saved slot; the phone uses the one chosen on the form.
 - [ ] **`log_food` can log a meal twice when it is retried after the runner edited or deleted the first entries.** Its lookup needs `logged_by_connector`; `log_saved_meal` looks the key up without it.

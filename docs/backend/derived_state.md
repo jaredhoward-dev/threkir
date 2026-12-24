@@ -696,7 +696,7 @@ A run (migration `20280501100000`, [decisions § 3224](../architecture/decisions
 
 ## `change_requests`
 
-Not a cache: what connected apps asked to change, until the runner answers or can no longer undo it, and nothing may derive a total from it. An approved edit updates `gym_workouts` and replaces its `gym_sets` with ordinary statements, so `gym_sets_maintain_totals` recomputes `set_count` / `volume_kg`; its undo puts the same rows back, ids included. A delete and its undo go through `deleted_items`. Two triggers remove a request when its workout goes, or leaves `deleted_items`. Kept 28 days at most. Migration `20280430100000`, [decisions § 3221](../architecture/decisions.md); pgtap `change_requests_test.sql`.
+Not a cache: what connected apps asked to change, until the runner answers or can no longer undo it, and nothing may derive a total from it. An approved edit updates `gym_workouts` and replaces its `gym_sets` with ordinary statements, so `gym_sets_maintain_totals` recomputes `set_count` / `volume_kg`; its undo puts the same rows back, ids included. A delete and its undo go through `deleted_items`. An approved water total is written to `water_intake` with `app_ml` capped at it, and a saved meal's or recipe's foods are replaced with their count; each undo puts back what was there. Triggers remove a request when its workout, saved meal or recipe goes, or a workout leaves `deleted_items`; another closes an app's waiting requests when its row in `private.connector_app_levels` goes or is no longer `edit`. Kept 28 days at most. Migrations `20280430100000` and `20280507100000`, [decisions § 3221, § 3235](../architecture/decisions.md); pgtap `change_requests_test.sql`, `change_requests_water_and_meals_test.sql`.
 
 ## Adding a new derived cache
 

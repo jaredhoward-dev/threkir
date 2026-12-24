@@ -12,12 +12,13 @@
 --   4. Refused, reused, stale, expired, unanswered and another runner's change
 --      nothing. Two answers sent together wait on one row.
 --   5. Who may ask and who may answer: page, level, switch, revoked connection,
---      a client's token, grants.
+--      a client's token, grants; and an app removed or lowered below edit
+--      while its request waits.
 --   6. The limits: five waiting, 50 edits and 20 deletes a day.
 --   7. The stored values go with a deletion, a withdrawal of consent, the
 --      daily purge and the account.
 begin;
-select plan(107);
+select plan(128);
 
 -- A: a connected app changes it. B: the app changes it. C: nobody to them.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -163,7 +164,7 @@ create function pg_temp.the_edit() returns jsonb language sql as $$
 $$;
 insert into t select 'ask', pg_temp.app(pg_temp.edit('011a', pg_temp.the_edit(), 'pgtap-the-edit'));
 select is((select v - array['change_id', 'expires_at', 'started_at'] from t where k = 'ask'),
-  jsonb_build_object('workout_id', pg_temp.id('011a'), 'action', 'edit', 'status', 'waiting', 'repeated', false,
+  jsonb_build_object('kind', 'gym_workout', 'workout_id', pg_temp.id('011a'), 'action', 'edit', 'status', 'waiting', 'repeated', false,
     'fields', '["duration_s", "notes", "sets", "started_at", "title"]'::jsonb),
   'the app is told which fields, and that it is waiting');
 select is(pg_temp.rows('a1'), (select v from t where k = 'rows0'), 'nothing in the log changed');
@@ -304,9 +305,41 @@ select is(pg_temp.undo((select v from t where k = 'undo')), 'stale', 'and its un
 select is((select row(title, notes)::text from gym_workouts where id = pg_temp.id('021a')), '(Approved,"Changed after")', 'the runner''s later edit stands');
 -- Two sessions cannot be opened here. Both functions take this row's lock
 -- before they read the request, so the second reads what the first wrote.
-select ok(bool_and(p.prosrc ~ 'perform private\.lock_change_requests\(v_uid\);\s+perform 1 from public\.gym_workouts'),
-  'an answer and an undo take the runner''s lock first') from pg_proc p where p.oid in ('public.answer_change_request'::regproc, 'public.undo_change_request'::regproc);
+select ok(bool_and(p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(v_uid\);.*private\.lock_change_item\(v_request\);.*for update'
+    or p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(v_uid\);.*private\.lock_change_item\(v_request\);.*status = ''applied'''),
+  'an answer and an undo take the logging lock, the runner''s and the item''s, in that order') from pg_proc p where p.oid in ('public.answer_change_request'::regproc, 'public.undo_change_request'::regproc);
 select alike(pg_get_functiondef('private.lock_change_requests'::regproc), '%for no key update%', 'which only one can hold');
+
+-- Another workout logged meanwhile at the time an edit moves this one to.
+create function pg_temp.moved() returns jsonb language sql as $$
+  select jsonb_build_object('started_at', to_char((date_trunc('day', now()) - interval '15 days' + interval '9 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'duration_s', 3600);
+$$;
+create function pg_temp.start_of(p text) returns timestamptz language sql as $$ select started_at from public.gym_workouts where id = pg_temp.id(p) $$;
+insert into t values ('021a at', to_jsonb(pg_temp.start_of('021a')));
+insert into t select 'move', pg_temp.app(pg_temp.edit('021a', pg_temp.moved()));
+insert into gym_workouts (id, user_id, title, started_at, duration_s)
+values (pg_temp.id('051a'), pg_temp.id('00a1'), 'In the way', date_trunc('day', now()) - interval '15 days' + interval '9 hours', 3000);
+select is(pg_temp.answer((select v from t where k = 'move'), true), 'stale', 'an edit that would now overlap another workout is not made');
+select is(to_jsonb(pg_temp.start_of('021a')), (select v from t where k = '021a at'), 'the workout stays where it was');
+select is(pg_temp.answer((select v from t where k = 'move'), true), 'not_found', 'and that request is closed too');
+insert into t select 'text', pg_temp.app(pg_temp.edit('051a', '{"title": "Renamed"}'));
+insert into gym_workouts (id, user_id, title, started_at, duration_s)
+values (pg_temp.id('061a'), pg_temp.id('00a1'), 'Double', date_trunc('day', now()) - interval '15 days' + interval '9 hours', 3000);
+select is(pg_temp.answer((select v from t where k = 'text'), true), 'applied', 'an edit that moves nothing is not held up by an overlap');
+select is(pg_temp.undo((select v from t where k = 'text')), 'undone', 'nor is its undo');
+insert into t select 'apart', pg_temp.app(pg_temp.edit('061a', jsonb_build_object('started_at', to_char((date_trunc('day', now()) - interval '18 days' + interval '9 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))));
+select is(pg_temp.answer((select v from t where k = 'apart'), true), 'applied', 'an edit moves one of two overlapping workouts away');
+select is(pg_temp.undo((select v from t where k = 'apart')), 'undone', 'and its undo puts back the overlap the runner had');
+delete from gym_workouts where id in (pg_temp.id('051a'), pg_temp.id('061a'));
+
+insert into t select 'move back', pg_temp.app(pg_temp.edit('021a', pg_temp.moved()));
+select is(pg_temp.answer((select v from t where k = 'move back'), true), 'applied', 'with nothing in the way the edit is made');
+insert into gym_workouts (id, user_id, title, started_at, duration_s)
+select pg_temp.id('051a'), pg_temp.id('00a1'), 'In the way', (v #>> '{}')::timestamptz, 3000 from t where k = '021a at';
+select is(pg_temp.undo((select v from t where k = 'move back')), 'stale', 'an undo that would overlap a workout logged since is not made');
+select is(to_jsonb(pg_temp.start_of('021a')) <> (select v from t where k = '021a at'), true, 'and moves nothing');
+delete from gym_workouts where id = pg_temp.id('051a');
+select is(pg_temp.undo((select v from t where k = 'move back')), 'undone', 'once that one is gone, it can be undone');
 
 -- ── 5. Who may ask and who may answer ──
 select alike(pg_temp.app_error(pg_temp.edit('021a', '{"title": "x"}'), 'e2'), 'MCPF1 The runner has not allowed this app%', 'an app that may only add cannot ask');
@@ -344,11 +377,49 @@ select throws_ok($$ select undo_change_request(gen_random_uuid()) $$, '0A000', n
 reset role;
 update private.feature_flags set enabled = true where name in ('mcp_own_data_write', 'recently_deleted');
 
+-- The runner lowers the level, or removes the app, with requests waiting.
+create function pg_temp.level(p_level text) returns void language sql as $$
+  select pg_temp.runner(format('set_connector_level(%L, %L)', pg_temp.id('00e1'), p_level));
+$$;
+create function pg_temp.untouched() returns boolean language sql as $$
+  select title = 'Approved' from public.gym_workouts where id = pg_temp.id('021a');
+$$;
+insert into t select 'kept', pg_temp.app(pg_temp.edit('031a', '{"title": "Applied before"}'));
+select pg_temp.answer((select v from t where k = 'kept'), true);
+insert into t select 'lowered', pg_temp.app(pg_temp.edit('021a', '{"title": "Lowered"}'));
+select pg_temp.level('edit');
+select is(jsonb_path_query_array(pg_temp.listed(), '$[*] ? (@.status == "waiting").id') -> 0, (select v -> 'change_id' from t where k = 'lowered'),
+  'choosing edit again leaves a request waiting');
+select pg_temp.level('add');
+select is((select row(status, before, after, item_name)::text from change_requests where id = (select (v ->> 'change_id')::uuid from t where k = 'lowered')),
+  '(refused,{},,)', 'lowering the level closes what the app had waiting, values and all');
+select pg_temp.level('edit');
+select is(pg_temp.answer((select v from t where k = 'lowered'), true), 'not_found', 'raising it again brings nothing back');
+insert into t select 'removed', pg_temp.app(pg_temp.edit('021a', '{"title": "Removed"}'));
+insert into change_requests (id, user_id, client_id, request_id, payload_hash, item_kind, item_id, action, before, after, fingerprint)
+values (pg_temp.id('00f2'), pg_temp.id('00a1'), pg_temp.id('00e2')::text, 'others', '', 'gym_workout', pg_temp.id('021a'), 'edit', '{}', '{}', '');
+update auth.oauth_consents set revoked_at = now() where user_id = pg_temp.id('00a1') and client_id = pg_temp.id('00e1');
+select is(pg_temp.answer((select v from t where k = 'removed'), true), 'not_found', 'a removed app''s request cannot be approved');
+select is(pg_temp.untouched(), true, 'and changes nothing');
+select is((select status from change_requests where id = pg_temp.id('00f2')), 'waiting', 'another app''s request is not closed with it');
+delete from change_requests where id = pg_temp.id('00f2');
+select is(pg_temp.undo((select v from t where k = 'kept')), 'undone', 'what a removed app changed before can still be undone');
+-- As if a request slipped in beside the removal: the answer looks for itself.
+insert into change_requests (id, user_id, client_id, request_id, payload_hash, item_kind, item_id, action, before, after, fingerprint)
+values (pg_temp.id('00f1'), pg_temp.id('00a1'), pg_temp.id('00e1')::text, 'slipped-in', '', 'gym_workout', pg_temp.id('021a'), 'edit',
+        '{"title": "Approved"}', '{"title": "Slipped in"}', private.gym_workout_content_hash(pg_temp.id('021a')));
+select is(pg_temp.listed(), '[]'::jsonb, 'one that arrived beside the removal is not listed');
+select is(pg_temp.answer(jsonb_build_object('change_id', pg_temp.id('00f1')), true), 'not_found', 'nor applied');
+select is(pg_temp.untouched(), true, 'so the workout is as the runner left it');
+update auth.oauth_consents set revoked_at = null where user_id = pg_temp.id('00a1') and client_id = pg_temp.id('00e1');
+select pg_temp.level('edit');
+insert into t select 'own again', pg_temp.app(pg_temp.edit('021a', '{"title": "Self-approved"}'));
+
 -- ── 6. Limits ──
 insert into t select 'again', pg_temp.app(pg_temp.edit('021a', '{"title": "Corrected"}'));
 select is((select count(*)::int from change_requests where user_id = pg_temp.id('00a1') and status = 'waiting' and created_at = now()), 1,
   'asking again about the same workout replaces the app''s earlier request');
-select is(pg_temp.answer((select v from t where k = 'own'), true), 'not_found', 'which can no longer be approved');
+select is(pg_temp.answer((select v from t where k = 'own again'), true), 'not_found', 'which can no longer be approved');
 insert into change_requests (user_id, client_id, request_id, payload_hash, item_kind, item_id, action, before, after, fingerprint)
 select pg_temp.id('00a1'), 'other', 'fill-' || i, '', 'gym_workout', gen_random_uuid(), 'edit', '{}', '{}', '' from generate_series(1, 4) i;
 select alike(pg_temp.app_error(pg_temp.edit('031a', '{"title": "x"}')), 'MCPL1 The runner already has 5 changes%waiting%', 'a sixth waiting request is refused');

@@ -11,6 +11,7 @@ import '../adaptive_width.dart';
 import '../auth_change_aware.dart';
 import '../fab_clearance.dart';
 import '../auth_error.dart';
+import '../changed_items.dart' show changeRequestsAnswered;
 import '../deleted_items.dart';
 import '../diary_day.dart';
 import '../disclosure_state.dart';
@@ -22,11 +23,12 @@ import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
 import '../local_meal_template_store.dart';
 import '../local_recipe_store.dart';
+import '../offline_sync_store.dart';
 import '../nutrition_day_range.dart';
 import '../nutrition_saved_foods.dart';
 import '../nutrition_targets.dart';
-import '../offline_sync_store.dart';
 import '../preferences.dart';
+import '../saved_meal_reads.dart';
 import '../water_days.dart';
 import '../undo_queue.dart';
 import '../nutrition_totals.dart';
@@ -227,6 +229,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     widget.settingsSync?.addListener(_onSettingsChange);
     _templateStore.addListener(_onStoreChange);
     _recipeStore.addListener(_onStoreChange);
+    changeRequestsAnswered.addListener(_rereadSaved);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
     _days = NutritionDayRange(
       api: () => widget.api,
@@ -322,6 +325,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     widget.settingsSync?.removeListener(_onSettingsChange);
     _templateStore.removeListener(_onStoreChange);
     _recipeStore.removeListener(_onStoreChange);
+    changeRequestsAnswered.removeListener(_rereadSaved);
     super.dispose();
   }
 
@@ -585,8 +589,8 @@ class _NutritionScreenState extends State<NutritionScreen>
         }
         // The rings are what the page opens on, so the saved meals wait.
         if (mounted) setState(() {});
-        await _hydrateTemplates(api, leftAccount);
-        await _hydrateRecipes(api, leftAccount);
+        await readSavedMeals(api, _templateStore, leftAccount);
+        await readSavedRecipes(api, _recipeStore, leftAccount);
       }).timeout(_kRefreshTimeout);
       if (superseded()) return;
       _loadedDay = day;
@@ -658,50 +662,16 @@ class _NutritionScreenState extends State<NutritionScreen>
     }
   }
 
-  /// Today's Log food form deletes saved foods through stores of its own over
-  /// the same files. Without this, one still waiting to be sent came back with
-  /// the account's copy, and its delete was lost.
-  Future<void> _reread(OfflineSyncStore store) async {
-    if (store.dir != null) await store.loadAll();
-  }
-
-  /// Best-effort: pull saved meal templates (with their items) and overlay the
-  /// offline cache. A failure leaves the cache as-is (offline-first).
-  Future<void> _hydrateTemplates(
-      ApiClient api, bool Function() leftAccount) async {
+  /// An answer in Waiting for you has written the changed meal or recipe to the
+  /// files these stores read.
+  Future<void> _rereadSaved() async {
     try {
-      final summaries = await api.fetchMealTemplates();
-      final detailed = <({
-        Map<String, dynamic> template,
-        List<StoredMealTemplateItem> items
-      })>[];
-      for (final t in summaries) {
-        final d = await api.fetchMealTemplateDetail(t.id);
-        if (d == null) continue;
-        detailed.add((
-          template: d.template.toJson(),
-          items: [
-            for (final it in d.items)
-              StoredMealTemplateItem(
-                itemName: it.itemName,
-                mealSlot: it.mealSlot,
-                calories: it.calories,
-                proteinG: it.proteinG,
-                carbsG: it.carbsG,
-                fatG: it.fatG,
-                externalId: it.externalId,
-              ),
-          ],
-        ));
-      }
-      if (leftAccount()) return;
-      await _reread(_templateStore);
-      if (leftAccount()) return;
-      await _templateStore.replaceFromServer(detailed);
-      if (_templateStore.hasPending) await _templateStore.syncWithServer(api);
+      await rereadStore(_templateStore);
+      await rereadStore(_recipeStore);
     } catch (e) {
-      debugPrint('nutrition_screen: template hydrate failed: $e');
+      debugPrint('nutrition_screen: saved meals not read again: $e');
     }
+    if (mounted) setState(() {});
   }
 
   /// Whether the account signed in now is still the one here at this call.
@@ -825,45 +795,6 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (api == null || !_isOnline) return;
     await _templateStore.syncWithServer(api);
     if (mounted && _templateStore.hasPending) setState(() {});
-  }
-
-  /// Best-effort: pull saved recipes (with their ingredients) and overlay the
-  /// offline cache. A failure leaves the cache as-is (offline-first).
-  Future<void> _hydrateRecipes(
-      ApiClient api, bool Function() leftAccount) async {
-    try {
-      final summaries = await api.fetchRecipes();
-      final detailed = <({
-        Map<String, dynamic> recipe,
-        List<StoredRecipeIngredient> ingredients
-      })>[];
-      for (final r in summaries) {
-        final d = await api.fetchRecipeDetail(r.id);
-        if (d == null) continue;
-        detailed.add((
-          recipe: d.recipe.toJson(),
-          ingredients: [
-            for (final it in d.ingredients)
-              StoredRecipeIngredient(
-                itemName: it.itemName,
-                quantity: it.quantity,
-                calories: it.calories,
-                proteinG: it.proteinG,
-                carbsG: it.carbsG,
-                fatG: it.fatG,
-                externalId: it.externalId,
-              ),
-          ],
-        ));
-      }
-      if (leftAccount()) return;
-      await _reread(_recipeStore);
-      if (leftAccount()) return;
-      await _recipeStore.replaceFromServer(detailed);
-      if (_recipeStore.hasPending) await _recipeStore.syncWithServer(api);
-    } catch (e) {
-      debugPrint('nutrition_screen: recipe hydrate failed: $e');
-    }
   }
 
   Future<void> _maybeSyncRecipes() async {

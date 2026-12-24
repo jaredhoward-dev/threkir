@@ -11,10 +11,10 @@ import '../lib/preferences.dart';
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
 ChangeRequest _edit(Map<String, dynamic> before, Map<String, dynamic>? after,
-        {String action = 'edit'}) =>
+        {String action = 'edit', String kind = 'gym_workout'}) =>
     ChangeRequest(
       id: 'r',
-      itemKind: 'gym_workout',
+      itemKind: kind,
       itemId: 'w',
       action: action,
       status: 'waiting',
@@ -30,6 +30,10 @@ List<String> _lines(ChangeText t) => [
       for (final l in t.lines)
         '${l.label}: ${l.before.join(' + ')} > ${l.after.join(' + ')}',
     ];
+
+Map<String, dynamic> _food(String? id, String name,
+        [Map<String, dynamic> more = const {}]) =>
+    {'id': id, 'item_name': name, 'calories': 100, 'protein_g': null, ...more};
 
 Map<String, dynamic> _s(String exercise, int? reps, num? kg,
         [Map<String, dynamic> more = const {}]) =>
@@ -117,6 +121,85 @@ void main() {
     );
   });
 
+  test('a day of water shows as that day, in litres, and a day with none says so',
+      () {
+    final r = _edit({'day': '2026-12-22', 'water_ml': null},
+        {'day': '2026-12-22', 'water_ml': 1893},
+        kind: 'water_day');
+    expect(changeRequestName(_l10n, r), 'Water');
+    expect(changeRequestDate(r), DateTime(2026, 12, 22));
+    expect(_lines(changeText(_l10n, 'en', r)),
+        ['Total for the day:  > 1.893 L']);
+    expect(_lines(_text({'water_ml': 3500}, {'water_ml': 0})),
+        ['Total for the day: 3.5 L > 0 L']);
+    expect(changeRequestDate(_edit({'day': 'soon'}, const {})), isNull);
+  });
+
+  test('a saved meal shows its foods by what they are, a renamed one as one change',
+      () {
+    final t = _text(
+      {
+        'name': 'Oats',
+        'meal_slot': 'breakfast',
+        'per_serving': {'calories': 300, 'protein_g': 10.6, 'fat_g': null},
+        'foods': [
+          _food('a', 'Rolled oats', {'protein_g': 10.6}),
+          _food('b', 'Gel', {'meal_slot': 'snack'}),
+          _food('c', 'Honey'),
+        ],
+      },
+      {
+        'name': 'Big oats',
+        'meal_slot': null,
+        'per_serving': {'calories': 420, 'protein_g': 34.6, 'fat_g': null},
+        'foods': [
+          _food('b', 'Gel', {'meal_slot': 'snack'}),
+          _food('a', 'Jumbo oats', {'protein_g': 12}),
+          _food(null, 'Whey', {'protein_g': 24}),
+        ],
+      },
+    );
+    expect(_lines(t), [
+      'Name: Oats > Big oats',
+      'Meal: Breakfast > ',
+      'One serving: 300 kcal + 10.6 g protein > 420 kcal + 34.6 g protein',
+      'Rolled oats: Rolled oats + 100 kcal, 10.6 g protein > Jumbo oats + 100 kcal, 12 g protein',
+      'Honey: 100 kcal > ',
+      'Whey:  > 100 kcal, 24 g protein',
+      'Order of foods: Rolled oats + Gel > Gel + Jumbo oats',
+    ]);
+    expect(t.partial, isFalse);
+    expect(changeRequestKind(_l10n, _edit({}, {}, kind: 'saved_meal')),
+        'Saved meal');
+  });
+
+  test('a recipe shows its servings and how much of each ingredient goes in',
+      () {
+    final t = _text(
+      {
+        'servings': 2,
+        'foods': [
+          _food('a', 'Mince', {'quantity': 1.5}),
+          _food('b', 'Salt', {'quantity': 1, 'calories': null}),
+        ],
+      },
+      {
+        'servings': 4,
+        'foods': [
+          _food('a', 'Mince', {'quantity': 2}),
+          _food('b', 'Salt', {'quantity': 3, 'calories': null}),
+        ],
+      },
+    );
+    expect(_lines(t), [
+      'Servings it makes: 2 > 4',
+      'Mince: 1.5 × (100 kcal) > 2 × (100 kcal)',
+      'Salt: Nothing entered > 3 × (Nothing entered)',
+    ]);
+    expect(t.partial, isFalse);
+    expect(changeRequestKind(_l10n, _edit({}, {}, kind: 'recipe')), 'Recipe');
+  });
+
   test('what cannot be shown is said, never left out', () {
     final unknown = _text({'rest': 60}, {'rest': 90});
     expect(_lines(unknown), ['Another detail: 60 > 90']);
@@ -132,6 +215,18 @@ void main() {
           'sets': [_s('Squat', 5, 100, {'tempo': 2})],
         },
       ),
+      _text({'foods': 'two'}, {'foods': <dynamic>[]}),
+      _text({
+        'foods': [_food('a', 'Egg', {'fiber_g': 1})],
+      }, {
+        'foods': [_food('a', 'Eggs')],
+      }),
+      _text({
+        'foods': [_food('a', 'Egg', {'calories': 100.001})],
+      }, {
+        'foods': [_food('a', 'Egg', {'calories': 100.002})],
+      }),
+      _text({'per_serving': {'fiber_g': 1}}, {'per_serving': <String, dynamic>{}}),
       _text({'title': 'a'}, null),
       _text(const {}, const {}),
       changeText(_l10n, 'en', _edit({'title': 'a'}, {'title': 'b'}, action: 'merge')),

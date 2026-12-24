@@ -32,6 +32,9 @@ typedef DeleteFacts = ({
 String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
     switch (r.itemKind) {
       'gym_workout' => l10n.recentlyDeletedKindWorkout,
+      'water_day' => l10n.nutritionWater,
+      'saved_meal' => l10n.waitingKindSavedMeal,
+      'recipe' => l10n.waitingKindRecipe,
       _ => l10n.waitingKindOther,
     };
 
@@ -44,10 +47,26 @@ String changeRequestName(AppLocalizations l10n, ChangeRequest r) {
 }
 
 DateTime? changeRequestDate(ChangeRequest r) =>
-    r.itemDate ?? parseIsoStrictValue(r.before['started_at']);
+    r.itemDate ??
+    parseIsoStrictValue(r.before['started_at']) ??
+    changeRequestDay(r);
+
+/// The calendar day a request about water is for. A day has no zone: read as
+/// an instant it would show as the day before, west of Greenwich.
+DateTime? changeRequestDay(ChangeRequest r) {
+  final day = r.before['day'];
+  return day is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)
+      ? DateTime.tryParse(day)
+      : null;
+}
 
 const _fieldOrder = [
   'title',
+  'name',
+  'meal_slot',
+  'servings',
+  'per_serving',
+  'water_ml',
   'started_at',
   'duration_s',
   'notes',
@@ -56,7 +75,11 @@ const _fieldOrder = [
 ];
 
 String _label(AppLocalizations l10n, String key) => switch (key) {
-      'title' => l10n.waitingFieldName,
+      'title' || 'name' => l10n.waitingFieldName,
+      'meal_slot' => l10n.nutritionMealSlot,
+      'servings' => l10n.waitingFieldServings,
+      'per_serving' => l10n.waitingFieldPerServing,
+      'water_ml' => l10n.waitingFieldWater,
       'started_at' => l10n.waitingFieldStart,
       'duration_s' => l10n.waitingFieldLength,
       'notes' => l10n.waitingFieldNotes,
@@ -64,6 +87,35 @@ String _label(AppLocalizations l10n, String key) => switch (key) {
       'set_count' => l10n.waitingFieldSets,
       _ => l10n.waitingFieldOther,
     };
+
+String _slot(AppLocalizations l10n, String slot) => switch (slot) {
+      'breakfast' => l10n.nutritionSlotBreakfast,
+      'lunch' => l10n.nutritionSlotLunch,
+      'dinner' => l10n.nutritionSlotDinner,
+      'snack' => l10n.nutritionSlotSnack,
+      _ => slot,
+    };
+
+const _amounts = {'calories', 'protein_g', 'carbs_g', 'fat_g'};
+
+/// The amounts that are known, in the order the diary shows them.
+List<String> _amountParts(
+    AppLocalizations l10n, String tag, Map<Object?, Object?> v) {
+  String? n(String key) =>
+      v[key] is num ? formatTrimmed((v[key]! as num).toDouble(), tag) : null;
+  return [
+    if (n('calories') case final kcal?) '$kcal ${l10n.runUnitKcal}',
+    if (n('protein_g') case final g?) l10n.waitingProtein(g),
+    if (n('carbs_g') case final g?) l10n.waitingCarbs(g),
+    if (n('fat_g') case final g?) l10n.waitingFat(g),
+  ];
+}
+
+/// Every millilitre shows, so two different totals never read the same.
+String _litres(num ml, String tag) {
+  final litres = ml / 1000;
+  return '${ml % 10 == 0 ? formatTrimmed(litres, tag) : formatFixed(litres, 3, tag)} L';
+}
 
 /// Null for a value that cannot be put in words.
 List<String>? _fieldText(
@@ -74,12 +126,18 @@ List<String>? _fieldText(
       final at = parseIsoStrictValue(v);
       return at == null ? null : [formatDateTime(at, tag)];
     }
+    if (key == 'meal_slot') return [_slot(l10n, v)];
     return v.trim().isEmpty ? const [] : [v.trim()];
   }
   if (v is num) {
-    return key == 'duration_s'
-        ? [formatSpokenDuration(l10n, spokenDuration(v))]
-        : [formatTrimmed(v.toDouble(), tag)];
+    return switch (key) {
+      'duration_s' => [formatSpokenDuration(l10n, spokenDuration(v))],
+      'water_ml' => [_litres(v, tag)],
+      _ => [formatTrimmed(v.toDouble(), tag)],
+    };
+  }
+  if (key == 'per_serving' && v is Map && v.keys.every(_amounts.contains)) {
+    return _amountParts(l10n, tag, v);
   }
   return null;
 }
@@ -229,6 +287,86 @@ ChangeText _setLines(
   return (lines: lines, partial: partial || lines.isEmpty);
 }
 
+typedef _Food = ({
+  String? id,
+  String name,
+  String text,
+  Map<Object?, Object?> raw,
+});
+
+const _foodKeys = {'id', 'item_name', 'meal_slot', 'quantity', ..._amounts};
+
+/// Null when it is not a list of foods.
+List<_Food>? _readFoods(AppLocalizations l10n, String tag, Object? v) {
+  if (v == null) return const [];
+  if (v is! List) return null;
+  String? words(Object? s) =>
+      s is String && s.trim().isNotEmpty ? s.trim() : null;
+  final out = <_Food>[];
+  for (final f in v) {
+    if (f is! Map) return null;
+    final parts = _amountParts(l10n, tag, f);
+    final amounts = parts.isEmpty
+        ? l10n.waitingEmptySet
+        : formatList(l10n, parts, kind: ListKind.plain);
+    final quantity = f['quantity'];
+    final shown = quantity is num && quantity != 1
+        ? '${formatTrimmed(quantity.toDouble(), tag)} × ($amounts)'
+        : amounts;
+    final slot = words(f['meal_slot']);
+    out.add((
+      id: words(f['id']),
+      name: words(f['item_name']) ?? l10n.waitingFieldOther,
+      text: slot == null
+          ? shown
+          : formatList(l10n, [_slot(l10n, slot), shown], kind: ListKind.plain),
+      raw: f,
+    ));
+  }
+  return out;
+}
+
+/// Foods are matched by id, so a renamed one is one change and not two.
+ChangeText _foodLines(
+    AppLocalizations l10n, List<_Food> before, List<_Food> after) {
+  final lines = <ChangeLine>[];
+  var partial = [...before, ...after].any((f) => f.raw.entries
+      .any((e) => e.value != null && !_foodKeys.contains(e.key)));
+  _Food? kept(_Food f, List<_Food> side) =>
+      f.id == null ? null : side.where((o) => o.id == f.id).firstOrNull;
+  for (final f in before) {
+    final now = kept(f, after);
+    if (now == null) {
+      lines.add((label: f.name, before: [f.text], after: const []));
+    } else if (f.name != now.name) {
+      lines.add((
+        label: f.name,
+        before: [f.name, f.text],
+        after: [now.name, now.text],
+      ));
+    } else if (f.text != now.text) {
+      lines.add((label: f.name, before: [f.text], after: [now.text]));
+    } else if (!_same(f.raw, now.raw)) {
+      partial = true;
+    }
+  }
+  for (final f in after) {
+    if (kept(f, before) == null) {
+      lines.add((label: f.name, before: const [], after: [f.text]));
+    }
+  }
+  final from = [for (final f in before) if (kept(f, after) != null) f];
+  final to = [for (final f in after) if (kept(f, before) != null) f];
+  if (!_same([for (final f in from) f.id], [for (final f in to) f.id])) {
+    lines.add((
+      label: l10n.waitingFieldFoodOrder,
+      before: [for (final f in from) f.name],
+      after: [for (final f in to) f.name],
+    ));
+  }
+  return (lines: lines, partial: partial || lines.isEmpty);
+}
+
 /// What a waiting or applied edit changes, and nothing it leaves alone.
 ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
   final after = r.after ?? const <String, dynamic>{};
@@ -248,6 +386,18 @@ ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
       final sets = _setLines(l10n, a, b);
       lines.addAll(sets.lines);
       partial = partial || sets.partial;
+      continue;
+    }
+    if (key == 'foods') {
+      final a = _readFoods(l10n, tag, from);
+      final b = _readFoods(l10n, tag, to);
+      if (a == null || b == null) {
+        partial = true;
+        continue;
+      }
+      final foods = _foodLines(l10n, a, b);
+      lines.addAll(foods.lines);
+      partial = partial || foods.partial;
       continue;
     }
     final a = _fieldText(l10n, tag, key, from);

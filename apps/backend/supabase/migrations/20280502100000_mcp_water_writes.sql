@@ -1,5 +1,6 @@
--- A connected app adds water the runner says they drank, corrects what it
--- added, and, at the edit level, sets a day's total (issue #1684 P5.6,
+-- A connected app adds water the runner says they drank and corrects what it
+-- added; a day's total, mostly the runner's own taps, it can only ask to change
+-- (20280507100000, § 3235) (issue #1684 P5.6,
 -- decisions § 3227). Behind `mcp_water_write` and page 3's `water_write`, both
 -- from 20280429090000; off.
 --
@@ -467,67 +468,7 @@ begin
 end;
 $$;
 
--- The day's total itself, which is mostly the runner's own taps: the edit level,
--- a yes to this change, and the total as they were shown it, so a tap that
--- landed since is not written over. Taps still waiting on a phone are changes,
--- so they are counted on top when they arrive.
-create or replace function public.mcp_set_water_total(
-  p_runner_agreed boolean,
-  p_day date,
-  p_current_ml integer,
-  p_amount numeric,
-  p_unit text
-)
-returns jsonb
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare
-  v_uid uuid := private.mcp_water_write_gate();
-  v_new integer;
-  v_was integer;
-begin
-  perform private.mcp_require_level('edit');
-  if not private.mcp_food_log_enabled() then
-    raise exception 'Connected apps cannot see the day''s water, so they cannot change its total.' using errcode = 'MCPF1';
-  end if;
-  if p_runner_agreed is not true then
-    raise exception 'Show the runner the change and ask first; send runner_agreed: true only after they say yes.'
-      using errcode = 'MCPV1';
-  end if;
-  if p_day is null then
-    raise exception 'A date is needed.' using errcode = 'MCPV1';
-  end if;
-  perform private.mcp_water_day(v_uid, p_day);
-  v_new := private.mcp_water_ml(p_amount, p_unit);
-
-  select w.ml into v_was from public.water_intake w where w.user_id = v_uid and w.day = p_day for update;
-  if v_was is distinct from v_new then
-    if v_was is distinct from p_current_ml then
-      raise exception 'The day''s water is not the current_ml you sent: it was changed since, or misread. Read it again with get_nutrition_targets and ask the runner.'
-        using errcode = 'MCPV1';
-    end if;
-    -- A tap that created the day since the read above makes this update nothing.
-    insert into public.water_intake as w (user_id, day, ml)
-    values (v_uid, p_day, v_new)
-    on conflict (user_id, day) do update
-      set ml = excluded.ml, app_ml = least(w.app_ml, excluded.ml), updated_at = now()
-      where w.ml is not distinct from v_was;
-    if not found then
-      raise exception 'The day''s water changed just now. Read it again with get_nutrition_targets and ask the runner.'
-        using errcode = 'MCPV1';
-    end if;
-  end if;
-  return jsonb_build_object('date', p_day, 'previous_ml', v_was, 'day_total_ml', v_new,
-                            'changed', v_was is distinct from v_new);
-end;
-$$;
-
 revoke execute on function public.mcp_add_water(jsonb) from public, anon, authenticated;
 revoke execute on function public.mcp_correct_added_water(uuid, numeric, text) from public, anon, authenticated;
-revoke execute on function public.mcp_set_water_total(boolean, date, integer, numeric, text) from public, anon, authenticated;
 grant execute on function public.mcp_add_water(jsonb) to mcp_connector, service_role;
 grant execute on function public.mcp_correct_added_water(uuid, numeric, text) to mcp_connector, service_role;
-grant execute on function public.mcp_set_water_total(boolean, date, integer, numeric, text) to mcp_connector, service_role;

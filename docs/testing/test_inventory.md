@@ -1206,7 +1206,7 @@ Pure tests for the Open Food Facts client (`food_search.ts`, injectable-fetcher 
 
 Pure tests for the daily nutrition aggregation (`nutrition_totals.ts`; Dart twin `nutrition_totals_test.dart`). `sumMacros` sums fields treating null as zero (zeros for an empty day); `groupByMealSlot` orders slots and omits empty ones (null slot folds into snack); `ringFraction` clamps to [0,1] and returns null on a missing/zero target.
 
-### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (87 widget) · `nutrition_log_sheet_test.dart` (65 widget)
+### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (88 widget) · `nutrition_log_sheet_test.dart` (65 widget)
 
 Dart twins of the web nutrition pure logic (equal counts) plus the mobile-only screen/widget coverage: `nutrition_screen_test.dart` (four meals, summary and water with nothing logged, a logged food under its meal with calories, water increment, and what the page must not get wrong: a loading or failed day never reads as 0 or empty, a usual food lands on the tapped day and account and Undo takes back only it, a stuck push holds up no refresh, one account's data never shows for another) and `nutrition_log_sheet_test.dart` (recent and saved foods added in one tap with the form staying open, manual entry logs to the store, Open Food Facts results render via the injected fetcher, and the barcode camera page keeps its back button, title and hint clear of the status and 3-button nav bars while the camera runs under both). Each new part of the page has its own suite: `nutrition_day_picker_test.dart`, `nutrition_summary_card_test.dart`, `nutrition_meal_card_test.dart`, `nutrition_water_card_test.dart`, `nutrition_edit_sheet_test.dart` and `food_memory_test.dart`. The iOS twin runs the same files byte-for-byte.
 
@@ -1685,7 +1685,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2199 deno tests across 164 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2202 deno tests across 166 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1741,7 +1741,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,093 declared tests across 766 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,094 declared tests across 766 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3689,7 +3689,7 @@ Pins migration `20280504100000` (decisions § 3229): a goal time drafted, saved,
 
 Generated by `plan_goal_repace.test.ts`: the paces and VDOT the plan editor works out for each case, against the SQL copy.
 
-### `apps/backend/supabase/tests/mcp_water_writes_test.sql` — 69 tests
+### `apps/backend/supabase/tests/mcp_water_writes_test.sql` — 58 tests
 
 Pins migration `20280502100000` (decisions § 3227): an app's addition and the phone's own taps add up in either order, a retry adds nothing, a correction in ml or fl oz, an undo after the runner tapped the water off, the move of a device's old counts, the limits, the runner's own day, consent and its withdrawal, the edit level and changed-total check for a whole total, the switch, the consent page and the grants.
 
@@ -3705,7 +3705,7 @@ Pins migration `20280503100000` (decisions § 3228): the list's fields, order an
 
 Generated from `fixtures/saved_meal_log_cases.json` by `saved_meal_log.test.ts` (`SAVED_MEAL_LOG_WRITE=1`): `private.saved_meal_entries` gives the entries both clients write.
 
-### `apps/backend/supabase/functions/mcp/saved_meal_tools.test.ts` — 7 tests
+### `apps/backend/supabase/functions/mcp/saved_meal_tools.test.ts` — 8 tests
 
 The flags, reply shape, withheld names, bad input, refusals, and bounds equal to the SQL's (decisions § 3228).
 
@@ -3713,15 +3713,19 @@ The flags, reply shape, withheld names, bad input, refusals, and bounds equal to
 
 The web helpers against each case in `fixtures/saved_meal_log_cases.json` (one declaration), and that the generated pgTAP file is current. `saved_meal_log_cases_test.dart` holds the Dart helpers to the same answers in both twins.
 
-### `apps/backend/supabase/tests/change_requests_test.sql` — 107 tests
+### `apps/backend/supabase/tests/change_requests_test.sql` — 128 tests
 
 Pins migration `20280430100000` (decisions § 3221): asking stores the exact values and changes nothing; the fields and values refused; an approved edit and delete against the same change made in the app by a second runner, and their exact undo; refused, stale, expired, reused and another runner's; page, level, switch, revoked connection and a client's token; the three limits; and the purge, consent withdrawal and account deletion.
+
+### `apps/backend/supabase/tests/change_requests_water_and_meals_test.sql` — 72 tests
+
+The other kinds a connected app may ask about (decisions § 3235): a day's water, a saved meal and a recipe asked for, approved, stale and undone; what the app is told; the level and switches each needs; and the waiting requests closed when an app is removed or set below the edit level.
 
 ### `apps/backend/supabase/functions/mcp/own_data_tools.test.ts` — 9 tests
 
 The three tools behind `own_data_write`: what is sent on, that no argument can say the runner agreed, that every reply says nothing has changed and where to answer, each way a repeat can stand, and the limits against the migration.
 
-### `apps/web/src/lib/settings/change_requests.test.ts` — 14 tests
+### `apps/web/src/lib/settings/change_requests.test.ts` — 17 tests
 
 Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card).
 

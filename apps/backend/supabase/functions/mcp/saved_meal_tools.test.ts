@@ -7,6 +7,7 @@ import {
   SAVED_MEAL_NAME_WITHHELD_NOTE,
   SAVED_MEAL_TEXT_NOTICE,
   type SavedMealDeps,
+  type SavedMealFood,
   savedMealLogRow,
   type SavedMealRow,
 } from './saved_meal_tools.ts';
@@ -49,6 +50,17 @@ const ENTRY = {
   logged_by_connector: true,
 };
 
+const FOOD: SavedMealFood = {
+  food_id: '3f000000-0000-4000-8000-000000001201',
+  item_name: 'Mince',
+  meal_slot: null,
+  quantity: 1.5,
+  calories: 250,
+  protein_g: 26,
+  carbs_g: 0,
+  fat_g: 15,
+};
+
 function setup(
   o: { flags?: Partial<ToolFlags>; row?: Partial<SavedMealRow>; none?: boolean; entry?: Partial<Record<keyof typeof ENTRY, unknown>>; repeated?: boolean; fail?: Error; dayFails?: boolean } = {},
 ) {
@@ -58,6 +70,11 @@ function setup(
       calls.push({ dep: 'list' });
       const row = { ...MEAL, ...o.row, user_id: 'user-a', ingredients: ['Mince'] } as SavedMealRow;
       return o.fail ? Promise.reject(o.fail) : Promise.resolve({ saved_meals: o.none ? [] : [row], truncated: false });
+    },
+    get: (_token, args) => {
+      calls.push({ dep: 'get', args });
+      const foods = [{ ...FOOD, external_id: 'off:5000000000001' }, { ...FOOD, item_name: null }];
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ ...MEAL, ...o.row, food_list: foods, user_id: 'user-a' });
     },
     log: (_token, args) => {
       calls.push({ dep: 'log', args });
@@ -107,9 +124,9 @@ Deno.test('the list needs its own flag, and the log the food log flags as well',
   const names = async (flags: Partial<ToolFlags>) =>
     (await rpc(setup({ flags }).handler, 'tools/list')).result.tools.map((t: { name: string }) => t.name)
       .filter((n: string) => n.includes('saved_meal')).sort();
-  assertEquals(await names(ALL_ON), ['list_saved_meals', 'log_saved_meal']);
-  assertEquals(await names({ saved_meals: true }), ['list_saved_meals']);
-  assertEquals(await names({ saved_meals: true, food_log: true }), ['list_saved_meals']);
+  assertEquals(await names(ALL_ON), ['get_saved_meal', 'list_saved_meals', 'log_saved_meal']);
+  assertEquals(await names({ saved_meals: true }), ['get_saved_meal', 'list_saved_meals']);
+  assertEquals(await names({ saved_meals: true, food_log: true }), ['get_saved_meal', 'list_saved_meals']);
   assertEquals(await names({ food_log: true, food_write: true }), []);
 });
 
@@ -124,6 +141,20 @@ Deno.test('list_saved_meals gives each one as the database worked it out, and no
 
   const none = (await call(setup({ none: true }).handler, 'list_saved_meals')).result;
   assertEquals(none.content[0].text, 'The runner has no saved meals or recipes.');
+});
+
+Deno.test('get_saved_meal gives the foods with the ids an edit keeps them by, and nothing else of their rows', async () => {
+  const { handler, calls } = setup();
+  const one = (await call(handler, 'get_saved_meal', { saved_meal_id: MEAL_ID })).result;
+  assertEquals(calls, [{ dep: 'get', args: MEAL_ID }]);
+  assertEquals(one.structuredContent, {
+    ...MEAL,
+    food_list: [FOOD, { ...FOOD, item_name: null }],
+    names_note: SAVED_MEAL_NAME_WITHHELD_NOTE,
+    notice: SAVED_MEAL_TEXT_NOTICE,
+  });
+  refusedText(await call(handler, 'get_saved_meal', { saved_meal_id: 'oats' }));
+  assertEquals(calls.length, 1);
 });
 
 Deno.test('log_saved_meal sends the id and the servings, never an amount, and answers as log_food does', async () => {
@@ -177,12 +208,12 @@ Deno.test('a refusal is passed on in words, and a fault of ours is not', async (
   }
 });
 
-Deno.test('the bounds and the missing edit are what the tools say, and the function holds the same ones', async () => {
+Deno.test('the bounds are what the tools say, and the function holds the same ones', async () => {
   const sql = await Deno.readTextFile(MIGRATION);
   assertStringIncludes(sql, `c_max_servings constant integer := ${SAVED_MEAL_MAX_SERVINGS};`);
   assertStringIncludes(sql, `v_servings < ${SAVED_MEAL_MIN_SERVINGS} or v_servings > c_max_servings`);
   const tools = (await rpc(setup().handler, 'tools/list')).result.tools as Array<{ name: string; description: string }>;
   const text = (name: string) => tools.find((t) => t.name === name)!.description;
-  assertStringIncludes(text('list_saved_meals'), 'cannot be made, changed or deleted from here');
-  assertStringIncludes(text('log_saved_meal'), 'cannot be changed from here');
+  assertStringIncludes(text('list_saved_meals'), 'making or deleting one is for the runner');
+  assertStringIncludes(text('log_saved_meal'), 'the saved meal itself is not changed');
 });

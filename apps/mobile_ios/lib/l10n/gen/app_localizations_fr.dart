@@ -9789,6 +9789,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingKindOther => 'Un élément que vous avez enregistré';
 
   @override
+  String get waitingKindSavedMeal => 'Repas enregistré';
+
+  @override
+  String get waitingKindRecipe => 'Recette';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -9848,6 +9854,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingEmptySet => 'Rien de saisi';
 
   @override
+  String waitingProtein(String n) {
+    return '$n g de protéines';
+  }
+
+  @override
+  String waitingCarbs(String n) {
+    return '$n g de glucides';
+  }
+
+  @override
+  String waitingFat(String n) {
+    return '$n g de lipides';
+  }
+
+  @override
   String waitingReps(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -9882,7 +9903,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get waitingFieldServings => 'Portions obtenues';
+
+  @override
+  String get waitingFieldPerServing => 'Une portion';
+
+  @override
+  String get waitingFieldWater => 'Total du jour';
+
+  @override
   String get waitingFieldOrder => 'Ordre des exercices';
+
+  @override
+  String get waitingFieldFoodOrder => 'Ordre des aliments';
 
   @override
   String get waitingFieldOther => 'Autre détail';
@@ -9934,7 +9967,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String waitingStale(String name) {
-    return '$name a été modifié après la demande de l\'app, donc rien n\'a changé.';
+    return 'Quelque chose a changé après la demande de l\'app, donc $name reste tel quel.';
   }
 
   @override
@@ -9962,7 +9995,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String waitingUndoStale(String name) {
-    return '$name a de nouveau été modifié depuis, donc l\'annulation est impossible.';
+    return 'Quelque chose a changé depuis, donc $name ne peut pas être rétabli pour l\'instant.';
   }
 
   @override

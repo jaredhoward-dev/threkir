@@ -1,9 +1,10 @@
 /// Water from a connected app (issue #1684 P5.6, decisions § 3227): add what the
-/// runner says they drank, correct what this app added, and, at the edit level,
-/// set a day's total. Each tool is one SECURITY DEFINER function behind the
-/// `mcp_water_write` flag (migration 20280502100000), which converts the unit,
-/// works out the runner's day and holds the limits; this file describes the
-/// tools and words what comes back.
+/// runner says they drank, and correct what this app added. A day's total holds
+/// the runner's own taps, so changing it is only asked for
+/// (request_water_total, own_data_tools.ts). Each tool is one SECURITY DEFINER
+/// function behind the `mcp_water_write` flag (migration 20280502100000), which
+/// converts the unit, works out the runner's day and holds the limits; this
+/// file describes the tools and words what comes back.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
 import { DATE_PATTERN, isUuid, UUID_PATTERN } from './sessions.ts';
@@ -13,14 +14,6 @@ import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
 export type WaterUnit = 'ml' | 'fl_oz';
 export type WaterAdd = { request_id: string; amount: number; unit: WaterUnit; date?: string };
 export type WaterCorrection = { addition_id: string; amount: number; unit: WaterUnit };
-export type WaterTotalChange = {
-  runner_agreed: true;
-  date: string;
-  current_ml: number | null;
-  amount: number;
-  unit: WaterUnit;
-};
-
 type WaterAddition = {
   addition_id: string;
   date: string;
@@ -30,13 +23,11 @@ type WaterAddition = {
 };
 export type AddedWater = WaterAddition & { repeated: boolean };
 export type CorrectedWater = WaterAddition & { previous_ml: number; changed: boolean; already_taken_off_ml: number };
-export type WaterTotal = { date: string; previous_ml: number | null; day_total_ml: number; changed: boolean };
 
 export interface WaterDeps {
   /// Each throws a TrainingWriteError for a refusal its function raised.
   add: (token: string, water: WaterAdd) => Promise<AddedWater>;
   correct: (token: string, change: WaterCorrection) => Promise<CorrectedWater>;
-  setTotal: (token: string, change: WaterTotalChange) => Promise<WaterTotal>;
 }
 
 export function waterErrorText(err: unknown): string | null {
@@ -77,15 +68,9 @@ export function correctedText(r: CorrectedWater): string {
   return `${head}${already} ${totalText(r)}`;
 }
 
-export function totalSetText(r: WaterTotal): string {
-  if (!r.changed) return `The total for ${r.date} was already ${r.day_total_ml} ml; nothing was changed.`;
-  const was = r.previous_ml === null ? 'nothing was logged before' : `it was ${r.previous_ml} ml`;
-  return `The total for ${r.date} is now ${r.day_total_ml} ml; ${was}. To undo, set it back after the runner agrees.`;
-}
-
-const amountSchema = (description: string, minimum: number) =>
+export const amountSchema = (description: string, minimum: number) =>
   ({ type: 'number', minimum, maximum: 20000, description }) as const;
-const UNIT = {
+export const WATER_UNIT = {
   type: 'string',
   enum: ['ml', 'fl_oz'],
   description: 'What amount is in: ml, or fl_oz for US fluid ounces.',
@@ -110,9 +95,6 @@ async function answer<B extends Record<string, unknown>>(write: () => Promise<B>
 export function registerWaterTools(
   server: McpServer,
   deps: WaterDeps,
-  /// Whether this app may read the day's water, without which its total can be
-  /// neither shown nor set.
-  readsTotal: boolean,
   tokenOf: (authInfo: unknown) => string,
 ): void {
   server.registerTool(
@@ -126,7 +108,7 @@ export function registerWaterTools(
         properties: {
           request_id: REQUEST_ID_SCHEMA,
           amount: amountSchema('How much they drank, more than 0.', 0),
-          unit: UNIT,
+          unit: WATER_UNIT,
           date: { type: 'string', pattern: DATE_PATTERN, description: 'The day they drank it, YYYY-MM-DD (default today).' },
         },
         required: ['request_id', 'amount', 'unit'],
@@ -148,7 +130,7 @@ export function registerWaterTools(
         properties: {
           addition_id: { type: 'string', pattern: UUID_PATTERN, description: 'The addition_id add_water returned.' },
           amount: amountSchema('What the addition should be; 0 takes it back.', 0),
-          unit: UNIT,
+          unit: WATER_UNIT,
         },
         required: ['addition_id', 'amount', 'unit'],
         additionalProperties: false,
@@ -159,34 +141,5 @@ export function registerWaterTools(
       isUuid(args.addition_id)
         ? answer(() => deps.correct(tokenOf(ctx.http?.authInfo), args), correctedText)
         : refusal('"addition_id" is not an id add_water returned.'),
-  );
-
-  if (!readsTotal) return;
-  server.registerTool(
-    'set_water_total',
-    {
-      title: 'Set the water total for a day',
-      description:
-        'Replaces the whole water total for one day, the runner\'s own taps included. Use it only when the runner says the total is wrong; to add a drink use add_water, and to fix one you added use correct_added_water. Read the day with get_nutrition_targets first, show the runner the old total and the new one, and ask; send runner_agreed true only after they say yes. current_ml is that day\'s "water.drunk_ml", null when none was logged: when it has changed since, the call is refused. At most 30 days back. Taps still waiting on the runner\'s phone are added on top when it next connects. "previous_ml" in the reply is what to set to undo it. Works only while the runner allows this app to edit.',
-      inputSchema: strictInput<WaterTotalChange>({
-        type: 'object',
-        properties: {
-          runner_agreed: { type: 'boolean', const: true, description: 'The runner saw this change and said yes.' },
-          date: { type: 'string', pattern: DATE_PATTERN, description: 'The day, YYYY-MM-DD.' },
-          current_ml: {
-            type: ['integer', 'null'],
-            minimum: 0,
-            maximum: 20000,
-            description: 'The total now, as get_nutrition_targets gave it; null when none was logged.',
-          },
-          amount: amountSchema('The new total for the whole day.', 0),
-          unit: UNIT,
-        },
-        required: ['runner_agreed', 'date', 'current_ml', 'amount', 'unit'],
-        additionalProperties: false,
-      }),
-      annotations: { ...WRITE, destructiveHint: true },
-    },
-    (args, ctx) => answer(() => deps.setTotal(tokenOf(ctx.http?.authInfo), args), totalSetText),
   );
 }

@@ -9011,6 +9011,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingKindOther => 'あなたの記録';
 
   @override
+  String get waitingKindSavedMeal => '保存した食事';
+
+  @override
+  String get waitingKindRecipe => 'レシピ';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind、$date';
   }
@@ -9066,6 +9072,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingEmptySet => '入力なし';
 
   @override
+  String waitingProtein(String n) {
+    return 'たんぱく質 $n g';
+  }
+
+  @override
+  String waitingCarbs(String n) {
+    return '炭水化物 $n g';
+  }
+
+  @override
+  String waitingFat(String n) {
+    return '脂質 $n g';
+  }
+
+  @override
   String waitingReps(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -9099,7 +9120,19 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get waitingFieldServings => '何人前';
+
+  @override
+  String get waitingFieldPerServing => '1人前';
+
+  @override
+  String get waitingFieldWater => '1日の合計';
+
+  @override
   String get waitingFieldOrder => '種目の順番';
+
+  @override
+  String get waitingFieldFoodOrder => '食品の順番';
 
   @override
   String get waitingFieldOther => 'その他の項目';
@@ -9149,7 +9182,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String waitingStale(String name) {
-    return 'アプリの依頼後に $name が編集されたため、何も変更していません。';
+    return 'アプリの依頼後に記録が変わったため、$name はそのままにしました。';
   }
 
   @override
@@ -9175,7 +9208,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String waitingUndoStale(String name) {
-    return '$name はその後また編集されたため、取り消せません。';
+    return 'その後に記録が変わったため、$name は今は元に戻せません。';
   }
 
   @override

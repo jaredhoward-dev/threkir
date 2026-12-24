@@ -9653,6 +9653,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingKindOther => 'Something you logged';
 
   @override
+  String get waitingKindSavedMeal => 'Saved meal';
+
+  @override
+  String get waitingKindRecipe => 'Recipe';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -9710,6 +9716,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingEmptySet => 'Nothing entered';
 
   @override
+  String waitingProtein(String n) {
+    return '$n g protein';
+  }
+
+  @override
+  String waitingCarbs(String n) {
+    return '$n g carbs';
+  }
+
+  @override
+  String waitingFat(String n) {
+    return '$n g fat';
+  }
+
+  @override
   String waitingReps(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -9744,7 +9765,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get waitingFieldServings => 'Servings it makes';
+
+  @override
+  String get waitingFieldPerServing => 'One serving';
+
+  @override
+  String get waitingFieldWater => 'Total for the day';
+
+  @override
   String get waitingFieldOrder => 'Order of exercises';
+
+  @override
+  String get waitingFieldFoodOrder => 'Order of foods';
 
   @override
   String get waitingFieldOther => 'Another detail';
@@ -9795,7 +9828,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String waitingStale(String name) {
-    return '$name was edited after the app asked, so nothing was changed.';
+    return 'Something changed after the app asked, so $name was left as it is.';
   }
 
   @override
@@ -9823,7 +9856,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String waitingUndoStale(String name) {
-    return '$name was edited again since, so it can\'t be undone.';
+    return 'Something has changed since, so $name can\'t be put back now.';
   }
 
   @override

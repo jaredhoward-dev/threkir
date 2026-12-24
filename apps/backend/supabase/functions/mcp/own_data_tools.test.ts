@@ -14,11 +14,21 @@ import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
 const WORKOUT_ID = '6c000000-0000-4000-8000-00000000011a';
-const TOOLS = ['list_waiting_changes', 'request_gym_workout_delete', 'request_gym_workout_edit'];
+const MEAL_ID = '7c000000-0000-4000-8000-000000000101';
+const TOOLS = ['list_waiting_changes', 'request_gym_workout_delete', 'request_gym_workout_edit', 'request_saved_meal_edit', 'request_water_total'];
 const EDIT = { request_id: 'req-own-0001', workout_id: WORKOUT_ID, title: 'Leg day', notes: null };
 const DELETE = { request_id: 'req-own-0002', workout_id: WORKOUT_ID };
+const WATER = { request_id: 'req-own-0003', date: '2026-12-22', amount: 64, unit: 'fl_oz' };
+const MEAL = { request_id: 'req-own-0004', saved_meal_id: MEAL_ID, meal_slot: null, foods: [{ food_id: MEAL_ID, calories: 210 }, { item_name: 'Milk' }] };
+const REQUESTS = [
+  ['request_gym_workout_edit', EDIT],
+  ['request_gym_workout_delete', DELETE],
+  ['request_water_total', WATER],
+  ['request_saved_meal_edit', MEAL],
+] as const;
 const ASKED: AskedChange = {
   change_id: '6c000000-0000-4000-8000-0000000000f1',
+  kind: 'gym_workout',
   workout_id: WORKOUT_ID,
   started_at: '2026-12-18T23:00:00+00:00',
   action: 'edit',
@@ -35,14 +45,17 @@ function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number } = 
     return o.fail ? Promise.reject(o.fail) : Promise.resolve(reply);
   };
   const { repeated: _, ...waiting } = ASKED;
+  const { workout_id: _w, started_at: _s, ...other } = ASKED;
   const ownData: OwnDataDeps = {
     requestWorkoutEdit: dep('edit', ASKED),
     requestWorkoutDelete: dep('delete', { ...ASKED, action: 'delete' as const, fields: null }),
+    requestWaterTotal: dep('water', { ...other, kind: 'water_day' as const, date: '2026-12-22', fields: ['water_ml'] }),
+    requestSavedMealEdit: dep('meal', { ...other, kind: 'saved_meal' as const, saved_meal_id: MEAL_ID, fields: ['foods', 'meal_slot'] }),
     waitingChanges: dep('list', [waiting]),
   };
   const handler = makeMcpHandler(testDeps({
     ownData,
-    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true, ...o.flags }),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true, water_write: true, food_log: true, saved_meals: true, ...o.flags }),
     readConsentPage: () => Promise.resolve(o.page ?? 3),
     reportFailure: () => Promise.resolve(),
   }));
@@ -72,30 +85,33 @@ async function rpc(handler: ReturnType<typeof makeMcpHandler>, method: string, p
 }
 const call = (handler: ReturnType<typeof makeMcpHandler>, name: string, args: unknown) => rpc(handler, 'tools/call', { name, arguments: args });
 
-Deno.test('the three tools are served only on their own flag', async () => {
+Deno.test('the requests are served only on their own flag, and one about water or a saved meal only where the app can see it', async () => {
   const names = async (flags: Partial<ToolFlags>) =>
     (await rpc(setup({ flags }).handler, 'tools/list')).tools
       .map((t: { name: string }) => t.name).filter((n: string) => TOOLS.includes(n)).sort();
   assertEquals(await names({}), TOOLS);
+  const without = (name: string) => TOOLS.filter((t) => t !== name);
+  assertEquals(await names({ food_log: false }), without('request_water_total'));
+  assertEquals(await names({ water_write: false }), without('request_water_total'));
+  assertEquals(await names({ saved_meals: false }), without('request_saved_meal_edit'));
   assertEquals(await names({ own_data_write: false, gym_log_write: true, gym_write: true }), []);
 });
 
 Deno.test('a request passes on what was sent, a cleared field as null, and nothing that says the runner agreed', async () => {
   const { handler, calls } = setup();
-  await call(handler, 'request_gym_workout_edit', EDIT);
-  await call(handler, 'request_gym_workout_delete', DELETE);
-  assertEquals(calls, [['edit', EDIT], ['delete', WORKOUT_ID, 'req-own-0002']]);
+  for (const [name, args] of REQUESTS) await call(handler, name, args);
+  assertEquals(calls, [['edit', EDIT], ['delete', WORKOUT_ID, 'req-own-0002'], ['water', WATER], ['meal', MEAL]]);
   for (const field of ['confirmed', 'approved', 'runner_agreed', 'is_public', 'user_id', 'source', 'metadata', 'routine_id']) {
-    for (const [name, args] of [['request_gym_workout_edit', EDIT], ['request_gym_workout_delete', DELETE]] as const) {
+    for (const [name, args] of REQUESTS) {
       const res = await call(handler, name, { ...args, [field]: true });
       assertEquals(res.isError, true, `${name} ${field}`);
       assertStringIncludes(res.content[0].text, field);
     }
   }
-  assertEquals(calls.length, 2);
+  assertEquals(calls.length, 4);
 });
 
-Deno.test('a request without its id, or for no workout, never reaches the database', async () => {
+Deno.test('a request without its id, or for nothing it can name, never reaches the database', async () => {
   const { handler, calls } = setup();
   for (const [name, args] of [
     ['request_gym_workout_edit', { workout_id: WORKOUT_ID, title: 'x' }],
@@ -103,6 +119,12 @@ Deno.test('a request without its id, or for no workout, never reaches the databa
     ['request_gym_workout_edit', { ...EDIT, started_at: '2026-12-18T18:00:00' }],
     ['request_gym_workout_edit', { ...EDIT, started_at: '2026-13-45T18:00:00Z' }],
     ['request_gym_workout_delete', { workout_id: WORKOUT_ID }],
+    ['request_water_total', { ...WATER, unit: 'cups' }],
+    ['request_water_total', { ...WATER, date: 'yesterday' }],
+    ['request_water_total', { ...WATER, current_ml: 750 }],
+    ['request_saved_meal_edit', { ...MEAL, saved_meal_id: 'oats' }],
+    ['request_saved_meal_edit', { ...MEAL, foods: [] }],
+    ['request_saved_meal_edit', { ...MEAL, foods: [{ item_name: 'Milk', per_serving: 1 }] }],
   ] as const) {
     assertEquals((await call(handler, name, args)).isError, true, JSON.stringify(args));
   }
@@ -111,7 +133,7 @@ Deno.test('a request without its id, or for no workout, never reaches the databa
 
 Deno.test('every reply to a request says nothing has changed and where the runner answers', async () => {
   const { handler } = setup();
-  for (const [name, args] of [['request_gym_workout_edit', EDIT], ['request_gym_workout_delete', DELETE]] as const) {
+  for (const [name, args] of REQUESTS) {
     const res = await call(handler, name, args);
     assertStringIncludes(res.content[0].text, 'Nothing has changed yet.');
     assertStringIncludes(res.content[0].text, 'in Threkir, under Waiting for you');
@@ -124,8 +146,11 @@ Deno.test('a repeat says how the first request ended, and only an approved one a
   assertStringIncludes(askedText({ ...ASKED, status: 'applied' }), 'it is done');
   for (const status of ['expired', 'refused', 'stale'] as const) {
     assertStringIncludes(askedText({ ...ASKED, status }), 'Nothing was changed', status);
+    assertStringIncludes(askedText({ ...ASKED, kind: 'water_day', status }), 'Nothing was changed', status);
   }
   assertStringIncludes(askedText({ ...ASKED, status: 'refused' }), 'Do not ask again');
+  assertStringIncludes(askedText({ ...ASKED, status: 'stale' }), 'or another one at that time, had changed');
+  assertStringIncludes(askedText({ ...ASKED, kind: 'recipe', status: 'stale' }), 'the recipe had changed');
   assertStringIncludes(askedText({ ...ASKED, status: 'undone' }), 'undid it');
 });
 
@@ -152,7 +177,7 @@ Deno.test('a refusal reaches the runner in words; an infrastructure failure does
   assertEquals(ownDataErrorText(new Error('42501')), null);
 });
 
-Deno.test('both requests say a yes in the chat does not count, and the limits are the database function\'s', async () => {
+Deno.test('every request says a yes in the chat does not count, and the limits are the database function\'s', async () => {
   const tools = (await rpc(setup().handler, 'tools/list')).tools as Array<{ name: string; description: string }>;
   for (const name of TOOLS.slice(1)) {
     assertStringIncludes(tools.find((t) => t.name === name)!.description, 'A yes in this chat does not count');

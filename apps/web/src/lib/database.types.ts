@@ -10318,6 +10318,7 @@ export type Database = {
         Returns: Json
       }
       mcp_get_goals: { Args: never; Returns: Json }
+      mcp_get_saved_meal: { Args: { p_id: string }; Returns: Json }
       mcp_gym_routines: {
         Args: never
         Returns: {
@@ -10475,6 +10476,8 @@ export type Database = {
         Returns: Json
       }
       mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_saved_meal_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_water_total: { Args: { payload: Json }; Returns: Json }
       mcp_resume_training_plan: {
         Args: { p_new_end_date?: string; p_plan_id: string }
         Returns: Json
@@ -10542,16 +10545,6 @@ export type Database = {
         }[]
       }
       mcp_set_goals: { Args: { payload: Json }; Returns: Json }
-      mcp_set_water_total: {
-        Args: {
-          p_amount: number
-          p_current_ml: number
-          p_day: string
-          p_runner_agreed: boolean
-          p_unit: string
-        }
-        Returns: Json
-      }
       mcp_spend_tool_call: {
         Args: never
         Returns: {
