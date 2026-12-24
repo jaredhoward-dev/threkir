@@ -3,8 +3,9 @@
 // Invocation:
 //   npx tsx --test src/lib/integrations/own_download.test.ts
 //
-// The importers reach supabase-js, so their half is read as source; the
-// recognition itself runs against real zips.
+// The recognition and the Strava importer run against real zips. The Garmin
+// importer loads the supabase client and the auth store with its module, so
+// its half is read as source.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,6 +17,8 @@ import { openZip } from '../core/zip_archive';
 import { stripComments } from '../core/strip_comments';
 import { BACKUP_FORMAT } from '../backup/backup_writer';
 import { OWN_DOWNLOAD_FORMATS, ownDownloadFormat } from './own_download';
+import { ImportRefusedError } from './import_refusal';
+import { importStravaZip, type StravaArchiveStore } from './strava-zip';
 
 const GPX =
 	'<gpx><trk><trkseg><trkpt lat="38.03" lon="-78.48"><time>2026-06-01T06:00:00Z</time></trkpt></trkseg></trk></gpx>';
@@ -138,9 +141,60 @@ test('the Garmin import refuses a Threkir download before it lists a member', ()
 	assert.ok(refused < s.indexOf('async function importFitFile('), 'the refusal left the entry point');
 });
 
-test('the Strava import names a Threkir download as one, not as a zip with no activities.csv', () => {
-	assert.match(
-		importer('strava-zip.ts'),
-		/if \(root === null\) \{\s*if \(\(await ownDownloadFormat\(zip\)\) !== null\) throw new ImportRefusedError\('threkir_download'\);\s*throw new ImportRefusedError\('strava_zip_not_an_export'\);/,
+/// An account that records every call the importer makes on it.
+function account(): { store: StravaArchiveStore; calls: string[] } {
+	const calls: string[] = [];
+	const called = <T>(name: string, result: T) => async (): Promise<T> => {
+		calls.push(name);
+		return result;
+	};
+	return {
+		calls,
+		store: {
+			signedIn: () => true,
+			existingRuns: called('existingRuns', []),
+			shoes: called('shoes', []),
+			saveRun: called('saveRun', null),
+			attachTrack: called('attachTrack', undefined),
+			addPhoto: called('addPhoto', undefined),
+			setPendingPhotos: called('setPendingPhotos', undefined),
+			setShoe: called('setShoe', undefined),
+		},
+	};
+}
+
+async function stravaRefusal(members: Record<string, string>): Promise<{ reason: string; calls: string[] }> {
+	const { store, calls } = account();
+	let thrown: unknown = null;
+	await importStravaZip(new Blob([(await zipOf(members)) as BlobPart]), store).catch((err: unknown) => {
+		thrown = err;
+	});
+	assert.ok(thrown instanceof ImportRefusedError, `not refused: ${String(thrown)}`);
+	return { reason: (thrown as ImportRefusedError).reason, calls };
+}
+
+for (const format of OWN_DOWNLOAD_FORMATS) {
+	test(`the Strava import refuses a ${format} download by name and saves nothing`, async () => {
+		const manifest = JSON.stringify({ format, version: 1, complete: true });
+		const layouts: Record<string, string>[] = [
+			{ 'manifest.json': manifest, 'gpx/2026-06-01-run.gpx': GPX },
+			{
+				'threkir-everything-2026-06-01/manifest.json': manifest,
+				'threkir-everything-2026-06-01/gpx/a.gpx': GPX,
+			},
+		];
+		for (const members of layouts) {
+			assert.deepEqual(await stravaRefusal(members), { reason: 'threkir_download', calls: [] });
+		}
+	});
+}
+
+test('the Strava import still calls any other zip with no activities.csv not an export', async () => {
+	assert.deepEqual(
+		await stravaRefusal({
+			'manifest.json': JSON.stringify({ format: 'garmin-connect-export' }),
+			'activity_1.gpx': GPX,
+		}),
+		{ reason: 'strava_zip_not_an_export', calls: [] },
 	);
 });

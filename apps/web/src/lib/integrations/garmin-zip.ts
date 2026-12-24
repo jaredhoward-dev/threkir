@@ -20,7 +20,7 @@
 /// `started_at + distance` composite for non-FIT entries.
 
 import { openZip } from '../core/zip_archive';
-import { parseActivityFile, type TcxIndoorSummary } from './import';
+import { parseActivityFile, tracklessActivityKind, type TcxIndoorSummary } from './import';
 import { saveRun } from '../core/data';
 import type { JsonObject } from '../types';
 import { supabase } from '../core/supabase';
@@ -424,8 +424,10 @@ async function importRouteFile(
 	existingIdentities: RunIdentity[],
 	collector?: HrZoneCollector,
 ): Promise<Disposition> {
-	const { route: r, hrSeries, indoor } = await parseActivityFile(file);
+	const activity = await parseActivityFile(file);
+	const { route: r, hrSeries, indoor } = activity;
 	if (r === null) {
+		if (tracklessActivityKind(activity) === 'lone_fix') return 'skipped';
 		if (indoor === null) throw new Error('File contains no track points');
 		return importIndoorTcx(file, indoor, hrSeries, seenComposite, existingIdentities, collector);
 	}
