@@ -1,0 +1,146 @@
+// A zip this app wrote is recognised by its manifest, and both importers
+// refuse it before reading a run.
+// Invocation:
+//   npx tsx --test src/lib/integrations/own_download.test.ts
+//
+// The importers reach supabase-js, so their half is read as source; the
+// recognition itself runs against real zips.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
+
+import { openZip } from '../core/zip_archive';
+import { stripComments } from '../core/strip_comments';
+import { BACKUP_FORMAT } from '../backup/backup_writer';
+import { OWN_DOWNLOAD_FORMATS, ownDownloadFormat } from './own_download';
+
+const GPX =
+	'<gpx><trk><trkseg><trkpt lat="38.03" lon="-78.48"><time>2026-06-01T06:00:00Z</time></trkpt></trkseg></trk></gpx>';
+
+async function zipOf(members: Record<string, string>): Promise<Uint8Array> {
+	const zip = new ZipWriter(new BlobWriter());
+	for (const [name, body] of Object.entries(members)) await zip.add(name, new TextReader(body));
+	return new Uint8Array(await (await zip.close()).arrayBuffer());
+}
+
+async function formatOf(members: Record<string, string>): Promise<string | null> {
+	return ownDownloadFormat(await openZip(await zipOf(members)));
+}
+
+/// Each place a manifest is written, and how its `format` is spelled there.
+const BUILDERS: Array<{ file: string; patterns: RegExp[] }> = [
+	{
+		file: '../job_worker/internal/dataexport/server.go',
+		patterns: [/"format":\s*"([^"]+)"/g, /\bBackupFormatName = "([^"]+)"/g],
+	},
+	{
+		file: '../backend/supabase/functions/export-data/render.ts',
+		patterns: [/\bformat: '([^']+)'/g],
+	},
+	{
+		file: '../backend/supabase/functions/export-data/backup_spec.ts',
+		patterns: [/\bBACKUP_FORMAT = '([^']+)'/g],
+	},
+	{
+		file: '../mobile_android/lib/backup.dart',
+		patterns: [/\bstatic const _format = '([^']+)'/g],
+	},
+];
+
+test('the list is every format a builder writes into a manifest', () => {
+	const written = new Set<string>([BACKUP_FORMAT]);
+	for (const { file, patterns } of BUILDERS) {
+		const source = readFileSync(resolve(file), 'utf-8');
+		let found = 0;
+		for (const pattern of patterns) {
+			for (const m of source.matchAll(pattern)) {
+				written.add(m[1]);
+				found++;
+			}
+		}
+		assert.ok(found > 0, `${file} no longer spells its manifest format this way: re-anchor`);
+	}
+	assert.deepEqual(
+		[...written].sort(),
+		[...OWN_DOWNLOAD_FORMATS].sort(),
+		'a builder writes a manifest format the importers would not recognise as ours',
+	);
+});
+
+for (const format of OWN_DOWNLOAD_FORMATS) {
+	test(`a ${format} download is recognised`, async () => {
+		const manifest = JSON.stringify({ format, version: 1, complete: true });
+		assert.equal(
+			await formatOf({ 'manifest.json': manifest, 'gpx/2026-06-01-run.gpx': GPX }),
+			format,
+		);
+		assert.equal(
+			await formatOf({ 'threkir-everything-2026-06-01/manifest.json': manifest, 'threkir-everything-2026-06-01/gpx/a.gpx': GPX }),
+			format,
+			'unpacked and zipped again, the manifest sits one folder down',
+		);
+	});
+}
+
+test('a Garmin export with no manifest is not ours', async () => {
+	assert.equal(
+		await formatOf({
+			'DI_CONNECT/DI-Connect-Fitness/activity_1.gpx': GPX,
+			'DI_CONNECT/DI-Connect-Fitness-Uploaded-Files/UploadedFiles_0-_Part1.zip': 'x',
+		}),
+		null,
+	);
+});
+
+test("another program's manifest.json is not ours", async () => {
+	for (const manifest of [
+		JSON.stringify({ manifest_version: 3, name: 'Something else' }),
+		JSON.stringify({ format: 'garmin-connect-export', version: 1 }),
+		JSON.stringify({ format: 7 }),
+		JSON.stringify(['run-app-backup']),
+		JSON.stringify('run-app-backup'),
+		'null',
+		'not json {',
+		'',
+	]) {
+		assert.equal(
+			await formatOf({ 'manifest.json': manifest, 'activity_1.gpx': GPX }),
+			null,
+			`taken for a Threkir download: ${manifest}`,
+		);
+	}
+});
+
+test('a manifest deeper than one folder is a member, not the archive saying what it is', async () => {
+	assert.equal(
+		await formatOf({
+			'DI_CONNECT/notes/manifest.json': JSON.stringify({ format: BACKUP_FORMAT }),
+			'DI_CONNECT/DI-Connect-Fitness/activity_1.gpx': GPX,
+		}),
+		null,
+	);
+});
+
+function importer(file: string): string {
+	return stripComments(readFileSync(resolve(`src/lib/integrations/${file}`), 'utf-8'));
+}
+
+test('the Garmin import refuses a Threkir download before it lists a member', () => {
+	const s = importer('garmin-zip.ts');
+	const opened = s.indexOf('const zip = await openZip(file);');
+	const refused = s.indexOf("if ((await ownDownloadFormat(zip)) !== null) throw new ImportRefusedError('threkir_download');");
+	const listed = s.indexOf('for (const path of zip.paths)');
+	assert.ok(opened !== -1 && listed !== -1, 'the bundle path moved: re-anchor');
+	assert.ok(refused > opened && refused < listed, 'members are listed before the refusal');
+	assert.ok(refused < s.indexOf('async function importFitFile('), 'the refusal left the entry point');
+});
+
+test('the Strava import names a Threkir download as one, not as a zip with no activities.csv', () => {
+	assert.match(
+		importer('strava-zip.ts'),
+		/if \(root === null\) \{\s*if \(\(await ownDownloadFormat\(zip\)\) !== null\) throw new ImportRefusedError\('threkir_download'\);\s*throw new ImportRefusedError\('strava_zip_not_an_export'\);/,
+	);
+});

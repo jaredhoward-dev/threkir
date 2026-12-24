@@ -51,6 +51,7 @@ import {
 	type ImportFailureLog,
 } from './import_failures';
 import { ImportRefusedError } from './import_refusal';
+import { ownDownloadFormat } from './own_download';
 
 export interface GarminZipProgress {
 	total: number;
@@ -217,6 +218,7 @@ export async function importGarminBundle(
 	}
 
 	const zip = await openZip(file);
+	if ((await ownDownloadFormat(zip)) !== null) throw new ImportRefusedError('threkir_download');
 
 	// Collect every importable entry first so we can report a real total.
 	type Entry = { path: string; kind: 'fit' | 'route' | 'fit-zip' };

@@ -30,6 +30,7 @@ const SAMPLE: Record<ImportRefusalReason, ImportRefusalData> = {
 	strava_zip_no_rows: {},
 	strava_zip_missing_columns: { columns: ['Activity Type', 'Moving Time'] },
 	garmin_unsupported_file: {},
+	threkir_download: {},
 };
 
 const FALLBACK: MessageKey = 'settingsIntegrations.stravaZipImportFailed';
