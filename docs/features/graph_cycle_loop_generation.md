@@ -552,7 +552,7 @@ unchanged, and `dijkstra` is untouched.
 
 The "Node-tag pass" and "Wire" lines of issue #1646,
 [decisions § 3155](../architecture/decisions.md). The web page shows it since 2026-12-23
-([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)); no phone does yet.
+([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)), and the phone's Generate loop does too ([§ Phone](#phone-generate-through-the-server--built-2026-12-23-mobile)).
 
 **Response fields.** All are absent unless the request asked for
 `quiet_strict`, so every other request gets the response it always got.
@@ -647,7 +647,7 @@ one.
 The "Reachable quiet-network length" line of issue #1646,
 [decisions § 3175](../architecture/decisions.md). Synthetic graphs only, not yet
 a real extract. The web page shows it since 2026-12-23
-([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)); no phone does yet.
+([§ Strict quiet mode on the web page](#strict-quiet-mode-on-the-web-page--built-2026-12-23-web)), and the phone's Generate loop does too ([§ Phone](#phone-generate-through-the-server--built-2026-12-23-mobile)).
 
 | Field | When | Meaning |
 |---|---|---|
@@ -752,6 +752,11 @@ A page must say a loop is padded in either case.
 A street that ends in a loop (a mapped turning circle) is not a dead end here, as
 nobody turns round on it, so padding does not use it.
 
+**For the page.** The three-way choice for a loop-poor start is the intended UI:
+"the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
+from its own `coordinates`, with no second request. `largestLoopM` is not a
+substitute: it comes from the unpreferenced search and may run along busy roads.
+
 ### Strict quiet mode, allowed streets — BUILT (2026-12-23, sidecar)
 
 The worked example behind the mode needed one connector: a collector street,
@@ -839,11 +844,6 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
 - **Not built on the phone:** `largestLoopM` (the loop-poor three-way choice),
   `runOnceShare`, `turnArounds`, `padding`, `quietNetworkM`, and the crossings
   drawn as markers on the map. The phone shows no Pro upsell on a 403.
-
-**For the page.** The three-way choice for a loop-poor start is the intended UI:
-"the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
-from its own `coordinates`, with no second request. `largestLoopM` is not a
-substitute: it comes from the unpreferenced search and may run along busy roads.
 
 ### Strict quiet mode on the web page — BUILT (2026-12-23, web)
 
