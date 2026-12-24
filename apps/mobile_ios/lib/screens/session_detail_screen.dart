@@ -668,11 +668,35 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            item.movementName.isEmpty
-                                ? l10n.sessionRest
-                                : item.movementName,
-                            style: theme.textTheme.bodyLarge,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.movementName.isEmpty
+                                      ? l10n.sessionRest
+                                      : item.movementName,
+                                  style: theme.textTheme.bodyLarge,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpace.sm),
+                              // As wide as it needs, so every amount ends at the edge.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+                                child: Text(
+                                  sessionAmount(
+                                    l10n,
+                                    kind: item.kind,
+                                    durationS: item.durationS,
+                                    reps: item.reps,
+                                    perSide: item.perSide,
+                                  ),
+                                  textAlign: TextAlign.end,
+                                  style: muted,
+                                ),
+                              ),
+                            ],
                           ),
                           if (item.cue?.isNotEmpty ?? false)
                             Text(item.cue!, style: muted),
@@ -695,23 +719,6 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                               ),
                           ],
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    // As wide as it needs, so every amount ends at the edge.
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.4),
-                      child: Text(
-                        sessionAmount(
-                          l10n,
-                          kind: item.kind,
-                          durationS: item.durationS,
-                          reps: item.reps,
-                          perSide: item.perSide,
-                        ),
-                        textAlign: TextAlign.end,
-                        style: muted,
                       ),
                     ),
                   ],

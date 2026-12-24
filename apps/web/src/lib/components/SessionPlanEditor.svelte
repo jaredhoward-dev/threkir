@@ -781,7 +781,7 @@
 							</div>
 							{#if item.kind !== 'rest'}
 								<div class="field">
-									<div class="pair">
+									<div class="pair amount">
 										<label>
 											<span class="field-label">{t('session.repeats')}</span>
 											<input
@@ -820,7 +820,7 @@
 											{t('session.sideOrder')}
 										</span>
 										<div
-											class="kinds"
+											class="kinds sentences"
 											role="radiogroup"
 											aria-labelledby="{uid}-side-order-label"
 											aria-describedby="{uid}-side-order-hint"
@@ -1139,6 +1139,13 @@
 		padding: 0 var(--space-2xs);
 		font-weight: 500;
 		cursor: pointer;
+	}
+	/* Two choices of several words each: equal halves, centred, with room at
+	   the edges when they wrap. */
+	.editor-form .kinds.sentences label {
+		flex: 1 1 0;
+		padding: var(--space-xs) var(--space-sm);
+		text-align: center;
 	}
 	.editor-form .kinds label.selected {
 		background: var(--color-primary);

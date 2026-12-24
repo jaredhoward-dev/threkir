@@ -726,13 +726,6 @@
 								<span class="number" aria-hidden="true">{ii + 1}</span>
 								<span class="movement">
 									{item.movement_name || t('session.rest')}
-									{#if sessionRepeatLine(t, item)}
-									<span class="detail" data-testid="session-item-repeats">
-										{sessionRepeatLine(t, item)}
-									</span>
-								{/if}
-								{#if item.cue}<span class="detail">{item.cue}</span>{/if}
-									{#if item.tempo}<span class="detail">{item.tempo}</span>{/if}
 								</span>
 								<span class="amount">
 									{sessionAmount(t, {
@@ -742,6 +735,13 @@
 										perSide: item.per_side
 									})}
 								</span>
+								{#if sessionRepeatLine(t, item)}
+									<span class="detail" data-testid="session-item-repeats">
+										{sessionRepeatLine(t, item)}
+									</span>
+								{/if}
+								{#if item.cue}<span class="detail">{item.cue}</span>{/if}
+								{#if item.tempo}<span class="detail">{item.tempo}</span>{/if}
 							</li>
 						{/each}
 					</ol>
@@ -925,26 +925,26 @@
 		list-style: none;
 	}
 	.block li {
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
+		display: grid;
+		grid-template-columns: minmax(1.4rem, auto) minmax(0, 1fr) auto;
+		align-content: center;
+		align-items: baseline;
+		column-gap: var(--space-sm);
 		min-height: 3.25rem;
 		padding: var(--space-sm) var(--space-md);
 		border-top: 1px solid var(--color-bg-tertiary);
 	}
 	.number {
-		min-width: 1.4rem;
 		color: var(--color-text-tertiary);
 		font-size: 0.875rem;
 		font-variant-numeric: tabular-nums;
 	}
 	.movement {
-		flex: 1;
-		min-width: 0;
 		overflow-wrap: anywhere;
 	}
 	.detail {
-		display: block;
+		grid-column: 2 / -1;
+		overflow-wrap: anywhere;
 		color: var(--color-text-secondary);
 		font-size: 0.875rem;
 	}

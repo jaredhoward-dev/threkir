@@ -100,6 +100,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 times, resting 5 s in between'), findsOneWidget);
     expect(find.text('One side first, then the other'), findsOneWidget);
+    final amount = tester.getRect(find.text('4 s each side'));
+    expect(tester.getRect(find.text('Side plank')).top, lessThan(amount.bottom));
+    expect(
+        tester.getRect(find.text('2 times, resting 5 s in between')).top,
+        greaterThanOrEqualTo(amount.bottom),
+        reason: 'the repeats line is under the amount, not squeezed beside it');
     await tester.tap(find.text('Start session'));
     await tester.pumpAndSettle();
 

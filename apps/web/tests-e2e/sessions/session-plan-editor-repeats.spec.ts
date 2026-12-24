@@ -99,6 +99,9 @@ test.describe('/sessions - editor repeats round-trip', () => {
 		const rows = page.getByTestId('session-steps').locator('li');
 		await expect(rows).toHaveCount(2);
 		await expect(rows.nth(0).getByTestId('session-item-repeats')).toHaveText('3 times, 10 s rest');
+		const line = (await rows.nth(0).getByTestId('session-item-repeats').boundingBox())!;
+		const amount = (await rows.nth(0).locator('.amount').boundingBox())!;
+		expect(line.y, 'the repeats have the row to themselves, under the amount').toBeGreaterThanOrEqual(amount.y + amount.height - 1);
 		await expect(rows.nth(1).getByTestId('session-item-repeats')).toHaveText(
 			'3 times · left then right each time'
 		);
