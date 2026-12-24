@@ -27865,4 +27865,91 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Rues à privilégier';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Aucune préférence';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Routes plus calmes';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Pittoresque';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Impasses';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Rues calmes uniquement';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Votre préférence de rues n\'a pas pu être prise en compte. Cette boucle a été créée sur votre téléphone sans elle.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Aucune boucle ici ne suit votre préférence de rues, celle-ci non plus.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'Il n\'y a pas de rue calme à ce départ, cette boucle peut donc longer des routes fréquentées.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Toutes les boucles calmes d\'ici traversent trop de routes fréquentées, cette boucle peut donc en longer.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Aucune boucle calme d\'ici n\'approche cette distance, cette boucle peut donc longer des routes fréquentées.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Les rues calmes n\'ont pas pu être vérifiées, cette boucle peut donc longer des routes fréquentées.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cette boucle traverse $count routes fréquentées.',
+      one: 'Cette boucle traverse 1 route fréquentée.',
+      zero: 'Cette boucle ne traverse aucune route fréquentée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Cette boucle reste sur des rues calmes. Ses traversées de routes fréquentées ne sont pas connues.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road : $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Route sans nom';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'feu de signalisation';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'panneau stop';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'passage piéton marqué';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'ni feu ni passage piéton sur la carte';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Une boucle de $distance qui reste sur des rues calmes est disponible d\'ici.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Utiliser la boucle calme';
 }

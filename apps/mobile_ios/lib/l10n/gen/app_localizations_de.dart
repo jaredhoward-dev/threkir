@@ -27788,4 +27788,91 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Bevorzugte Straßen';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Keine Vorliebe';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Ruhigere Straßen';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Landschaftlich schön';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Sackgassen';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Nur ruhige Straßen';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Deine Straßenvorliebe konnte nicht berücksichtigt werden. Diese Runde wurde ohne sie auf deinem Handy erstellt.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Hier folgt keine Runde deiner Straßenvorliebe, auch diese nicht.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'An diesem Start gibt es keine ruhige Straße, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Jede ruhige Runde von hier überquert zu viele viel befahrene Straßen, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Keine ruhige Runde von hier kommt dieser Distanz nahe, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Ruhige Straßen konnten nicht geprüft werden, daher kann diese Runde an viel befahrenen Straßen entlangführen.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Diese Runde überquert $count viel befahrene Straßen.',
+      one: 'Diese Runde überquert 1 viel befahrene Straße.',
+      zero: 'Diese Runde überquert keine viel befahrene Straße.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Diese Runde bleibt auf ruhigen Straßen. Ihre Querungen viel befahrener Straßen sind nicht bekannt.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Straße ohne Namen';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'Ampel';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'Stoppschild';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'markierter Überweg';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'keine Ampel und kein Überweg in der Karte';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Von hier gibt es eine Runde von $distance, die auf ruhigen Straßen bleibt.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Ruhige Runde verwenden';
 }

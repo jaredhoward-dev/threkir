@@ -44,6 +44,7 @@ import '../quiet_location.dart';
 import '../rate_limit_errors.dart';
 import '../rate_limit_message.dart';
 import '../route_art.dart';
+import '../route_generate_client.dart';
 import '../route_loop.dart';
 import '../route_overlap.dart';
 import '../routing.dart';
@@ -114,6 +115,7 @@ class RouteBuilderScreen extends StatefulWidget {
   /// Test seams — production passes null and each helper uses its
   /// dart:io fetcher / OS geolocator default.
   final OsrmFetcher? osrmFetcher;
+  final RouteGenerateFn? routeGenerateFn;
   final ElevationFetcher? elevationFetcher;
   final GeocodingFetcher? geocodingFetcher;
   final Future<void> Function(cm.Route route)? saveRouteFn;
@@ -143,6 +145,7 @@ class RouteBuilderScreen extends StatefulWidget {
     this.social,
     this.initialClubId,
     this.osrmFetcher,
+    this.routeGenerateFn,
     this.elevationFetcher,
     this.geocodingFetcher,
     this.saveRouteFn,
@@ -195,6 +198,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// The score of the last drawing matched, kept until the route stops
   /// being that drawing.
   ArtFidelity? _artFidelity;
+  _LoopNotice? _loopNotice;
 
   // Mode toggle + in-flight flags.
   RouteBuilderMode _mode = RouteBuilderMode.trail;
@@ -423,7 +427,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     // increment _routeGeneration, the `cancelled` gate will fire,
     // and we'll drop the result on the way back.
     final myGen = ++_routeGeneration;
-    setState(() => _routing = true);
+    setState(() {
+      _routing = true;
+      _loopNotice = null;
+    });
     try {
       final routed = await fetchRouteThrough(
         waypoints,
@@ -647,7 +654,122 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     );
   }
 
-  /// Generate a loop by target distance. Ports web's iterative
+  /// Generate a loop by target distance: the server generator first, with
+  /// the runner's street preference, then [_generateLoopOnDevice] whenever
+  /// the server gives no loop (decisions § 3233).
+  Future<void> _generateLoop() async {
+    if (_routing || _saving) return;
+    final centre = _map.camera.center;
+    final unit = activeDistanceUnit;
+    final choice = await _pickLoopDistance(unit);
+    if (choice == null || !mounted) return;
+    final picked = choice.metres;
+    final preference = choice.preference;
+    if (!isValidTargetDistance(picked)) {
+      showTopBanner(
+          context, AppLocalizations.of(context).routeBuilderTargetTooLong);
+      return;
+    }
+
+    setState(() => _loopNotice = null);
+    final reply = await _generateOnServer(centre, picked, preference);
+    if (!mounted) return;
+    final served = reply?.loop;
+    if (reply != null && served != null) {
+      _applyServedLoop(served);
+      _showLoopNotice(_LoopNotice(
+        crossings: served.crossings,
+        strictServed:
+            preference == LoopPreference.quietStrict && reply.preferenceApplied,
+        preferenceMissed: preference != null &&
+            preference != LoopPreference.quietStrict &&
+            !reply.preferenceApplied,
+        reason: reply.strictFallbackReason,
+        shorterLoop: reply.shorterQuietLoop,
+      ));
+      return;
+    }
+    await _generateLoopOnDevice(centre, picked);
+    if (!mounted) return;
+    if (reply != null) {
+      _showLoopNotice(_LoopNotice(
+        reason: reply.strictFallbackReason,
+        shorterLoop: reply.shorterQuietLoop,
+      ));
+    } else if (preference != null) {
+      showTopBanner(context,
+          AppLocalizations.of(context).routeBuilderLoopPreferenceNotApplied);
+    }
+  }
+
+  /// The server generator, as an auxiliary layer over the on-device loop:
+  /// every failure is logged and answered with null, and the caller builds
+  /// the loop on the phone.
+  Future<RouteGenerateReply?> _generateOnServer(
+    LatLng centre,
+    double targetDistanceM,
+    LoopPreference? preference,
+  ) async {
+    setState(() => _routing = true);
+    RouteGenerateReply? reply;
+    try {
+      reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
+        start: centre,
+        targetDistanceM: targetDistanceM,
+        preference: preference,
+      );
+    } catch (e) {
+      debugPrint('route builder: server loop generation failed: $e');
+    }
+    if (mounted) setState(() => _routing = false);
+    return reply;
+  }
+
+  void _applyServedLoop(ServedLoop loop) {
+    final line = [
+      for (final p in loop.coordinates)
+        cm.Waypoint(lat: p.latitude, lng: p.longitude),
+    ];
+    final anchors = selectLoopAnchors(
+      polyline: loop.coordinates,
+      start: loop.coordinates.first,
+      close: loop.coordinates.last,
+    );
+    _segmentCache.clear();
+    _routeGeneration++;
+    setState(() {
+      _artFidelity = null;
+      _dragIndex = null;
+      _waypoints
+        ..clear()
+        ..addAll([
+          for (final p in anchors)
+            cm.Waypoint(lat: p.latitude, lng: p.longitude),
+        ]);
+      _polyline = line;
+      _distanceM = loop.distanceM;
+      _overlapSpans = detectOverlapSpans(line);
+      _routing = false;
+    });
+    _announceRouteState();
+    unawaited(_refreshElevation());
+  }
+
+  void _showLoopNotice(_LoopNotice notice) {
+    if (!notice.hasContent) return;
+    setState(() => _loopNotice = notice);
+  }
+
+  void _useShorterQuietLoop() {
+    final loop = _loopNotice?.shorterLoop;
+    if (loop == null || _routing || _saving) return;
+    _applyServedLoop(loop);
+    setState(() {
+      _loopNotice = _LoopNotice(crossings: loop.crossings, strictServed: true);
+    });
+  }
+
+  /// The on-device loop. Ports web's iterative
   /// bisection approach (`apps/web/src/lib/components/
   /// RouteBuilder.svelte:generateLoop`) — the previous mobile
   /// implementation was a single-shot generate-and-hope, which
@@ -667,17 +789,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   ///      whichever ended closest — OSRM's response is non-
   ///      monotonic in twisty grids and the final attempt isn't
   ///      always the best.
-  Future<void> _generateLoop() async {
-    if (_routing || _saving) return;
-    final centre = _map.camera.center;
-    final unit = activeDistanceUnit;
-    final picked = await _pickLoopDistance(unit);
-    if (picked == null || !mounted) return;
-    if (!isValidTargetDistance(picked)) {
-      showTopBanner(
-          context, AppLocalizations.of(context).routeBuilderTargetTooLong);
-      return;
-    }
+  Future<void> _generateLoopOnDevice(LatLng centre, double picked) async {
 
     // Per-call deterministic radial seed so subsequent iterations
     // all share the same starting orientation — bisecting scale
@@ -760,7 +872,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// Prompt the user for a target distance. Returns metres, or null
   /// if cancelled. The unit picker renders in the user's preferred
   /// unit (km / mi) and converts to metres on confirm.
-  Future<double?> _pickLoopDistance(DistanceUnit unit) async {
+  Future<_LoopChoice?> _pickLoopDistance(DistanceUnit unit) async {
     // Delegated to a StatefulWidget so the TextEditingController is
     // owned by a state object — its lifecycle is framework-managed
     // (init in initState, freed in dispose). Pre-fix the controller
@@ -769,7 +881,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     // tripped Flutter's `_dependents.isEmpty` assertion when the
     // user tapped Generate (the controller still had a dangling
     // listener from the popped TextField's deferred disposal).
-    return showDialog<double>(
+    return showDialog<_LoopChoice>(
       context: context,
       builder: (ctx) => _GenerateLoopDialog(unit: unit),
     );
@@ -795,6 +907,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     _routeGeneration++;
     setState(() {
       _artFidelity = null;
+      _loopNotice = null;
       _stroke.clear();
       _waypoints.clear();
       _polyline = const [];
@@ -1500,6 +1613,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                   fidelity: _artFidelity,
                 ),
               ),
+            if (_loopNotice case final notice?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _LoopNoticeCard(
+                  notice: notice,
+                  onUseShorterLoop: _useShorterQuietLoop,
+                ),
+              ),
             if (modes != null && !sideways)
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -1973,6 +2094,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
   late final TextEditingController _ctl = TextEditingController(
     text: widget.unit == DistanceUnit.mi ? '3' : '5',
   );
+  LoopPreference? _preference;
 
   @override
   void dispose() {
@@ -1989,7 +2111,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
     final metres = widget.unit == DistanceUnit.mi
         ? v * 1609.344
         : v * 1000;
-    Navigator.pop(context, metres);
+    Navigator.pop(context, (metres: metres, preference: _preference));
   }
 
   @override
@@ -1998,8 +2120,10 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
     final label = widget.unit == DistanceUnit.mi ? 'mi' : 'km';
     return AlertDialog(
       title: Text(l10n.routeBuilderGenerateLoop),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             l10n.routeBuilderLoopDialogBody,
@@ -2017,6 +2141,37 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
               decoration: InputDecoration(suffixText: label),
               onSubmitted: (_) => _submit(),
             ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            l10n.routeBuilderLoopPreferenceLabel,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final option in <LoopPreference?>[
+                null,
+                ...LoopPreference.values,
+              ])
+                ChoiceChip(
+                  key: ValueKey('loop-preference-${option?.wire ?? 'none'}'),
+                  label: Text(switch (option) {
+                    null => l10n.routeBuilderLoopPreferenceNone,
+                    LoopPreference.quiet => l10n.routeBuilderLoopPreferenceQuiet,
+                    LoopPreference.scenic =>
+                      l10n.routeBuilderLoopPreferenceScenic,
+                    LoopPreference.culDeSac =>
+                      l10n.routeBuilderLoopPreferenceCulDeSac,
+                    LoopPreference.quietStrict =>
+                      l10n.routeBuilderLoopPreferenceQuietStrict,
+                  }),
+                  selected: _preference == option,
+                  onSelected: (_) => setState(() => _preference = option),
+                ),
+            ],
           ),
         ],
       ),
@@ -2086,6 +2241,98 @@ class _ModeToggle extends StatelessWidget {
           selected: mode,
           onChanged: onChanged,
         ),
+      ),
+    );
+  }
+}
+
+typedef _LoopChoice = ({double metres, LoopPreference? preference});
+
+class _LoopNotice {
+  const _LoopNotice({
+    this.crossings,
+    this.strictServed = false,
+    this.preferenceMissed = false,
+    this.reason,
+    this.shorterLoop,
+  });
+
+  final List<LoopCrossing>? crossings;
+  final bool strictServed;
+  final bool preferenceMissed;
+  final StrictFallbackReason? reason;
+  final ServedLoop? shorterLoop;
+
+  bool get hasContent => strictServed || preferenceMissed || reason != null;
+}
+
+/// What the server said about the loop on the map: a quiet-streets loop's
+/// busy-road crossings, or why the preference was not followed and the
+/// shorter quiet loop on offer. Text wraps rather than truncates.
+class _LoopNoticeCard extends StatelessWidget {
+  const _LoopNoticeCard({required this.notice, required this.onUseShorterLoop});
+
+  final _LoopNotice notice;
+  final VoidCallback onUseShorterLoop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final crossings = notice.crossings;
+    final shorter = notice.shorterLoop;
+    final lines = <String>[
+      if (notice.preferenceMissed) l10n.routeBuilderLoopPreferenceNotFollowed,
+      if (notice.reason case final reason?)
+        switch (reason) {
+          StrictFallbackReason.startNotQuiet =>
+            l10n.routeBuilderLoopStrictStartNotQuiet,
+          StrictFallbackReason.crossingCap =>
+            l10n.routeBuilderLoopStrictCrossingCap,
+          StrictFallbackReason.distance => l10n.routeBuilderLoopStrictDistance,
+          StrictFallbackReason.undetermined ||
+          StrictFallbackReason.unavailable =>
+            l10n.routeBuilderLoopStrictUnavailable,
+        },
+      if (notice.strictServed)
+        crossings == null
+            ? l10n.routeBuilderLoopCrossingsUnknown
+            : l10n.routeBuilderLoopCrossings(crossings.length),
+      if (notice.strictServed && crossings != null)
+        for (final c in crossings)
+          l10n.routeBuilderLoopCrossingLine(
+            c.roadName ?? l10n.routeBuilderLoopCrossingUnnamedRoad,
+            switch (c.control) {
+              CrossingControl.signal => l10n.routeBuilderLoopCrossingSignal,
+              CrossingControl.stop => l10n.routeBuilderLoopCrossingStop,
+              CrossingControl.marked => l10n.routeBuilderLoopCrossingMarked,
+              CrossingControl.noneMapped =>
+                l10n.routeBuilderLoopCrossingNoneMapped,
+            },
+          ),
+      if (shorter != null)
+        l10n.routeBuilderLoopShorterOffer(
+            formatDistanceForPref(shorter.distanceM)),
+    ];
+    return ListCard(
+      key: const Key('route-builder-loop-notice'),
+      margin: EdgeInsets.zero,
+      dense: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in lines)
+            Text(line, style: theme.textTheme.bodyMedium),
+          if (shorter != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const Key('route-builder-use-shorter-loop'),
+                onPressed: onUseShorterLoop,
+                child: Text(l10n.routeBuilderLoopUseShorter),
+              ),
+            ),
+        ],
       ),
     );
   }
