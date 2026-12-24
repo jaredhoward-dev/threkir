@@ -13,11 +13,18 @@
 --   * public.list_change_requests, answer_change_request, undo_change_request:
 --     the runner's own session only. A token that names a client is refused,
 --     and mcp_connector may not execute them.
+--   * private.lock_change_item, change_item_fingerprint, apply_change_edit and
+--     undo_change_edit hold what differs between kinds of item; a later kind
+--     replaces those four and leaves the runner's three functions alone.
 --   * An answer applies a request once, within 24 hours, and only while the
---     item still has its fingerprint. A delete goes through
+--     item still has its fingerprint and nothing else was logged at the time it
+--     moves a workout to. A delete goes through
 --     private.put_in_trash; without `recently_deleted` it is refused. An edit
 --     can be undone until 28 days after it was asked for, unless the workout
 --     changed since.
+--   * A waiting request is only as good as the app's level: removing the app,
+--     or lowering it below 'edit', closes what it asked for, and an answer
+--     looks at the level again.
 --   * One order of locks for all of them: the runner's user_profiles row, the
 --     item, the request. The first makes two answers, an answer and a consent
 --     withdrawal, and two requests take turns.
@@ -856,8 +863,167 @@ $$;
 
 revoke execute on function private.connected_app_name(uuid, text) from public, anon, authenticated;
 
--- An applied edit is listed only while its undo would still work, and a delete
--- only while Recently deleted is on, which both its answer and its undo need.
+-- Whether the app may still have what it asked for: connected, and at 'edit'.
+create or replace function private.change_request_app_may(p_client_id text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  return exists (select 1 from private.connector_grants() g
+                  where g.client_id::text = p_client_id and g.level = 'edit');
+exception when undefined_table or undefined_column then
+  return false;
+end;
+$$;
+
+revoke execute on function private.change_request_app_may(text) from public, anon, authenticated, service_role;
+
+-- ─────────────────────────── What differs between kinds of item ───────────────────────────
+
+create or replace function private.lock_change_item(p_request public.change_requests)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if p_request.item_kind = 'gym_workout' then
+    perform 1 from public.gym_workouts g
+      where g.id = p_request.item_id and g.user_id = p_request.user_id for update;
+  end if;
+end;
+$$;
+
+-- What the item holds now, as one value to compare. Null when it is gone.
+create or replace function private.change_item_fingerprint(p_request public.change_requests)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  return case p_request.item_kind when 'gym_workout' then private.gym_workout_content_hash(p_request.item_id) end;
+end;
+$$;
+
+-- Makes the edit and answers what it replaced, for the undo. Null, with nothing
+-- done, when the item was free to change but the rest of the log is not.
+create or replace function private.apply_change_edit(p_request public.change_requests)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  return case p_request.item_kind when 'gym_workout' then private.apply_gym_workout_edit(p_request) end;
+end;
+$$;
+
+-- False, with nothing done, for the same reason.
+create or replace function private.undo_change_edit(p_request public.change_requests)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  return case p_request.item_kind when 'gym_workout' then private.undo_gym_workout_edit(p_request) end;
+end;
+$$;
+
+create or replace function private.apply_gym_workout_edit(p_request public.change_requests)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_workout public.gym_workouts;
+  v_original jsonb;
+begin
+  select g.* into v_workout from public.gym_workouts g where g.id = p_request.item_id;
+  v_original := jsonb_build_object(
+    'title', v_workout.title, 'notes', v_workout.notes, 'started_at', v_workout.started_at,
+    'duration_s', v_workout.duration_s);
+  if p_request.after ?| array['started_at', 'duration_s'] then
+    if exists (select 1 from private.clashing_gym_workout(
+                 p_request.user_id,
+                 coalesce((p_request.after ->> 'started_at')::timestamptz, v_workout.started_at),
+                 coalesce((p_request.after ->> 'duration_s')::integer, v_workout.duration_s, 0),
+                 v_workout.id)) then
+      return null;
+    end if;
+    -- An overlap the runner had already is theirs, and the undo may put it back.
+    v_original := v_original || jsonb_build_object('overlapped', exists (
+      select 1 from private.clashing_gym_workout(
+        p_request.user_id, v_workout.started_at, coalesce(v_workout.duration_s, 0), v_workout.id)));
+  end if;
+  if p_request.after ? 'sets' then
+    v_original := v_original || jsonb_build_object('gym_sets', (
+      select coalesce(jsonb_agg(to_jsonb(s) order by s.set_index, s.id), '[]')
+        from public.gym_sets s where s.workout_id = v_workout.id));
+  end if;
+
+  perform private.write_gym_workout_fields(v_workout.id, p_request.after);
+  if p_request.after ? 'sets' then
+    delete from public.gym_sets s where s.workout_id = v_workout.id;
+    perform private.insert_gym_sets(v_workout.id, p_request.user_id, p_request.after -> 'sets', v_original -> 'gym_sets');
+  end if;
+  return v_original;
+end;
+$$;
+
+create or replace function private.undo_gym_workout_edit(p_request public.change_requests)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_original jsonb := p_request.original;
+begin
+  if (v_original -> 'overlapped') = 'false'::jsonb
+     and exists (select 1 from private.clashing_gym_workout(
+                   p_request.user_id, (v_original ->> 'started_at')::timestamptz,
+                   coalesce((v_original ->> 'duration_s')::integer, 0), p_request.item_id)) then
+    return false;
+  end if;
+  perform private.write_gym_workout_fields(p_request.item_id, v_original);
+  if v_original ? 'gym_sets' then
+    delete from public.gym_sets s where s.workout_id = p_request.item_id;
+    -- As restore_deleted_item: a catalogue entry deleted since leaves the name.
+    perform private.insert_saved_rows('gym_sets', (
+      select jsonb_agg(case
+               when exists (select 1 from public.exercises e where e.id = (r.value ->> 'exercise_id')::uuid) then r.value
+               else r.value || '{"exercise_id":null}'
+             end order by r.ordinality)
+        from jsonb_array_elements(v_original -> 'gym_sets') with ordinality r));
+  end if;
+  return true;
+end;
+$$;
+
+revoke execute on function private.lock_change_item(public.change_requests) from public, anon, authenticated, service_role;
+revoke execute on function private.change_item_fingerprint(public.change_requests) from public, anon, authenticated, service_role;
+revoke execute on function private.apply_change_edit(public.change_requests) from public, anon, authenticated, service_role;
+revoke execute on function private.undo_change_edit(public.change_requests) from public, anon, authenticated, service_role;
+revoke execute on function private.apply_gym_workout_edit(public.change_requests) from public, anon, authenticated, service_role;
+revoke execute on function private.undo_gym_workout_edit(public.change_requests) from public, anon, authenticated, service_role;
+
+-- ─────────────────────────── List, answer, undo ───────────────────────────
+
+-- An applied edit is listed only while its undo would still work, a delete only
+-- while Recently deleted is on, which both its answer and its undo need, and a
+-- waiting request only while the app may still have it.
 create or replace function public.list_change_requests()
 returns table (
   id uuid,
@@ -890,8 +1056,9 @@ begin
    where c.user_id = v_uid
      and c.status in ('waiting', 'applied')
      and private.change_request_expires_at(c) > now()
+     and (c.status = 'applied' or private.change_request_app_may(c.client_id))
      and case when c.action = 'delete' then v_trash
-              when c.status = 'applied' then c.applied_fingerprint = private.gym_workout_content_hash(c.item_id)
+              when c.status = 'applied' then c.applied_fingerprint = private.change_item_fingerprint(c)
               else true end
    order by c.created_at desc, c.id
    limit 100;
@@ -900,10 +1067,12 @@ $$;
 
 -- 'applied'    done
 -- 'refused'    the runner said no
--- 'stale'      the item changed since the app asked; nothing done, and the
---              request is closed
+-- 'stale'      the item changed since the app asked, or another workout is now
+--              logged at the time it asked for; nothing done, and the request
+--              is closed
 -- 'expired'    asked more than 24 hours ago
--- 'not_found'  not the caller's, answered already, or its item is gone
+-- 'not_found'  not the caller's, answered already, its item is gone, or the app
+--              may no longer change anything
 create or replace function public.answer_change_request(p_id uuid, p_approve boolean)
 returns text
 language plpgsql
@@ -919,11 +1088,12 @@ begin
   if p_approve is null then
     raise exception 'answer_change_request: say yes or no' using errcode = 'invalid_parameter_value';
   end if;
+  -- mcp_log_gym_workout's own lock, taken first as it takes it, so an app cannot
+  -- log a workout between the check for an overlap and the change.
+  perform pg_advisory_xact_lock(hashtextextended('mcp_log_gym_workout:' || v_uid, 0));
   perform private.lock_change_requests(v_uid);
-  perform 1 from public.gym_workouts g
-    where g.user_id = v_uid
-      and g.id = (select c.item_id from public.change_requests c where c.id = p_id and c.user_id = v_uid)
-      for update;
+  select c.* into v_request from public.change_requests c where c.id = p_id and c.user_id = v_uid;
+  perform private.lock_change_item(v_request);
   select c.* into v_request
     from public.change_requests c
    where c.id = p_id and c.user_id = v_uid and c.status = 'waiting'
@@ -938,7 +1108,11 @@ begin
     perform private.close_change_request(p_id, 'refused');
     return 'refused';
   end if;
-  if v_request.fingerprint is distinct from private.gym_workout_content_hash(v_request.item_id) then
+  if not private.change_request_app_may(v_request.client_id) then
+    perform private.close_change_request(p_id, 'refused');
+    return 'not_found';
+  end if;
+  if v_request.fingerprint is distinct from private.change_item_fingerprint(v_request) then
     perform private.close_change_request(p_id, 'stale');
     return 'stale';
   end if;
@@ -953,23 +1127,14 @@ begin
     return 'applied';
   end if;
 
-  select jsonb_build_object(
-           'title', g.title, 'notes', g.notes, 'started_at', g.started_at, 'duration_s', g.duration_s,
-           'gym_sets', (select coalesce(jsonb_agg(to_jsonb(s) order by s.set_index, s.id), '[]')
-                          from public.gym_sets s where s.workout_id = g.id))
-    into v_original
-    from public.gym_workouts g
-   where g.id = v_request.item_id;
-  perform private.write_gym_workout_fields(v_request.item_id, v_request.after);
-  if v_request.after ? 'sets' then
-    delete from public.gym_sets s where s.workout_id = v_request.item_id;
-    perform private.insert_gym_sets(v_request.item_id, v_uid, v_request.after -> 'sets', v_original -> 'gym_sets');
-  else
-    v_original := v_original - 'gym_sets';
+  v_original := private.apply_change_edit(v_request);
+  if v_original is null then
+    perform private.close_change_request(p_id, 'stale');
+    return 'stale';
   end if;
   update public.change_requests c
      set status = 'applied', answered_at = now(), original = v_original,
-         applied_fingerprint = private.gym_workout_content_hash(v_request.item_id)
+         applied_fingerprint = private.change_item_fingerprint(v_request)
    where c.id = p_id;
   return 'applied';
 end;
@@ -996,7 +1161,9 @@ $$;
 revoke execute on function private.write_gym_workout_fields(uuid, jsonb) from public, anon, authenticated;
 
 -- 'undone'     the item is as it was
--- 'stale'      it changed since, or something stands where it was; nothing done
+-- 'stale'      it changed since, or something stands where it was; nothing done.
+--              After the first the request is closed; the second can be tried
+--              again once the runner has moved what is in the way
 -- 'expired'    past the 28 days
 -- 'not_found'  not the caller's, not applied, undone already, or its item is gone
 create or replace function public.undo_change_request(p_id uuid)
@@ -1010,11 +1177,12 @@ declare
   v_uid uuid := private.change_request_caller('undo_change_request');
   v_request public.change_requests;
 begin
+  -- mcp_log_gym_workout's own lock, taken first as it takes it, so an app cannot
+  -- log a workout between the check for an overlap and the change.
+  perform pg_advisory_xact_lock(hashtextextended('mcp_log_gym_workout:' || v_uid, 0));
   perform private.lock_change_requests(v_uid);
-  perform 1 from public.gym_workouts g
-    where g.user_id = v_uid
-      and g.id = (select c.item_id from public.change_requests c where c.id = p_id and c.user_id = v_uid)
-      for update;
+  select c.* into v_request from public.change_requests c where c.id = p_id and c.user_id = v_uid;
+  perform private.lock_change_item(v_request);
   select c.* into v_request
     from public.change_requests c
    where c.id = p_id and c.user_id = v_uid and c.status = 'applied';
@@ -1033,20 +1201,12 @@ begin
              else 'undone' end;
   end if;
 
-  if v_request.applied_fingerprint is distinct from private.gym_workout_content_hash(v_request.item_id) then
+  if v_request.applied_fingerprint is distinct from private.change_item_fingerprint(v_request) then
     perform private.close_change_request(p_id, 'stale');
     return 'stale';
   end if;
-  perform private.write_gym_workout_fields(v_request.item_id, v_request.original);
-  if v_request.original ? 'gym_sets' then
-    delete from public.gym_sets s where s.workout_id = v_request.item_id;
-    -- As restore_deleted_item: a catalogue entry deleted since leaves the name.
-    perform private.insert_saved_rows('gym_sets', (
-      select jsonb_agg(case
-               when exists (select 1 from public.exercises e where e.id = (r.value ->> 'exercise_id')::uuid) then r.value
-               else r.value || '{"exercise_id":null}'
-             end order by r.ordinality)
-        from jsonb_array_elements(v_request.original -> 'gym_sets') with ordinality r));
+  if not private.undo_change_edit(v_request) then
+    return 'stale';
   end if;
   perform private.close_change_request(p_id, 'undone');
   return 'undone';
@@ -1093,6 +1253,33 @@ create trigger gym_workouts_drop_change_requests
 create trigger deleted_items_drop_change_requests
   after delete on public.deleted_items
   for each row execute function private.drop_change_requests();
+
+-- Removing an app deletes its level (private.oauth_consent_app_connected), so
+-- this covers both that and the runner lowering it. What was applied keeps its
+-- undo.
+create or replace function private.close_change_requests_below_edit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row private.connector_app_levels := coalesce(new, old);
+begin
+  if tg_op = 'DELETE' or v_row.level <> 'edit' then
+    perform private.close_change_request(c.id, 'refused')
+       from public.change_requests c
+      where c.user_id = v_row.user_id and c.client_id = v_row.client_id::text and c.status = 'waiting';
+  end if;
+  return null;
+end;
+$$;
+
+revoke execute on function private.close_change_requests_below_edit() from public, anon, authenticated;
+
+create trigger connector_app_levels_close_change_requests
+  after insert or update or delete on private.connector_app_levels
+  for each row execute function private.close_change_requests_below_edit();
 
 -- From 20280422110000_deleted_items.sql, plus change requests. Their values are
 -- the runner's own notes and sets, which can say anything about their health, so

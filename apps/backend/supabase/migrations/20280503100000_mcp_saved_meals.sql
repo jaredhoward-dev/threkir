@@ -10,6 +10,9 @@
 --     holds and one serving's calories, protein, carbs and fat, which is every
 --     nutrient a saved meal or recipe keeps. A name that mentions heart rate
 --     comes back null.
+--   * public.mcp_get_saved_meal(id): the same for one, plus its foods, each with
+--     the id and amounts an edit needs to name what it keeps. A food's name is
+--     held back by the same rule.
 --   * public.mcp_log_saved_meal(payload): writes the food_log rows the app
 --     writes for the same meal, with their product, so the diary cannot tell
 --     them apart but for logged_by_connector and the request's key. Both apps'
@@ -31,7 +34,7 @@
 -- lock. The calories-against-macros check is not made: the figures are the
 -- runner's own, not an assistant's.
 --
--- Nothing here changes a saved meal.
+-- Nothing here changes a saved meal; 20280507100000 lets an app ask to.
 --
 -- SQLSTATEs as 20280305100000: MCPV1 invalid, MCPF1 closed, MCPL1 daily limit.
 --
@@ -151,7 +154,7 @@ as $$
            'kind', 'meal', 'name', t.name, 'servings', 1, 'meal_slot', t.meal_slot,
            'items', coalesce((
              select jsonb_agg(jsonb_build_object(
-                      'item_name', i.item_name, 'meal_slot', i.meal_slot, 'quantity', 1,
+                      'id', i.id, 'item_name', i.item_name, 'meal_slot', i.meal_slot, 'quantity', 1,
                       'calories', i.calories, 'protein_g', i.protein_g, 'carbs_g', i.carbs_g, 'fat_g', i.fat_g,
                       'external_id', i.external_id,
                       'is_estimate', private.food_key(i.item_name, i.calories, i.protein_g, i.carbs_g, i.fat_g)
@@ -165,7 +168,7 @@ as $$
            'kind', 'recipe', 'name', r.name, 'servings', r.servings, 'meal_slot', r.meal_slot,
            'items', coalesce((
              select jsonb_agg(jsonb_build_object(
-                      'item_name', i.item_name, 'quantity', i.quantity,
+                      'id', i.id, 'item_name', i.item_name, 'quantity', i.quantity,
                       'calories', i.calories, 'protein_g', i.protein_g, 'carbs_g', i.carbs_g, 'fat_g', i.fat_g,
                       'is_estimate', private.food_key(i.item_name, i.calories, i.protein_g, i.carbs_g, i.fat_g)
                                        in (select g.k from guess g)) order by i.position, i.id)
@@ -213,15 +216,14 @@ revoke execute on function private.mcp_saved_meal_item(uuid, jsonb) from public,
 
 -- ─────────────────────────── List ───────────────────────────
 
-create or replace function public.mcp_list_saved_meals()
-returns jsonb
+create or replace function private.mcp_saved_meals_gate()
+returns uuid
 language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
 declare
-  c_shown constant integer := 200;
   v_uid uuid := auth.uid();
 begin
   if v_uid is null or not private.mcp_session_live() then
@@ -236,6 +238,23 @@ begin
     raise exception 'Turn on health data consent in Threkir to share saved meals with a connected app.'
       using errcode = 'MCPF1';
   end if;
+  return v_uid;
+end;
+$$;
+
+revoke execute on function private.mcp_saved_meals_gate() from public, anon, authenticated;
+
+create or replace function public.mcp_list_saved_meals()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c_shown constant integer := 200;
+  v_uid uuid := private.mcp_saved_meals_gate();
+begin
   return (
     with mine as materialized (
       select m.id, m.saved, row_number() over (order by m.last_modified_at desc, m.id) as n
@@ -252,6 +271,39 @@ $$;
 
 revoke execute on function public.mcp_list_saved_meals() from public, anon, authenticated;
 grant execute on function public.mcp_list_saved_meals() to mcp_connector, service_role;
+
+-- `foods` is the count in the list, so the foods themselves are `food_list`.
+create or replace function public.mcp_get_saved_meal(p_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := private.mcp_saved_meals_gate();
+  v_saved jsonb;
+begin
+  if p_id is not null then
+    select m.saved into v_saved from private.saved_meals(v_uid, p_id) m;
+  end if;
+  if v_saved is null then
+    raise exception 'no saved meal or recipe of the runner''s has that id; call list_saved_meals' using errcode = 'MCPV1';
+  end if;
+  return private.mcp_saved_meal_item(p_id, v_saved) || jsonb_build_object('food_list', (
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'food_id', i.value -> 'id',
+             'item_name', case when not private.mcp_mentions_heart_rate(i.value ->> 'item_name') then i.value ->> 'item_name' end,
+             'meal_slot', i.value -> 'meal_slot',
+             'quantity', case when v_saved ->> 'kind' = 'recipe' then i.value -> 'quantity' end,
+             'calories', i.value -> 'calories', 'protein_g', i.value -> 'protein_g',
+             'carbs_g', i.value -> 'carbs_g', 'fat_g', i.value -> 'fat_g') order by i.ordinality), '[]'::jsonb)
+      from jsonb_array_elements(v_saved -> 'items') with ordinality i));
+end;
+$$;
+
+revoke execute on function public.mcp_get_saved_meal(uuid) from public, anon, authenticated;
+grant execute on function public.mcp_get_saved_meal(uuid) to mcp_connector, service_role;
 
 -- ─────────────────────────── Log ───────────────────────────
 

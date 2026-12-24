@@ -1,5 +1,6 @@
 -- Pins migration 20280502100000 (issue #1684 P5.6, decisions § 3227): water
--- added and corrected by a connected app.
+-- added and corrected by a connected app. Asking to change a day's total is
+-- change_requests_water_and_meals_test.sql's.
 --
 --   1. An addition counts once per request id, on the runner's own day, within
 --      its bounds, and the reply gives the day's total only where
@@ -9,11 +10,10 @@
 --      sent through import_device_water.
 --   3. An app corrects or takes back only what it added, and never takes water
 --      the runner has already taken off, or the runner's own.
---   4. Setting a day's total needs the edit level, a yes and the total shown.
---   5. The switch, the consent and the session are all needed. Withdrawal, the
+--   4. The switch, the consent and the session are all needed. Withdrawal, the
 --      purge and account deletion take the additions, and no client reads them.
 begin;
-select plan(69);
+select plan(58);
 -- What each consent page opens is mcp_consent_page_test.sql's subject, and which
 -- writes each level refuses mcp_app_levels_test.sql's.
 select tests.connector_on_newest_page();
@@ -211,34 +211,11 @@ select is(pg_temp.app_sets((select id from ids where k = 'mine'), 0) - 'addition
   '{"added_ml":0,"previous_ml":500,"day_total_ml":250,"changed":true,"already_taken_off_ml":500}'::jsonb,
   'water the runner already took off is not taken twice, and the reply says so');
 
--- ── 4. The day's total ──
-select pg_temp.as_app();
-set local role mcp_connector;
-select throws_like($$ select mcp_set_water_total(true, pg_temp.today() - 12, 250, 2000, 'ml') $$,
-  'The runner has not allowed this app%', 'at the add level the total is the runner''s');
-set local test.level = 'edit';
-select throws_like($$ select mcp_set_water_total(false, pg_temp.today() - 12, 250, 2000, 'ml') $$, 'Show the runner the change%', 'their yes is needed');
-select throws_like($$ select mcp_set_water_total(true, pg_temp.today() - 12, 500, 2000, 'ml') $$, '%not the current_ml you sent%', 'and the total as it stands');
-select throws_like($$ select mcp_set_water_total(true, pg_temp.today() - 13, 0, 2000, 'ml') $$, '%not the current_ml you sent%', 'nothing logged is not 0');
-select is(mcp_set_water_total(true, pg_temp.today() - 12, 250, 2000, 'ml'),
-  jsonb_build_object('date', pg_temp.today() - 12, 'previous_ml', 250, 'day_total_ml', 2000, 'changed', true), 'then it is set');
-select is(mcp_set_water_total(true, pg_temp.today() - 12, 250, 2000, 'ml') -> 'changed', 'false'::jsonb, 'a repeat changes nothing');
-select is(mcp_set_water_total(true, pg_temp.today() - 13, null, 1000, 'ml') -> 'day_total_ml', '1000'::jsonb, 'a day with nothing logged can be set');
-select throws_ok($$ select mcp_set_water_total(true, pg_temp.today() - 13, 1000, 20001, 'ml') $$, 'MCPV1', null, 'up to 20 litres');
-reset role;
-select pg_temp.tap(pg_temp.today() - 12, 250);
-select is(pg_temp.water(pg_temp.today() - 12), '2250/0', 'a tap still waiting on the phone is added to it');
-insert into ids select 'under', pg_temp.app_adds(pg_temp.today() - 14, 500);
-select mcp_set_water_total(true, pg_temp.today() - 14, 500, 200, 'ml');
-select is(pg_temp.water(pg_temp.today() - 14), '200/200', 'the apps'' part never passes the total');
-
--- ── 5. What it needs, and what is left ──
+-- ── 4. What it needs, and what is left ──
 set local test.level = 'add';
 update private.feature_flags set enabled = false where name = 'mcp_food_log';
 select is(mcp_add_water('{"request_id":"gate-00001","amount":100,"unit":"ml"}') -> 'day_total_ml', 'null'::jsonb,
   'where the food log is switched off the water is added and the total is not told');
-set local test.level = 'edit';
-select throws_ok($$ select mcp_set_water_total(true, pg_temp.today(), 1, 2, 'ml') $$, 'MCPF1', null, 'and it cannot be set');
 update private.feature_flags set enabled = false where name = 'mcp_water_write';
 select throws_ok($$ select mcp_add_water('{"request_id":"gate-00002","amount":100,"unit":"ml"}') $$, 'MCPF1',
   'Adding water from a connected app is not switched on.', 'the switch is needed');
@@ -251,7 +228,6 @@ reset role;
 select ok(not has_table_privilege('mcp_connector', 'public.water_app_additions', 'select')
   and not has_function_privilege('authenticated', 'public.mcp_add_water(jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.mcp_correct_added_water(uuid, numeric, text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.mcp_set_water_total(boolean, date, integer, numeric, text)', 'execute')
   and not has_function_privilege('service_role', 'private.purge_stale_water_app_additions()', 'execute'),
   'nor the connector, whose functions are its own');
 
