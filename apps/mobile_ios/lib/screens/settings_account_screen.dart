@@ -836,6 +836,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                               items: ChangedItems(
                                 api: api,
                                 gymStore: widget.gymStore,
+                                runStore: widget.runStore,
+                                preferences: widget.preferences,
                               ),
                             ),
                           ),
