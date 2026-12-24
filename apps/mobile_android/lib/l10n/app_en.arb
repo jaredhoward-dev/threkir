@@ -35973,6 +35973,18 @@
   "@planDraftDiscarded": {
     "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): banner after discarding"
   },
+  "planDraftSentToCoachHint": "This was sent to your coach, because it replaces a plan they gave you. You can start it yourself instead, and they'll be told.",
+  "@planDraftSentToCoachHint": {
+    "description": "Plans list: under a drafted plan that went to the runner's coach because it replaces the coach's plan. Same text as web planDraft.sentToCoachHint."
+  },
+  "planDraftStartMyself": "Start it myself",
+  "@planDraftStartMyself": {
+    "description": "Button on that draft: starts it without waiting for the coach. Same text as web planDraft.startMyself."
+  },
+  "planDraftStartMyselfHint": "Your coach will be told you started it yourself.",
+  "@planDraftStartMyselfHint": {
+    "description": "Start dialog for that draft. Same text as web planDraft.startMyselfHint."
+  },
   "connectedAppsLevelTitle": "How much {name} may change",
   "@connectedAppsLevelTitle": {
     "description": "Connected apps: the row under an app and the title of its level choice; {name} is the app",

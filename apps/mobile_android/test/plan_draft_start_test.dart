@@ -1,14 +1,19 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException, SupabaseClient;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/plan_app_change_api.dart';
 import '../lib/plan_draft_start.dart';
 import '../lib/widgets/plan_app_changes.dart';
 
-WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marathon base', List<PlanDraftReason>? reasons}) => WholePlanDraftRow(
+WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marathon base', List<PlanDraftReason>? reasons, String status = 'open'}) => WholePlanDraftRow(
       id: 'wp-1',
+      status: status,
       appName: 'Claude',
       verdict: verdict,
       summary: planDraftSummary({'name': name, 'start_date': '2027-11-22'}, [
@@ -26,6 +31,7 @@ class _FakeApi implements PlanAppChangeApi {
   Object? startError;
   String outcome = 'started';
   final List<(String, bool)> started = [];
+  final List<bool> withoutCoach = [];
   final List<String> discarded = [];
 
   @override
@@ -41,10 +47,11 @@ class _FakeApi implements PlanAppChangeApi {
   Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async => rows;
 
   @override
-  Future<PlanDraftStartResult?> startWholePlan(String draftId, {required bool confirmed}) async {
+  Future<PlanDraftStartResult?> startWholePlan(String draftId, {required bool confirmed, bool applyWithoutCoach = false}) async {
     final e = startError;
     if (e != null) throw e;
     started.add((draftId, confirmed));
+    withoutCoach.add(applyWithoutCoach);
     rows = [];
     return PlanDraftStartResult(outcome, outcome == 'started' ? 'plan-new' : null);
   }
@@ -130,6 +137,71 @@ void main() {
       expect(parsePlanDraftStart({'outcome': 'sent_to_coach', 'plan_id': null})!.planId, isNull);
       expect(parsePlanDraftStart({'outcome': 'nope'}), isNull);
     });
+  });
+
+  test('the phone reads drafts sent to the coach as well as open ones, and starts '
+      'one without the coach when asked', () async {
+    final requests = <http.Request>[];
+    final client = SupabaseClient('http://localhost', 'anon', httpClient: MockClient((req) async {
+      requests.add(req);
+      final body = req.url.path.contains('/rpc/')
+          ? {'outcome': 'started', 'plan_id': 'p'}
+          : [
+              {'id': 'wp-1', 'client_name': 'Claude', 'plan': {'name': 'Base'}, 'weeks': [], 'verdict': 'confirm', 'reasons': [], 'status': 'sent_to_coach'},
+              {'id': 'wp-2', 'client_name': 'Claude', 'plan': {'name': 'Base'}, 'weeks': [], 'verdict': 'ok', 'reasons': [], 'status': 'open'},
+            ];
+      return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'}, request: req);
+    }));
+    addTearDown(client.dispose);
+    final api = SupabasePlanAppChangeApi(client);
+
+    final drafts = await api.wholePlanDrafts(DateTime.utc(2027, 11, 15));
+    expect(requests.single.url.queryParameters['status'], 'in.("open","sent_to_coach")');
+    expect([for (final d in drafts) d.sentToCoach], [true, false]);
+
+    await api.startWholePlan('wp-1', confirmed: true, applyWithoutCoach: true);
+    expect(jsonDecode(requests.last.body),
+        {'p_draft_id': 'wp-1', 'p_confirmed': true, 'p_apply_without_coach': true});
+  });
+
+  testWidgets('a plan sent to the coach says so and starts only as Start it myself', (tester) async {
+    final api = _FakeApi([_draft(status: 'sent_to_coach')]);
+    await _pump(tester, api);
+    expect(find.textContaining('This was sent to your coach'), findsOneWidget);
+    expect(find.text('Start plan'), findsNothing);
+
+    await tester.tap(find.text('Start it myself'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your coach will be told you started it yourself.'), findsOneWidget);
+    expect(find.textContaining('Old plan'), findsOneWidget);
+    await _confirm(tester, 'Start plan');
+    expect(api.started, [('wp-1', true)]);
+    expect(api.withoutCoach, [true]);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a plan sent to the coach keeps its card and buttons on a 320 dp phone at 2x text', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester, _FakeApi([_draft(status: 'sent_to_coach')]));
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.byKey(const ValueKey('whole-plan-start-wp-1'))).right, lessThanOrEqualTo(320));
+  });
+
+  testWidgets('an open draft says nothing about the coach and starts with the coach asked', (tester) async {
+    final api = _FakeApi([_draft()]);
+    await _pump(tester, api);
+    expect(find.byKey(const ValueKey('whole-plan-sent-to-coach-wp-1')), findsNothing);
+    expect(find.text('Start it myself'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your coach will be told you started it yourself.'), findsNothing);
+    await _confirm(tester, 'Start plan');
+    expect(api.withoutCoach, [false]);
+    await _settleBanner(tester);
   });
 
   testWidgets('a drafted plan starts only on Start plan, with its reasons as the yes', (tester) async {

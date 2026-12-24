@@ -202,7 +202,7 @@ class _DraftsApi implements PlanAppChangeApi {
 
   @override
   Future<PlanDraftStartResult?> startWholePlan(String draftId,
-      {required bool confirmed}) async {
+      {required bool confirmed, bool applyWithoutCoach = false}) async {
     started.add(draftId);
     return const PlanDraftStartResult('started', 'plan-new');
   }

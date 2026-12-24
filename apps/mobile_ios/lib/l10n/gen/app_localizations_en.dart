@@ -27622,6 +27622,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planDraftDiscarded => 'Plan discarded.';
 
   @override
+  String get planDraftSentToCoachHint =>
+      'This was sent to your coach, because it replaces a plan they gave you. You can start it yourself instead, and they\'ll be told.';
+
+  @override
+  String get planDraftStartMyself => 'Start it myself';
+
+  @override
+  String get planDraftStartMyselfHint =>
+      'Your coach will be told you started it yourself.';
+
+  @override
   String connectedAppsLevelTitle(String name) {
     return 'How much $name may change';
   }

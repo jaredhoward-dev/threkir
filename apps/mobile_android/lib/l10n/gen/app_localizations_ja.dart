@@ -25969,6 +25969,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planDraftDiscarded => 'プランを破棄しました。';
 
   @override
+  String get planDraftSentToCoachHint =>
+      'コーチから受け取ったプランを置き換えるため、コーチに送信されました。代わりに自分で開始することもでき、その場合はコーチに通知されます。';
+
+  @override
+  String get planDraftStartMyself => '自分で開始';
+
+  @override
+  String get planDraftStartMyselfHint => '自分で開始したことがコーチに通知されます。';
+
+  @override
   String connectedAppsLevelTitle(String name) {
     return '$nameが変更できる範囲';
   }

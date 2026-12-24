@@ -27932,6 +27932,17 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planDraftDiscarded => 'Plan descartado.';
 
   @override
+  String get planDraftSentToCoachHint =>
+      'Se envió a tu entrenador porque sustituye un plan que te dio. Puedes empezarlo tú en su lugar y se le avisará.';
+
+  @override
+  String get planDraftStartMyself => 'Empezarlo yo';
+
+  @override
+  String get planDraftStartMyselfHint =>
+      'Se avisará a tu entrenador de que lo empezaste tú.';
+
+  @override
   String connectedAppsLevelTitle(String name) {
     return 'Cuánto puede cambiar $name';
   }
