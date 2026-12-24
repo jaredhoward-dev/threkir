@@ -146,3 +146,20 @@ export function toTrackLinesGeoJSON(
 	}
 	return { type: 'FeatureCollection', features };
 }
+
+/// The stored tracks a personal heat draws: the newest `max` runs that have
+/// one. A run kept without a track (a CSV row, a treadmill session, a Strava
+/// sync whose stream was throttled) is passed over before the cap is counted,
+/// so a history of them cannot hide the older tracks behind it. Web only: the
+/// phone has the server apply the same rule before its limit.
+export function newestTrackPaths(
+	runsNewestFirst: ReadonlyArray<{ track_url?: string | null }>,
+	max: number,
+): string[] {
+	const paths: string[] = [];
+	for (const r of runsNewestFirst) {
+		if (paths.length >= max) break;
+		if (typeof r.track_url === 'string' && r.track_url.length > 0) paths.push(r.track_url);
+	}
+	return paths;
+}
