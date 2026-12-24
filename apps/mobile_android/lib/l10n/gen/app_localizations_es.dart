@@ -9956,6 +9956,72 @@ class AppLocalizationsEs extends AppLocalizations {
       'Pasa a Eliminados recientemente, donde puedes restaurarlo durante 28 días. «Eliminar definitivamente» lo borra ahora y no podrás recuperarlo.';
 
   @override
+  String get recentlyDeletedChoiceMany =>
+      'Pasan a Eliminados recientemente, donde puedes restaurarlas durante 28 días. «Eliminar definitivamente» las borra ahora y no podrás recuperarlas.';
+
+  @override
+  String recentlyDeletedRunsNeverSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras nunca se subieron, así que no se podrán restaurar.',
+      one: '$count carrera nunca se subió, así que no se podrá restaurar.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunBody =>
+      'Esto elimina la carrera con su mapa y sus fotos.';
+
+  @override
+  String get recentlyDeletedRunsBody =>
+      'Esto elimina las carreras con sus mapas y sus fotos.';
+
+  @override
+  String recentlyDeletedRunsMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Se eliminaron $count carreras. Puedes restaurarlas durante 28 días.',
+      one: 'Se eliminó $count carrera. Puedes restaurarla durante 28 días.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunInUse =>
+      'Ahora no se puede eliminar esta carrera. Todavía se está grabando o su recaudación ha recibido donaciones.';
+
+  @override
+  String recentlyDeletedRunsInUse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Se conservaron $count carreras porque todavía se están grabando o sus recaudaciones han recibido donaciones.',
+      one:
+          'Se conservó $count carrera porque todavía se está grabando o su recaudación ha recibido donaciones.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recentlyDeletedRunsNotAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'No se añadieron $count carreras porque las eliminaste. Puedes restaurarlas en Eliminados recientemente.',
+      one:
+          'No se añadió $count carrera porque la eliminaste. Puedes restaurarla en Eliminados recientemente.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return 'Se ha eliminado $name. Puedes restaurarlo durante 28 días.';
   }

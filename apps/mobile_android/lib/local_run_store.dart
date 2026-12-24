@@ -2656,18 +2656,26 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> markManyPendingRemoteDelete(
     Iterable<String> runIds, {
     String? ownerUserId,
+    bool forGood = false,
   }) =>
-      _serialised(() => _markManyPendingRemoteDelete(runIds, ownerUserId));
+      _serialised(() =>
+          _markManyPendingRemoteDelete(runIds, ownerUserId, forGood: forGood));
+
+  /// Whether the runner chose Delete for good for [runId], so that sending it
+  /// skips Recently deleted.
+  bool deletesForGood(String runId) => _deletes[runId]?.forGood ?? false;
 
   Future<void> _markManyPendingRemoteDelete(
-      Iterable<String> runIds, String? ownerUserId) async {
+      Iterable<String> runIds, String? ownerUserId,
+      {bool forGood = false}) async {
     final ids = runIds.toSet();
     bool recorded(String id) =>
         _deletes[id] != null &&
         _deletes[id]!.wanted &&
-        _deletes[id]!.owner == ownerUserId;
+        _deletes[id]!.owner == ownerUserId &&
+        _deletes[id]!.forGood == forGood;
     if (ids.every(recorded)) return;
-    _deleteLog.ask(ids, ownerUserId);
+    _deleteLog.ask(ids, ownerUserId, forGood: forGood);
     _readDeletes();
     notifyListeners();
   }

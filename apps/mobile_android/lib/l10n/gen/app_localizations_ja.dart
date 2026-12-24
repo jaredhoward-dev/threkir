@@ -9208,6 +9208,60 @@ class AppLocalizationsJa extends AppLocalizations {
       '「最近削除した項目」に移動し、28日間は元に戻せます。「完全に削除」を選ぶとすぐに削除され、元に戻せません。';
 
   @override
+  String get recentlyDeletedChoiceMany =>
+      '「最近削除した項目」に移動し、28日間は元に戻せます。「完全に削除」を選ぶとすぐに削除され、元に戻せません。';
+
+  @override
+  String recentlyDeletedRunsNeverSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランはまだアップロードされていないため、元に戻せません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunBody => 'ランを地図や写真ごと削除します。';
+
+  @override
+  String get recentlyDeletedRunsBody => '選択したランを地図や写真ごと削除します。';
+
+  @override
+  String recentlyDeletedRunsMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランを削除しました。28日間は元に戻せます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunInUse =>
+      'このランは今は削除できません。まだ記録中か、募金ページに寄付が集まっています。';
+
+  @override
+  String recentlyDeletedRunsInUse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランは、記録中か、募金ページに寄付が集まっているため、削除しませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recentlyDeletedRunsNotAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランは、削除済みのため追加しませんでした。「最近削除した項目」から元に戻せます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return '$name を削除しました。28日間は元に戻せます。';
   }

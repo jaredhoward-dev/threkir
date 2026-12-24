@@ -43,6 +43,9 @@ class _Server extends ApiClient {
   Future<void> Function()? onDelete;
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async => onDelete?.call();
 
   @override

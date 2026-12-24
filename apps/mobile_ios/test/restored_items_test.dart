@@ -71,6 +71,21 @@ class _Server extends ApiClient {
     );
   }
 
+  final runs = <String>{};
+
+  @override
+  Future<List<Run>> getRunsByIds(Iterable<String> ids) async => [
+        for (final id in ids)
+          if (runs.contains(id))
+            Run(
+              id: id,
+              startedAt: DateTime.utc(2026, 12, 1, 7),
+              duration: const Duration(minutes: 30),
+              distanceMetres: 5000,
+              source: RunSource.app,
+            ),
+      ];
+
   @override
   Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
@@ -411,8 +426,39 @@ void main() {
     final item = _deleted(DeletedItemKind.run, 'a');
     await withRuns.prepare(item);
     expect(runs.pendingRemoteDeleteIds, isEmpty);
-    expect(await withRuns.show(item), isFalse,
-        reason: 'the sync brings it, not this');
+    server.runs.add('a');
+    var landed = 0;
+    runs.landed.addListener(() => landed++);
+    expect(await withRuns.show(item), isTrue);
+    expect(runs.hasRun('a'), isTrue, reason: 'without a relaunch');
+    expect(runs.isSynced('a'), isTrue);
+    expect(landed, 1, reason: 'the plan and the widget read it again');
+  });
+
+  test('a restored run comes back over this phone\'s own record of its delete',
+      () async {
+    final runs = LocalRunStore();
+    await runs.init(overrideDirectory: sub('runs'));
+    server.runs.add('a');
+    final back = (await server.getRunsByIds(['a'])).single;
+    await runs.saveManyFromRemote([back]);
+    await runs.markPendingRemoteDelete('a', ownerUserId: 'u1');
+    await runs.sendDelete('a', (_) async {}, user: 'u1', answered: (_) => true);
+    expect(runs.hasRun('a'), isFalse, reason: 'precondition');
+    final withRuns = RestoredItems(api: server, runStore: runs);
+    final item = _deleted(DeletedItemKind.run, 'a');
+    await withRuns.prepare(item);
+    expect(await withRuns.show(item), isTrue);
+    await runs.syncDeletes();
+    expect(runs.hasRun('a'), isTrue);
+  });
+
+  test('a restored run that could not be read is said to be missing here',
+      () async {
+    final runs = LocalRunStore();
+    await runs.init(overrideDirectory: sub('runs'));
+    final item = _deleted(DeletedItemKind.run, 'a');
+    expect(await RestoredItems(api: server, runStore: runs).show(item), isFalse);
   });
 
   test('a run is not restored when its waiting delete cannot be looked for',

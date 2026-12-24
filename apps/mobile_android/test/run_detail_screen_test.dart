@@ -377,6 +377,9 @@ class _DeleteFailApi extends ApiClient {
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
 
   @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     calls += 1;
     throw Exception('network down');
@@ -393,6 +396,9 @@ class _DeleteGatedApi extends ApiClient {
 
   @override
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
@@ -452,6 +458,12 @@ class _DeletedFilesApi extends ApiClient {
   final Exception? error;
   int deletes = 0;
 
+  /// What the server says to bringing the run back from Recently deleted.
+  Future<bool> Function() restore = () async => false;
+
+  @override
+  Future<bool> restoreTrashedRun(String runId) => restore();
+
   @override
   String? get userId => 'user-1';
 
@@ -477,6 +489,9 @@ class _DeletedFilesApi extends ApiClient {
 
   @override
   Future<List<Waypoint>> fetchHrSeries(Run run) => _read();
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
@@ -508,6 +523,9 @@ class _DeleteOkApi extends ApiClient {
 
   @override
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
   @override
   Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
@@ -2300,6 +2318,44 @@ void main() {
       expect(store.unsyncedRuns, isEmpty);
       expect(store.blockedReason('run-1'), RunPushBlockReason.deletedElsewhere);
       expect(find.text('Keep this run'), findsOneWidget);
+      await letBannerGo(tester);
+    });
+
+    testWidgets('Keep takes the run out of Recently deleted before it is saved',
+        (tester) async {
+      final asked = <String>[];
+      final api = _DeletedFilesApi(track: [Waypoint(lat: 1, lng: 2)]);
+      late LocalRunStore store;
+      api.restore = () async {
+        asked.add('restore, waiting to upload: ${store.unsyncedRuns.length}');
+        return true;
+      };
+      await _pump(tester, _cloudOnly(),
+          blocked: RunPushBlockReason.deletedElsewhere, apiClient: api);
+      store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      final keep = find.text('Keep this run');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await tester.runAsync(() => tester.tap(keep));
+      await pumpUntil(tester, () => store.unsyncedRuns.isNotEmpty,
+          describe: 'the run to be kept');
+      await pumpUntilStoreWritesSettle(tester);
+      expect(asked, ['restore, waiting to upload: 0']);
+    });
+
+    testWidgets('Keep waits when the run could not be restored, and says so',
+        (tester) async {
+      final said = find.textContaining('Nothing has changed');
+      final store = await keepParked(
+          tester,
+          _run(),
+          _DeletedFilesApi()
+            ..restore = () async => throw const SocketException('offline'),
+          (_) => said.evaluate().isNotEmpty);
+      expect(store.unsyncedRuns, isEmpty);
+      expect(store.blockedReason('run-1'), RunPushBlockReason.deletedElsewhere);
       await letBannerGo(tester);
     });
 

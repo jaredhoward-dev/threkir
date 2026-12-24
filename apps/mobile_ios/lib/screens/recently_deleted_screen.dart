@@ -274,8 +274,17 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
         DeletedItemKind.run => l10n.recentlyDeletedKindRun,
       };
 
-  static String _name(AppLocalizations l10n, DeletedItem item) =>
-      item.name ?? _kind(l10n, item.kind);
+  /// A run says its day too: most have no name, and two would read the same.
+  String _kindLine(AppLocalizations l10n, DeletedItem item) {
+    final kind = _kind(l10n, item.kind);
+    final at = item.itemDate;
+    if (item.kind != DeletedItemKind.run || at == null) return kind;
+    final tag = localeToTag(Localizations.localeOf(context));
+    return '$kind · ${formatDateMed(at, tag)}';
+  }
+
+  String _name(AppLocalizations l10n, DeletedItem item) =>
+      item.name ?? _kindLine(l10n, item);
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +367,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
               children: [
                 Text(name, style: theme.textTheme.titleMedium),
                 if (item.name != null)
-                  Text(_kind(l10n, item.kind), style: quiet),
+                  Text(_kindLine(l10n, item), style: quiet),
                 Text(
                   l10n.recentlyDeletedOn(formatDateMed(item.deletedAt, tag)),
                   style: quiet,

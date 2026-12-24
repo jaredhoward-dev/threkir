@@ -12932,6 +12932,58 @@
   "@recentlyDeletedChoice": {
     "description": "Delete dialog for a workout, routine or unfinished session while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)"
   },
+  "recentlyDeletedChoiceMany": "They go to Recently deleted, where you can restore them for 28 days. “Delete for good” removes them now, and you can't get them back.",
+  "@recentlyDeletedChoiceMany": {
+    "description": "Delete dialog for several runs while Recently deleted is on. Quotes the label of the 'Delete for good' button (recentlyDeletedForGood)"
+  },
+  "recentlyDeletedRunsNeverSent": "{count, plural, one{{count} run was never uploaded, so it can't be restored.} other{{count} runs were never uploaded, so they can't be restored.}}",
+  "@recentlyDeletedRunsNeverSent": {
+    "description": "Added to recentlyDeletedChoiceMany when some of the runs being deleted are only on this phone",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRunBody": "This deletes the run with its map and photos.",
+  "@recentlyDeletedRunBody": {
+    "description": "Delete dialog body for a run while the phone does not know if it can be restored afterwards"
+  },
+  "recentlyDeletedRunsBody": "This deletes the runs with their maps and photos.",
+  "@recentlyDeletedRunsBody": {
+    "description": "Delete dialog body for several runs while the phone does not know if they can be restored afterwards"
+  },
+  "recentlyDeletedRunsMoved": "{count, plural, one{Deleted {count} run. You can restore it for 28 days.} other{Deleted {count} runs. You can restore them for 28 days.}}",
+  "@recentlyDeletedRunsMoved": {
+    "description": "Banner after runs went to Recently deleted",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRunInUse": "This run can't be deleted right now. It is still being recorded, or its fundraiser has received donations.",
+  "@recentlyDeletedRunInUse": {
+    "description": "Shown when the account refuses to delete one run, for one of the two reasons named"
+  },
+  "recentlyDeletedRunsInUse": "{count, plural, one{{count} run was kept, because it is still being recorded or its fundraiser has received donations.} other{{count} runs were kept, because they are still being recorded or their fundraisers have received donations.}}",
+  "@recentlyDeletedRunsInUse": {
+    "description": "Added after a bulk delete: how many runs the account refused to delete",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} run was not added, because you deleted it. You can restore it from Recently deleted.} other{{count} runs were not added, because you deleted them. You can restore them from Recently deleted.}}",
+  "@recentlyDeletedRunsNotAdded": {
+    "description": "After an import or a restored backup: how many of its runs were left out because the runner deleted them. Names the page recentlyDeletedTitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recentlyDeletedMoved": "{name} is deleted. You can restore it for 28 days.",
   "@recentlyDeletedMoved": {
     "description": "Banner after an item went to Recently deleted",

@@ -9975,6 +9975,73 @@ class AppLocalizationsDe extends AppLocalizations {
       'Es kommt unter „Zuletzt gelöscht“, wo du es 28 Tage lang wiederherstellen kannst. „Endgültig löschen“ entfernt es sofort, und du kannst es nicht mehr zurückholen.';
 
   @override
+  String get recentlyDeletedChoiceMany =>
+      'Sie kommen unter „Zuletzt gelöscht“, wo du sie 28 Tage lang wiederherstellen kannst. „Endgültig löschen“ entfernt sie sofort, und du kannst sie nicht mehr zurückholen.';
+
+  @override
+  String recentlyDeletedRunsNeverSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe wurden nie hochgeladen und können deshalb nicht wiederhergestellt werden.',
+      one:
+          '$count Lauf wurde nie hochgeladen und kann deshalb nicht wiederhergestellt werden.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunBody =>
+      'Dies löscht den Lauf mit seiner Karte und seinen Fotos.';
+
+  @override
+  String get recentlyDeletedRunsBody =>
+      'Dies löscht die Läufe mit ihren Karten und Fotos.';
+
+  @override
+  String recentlyDeletedRunsMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe gelöscht. Du kannst sie 28 Tage lang wiederherstellen.',
+      one: '$count Lauf gelöscht. Du kannst ihn 28 Tage lang wiederherstellen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunInUse =>
+      'Dieser Lauf kann gerade nicht gelöscht werden. Er wird noch aufgezeichnet, oder seine Spendenaktion hat Spenden erhalten.';
+
+  @override
+  String recentlyDeletedRunsInUse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe wurden behalten, weil sie noch aufgezeichnet werden oder ihre Spendenaktionen Spenden erhalten haben.',
+      one:
+          '$count Lauf wurde behalten, weil er noch aufgezeichnet wird oder seine Spendenaktion Spenden erhalten hat.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recentlyDeletedRunsNotAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe wurden nicht hinzugefügt, weil du sie gelöscht hast. Du kannst sie unter „Zuletzt gelöscht“ wiederherstellen.',
+      one:
+          '$count Lauf wurde nicht hinzugefügt, weil du ihn gelöscht hast. Du kannst ihn unter „Zuletzt gelöscht“ wiederherstellen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return '$name ist gelöscht. Du kannst es 28 Tage lang wiederherstellen.';
   }

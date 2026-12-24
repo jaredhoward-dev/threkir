@@ -9999,6 +9999,74 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'élément va dans Supprimés récemment, où vous pouvez le restaurer pendant 28 jours. « Supprimer définitivement » l\'efface tout de suite, et vous ne pourrez plus le récupérer.';
 
   @override
+  String get recentlyDeletedChoiceMany =>
+      'Elles vont dans Supprimés récemment, où vous pouvez les restaurer pendant 28 jours. « Supprimer définitivement » les efface tout de suite, et vous ne pourrez plus les récupérer.';
+
+  @override
+  String recentlyDeletedRunsNeverSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses n\'ont jamais été envoyées et ne pourront donc pas être restaurées.',
+      one:
+          '$count course n\'a jamais été envoyée et ne pourra donc pas être restaurée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunBody =>
+      'Cela supprime la course avec sa carte et ses photos.';
+
+  @override
+  String get recentlyDeletedRunsBody =>
+      'Cela supprime les courses avec leurs cartes et leurs photos.';
+
+  @override
+  String recentlyDeletedRunsMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses supprimées. Vous pouvez les restaurer pendant 28 jours.',
+      one:
+          '$count course supprimée. Vous pouvez la restaurer pendant 28 jours.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRunInUse =>
+      'Impossible de supprimer cette course pour le moment. Elle est encore en cours d\'enregistrement, ou sa collecte a reçu des dons.';
+
+  @override
+  String recentlyDeletedRunsInUse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont été conservées, car elles sont encore en cours d\'enregistrement ou leurs collectes ont reçu des dons.',
+      one:
+          '$count course a été conservée, car elle est encore en cours d\'enregistrement ou sa collecte a reçu des dons.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recentlyDeletedRunsNotAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses n\'ont pas été ajoutées, car vous les avez supprimées. Vous pouvez les restaurer depuis Supprimés récemment.',
+      one:
+          '$count course n\'a pas été ajoutée, car vous l\'avez supprimée. Vous pouvez la restaurer depuis Supprimés récemment.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return 'Supprimé : $name. Vous pouvez restaurer cet élément pendant 28 jours.';
   }

@@ -49,6 +49,7 @@ import '../manual_duration_input.dart';
 import '../metrics.dart';
 import '../missing_object.dart';
 import '../run_deletion.dart';
+import '../deleted_items.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
 import '../preferences.dart';
@@ -66,6 +67,7 @@ import '../typed_decimal.dart';
 import 'guided_runs_screen.dart';
 import 'settings_preferences_screen.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/delete_runs_dialog.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
 import '../widgets/fundraiser_section.dart';
@@ -337,6 +339,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     _loadViewerGender();
     _loadRunRecords();
     _loadVisibility();
+    unawaited(recentlyDeletedRunsSwitch.ask(widget.apiClient));
     _connectivitySub =
         Connectivity().onConnectivityChanged.listen(_onConnectivityChanged);
   }
@@ -3621,6 +3624,21 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         await widget.runStore.syncDeletes();
         return;
       }
+      // Back from Recently deleted, with its files, before it is saved: the
+      // account refuses a run while it is there (decisions § 3237).
+      final api = widget.apiClient;
+      if (api?.userId != null) {
+        try {
+          await api!.restoreTrashedRun(run.id).timeout(kBackendLoadTimeout);
+        } catch (e) {
+          debugPrint('restore of ${run.id} before keeping it failed: $e');
+          if (mounted) {
+            showTopBanner(context, l10n.runDetailDeletedElsewhereUnread,
+                duration: const Duration(seconds: 6));
+          }
+          return;
+        }
+      }
       final held = (await widget.runStore.runById(run.id))?.track ?? const [];
       final source = held.isNotEmpty ? held : _recordedTrack();
       final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
@@ -3839,40 +3857,49 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await confirmDestructive(
-      context,
-      title: l10n.runDetailDeleteTitle,
-      body: widget.runStore.blockedReason(run.id) == RunPushBlockReason.deletedElsewhere
-          ? l10n.runDetailDeletedElsewhereDeleteBody
-          : l10n.runDetailDeleteBody,
-      confirmLabel: l10n.runDetailDelete,
-    );
-    if (!ok || _deleting || !mounted) return;
-    setState(() => _deleting = true);
-    try {
-      await _deleteConfirmed(context, l10n);
-    } finally {
-      if (mounted) setState(() => _deleting = false);
+    var again = true;
+    while (again) {
+      final answer = await confirmDeleteRuns(context,
+          api: widget.apiClient, store: widget.runStore, ids: {run.id});
+      if (answer == null || _deleting || !mounted || !context.mounted) return;
+      setState(() => _deleting = true);
+      try {
+        again = await _deleteConfirmed(context, l10n, answer);
+      } finally {
+        if (mounted) setState(() => _deleting = false);
+      }
+      if (!context.mounted) return;
     }
   }
 
-  Future<void> _deleteConfirmed(
-      BuildContext context, AppLocalizations l10n) async {
+  /// True when the runner has to be asked again: the restore they were offered
+  /// has been switched off, and nothing was deleted.
+  Future<bool> _deleteConfirmed(BuildContext context, AppLocalizations l10n,
+      RunDeleteAnswer answer) async {
     final RunDeletionOutcome outcome;
     try {
       outcome = await deleteRunsEverywhere(
-          widget.apiClient, widget.runStore, [run.id]);
+          widget.apiClient, widget.runStore, [run.id],
+          forGood: answer.forGood, promised: answer.promised);
     } catch (e) {
       debugPrint('run_detail: delete of ${run.id} failed: $e');
       if (context.mounted) showTopBanner(context, l10n.groupRunDeleteFailed);
-      return;
+      return false;
     }
-    if (!context.mounted) return;
-    if (outcome.queued.isNotEmpty) {
+    if (!context.mounted) return false;
+    if (outcome.off.isNotEmpty) return true;
+    if (outcome.inUse.isNotEmpty) {
+      showTopBanner(context, l10n.recentlyDeletedRunInUse,
+          duration: kTopBannerMaxDuration);
+    } else if (outcome.queued.isNotEmpty) {
       showTopBanner(context, l10n.runDetailDeleteQueued);
+    } else if (outcome.trashed.isNotEmpty) {
+      showTopBanner(context, l10n.recentlyDeletedRunsMoved(1),
+          duration: kTopBannerMaxDuration);
     }
-    if (outcome.deleted.isEmpty) return;
+    if (outcome.deleted.isEmpty) return false;
     Navigator.pop(context);
+    return false;
   }
 
 
