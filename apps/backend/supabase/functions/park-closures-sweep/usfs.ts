@@ -211,7 +211,7 @@ async function readPark(park: UsfsPark, io: SourceIo): Promise<ParkRead | null> 
 
 export const usfsSites: ClosureSource<UsfsPark> = {
   key: 'usfs',
-  targetsRpc: 'park_usfs_sweep_targets',
+  targets: (db) => db.rpc('park_usfs_sweep_targets'),
   parks: usfsParks,
   async read(parks, io): Promise<SourceRead> {
     const out: SourceRead = { reads: [], failedParks: 0, requests: 0 };

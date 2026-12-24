@@ -38,10 +38,10 @@ export interface SourceRead {
 
 export interface ClosureSource<P extends SourcePark> {
   key: string;
-  /// The RPC that lists the source's parks. It returns nothing while the
-  /// source's switch is off, so an unarmed source asks nobody anything.
-  targetsRpc: 'park_usfs_sweep_targets';
-  /// The rows of `targetsRpc` this source can use; a row it cannot is dropped.
+  /// The source's own target-list RPC. It returns nothing while the source's
+  /// switch is off, so an unarmed source asks nobody anything.
+  targets: (db: DbClient) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+  /// The rows of `targets` this source can use; a row it cannot is dropped.
   parks: (rows: unknown) => P[];
   read: (parks: P[], io: SourceIo) => Promise<SourceRead>;
 }
@@ -71,7 +71,7 @@ export async function sweepSource<P extends SourcePark>(
 ): Promise<SourceSummary | null> {
   const db = deps.serviceClient();
   const summary: SourceSummary = { source: source.key, parks: 0, requests: 0, flagged: 0, failed_parks: 0, errors: 0 };
-  const { data, error } = await db.rpc(source.targetsRpc);
+  const { data, error } = await source.targets(db);
   if (error) {
     console.error('park-closures-sweep: source target list failed', { source: source.key, code: error.code });
     return { ...summary, errors: 1 };
