@@ -953,6 +953,14 @@ Every control on a swept surface carries a one-line explanation (#905 workstream
 
 The run page, a saved route and the route builder are one screen tall and scroll inside a panel. Puts `.visually-hidden` text at the far end of each panel and asserts the page itself gains no scroll: absolutely positioned text in a panel that is not positioned belongs to the page and lengthens it.
 
+### `apps/web/tests-e2e/cross-cutting/form-parts.spec.ts` — 1 declaration, 2 tests
+
+Image comparison of six shared form parts (text field, select, textarea, checkbox option card, radio group, `ListRow` switch) against committed baselines, one test per colour scheme with a soft assertion per part (12 images). Skipped off CI: baselines are drawn by the CI runner and adopted with `pnpm adopt:form-baselines` (testing.md § Form part image baselines, decisions § 3200). Fails on a missing baseline.
+
+### `apps/web/tests-e2e/fixtures/form-parts.test.ts` — 7 tests
+
+Unit guard for the above (web unit suite): one baseline name per part and scheme, the spec draws every declared part and no other, the committed images are exactly the declared set or none yet, the config's `pathTemplate` matches where the adopt script writes, no `updateSnapshots` anywhere and the off-CI skip is in place, and `adoptFormBaselines` copies the last attempt's `-actual.png`, ignores diffs and unknown files, and writes nothing from an artifact with no part in it.
+
 ### `apps/web/tests-e2e/cross-cutting/control-hints.spec.ts` — 17 tests
 
 The browser half of the guard above: walks the rendered DOM of every swept surface it can reach signed in — the plan-and-run path, the five creator editors, the five gym / session editors, the race and segment filters, `/nutrition/targets` and each step of `/onboarding` — resolves each control's `aria-describedby` (or a checkbox's in-label hint) and fails when it reads back as empty. The source scan can only see that the id exists; a hint behind an `{#if}` that never opens, or a catalogue key resolving to empty, passes it. Several surfaces are read in more than one state, because neither state renders the other's fields: the event editor as a group run and as a class, the routine editor under both progression schemes that carry their own fields, the workout editor as repeats and as one steady effort. The control list comes from the DOM, not a list in the spec.
@@ -1661,7 +1669,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2109 deno tests across 156 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2121 deno tests across 157 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1717,7 +1725,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,043 declared tests across 759 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,044 declared tests across 760 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3639,11 +3647,11 @@ A seeded runner with runs on `/dashboard`, the place a remembered Explore map vi
 
 ## Strava archive on the phone, linked account, zip names, repair caps (#1638, 2026-12-23)
 
-Decisions § 3231 to § 3235. The Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
+Decisions § 3238 to § 3242. The Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
 
 ### `apps/web/src/lib/core/zip_archive.test.ts` — 8 tests
 
-Three added (5 to 8) for member names written with backslashes ([decisions § 3231](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
+Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
 ### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 26 tests
 
@@ -3651,17 +3659,17 @@ One added (25 to 26): an archive whose member names use backslashes imports what
 
 ### `apps/mobile_android/test/strava_archive_audit_test.dart` — 14 tests
 
-New ([decisions § 3232](../architecture/decisions.md)). The invented archive the web test uses (the full-width `activities.csv` with a byte-order mark and CRLF; FIT, FIT.gz, GPX and treadmill FIT members; rows with no file; a ride; a missing file, a corrupt FIT and a corrupt gzip member; a FIT with no session; blank date and blank name rows; runs already here) read through `StravaArchive`: what is added, left out, already here and failed; a run whose file will not unpack is the csv row without a map; a FIT cut off before its session keeps its points; what a run keeps from its csv row; a row with no Activity Name has no title and, when it fails, is named by its id; a second pass adds nothing and fails the same rows; a header read by position with miles and day-first dates; an old export with one Distance column in miles. Two more for `StravaImportService`: the unreadable maps are kept apart from the failures across a relaunch, and a position saved before they existed still resumes. The builders live in `strava_archive_helper.dart` (no tests of its own).
+New ([decisions § 3239](../architecture/decisions.md)). The invented archive the web test uses (the full-width `activities.csv` with a byte-order mark and CRLF; FIT, FIT.gz, GPX and treadmill FIT members; rows with no file; a ride; a missing file, a corrupt FIT and a corrupt gzip member; a FIT with no session; blank date and blank name rows; runs already here) read through `StravaArchive`: what is added, left out, already here and failed; a run whose file will not unpack is the csv row without a map; a FIT cut off before its session keeps its points; what a run keeps from its csv row; a row with no Activity Name has no title and, when it fails, is named by its id; a second pass adds nothing and fails the same rows; a header read by position with miles and day-first dates; an old export with one Distance column in miles. Two more for `StravaImportService`: the unreadable maps are kept apart from the failures across a relaunch, and a position saved before they existed still resumes. The builders live in `strava_archive_helper.dart` (no tests of its own).
 
 `strava_archive_test.dart` (8 tests) and `strava_importer_zip_test.dart` keep their counts: an empty `.gz` member now leaves its run, and the blank-name case expects no title.
 
 ### `apps/mobile_android/test/csv_everything_export_import_test.dart` — 16 tests
 
-Sixteen declared and nineteen run: the three list-header cases run once in kilometres and once in miles. New ([decisions § 3233](../architecture/decisions.md)). `CsvRunImporter` over the `runs.csv` and `runs.json` of the committed download (`apps/job_worker/internal/dataexport/testdata/everything_export.zip`, the file the Go builder is held to): every row against the account's own rows (id, start as a UTC instant, rounded distance, duration, source, external id, activity, route, the whole `metadata` cell, `is_dnf` lifted onto `metadata.is_dnf`); importing into the account the file came from adds nothing, by the file's ids and by start, length and time; and the same rows through `buildRunsCsv`, so the list header is held to the same account.
+Sixteen declared and nineteen run: the three list-header cases run once in kilometres and once in miles. New ([decisions § 3240](../architecture/decisions.md)). `CsvRunImporter` over the `runs.csv` and `runs.json` of the committed download (`apps/job_worker/internal/dataexport/testdata/everything_export.zip`, the file the Go builder is held to): every row against the account's own rows (id, start as a UTC instant, rounded distance, duration, source, external id, activity, route, the whole `metadata` cell, `is_dnf` lifted onto `metadata.is_dnf`); importing into the account the file came from adds nothing, by the file's ids and by start, length and time; and the same rows through `buildRunsCsv`, so the list header is held to the same account.
 
 ### `apps/backend/supabase/functions/strava-import/sync_token.test.ts` — 7 tests
 
-New ([decisions § 3235](../architecture/decisions.md)). `accessTokenForSync`: a token with more than five minutes left is used as stored; one inside the window or past it is refreshed; a refresh Strava refused for good asks for a reconnect; one that failed for now never does, and walks with a stored token that has not expired; a row with no access token is never walked with; the sync handler asks for a reconnect only on the refused branch.
+New ([decisions § 3242](../architecture/decisions.md)). `accessTokenForSync`: a token with more than five minutes left is used as stored; one inside the window or past it is refreshed; a refresh Strava refused for good asks for a reconnect; one that failed for now never does, and walks with a stored token that has not expired; a row with no access token is never walked with; the sync handler asks for a reconnect only on the refused branch.
 
 ### `apps/backend/supabase/functions/_shared/strava_link_scope.test.ts` — 2 tests
 
@@ -3669,4 +3677,4 @@ New. A disconnect drops the tokens and stamps the link and deletes no row anywhe
 
 ### `apps/backend/supabase/tests/strava_repair_caps_test.sql` — 40 tests
 
-New, `plan(40)`; pins migration `20280520100000` ([decisions § 3234](../architecture/decisions.md)): the hold's limit, `held` and `remaining` down to zero, dry runs write nothing, the indoor repair clears `distance_map_matched_m` and its track version for marked and already-indoor runs, one hold signature, grants. Written without a local stack and first run in CI. `hold_misfiled_strava_activities_test.sql` keeps its 22; its privilege assertion now names the `(boolean, integer)` signature.
+New, `plan(40)`; pins migration `20280520100000` ([decisions § 3241](../architecture/decisions.md)): the hold's limit, `held` and `remaining` down to zero, dry runs write nothing, the indoor repair clears `distance_map_matched_m` and its track version for marked and already-indoor runs, one hold signature, grants. Written without a local stack and first run in CI. `hold_misfiled_strava_activities_test.sql` keeps its 22; its privilege assertion now names the `(boolean, integer)` signature.

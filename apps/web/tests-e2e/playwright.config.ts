@@ -93,7 +93,16 @@ export default defineConfig({
 
 	// Stable on CI even with the dev server taking a beat to warm up.
 	timeout: 30_000,
-	expect: { timeout: 10_000 },
+	expect: {
+		timeout: 10_000,
+		// No platform or project in the name: the form part baselines are drawn
+		// and compared on the CI runner only, and adopt_form_baselines.ts writes
+		// them under exactly this name (docs/testing/testing.md § Form part
+		// image baselines).
+		toHaveScreenshot: {
+			pathTemplate: '{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}'
+		}
+	},
 
 	// One retry on CI absorbs incidental flake (Supabase realtime warmup,
 	// dev-server transient HMR errors); no retries locally so flakes are

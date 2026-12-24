@@ -39,6 +39,11 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   draft_training_plan: 2,
   discard_training_plan_draft: 2,
   set_goals: 2,
+
+  add_gear: 3,
+  list_gear: 3,
+  retire_gear: 3,
+  tag_run_gear: 3,
 };
 
 const APPROVE_AGAIN =

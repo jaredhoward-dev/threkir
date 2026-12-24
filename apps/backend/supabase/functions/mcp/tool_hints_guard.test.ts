@@ -52,6 +52,9 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   save_plan_change: { draft_id: ID },
   undo_plan_change: { change_id: ID },
   set_goals: { request_id: REQUEST, runner_agreed: true, weekly_goal_m: 30000, expected_weekly_goal_m: null },
+  add_gear: { request_id: REQUEST, runner_agreed: true, kind: 'shoe', name: 'Road pair' },
+  retire_gear: { runner_agreed: true, gear_id: ID },
+  tag_run_gear: { runner_agreed: true, run_id: ID, gear_id: ID },
   update_food_entry: { entry_id: ID, calories: 200 },
   update_session_plan: { plan_id: ID, updated_at: '2026-12-20T10:00:00Z', title: 'Hips' },
   delete_food_entry: { entry_id: ID },
@@ -117,6 +120,7 @@ const READS: Readonly<Record<string, unknown>> = {
     estimated_entries: 0,
   },
   'nutrition.readWaterIntake': null,
+  'gear.list': [],
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };
 
