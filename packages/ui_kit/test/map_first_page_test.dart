@@ -104,6 +104,16 @@ void main() {
     expect(tester.takeException(), isNull);
     final panel = tester.getRect(find.byKey(const ValueKey('map-first-panel')));
     expect(panel.height, lessThanOrEqualTo(0.6 * (_size.height - 56) + 1));
+    expect(panel.bottom, _size.height,
+        reason: "the panel's surface runs on under the bar");
+    expect(
+        tester
+            .getRect(find.descendant(
+                of: find.byKey(const ValueKey('map-first-panel')),
+                matching: find.byType(SingleChildScrollView)))
+            .bottom,
+        lessThanOrEqualTo(_size.height - _bar + 0.01),
+        reason: 'at rest, no line of the panel is drawn under the nav bar');
     await tester.dragUntilVisible(find.text('stat 39'),
         find.byType(SingleChildScrollView), const Offset(0, -200));
     expect(tester.getRect(find.text('stat 39')).bottom,
