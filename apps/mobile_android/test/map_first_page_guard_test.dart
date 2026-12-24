@@ -29,6 +29,9 @@
 //   * rule 1: every screen that builds the template reads no system inset
 //     itself and builds no `DraggableScrollableSheet(` of its own, since the
 //     template's sheet is the one that clears the nav bar;
+//   * rules 4 and 6: Explore's picked card (`_card`, one list of actions per
+//     kind of item) offers at most two buttons, one of them filled, for
+//     every kind (decisions § 3253);
 //   * rule 7: a file that draws `MapRoundButton`s either hands them to the
 //     template's `controls` or seats them with `MapControlSeat`, counted in
 //     `_unseated`, which may only shrink.
@@ -211,6 +214,36 @@ int unseatedIn(String s) {
       .length;
 }
 
+final _anyButton = RegExp(r'\b(?:FilledButton|OutlinedButton|TextButton|'
+    r'ElevatedButton|IconButton)\b(?:\.\w+)?\(');
+final _filledButton = RegExp(r'\bFilledButton(?:\.icon)?\(');
+
+/// The action lists of a picked card's builder [name] in [s]: the `[ … ]`
+/// of each `=> [` arm of its switch, as (buttons, filled buttons).
+List<(int, int)> cardActionsIn(String s, String name) {
+  final def = RegExp('\\bWidget $name\\([^{;]*\\{').firstMatch(s);
+  if (def == null) return const [];
+  final body = s.substring(def.end, _close2(s, def.end - 1));
+  final out = <(int, int)>[];
+  for (final m in RegExp(r'=>\s*\[').allMatches(body)) {
+    var depth = 0;
+    var end = body.length;
+    for (var i = m.end - 1; i < body.length; i++) {
+      if (body[i] == '[') depth++;
+      if (body[i] == ']' && --depth == 0) {
+        end = i;
+        break;
+      }
+    }
+    final arm = body.substring(m.end, end);
+    out.add((
+      _anyButton.allMatches(arm).length,
+      _filledButton.allMatches(arm).length,
+    ));
+  }
+  return out;
+}
+
 Map<String, String> _lib() => {
       for (final f in Directory('lib')
           .listSync(recursive: true)
@@ -319,6 +352,30 @@ void main() {
           'MapChromeInsets',
     );
     expect(problems, isEmpty, reason: problems.join('\n'));
+  });
+
+  test("Explore's picked card has at most two buttons, one filled, for "
+      'every kind of item (rules 4 and 6)', () {
+    final arms = cardActionsIn(
+        _stripComments(
+            File('lib/screens/explore_screen.dart').readAsStringSync()),
+        '_card');
+    expect(arms.length, greaterThanOrEqualTo(6),
+        reason: 'the card builds one action list per kind of item');
+    for (final (buttons, filled) in arms) {
+      expect(buttons, inInclusiveRange(1, 2),
+          reason: 'a picked card has at most two buttons; a third action '
+              "goes behind the card's title or in the page it opens");
+      expect(filled, 1, reason: 'one filled primary button on the card');
+    }
+    const card = 'Widget _card(L l, Item item) {\n'
+        '  final actions = switch (item) {\n'
+        '    A() => [FilledButton.icon(a), IconButton(b)],\n'
+        '    B() => [FilledButton(a), FilledButton.tonal(b), '
+        'OutlinedButton(c)],\n'
+        '  };\n  return Card(actions: actions);\n}\n';
+    expect(cardActionsIn(card, '_card'), [(2, 1), (3, 1)]);
+    expect(cardActionsIn(card, '_other'), isEmpty);
   });
 
   test('the rule scanners see what they are meant to', () {
