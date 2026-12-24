@@ -13,6 +13,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import {
 		expandSessionSteps,
+		MAX_SESSION_REPEATS,
 		MAX_SESSION_ROUNDS,
 		type SessionItemKind,
 		type SessionSideOrder,
@@ -20,7 +21,11 @@
 	} from '#lib/social/session_steps.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { sessionAmount, sessionBlockMeta } from '#lib/social/session_step_label.ts';
-	import { savableSessionItems } from '#lib/social/session_plan_items.ts';
+	import {
+		MAX_SESSION_REPEAT_REST_S,
+		savableSessionItems,
+		sessionRepeatFields
+	} from '#lib/social/session_plan_items.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 	import { SESSION_CHECKIN_LABEL_MAX } from '#lib/social/session_checkin.ts';
 
@@ -57,12 +62,16 @@
 		per_side: boolean;
 		tempo: string;
 		cue: string;
-		/// Kept from the stored plan; the form has no fields for them yet.
 		repeats: number;
-		rest_s: number | null;
+		rest_s: string;
 		side_order: SessionSideOrder;
 		block_index: number | null;
 	};
+
+	const SIDE_ORDERS = [
+		['alternate', 'session.sideOrderAlternate'],
+		['halfway', 'session.sideOrderHalfway']
+	] as const;
 
 	const KINDS = [
 		['hold', 'session.kindHold'],
@@ -107,7 +116,7 @@
 				tempo: it.tempo ?? '',
 				cue: it.cue ?? '',
 				repeats: it.repeats,
-				rest_s: it.rest_s,
+				rest_s: it.rest_s == null ? '' : String(it.rest_s),
 				side_order: it.side_order,
 				block_index: it.block_id == null ? null : (blockIndexById.get(it.block_id) ?? null)
 			}));
@@ -124,7 +133,7 @@
 			tempo: '',
 			cue: '',
 			repeats: 1,
-			rest_s: null,
+			rest_s: '',
 			side_order: 'alternate',
 			block_index: blockIndex
 		};
@@ -207,13 +216,6 @@
 		};
 	}
 
-	/// A movement turned into a rest has no repeats left.
-	function repeatInput(it: EditItem) {
-		return it.kind === 'rest'
-			? { repeats: 1, rest_s: null, side_order: it.side_order }
-			: { repeats: it.repeats, rest_s: it.rest_s, side_order: it.side_order };
-	}
-
 	const estMinutes = $derived.by(() => {
 		const expandInput: ExpandInput = {
 			blocks: blocks.map((b, i) => ({ id: `b${i}`, position: i, name: null, ...blockInput(b) })),
@@ -228,7 +230,7 @@
 				per_side: it.kind !== 'rest' && it.per_side,
 				tempo: null,
 				cue: null,
-				...repeatInput(it)
+				...sessionRepeatFields(it)
 			}))
 		};
 		return Math.round(expandSessionSteps(expandInput).totalS / 60);
@@ -275,6 +277,7 @@
 		it.id === undefined &&
 		it.kind === 'hold' &&
 		!it.per_side &&
+		sessionRepeatFields(it).repeats === 1 &&
 		[it.movement_name, it.duration_s, it.reps, it.tempo, it.cue].every((v) => !String(v ?? '').trim());
 
 	function addBlock() {
@@ -416,7 +419,7 @@
 			per_side: it.kind !== 'rest' && it.per_side,
 			tempo: it.tempo.trim() || null,
 			cue: it.cue.trim() || null,
-			...repeatInput(it),
+			...sessionRepeatFields(it),
 			block_index: it.block_index
 		}));
 
@@ -683,6 +686,7 @@
 
 			{#each group.rows as { item, index } (item.key)}
 				{@const itemId = `item-${item.key}`}
+				{@const times = sessionRepeatFields(item).repeats}
 				{@const itemName =
 					item.movement_name.trim() ||
 					(item.kind === 'rest' ? t('session.rest') : t('session.newMovement'))}
@@ -702,7 +706,7 @@
 								durationS: parseIntOrNull(item.duration_s),
 								reps: parseIntOrNull(item.reps),
 								perSide: item.per_side
-							})}
+							})}{times > 1 ? ` · ${t('session.repeatTimes', { n: times })}` : ''}
 						</span>
 						<span class="material-symbols chevron" aria-hidden="true">expand_more</span>
 					</button>
@@ -775,6 +779,72 @@
 									</label>
 								{/if}
 							</div>
+							{#if item.kind !== 'rest'}
+								<div class="field">
+									<div class="pair">
+										<label>
+											<span class="field-label">{t('session.repeats')}</span>
+											<input
+												type="number"
+												min="1"
+												max={MAX_SESSION_REPEATS}
+												step="1"
+												bind:value={items[index].repeats}
+												aria-describedby="{uid}-repeat-hint"
+												data-testid="session-item-repeats"
+											/>
+										</label>
+										{#if times > 1}
+											<label>
+												<span class="field-label">
+													{t('session.repeatRest')}
+													<span class="optional">{t('session.optional')}</span>
+												</span>
+												<input
+													type="number"
+													min="1"
+													max={MAX_SESSION_REPEAT_REST_S}
+													step="1"
+													bind:value={items[index].rest_s}
+													aria-describedby="{uid}-repeat-hint"
+													data-testid="session-item-rest"
+												/>
+											</label>
+										{/if}
+									</div>
+									<span class="field-hint" id="{uid}-repeat-hint">{t('session.repeatHint')}</span>
+								</div>
+								{#if item.per_side && times > 1}
+									<div class="field">
+										<span class="field-label" id="{uid}-side-order-label">
+											{t('session.sideOrder')}
+										</span>
+										<div
+											class="kinds"
+											role="radiogroup"
+											aria-labelledby="{uid}-side-order-label"
+											aria-describedby="{uid}-side-order-hint"
+											data-testid="session-item-side-order"
+										>
+											{#each SIDE_ORDERS as [order, labelKey] (order)}
+												<label class:selected={item.side_order === order}>
+													<input
+														type="radio"
+														name="{uid}-{itemId}-side-order"
+														value={order}
+														bind:group={items[index].side_order}
+														aria-describedby="{uid}-side-order-hint"
+													/>
+													{t(labelKey)}
+												</label>
+											{/each}
+										</div>
+										<span class="field-hint" id="{uid}-side-order-hint">
+											{t('session.sideOrderHint')}
+										</span>
+									</div>
+								{/if}
+							{/if}
 							<label>
 								<span class="field-label">{t('session.cue')}</span>
 								<input
