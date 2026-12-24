@@ -809,7 +809,7 @@ test("the route page's heading is one filled button, Drive and one menu: its pag
 	assert.match(row, /<OrganiserDisputeAction[\s\S]*?trigger=\{false\}/, 'the dispute action draws no button of its own here');
 	assert.match(
 		row,
-		/<CoursePreviewButton[^>]*primary=\{!editingDetails && !showReviewForm\}/,
+		/<CoursePreviewButton\s[^<]*?primary=\{!editingDetails && !showReviewForm\}\s*\/>/,
 		'the preview is filled only while no form is open, whose submit is then the one filled button (rule 6)',
 	);
 	assert.doesNotMatch(row, /btn-primary/);
