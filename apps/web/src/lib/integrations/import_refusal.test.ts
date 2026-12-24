@@ -31,6 +31,7 @@ const RAISED_BY: Record<ImportRefusalReason, string[]> = {
 	strava_zip_no_rows: ['strava-zip.ts'],
 	strava_zip_missing_columns: ['strava-zip.ts'],
 	garmin_unsupported_file: ['garmin-zip.ts'],
+	threkir_download: ['strava-zip.ts', 'garmin-zip.ts'],
 };
 
 /// The region of each importer that refuses the FILE, before any row is
@@ -42,7 +43,7 @@ const FILE_LEVEL_REGION: Record<string, [string, string]> = {
 	'strava_archive_store.ts': ['export function stravaArchiveStore(', 'shoes: fetchMyGear'],
 	'garmin-zip.ts': [
 		'export async function importGarminBundle(',
-		'const zip = await openZip(file)',
+		'type Entry = {',
 	],
 };
 

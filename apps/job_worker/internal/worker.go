@@ -205,8 +205,11 @@ type Backend interface {
 	// GetDataExportJob returns ErrExportJobGone when the row has
 	// cascaded away with a deleted account.
 	GetDataExportJob(ctx context.Context, exportJobID string) (*ExportJobRow, error)
-	MarkDataExportRunning(ctx context.Context, exportJobID, startedAt string) error
-	FinishDataExportJob(ctx context.Context, exportJobID string, res ExportJobResult) error
+	// Both writes are conditional and report whether a row matched:
+	// false means the row was closed under the attempt (stalled,
+	// expired, or built by another delivery) and must stay closed.
+	MarkDataExportRunning(ctx context.Context, exportJobID, startedAt string) (bool, error)
+	FinishDataExportJob(ctx context.Context, exportJobID string, res ExportJobResult) (bool, error)
 	// NotifyDataExportReady writes the subject's `data_export_ready`
 	// inbox row once the archive has landed (migration 20270607_001,
 	// decisions.md § 729). Idempotent server-side against an
