@@ -14772,6 +14772,18 @@ abstract class AppLocalizations {
   /// **'Something you logged'**
   String get waitingKindOther;
 
+  /// Waiting for you: kind of item: a meal the runner saved to log again
+  ///
+  /// In en, this message translates to:
+  /// **'Saved meal'**
+  String get waitingKindSavedMeal;
+
+  /// Waiting for you: kind of item: a recipe the runner saved
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe'**
+  String get waitingKindRecipe;
+
   /// Waiting for you: the kind of item and its date, in one line
   ///
   /// In en, this message translates to:
@@ -14862,6 +14874,24 @@ abstract class AppLocalizations {
   /// **'Nothing entered'**
   String get waitingEmptySet;
 
+  /// Waiting for you: protein in one food or serving
+  ///
+  /// In en, this message translates to:
+  /// **'{n} g protein'**
+  String waitingProtein(String n);
+
+  /// Waiting for you: carbohydrates in one food or serving
+  ///
+  /// In en, this message translates to:
+  /// **'{n} g carbs'**
+  String waitingCarbs(String n);
+
+  /// Waiting for you: fat in one food or serving
+  ///
+  /// In en, this message translates to:
+  /// **'{n} g fat'**
+  String waitingFat(String n);
+
   /// Waiting for you: repetitions in one gym set
   ///
   /// In en, this message translates to:
@@ -14910,11 +14940,35 @@ abstract class AppLocalizations {
   /// **'{exercise}, set {n}'**
   String waitingFieldSet(String exercise, int n);
 
+  /// Waiting for you: field of a recipe: how many servings it makes
+  ///
+  /// In en, this message translates to:
+  /// **'Servings it makes'**
+  String get waitingFieldServings;
+
+  /// Waiting for you: field: calories and macros of one serving of a saved meal or recipe
+  ///
+  /// In en, this message translates to:
+  /// **'One serving'**
+  String get waitingFieldPerServing;
+
+  /// Waiting for you: field: all the water logged for one day
+  ///
+  /// In en, this message translates to:
+  /// **'Total for the day'**
+  String get waitingFieldWater;
+
   /// Waiting for you: field: the order the exercises are done in
   ///
   /// In en, this message translates to:
   /// **'Order of exercises'**
   String get waitingFieldOrder;
+
+  /// Waiting for you: field: the order the foods of a saved meal are listed in
+  ///
+  /// In en, this message translates to:
+  /// **'Order of foods'**
+  String get waitingFieldFoodOrder;
 
   /// Waiting for you: field this version of the app has no name for
   ///
@@ -14988,10 +15042,10 @@ abstract class AppLocalizations {
   /// **'{name} stays as it is.'**
   String waitingRefused(String name);
 
-  /// Waiting for you: result of Approve or Refuse, the item was edited meanwhile
+  /// Waiting for you: result of Approve or Refuse, the item, or what it would now clash with, changed meanwhile
   ///
   /// In en, this message translates to:
-  /// **'{name} was edited after the app asked, so nothing was changed.'**
+  /// **'Something changed after the app asked, so {name} was left as it is.'**
   String waitingStale(String name);
 
   /// Waiting for you: result of Approve or Refuse, the request had run out
@@ -15024,10 +15078,10 @@ abstract class AppLocalizations {
   /// **'{name} is back to how it was.'**
   String waitingUndone(String name);
 
-  /// Waiting for you: result of Undo, the item was edited since
+  /// Waiting for you: result of Undo, the item, or what it would now clash with, changed since
   ///
   /// In en, this message translates to:
-  /// **'{name} was edited again since, so it can\'t be undone.'**
+  /// **'Something has changed since, so {name} can\'t be put back now.'**
   String waitingUndoStale(String name);
 
   /// Waiting for you: result of Undo, it came too late

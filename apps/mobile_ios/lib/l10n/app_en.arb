@@ -12627,6 +12627,14 @@
   "@waitingKindOther": {
     "description": "Waiting for you: kind of item this version of the app has no name for"
   },
+  "waitingKindSavedMeal": "Saved meal",
+  "@waitingKindSavedMeal": {
+    "description": "Waiting for you: kind of item: a meal the runner saved to log again"
+  },
+  "waitingKindRecipe": "Recipe",
+  "@waitingKindRecipe": {
+    "description": "Waiting for you: kind of item: a recipe the runner saved"
+  },
   "waitingKindDate": "{kind}, {date}",
   "@waitingKindDate": {
     "description": "Waiting for you: the kind of item and its date, in one line",
@@ -12715,6 +12723,33 @@
   "@waitingEmptySet": {
     "description": "Waiting for you: a gym set with no reps, weight or time"
   },
+  "waitingProtein": "{n} g protein",
+  "@waitingProtein": {
+    "description": "Waiting for you: protein in one food or serving",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingCarbs": "{n} g carbs",
+  "@waitingCarbs": {
+    "description": "Waiting for you: carbohydrates in one food or serving",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingFat": "{n} g fat",
+  "@waitingFat": {
+    "description": "Waiting for you: fat in one food or serving",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "waitingReps": "{count, plural, one{{count} rep} other{{count} reps}}",
   "@waitingReps": {
     "description": "Waiting for you: repetitions in one gym set",
@@ -12760,9 +12795,25 @@
       }
     }
   },
+  "waitingFieldServings": "Servings it makes",
+  "@waitingFieldServings": {
+    "description": "Waiting for you: field of a recipe: how many servings it makes"
+  },
+  "waitingFieldPerServing": "One serving",
+  "@waitingFieldPerServing": {
+    "description": "Waiting for you: field: calories and macros of one serving of a saved meal or recipe"
+  },
+  "waitingFieldWater": "Total for the day",
+  "@waitingFieldWater": {
+    "description": "Waiting for you: field: all the water logged for one day"
+  },
   "waitingFieldOrder": "Order of exercises",
   "@waitingFieldOrder": {
     "description": "Waiting for you: field: the order the exercises are done in"
+  },
+  "waitingFieldFoodOrder": "Order of foods",
+  "@waitingFieldFoodOrder": {
+    "description": "Waiting for you: field: the order the foods of a saved meal are listed in"
   },
   "waitingFieldOther": "Another detail",
   "@waitingFieldOther": {
@@ -12837,9 +12888,9 @@
       }
     }
   },
-  "waitingStale": "{name} was edited after the app asked, so nothing was changed.",
+  "waitingStale": "Something changed after the app asked, so {name} was left as it is.",
   "@waitingStale": {
-    "description": "Waiting for you: result of Approve or Refuse, the item was edited meanwhile",
+    "description": "Waiting for you: result of Approve or Refuse, the item, or what it would now clash with, changed meanwhile",
     "placeholders": {
       "name": {
         "type": "String"
@@ -12881,9 +12932,9 @@
       }
     }
   },
-  "waitingUndoStale": "{name} was edited again since, so it can't be undone.",
+  "waitingUndoStale": "Something has changed since, so {name} can't be put back now.",
   "@waitingUndoStale": {
-    "description": "Waiting for you: result of Undo, the item was edited since",
+    "description": "Waiting for you: result of Undo, the item, or what it would now clash with, changed since",
     "placeholders": {
       "name": {
         "type": "String"

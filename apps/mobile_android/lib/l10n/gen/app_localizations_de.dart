@@ -9765,6 +9765,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingKindOther => 'Ein Eintrag von dir';
 
   @override
+  String get waitingKindSavedMeal => 'Gespeicherte Mahlzeit';
+
+  @override
+  String get waitingKindRecipe => 'Rezept';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -9824,6 +9830,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingEmptySet => 'Nichts eingetragen';
 
   @override
+  String waitingProtein(String n) {
+    return '$n g Eiweiß';
+  }
+
+  @override
+  String waitingCarbs(String n) {
+    return '$n g Kohlenhydrate';
+  }
+
+  @override
+  String waitingFat(String n) {
+    return '$n g Fett';
+  }
+
+  @override
   String waitingReps(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -9858,7 +9879,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get waitingFieldServings => 'Ergibt Portionen';
+
+  @override
+  String get waitingFieldPerServing => 'Eine Portion';
+
+  @override
+  String get waitingFieldWater => 'Gesamtmenge am Tag';
+
+  @override
   String get waitingFieldOrder => 'Reihenfolge der Übungen';
+
+  @override
+  String get waitingFieldFoodOrder => 'Reihenfolge der Lebensmittel';
 
   @override
   String get waitingFieldOther => 'Weitere Angabe';
@@ -9910,7 +9943,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String waitingStale(String name) {
-    return '$name wurde nach der Anfrage der App bearbeitet, deshalb wurde nichts geändert.';
+    return 'Nach der Anfrage der App hat sich etwas geändert, deshalb bleibt $name unverändert.';
   }
 
   @override
@@ -9938,7 +9971,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String waitingUndoStale(String name) {
-    return '$name wurde seitdem noch einmal bearbeitet und lässt sich deshalb nicht zurücksetzen.';
+    return 'Seitdem hat sich etwas geändert, deshalb lässt sich $name gerade nicht zurücksetzen.';
   }
 
   @override

@@ -22,6 +22,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show HubTabBody;
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/changed_items.dart';
 import '../lib/deleted_items.dart';
 import '../lib/diary_day.dart';
 import '../lib/disclosure_state.dart';
@@ -1779,6 +1780,34 @@ void _savedFoodTests() {
       expect(_written(subdir), isEmpty);
     }));
   }
+
+  testWidgets('a saved meal and a recipe changed in Waiting for you are the '
+      'changed ones here', _diary((tester, store) async {
+    final api = _DiaryApi()
+      ..savedMeals.add('Oats')
+      ..savedRecipes.add('Big pot');
+    await _openToday(tester, api, store);
+    await _refreshPage(tester);
+    await pumpUntilStoreWritesSettle(tester);
+
+    api
+      ..savedMeals.replaceRange(0, 1, ['Big oats'])
+      ..savedRecipes.replaceRange(0, 1, ['Small pot']);
+    await tester.runAsync(() async {
+      for (final kind in ['saved_meal', 'recipe']) {
+        final answered = ChangeRequest(
+            id: kind, itemKind: kind, itemId: 'x', action: 'edit', status: 'applied');
+        expect(await ChangedItems(api: api).show(answered), isTrue);
+      }
+    });
+    changeRequestsAnswered.value++;
+    await pumpUntilStoreWritesSettle(tester);
+    await _openLogFood(tester);
+    expect(find.text('Big oats'), findsOneWidget);
+    expect(find.text('Small pot'), findsOneWidget);
+    expect(find.text('Oats'), findsNothing);
+    expect(find.text('Big pot'), findsNothing);
+  }));
 
   testWidgets("one account's saved meals leave with it",
       _diary((tester, store) async {

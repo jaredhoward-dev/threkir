@@ -9748,6 +9748,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingKindOther => 'Algo que registraste';
 
   @override
+  String get waitingKindSavedMeal => 'Comida guardada';
+
+  @override
+  String get waitingKindRecipe => 'Receta';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -9805,6 +9811,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingEmptySet => 'Sin datos';
 
   @override
+  String waitingProtein(String n) {
+    return '$n g de proteínas';
+  }
+
+  @override
+  String waitingCarbs(String n) {
+    return '$n g de carbohidratos';
+  }
+
+  @override
+  String waitingFat(String n) {
+    return '$n g de grasas';
+  }
+
+  @override
   String waitingReps(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -9839,7 +9860,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get waitingFieldServings => 'Raciones que salen';
+
+  @override
+  String get waitingFieldPerServing => 'Una ración';
+
+  @override
+  String get waitingFieldWater => 'Total del día';
+
+  @override
   String get waitingFieldOrder => 'Orden de los ejercicios';
+
+  @override
+  String get waitingFieldFoodOrder => 'Orden de los alimentos';
 
   @override
   String get waitingFieldOther => 'Otro dato';
@@ -9891,7 +9924,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String waitingStale(String name) {
-    return '$name se editó después de la petición de la app, así que no se ha cambiado nada.';
+    return 'Algo cambió después de la petición de la app, así que $name se ha quedado como estaba.';
   }
 
   @override
@@ -9919,7 +9952,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String waitingUndoStale(String name) {
-    return '$name se ha vuelto a editar desde entonces, así que no se puede deshacer.';
+    return 'Algo ha cambiado desde entonces, así que ahora no se puede deshacer el cambio en $name.';
   }
 
   @override

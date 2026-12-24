@@ -27,7 +27,7 @@ class ChangeRequest {
   /// Null once the app has been removed.
   final String? appName;
 
-  /// `gym_workout`, or a kind added since.
+  /// `gym_workout`, `water_day`, `saved_meal`, `recipe`, or a kind added since.
   final String itemKind;
   final String? itemId;
   final String? itemName;
