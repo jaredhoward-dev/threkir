@@ -20,9 +20,9 @@ enum RunPushBlockReason {
   durationOutOfRange,
 
   /// The run was deleted from the account, on web or another device, while
-  /// this phone still held an edit it had not sent (decisions § 3160). Nothing
-  /// was refused: sending it would bring a deleted run back, so the runner
-  /// says whether to keep it or delete it here too.
+  /// this phone still held an edit it had not sent (decisions § 3160), or the
+  /// whole run (§ 3237). Sending it would bring a deleted run back, so the
+  /// runner says whether to keep it or delete it here too.
   deletedElsewhere,
 
   /// The account has this run from another source, and the copy here holds
@@ -58,12 +58,18 @@ class RunPushOutcome {
   /// account's row does not. Such a copy is never dropped unasked.
   final Set<String> holdsMore;
 
+  /// The members of [alreadyStored] the runner has deleted and can still
+  /// restore: the account refuses them while they are in Recently deleted
+  /// (decisions § 3237).
+  final Set<String> inTrash;
+
   const RunPushOutcome({
     this.retryable = const <String>{},
     this.blocked = const <String, RunPushBlockReason>{},
     this.refused = const <String, String>{},
     this.alreadyStored = const <String, String>{},
     this.holdsMore = const <String>{},
+    this.inTrash = const <String>{},
   });
 
   /// Every run that did NOT land, whichever way it failed. The set a caller
