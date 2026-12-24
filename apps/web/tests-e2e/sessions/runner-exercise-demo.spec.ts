@@ -25,7 +25,7 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		}
 	});
 
-	async function seedPlan(movementName: string): Promise<{ id: string; title: string }> {
+	async function seedPlan(...movementNames: string[]): Promise<{ id: string; title: string }> {
 		const admin = getAdminClient();
 		const title = `e2e-demo ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data, error } = await admin
@@ -36,13 +36,15 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		if (error) throw error;
 		const id = data.id as string;
 		planIds.push(id);
-		const { error: itemError } = await admin.from('session_plan_items').insert({
-			plan_id: id,
-			position: 0,
-			movement_name: movementName,
-			kind: 'hold',
-			duration_s: 30
-		});
+		const { error: itemError } = await admin.from('session_plan_items').insert(
+			movementNames.map((movement_name, position) => ({
+				plan_id: id,
+				position,
+				movement_name,
+				kind: 'hold',
+				duration_s: 30
+			}))
+		);
 		if (itemError) throw itemError;
 		return { id, title };
 	}
@@ -101,11 +103,32 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		await expect(runner.getByTestId('session-start-step')).toBeVisible();
 	});
 
+	// The second movement is a named one: its figure appearing proves the
+	// library had loaded, so the first step's empty layout was a real no-match.
 	test('gate on, a movement no how-to names: the usual layout', async ({ page, mockRoute }) => {
 		await mockRoute(page, GATE, (route) => route.fulfill(json('true')));
-		const runner = await openRunner(page, await seedPlan('Plank with a twist nobody wrote up'));
+		const runner = await openRunner(
+			page,
+			await seedPlan('Plank with a twist nobody wrote up', 'Plank')
+		);
+		const band = runner.getByTestId('session-execution-band');
+		const name = runner.getByTestId('session-step-name');
+
+		await expect(name).toHaveText('Plank with a twist nobody wrote up');
 		await expect(runner.getByTestId('session-start-step')).toBeVisible();
 		await expect(runner.getByTestId('session-demonstration')).toHaveCount(0);
 		await expect(runner.getByTestId('exercise-demo')).toHaveCount(0);
+
+		// A tap within 0.7 s of a step becoming current is ignored, so retry,
+		// and never tap once the step has moved.
+		await expect(async () => {
+			if ((await band.getAttribute('data-step')) !== '0') return;
+			await band.getByTestId('session-skip').click({ timeout: 1_000 });
+			await expect(band).toHaveAttribute('data-step', '1', { timeout: 400 });
+		}).toPass({ timeout: 10_000 });
+
+		await expect(name).toHaveText('Plank');
+		await expect(runner.getByTestId('exercise-demo')).toBeVisible({ timeout: 10_000 });
+		await expect(runner.getByTestId('exercise-demo')).toHaveAttribute('data-demo', 'plank');
 	});
 });
