@@ -160,10 +160,11 @@ test.describe('Garmin export: treadmill TCX', () => {
 
 		await importArchive('Garmin import: 1 new, 0 already present.');
 		const [imported] = await runs();
-		const { data: moved } = await (await getUserClient(saga)).rpc('move_to_trash', {
+		const { data: moved, error: moveError } = await (await getUserClient(saga)).rpc('move_to_trash', {
 			p_kind: 'run',
 			p_id: imported.id
 		});
+		expect(moveError).toBeNull();
 		expect(moved).toBe('moved');
 
 		await importArchive('Garmin import: 0 new, 0 already present.');
