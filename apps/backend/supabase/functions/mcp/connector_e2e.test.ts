@@ -156,6 +156,9 @@ const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 const randomB64url = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+/// For names: random letters can spell a heart rate ("fc5"), which the
+/// connector holds back.
+const digits = () => String(crypto.getRandomValues(new Uint32Array(1))[0]);
 
 async function s256(verifier: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
@@ -545,7 +548,7 @@ Deno.test({
     });
 
     // Writes first, so the reads below have the logged run and food to find.
-    const loggedItem = `E2E oats ${randomB64url(6)}`;
+    const loggedItem = `E2E oats ${digits()}`;
     let loggedRunId = '';
     let athleteRunId = '';
     await t.step('training and food writes, with their refusals', async () => {
@@ -954,7 +957,7 @@ Deno.test({
     await t.step('a gym routine is created once, read back with its loads and deleted', async () => {
       const args = {
         request_id: crypto.randomUUID(),
-        title: `E2E strength ${randomB64url(4)}`,
+        title: `E2E strength ${digits()}`,
         unit: 'kg',
         exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
       };
@@ -1159,7 +1162,7 @@ Deno.test({
         assertEquals(res.status, 201, `first-party ${table}`);
         return (await res.json())[0];
       };
-      const name = `E2E oats ${crypto.randomUUID().slice(0, 8)}`;
+      const name = `E2E oats ${digits()}`;
       const meal = await add('meal_templates', { user_id: runner.userId, name, meal_slot: 'breakfast', item_count: 1 });
       try {
         await add('meal_template_items', { template_id: meal.id, position: 0, item_name: name, calories: 303.5, protein_g: 10.6, external_id: 'off:5000000000001' });
