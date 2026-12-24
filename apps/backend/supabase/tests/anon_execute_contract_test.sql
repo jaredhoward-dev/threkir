@@ -302,6 +302,7 @@ insert into server_only (fn, keeps_service_role) values
   ('notify_data_export_ready', true),
   ('park_alert_watch_targets', true),
   ('park_nps_sweep_targets', true),
+  ('park_usfs_sweep_targets', true),
   ('plan_calendar_feed_events', true),
   ('privacy_aware_route_geom', false),
   ('privacy_aware_start_point', false),

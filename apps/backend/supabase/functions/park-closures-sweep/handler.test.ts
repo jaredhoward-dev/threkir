@@ -130,7 +130,7 @@ Deno.test('with no NPS key it asks nothing, flags nothing, and says so', async (
     } finally {
       console.log = log;
     }
-    assertEquals(h.rpcs.length, 0, 'not even the target list');
+    assertEquals(h.rpcs.map((r) => r.name), ['park_usfs_sweep_targets'], 'not even the NPS target list');
     assertEquals(h.requests.length, 0);
     assert(logged.some((l) => l.includes('NPS_API_KEY is not set')), 'the log says why');
   }
