@@ -10,7 +10,6 @@ import 'package:ui_kit/ui_kit.dart'
     show
         ActiveFilter,
         AppSearchField,
-        AppSemanticColors,
         AppSpace,
         ChoiceChipOption,
         EmptyState,
@@ -49,6 +48,7 @@ import '../runs_history_items.dart';
 import '../social_service.dart';
 import '../settings_sync.dart';
 import '../widgets/activity_timeline_list.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/single_flight.dart';
@@ -971,30 +971,15 @@ class _RunsScreenState extends State<RunsScreen>
     final someDeletedElsewhere = _selected.any((id) =>
         widget.runStore.blockedReason(id) ==
         RunPushBlockReason.deletedElsewhere);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.historyDeleteConfirmTitle(count)),
-        content: Text(someDeletedElsewhere
-            ? l10n.historyDeleteElsewhereBody
-            : l10n.historyDeleteConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.historyCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSemanticColors.of(ctx).danger,
-              foregroundColor: AppSemanticColors.of(ctx).onDanger,
-            ),
-            child: Text(l10n.historyDelete),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.historyDeleteConfirmTitle(count),
+      body: someDeletedElsewhere
+          ? l10n.historyDeleteElsewhereBody
+          : l10n.historyDeleteConfirmBody,
+      confirmLabel: l10n.historyDelete,
     );
-    if (ok != true) return;
+    if (!ok) return;
     if (!mounted) return;
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);

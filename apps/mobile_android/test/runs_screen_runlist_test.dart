@@ -235,7 +235,7 @@ void main() {
     await tester.runAsync(() async {
       await tester.tap(find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.widgetWithText(FilledButton, 'Delete')));
+          matching: find.widgetWithText(TextButton, 'Delete')));
     });
     await tester.pump();
 

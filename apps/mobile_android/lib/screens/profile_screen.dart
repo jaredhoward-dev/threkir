@@ -29,6 +29,7 @@ import '../web_base_url.dart';
 import '../widgets/badge_grid.dart';
 import '../widgets/badge_share_sheet.dart';
 import '../widgets/collapsing_tab_host.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/notification_avatar.dart';
 import '../widgets/report_sheet.dart';
@@ -543,25 +544,11 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<bool?> _confirmBlock() {
     final l10n = AppLocalizations.of(context);
     final name = _summary?.displayName ?? l10n.profileThisRunner;
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.profileBlockConfirmTitle(name)),
-        content: Text(l10n.profileBlockConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.profileCancel),
-          ),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              foregroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.profileBlockConfirmAction),
-          ),
-        ],
-      ),
+    return confirmDestructive(
+      context,
+      title: l10n.profileBlockConfirmTitle(name),
+      body: l10n.profileBlockConfirmBody,
+      confirmLabel: l10n.profileBlockConfirmAction,
     );
   }
 

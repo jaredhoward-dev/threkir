@@ -52,6 +52,7 @@ import 'route_detail_screen.dart';
 import '../widgets/tab_view_bar.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
+import '../widgets/confirm_destructive.dart';
 
 export '../routes_views.dart' show RoutesShow;
 
@@ -560,28 +561,13 @@ class RoutesScreenState extends State<RoutesScreen> {
     final count = _selected.length;
     if (count == 0) return;
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.routesDeleteConfirmTitle(count)),
-        content: Text(l10n.routesDeleteConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.routeBuilderCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSemanticColors.of(ctx).danger,
-              foregroundColor: AppSemanticColors.of(ctx).onDanger,
-            ),
-            child: Text(l10n.routeDetailDelete),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.routesDeleteConfirmTitle(count),
+      body: l10n.routesDeleteConfirmBody,
+      confirmLabel: l10n.routeDetailDelete,
     );
-    if (ok != true) return;
+    if (!ok) return;
     if (!mounted) return;
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);

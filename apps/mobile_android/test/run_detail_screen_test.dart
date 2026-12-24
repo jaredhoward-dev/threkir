@@ -2380,7 +2380,7 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       });
       await pumpUntil(tester, () => api.calls == 1,
           describe: 'the delete to be sent');
@@ -2414,7 +2414,7 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       });
       await pumpUntil(tester, () => !store.hasRun(run.id),
           describe: 'the parked run to go');
@@ -2443,9 +2443,9 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        // Confirm in the dialog (scoped to the FilledButton so the menu
+        // Confirm in the dialog (scoped to the TextButton so the menu
         // item's identical label can't match).
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
         await tester.pump();
         // Drain the delete flow's real async (api call + tombstone /
         // run-file store I/O) to completion instead of guessing a
@@ -2578,7 +2578,7 @@ void main() {
         await tester.tap(find.text('Delete run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
         await tester.pump();
         await pumpEventQueue();
       });

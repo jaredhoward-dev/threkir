@@ -1269,6 +1269,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final choice = await showDialog<_EndChoice>(
       context: context,
       builder: (dialog) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.sessionRunEndTitle),
         content: Text(canSave
             ? l10n.sessionRunEndBody(soFar.done + soFar.partial, soFar.total)
