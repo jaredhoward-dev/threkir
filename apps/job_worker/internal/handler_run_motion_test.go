@@ -10,7 +10,7 @@ import (
 
 type fakeRunMotion struct {
 	runs    map[string]*MotionRun
-	stored  map[string]TrackSource
+	stored  map[string]StoredMotion
 	moving  map[string]*int64
 	km, mi  map[string][]MotionSplit
 	queued  []string
@@ -45,21 +45,22 @@ func (f *fakeBackend) ListRunsWithTrack(_ context.Context, afterID string, limit
 	return out, nil
 }
 
-func (f *fakeBackend) StoredMotionSource(_ context.Context, runID string) (TrackSource, error) {
+func (f *fakeBackend) StoredMotionSource(_ context.Context, runID string) (StoredMotion, error) {
 	f.motion.reads++
 	return f.motion.stored[runID], nil
 }
 
-func (f *fakeBackend) RecordRunMotion(_ context.Context, runID, trackURL, trackVersion string, movingS *int64, km, mi []MotionSplit) (bool, error) {
+func (f *fakeBackend) RecordRunMotion(_ context.Context, runID, trackURL, trackVersion string, axisM *float64, movingS *int64, km, mi []MotionSplit) (bool, error) {
 	run := f.motion.runs[runID]
 	current := f.motion.version
 	if current == "" {
 		current = "v1"
 	}
-	if run == nil || run.TrackURL == nil || *run.TrackURL != trackURL || trackVersion != current {
+	if run == nil || run.TrackURL == nil || *run.TrackURL != trackURL || trackVersion != current ||
+		!sameMetres(axisM, motionSplitAxisM(run.Source, run.DistanceM)) {
 		return false, nil
 	}
-	f.motion.stored[runID] = TrackSource{URL: trackURL, Version: trackVersion}
+	f.motion.stored[runID] = StoredMotion{Track: TrackSource{URL: trackURL, Version: trackVersion}, AxisDistanceM: axisM}
 	f.motion.moving[runID] = movingS
 	f.motion.km[runID], f.motion.mi[runID] = km, mi
 	return true, nil
@@ -119,7 +120,7 @@ func TestRunMotionOf_MatchesTheRunPage(t *testing.T) {
 func motionWorker() (*Worker, *fakeBackend) {
 	b := &fakeBackend{
 		motion: &fakeRunMotion{
-			runs: map[string]*MotionRun{}, stored: map[string]TrackSource{}, moving: map[string]*int64{},
+			runs: map[string]*MotionRun{}, stored: map[string]StoredMotion{}, moving: map[string]*int64{},
 			km: map[string][]MotionSplit{}, mi: map[string][]MotionSplit{},
 		},
 		distance: &fakeDistanceRecompute{tracks: map[string][]RecordedTrackPoint{}},
@@ -228,7 +229,7 @@ func TestBackfillRunMotion_PagesAndSkipsCurrent(t *testing.T) {
 		addMotionRun(b, climbID(i), "app", 1000, climbTrack(1, 2))
 	}
 	path := *b.motion.runs[climbID(2)].TrackURL
-	b.motion.stored[climbID(2)] = TrackSource{URL: path, Version: "v1"}
+	b.motion.stored[climbID(2)] = StoredMotion{Track: TrackSource{URL: path, Version: "v1"}, AxisDistanceM: ptr(1000.0)}
 	if err := w.handleRunMotion(ctx, motionJob(t, RunMotionPayload{Backfill: true})); err != nil {
 		t.Fatal(err)
 	}
@@ -243,5 +244,37 @@ func TestBackfillRunMotion_PagesAndSkipsCurrent(t *testing.T) {
 	}
 	if len(b.motion.queued) != 1 {
 		t.Fatalf("a short page queued another: %v", b.motion.queued)
+	}
+}
+
+// The server recompute and a hand edit change a recorder's distance_m without
+// touching the track; the splits are scaled to it, so the stored figures are
+// stale and the run is computed again on the new axis.
+func TestHandleRunMotion_DistanceChangeRecomputes(t *testing.T) {
+	c := readMotionFixture(t).Cases[1]
+	w, b := motionWorker()
+	run := addMotionRun(b, climbID(1), c.Source, *c.DistanceM, c.Track)
+	path := *run.TrackURL
+	b.motion.stored[climbID(1)] = StoredMotion{Track: TrackSource{URL: path, Version: "v1"}, AxisDistanceM: ptr(*c.DistanceM - 40)}
+	if err := w.handleRunMotion(context.Background(), motionJob(t, RunMotionPayload{RunID: climbID(1)})); err != nil {
+		t.Fatal(err)
+	}
+	got := b.motion.stored[climbID(1)].AxisDistanceM
+	if got == nil || *got != *c.DistanceM {
+		t.Fatalf("axis = %v, want %v", got, *c.DistanceM)
+	}
+	if len(b.motion.km[climbID(1)]) != len(c.Expected.SplitsKm) {
+		t.Fatalf("splits not recomputed")
+	}
+
+	// An import's distance is not its axis: nil is stored and a stored nil is current.
+	w, b = motionWorker()
+	imp := addMotionRun(b, climbID(1), "strava", 8000, c.Track)
+	b.motion.stored[climbID(1)] = StoredMotion{Track: TrackSource{URL: *imp.TrackURL, Version: "v1"}}
+	if err := w.handleRunMotion(context.Background(), motionJob(t, RunMotionPayload{RunID: climbID(1)})); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := b.motion.km[climbID(1)]; ok {
+		t.Fatal("an import's current figures were computed again")
 	}
 }

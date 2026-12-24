@@ -250,14 +250,15 @@ type Backend interface {
 	EnqueueRunClimbBackfill(ctx context.Context, afterID string) error
 	// Run-motion path — kind='run_motion' (decisions § 3123). ReadRunForMotion
 	// returns ErrRunNotFound for a deleted run. ListRunsWithTrack pages every
-	// run with a track by id; StoredMotionSource says which bytes run_motion's
-	// figures came from, so the backfill skips a run already done.
-	// RecordRunMotion stores only while the track's Storage version is the one
-	// read before the download, and reports whether it wrote.
+	// run with a track by id; StoredMotionSource says which bytes and split
+	// axis distance run_motion's figures came from, so the backfill skips a run
+	// already done. RecordRunMotion stores only while the track's Storage
+	// version and the run's axis distance are the ones read before the
+	// download, and reports whether it wrote.
 	ReadRunForMotion(ctx context.Context, runID string) (*MotionRun, error)
 	ListRunsWithTrack(ctx context.Context, afterID string, limit int) ([]MotionRun, error)
-	StoredMotionSource(ctx context.Context, runID string) (TrackSource, error)
-	RecordRunMotion(ctx context.Context, runID, trackURL, trackVersion string, movingS *int64, km, mi []MotionSplit) (bool, error)
+	StoredMotionSource(ctx context.Context, runID string) (StoredMotion, error)
+	RecordRunMotion(ctx context.Context, runID, trackURL, trackVersion string, axisM *float64, movingS *int64, km, mi []MotionSplit) (bool, error)
 	EnqueueRunMotionBackfill(ctx context.Context, afterID string) error
 	// MarkRunTrackSameSamples declares that the next upload of a run's track,
 	// replacing fromVersion, keeps every altitude sample, so the Storage

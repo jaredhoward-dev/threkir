@@ -49,7 +49,7 @@ rewrites `runs.distance_m` + the `fastest_*` bests,
 stamping `distance_estimator = "kalman_v4"` and keeping the recorder's figure
 in `metadata.distance_recorded_m`; a `kalman_v1`, `kalman_v2` or `kalman_v3` recompute is eligible again; imports, indoor /
 pedometer / treadmill, manual and in-progress runs are skipped as no-ops —
-[`../../docs/features/gps_distance.md`](../../docs/features/gps_distance.md)). `run_motion` (stores a run's moving time and per-km / per-mile splits in `run_motion` from the stored track, `run_motion.go`, a port of the web `movingTimeSeconds` / `computeRealSplits` held to the web output by `testdata/run_motion_parity.json`; queued by triggers when a finished run's track lands or is uploaded again, and as backfill pages of 50; decisions § 3123). `run_climb` (fills a null `runs.elevation_gain_m` from the stored track by
+[`../../docs/features/gps_distance.md`](../../docs/features/gps_distance.md)). `run_motion` (stores a run's moving time and per-km / per-mile splits in `run_motion` from the stored track, `run_motion.go`, a port of the web `movingTimeSeconds` / `computeRealSplits` held to the web output by `testdata/run_motion_parity.json`; queued by triggers when a finished run's track lands or is uploaded again or a recorded run's `distance_m` changes, and as backfill pages of 50; decisions § 3123, § 3262). `run_climb` (fills a null `runs.elevation_gain_m` from the stored track by
 the run page's rule, `runClimbM`, a one-way port of core_models'
 `run_altitude.dart`: queued by triggers on `runs` when a run lands with a track
 and no climb, and as `{backfill: true, after_run_id}` pages of 50 that queue
