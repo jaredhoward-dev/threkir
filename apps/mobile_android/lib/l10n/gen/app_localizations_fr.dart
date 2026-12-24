@@ -9795,6 +9795,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingKindRecipe => 'Recette';
 
   @override
+  String get waitingKindSetting => 'Réglage';
+
+  @override
+  String get waitingSettingDefault => 'Valeur par défaut de l\'app';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Unité de distance';
+
+  @override
+  String get waitingSettingPaceFormat => 'Format d\'allure';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
