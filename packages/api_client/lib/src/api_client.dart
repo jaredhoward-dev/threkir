@@ -4131,17 +4131,19 @@ class ApiClient {
     }
   }
 
-  /// Whether exercise demonstrations are shown: the server's `exercise_demos`
-  /// gate (docs/features/exercise_demos.md). Mirror of web
-  /// `exerciseDemosEnabled`. Fail closed: any read failure is "off".
-  Future<bool> exerciseDemosEnabled() async {
+  /// What the server's `exercise_demos` gate answered
+  /// (docs/features/exercise_demos.md), or null when it could not be asked.
+  /// The demonstrations ship with the app and work with no connection, so
+  /// the caller tells "the server said off" from "no answer": see
+  /// `refreshExerciseDemos`, which alone decides what a null means.
+  Future<bool?> exerciseDemosAnswer() async {
     try {
       final result = await _client
           .rpc('exercise_demos_enabled', params: const {}, get: true);
-      return result == true;
+      return result is bool ? result : null;
     } catch (e) {
       debugPrint('exercise_demos_enabled failed: $e');
-      return false;
+      return null;
     }
   }
 
