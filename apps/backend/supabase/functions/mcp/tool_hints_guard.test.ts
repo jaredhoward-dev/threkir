@@ -84,6 +84,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
   request_water_total: { request_id: REQUEST, date: '2026-12-21', amount: 1000, unit: 'ml' },
   request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
+  request_setting_change: { request_id: REQUEST, setting: 'week_start_day', value: 'sunday' },
   discard_training_plan_draft: { draft_id: ID },
 };
 
@@ -167,6 +168,7 @@ const READS: Readonly<Record<string, unknown>> = {
   'savedMeals.get': { saved_meal_id: ID, kind: 'meal', per_serving: {}, missing: [], food_list: [] },
   'races.search': { races: [], more_exist: false },
   'savedRoutes.list': { routes: [], truncated: false },
+  'settings.list': { settings: [] },
   'gear.list': [],
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };
