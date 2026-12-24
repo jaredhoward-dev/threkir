@@ -142,6 +142,37 @@ void main() {
         ['Distance unit: km, m > mi, ft']);
     expect(_lines(setting('weight_unit', 'lbs', null)),
         ['Weight unit: Pounds (lbs) > App default']);
+    final unit = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'setting': 'preferred_unit',
+          'value': 'km',
+          'units_pace_format': null
+        }, {
+          'setting': 'preferred_unit',
+          'value': 'mi',
+          'units_pace_format': 'min_per_mi'
+        }, kind: 'setting'));
+    expect(_lines(unit), [
+      'Distance unit: km, m > mi, ft',
+      'Pace format: App default > Minutes per mile',
+    ]);
+    expect(unit.partial, isFalse);
+    final odd = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'setting': 'week_start_day',
+          'value': 'monday',
+          'units_pace_format': 'kph'
+        }, {
+          'setting': 'week_start_day',
+          'value': 'sunday',
+          'units_pace_format': 'furlongs'
+        }, kind: 'setting'));
+    expect(odd.partial, isTrue,
+        reason: 'a second change it cannot word is said to be there');
     for (final t in [
       setting('privacy_default', 'private', 'public'),
       setting('week_start_day', 'monday', 'saturday'),

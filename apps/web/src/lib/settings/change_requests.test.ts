@@ -90,6 +90,26 @@ test('a setting shows by its own name with its value before and after, as the se
 	assert.deepEqual(changeText(ask('weight_unit', 'lbs', null), wording()).lines, [
 		{ label: 'Weight Unit', before: ['Pounds'], after: ['App default'] },
 	]);
+	const unit = request({
+		item_kind: 'setting',
+		item_name: null,
+		item_date: null,
+		before: { setting: 'preferred_unit', value: 'km', units_pace_format: null },
+		after: { setting: 'preferred_unit', value: 'mi', units_pace_format: 'min_per_mi' },
+	});
+	assert.deepEqual(changeText(unit, wording()), {
+		lines: [
+			{ label: 'Distance Unit', before: ['Kilometres'], after: ['Miles'] },
+			{ label: 'Pace Format', before: ['App default'], after: ['min/mi'] },
+		],
+		partial: false,
+	});
+	const odd = request({
+		item_kind: 'setting',
+		before: { setting: 'week_start_day', value: 'monday', units_pace_format: 'kph' },
+		after: { setting: 'week_start_day', value: 'sunday', units_pace_format: 'furlongs' },
+	});
+	assert.equal(changeText(odd, wording()).partial, true, 'a second change it cannot word is said to be there');
 	for (const r of [
 		ask('privacy_default', 'private', 'public'),
 		ask('week_start_day', 'monday', 'saturday'),

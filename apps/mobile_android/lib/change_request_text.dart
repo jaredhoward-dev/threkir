@@ -403,7 +403,8 @@ String? _settingValue(AppLocalizations l10n, String setting, String value) =>
       _ => null,
     };
 
-/// One line: the setting by its own name, and its value before and after.
+/// The setting by its own name, and its value before and after; for the
+/// distance unit also the pace format when that moves with it.
 ChangeText _settingText(AppLocalizations l10n, ChangeRequest r) {
   const unknown = (lines: <ChangeLine>[], partial: true);
   final setting = r.before['setting'];
@@ -422,10 +423,32 @@ ChangeText _settingText(AppLocalizations l10n, ChangeRequest r) {
   if (label == null || from == null || to == null || from == to) {
     return unknown;
   }
-  return (
-    lines: [(label: label, before: [from], after: [to])],
-    partial: r.action != 'edit',
-  );
+  final lines = <ChangeLine>[
+    (label: label, before: [from], after: [to])
+  ];
+  // The pace format the distance unit takes with it, as the unit picker does.
+  const pace = 'units_pace_format';
+  if (r.before.containsKey(pace) || after.containsKey(pace)) {
+    String? sayPace(Object? v) => switch (v) {
+          null => l10n.waitingSettingDefault,
+          final String s => _settingValue(l10n, pace, s),
+          _ => null,
+        };
+    final was = sayPace(r.before[pace]);
+    final becomes = sayPace(after[pace]);
+    if (setting != 'preferred_unit' ||
+        was == null ||
+        becomes == null ||
+        was == becomes) {
+      return (lines: lines, partial: true);
+    }
+    lines.add((
+      label: l10n.waitingSettingPaceFormat,
+      before: [was],
+      after: [becomes]
+    ));
+  }
+  return (lines: lines, partial: r.action != 'edit');
 }
 
 ChangeText changeText(AppLocalizations l10n, String tag, ChangeRequest r) {
