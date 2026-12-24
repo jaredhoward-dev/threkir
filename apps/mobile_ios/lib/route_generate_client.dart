@@ -59,10 +59,14 @@ class ServedLoop {
   final List<LatLng> coordinates;
   final double distanceM;
   final List<LoopCrossing>? crossings;
+
+  /// The loop runs out and back along dead-end streets to reach its length.
+  final bool padded;
   const ServedLoop({
     required this.coordinates,
     required this.distanceM,
     this.crossings,
+    this.padded = false,
   });
 }
 
@@ -158,6 +162,9 @@ ServedLoop? _loop(Object? raw) {
     coordinates: coordinates,
     distanceM: distance.toDouble(),
     crossings: _crossings(raw['crossings']),
+    // Present means padded, even as null: the server sends null when the
+    // loop was lengthened by an amount it could not read.
+    padded: raw.containsKey('padding'),
   );
 }
 

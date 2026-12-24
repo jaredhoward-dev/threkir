@@ -173,4 +173,40 @@ void main() {
       isNull,
     );
   });
+
+  test('padding marks a vouched strict loop and the shorter loop on offer', () {
+    Map<String, Object?> strict(Map<String, Object?> extra) => {
+          'coordinates': _square,
+          'distanceM': 4800,
+          'preferenceApplied': 'quiet_strict',
+          ...extra,
+        };
+    RouteGenerateReply read(Map<String, Object?> body) =>
+        parseRouteGenerateReply(200, jsonEncode(body),
+            asked: LoopPreference.quietStrict)!;
+
+    expect(read(strict({})).loop!.padded, isFalse);
+    expect(
+      read(strict({
+        'padding': {'spurs': 2, 'runTwiceM': 300},
+      })).loop!.padded,
+      isTrue,
+    );
+    expect(read(strict({'padding': null})).loop!.padded, isTrue);
+
+    final unserved = read({
+      'coordinates': _square,
+      'distanceM': 5100,
+      'padding': {'spurs': 1, 'runTwiceM': 100},
+      'strictFallbackReason': 'distance',
+      'largestQuietLoop': {
+        'coordinates': _square,
+        'distanceM': 2300,
+        'shortfallM': 2700,
+        'padding': {'spurs': 1, 'runTwiceM': 120},
+      },
+    });
+    expect(unserved.loop!.padded, isFalse);
+    expect(unserved.shorterQuietLoop!.padded, isTrue);
+  });
 }
