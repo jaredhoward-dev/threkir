@@ -364,6 +364,9 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 		if (toggle.testers && !repo.testerFlagNames.has(name)) {
 			problems.push(`feature_flags.${name}: its gate does not ask private.feature_flag_on_for(), so testers would find it off; it can only be on for everyone or off`);
 		}
+		if (Object.hasOwn(HELD_OFF, name) && (toggle.enabled || toggle.testers)) {
+			problems.push(`feature_flags.${name} must stay off, for testers too: ${HELD_OFF[name]}`);
+		}
 		checkSignoffPath(`feature_flags.${name}`, toggle, repo, problems);
 	}
 
@@ -444,6 +447,17 @@ function checkSignoffPath(where, toggle, repo, problems) {
 }
 
 /**
+ * Switches that may not be on for anyone yet, testers included, each with what
+ * has to land first. Remove an entry in the change that lands it.
+ *
+ * @type {Readonly<Record<string, string>>}
+ */
+export const HELD_OFF = Object.freeze({
+	mcp_gear_edit:
+		'retiring a shoe or bike and tagging a run are promised only to an app the runner gave the editing level, and the per-app level check (issue #1684 P3.2) is not in private.mcp_gear_edit_caller() yet (decisions § 3198)',
+});
+
+/**
  * The flag names the migrations define: every literal a migration compares
  * `private.feature_flags.name` against or passes to
  * `private.feature_flag_on_for`, or seeds a row under.
@@ -471,6 +485,8 @@ export function flagNamesFromMigrations(migrationSources) {
  * The flags that can be on for testers: those whose
  * `private.<flag>_enabled()` gate, in its newest definition, asks
  * `private.feature_flag_on_for` about that flag.
+ * Only a `create function` defines the gate: a `revoke` or `grant` that names
+ * it would otherwise be read up to the end of the next function's body.
  *
  * @param {string[]} migrationSources oldest first
  */

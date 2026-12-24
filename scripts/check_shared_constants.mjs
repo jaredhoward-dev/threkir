@@ -709,6 +709,7 @@ export const SERVER_ONLY_BUCKETS = new Map([
 	['mcp_water_add_day', 'mcp_add_water() refuses a connected app with its own MCPL1 message; the app\'s own taps go through adjust_water_intake and never spend it (decisions § 3227)'],
 	['mcp_whole_plan_draft_day', 'mcp_draft_training_plan() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client drafts through it (decisions § 3115)'],
 	['mcp_goal_write_day', 'mcp_set_goals() refuses the Claude connector with its own MCPL1 message, worded for Claude; the app\'s own goal saves never spend it (decisions § 3119)'],
+	['mcp_gear_write_day', 'mcp_add_gear(), mcp_retire_gear() and mcp_tag_run_gear() refuse a connected app with their own MCPL1 message, worded for the assistant; the app\'s own shoe and bike saves never spend it (decisions § 3198)'],
 ]);
 
 /** @param {Ctx} ctx @returns {Site[]} */

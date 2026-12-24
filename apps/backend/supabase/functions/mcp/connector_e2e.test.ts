@@ -71,6 +71,7 @@ const READ_TOOLS = [
   'list_badges_and_streaks',
   'list_challenges',
   'list_food_log',
+  'list_gear',
   'list_gym_routines',
   'list_gym_workouts',
   'list_personal_records',
@@ -84,6 +85,7 @@ const READ_TOOLS = [
   'search_race_calendar',
 ];
 const WRITE_TOOLS = [
+  'add_gear',
   'add_water',
   'correct_added_water',
   'create_gym_routine',
@@ -108,9 +110,11 @@ const WRITE_TOOLS = [
   'request_gym_workout_delete',
   'request_gym_workout_edit',
   'resume_training_plan',
+  'retire_gear',
   'save_plan_change',
   'set_goals',
   'set_water_total',
+  'tag_run_gear',
   'undo_gym_workout',
   'undo_plan_change',
   'update_food_entry',
@@ -371,6 +375,23 @@ async function mcp(token: string | null, message: Record<string, unknown>): Prom
   return { status: res.status, headers: res.headers, body };
 }
 
+/// The function allows a runner 30 tool calls a minute, whichever app makes
+/// them. This test makes more than that per account, so a call that would pass
+/// 28 waits for that account's next minute instead of being refused.
+const CALLS_A_MINUTE = 28;
+const spent = new Map<string, { minute: number; calls: number }>();
+
+/// The limit counts by clock minute.
+async function waitForAFreeCall(runner: string) {
+  const minuteNow = () => Math.floor(Date.now() / 60_000);
+  let own = spent.get(runner);
+  if (own?.minute === minuteNow() && own.calls >= CALLS_A_MINUTE) {
+    await new Promise((resolve) => setTimeout(resolve, 61_000 - (Date.now() % 60_000)));
+  }
+  if (own?.minute !== minuteNow()) spent.set(runner, own = { minute: minuteNow(), calls: 0 });
+  own.calls++;
+}
+
 class Connector {
   #id = 1;
   constructor(readonly token: string) {}
@@ -397,6 +418,12 @@ class Connector {
   /// tool error carrying the protocol message.
   // deno-lint-ignore no-explicit-any
   async call(name: string, args: Record<string, unknown> = {}): Promise<any> {
+    await waitForAFreeCall(String(jwtClaims(this.token).sub));
+    return await this.callAtOnce(name, args);
+  }
+
+  // deno-lint-ignore no-explicit-any
+  async callAtOnce(name: string, args: Record<string, unknown> = {}): Promise<any> {
     const r = await mcp(this.token, {
       jsonrpc: '2.0',
       id: this.#id++,
@@ -440,6 +467,16 @@ function rest(token: string, path: string, init: RequestInit = {}): Promise<Resp
   headers.set('apikey', ANON_KEY);
   headers.set('authorization', `Bearer ${token}`);
   return fetch(`${BASE}${path}`, { ...init, headers });
+}
+
+/// How much the app may change, set as the runner does in Connected apps.
+async function setLevel(token: string, p_client_id: string, p_level: string) {
+  const res = await rest(token, '/rest/v1/rpc/set_connector_level', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ p_client_id, p_level }),
+  });
+  assertEquals(await res.json(), p_level, `the runner sets ${p_level}`);
 }
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -826,6 +863,40 @@ Deno.test({
       }
     });
 
+    await t.step('a shoe is added once, a tagged run moves its distance, and it is retired and brought back', async () => {
+      const item = { request_id: crypto.randomUUID(), runner_agreed: true, kind: 'shoe', name: 'Connector e2e pair' };
+      const added = ok(await morganMcp.call('add_gear', item), 'add_gear');
+      const gearId: string = added.gear.gear_id;
+      assertEquals([added.gear.total_distance_m, added.gear.run_count], [0, 0], 'a new item has no runs');
+      const again = ok(await morganMcp.call('add_gear', item), 'add_gear repeated');
+      assertEquals([again.repeated, again.gear.gear_id], [true, gearId], 'a retry adds nothing twice');
+
+      const startedAt = new Date(Date.now() - 12 * 86_400_000).toISOString();
+      const run = ok(
+        await morganMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 6400, duration_s: 2100 }),
+        'log_manual_run for the shoe',
+      );
+      const tag = { runner_agreed: true, run_id: run.run_id, gear_id: gearId };
+      refused(await morganMcp.call('tag_run_gear', tag), 'tag_run_gear without the edit level');
+      await setLevel(morgan.token, clientId, 'edit');
+      const tagged = ok(await morganMcp.call('tag_run_gear', tag), 'tag_run_gear');
+      assertEquals([tagged.changed, tagged.gear.total_distance_m, tagged.gear.run_count], [true, 6400, 1], 'the distance is the tagged run\'s');
+      const app = await rest(morgan.token, `/rest/v1/gear_with_distance?select=total_distance_m,run_count&id=eq.${gearId}`);
+      assertEquals(await app.json(), [{ total_distance_m: 6400, run_count: 1 }], 'the app shows the same figure');
+
+      refused(await alexMcp.call('tag_run_gear', tag), "tag_run_gear on another runner's run and item");
+
+      const retired = ok(await morganMcp.call('retire_gear', { runner_agreed: true, gear_id: gearId }), 'retire_gear');
+      assertEquals([retired.gear.retired, retired.gear.total_distance_m], [true, 6400], 'retiring keeps the distance');
+      ok(await morganMcp.call('retire_gear', { ...retired.undo, runner_agreed: true }), 'retire_gear undo');
+      const untagged = ok(await morganMcp.call('tag_run_gear', { ...tagged.undo, runner_agreed: true }), 'tag_run_gear undo');
+      assertEquals([untagged.gear.total_distance_m, untagged.gear.run_count], [0, 0], 'the distance follows the tag off again');
+      await setLevel(morgan.token, clientId, 'add');
+      // deno-lint-ignore no-explicit-any
+      const listed = ok(await morganMcp.call('list_gear', {}), 'list_gear').gear.find((g: any) => g.gear_id === gearId);
+      assertEquals([listed.retired, listed.total_distance_m], [false, 0]);
+    });
+
     await t.step('a whole plan is drafted once, starts nothing, and only the runner may discard it', async () => {
       const plans = async (): Promise<number> => {
         const res = await rest(morgan.token, `/rest/v1/training_plans?select=id&user_id=eq.${morgan.userId}`);
@@ -926,10 +997,7 @@ Deno.test({
       const args = { request_id: crypto.randomUUID(), workout_id, title: 'Corrected' };
       refused(await morganMcp.call('request_gym_workout_edit', args), 'request_gym_workout_edit without the edit level');
 
-      const level = async (p_level: string) => {
-        const res = await rpcAs(morgan.token, 'set_connector_level', { p_client_id: clientId, p_level });
-        assertEquals(await res.json(), p_level, `the runner sets ${p_level}`);
-      };
+      const level = (to: string) => setLevel(morgan.token, clientId, to);
       await level('edit');
       const asked = ok(await morganMcp.call('request_gym_workout_edit', args), 'request_gym_workout_edit');
       assertEquals([asked.status, asked.fields], ['waiting', ['title']]);
@@ -1179,7 +1247,7 @@ Deno.test({
     await t.step('the per-minute ceiling refuses tool calls past it', async () => {
       let refusal = '';
       for (let i = 0; i < 40 && !refusal; i++) {
-        const r = await runnerMcp.call('list_session_plans', {});
+        const r = await runnerMcp.callAtOnce('list_session_plans', {});
         if (r.isError) refusal = textOf(r);
       }
       assert(refusal.includes("Threkir's limit"), `the ceiling refused a call (got "${refusal.slice(0, 120)}")`);

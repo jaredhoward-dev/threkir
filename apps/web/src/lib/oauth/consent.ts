@@ -210,7 +210,8 @@ export function hostNotice(clientName: string | null, host: string): HostNotice 
 /// (`mcp_gym_write`, decisions § 3118) and gym workout logging
 /// (`mcp_gym_log_write`, decisions § 3201). The lines with no flag here (run
 /// notes, `canMore*`, body weight, nutrition, plan upkeep and gear) are named
-/// before they are built (decisions § 3157), as is the follow-along session in
+/// before they are switched on (decisions § 3157; shoes and
+/// bikes are built behind `mcp_gear`, decisions § 3198), as is the follow-along session in
 /// `changeGymWorkouts`, and `cannotEditOwn` says this grant does not carry editing and deleting what the
 /// runner entered.
 ///

@@ -32,6 +32,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   list_badges_and_streaks: read,
   list_challenges: read,
   list_food_log: read,
+  list_gear: read,
   list_gym_routines: read,
   list_gym_workouts: read,
   list_personal_records: read,
@@ -50,6 +51,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     repeatable: true,
     adds_only_because: "a day's water is one row, and here its count only goes up",
   },
+  add_gear: { does: 'add', repeatable: true },
   create_gym_routine: { does: 'add', repeatable: true },
   create_session_plan: {
     does: 'add',
@@ -83,8 +85,11 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   link_run_to_route: { does: 'change', repeatable: true },
   rename_route: { does: 'change', repeatable: true },
   save_plan_change: { does: 'change', repeatable: true },
+  // Each sets a state, so a repeat finds it set.
+  retire_gear: { does: 'change', repeatable: true },
   set_goals: { does: 'change', repeatable: true },
   set_water_total: { does: 'change', repeatable: true },
+  tag_run_gear: { does: 'change', repeatable: true },
   undo_plan_change: { does: 'change', repeatable: true },
   update_food_entry: { does: 'change', repeatable: true },
   update_session_plan: { does: 'change', repeatable: true },

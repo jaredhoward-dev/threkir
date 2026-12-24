@@ -50,7 +50,13 @@ alone sees the switch as off. The guard refuses `testers` beside
 `"enabled": true`, under `function_env` or `web_env` (those switches have no
 account to ask about), and on a flag whose `private.<flag>_enabled()` gate does
 not ask `private.feature_flag_on_for()`: testers would find it off. Today the
-eight `mcp_*` flags ask it.
+`mcp_*` flags ask it.
+
+A switch named in `HELD_OFF` (`scripts/prod_sync/lib/prod_config.mjs`) cannot
+be on for anyone, testers included, whatever its sign-off: the guard refuses
+it and says what has to land first. `mcp_gear_edit` is held until the per-app
+level check of issue #1684 P3.2 is in `private.mcp_gear_edit_caller()`
+(decisions § 3198); the change that lands the check removes the entry.
 
 `signoff` is required whenever `enabled` or `testers` is `true`. It is the URL of the GitHub
 issue, PR or comment that records the approval (for example the #1097

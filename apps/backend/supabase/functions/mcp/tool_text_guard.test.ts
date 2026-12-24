@@ -94,6 +94,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   savedRoutes: {} as McpDeps['savedRoutes'],
   water: {} as McpDeps['water'],
   planDrafts: {} as McpDeps['planDrafts'],
+  gear: {} as McpDeps['gear'],
 };
 
 const GATED_TOOLS = [
@@ -115,6 +116,8 @@ const GATED_TOOLS = [
   'list_saved_routes',
   'add_water',
   'draft_training_plan',
+  'list_gear',
+  'retire_gear',
 ];
 
 function jwt(payload: Record<string, unknown>): string {

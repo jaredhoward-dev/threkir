@@ -63,6 +63,11 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   add_water: 3,
   correct_added_water: 3,
   set_water_total: 3,
+
+  add_gear: 3,
+  list_gear: 3,
+  retire_gear: 3,
+  tag_run_gear: 3,
 };
 
 const APPROVE_AGAIN =

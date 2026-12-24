@@ -2383,6 +2383,22 @@ class ApiClient {
     return data.map<Run>((row) => _runFromRow(row)).toList();
   }
 
+  /// The caller's newest runs that have a stored GPS track, newest first.
+  /// The server applies the filter, so runs without a track (a treadmill
+  /// session, most imports) do not use up [limit].
+  Future<List<Run>> getRunsWithTrack({required int limit}) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final data = await _client
+        .from(RunRow.table)
+        .select()
+        .eq(RunRow.colUserId, userId)
+        .not(RunRow.colTrackUrl, 'is', null)
+        .order(RunRow.colStartedAt, ascending: false)
+        .limit(limit);
+    return data.map<Run>((row) => _runFromRow(row)).toList();
+  }
+
   /// How far behind its cursor [getRunsModifiedSince] re-reads. `updated_at`
   /// is the writing transaction's START (`now()`, decisions § 2118), so a
   /// write can commit after a later-starting one whose stamp the cursor has

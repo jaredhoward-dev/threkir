@@ -31,6 +31,9 @@ as $$
     when 'goal_write' then 2
     when 'gym_write' then 2
     when 'food_write' then 2
+    when 'gear' then 3
+    when 'gear_write' then 3
+    when 'gear_edit' then 3
     when 'gym_log_write' then 3
     when 'training_load' then 3
     when 'saved_routes' then 3
@@ -104,6 +107,8 @@ as $$
     from (values
       ('food_log', 'mcp_food_log'),
       ('food_write', 'mcp_food_write'),
+      ('gear', 'mcp_gear'),
+      ('gear_edit', 'mcp_gear_edit'),
       ('goal_write', 'mcp_goal_write'),
       ('gym_log_write', 'mcp_gym_log_write'),
       ('gym_write', 'mcp_gym_write'),
@@ -128,6 +133,6 @@ set search_path = ''
 as $$
   select coalesce(p_capability in (
     'preferences', 'runs', 'run_detail', 'plan', 'plan_detail', 'records', 'sessions', 'goals', 'gym', 'food',
-    'training_load', 'saved_routes', 'race_calendar', 'saved_meals'
+    'training_load', 'saved_routes', 'race_calendar', 'saved_meals', 'gear'
   ), false);
 $$;

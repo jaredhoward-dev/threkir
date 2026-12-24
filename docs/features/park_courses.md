@@ -2850,7 +2850,8 @@ that was closed for an alert (below).
 Which other land managers publish closures a job could read, and what share
 of the catalogue each covers, is researched in
 [park_closure_feeds.md](park_closure_feeds.md) (issue #1647; a proposal,
-decisions § 3144). Parks whose manager has no feed are covered by the closure
+decisions § 3144, with the order of work and the terms of each source in
+decisions § 3199). Parks whose manager has no feed are covered by the closure
 page check below.
 
 - **The match** (`park-closures-sweep/lib.ts`): an alert *names* a course when

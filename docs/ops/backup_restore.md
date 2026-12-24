@@ -13,15 +13,19 @@ server's account archive below, with a start page, a runs list and a GPX
 folder added, § 3082) and **A list of my runs** (the runs CSV). The older
 downloads are under **Other formats** on the same screen.
 
-On web the screen is in one of five states, decided by `downloadScreen` in
-`backup/download_screen.ts` from the latest export job and whether the last
-request was refused: idle (the choices and Download), getting ready (a count
+On web and on the phone the screen is in one of five states, decided by
+`downloadScreen` (web `backup/download_screen.ts`, phone `download_screen.dart`,
+a parity pair) from the latest export job and whether the last request was
+refused: idle (the choices and Download), getting ready (a count
 and "You can close Threkir"), ready (Save to my computer, Share, the size, the
 date it goes, what is inside, the Strava steps), failed (the reason in words
 and Try again) and expired (Make a new one). A request the service refuses
 before a job exists (the hourly limit, an expired session) is a failure that
 stays on the screen, except that it never hides a download that is building
-or ready. `downloadPrimary` names the one filled button each state has. When
+or ready; beside one of those the refusal is a toast on web and a banner on the
+phone. `downloadPrimary` names the one filled button each state has. The phone
+says Save to my phone, and a stalled build there offers Try again like any
+other failure. When
 `PUBLIC_EXPORT_HUB_URL` is unset the screen has no job to watch: Everything
 opens the deprecated Edge Function's archive in a new tab, which has no start
 page, runs list or GPX folder, and none of the four later states appear.
@@ -42,6 +46,27 @@ has nowhere to say that it is short. The JSON file follows the same rule.
 On the way back in (phone, Import runs → CSV) a run the account already has is
 skipped and counted, matched on `run_id`, on `external_id`, or for an older file
 on start second, length and time.
+
+The web has no CSV import, and the screen says so: the choice's own hint reads
+that the list is for reading and cannot be restored here, and names Everything
+as the copy that can. Under **Other formats** one line says that only the full
+backup can be restored, and that the JSON file and the GPX zip are for other
+apps and tools. What each download can do on the web:
+
+| Download | Back into Threkir on the web |
+|---|---|
+| Everything (the account archive) | Import runs → Restore a copy |
+| Full backup (Other formats) | Import runs → Restore a copy |
+| A list of my runs (CSV) | No. The phone's CSV import reads it |
+| Export All Runs (JSON) | No |
+| Cloud export (GPX zip) | Not as a restore. It is for other running apps |
+
+The Garmin file import reads any `.gpx` inside a zip, so it will take the GPX
+zip, and the Everything zip, as runs with `source = 'garmin'`. It was not built
+for these files and is not tested on them. A run already in the account is
+skipped by its start and distance (`isImportDuplicate`), and a run without a
+map has no GPX file to read. That is not a restore and the screen does not
+offer it as one.
 
 Other formats on the web also offers **Export All Runs (JSON)** — a single
 `threkir-runs-{date}.json` file with every Run row, `user_id` stripped, in the exact
@@ -367,6 +392,22 @@ whole bag (decisions § 2542).
   Pass `generateNewIds: true` to import the archive's copy alongside. Users who
   want to wipe-and-restore should delete their account first (Danger Zone in
   Settings) and import into the fresh one.
+- **A restore never changes who can see a row the account still holds** (web;
+  decisions § 3193). For a run or route already in the account, `is_public`,
+  `followers_only` and `safety_audience` are left out of the upsert, so a run
+  made private after the download was taken is not shown again by restoring
+  that download. Its other columns are still written from the file. A row the
+  restore adds, into the same account or as a copy in another, takes the
+  file's audience and nothing wider.
+- **The web restore is tested on the server builder's own output.**
+  `apps/job_worker/internal/dataexport/testdata/everything_export.zip` is one
+  made-up account's Everything download; `everything_fixture_test.go` fails
+  when the builder stops writing it, and says how to rebuild it.
+  `apps/web/src/lib/backup/everything_roundtrip.test.ts` restores that file
+  into a second account and checks that the same runs come back (start,
+  distance, time, kind, audience), that a second restore adds nothing, that a
+  run already there from Strava is not doubled, and that the track the export
+  could not fetch is reported while its run still lands.
 - Restore is **resumable on conflict**. An `ON CONFLICT (id) DO UPDATE`
   upsert means an interrupted restore can be re-run and will converge.
 - **A blob the archive lacks leaves its column out of the upsert**, rather than

@@ -71,6 +71,9 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   rename_training_plan: { plan_id: ID, current_name: 'Autumn 10k', new_name: 'Winter 10k' },
   end_training_plan: { plan_id: ID, end_as: 'abandoned' },
   set_goals: { request_id: REQUEST, runner_agreed: true, weekly_goal_m: 30000, expected_weekly_goal_m: null },
+  add_gear: { request_id: REQUEST, runner_agreed: true, kind: 'shoe', name: 'Road pair' },
+  retire_gear: { runner_agreed: true, gear_id: ID },
+  tag_run_gear: { runner_agreed: true, run_id: ID, gear_id: ID },
   update_food_entry: { entry_id: ID, calories: 200 },
   update_session_plan: { plan_id: ID, updated_at: '2026-12-20T10:00:00Z', title: 'Hips' },
   delete_food_entry: { entry_id: ID },
@@ -161,6 +164,7 @@ const READS: Readonly<Record<string, unknown>> = {
   'savedMeals.list': { saved_meals: [], truncated: false },
   'races.search': { races: [], more_exist: false },
   'savedRoutes.list': { routes: [], truncated: false },
+  'gear.list': [],
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };
 

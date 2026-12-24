@@ -11,7 +11,7 @@
 begin;
 select plan(9);
 
-delete from private.feature_flags where name in ('mcp_food_log', 'mcp_food_write', 'mcp_plan_write', 'mcp_training_write', 'mcp_gym_write', 'mcp_goal_write', 'mcp_gym_log_write', 'mcp_training_load_read', 'mcp_plan_upkeep', 'mcp_saved_routes', 'mcp_own_data_write', 'mcp_race_write', 'mcp_saved_meals', 'mcp_water_write');
+delete from private.feature_flags where name in ('mcp_food_log', 'mcp_food_write', 'mcp_plan_write', 'mcp_training_write', 'mcp_gym_write', 'mcp_goal_write', 'mcp_gear', 'mcp_gear_edit', 'mcp_gym_log_write', 'mcp_training_load_read', 'mcp_plan_upkeep', 'mcp_saved_routes', 'mcp_own_data_write', 'mcp_race_write', 'mcp_saved_meals', 'mcp_water_write');
 
 -- pgTAP lives in `extensions`, which the role is (rightly) not granted;
 -- this grant lasts only for the test's own transaction.
@@ -20,19 +20,19 @@ grant usage on schema extensions to mcp_connector;
 -- ── 1. Missing rows ──
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","client_id":"c1"}';
-select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb,
+select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb,
   'with no flag rows every key is present and false');
 
 -- ── 2. Each key its own row ──
 reset role;
 insert into private.feature_flags (name, enabled) values ('mcp_food_log', true), ('mcp_plan_write', false);
 set local role mcp_connector;
-select is(mcp_tool_flags(), '{"food_log": true, "food_write": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb, 'food_log on alone');
+select is(mcp_tool_flags(), '{"food_log": true, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": false, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb, 'food_log on alone');
 
 reset role;
 update private.feature_flags set enabled = (name = 'mcp_plan_write') where name in ('mcp_food_log', 'mcp_plan_write');
 set local role mcp_connector;
-select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": true, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb, 'plan_write on alone');
+select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "gear": false, "gear_edit": false, "goal_write": false, "gym_log_write": false, "gym_write": false, "own_data_write": false, "plan_upkeep": false, "plan_write": true, "race_write": false, "saved_meals": false, "saved_routes": false, "training_load_read": false, "training_write": false, "water_write": false}'::jsonb, 'plan_write on alone');
 
 -- ── 3. Shape ──
 reset role;
@@ -40,7 +40,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_unrelated_gate', 
 set local role mcp_connector;
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(mcp_tool_flags()) k),
-  array['food_log', 'food_write', 'goal_write', 'gym_log_write', 'gym_write', 'own_data_write', 'plan_upkeep', 'plan_write', 'race_write', 'saved_meals', 'saved_routes', 'training_load_read', 'training_write', 'water_write'],
+  array['food_log', 'food_write', 'gear', 'gear_edit', 'goal_write', 'gym_log_write', 'gym_write', 'own_data_write', 'plan_upkeep', 'plan_write', 'race_write', 'saved_meals', 'saved_routes', 'training_load_read', 'training_write', 'water_write'],
   'only the connector flags it names, not every mcp_ row');
 select is(
   (select count(*)::int from jsonb_each(mcp_tool_flags()) e where jsonb_typeof(e.value) <> 'boolean'),

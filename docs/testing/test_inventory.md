@@ -299,7 +299,7 @@ Pluggable-fetcher coverage for `BackupServerClient`, the transport for the Go se
 
 Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: the URL builders, `exportJobFromResponse`, `isExportJobActive`, `exportPollDelayMs` and `exportJobShortfall`. The fail-closed cases are the point and both platforms pin them identically — a status this build does not recognise is TERMINAL carrying its own raw token (a client that keeps polling a status it cannot interpret polls until the battery dies), a `ready` job that arrived with no URL is a failure rather than a dead download button, an unreadable body claims nothing, non-numeric counts are dropped rather than rendered, and a `format` neither build knows is dropped rather than carried while the status survives ([§ 980](../architecture/decisions.md) — the web half reached that field through a cast, so its type asserted a vocabulary the value was never checked against). Two Dart-side extras over the web suite: `none` reads as a real answer rather than an error (the resume path on a fresh install must show nothing, not a failure), and the enqueue body reads on the same vocabulary as the status body, so one normaliser covers both.
 
-### `apps/mobile_android/test/settings_account_export_test.dart` — 26 tests
+### `apps/mobile_android/test/settings_account_export_test.dart` — 28 tests
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
@@ -952,6 +952,14 @@ Every control on a swept surface carries a one-line explanation (#905 workstream
 ### `apps/web/tests-e2e/cross-cutting/full-height-panels.spec.ts` — 3 tests
 
 The run page, a saved route and the route builder are one screen tall and scroll inside a panel. Puts `.visually-hidden` text at the far end of each panel and asserts the page itself gains no scroll: absolutely positioned text in a panel that is not positioned belongs to the page and lengthens it.
+
+### `apps/web/tests-e2e/cross-cutting/form-parts.spec.ts` — 1 declaration, 2 tests
+
+Image comparison of six shared form parts (text field, select, textarea, checkbox option card, radio group, `ListRow` switch) against committed baselines, one test per colour scheme with a soft assertion per part (12 images). Skipped off CI: baselines are drawn by the CI runner and adopted with `pnpm adopt:form-baselines` (testing.md § Form part image baselines, decisions § 3200). Fails on a missing baseline.
+
+### `apps/web/tests-e2e/fixtures/form-parts.test.ts` — 7 tests
+
+Unit guard for the above (web unit suite): one baseline name per part and scheme, the spec draws every declared part and no other, the committed images are exactly the declared set or none yet, the config's `pathTemplate` matches where the adopt script writes, no `updateSnapshots` anywhere and the off-CI skip is in place, and `adoptFormBaselines` copies the last attempt's `-actual.png`, ignores diffs and unknown files, and writes nothing from an artifact with no part in it.
 
 ### `apps/web/tests-e2e/cross-cutting/control-hints.spec.ts` — 17 tests
 

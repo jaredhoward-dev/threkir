@@ -10236,6 +10236,7 @@ export type Database = {
         Args: { p_from_version: string; p_run_id: string }
         Returns: undefined
       }
+      mcp_add_gear: { Args: { payload: Json }; Returns: Json }
       mcp_add_water: { Args: { payload: Json }; Returns: Json }
       mcp_badges_and_streaks: { Args: never; Returns: Json }
       mcp_challenges: { Args: never; Returns: Json }
@@ -10349,6 +10350,7 @@ export type Database = {
         }[]
       }
       mcp_link_run_to_route: { Args: { payload: Json }; Returns: Json }
+      mcp_list_gear: { Args: never; Returns: Json }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
       mcp_log_food: {
@@ -10464,6 +10466,7 @@ export type Database = {
         Args: { p_new_end_date?: string; p_plan_id: string }
         Returns: Json
       }
+      mcp_retire_gear: { Args: { payload: Json }; Returns: Json }
       mcp_run_laps: {
         Args: { p_run_id: string }
         Returns: {
@@ -10543,6 +10546,7 @@ export type Database = {
           retry_after_seconds: number
         }[]
       }
+      mcp_tag_run_gear: { Args: { payload: Json }; Returns: Json }
       mcp_tool_failures_summary: { Args: { p_within?: string }; Returns: Json }
       mcp_tool_flags: { Args: never; Returns: Json }
       mcp_training_load: { Args: never; Returns: Json }
