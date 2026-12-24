@@ -51,6 +51,72 @@ func TestAllowedStreetIsTravelledWithoutSpendingACrossing(t *testing.T) {
 	}
 }
 
+// crosswalkTown is one junction of Elm Street, a tertiary running east to west,
+// with Main Road, a secondary running north to south, and a crosswalk over the
+// named arm 20 m from it. With quietLanes two quiet streets meet there as well.
+func crosswalkTown(crosswalkOver string, quietLanes bool) *Graph {
+	at := map[int64][2]float64{
+		0: {0, 0}, 1: {-100, 0}, 2: {100, 0}, 3: {0, -100}, 4: {0, 100},
+		5: {20, 0}, 6: {0, 20}, 7: {-70, -70}, 8: {70, 70},
+	}
+	coords := map[int64]Coord{}
+	for id, p := range at {
+		coords[id] = Coord{Lat: 40.0 + metresToDegLat(p[1]), Lng: -77.0 + metresToDegLng(p[0], 40.0)}
+	}
+	ways := []footWay{
+		{class: classArterial, road: busyClassRank("tertiary"), name: 1, nodes: []int64{1, 0, 5, 2}},
+		{class: classArterial, road: busyClassRank("secondary"), name: 2, nodes: []int64{3, 0, 6, 4}},
+	}
+	if quietLanes {
+		ways = append(ways, footWay{class: classResidential, nodes: []int64{7, 0, 8}})
+	}
+	marked := map[string]int64{"Elm Street": 5, "Main Road": 6}[crosswalkOver]
+	return assemble(ways, coords, newGreenGrid(nil), crossingNotes{
+		controls: map[int64]ctlBits{marked: ctlMarked},
+		names:    []string{"", "Elm Street", "Main Road"},
+	})
+}
+
+func TestCrosswalkOnTheAllowedStreetIsNotClaimedForTheRoadCrossed(t *testing.T) {
+	for _, quietLanes := range []bool{false, true} {
+		g := crosswalkTown("Elm Street", quietLanes)
+		n := townNode(t, g, 0, 0)
+		view, _ := g.allowing([]string{"Elm Street"})
+		want := Crossing{Point: g.coordOf(n), RoadName: "Main Road", RoadClass: "secondary", Control: ControlNoneMapped}
+		if got := view.crossingAt(n); got != want {
+			t.Errorf("quiet lanes %v: crossing = %+v, want Main Road with the crosswalk over Elm Street left out", quietLanes, got)
+		}
+	}
+	// With nothing allowed there the crosswalk stands, whatever else was asked.
+	g := crosswalkTown("Main Road", true)
+	n := townNode(t, g, 0, 0)
+	view, _ := g.allowing([]string{"Birch Lane"})
+	for _, v := range []*Graph{g, view} {
+		if got := v.crossingAt(n); got.Control != ControlMarked {
+			t.Errorf("crossing = %+v, want the mapped crosswalk", got)
+		}
+	}
+}
+
+// Main Road is the busier of the two, so only leaving allowed streets out makes
+// the crossing Elm Street's.
+func TestCrossingIsNamedAfterTheRoadCrossedNotTheBusierAllowedStreet(t *testing.T) {
+	g := connectorTown()
+	view, _ := g.allowing([]string{"Main Road"})
+	south, mid, north := townNode(t, g, 300, -100), townNode(t, g, 300, 0), townNode(t, g, 300, 100)
+	p, used := strictPath(view, south, north, strictMaxCrossings)
+	if !slices.Equal(p, []int32{south, mid, north}) || used != 1 {
+		t.Fatalf("path = %v with %d crossings, want along Main Road over Elm Street", p, used)
+	}
+	report := view.strictReport(p)
+	if len(report.Crossings) != 1 {
+		t.Fatalf("crossings = %+v, want one", report.Crossings)
+	}
+	if got := report.Crossings[0]; got.RoadName != "Elm Street" || got.RoadClass != "tertiary" || got.Control != ControlSignal {
+		t.Fatalf("crossing = %+v, want Elm Street, tertiary, at its signal", got)
+	}
+}
+
 func TestAllowedStreetDoesNotOpenAnotherBusyRoad(t *testing.T) {
 	g := connectorTown()
 	view, _ := g.allowing([]string{"Elm Street"})

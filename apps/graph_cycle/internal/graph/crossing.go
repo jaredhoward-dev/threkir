@@ -237,20 +237,9 @@ func (g *Graph) buildCrossings(kept []footWay, idx map[int64]int32, notes crossi
 		names:   notes.names,
 	}
 	for n := int32(0); n < int32(g.NumNodes()); n++ {
-		switch {
-		case g.crossable(n):
+		if g.crossable(n) || g.crossableWhenAllowed(n) {
 			t.node = append(t.node, n)
 			t.control = append(t.control, uint8(g.controlAt(n, controls)))
-		case g.crossableWhenAllowed(n):
-			// controlAt credits a crosswalk on any busy arm, and here one arm
-			// may be the allowed street the runner is on, whose crosswalk is
-			// not over the road being crossed. Markings are not claimed.
-			ctl := g.controlAt(n, controls)
-			if ctl == ControlMarked {
-				ctl = ControlNoneMapped
-			}
-			t.node = append(t.node, n)
-			t.control = append(t.control, uint8(ctl))
 		}
 	}
 	// Where several busy roads meet, the busiest names the crossing, and a
@@ -487,6 +476,12 @@ func (g *Graph) crossingAt(n int32) Crossing {
 	}
 	if g.allowed != nil {
 		c.RoadName, c.RoadClass = g.busiestRoadAt(n)
+		// controlAt credits a crosswalk on any busy arm. Where one arm is an
+		// allowed street the crosswalk may lie over that, not over the road
+		// being crossed, so markings are not claimed.
+		if c.Control == ControlMarked && g.touchesAllowed(n) {
+			c.Control = ControlNoneMapped
+		}
 	}
 	return c
 }

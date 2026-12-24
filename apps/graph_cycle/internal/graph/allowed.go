@@ -114,6 +114,16 @@ func (g *Graph) allowedName(e int32) int {
 	return -1
 }
 
+// touchesAllowed is whether a street the request allows meets node n.
+func (g *Graph) touchesAllowed(n int32) bool {
+	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
+		if g.allowedName(e) >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // busyEdge is whether an edge is a busy road for this search: one by its
 // attributes that the request has not allowed. An allowed street is an ordinary
 // quiet street in every strict rule, so running along it or over it spends no
