@@ -12,6 +12,8 @@ Something in the runner's Threkir account is wrong and they want it put right. F
 Read the item before touching it, and tell the runner which one you mean (its day and what it is), so you both mean the same one:
 
 - a gym workout: `list_gym_workouts`
+- a gym routine: `list_gym_routines`
+- a finished follow-along session: `list_workout_sessions`
 - a run: `list_recent_runs`
 - a food entry: `list_food_log`
 - a day's water: `get_nutrition_targets` for that day (`water.drunk_ml`)
@@ -32,6 +34,8 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 |---|---|---|
 | A gym workout a connected app logged | `undo_gym_workout` with its `workout_id`, then log it again correctly with a new `request_id` if they want | Yes |
 | A gym workout the runner logged, edited or shared | `request_gym_workout_edit` to correct it, `request_gym_workout_delete` to remove it | No, it waits |
+| A gym routine | `request_gym_routine_edit` to change its title, notes or exercises, `request_gym_routine_delete` to remove it, if those tools are offered; otherwise they change it in Threkir | No, it waits |
+| A finished follow-along session | `request_session_edit` for its title, notes, start or length, `request_session_delete` to remove it, if those tools are offered; otherwise they change it in Threkir. Its steps cannot be changed: it can be deleted and logged again | No, it waits |
 | A food entry a connected app logged (`logged_by_connected_app`) | `update_food_entry` for a wrong amount, name, meal or time; `delete_food_entry` for a duplicate or a food not eaten | Yes |
 | A food entry the runner logged | `request_food_entry_edit` or `request_food_entry_delete` with its `entry_id`, if those tools are offered; otherwise they change it in Threkir | No, it waits |
 | Water you added with `add_water` | `correct_added_water` with the `addition_id` that call returned; an amount of 0 takes it back | Yes |
