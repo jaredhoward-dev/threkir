@@ -414,6 +414,43 @@ void main() {
     }
   });
 
+  test('leg swings, curl-up and bird dog need one Start per movement', () {
+    SessionPlanItemInput item(String id, int position, int durationS,
+            {bool perSide = false, int repeats = 1, int? restS}) =>
+        SessionPlanItemInput(
+          id: id,
+          blockId: null,
+          position: position,
+          movementName: id,
+          kind: SessionItemKind.hold,
+          durationS: durationS,
+          perSide: perSide,
+          repeats: repeats,
+          restS: restS,
+        );
+    final expanded = expandSessionSteps(SessionPlanInput(
+      blocks: const [],
+      items: [
+        item('front', 0, 30, perSide: true),
+        item('side', 1, 30, perSide: true),
+        item('curl', 2, 10, repeats: 3, restS: 10),
+        item('dog', 3, 10, perSide: true, repeats: 3),
+      ],
+    ));
+    final steps = expanded.steps.map(PacingStep.of).toList();
+    var s = startPacing(steps, 0, _wait);
+    final startedOn = <String>[];
+    for (var t = 0; s.phase != PacingPhase.done && t < 3600000; t += 1000) {
+      s = tickPacing(s, steps, t, _wait);
+      if (s.phase == PacingPhase.waiting) {
+        startedOn.add(steps[s.index].itemId);
+        s = tapPacing(s, steps, PacingTap.start, t, _wait);
+      }
+    }
+    expect(s.phase, PacingPhase.done);
+    expect(startedOn, ['front', 'side', 'curl', 'dog']);
+  });
+
   test('an empty plan is done at once and ignores taps', () {
     final s = startPacing(const [], 0, _wait);
     expect(s.phase, PacingPhase.done);

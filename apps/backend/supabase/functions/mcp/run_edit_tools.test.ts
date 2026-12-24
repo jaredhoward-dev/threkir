@@ -1,0 +1,130 @@
+import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { GymWriteError } from './gym_tools.ts';
+import { makeMcpHandler } from './handler.ts';
+import type { AskedChange } from './own_data_tools.ts';
+import { type RunEditDeps, runEditErrorText } from './run_edit_tools.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
+import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
+
+const ID = '5f000000-0000-4000-8000-00000000e001';
+const ASKED: AskedChange = {
+  change_id: '5f000000-0000-4000-8000-00000000e002',
+  kind: 'run',
+  run_id: ID,
+  started_at: '2026-12-20T07:30:00+00:00',
+  action: 'edit',
+  fields: ['notes', 'title'],
+  status: 'waiting',
+  expires_at: '2026-12-24T12:00:00+00:00',
+  repeated: false,
+};
+const EDIT = { request_id: 'run-edit-0001', run_id: ID, title: 'River loop', notes: null };
+
+function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; reply?: AskedChange } = {}) {
+  const calls: unknown[] = [];
+  const runEdits: RunEditDeps = {
+    requestRunEdit: (_token, payload) => {
+      calls.push(payload);
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve(o.reply ?? ASKED);
+    },
+  };
+  const handler = makeMcpHandler(testDeps({
+    runEdits,
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true, ...o.flags }),
+    readConsentPage: () => Promise.resolve(o.page ?? 3),
+    reportFailure: () => Promise.resolve(),
+  }));
+  return { handler, calls };
+}
+
+function jwt(payload: Record<string, unknown>): string {
+  const enc = (v: unknown) => btoa(JSON.stringify(v)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
+}
+const TOKEN = jwt({ sub: 'user-a', client_id: 'client-a', exp: 4_000_000_000, role: 'mcp_connector' });
+
+// deno-lint-ignore no-explicit-any
+async function rpc(handler: ReturnType<typeof makeMcpHandler>, method: string, params?: unknown): Promise<any> {
+  const res = await handler(
+    new Request(TEST_RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-06-18',
+        Authorization: `Bearer ${TOKEN}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }),
+    }),
+  );
+  const text = await res.text();
+  const data = text.split('\n').find((l) => l.startsWith('data: '));
+  return JSON.parse(data ? data.slice(6) : text);
+}
+const call = async (handler: ReturnType<typeof makeMcpHandler>, args: unknown) =>
+  (await rpc(handler, 'tools/call', { name: 'request_run_edit', arguments: args })).result;
+
+Deno.test('request_run_edit is served only while own_data_write is on', async () => {
+  const served = async (flags: Partial<ToolFlags>) =>
+    (await rpc(setup({ flags }).handler, 'tools/list')).result.tools.some((t: { name: string }) => t.name === 'request_run_edit');
+  assert(await served({}));
+  assert(!(await served({ own_data_write: false, training_write: true, gear_edit: true })));
+});
+
+Deno.test('it is labelled as a write that asks, and sends the function the fields as given', async () => {
+  const { handler, calls } = setup();
+  const tool = (await rpc(handler, 'tools/list')).result.tools.find((t: { name: string }) => t.name === 'request_run_edit');
+  assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+  assertEquals(Object.keys(tool.inputSchema.properties).sort(), ['activity_type', 'is_dnf', 'notes', 'request_id', 'run_id', 'title']);
+  await call(handler, EDIT);
+  await call(handler, { request_id: 'run-edit-0002', run_id: ID, activity_type: 'hike', is_dnf: true });
+  assertEquals(calls, [EDIT, { request_id: 'run-edit-0002', run_id: ID, activity_type: 'hike', is_dnf: true }]);
+});
+
+Deno.test('the reply says it is waiting for the runner and holds no title or notes', async () => {
+  const { handler } = setup();
+  const res = await call(handler, { ...EDIT, title: 'Tempo with sore knee', notes: 'Took ibuprofen first' });
+  assert(!res.isError);
+  const whole = JSON.stringify(res);
+  assertStringIncludes(res.content[0].text, 'Nothing has changed yet');
+  assertStringIncludes(res.content[0].text, 'this change to the run');
+  assertStringIncludes(res.content[0].text, 'Waiting for you');
+  assert(!whole.includes('sore knee') && !whole.includes('ibuprofen'), whole);
+  assertEquals(res.structuredContent, ASKED);
+  const stale = await call(setup({ reply: { ...ASKED, status: 'stale', repeated: true } }).handler, EDIT);
+  assertStringIncludes(stale.content[0].text, 'Nothing was changed: the run had changed');
+});
+
+Deno.test('a call the form would refuse asks nothing', async () => {
+  const { handler, calls } = setup();
+  const bad: Array<Record<string, unknown>> = [
+    { request_id: 'run-edit-0001', run_id: ID },
+    { run_id: ID, title: 'x' },
+    { request_id: 'run-edit-0001', title: 'x' },
+    { ...EDIT, run_id: 'nope' },
+    { ...EDIT, activity_type: 'swim' },
+    { ...EDIT, is_dnf: 'yes' },
+    { ...EDIT, title: 7 },
+    { ...EDIT, title: 'x'.repeat(121) },
+    { ...EDIT, distance_m: 5000 },
+    { ...EDIT, started_at: '2026-12-20T07:30:00+00:00' },
+    { ...EDIT, user_id: 'x' },
+  ];
+  for (const args of bad) assert((await call(handler, args)).isError, JSON.stringify(args));
+  assertEquals(calls, []);
+});
+
+Deno.test('an app approved on an older page is refused before the database is asked', async () => {
+  const { handler, calls } = setup({ page: 2 });
+  assert((await call(handler, EDIT)).isError);
+  assertEquals(calls, []);
+});
+
+Deno.test('a refusal reaches the app in the function\'s words, and a fault is not dressed up as one', async () => {
+  assertStringIncludes(runEditErrorText(new GymWriteError('MCPN1', 'Why not.')) ?? '', 'Nothing was changed and nothing was asked: Why not.');
+  assertEquals(runEditErrorText(new Error('57014')), null);
+  const { handler } = setup({ fail: new GymWriteError('MCPN1', 'The runner has no finished run of their own that a connected app can read with that id; a deleted run cannot be changed.') });
+  const res = await call(handler, EDIT);
+  assert(res.isError);
+  assertStringIncludes(res.content[0].text, 'no finished run of their own');
+});

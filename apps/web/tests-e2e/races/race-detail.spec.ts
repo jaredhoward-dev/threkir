@@ -70,6 +70,12 @@ test.describe('/races/[id] — race detail', () => {
 		await expect(page).toHaveURL(new RegExp(`/races/${id}$`));
 		await expect(page.getByTestId('race-detail-name')).toHaveText(raceName);
 		await expect(page.getByTestId('race-detail-source')).toHaveText('Listed on RunSignUp');
+		// The icon box hides its overflow, so a line shorter than the glyph cuts it.
+		const cut = await page.getByTestId('provenance-badge').locator('.material-symbols').evaluate((el) => {
+			const style = getComputedStyle(el);
+			return parseFloat(style.fontSize) - parseFloat(style.lineHeight);
+		});
+		expect(cut, 'the source icon is drawn whole').toBeLessThanOrEqual(0);
 		await expect(page.getByTestId('race-detail-register')).toHaveAttribute('href', entryUrl);
 		await expect(page.getByTestId('race-detail-register')).toHaveText('Race page');
 		await expect(page.getByTestId('race-detail-train')).toBeVisible();

@@ -7,6 +7,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
 	import { expandSessionSteps, type SessionStep } from '#lib/social/session_steps.ts';
+	import { sessionRepeatLine } from '#lib/social/session_plan_items.ts';
 	import {
 		buildSessionJsonLd,
 		buildSessionShareCanonical,
@@ -64,6 +65,24 @@
 				side_order: it.side_order
 			}))
 		});
+	});
+
+	/// The words for a movement's repeats, under the first step of each run of
+	/// it, keyed by that step.
+	let repeatLines = $derived.by(() => {
+		const items = new Map((data.sharedSession?.items ?? []).map((it) => [it.id, it]));
+		const lines = new Map<string, string>();
+		let last = '';
+		for (const step of expanded.steps) {
+			const id = `${step.itemId.replace(/:rest$/, '')}:${step.round}`;
+			const item = items.get(step.itemId);
+			if (item && id !== last) {
+				const line = sessionRepeatLine(m, item);
+				if (line) lines.set(step.key, line);
+			}
+			last = id;
+		}
+		return lines;
 	});
 
 	let estMinutes = $derived(sessionEstimatedMinutes(data.sharedSession));
@@ -131,6 +150,11 @@
 							{#each group.steps as step (step.key)}
 								<li>
 									<span class="step-label">{stepLabel(step)}</span>
+									{#if repeatLines.has(step.key)}
+										<span class="step-cue" data-testid="session-item-repeats">
+											{repeatLines.get(step.key)}
+										</span>
+									{/if}
 									{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
 								</li>
 							{/each}

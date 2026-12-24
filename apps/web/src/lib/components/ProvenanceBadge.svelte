@@ -79,6 +79,11 @@
 		display: inline-flex;
 		line-height: 0;
 	}
+	/* The global icon box hides its overflow, so a line height of 0 cuts the
+	   glyph's top half off. */
+	.provenance-icon .material-symbols {
+		line-height: 1.25;
+	}
 	.provenance-badge :global(.verified-badge) {
 		margin-inline-start: 0;
 	}

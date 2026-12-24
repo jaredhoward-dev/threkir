@@ -9827,6 +9827,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingRemoved => 'Entfernt';
 
   @override
+  String get waitingNoChange => 'Keine Änderung';
+
+  @override
+  String get waitingYes => 'Ja';
+
+  @override
+  String get waitingNo => 'Nein';
+
+  @override
   String get waitingEmptySet => 'Nichts eingetragen';
 
   @override
@@ -11815,6 +11824,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get prefsAudioCuesSubtitle =>
       'Splits, Tempo und weitere Hinweise während des Laufs ansagen, ebenso jeden Schritt eines Session-Plans';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Halbzeit-Ansage in Sessions';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Bei einem Halten von 30 Sekunden oder mehr in einem Session-Plan einmal „Halbzeit“ ansagen';
 
   @override
   String get prefsMinimalVoiceCues => 'Minimale Sprachhinweise';
@@ -28277,6 +28293,34 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String sessionItemRepeats(int repeats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats Mal',
+      one: '$repeats Mal',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionItemRepeatsRest(int repeats, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      repeats,
+      locale: localeName,
+      other: '$repeats Mal',
+      one: '$repeats Mal',
+    );
+    return '$_temp0, dazwischen $seconds s Pause';
+  }
+
+  @override
+  String get sessionItemSidesAlternate => 'Jedes Mal die Seite wechseln';
+
+  @override
+  String get sessionItemSidesHalfway => 'Erst eine Seite, dann die andere';
+
+  @override
   String sessionBlockMinutes(int minutes) {
     return '$minutes Min.';
   }
@@ -28320,6 +28364,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Halten';
+
+  @override
+  String get sessionRunHalfway => 'Halbzeit';
 
   @override
   String get sessionRunLeftSide => 'Linke Seite';
@@ -28516,4 +28563,99 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get routeBuilderLoopPreferenceLabel => 'Bevorzugte Straßen';
+
+  @override
+  String get routeBuilderLoopPreferenceNone => 'Keine Präferenz';
+
+  @override
+  String get routeBuilderLoopPreferenceQuiet => 'Ruhigere Straßen';
+
+  @override
+  String get routeBuilderLoopPreferenceScenic => 'Landschaftlich schön';
+
+  @override
+  String get routeBuilderLoopPreferenceCulDeSac => 'Sackgassen';
+
+  @override
+  String get routeBuilderLoopPreferenceQuietStrict => 'Nur ruhige Straßen';
+
+  @override
+  String get routeBuilderLoopPreferenceNotApplied =>
+      'Deine Straßenpräferenz konnte nicht berücksichtigt werden. Diese Runde wurde ohne sie auf deinem Handy erstellt.';
+
+  @override
+  String get routeBuilderLoopPreferenceNotFollowed =>
+      'Hier folgt keine Runde deiner Straßenpräferenz, auch diese nicht.';
+
+  @override
+  String get routeBuilderLoopStrictStartNotQuiet =>
+      'An diesem Start gibt es keine ruhige Straße, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
+
+  @override
+  String get routeBuilderLoopStrictCrossingCap =>
+      'Jede ruhige Runde von hier überquert zu viele stark befahrene Straßen, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
+
+  @override
+  String get routeBuilderLoopStrictDistance =>
+      'Keine ruhige Runde von hier kommt dieser Distanz nahe, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
+
+  @override
+  String get routeBuilderLoopStrictUnavailable =>
+      'Ruhige Straßen konnten nicht geprüft werden, daher kann diese Runde an stark befahrenen Straßen entlangführen.';
+
+  @override
+  String routeBuilderLoopCrossings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Diese Runde überquert $count stark befahrene Straßen.',
+      one: 'Diese Runde überquert 1 stark befahrene Straße.',
+      zero: 'Diese Runde überquert keine stark befahrene Straße.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingsUnknown =>
+      'Diese Runde bleibt auf ruhigen Straßen. Ihre Querungen stark befahrener Straßen sind nicht bekannt.';
+
+  @override
+  String routeBuilderLoopCrossingLine(String road, String control) {
+    return '$road: $control';
+  }
+
+  @override
+  String get routeBuilderLoopCrossingUnnamedRoad => 'Straße ohne Namen';
+
+  @override
+  String get routeBuilderLoopCrossingSignal => 'Ampel';
+
+  @override
+  String get routeBuilderLoopCrossingStop => 'Stoppschild';
+
+  @override
+  String get routeBuilderLoopCrossingMarked => 'markierter Übergang';
+
+  @override
+  String get routeBuilderLoopCrossingNoneMapped =>
+      'keine Ampel, kein Stoppschild und kein markierter Übergang auf der Karte';
+
+  @override
+  String routeBuilderLoopShorterOffer(String distance) {
+    return 'Von hier gibt es eine Runde von $distance, die auf ruhigen Straßen bleibt.';
+  }
+
+  @override
+  String get routeBuilderLoopUseShorter => 'Ruhige Runde verwenden';
+
+  @override
+  String get routeBuilderLoopPadded =>
+      'Diese Runde führt in Sackgassen hinein und wieder zurück, um die Distanz zu erreichen.';
+
+  @override
+  String get routeBuilderLoopShorterPadded =>
+      'Die kürzere Runde führt in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen.';
 }

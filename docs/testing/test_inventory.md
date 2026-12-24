@@ -139,17 +139,33 @@ The reader the apps hand `RunRecorder(batteryReader:)`, over a mocked `battery_p
 
 `private.battery_drain_summary` (migration `20280217113100`): withheld from `anon` and `authenticated` and granted to `service_role`, a signed-in runner refused with 42501; six recordings grouped into full / mixed / sparse by `location_provider` with the three percentiles and the median foreground share (exactly half sparse counts as sparse, exactly 30 minutes counts); a charged recording, a 1799 s span, one before the window, a non-object value, a string span, a missing `charged` and a run with no key all left out; nothing returned for a later date.
 
-### `apps/web/src/lib/social/session_pacing.test.ts` — 28 tests · `apps/mobile_android/test/session_pacing_test.dart` — 28 tests
+### `apps/web/src/lib/social/session_pacing.test.ts` — 29 tests · `apps/mobile_android/test/session_pacing_test.dart` — 29 tests
 
-The `session_pacing` parity pair, the follow-along runner's clock-free state machine (issue #1653, [decisions § 3037](../architecture/decisions.md)); both files carry the same 19 cases. The first timed step waits for Start when the plan sets `wait_between_steps`, and leads in when it does not; Start runs the 3 s lead-in, then the step clock; a phase ends at its exact boundary, not at the late tick that noticed it; a timed step that runs out waits on the next one; the right side of a per-side item gets the "Switch sides" pause instead of a wait (none at 0 s); rest and reps steps run at once and a reps step has no deadline; a second tap inside the guard window is ignored, but Done never is; pause freezes the clock and resume picks it up, and a waiting or reps step cannot be paused; Skip records skipped and Done records completed with the seconds actually run; Back restarts the step past the threshold, goes to the previous one (clearing its outcome) before it, and restarts the first; Restart returns to the lead-in; an empty plan is done at once.
+The `session_pacing` parity pair, the follow-along runner's clock-free state machine (issue #1653, [decisions § 3037](../architecture/decisions.md)); both files carry the same cases. The first timed step waits for Start when the plan sets `wait_between_steps`, and leads in when it does not; Start runs the 3 s lead-in, then the step clock; a phase ends at its exact boundary, not at the late tick that noticed it; a timed step that runs out waits on the next one; the right side of a per-side item gets the "Switch sides" pause instead of a wait (none at 0 s); rest and reps steps run at once and a reps step has no deadline; a second tap inside the guard window is ignored, but Done never is; pause freezes the clock and resume picks it up, and a waiting or reps step cannot be paused; Skip records skipped and Done records completed with the seconds actually run; Back restarts the step past the threshold, goes to the previous one (clearing its outcome) before it, and restarts the first; Restart returns to the lead-in; an empty plan is done at once; the issue's three movements (leg swings as two per-side items, a curl-up with repeats and rests, a bird dog with repeats and sides) need exactly one Start per item with the wait on (decisions § 3246).
 
-### `apps/mobile_android/test/session_change_test.dart` — 8 tests
+### `apps/mobile_android/test/session_change_test.dart` — 9 tests
 
-Which of start, rest, switch and done the player acts on: every way into a running clock, rest steps, a movement that ends into a wait or lead-in, the switching pause and the other side of a reps step, the finish, the moments that say nothing (wait, lead-in, Restart, Back), one pattern each, and a whole plan driven through the pacing machine.
+Which of start, rest, switch and done the player acts on: every way into a running clock, rest steps, a movement that ends into a wait or lead-in, the switching pause and the other side of a reps step, the finish, the moments that say nothing (wait, lead-in, Restart, Back), one pattern each, and a whole plan driven through the pacing machine; a rest that runs out into a wait for Start is a start, and into a lead-in is nothing (decisions § 3246).
 
-### `apps/mobile_android/test/session_player_cues_test.dart` — 9 tests
+### `apps/mobile_android/test/session_player_cues_test.dart` — 17 tests
 
-The player against the voice and vibration switches: both on, voice off, vibration off, both off, a change mid-session, a voice and a vibration that both throw, a pause and resume, and the phase in words at 2x text on a 320 dp phone.
+The player against the voice and vibration switches: both on, voice off, vibration off, both off, a change mid-session, a voice and a vibration that both throw, a pause and resume, and the phase in words at 2x text on a 320 dp phone; the spoken list and on-screen phase of a hold with repeats and rests, the same with a cue that names times and sides (identical but for the cue read once), and voice off with the wait on: a rest that ends into Start buzzes once and then stays quiet; and the halfway call (5): off by default; once at the middle of a 30 s hold and not again after a pause; the same with a cue that names a different time; none on a 20 s hold, a rest or a reps step; none with the voice off or after the clock jumps past the middle (decisions § 3246).
+
+### `apps/mobile_android/test/settings_session_halfway_call_test.dart` — 3 tests
+
+The Halfway call in sessions tile on the Recording preferences page: off by default, toggles and persists the device pref, not offered with the voice off, and left alone at sign-out (decisions § 3246).
+
+### `apps/web/src/lib/social/session_plan_items.test.ts` — 8 tests
+
+The session plan form's repeat fields (decisions § 3244): the limits `sessionRepeatFields` clamps to, the shapes a movement done once and a rest item save, a load and save round trip, the wording of `sessionRepeatLine`, the three movements of issue #1690, and the editor's wiring. In e2e, `apps/web/tests-e2e/sessions/session-plan-editor-repeats.spec.ts` (1 test) enters repeats, rest and side order in the editor, reads them on the plan page and reopens them unchanged.
+
+### `apps/web/src/lib/components/session_player_repeats.test.ts` — 5 tests
+
+Web-only: the session player on a movement with repeats (decisions § 3245). Drives `session_pacing` as `SessionRunner.svelte` does (250 ms ticks, Start, Done, Skip) and finds Start asked once for a three-repeat per-side movement and once for the next, over alternate and halfway sides and with and without rests; a source guard that the runner's every `pacing =` write comes from `tickPacing` / `tapPacing` and the band shows Start only on `waiting`; `sessionProgress` counts the repeated movement once for the strip and summary; `session_phase_line.ts`'s words and the screen-reader status line. `apps/web/tests-e2e/sessions/runner-repeats.spec.ts` asserts the `session-phase-status` line.
+
+### `apps/web/src/lib/components/gym_session_runner_writes.test.ts` — 4 tests
+
+Web-only, source-level (decisions § 3245): `GymSessionRunner.svelte`'s autosave, discard and finish all write inside `inTurn(`; the discard sets `abandoned` before waiting and reads `draftId` after; a queued autosave re-checks `abandoned`. The queue itself is `serialWrites` in `apps/web/src/lib/gym/gym_session_draft.test.ts` (a discard asked for during the first autosave deletes the row it made; writes run in order and a failed one does not block the next), and on the phone `gym_session_screen_test.dart` holds `createLocal` open across a Discard and finds no draft left behind.
 
 ### `apps/web/src/lib/social/session_outline.test.ts` — 12 tests · `apps/mobile_android/test/session_outline_test.dart` — 12 tests
 
@@ -163,7 +179,7 @@ The round headings the share and class event pages draw over an expanded plan ([
 
 `session_plan_blocks.rounds` and the rest columns, and the `rest` item kind ([decisions § 3033](../architecture/decisions.md)): a block defaults to one round, a two-round block with rests is accepted, zero and eleven rounds are refused, as are a rest between items over ten minutes and a negative rest between rounds; a timed rest item is accepted, and a rest with no duration or per side is refused; cloning a plan carries its rounds and rests.
 
-### `apps/backend/supabase/tests/session_plan_item_repeats_test.sql` — 34 tests
+### `apps/backend/supabase/tests/session_plan_item_repeats_test.sql` — 41 tests
 
 A movement's repeats, rest and side order (decisions § 3231): the columns' defaults and bounds, the time sum, and that the save, the template copy, the trash and the connector's write keep all three, including a writer that does not name them.
 
@@ -760,7 +776,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,143 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,150 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -964,6 +980,10 @@ The stated minimum-browser floor and its exceptions (decisions § 1670). Reads `
 ### `apps/web/src/lib/control_hints_guard.test.ts` — 4 tests
 
 Every control on a swept surface carries a one-line explanation (#905 workstream 5): one declared test run per surface that each `<select>`, `<input>` and toggle group has an `aria-describedby` naming an element that exists, or, for a checkbox, a `.hint` / `.field-hint` inside its label; every rendered hint key exists in `en`; and the hint copy spells out the abbreviations the labels print (HR, bpm, kg, lbs, km/h, mph, cm, AI, ml, g). `SURFACES` is the sweep's boundary, and since decisions § 1659 it names every surface the sweep set out to cover — the six preference pages from #919, the plan-and-run path from § 1651, the five creator editors, the five gym / session editors, `/nutrition/targets`, `/segments`, `/races`, `/routes/new` and `/onboarding`. A `<textarea>` is deliberately not a control here. Was `src/routes/settings/prefs_hints_guard.test.ts`.
+
+### `apps/web/src/lib/form_visible_label_guard.test.ts` — 3 tests
+
+Every field on a swept form has a visible label that stays (decisions § 3250): two scanner self-tests, then one declaration run per form in `FORMS` (`GymEditor.svelte`, `RoutineEditor.svelte`, `RunEditor.svelte`, the run page's edit form) that fails a field with no wrapping `<label>` with content, no `<label for>` or `MetricLabel labelFor` naming its id, and that is not an `aria-label`led cell of a set grid with a caption row. It reads markup, so it proves a caption exists and not that CSS shows it.
 
 ### `apps/web/tests-e2e/cross-cutting/full-height-panels.spec.ts` — 3 tests
 
@@ -1686,7 +1706,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2203 deno tests across 164 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2224 deno tests across 167 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1742,7 +1762,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,105 declared tests across 766 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,113 declared tests across 768 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3550,13 +3570,23 @@ The every-map baseline's registry (issue #1601, [decisions § 2915](../architect
 
 The web half: every `maplibregl.Map(` site under `src/` is registered, a registration whose site is gone fails, a site built without gestures (`interactive: false`, or dragPan / scrollZoom / touchZoomRotate off) names its way out or its owner and fails when the option goes, and the flyover video export's offscreen renderer reads as still while the Explore canvas reads as movable. No file but `lib/routes/map_whole_view.ts` builds a MapLibre control group by hand, and `RunMap` adds `wholeViewControl('map-whole-course', …)` for both its Show the whole route and its Whole course, shown from the start (decisions § 2968).
 
-### `apps/mobile_android/test/map_first_page_guard_test.dart` — 8 tests
+### `apps/mobile_android/test/map_first_page_guard_test.dart` — 9 tests
 
-Rule 2 ([decisions § 2997](../architecture/decisions.md)): a map screen names itself in its bar with `MapBarTitle`, with no exemption left (`_barWithoutTitle`, empty since § 3190). The map-page layout guard (issue #1374, and the seven rules of issue #1631, [decisions § 2989](../architecture/decisions.md), [conventions.md § Map pages](../architecture/conventions.md#map-pages--seven-layout-rules-issue-1631)). Hand-placed bottom controls on map screens only go down (`_handPlaced`); a migrated screen builds the template and reads no inset. Rule 3: no labelled button in a `MapFirstPage` / `MapBrowsePage`'s `controls`, `footer` or `overlays` (read through the file's own builders one level deep), per file in `_labelledOverMap`, which may only shrink (the route builder's locate note is what is left). Rule 1: no screen that builds the template reads a system inset or builds its own `DraggableScrollableSheet` (`_readsInset`, may only shrink). Rule 7: a file drawing `MapRoundButton`s hands them to the template's `controls` or seats them with `MapControlSeat` (`_unseated`, empty). Two cases pin the scanners against what they must and must not count. The sheet clearing the nav bar is measured in `packages/ui_kit/test/map_first_page_test.dart` (no resting row under a 48 dp bar), and each page's seat in its own suite (`park_courses_screen_test.dart`, `park_course_map_screen_test.dart`, `course_lines_map_test.dart`). iOS twin byte-identical.
+Rule 2 ([decisions § 2997](../architecture/decisions.md)): a map screen names itself in its bar with `MapBarTitle`, with no exemption left (`_barWithoutTitle`, empty since § 3190). The map-page layout guard (issue #1374, and the seven rules of issue #1631, [decisions § 2989](../architecture/decisions.md), [conventions.md § Map pages](../architecture/conventions.md#map-pages--seven-layout-rules-issue-1631)). Hand-placed bottom controls on map screens only go down (`_handPlaced`); a migrated screen builds the template and reads no inset. Rule 3: no labelled button in a `MapFirstPage` / `MapBrowsePage`'s `controls`, `footer` or `overlays` (read through the file's own builders one level deep), per file in `_labelledOverMap`, which may only shrink (the route builder's locate note is what is left). Rule 1: no screen that builds the template reads a system inset or builds its own `DraggableScrollableSheet` (`_readsInset`, may only shrink). Rule 7: a file drawing `MapRoundButton`s hands them to the template's `controls` or seats them with `MapControlSeat` (`_unseated`, empty). Two cases pin the scanners against what they must and must not count. The sheet clearing the nav bar is measured in `packages/ui_kit/test/map_first_page_test.dart` (no resting row under a 48 dp bar), and each page's seat in its own suite (`park_courses_screen_test.dart`, `park_course_map_screen_test.dart`, `course_lines_map_test.dart`). iOS twin byte-identical Since decisions § 3253: Explore's picked card has at most two buttons with one filled per kind of item (`cardActionsIn`, read in source; rules 4 and 6).
 
-### `apps/web/src/lib/map_control_stack_guard.test.ts` — 25 tests
+### `apps/web/src/lib/map_marker_position_guard.test.ts` — 4 tests
 
-Every web map a reader pans draws `MapControlStack` and no `NavigationControl` beside it (a map that keeps MapLibre's group is listed with its reason), no hand-drawn zoom or locate button, every stack map held north-up by `lockNorthUp`, the floating search bar and the sheet frame are `MapSearchBar` and `MapSheet`, a park course's `RunMap` is on the stack, the maps on the sheet lift the stack and the credit by what it covers, the live page's sheet holds its runner and cards and names its grip in every locale, and a tool map off the sheet says why. Since issue #1631 ([decisions § 2989](../architecture/decisions.md)): the stack takes one seat at the map's foot (`TOP_SEAT`, empty, may only shrink) and a stack map goes back to its frame through the stack's round Whole course rather than a MapLibre corner button (`WHOLE_VIEW_OFF_STACK`, empty, may only shrink). The pages are measured in e2e: `parks/parks-map-first.spec.ts` (the park map's stack 1rem in from the end, at the foot over the credit, clear of the preview, and Whole course joining at its top without moving the zoom pair), `live/event-zoom.spec.ts` and `routes/course-preview-3d.spec.ts` (Show everyone and Whole course in the stack).
+Every MapLibre marker given an element is registered with that element's classes; no rule or inline style gives one a `position` other than `absolute` (decisions § 3258); the reader is checked against the rule that misplaced the route pins.
+
+### `apps/web/src/lib/map_control_stack_guard.test.ts` — 29 tests
+
+### `apps/web/src/lib/map_control_stack_guard.test.ts` — 29 tests
+
+Every web map a reader pans draws `MapControlStack` and no `NavigationControl` beside it (a map that keeps MapLibre's group is listed with its reason), no hand-drawn zoom or locate button, every stack map held north-up by `lockNorthUp`, the floating search bar and the sheet frame are `MapSearchBar` and `MapSheet`, a park course's `RunMap` is on the stack, the maps on the sheet lift the stack and the credit by what it covers, the live page's sheet holds its runner and cards and names its grip in every locale, and a tool map off the sheet says why. Since issue #1631 ([decisions § 2989](../architecture/decisions.md)): the stack takes one seat at the map's foot (`TOP_SEAT`, empty, may only shrink) and a stack map goes back to its frame through the stack's round Whole course rather than a MapLibre corner button (`WHOLE_VIEW_OFF_STACK`, empty, may only shrink). The pages are measured in e2e: `parks/parks-map-first.spec.ts` (the park map's stack 1rem in from the end, at the foot over the credit, clear of the preview, and Whole course joining at its top without moving the zoom pair), `live/event-zoom.spec.ts` and `routes/course-preview-3d.spec.ts` (Show everyone and Whole course in the stack) Since decisions § 3252: a recorded track's Replay and Pace colours are a row under `RunMap`'s map (no button, link or text inside the map container, no positioned rule of its own but a marker's label), the race page's action row fills one button, the route page's heading actions fill none, and a picked card on Explore and the park page has at most two buttons under a name that opens the details.
+
+### `apps/web/tests-e2e/runs/track-map-tools.spec.ts` — 1 test
+
+Run detail at 1280 px and 390 px: Replay and Pace colours are a row under the map, inside the map panel, with nothing of `RunMap`'s own over the map, and the pace key opens in the row (`fixtures/track-tools.ts`, decisions § 3252).
 
 ### `apps/web/src/lib/routes/map_whole_view.test.ts` — 12 tests
 
@@ -3570,9 +3600,13 @@ The `FramedView` latch (4), and the shared whole-view button ([decisions § 2968
 
 Explore's Heat layer on the phone ([decisions § 2966](../architecture/decisions.md) and [decisions § 2970](../architecture/decisions.md), `lib/widgets/explore_heat.dart`, `lib/personal_heat.dart`): the Heat switch and note in Filters and the popular heat read once it is on; signed in, Where you've run reads the runner's tracks once, draws them and gives the count; an empty history is a note; a failed runs read is a note with Retry while the route pins stay drawn, and Retry recovers; signed out with no local track no source is offered and no runs are read; signed out with a run on the device it is offered and drawn without asking the server; the Clubs switch reads the view's clubs once and draws each as a pin with a 48 dp target, a "name, Club" label, the verified glyph and a place in the count; a club pin opens a card with its name, member count and place, Club page and Zoom to it, marks the pin selected, and (hosted in a hub) Back closes the card; Club page opens `ClubDetailScreen` on the club's slug; a club that also has a Club events pin on the same point is one pin whose card lists the events and opens the club page; failed heat and club reads leave the route pin drawn, counted and still opening its card, with no failed note and no club pin. It takes the place of the two heatmap screens' suites, deleted with the screens. iOS twin: `apps/mobile_ios/test/explore_heat_test.dart`, byte-identical.
 
-### `apps/mobile_android/test/explore_screen_test.dart` — 42 tests
+### `apps/mobile_android/test/explore_screen_test.dart` — 44 tests
 
-Pushed on its own ([decisions § 2997](../architecture/decisions.md)), the title is in the bar with the map right under it, and Back closes an open card before it leaves. The phone's Explore map. Since [decisions § 2965](../architecture/decisions.md) it also holds the kept search: an opening query narrowing routes, parks, races and segments by name with accents folded, the bar's clear, a park found by place and by a course's name, the sheet narrowing the map and the search key keeping the text, a pick clearing it, Show all parks sharing the search both ways, and club events by club name or event title. Since [decisions § 2969](../architecture/decisions.md) the search's places (2): places listed after the named hits under the Places heading, the lookup sending only the text and the limit, and a pick moving the camera to the place at zoom 13, clearing the query and leaving the layers drawn; a failed place lookup shown as its own row while a named hit still opens its card. Since [decisions § 2971](../architecture/decisions.md) (5 declarations): a handed search framing its matches over a kept view with a later fix ignored, one match at the pick zoom, no match opening on the kept view, the facets the map opens with, and (one declaration run at 1x and 2x text) the bar's query keeping at least 72 dp at 320 dp beside the icon-only view menu with every control at 48 dp; the existing sheet-search test also checks that a search typed inside Explore leaves the camera where it was. The clear button itself is pinned in `packages/ui_kit/test/map_browse_page_test.dart` (10 tests), which also reads `MapBrowsePage.minSearchWidth` (160). Four cases pin the handed-search fixes of [decisions § 2971](../architecture/decisions.md): several matches are framed no closer than zoom 12 (web's `ParksMap` frame uses the same literal), the search is still answered when the parks read fails after the segments have loaded and when the segments read fails after the parks have, and with no `.env` loaded the place search runs keyless and logs the unreadable key rather than throwing. iOS twin byte-identical.
+Pushed on its own ([decisions § 2997](../architecture/decisions.md)), the title is in the bar with the map right under it, and Back closes an open card before it leaves. The phone's Explore map. Since [decisions § 2965](../architecture/decisions.md) it also holds the kept search: an opening query narrowing routes, parks, races and segments by name with accents folded, the bar's clear, a park found by place and by a course's name, the sheet narrowing the map and the search key keeping the text, a pick clearing it, Show all parks sharing the search both ways, and club events by club name or event title. Since [decisions § 2969](../architecture/decisions.md) the search's places (2): places listed after the named hits under the Places heading, the lookup sending only the text and the limit, and a pick moving the camera to the place at zoom 13, clearing the query and leaving the layers drawn; a failed place lookup shown as its own row while a named hit still opens its card. Since [decisions § 2971](../architecture/decisions.md) (5 declarations): a handed search framing its matches over a kept view with a later fix ignored, one match at the pick zoom, no match opening on the kept view, the facets the map opens with, and (one declaration run at 1x and 2x text) the bar's query keeping at least 72 dp at 320 dp beside the icon-only view menu with every control at 48 dp; the existing sheet-search test also checks that a search typed inside Explore leaves the camera where it was. The clear button itself is pinned in `packages/ui_kit/test/map_browse_page_test.dart` (10 tests), which also reads `MapBrowsePage.minSearchWidth` (160). Four cases pin the handed-search fixes of [decisions § 2971](../architecture/decisions.md): several matches are framed no closer than zoom 12 (web's `ParksMap` frame uses the same literal), the search is still answered when the parks read fails after the segments have loaded and when the segments read fails after the parks have, and with no `.env` loaded the place search runs keyless and logs the unreadable key rather than throwing. iOS twin byte-identical Since decisions § 3253 the seat is measured by `expectMapPageSeat` (`test/map_page_seat.dart`, the shared helper, no tests of its own) above the resting sheet over a 3-button bar, and at 320 dp and 2x text in all seven languages; `privacy_zones_screen_test.dart` and `park_course_map_screen_test.dart` run the same call.
+
+### `apps/mobile_android/test/group_run_pin_screen_test.dart` — 2 tests
+
+The group run meeting point page measured by `expectMapPageSeat` over a 3-button bar, and by one `worstCaseTestWidgets` declaration at 320 dp and 2x text in each of the seven languages: the pinned panel ends above the bar at rest, where it rested with its lines under the bar until the template's panel was fixed (decisions § 3253).
 
 ### `apps/mobile_android/test/explore_search_sheet_test.dart` — 4 tests
 
@@ -3698,6 +3732,10 @@ Pins migration `20280502100000` (decisions § 3227): an app's addition and the p
 
 Which flags register which water tool, what each sends its function, calls refused before the database, the consent page, and the words of each reply and refusal.
 
+### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 6 tests
+
+`request_run_edit` (decisions § 3248): served only with `own_data_write`; labelled a write that asks; sends the function the fields as given; the reply says it waits for the runner and holds no title or notes; a call the form would refuse asks nothing; an older consent page is refused before the database; a refusal in the function's words.
+
 ### `apps/backend/supabase/tests/mcp_saved_meals_test.sql` — 53 tests
 
 Pins migration `20280503100000` (decisions § 3228): the list's fields, order and withheld names, whose meals it holds, the entries a log writes, retries after an edit and a delete, the daily cap shared with `log_food`, every refusal, the switches, consent, the consent page, the level and the grants.
@@ -3714,6 +3752,10 @@ The flags, reply shape, withheld names, bad input, refusals, and bounds equal to
 
 The web helpers against each case in `fixtures/saved_meal_log_cases.json` (one declaration), and that the generated pgTAP file is current. `saved_meal_log_cases_test.dart` holds the Dart helpers to the same answers in both twins.
 
+### `apps/web/src/lib/nutrition/saved_food_estimate.test.ts` — 8 tests
+
+The estimate mark on a saved meal logged from web (decisions § 3251): the key (trimmed name, amounts to 0.1, null is not zero), per-item marks for a saved meal, the any-ingredient mark for a recipe, and that `logMealTemplate` / `logRecipe` in `core/data.ts` write `is_estimate`. `i18n/cross_platform_terms.test.ts` pins sixteen nutrition pairs to the phone's ARB text per locale in its `PAIRS` list.
+
 ### `apps/backend/supabase/tests/change_requests_test.sql` — 128 tests
 
 Pins migration `20280430100000` (decisions § 3221): asking stores the exact values and changes nothing; the fields and values refused; an approved edit and delete against the same change made in the app by a second runner, and their exact undo; refused, stale, expired, reused and another runner's; page, level, switch, revoked connection and a client's token; the three limits; and the purge, consent withdrawal and account deletion.
@@ -3722,13 +3764,17 @@ Pins migration `20280430100000` (decisions § 3221): asking stores the exact val
 
 The other kinds a connected app may ask about (decisions § 3235): a day's water, a saved meal and a recipe asked for, approved, stale and undone; what the app is told; the level and switches each needs; and the waiting requests closed when an app is removed or set below the edit level.
 
+### `apps/backend/supabase/tests/change_requests_run_edit_test.sql` — 45 tests
+
+A run edit a connected app asks for (decisions § 3248): asked, shown before and after, approved and undone exactly; a change on the phone meanwhile is refused and not overwritten, for the answer and for the undo; expired, reused and refused requests change nothing; another runner's run, a deleted run and values the forms refuse; no reply, list or refusal holds a title or note; the level and the switch.
+
 ### `apps/backend/supabase/functions/mcp/own_data_tools.test.ts` — 9 tests
 
 The three tools behind `own_data_write`: what is sent on, that no argument can say the runner agreed, that every reply says nothing has changed and where to answer, each way a repeat can stand, and the limits against the migration.
 
-### `apps/web/src/lib/settings/change_requests.test.ts` — 17 tests
+### `apps/web/src/lib/settings/change_requests.test.ts` — 18 tests
 
-Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card).
+Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card) A run edit (decisions § 3248) is worded here and in `change_request_text_test.dart`; `run_edit_sync_test.dart` covers the phone sending its own unsent edit of the run before an approval and pulling the run after.
 
 ### `apps/backend/supabase/tests/data_export_expiry_and_stall_notices_test.sql` — 22 tests
 
@@ -3777,3 +3823,59 @@ The paging cursor, days left, every restore answer read from the migration, off 
 ### `packages/api_client/test/save_runs_batch_imports_test.dart` — 9 tests
 
 Imports uploaded late are compared with the account, and wait when it cannot be read (decisions § 3211). `packages/core_models/test/run_import_test.dart` holds `runIsImport` to the live SQL of `private.run_is_import`.
+
+## Strava archive on the phone, linked account, zip names, repair caps (#1638, 2026-12-23)
+
+Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
+
+### `apps/web/src/lib/core/zip_archive.test.ts` — 8 tests
+
+Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
+
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 29 tests
+
+Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone.
+
+### `apps/mobile_android/test/strava_archive_audit_test.dart` — 14 tests
+
+New ([decisions § 3239](../architecture/decisions.md)). The invented archive the web test uses (the full-width `activities.csv` with a byte-order mark and CRLF; FIT, FIT.gz, GPX and treadmill FIT members; rows with no file; a ride; a missing file, a corrupt FIT and a corrupt gzip member; a FIT with no session; blank date and blank name rows; runs already here) read through `StravaArchive`: what is added, left out, already here and failed; a run whose file will not unpack is the csv row without a map; a FIT cut off before its session keeps its points; what a run keeps from its csv row; a row with no Activity Name has no title and, when it fails, is named by its id; a second pass adds nothing and fails the same rows; a header read by position with miles and day-first dates; an old export with one Distance column in miles. Two more for `StravaImportService`: the unreadable maps are kept apart from the failures across a relaunch, and a position saved before they existed still resumes. The builders live in `strava_archive_helper.dart` (no tests of its own).
+
+`strava_archive_test.dart` (8 tests) and `strava_importer_zip_test.dart` keep their counts: an empty `.gz` member now leaves its run, and the blank-name case expects no title.
+
+### `apps/mobile_android/test/csv_everything_export_import_test.dart` — 16 tests
+
+Sixteen declared and nineteen run: the three list-header cases run once in kilometres and once in miles. New ([decisions § 3240](../architecture/decisions.md)). `CsvRunImporter` over the `runs.csv` and `runs.json` of the committed download (`apps/job_worker/internal/dataexport/testdata/everything_export.zip`, the file the Go builder is held to): every row against the account's own rows (id, start as a UTC instant, rounded distance, duration, source, external id, activity, route, the whole `metadata` cell, `is_dnf` lifted onto `metadata.is_dnf`); importing into the account the file came from adds nothing, by the file's ids and by start, length and time; and the same rows through `buildRunsCsv`, so the list header is held to the same account.
+
+### `apps/backend/supabase/functions/strava-import/sync_token.test.ts` — 7 tests
+
+New ([decisions § 3242](../architecture/decisions.md)). `accessTokenForSync`: a token with more than five minutes left is used as stored; one inside the window or past it is refreshed; a refresh Strava refused for good asks for a reconnect; one that failed for now never does, and walks with a stored token that has not expired; a row with no access token is never walked with; the sync handler asks for a reconnect only on the refused branch.
+
+### `apps/backend/supabase/functions/_shared/strava_link_scope.test.ts` — 2 tests
+
+New. A disconnect drops the tokens and stamps the link and deletes no row anywhere; a reconnect writes the link row only, and its last write clears how the old link ended.
+
+### `apps/backend/supabase/tests/strava_repair_caps_test.sql` — 40 tests
+
+New, `plan(40)`; pins migration `20280520100000` ([decisions § 3241](../architecture/decisions.md)): the hold's limit, `held` and `remaining` down to zero, dry runs write nothing, the indoor repair clears `distance_map_matched_m` and its track version for marked and already-indoor runs, one hold signature, grants. `hold_misfiled_strava_activities_test.sql` keeps its 22; its privilege assertion now names the `(boolean, integer)` signature.
+
+## Quiet streets, on the route service, web and phone (#1646, 2026-12-23)
+
+A loop that never runs along a busy road, the crossings it reports and the busier streets a runner may allow ([decisions § 3254 to § 3256](../architecture/decisions.md)). Synthetic graphs, a mocked endpoint and faked replies only: nothing here has met a real map extract.
+
+### `apps/graph_cycle/internal/graph/allowed_test.go` — 10 tests
+
+Allowed streets under `quiet_strict`: an allowed street is travelled without spending a crossing and opens no other busy road; names match whole, folded and trimmed; the quiet network counts it; a served loop reports the names used and not found; one that was not needed is not called missing, nor is one beyond a capped network or from a start that is not quiet. A crosswalk over the allowed street is not claimed for the road crossed, with and without quiet streets at the junction, and stands when nothing there is allowed. A crossing is named after the road crossed even when the allowed street is the busier one.
+
+### `apps/web/src/lib/routes/generate/allowed_streets.test.ts` — 18 tests
+
+The handler's `allowedStreets` rules (validation, `quiet_strict` only, the retry without the list) and `parseStrictOutcome`: crossings that are none against not known, allowed streets used, not needed, not found and not reported, padding (`padding: null` from the handler still reads as padded), an unserved ask with its reason and shorter loop, and never a strict claim the body does not make.
+
+### `apps/mobile_android/test/route_generate_client_test.dart` — 9 tests
+
+The phone's request body and its reading of the reply: the preference sent, a 422 that says something about a strict ask against one that does not, unknown reasons, unreadable crossings, padding, and the shorter loop.
+
+### `apps/mobile_android/test/route_builder_generate_test.dart` — 22 tests
+
+Generate loop on the builder screen with the server call faked: the crossings card, crossings not known, a soft preference not followed, a strict ask served another loop or none (the phone's own loop stays beside the reason and the shorter loop), the padded lines, the fallback banner, and silence when no preference was chosen. Edits: pins placed while the server call is out, or while the phone builds its own loop, are kept; a map tap, Undo and a drawing each withdraw the card. The camera (decisions § 3258): with the app's font on a 360 x 780 phone, every point of the loop and its pin stand between the search field and the card and clear of the buttons, at 1x and 1.5x text, for the crossings card, the reason card, the shorter loop, the phone's own loop and a side bar; a new text size frames it again until a zoom or a drag, an undo moves nothing, and a long crossings list scrolls inside the card.
+
+`apps/web/tests-e2e/routes/generate-loop.spec.ts` gains six cases: the crossings list with allowed streets, the panel withdrawn on edit, a strict ask not kept (200) and one with no loop at all (422, the browser's own route beside the reason and the offer), the lines for what is not known, and loops only with a separate end point.

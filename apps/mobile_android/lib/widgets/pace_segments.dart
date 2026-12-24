@@ -175,8 +175,10 @@ const paceSmoothingHalfWindowS = 15.0;
 const paceGradientBins = 128;
 
 /// Per-point speed (m/s) over a centred ±[paceSmoothingHalfWindowS] window,
-/// measured as along-track distance over elapsed time. Null where the point
-/// has no timestamp or the window spans no time.
+/// measured as along-track distance over elapsed time. A fix with no other in
+/// its window (a battery-saving recording fixes less often than the window is
+/// wide) is measured between its neighbours instead. Null where the point has
+/// no timestamp or the span has no time.
 List<double?> smoothedSpeeds(List<Waypoint> track) {
   final n = track.length;
   final out = List<double?>.filled(n, null);
@@ -201,9 +203,12 @@ List<double?> smoothedSpeeds(List<Waypoint> track) {
         secs[hi + 1]! <= s + paceSmoothingHalfWindowS) {
       hi++;
     }
-    final dt = secs[hi]! - secs[lo]!;
+    final alone = lo == i && hi == i;
+    final from = alone && i > 0 && secs[i - 1] != null ? i - 1 : lo;
+    final to = alone && i + 1 < n && secs[i + 1] != null ? i + 1 : hi;
+    final dt = secs[to]! - secs[from]!;
     if (dt <= 0) continue;
-    out[i] = (cum[hi] - cum[lo]) / dt;
+    out[i] = (cum[to] - cum[from]) / dt;
   }
   return out;
 }

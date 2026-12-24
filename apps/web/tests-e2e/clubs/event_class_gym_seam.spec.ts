@@ -109,7 +109,7 @@ test.describe('/clubs/[slug]/events/[id] — class -> gym seam', () => {
 		await expect(gymModal.getByPlaceholder('e.g. Push day')).toHaveValue(discipline);
 
 		// Fill an exercise + a set, then confirm (inform-tier write happens here).
-		await gymModal.getByPlaceholder('Exercise name').fill('Sun salutation');
+		await gymModal.getByLabel('Exercise name').fill('Sun salutation');
 		await gymModal.getByLabel('Reps', { exact: true }).first().fill('10');
 		await gymModal.getByRole('button', { name: 'Save workout' }).click();
 		await expect(gymModal).toHaveCount(0, { timeout: 10_000 });

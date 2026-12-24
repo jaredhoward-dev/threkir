@@ -251,14 +251,14 @@ void main() {
     const degPerM = 1 / 111320;
     final t0 = DateTime.utc(2026, 1, 1);
     List<Waypoint> straight(int points, double stepM,
-        {double startLat = 37, DateTime? from}) {
+        {double startLat = 37, DateTime? from, int stepS = 1}) {
       final start = from ?? t0;
       return [
         for (var i = 0; i < points; i++)
           Waypoint(
             lat: startLat + i * stepM * degPerM,
             lng: -122,
-            timestamp: start.add(Duration(seconds: i)),
+            timestamp: start.add(Duration(seconds: i * stepS)),
           ),
       ];
     }
@@ -277,6 +277,14 @@ void main() {
       final v = smoothedSpeeds(track).sublist(30, 91).cast<double>();
       final spread = v.reduce(math.max) - v.reduce(math.min);
       expect(spread, lessThan(0.3));
+    });
+
+    test(
+        'smoothedSpeeds measures fixes further apart than its window between their neighbours',
+        () {
+      final track = straight(6, 60, stepS: 20);
+      expect(smoothedSpeeds(track), everyElement(closeTo(3, 0.02)));
+      expect(paceGradientStops(track), isNotEmpty);
     });
 
     test('smoothedSpeeds is null without timestamps', () {

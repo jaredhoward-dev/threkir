@@ -1401,31 +1401,34 @@
 				/>
 			{/if}
 		</div>
-		{#if animatable}
-			<button class="replay-btn" onclick={() => animating ? stopAnimation() : startAnimation()}>
-				<span class="material-symbols">{animating ? 'stop' : 'play_arrow'}</span>
-				{animating ? m('runMap.stop') : m('runMap.replay')}
-			</button>
-		{/if}
-		{#if activity && paceStops.length > 0}
-			<div class="pace-control">
-				<button
-					type="button"
-					class="pace-toggle"
-					aria-pressed={colorByPace}
-					onclick={() => (colorByPace = !colorByPace)}
-				>
-					{m('runMap.paceColours')}
-				</button>
-				{#if colorByPace}
-					<div class="pace-legend">
-						<span>{m('runMap.paceSlower')}</span>
-						<span
-							class="pace-legend-bar"
-							style:background={`linear-gradient(to right, ${PACE_GRADIENT_RAMP.join(', ')})`}
-						></span>
-						<span>{m('runMap.paceFaster')}</span>
-					</div>
+		{#if animatable || (activity && paceStops.length > 0)}
+			<div class="track-tools" data-testid="run-map-tools">
+				{#if animatable}
+					<button type="button" class="track-tool" data-testid="run-map-replay" onclick={() => animating ? stopAnimation() : startAnimation()}>
+						<span class="material-symbols" aria-hidden="true">{animating ? 'stop' : 'play_arrow'}</span>
+						{animating ? m('runMap.stop') : m('runMap.replay')}
+					</button>
+				{/if}
+				{#if activity && paceStops.length > 0}
+					<button
+						type="button"
+						class="track-tool"
+						data-testid="run-map-pace"
+						aria-pressed={colorByPace}
+						onclick={() => (colorByPace = !colorByPace)}
+					>
+						{m('runMap.paceColours')}
+					</button>
+					{#if colorByPace}
+						<div class="pace-legend">
+							<span>{m('runMap.paceSlower')}</span>
+							<span
+								class="pace-legend-bar"
+								style:background={`linear-gradient(to right, ${PACE_GRADIENT_RAMP.join(', ')})`}
+							></span>
+							<span>{m('runMap.paceFaster')}</span>
+						</div>
+					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -1468,11 +1471,14 @@
 		width: 100%;
 		height: 100%;
 		position: relative;
+		display: flex;
+		flex-direction: column;
 	}
 
 	.run-map {
 		width: 100%;
-		height: 100%;
+		flex: 1 1 0;
+		min-height: 0;
 	}
 	.run-map-consent {
 		display: flex;
@@ -1526,62 +1532,51 @@
 		font-size: 0.92rem;
 	}
 
-	.replay-btn {
-		position: absolute;
-		bottom: 12px;
-		inset-inline-start: 12px;
-		z-index: 10;
+	.track-tools {
+		flex: none;
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md);
+		background: var(--color-surface);
+		border-top: 1px solid var(--color-border);
+	}
+
+	.track-tool {
+		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		padding: 8px 14px;
-		background: var(--color-surface);
-		border: none;
-		border-radius: 8px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-		font-size: 0.8rem;
-		font-weight: 600;
-		cursor: pointer;
-		color: var(--color-text);
-	}
-
-	.pace-control {
-		position: absolute;
-		top: 12px;
-		inset-inline-start: 12px;
-		z-index: 10;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 6px;
-	}
-
-	.pace-toggle {
-		padding: 6px 12px;
+		min-height: 2.75rem;
+		padding: 6px 14px;
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: 999px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 		font-size: 0.8rem;
 		font-weight: 600;
 		cursor: pointer;
 		color: var(--color-text);
 	}
 
-	.pace-toggle[aria-pressed='true'] {
+	.track-tool:hover {
+		background: var(--color-bg-tertiary);
+	}
+
+	.track-tool[aria-pressed='true'] {
 		background: var(--color-primary);
 		border-color: var(--color-primary);
 		color: var(--color-on-primary);
+	}
+
+	.track-tool .material-symbols {
+		font-family: 'Material Symbols Outlined';
+		font-size: 1.1rem;
 	}
 
 	.pace-legend {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		padding: 4px 10px;
-		background: var(--color-surface);
-		border-radius: 8px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 		font-size: 0.75rem;
 		color: var(--color-text);
 	}
@@ -1590,16 +1585,6 @@
 		width: 72px;
 		height: 6px;
 		border-radius: 3px;
-	}
-
-	.replay-btn:hover {
-		background: var(--color-bg-tertiary);
-		color: var(--color-primary);
-	}
-
-	.replay-btn .material-symbols {
-		font-family: 'Material Symbols Outlined';
-		font-size: 1.1rem;
 	}
 
 	:global(.animated-dot) {
@@ -1695,7 +1680,6 @@
 	   shifts the dot. MapLibre owns the root element's inline `transform`,
 	   so the dot's hover-scale lives on the inner dot, not here. */
 	:global(.course-pin) {
-		position: relative;
 		width: 1rem;
 		height: 1rem;
 		cursor: grab;

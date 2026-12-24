@@ -325,6 +325,50 @@ test('a movement with repeats plays through on one Start, for as long as its est
 	}
 });
 
+test('leg swings, curl-up and bird dog need one Start per movement', () => {
+	const item = (
+		id: string,
+		position: number,
+		duration_s: number,
+		over: { per_side?: boolean; repeats?: number; rest_s?: number | null } = {}
+	) => ({
+		id,
+		block_id: null,
+		position,
+		movement_name: id,
+		kind: 'hold' as const,
+		duration_s,
+		reps: null,
+		tempo: null,
+		cue: null,
+		per_side: false,
+		side_order: 'alternate' as const,
+		repeats: 1,
+		rest_s: null,
+		...over
+	});
+	const { steps } = expandSessionSteps({
+		blocks: [],
+		items: [
+			item('front', 0, 30, { per_side: true }),
+			item('side', 1, 30, { per_side: true }),
+			item('curl', 2, 10, { repeats: 3, rest_s: 10 }),
+			item('dog', 3, 10, { per_side: true, repeats: 3 })
+		]
+	});
+	let s = startPacing(steps, 0, WAIT);
+	const startedOn: string[] = [];
+	for (let t = 0; s.phase !== 'done' && t < 3_600_000; t += 1000) {
+		s = tickPacing(s, steps, t, WAIT);
+		if (s.phase === 'waiting') {
+			startedOn.push(steps[s.index].itemId);
+			s = tapPacing(s, steps, 'start', t, WAIT);
+		}
+	}
+	assert.equal(s.phase, 'done');
+	assert.deepEqual(startedOn, ['front', 'side', 'curl', 'dog']);
+});
+
 test('an empty plan is done at once and ignores taps', () => {
 	const s = startPacing([], 0, WAIT);
 	assert.equal(s.phase, 'done');

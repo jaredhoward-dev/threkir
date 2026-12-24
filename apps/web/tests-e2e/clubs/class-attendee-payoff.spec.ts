@@ -71,7 +71,7 @@ test.describe('class attendee — the class lands in the student history (seam)'
 		await expect(gymModal).toBeVisible({ timeout: 5_000 });
 		// The composer pre-fills the title from the class discipline.
 		await expect(gymModal.getByPlaceholder('e.g. Push day')).toHaveValue(discipline);
-		await gymModal.getByPlaceholder('Exercise name').fill('Sun salutation');
+		await gymModal.getByLabel('Exercise name').fill('Sun salutation');
 		await gymModal.getByLabel('Reps', { exact: true }).first().fill('10');
 		await gymModal.getByRole('button', { name: 'Save workout' }).click();
 		await expect(gymModal).toHaveCount(0, { timeout: 10_000 });

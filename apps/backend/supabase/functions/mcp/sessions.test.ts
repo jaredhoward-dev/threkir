@@ -75,6 +75,9 @@ const ITEM: SessionPlanItemRow = {
   per_side: false,
   tempo: null,
   cue: 'Breathe with the spine',
+  repeats: 1,
+  rest_s: null,
+  side_order: 'alternate',
 };
 
 /// User A owns PLAN_A and WORKOUT_A; PLAN_B and WORKOUT_B are user B's. The
@@ -355,6 +358,9 @@ Deno.test('get_session_plan returns blocks and items, and another user\'s plan i
       duration_s: 60,
       reps: null,
       per_side: false,
+      repeats: 1,
+      rest_s: null,
+      side_order: 'alternate',
       tempo: null,
       cue: 'Breathe with the spine',
     }],
@@ -522,6 +528,26 @@ Deno.test('sessionPlanDetail reports the rounds the runner plays: missing or inv
     items: [],
   });
   assertEquals(d.blocks.map((b) => b.rounds), [3, 1, 1, 10, 2]);
+});
+
+Deno.test('a movement carries its repeats, the rest between them and its side order as stored', () => {
+  const read = (over: Partial<SessionPlanItemRow>) =>
+    sessionPlanDetail({ ...PLAN, blocks: [], items: [{ ...ITEM, block_id: null, ...over }] }).plan.blocks[0].items[0];
+  const birdDog = read({ kind: 'hold', duration_s: 10, per_side: true, repeats: 3, rest_s: 10, side_order: 'halfway' });
+  assertEquals([birdDog.repeats, birdDog.rest_s, birdDog.side_order], [3, 10, 'halfway']);
+  const once = read({});
+  assertEquals([once.repeats, once.rest_s, once.side_order], [1, null, 'alternate']);
+});
+
+Deno.test('repeats read as the player counts them: missing or invalid is 1, more than 20 is 20, an unknown side order alternates', () => {
+  const read = (over: Record<string, unknown>) =>
+    sessionPlanDetail({ ...PLAN, blocks: [], items: [{ ...ITEM, block_id: null, ...over } as SessionPlanItemRow] }).plan.blocks[0].items[0];
+  assertEquals(
+    [undefined, null, 0, 2.9, 20, 21].map((repeats) => read({ repeats }).repeats),
+    [1, 1, 1, 2, 20, 20],
+  );
+  assertEquals(read({ rest_s: undefined }).rest_s, null);
+  assertEquals(read({ side_order: 'random' }).side_order, 'alternate');
 });
 
 Deno.test('rest between rounds is reported as stored, so sending the plan back does not pin the fallback', () => {

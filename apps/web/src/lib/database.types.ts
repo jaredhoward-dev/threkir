@@ -10479,6 +10479,7 @@ export type Database = {
         Returns: Json
       }
       mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_run_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_saved_meal_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_water_total: { Args: { payload: Json }; Returns: Json }
       mcp_resume_training_plan: {

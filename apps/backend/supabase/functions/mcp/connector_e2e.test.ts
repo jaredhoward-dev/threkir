@@ -110,6 +110,7 @@ const WRITE_TOOLS = [
   'rename_training_plan',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
+  'request_run_edit',
   'request_saved_meal_edit',
   'request_water_total',
   'resume_training_plan',
@@ -155,6 +156,9 @@ const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 const randomB64url = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+/// For names: random letters can spell a heart rate ("fc5"), which the
+/// connector holds back.
+const digits = () => String(crypto.getRandomValues(new Uint32Array(1))[0]);
 
 async function s256(verifier: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
@@ -544,7 +548,7 @@ Deno.test({
     });
 
     // Writes first, so the reads below have the logged run and food to find.
-    const loggedItem = `E2E oats ${randomB64url(6)}`;
+    const loggedItem = `E2E oats ${digits()}`;
     let loggedRunId = '';
     let athleteRunId = '';
     await t.step('training and food writes, with their refusals', async () => {
@@ -764,9 +768,14 @@ Deno.test({
           rest_between_s: 15,
           items: [
             { movement_name: 'Squat', kind: 'reps', reps: 10 },
-            { movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true },
+            { movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true, repeats: 3, rest_s: 10, side_order: 'halfway' },
           ],
         }],
+      };
+      // deno-lint-ignore no-explicit-any
+      const plank = (r: any) => {
+        const { repeats, rest_s, side_order } = r.plan.blocks[0].items[1];
+        return { repeats, rest_s, side_order };
       };
       const requestId = crypto.randomUUID();
       const created = ok(await alexMcp.call('create_session_plan', { ...body, request_id: requestId }), 'create_session_plan');
@@ -779,6 +788,7 @@ Deno.test({
       const planId = created.plan_id;
       assert(planId, 'create returns the plan id');
       const read = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan');
+      assertEquals(plank(read), { repeats: 3, rest_s: 10, side_order: 'halfway' }, 'the plan reads back its repeats, rest and side order');
       ok(await alexMcp.call('update_session_plan', read.plan), 'update_session_plan with the plan as read');
       const reread = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after a round trip');
       const updatedAt = reread.plan.updated_at;
@@ -787,6 +797,13 @@ Deno.test({
         await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, title: 'E2E circuit v2' }),
         'update_session_plan',
       );
+      const renamed = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after a rename');
+      assertEquals(plank(renamed), plank(read), 'a rename leaves the repeats, rest and side order');
+      const edited = structuredClone(renamed.plan);
+      Object.assign(edited.blocks[0].items[1], { repeats: 2, rest_s: null, side_order: 'alternate' });
+      ok(await alexMcp.call('update_session_plan', edited), 'update_session_plan with new repeats, rest and side order');
+      const after = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after the item changed');
+      assertEquals(plank(after), { repeats: 2, rest_s: null, side_order: 'alternate' }, 'the item reads back as changed');
       refused(
         await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, ...body, title: 'Stale' }),
         'update_session_plan with a stale updated_at',
@@ -794,6 +811,10 @@ Deno.test({
       refused(
         await alexMcp.call('create_session_plan', { title: 'Bad', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'R', kind: 'rest' }] }] }),
         'create_session_plan with an invalid plan',
+      );
+      refused(
+        await alexMcp.call('create_session_plan', { title: 'Bad rest', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'R', kind: 'rest', duration_s: 30, repeats: 3 }] }] }),
+        'create_session_plan with a rest that repeats',
       );
       refused(
         await alexMcp.call('create_session_plan', { title: 'Run', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'Treadmill run', kind: 'flow', duration_s: 1800 }] }] }),
@@ -936,7 +957,7 @@ Deno.test({
     await t.step('a gym routine is created once, read back with its loads and deleted', async () => {
       const args = {
         request_id: crypto.randomUUID(),
-        title: `E2E strength ${randomB64url(4)}`,
+        title: `E2E strength ${digits()}`,
         unit: 'kg',
         exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
       };
@@ -1033,6 +1054,74 @@ Deno.test({
       await level('add');
     });
 
+    await t.step('a change to a run or a saved meal waits for the runner, and needs the edit level', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const add = async (table: string, row: Record<string, unknown>) => {
+        const res = await rest(runner.token, `/rest/v1/${table}`, {
+          method: 'POST',
+          headers: { ...json, Prefer: 'return=representation' },
+          body: JSON.stringify(row),
+        });
+        assertEquals(res.status, 201, `first-party ${table}`);
+        return (await res.json())[0];
+      };
+      const answer = async (fn: string, body: unknown) =>
+        await (await rest(runner.token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) })).json();
+      const run = await add('runs', {
+        user_id: runner.userId,
+        started_at: '2019-03-01T08:00:00Z',
+        duration_s: 1800,
+        distance_m: 5000,
+        source: 'app',
+        activity_type: 'run',
+        metadata: { title: 'Typed in the app' },
+      });
+      const meal = await add('meal_templates', { user_id: runner.userId, name: 'E2E porridge', meal_slot: 'breakfast', item_count: 1 });
+      const read = async (path: string) => await (await rest(runner.token, `/rest/v1/${path}`)).json();
+      try {
+        await add('meal_template_items', { template_id: meal.id, position: 0, item_name: 'E2E porridge', calories: 300 });
+        const asks = [
+          {
+            tool: 'request_run_edit',
+            args: { request_id: crypto.randomUUID(), run_id: run.id, title: 'Corrected', activity_type: 'walk' },
+            fields: ['activity_type', 'title'],
+            now: async () => (await read(`runs?select=activity_type,metadata&id=eq.${run.id}`))[0],
+            before: { activity_type: 'run', metadata: { title: 'Typed in the app' } },
+            after: { activity_type: 'walk', metadata: { title: 'Corrected' } },
+          },
+          {
+            tool: 'request_saved_meal_edit',
+            args: { request_id: crypto.randomUUID(), saved_meal_id: meal.id, name: 'E2E porridge, corrected' },
+            fields: ['name'],
+            now: async () => (await read(`meal_templates?select=name&id=eq.${meal.id}`))[0],
+            before: { name: 'E2E porridge' },
+            after: { name: 'E2E porridge, corrected' },
+          },
+        ];
+        for (const { tool, args } of asks) refused(await runnerMcp.call(tool, args), `${tool} without the edit level`);
+        await setLevel(runner.token, clientId, 'edit');
+        for (const { tool, args, fields, now, before, after } of asks) {
+          const asked = ok(await runnerMcp.call(tool, args), tool);
+          assertEquals([asked.status, [...asked.fields].sort(), asked.repeated], ['waiting', fields, false], tool);
+          const again = ok(await runnerMcp.call(tool, args), `${tool} sent twice`);
+          assertEquals([again.change_id, again.repeated], [asked.change_id, true], `${tool}: a retry asks nothing new`);
+          assertEquals(await now(), before, `${tool}: asking changed nothing`);
+          const waiting = ok(await runnerMcp.call('list_waiting_changes', {}), 'list_waiting_changes').waiting;
+          // deno-lint-ignore no-explicit-any
+          assert(waiting.some((w: any) => w.change_id === asked.change_id), `${tool}: the app sees it waiting`);
+          assertEquals(await answer('answer_change_request', { p_id: asked.change_id, p_approve: true }), 'applied', `${tool}: the runner approves`);
+          assertEquals(await now(), after, `${tool}: approved, it applies`);
+          assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', `${tool}: the runner undoes it`);
+          assertEquals(await now(), before, `${tool}: the undo puts it back`);
+        }
+      } finally {
+        await setLevel(runner.token, clientId, 'add');
+        for (const path of [`runs?id=eq.${run.id}`, `meal_templates?id=eq.${meal.id}`]) {
+          await (await rest(runner.token, `/rest/v1/${path}`, { method: 'DELETE' })).body?.cancel();
+        }
+      }
+    });
+
     await t.step('saved routes are listed without where they are, and no app may change one yet', async () => {
       const app = async (path: string) => {
         const res = await rest(alex.token, path);
@@ -1073,7 +1162,7 @@ Deno.test({
         assertEquals(res.status, 201, `first-party ${table}`);
         return (await res.json())[0];
       };
-      const name = `E2E oats ${crypto.randomUUID().slice(0, 8)}`;
+      const name = `E2E oats ${digits()}`;
       const meal = await add('meal_templates', { user_id: runner.userId, name, meal_slot: 'breakfast', item_count: 1 });
       try {
         await add('meal_template_items', { template_id: meal.id, position: 0, item_name: name, calories: 303.5, protein_g: 10.6, external_id: 'off:5000000000001' });
@@ -1103,7 +1192,8 @@ Deno.test({
     });
 
     await t.step('water is added once, shown as the app has it, and taken back', async () => {
-      const drink = { request_id: crypto.randomUUID(), date: isoDay(new Date()), amount: 500, unit: 'ml' };
+      // Yesterday in UTC has begun in every zone; today has not, west of it.
+      const drink = { request_id: crypto.randomUUID(), date: isoDay(new Date(Date.now() - 86_400_000)), amount: 500, unit: 'ml' };
       const added = ok(await alexMcp.call('add_water', drink), 'add_water');
       const inApp = async () => {
         const res = await rest(alex.token, `/rest/v1/water_intake?select=ml&user_id=eq.${alex.userId}&day=eq.${added.date}`);

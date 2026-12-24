@@ -20,6 +20,12 @@ test.describe('gym metric labels', () => {
 		page,
 	}) => {
 		await page.goto('/gym/routines/new');
+		const spare = await page.locator('.routine-editor select').first().evaluate((el) => {
+			const style = getComputedStyle(el);
+			const line = style.lineHeight === 'normal' ? parseFloat(style.fontSize) * 1.3 : parseFloat(style.lineHeight);
+			return el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - line;
+		});
+		expect(spare, 'a select is tall enough for the letters below its line').toBeGreaterThanOrEqual(-0.5);
 		await page.getByTestId('routine-set-rpe').first().waitFor({ timeout: 15_000 });
 
 		// The column header's disclosure.

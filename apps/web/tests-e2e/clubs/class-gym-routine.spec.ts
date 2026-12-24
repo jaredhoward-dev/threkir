@@ -117,7 +117,7 @@ test.describe('class event — attached gym routine', () => {
 			await expect(gymModal).toBeVisible({ timeout: 5_000 });
 
 			await expect(gymModal.getByPlaceholder('e.g. Push day')).toHaveValue(discipline);
-			const names = gymModal.getByPlaceholder('Exercise name');
+			const names = gymModal.getByLabel('Exercise name');
 			await expect(names.first()).toHaveValue('Back Squat');
 			await expect(names).toHaveCount(4);
 			await expect(gymModal.getByLabel('Reps', { exact: true }).first()).toHaveValue('5');

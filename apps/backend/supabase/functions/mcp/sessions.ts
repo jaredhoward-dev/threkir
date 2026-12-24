@@ -312,12 +312,28 @@ export interface SessionPlanItemRow {
   per_side: boolean;
   tempo: string | null;
   cue: string | null;
+  repeats: number;
+  rest_s: number | null;
+  side_order: string;
 }
 
 export interface SessionPlanDetailRow extends SessionPlanRow {
   wait_between_steps: boolean;
   blocks: SessionPlanBlockRow[];
   items: SessionPlanItemRow[];
+}
+
+export type SideOrder = 'alternate' | 'halfway';
+
+/// MAX_SESSION_REPEATS in web social/session_steps.ts, and the column's CHECK.
+export const MAX_ITEM_REPEATS = 20;
+/// session_plan_items_rest_s_check.
+export const MAX_ITEM_REST_S = 600;
+
+/// As expandSessionSteps clamps it: missing or invalid is 1.
+function itemRepeats(repeats: number | null | undefined): number {
+  if (repeats === null || repeats === undefined || !Number.isFinite(repeats) || repeats < 1) return 1;
+  return Math.min(Math.floor(repeats), MAX_ITEM_REPEATS);
 }
 
 export interface SessionPlanItem {
@@ -327,6 +343,13 @@ export interface SessionPlanItem {
   duration_s: number | null;
   reps: number | null;
   per_side: boolean;
+  /// How many times the movement is done; duration_s or reps is one repeat on
+  /// one side (decisions § 3231).
+  repeats: number;
+  /// Seconds between two repeats; null for none.
+  rest_s: number | null;
+  /// With per_side: switch sides after each repeat, or once after all of them.
+  side_order: SideOrder;
   tempo: string | null;
   cue: string | null;
 }
@@ -375,6 +398,9 @@ function item(row: SessionPlanItemRow): SessionPlanItem {
     duration_s: row.duration_s,
     reps: row.reps,
     per_side: row.per_side,
+    repeats: itemRepeats(row.repeats),
+    rest_s: row.rest_s ?? null,
+    side_order: row.side_order === 'halfway' ? 'halfway' : 'alternate',
     tempo: row.tempo,
     cue: row.cue,
   };

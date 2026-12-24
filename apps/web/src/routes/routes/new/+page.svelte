@@ -29,7 +29,18 @@
 		requestRouteConstraints,
 		RouteRequestError,
 	} from '#lib/routes/route_request_client.ts';
-	import type { RoutePreference } from '#lib/routes/generate/graphhopper.ts';
+	import type { GeneratePreference, RoutePreference } from '#lib/routes/generate/graphhopper.ts';
+	import {
+		MAX_ALLOWED_STREET_CHARS,
+		MAX_ALLOWED_STREETS,
+		type CrossingControl,
+	} from '#lib/routes/generate/graph_cycle.ts';
+	import {
+		outcomeOfShorterLoop,
+		type StrictOutcome,
+		type StrictOutcomeReason,
+	} from '#lib/routes/generate/strict_outcome.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import type { ArtFidelity, FidelityVerdict } from '#lib/routes/route_art.ts';
 	import { parseMapAt } from '#lib/explore/map_browse.ts';
 
@@ -313,6 +324,7 @@
 		// waypoints destroys that route, so leaving it up accuses the
 		// generator over something no longer on the map.
 		preferenceOutcome = null;
+		strictOutcome = null;
 	}
 
 	// Strip a route name down to a filesystem-safe ASCII basename for the
@@ -343,20 +355,54 @@
 	let paceSec = $state(30);
 	let targetKm = $state(5);
 	let showDistanceTarget = $state(false);
-	// Route-design preference for distance generation. The three values are
+	// Route-design preference for distance generation. The values are
 	// mutually exclusive on the wire, so this is single-choice; null sends no
 	// preference field at all.
-	let preference = $state<RoutePreference | null>(null);
+	let preference = $state<GeneratePreference | null>(null);
 	// The preference the in-flight generation asked for, captured at call time
 	// so a control change mid-generation can't be graded as the ask.
-	let preferenceAsked: RoutePreference | null = null;
+	let preferenceAsked: GeneratePreference | null = null;
 	// What the last completed generation asked for against what the server said
 	// it applied. An absent `preferenceApplied` grades as not-applied — a
 	// deployment that predates the field must not read as an honoured ask.
 	let preferenceOutcome = $state<{
-		asked: RoutePreference;
-		applied: RoutePreference | null;
+		asked: GeneratePreference;
+		applied: GeneratePreference | null;
 	} | null>(null);
+	// Busier streets the runner lets a quiet-streets loop run along. Kept when
+	// another preference is picked, and sent only with quiet streets.
+	let allowedStreets = $state<string[]>([]);
+	let allowStreetInput = $state('');
+	// What the server said about the last quiet-streets ask: the crossings of
+	// the loop it served, or why it served none.
+	let strictOutcome = $state<StrictOutcome | null>(null);
+
+	const CROSSING_CONTROL_KEYS: Record<CrossingControl, MessageKey> = {
+		signal: 'routeNew.crossingControlSignal',
+		stop: 'routeNew.crossingControlStop',
+		marked: 'routeNew.crossingControlMarked',
+		none_mapped: 'routeNew.crossingControlNoneMapped',
+	};
+	const STRICT_REASON_KEYS: Record<StrictOutcomeReason, MessageKey> = {
+		start_not_quiet: 'routeNew.strictReasonStartNotQuiet',
+		crossing_cap: 'routeNew.strictReasonCrossingCap',
+		distance: 'routeNew.strictReasonDistance',
+		undetermined: 'routeNew.strictReasonUndetermined',
+		unavailable: 'routeNew.strictReasonUnavailable',
+		loops_only: 'routeNew.strictReasonLoopsOnly',
+	};
+
+	function addAllowedStreet() {
+		const name = [...allowStreetInput.trim()].slice(0, MAX_ALLOWED_STREET_CHARS).join('').trim();
+		if (!name || allowedStreets.length >= MAX_ALLOWED_STREETS) return;
+		allowStreetInput = '';
+		if (allowedStreets.some((s) => s.toLowerCase() === name.toLowerCase())) return;
+		allowedStreets = [...allowedStreets, name];
+	}
+
+	function strictAllowedStreets(): string[] | undefined {
+		return preference === 'quiet_strict' && allowedStreets.length > 0 ? [...allowedStreets] : undefined;
+	}
 
 	// Keyed by the union rather than an if-chain, so a value added to
 	// ROUTE_PREFERENCES fails the build here instead of rendering under
@@ -616,13 +662,32 @@
 
 		preferenceAsked = preference;
 		preferenceOutcome = null;
+		strictOutcome = null;
 		const ok = await builder?.generateLoop(
 			targetKm * 1000,
 			start,
 			end,
 			preference ?? undefined,
+			strictAllowedStreets(),
 		);
 		routed = !!ok;
+	}
+
+	// Take the shorter loop the service found that keeps every quiet-streets
+	// rule: drawn from its own coordinates, so it is the loop that was offered,
+	// and the target is aligned to it.
+	async function useShorterQuietLoop() {
+		const unserved = strictOutcome;
+		const loop = unserved && !unserved.served ? unserved.shorterQuietLoop : undefined;
+		if (!unserved || !loop) return;
+		const ok = await builder?.drawGeneratedLoop(loop.coordinates);
+		if (!ok) return;
+		generateShortfall = null;
+		routingError = null;
+		targetKm = Math.round(loop.distanceM / 100) / 10;
+		routed = true;
+		preferenceOutcome = { asked: 'quiet_strict', applied: 'quiet_strict' };
+		strictOutcome = outcomeOfShorterLoop(unserved);
 	}
 
 	// Accept the distance the road network could actually loop. Aligns the target
@@ -648,7 +713,14 @@
 		const end = endPoint ?? undefined;
 		preferenceAsked = preference;
 		preferenceOutcome = null;
-		const ok = await builder?.generateLoop(largest, start, end, preference ?? undefined);
+		strictOutcome = null;
+		const ok = await builder?.generateLoop(
+			largest,
+			start,
+			end,
+			preference ?? undefined,
+			strictAllowedStreets(),
+		);
 		routed = !!ok;
 	}
 
@@ -660,6 +732,7 @@
 		builder?.clearWaypoints();
 		routed = false;
 		preferenceOutcome = null;
+		strictOutcome = null;
 		pickingPoint = 'start';
 	}
 
@@ -1237,6 +1310,18 @@
 							<input
 								type="radio"
 								name="route-preference"
+								checked={preference === 'quiet_strict'}
+								onchange={() => (preference = 'quiet_strict')}
+								data-testid="route-pref-quiet-strict"
+								aria-describedby="route-pref-quiet-strict-hint"
+							/>
+							<span>{m('routeNew.quietStreets')}</span>
+						</label>
+						<span class="pref-hint" id="route-pref-quiet-strict-hint">{m('routeNew.quietStreetsHint')}</span>
+						<label class="pref-option">
+							<input
+								type="radio"
+								name="route-preference"
 								checked={preference === 'scenic'}
 								onchange={() => (preference = 'scenic')}
 								data-testid="route-pref-scenic"
@@ -1258,6 +1343,47 @@
 						</label>
 						<span class="pref-hint" id="route-pref-cul-de-sac-hint">{m('routeNew.preferenceCulDeSacHint')}</span>
 					</div>
+					{#if preference === 'quiet_strict'}
+						<div class="allow-streets" data-testid="route-allow-streets">
+							<label class="section-label" for="route-allow-street-input">{m('routeNew.allowStreetLabel')}</label>
+							<p class="builder-hint" id="route-allow-street-hint">{m('routeNew.allowStreetHint')}</p>
+							<form class="coord-entry" onsubmit={(e) => { e.preventDefault(); addAllowedStreet(); }}>
+								<input
+									id="route-allow-street-input"
+									class="allow-street-input"
+									type="text"
+									maxlength={MAX_ALLOWED_STREET_CHARS}
+									bind:value={allowStreetInput}
+									placeholder={m('routeNew.allowStreetPlaceholder')}
+									aria-describedby="route-allow-street-hint"
+									disabled={allowedStreets.length >= MAX_ALLOWED_STREETS}
+									data-testid="route-allow-street-input"
+								/>
+								<button
+									type="submit"
+									class="btn btn-sm btn-secondary"
+									disabled={allowedStreets.length >= MAX_ALLOWED_STREETS}
+									data-testid="route-allow-street-add"
+								>{m('routeNew.allowStreetAdd')}</button>
+							</form>
+							{#if allowedStreets.length > 0}
+								<ul class="allow-street-list" data-testid="route-allowed-streets">
+									{#each allowedStreets as street (street)}
+										<li>
+											<span>{street}</span>
+											<button
+												class="point-btn"
+												onclick={() => (allowedStreets = allowedStreets.filter((s) => s !== street))}
+												aria-label={m('routeNew.allowStreetRemove', { street })}
+											>
+												<span class="material-symbols" aria-hidden="true">close</span>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</div>
+					{/if}
 					{#if builderBusy}
 						<button class="btn btn-outline" onclick={() => builder?.cancelGeneration()}>
 							{m('routeNew.cancelGenerating')}
@@ -1275,10 +1401,82 @@
 						</p>
 					{/if}
 					<p class="pref-not-applied" aria-live="polite" data-testid="route-pref-not-applied">
-						{preferenceOutcome && preferenceOutcome.applied !== preferenceOutcome.asked
+						{preferenceOutcome && preferenceOutcome.asked !== 'quiet_strict' && preferenceOutcome.applied !== preferenceOutcome.asked
 							? m('routeNew.preferenceNotApplied')
 							: ''}
 					</p>
+					<div class="strict-outcome" aria-live="polite" data-testid="route-strict-outcome">
+						{#if strictOutcome?.served}
+							{@const so = strictOutcome}
+							<span class="section-label">{m('routeNew.crossingsHeading')}</span>
+							{#if !so.crossings}
+								<p data-testid="route-crossings-unknown">{m('routeNew.crossingsUnknown')}</p>
+							{:else if so.crossings.length === 0}
+								<p data-testid="route-crossings-none">{m('routeNew.crossingsNone')}</p>
+							{:else}
+								<ol class="crossing-list" data-testid="route-crossings">
+									{#each so.crossings as crossing, i (i)}
+										<li>
+											{m('routeNew.crossingItem', {
+												road: crossing.roadName ?? m('routeNew.crossingUnnamedRoad'),
+												control: m(CROSSING_CONTROL_KEYS[crossing.control]),
+											})}
+										</li>
+									{/each}
+								</ol>
+							{/if}
+							{#if so.padded}
+								<p data-testid="route-strict-padded">{m('routeNew.quietStreetsPadded')}</p>
+							{/if}
+							{#if so.allowedStreetsUsed}
+								<p data-testid="route-allowed-used">
+									{m('routeNew.allowedStreetsUsed', { streets: formatList(so.allowedStreetsUsed) })}
+								</p>
+							{/if}
+							{#if so.allowedStreetsNotFound}
+								<p data-testid="route-allowed-not-found">
+									{m('routeNew.allowedStreetsNotFound', { streets: formatList(so.allowedStreetsNotFound) })}
+								</p>
+							{/if}
+							{#if so.allowedStreetsNotNeeded}
+								<p data-testid="route-allowed-not-needed">{m('routeNew.allowedStreetsNotNeeded')}</p>
+							{/if}
+							{#if so.allowedStreetsUnreported}
+								<p data-testid="route-allowed-unreported">{m('routeNew.allowedStreetsUnreported')}</p>
+							{/if}
+						{:else if strictOutcome}
+							{@const so = strictOutcome}
+							<p data-testid="route-strict-not-kept">
+								{m('routeNew.quietStreetsNotKept')}
+								{m(STRICT_REASON_KEYS[so.reason])}
+								{routed ? m('routeNew.quietStreetsRouteWarning') : ''}
+							</p>
+							{#if so.quietNetworkM !== undefined && so.reason !== 'start_not_quiet'}
+								{@const qd = distanceInPreferred(so.quietNetworkM)}
+								<p data-testid="route-quiet-network">
+									{m(so.quietNetworkCapped ? 'routeNew.quietNetworkReachAtLeast' : 'routeNew.quietNetworkReach', {
+										distance: `${qd.value.toFixed(1)} ${qd.unit}`,
+									})}
+								</p>
+							{/if}
+							{#if so.allowedStreetsNotFound}
+								<p data-testid="route-allowed-not-found">
+									{m('routeNew.allowedStreetsNotFound', { streets: formatList(so.allowedStreetsNotFound) })}
+								</p>
+							{/if}
+							{#if so.shorterQuietLoop}
+								{@const ld = distanceInPreferred(so.shorterQuietLoop.distanceM)}
+								<button
+									class="btn btn-secondary btn-sm"
+									onclick={useShorterQuietLoop}
+									disabled={builderBusy}
+									data-testid="route-shorter-quiet-loop"
+								>
+									{m('routeNew.useShorterQuietLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
+								</button>
+							{/if}
+						{/if}
+					</div>
 				</div>
 			{/if}
 
@@ -1353,6 +1551,7 @@
 			onprorequired={() => (showGenerateProUpsell = routeGenEnabled())}
 			onpreferenceapplied={(applied) =>
 				(preferenceOutcome = preferenceAsked ? { asked: preferenceAsked, applied } : null)}
+			onstrictoutcome={(outcome) => (strictOutcome = outcome)}
 			onrequestclear={handleClear}
 		/>
 	</main>
@@ -2001,6 +2200,56 @@
 		margin: var(--space-xs) 0 0;
 		font-size: 0.72rem;
 		color: var(--color-text-secondary);
+	}
+
+	.allow-streets {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+	}
+	.allow-street-input {
+		min-inline-size: 0;
+		flex: 1;
+		padding: var(--space-2xs) var(--space-xs);
+		font-size: 0.8rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-sm);
+		background: var(--color-bg);
+		color: var(--color-text);
+	}
+	.allow-street-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2xs);
+		font-size: 0.8rem;
+	}
+	.allow-street-list li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
+		overflow-wrap: anywhere;
+	}
+	.strict-outcome {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+		font-size: 0.8rem;
+		color: var(--color-text);
+	}
+	.strict-outcome p {
+		margin: 0;
+	}
+	.strict-outcome .btn {
+		align-self: flex-start;
+	}
+	.crossing-list {
+		margin: 0;
+		padding-inline-start: 1.25rem;
+		overflow-wrap: anywhere;
 	}
 
 	.generate-upsell {
