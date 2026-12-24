@@ -490,6 +490,18 @@ found, that is Boulder's layer, a forest order where one exists, and a Cook
 County trail-system closure whose text names the trail. NPS alerts, New York
 City's property-level notices and every page re-read are free text.
 
+What is built for NPS alerts (decisions § 3254) holds to that: the sweep
+closes a course with no review only when the alert's own words close a whole
+trail the course walks, the alert is filed as a `Park Closure`, and the title
+or that sentence gives a date and speaks of nothing still to come. None of
+the 217 recorded NPS alerts passes, so for NPS the queue stays the rule and
+the automatic close the exception. The database function behind it
+(`close_park_courses_for_alerts`) and its default-off flag
+(`park_course_alert_close`) are what a source with real trail and date
+fields would call. The course note it writes names the source and its
+address in our words and never carries the manager's text
+([park_courses.md § Reports and closures](park_courses.md#reports-and-closures)).
+
 ### Needs counsel or an agreement
 
 - **Quoting a manager's alert on a course page.** Virginia's pages are "All
