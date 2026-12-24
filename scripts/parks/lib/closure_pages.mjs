@@ -148,7 +148,7 @@ export function pagesToWatch(spec) {
 		const url = new URL(raw);
 		url.hash = '';
 		if (url.protocol !== 'https:' || url.username !== '' || NOT_A_MANAGER.test(url.hostname) || NOT_A_PAGE.test(url.pathname)) continue;
-		if (/\/rest\/services\/|\/DocumentCenter\/|\/(?:download|open)$/i.test(url.pathname)) continue;
+		if (/\/(?:rest\/services|DocumentCenter)\//i.test(url.pathname) || /\/(?:download|open)$/i.test(url.pathname)) continue;
 		const forest = url.hostname === 'www.fs.usda.gov' ? /^\/(r\d{2}\/[a-z0-9-]+)(\/|$)/.exec(url.pathname) : null;
 		if (forest !== null) {
 			const alerts = `https://www.fs.usda.gov/${forest[1]}/alerts`;

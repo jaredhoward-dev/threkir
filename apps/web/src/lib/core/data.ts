@@ -205,7 +205,6 @@ import type {
 } from '../types';
 export type { NotificationKind };
 import {
-	parseActivityType,
 	parseIntegrationProvider,
 	parseJoinPolicy,
 	parseClubKind,
@@ -215,7 +214,6 @@ import {
 	parseCourseAlertKind,
 	parseRaceCourseSource,
 	parseRouteSurface,
-	parseRunMetadata,
 	parseRunSource,
 	type ClubKind,
 	type NutritionGoalPhase,
