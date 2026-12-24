@@ -100,6 +100,33 @@ Map<String, dynamic> restorablePrefs(
 }) =>
     consented ? prefs : (withoutHealthConsentPrefs(prefs) ?? prefs);
 
+/// A member name with `/` as its only separator. The zip format asks for `/`,
+/// but some Windows tools write `\\` when a backup is unpacked and zipped
+/// again, which turns `tracks/<id>.json.gz` into one flat name no lookup finds.
+String _slashed(String name) => name.replaceAll('\\', '/');
+
+/// Whether [id], read from an archive, would leave the folder of a file or
+/// stored object named after it. Such a row is skipped as one with no id.
+bool _namesAPath(String id) => id.contains('/') || id.contains('\\');
+
+final _membersBySlashedName = Expando<Map<String, ArchiveFile>>();
+
+/// The file member of [archive] at [path], whichever separator either is
+/// written with, as web's `openZip` reads one. The first of two members that
+/// fold to one name wins and folder entries are left out. Nothing else is
+/// folded: case and `..` segments match only as written.
+ArchiveFile? _member(Archive archive, String path) {
+  var members = _membersBySlashedName[archive];
+  if (members == null) {
+    members = {};
+    for (final f in archive.files) {
+      if (f.isFile) members.putIfAbsent(_slashed(f.name), () => f);
+    }
+    _membersBySlashedName[archive] = members;
+  }
+  return members[_slashed(path)];
+}
+
 /// Whether an archive carries anything a restore leaves out without
 /// health-data consent.
 @visibleForTesting
@@ -108,7 +135,8 @@ bool holdsHealthData(
   final row = profile is Map ? profile['profile'] : null;
   final prefs = profile is Map ? profile['settings_prefs'] : null;
   return food.isNotEmpty ||
-      archive.files.any((f) => f.name.startsWith('hr/') && f.isFile) ||
+      archive.files
+          .any((f) => _slashed(f.name).startsWith('hr/') && f.isFile) ||
       (row is Map &&
           kHealthConsentProfileColumns.any((c) => row[c] != null)) ||
       (prefs is Map &&
@@ -890,7 +918,7 @@ class BackupService {
         // toast with no RestoreResult and no way to tell how far it got, and a
         // re-run died at the same row forever.
         final origId = r['id'];
-        if (origId is! String || origId.isEmpty) {
+        if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
           result.warn(RestoreWarning(RestoreWarningKind.runNoId, index: i));
           i++;
           continue;
@@ -913,7 +941,7 @@ class BackupService {
         final warningsBefore = result.warnings.length;
         // Upload track from archive.
         String? trackUrl;
-        final trackFile = archive.findFile('tracks/$origId.json.gz');
+        final trackFile = _member(archive, 'tracks/$origId.json.gz');
         if (trackFile != null) {
           try {
             final trackBytes = Uint8List.fromList(trackFile.content as List<int>);
@@ -935,7 +963,7 @@ class BackupService {
         // runs_hr_series_url_path_shape CHECK would reject for the new
         // uid/newId, so it never survives as-is.
         String? hrSeriesUrl;
-        final hrFile = archive.findFile('hr/$origId.hr.json.gz');
+        final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
         if (hrFile != null && consented) {
           try {
             final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
@@ -1105,7 +1133,7 @@ class BackupService {
     final stream = InputFileStream(file.path);
     try {
       final manifest =
-          ZipDecoder().decodeStream(stream).findFile('manifest.json');
+          _member(ZipDecoder().decodeStream(stream), 'manifest.json');
       return manifest != null &&
           isFromAnotherAccount(
               jsonDecode(utf8.decode(manifest.content as List<int>)), uid);
@@ -1325,7 +1353,7 @@ class BackupService {
           if (entry is! Map) { i++; continue; }
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
-          if (origId is! String || origId.isEmpty) {
+          if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
             result.warn(RestoreWarning(RestoreWarningKind.runNoId, index: i));
             i++;
             continue;
@@ -1381,7 +1409,7 @@ class BackupService {
             );
             // Before the run, as an import does: a restore stopped in between
             // reads this row again. The upload asks for consent.
-            final hrFile = archive.findFile('hr/$origId.hr.json.gz');
+            final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
             if (hrFile != null) {
               final kept = await runStore.keepImportedHeartRate(
                   newId, Uint8List.fromList(hrFile.content as List<int>));
@@ -1416,7 +1444,7 @@ class BackupService {
           if (entry is! Map) { i++; continue; }
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
-          if (origId is! String || origId.isEmpty) {
+          if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
             result.warn(RestoreWarning(RestoreWarningKind.routeNoId, index: i));
             i++;
             continue;
@@ -1490,7 +1518,7 @@ class BackupService {
         ..remove('track_url');
 
   List<cm.Waypoint> _decodeTrack(Archive archive, String runId) {
-    final file = archive.findFile('tracks/$runId.json.gz');
+    final file = _member(archive, 'tracks/$runId.json.gz');
     if (file == null) return const [];
     try {
       return ApiClient.decodeTrackBlob(file.content as List<int>);
@@ -1536,7 +1564,7 @@ class BackupService {
   }
 
   static dynamic _readJson(Archive archive, String path) {
-    final file = archive.findFile(path);
+    final file = _member(archive, path);
     if (file == null) return null;
     final body = utf8.decode(file.content as List<int>);
     return jsonDecode(body);
