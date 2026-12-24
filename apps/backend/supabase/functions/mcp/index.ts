@@ -395,6 +395,15 @@ const handler = makeMcpHandler({
       return data as unknown as WaitingChange[];
     },
   },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3248).
+  runEdits: {
+    requestRunEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_run_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'run_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+  },
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
   planUpkeep: {
     markWorkout: async (token, workoutId, done, confirmed) => {
