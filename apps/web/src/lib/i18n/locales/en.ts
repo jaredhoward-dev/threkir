@@ -6245,7 +6245,7 @@ export const en = {
 	"prefs.disclosureHint": "How much the app opens up before you ask for more. Automatic reads the goal you set and how many runs you have logged, and picks {level} today. Nothing is ever hidden for good — a folded section is one click from open.",
 	"prefs.mapStyleHint": "The background map behind your runs, routes and live tracking.",
 	"prefs.defaultActivityHint": "What a new recording on your phone or watch starts as. You can still change it before you start.",
-	"prefs.spokenSplitsHint": "Your phone or watch reads out your progress while it records. Turn off for a silent run.",
+	"prefs.spokenSplitsHint": "Your phone or watch reads out your progress while it records, and your phone talks you through a session plan. Turn off for silence.",
 	"prefs.cueDetailHint": "Minimal keeps the essentials and skips the extra reminders during intervals and when your pace drifts.",
 	"prefs.splitIntervalHint": "How far you run between each spoken split.",
 	"prefs.splitPaceMode": "Splits announce",

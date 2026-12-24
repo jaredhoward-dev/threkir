@@ -97,6 +97,7 @@ void main() {
       'step_work',
       'step_ease',
       'workout_complete',
+      'switch_sides',
       'pace_speed_up',
       'pace_slow_down',
     });

@@ -10842,7 +10842,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefsAudioCues => '音声キュー';
 
   @override
-  String get prefsAudioCuesSubtitle => 'ラン中にスプリット・ペースなどの音声を読み上げます';
+  String get prefsAudioCuesSubtitle =>
+      'ラン中のスプリットやペースなどと、セッションプランの各ステップを音声で読み上げます';
 
   @override
   String get prefsMinimalVoiceCues => '最小限の音声キュー';
@@ -21028,7 +21029,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'ワークアウトのステップが切り替わったとき、ワークアウトの終了時、ペースアラートのときに、画面がオフでも振動します。';
+      'ワークアウトのステップが切り替わったとき、ワークアウトの終了時、ペースアラートのときに、画面がオフでも振動します。セッションプランでは、開始、休憩、左右の切り替え、終了のたびに振動します。';
 
   @override
   String get phoneSurfaceWidgetHeader => '今日';

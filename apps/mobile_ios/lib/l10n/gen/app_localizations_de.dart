@@ -11709,7 +11709,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get prefsAudioCuesSubtitle =>
-      'Splits, Tempo und weitere Hinweise während des Laufs ansagen';
+      'Splits, Tempo und weitere Hinweise während des Laufs ansagen, ebenso jeden Schritt eines Session-Plans';
 
   @override
   String get prefsMinimalVoiceCues => 'Minimale Sprachhinweise';
@@ -22633,7 +22633,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'Vibriert bei jedem Wechsel des Trainingsabschnitts, am Ende des Trainings und bei Pace-Warnungen, auch bei ausgeschaltetem Bildschirm.';
+      'Vibriert bei jedem Wechsel des Trainingsabschnitts, am Ende des Trainings und bei Pace-Warnungen, auch bei ausgeschaltetem Bildschirm. Ein Session-Plan vibriert bei jedem Start, jeder Pause, jedem Seitenwechsel und am Ende.';
 
   @override
   String get phoneSurfaceWidgetHeader => 'Heute';

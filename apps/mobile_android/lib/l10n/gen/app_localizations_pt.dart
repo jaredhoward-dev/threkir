@@ -11715,7 +11715,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get prefsAudioCuesSubtitle =>
-      'Anuncia parciais, ritmo e outros avisos enquanto corre';
+      'Anuncia parciais, ritmo e outros avisos enquanto corre, e cada passo de um plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -22657,7 +22657,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'Vibra quando muda a etapa do treino, quando o treino termina e com os alertas de ritmo, mesmo com o ecrã desligado.';
+      'Vibra quando muda a etapa do treino, quando o treino termina e com os alertas de ritmo, mesmo com o ecrã desligado. Um plano de sessão vibra em cada início, descanso, troca de lado e no fim.';
 
   @override
   String get phoneSurfaceWidgetHeader => 'Hoje';
@@ -40014,7 +40014,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsAudioCuesSubtitle =>
-      'Anuncia parciais, ritmo e outros avisos enquanto você corre';
+      'Anuncia parciais, ritmo e outros avisos enquanto você corre, e cada passo de um plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -50949,7 +50949,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'Vibra quando a etapa do treino muda, quando o treino termina e com os alertas de ritmo, mesmo com a tela apagada.';
+      'Vibra quando a etapa do treino muda, quando o treino termina e com os alertas de ritmo, mesmo com a tela apagada. Um plano de sessão vibra em cada início, descanso, troca de lado e no fim.';
 
   @override
   String get phoneSurfaceWidgetHeader => 'Hoje';

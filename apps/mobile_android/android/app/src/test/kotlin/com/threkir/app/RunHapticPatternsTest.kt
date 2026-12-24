@@ -13,7 +13,10 @@ class RunHapticPatternsTest {
     @Test
     fun `table names exactly the Dart wire names`() {
         assertEquals(
-            setOf("step_work", "step_ease", "workout_complete", "pace_speed_up", "pace_slow_down"),
+            setOf(
+                "step_work", "step_ease", "workout_complete", "switch_sides",
+                "pace_speed_up", "pace_slow_down",
+            ),
             RunHapticPatterns.byName.keys,
         )
     }
@@ -41,12 +44,13 @@ class RunHapticPatternsTest {
     fun `step patterns are told apart by pulse count`() {
         assertEquals(3, pulses("step_work"))
         assertEquals(2, pulses("step_ease"))
+        assertEquals(1, pulses("switch_sides"))
         assertNotEquals(pulses("pace_speed_up"), pulses("pace_slow_down"))
     }
 
     @Test
     fun `step cues are long pulses, pace cues short ones`() {
-        val shortest = listOf("step_work", "step_ease", "workout_complete")
+        val shortest = listOf("step_work", "step_ease", "workout_complete", "switch_sides")
             .minOf { n -> RunHapticPatterns.byName.getValue(n).timingsMs.filterIndexed { i, _ -> i % 2 == 1 }.min() }
         val longestPace = maxOf(longestPulse("pace_speed_up"), longestPulse("pace_slow_down"))
         assertTrue(shortest >= 2 * longestPace)

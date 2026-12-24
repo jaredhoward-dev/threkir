@@ -4,7 +4,7 @@ package com.threkir.app
 /// is the delay before the first pulse) and the amplitude of each segment.
 class RunHapticPattern(val timingsMs: LongArray, val amplitudes: IntArray)
 
-/// The patterns the run screen can ask for, keyed by the wire names in
+/// The patterns the run screen and the session player can ask for, keyed by the wire names in
 /// `lib/step_haptics.dart` (`RunHapticPattern.wireName`). Long pulses for
 /// the workout's own structure, short sharp ones for pace alerts, so a
 /// runner can tell a step change from a pace nudge through a pocket.
@@ -18,6 +18,7 @@ object RunHapticPatterns {
         "step_work" to pulses(LONG, LONG, LONG),
         "step_ease" to pulses(LONG, LONG),
         "workout_complete" to pulses(700L, LONG, LONG),
+        "switch_sides" to pulses(500L),
         "pace_speed_up" to pulses(SHORT, SHORT),
         "pace_slow_down" to pulses(SHORT),
     )

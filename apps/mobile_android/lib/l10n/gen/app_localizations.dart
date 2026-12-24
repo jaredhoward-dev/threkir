@@ -17740,7 +17740,7 @@ abstract class AppLocalizations {
   /// Subtitle of the audio-cues toggle
   ///
   /// In en, this message translates to:
-  /// **'Speak splits, pace and other cues while you run'**
+  /// **'Speak splits, pace and other cues while you run, and each step of a session plan'**
   String get prefsAudioCuesSubtitle;
 
   /// Toggle title for minimal voice cues
@@ -34945,7 +34945,7 @@ abstract class AppLocalizations {
   /// Subtitle of the vibration-cues toggle
   ///
   /// In en, this message translates to:
-  /// **'Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off.'**
+  /// **'Buzz when a workout step changes, when a workout ends and with pace alerts, even with the screen off. A session plan buzzes at each start, rest, switch of sides and finish.'**
   String get phoneSurfaceVibrationCuesSubtitle;
 
   /// Home-screen widget header above today's planned session
