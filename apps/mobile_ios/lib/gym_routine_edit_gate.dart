@@ -30,6 +30,14 @@ class GymRoutineEditGate extends ValueNotifier<bool> {
   bool _pinned = false;
   bool _asked = false;
 
+  /// Forgets the answer, which otherwise lasts as long as the process.
+  @visibleForTesting
+  void debugReset() {
+    _pinned = false;
+    _asked = false;
+    value = false;
+  }
+
   /// For a debug build, whose own version no policy describes.
   void pinOn() {
     _pinned = true;

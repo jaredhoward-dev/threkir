@@ -4,7 +4,7 @@ import 'l10n/gen/app_localizations.dart';
 import 'widgets/top_banner.dart';
 
 /// Says that an item the runner deleted is back, because it could not go to
-/// Recently deleted as they were told. main.dart installs it as
+/// Recently deleted as they were told. `wireStoreNotices` installs it as
 /// `OfflineSyncStore.onDeleteNotKept`: the answer can arrive long after the
 /// delete, so no screen can be relied on to be there.
 void showDeleteNotKept(DeletedItemKind kind, String name) {
