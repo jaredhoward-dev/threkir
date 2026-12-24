@@ -43,6 +43,7 @@ function harness(opts: {
   settleError?: boolean;
   closed?: { closed: number; would_close: number };
   closeError?: boolean;
+  now?: string;
 } = {}) {
   const rpcs: Array<{ name: string; args: Record<string, unknown> }> = [];
   const requests: Array<{ url: URL; headers: Headers }> = [];
@@ -99,6 +100,7 @@ function harness(opts: {
       return Promise.resolve();
     },
     upstreamTimeoutMs: 1_000,
+    now: () => new Date(opts.now ?? '2026-12-24T11:41:00Z'),
   });
   const records = () => rpcs.filter((r) => r.name === 'record_park_nps_alerts');
   const settles = () => rpcs.filter((r) => r.name === 'settle_park_alert_closures');
@@ -453,5 +455,16 @@ Deno.test('a park whose flags could not be recorded closes nothing', async () =>
     recordError: true,
   });
   await h.handler(cron());
+  assertEquals(h.closes().length, 0);
+});
+
+Deno.test('the sweep reads the rule on its own day: a closure dated behind it is not sent', async () => {
+  const h = harness({
+    targets: [LIMBERLOST],
+    npsAnswer: answer([closure('A', 'Limberlost Trail closed through March 14, 2027')]),
+    now: '2027-03-15T11:41:00Z',
+  });
+  await h.handler(cron());
+  assertEquals(h.records().length, 1);
   assertEquals(h.closes().length, 0);
 });

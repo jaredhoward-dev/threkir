@@ -65,6 +65,8 @@ export interface ParkClosuresSweepDeps {
   serviceClient: () => DbClient;
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   sleep: (ms: number) => Promise<void>;
+  /// The clock the close rule reads the day of the sweep from; the real one when absent.
+  now?: () => Date;
   /// Overrides the per-request and whole-run bounds in tests.
   upstreamTimeoutMs?: number;
   budgetMs?: number;
@@ -161,7 +163,7 @@ export function makeParkClosuresSweepHandler(
           continue;
         }
         summary.flagged += flags.length;
-        const closes = closesFor(flags);
+        const closes = closesFor(flags, (deps.now?.() ?? new Date()).toISOString().slice(0, 10));
         if (closes.length > 0) {
           const { data: closed, error: closeError } = await db.rpc('close_park_courses_for_alerts', {
             p_park_id: park.park_id,
