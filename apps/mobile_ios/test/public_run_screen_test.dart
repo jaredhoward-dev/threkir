@@ -13,6 +13,7 @@ import '../lib/screens/public_run_screen.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import 'screen_rules.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -346,5 +347,30 @@ void main() {
       expect(find.text('Live right now'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Watch live'), findsNothing);
     });
+
+    for (final (name, run, filled) in [
+      ('a finished run', _run, 0),
+      ('a live run', _liveStub, 1),
+    ]) {
+      testWidgets('$name: no page action floats over the map, and Watch live '
+          'is the only button that may be filled', (tester) async {
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await _pumpApi(tester, _FakeApi(run: run(), author: _author('Al')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        final primaries = filledPrimaries(tester);
+        expect(primaries, hasLength(filled));
+        expect(
+            find.ancestor(
+                of: find.text('Watch live'),
+                matching: find.byWidgetPredicate((w) => primaries.contains(w))),
+            filled == 1 ? findsOneWidget : findsNothing);
+      });
+    }
   });
 }
