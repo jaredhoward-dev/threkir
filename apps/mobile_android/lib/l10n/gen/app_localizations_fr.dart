@@ -11851,6 +11851,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Annonce les splits, l\'allure et d\'autres repères pendant la course, ainsi que chaque étape d\'un plan de séance';
 
   @override
+  String get prefsSessionHalfwayCall => 'Annonce de mi-parcours en séance';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dire « Moitié » une fois pendant un maintien de 30 secondes ou plus dans un plan de séance';
+
+  @override
   String get prefsMinimalVoiceCues => 'Repères vocaux minimaux';
 
   @override
@@ -28412,6 +28419,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Tenez';
+
+  @override
+  String get sessionRunHalfway => 'Moitié';
 
   @override
   String get sessionRunLeftSide => 'Côté gauche';

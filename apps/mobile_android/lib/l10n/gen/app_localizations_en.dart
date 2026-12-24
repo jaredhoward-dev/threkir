@@ -11686,6 +11686,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Speak splits, pace and other cues while you run, and each step of a session plan';
 
   @override
+  String get prefsSessionHalfwayCall => 'Halfway call in sessions';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Say \"Halfway\" once during a hold of 30 seconds or more in a session plan';
+
+  @override
   String get prefsMinimalVoiceCues => 'Minimal voice cues';
 
   @override
@@ -28010,6 +28017,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Hold';
+
+  @override
+  String get sessionRunHalfway => 'Halfway';
 
   @override
   String get sessionRunLeftSide => 'Left side';

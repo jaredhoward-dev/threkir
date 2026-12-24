@@ -11822,6 +11822,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Anuncia parciais, ritmo e outros avisos enquanto corre, e cada passo de um plano de sessão';
 
   @override
+  String get prefsSessionHalfwayCall => 'Aviso de metade nas sessões';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dizer «Metade» uma vez durante uma posição mantida 30 segundos ou mais num plano de sessão';
+
+  @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
 
   @override
@@ -28348,6 +28355,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunHold => 'Mantenha';
 
   @override
+  String get sessionRunHalfway => 'Metade';
+
+  @override
   String get sessionRunLeftSide => 'Lado esquerdo';
 
   @override
@@ -40345,6 +40355,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get prefsAudioCuesSubtitle =>
       'Anuncia parciais, ritmo e outros avisos enquanto você corre, e cada passo de um plano de sessão';
+
+  @override
+  String get prefsSessionHalfwayCall => 'Aviso de metade nas sessões';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Dizer \"Metade\" uma vez durante uma posição mantida por 30 segundos ou mais em um plano de sessão';
 
   @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
@@ -56863,6 +56880,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunHold => 'Segure';
+
+  @override
+  String get sessionRunHalfway => 'Metade';
 
   @override
   String get sessionRunLeftSide => 'Lado esquerdo';

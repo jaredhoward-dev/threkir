@@ -11802,6 +11802,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Anuncia parciales, ritmo y otros avisos mientras corres, y cada paso de un plan de sesión';
 
   @override
+  String get prefsSessionHalfwayCall => 'Aviso de mitad en las sesiones';
+
+  @override
+  String get prefsSessionHalfwayCallSubtitle =>
+      'Decir «Mitad» una vez durante una postura mantenida 30 segundos o más en un plan de sesión';
+
+  @override
   String get prefsMinimalVoiceCues => 'Avisos de voz mínimos';
 
   @override
@@ -28321,6 +28328,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sessionRunHold => 'Mantén';
+
+  @override
+  String get sessionRunHalfway => 'Mitad';
 
   @override
   String get sessionRunLeftSide => 'Lado izquierdo';

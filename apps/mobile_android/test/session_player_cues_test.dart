@@ -164,6 +164,15 @@ class _Player {
     return shown;
   }
 
+  /// The clock moves [count] seconds in one step, as after a background.
+  Future<void> jump(int count) async {
+    _now += count * 1000;
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+  }
+
+  int said(String line) => spoken.where((s) => s == line).length;
+
   Finder get phase => find.byKey(const Key('session-phase'));
 
   bool showsPhase(String label) => find
@@ -404,6 +413,104 @@ void main() {
     await player.seconds(60);
     expect(find.byKey(const Key('session-start-step')), findsOneWidget);
     expect(player.buzzed, hasLength(3));
+  });
+
+  SessionPlanItemRow one(String kind, int durationS, {String? cue}) =>
+      SessionPlanItemRow(
+        id: 'i0',
+        planId: 'p1',
+        position: 0,
+        movementName: kind == 'rest' ? '' : 'Plank',
+        kind: kind,
+        durationS: kind == 'reps' ? null : durationS,
+        reps: kind == 'reps' ? 8 : null,
+        perSide: false,
+        repeats: 1,
+        sideOrder: 'alternate',
+        cue: cue,
+      );
+
+  testWidgets('the halfway call is off by default', (tester) async {
+    expect(prefs.sessionHalfwayCall, isFalse);
+    final player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(32);
+    expect(player.said('Halfway'), 0);
+  });
+
+  testWidgets('halfway is said once, at the middle of a 30 s hold',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    final player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(3 + 14);
+    expect(player.said('Halfway'), 0);
+    await player.seconds(1);
+    expect(player.spoken.last, 'Halfway');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Pause'));
+    await player.seconds(3);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Resume'));
+    await player.seconds(14);
+    expect(player.said('Halfway'), 1);
+    expect(player.showsPhase('Hold'), isTrue, reason: 'one second is left');
+  });
+
+  testWidgets('halfway comes from the length, whatever the cue says',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    final spoken = <List<String>>[];
+    for (final cue in [null, 'Halfway at 5 seconds, hold 10 seconds']) {
+      final player = _Player(tester, gym);
+      await player.open(items: [one('hold', 30, cue: cue)]);
+      await player.seconds(3 + 29);
+      spoken.add([
+        for (final line in player.spoken)
+          cue == null ? line : line.replaceFirst('. $cue', ''),
+      ]);
+      expect(player.said('Halfway'), 1);
+      expect(
+          player.spoken.indexOf('Halfway'), player.spoken.indexOf('Hold. 30 seconds${cue == null ? '' : '. $cue'}') + 1,
+          reason: 'nothing else is said before the middle');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    }
+    expect(spoken[1], spoken[0]);
+  });
+
+  testWidgets('halfway is not said on a 20 s hold, a rest or a reps step',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    for (final item in [one('hold', 20), one('rest', 30), one('reps', 0)]) {
+      final player = _Player(tester, gym);
+      await player.open(items: [item]);
+      await player.seconds(28);
+      expect(player.said('Halfway'), 0, reason: item.kind);
+      expect(player.buzzed, isNotEmpty, reason: '${item.kind} played');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    }
+  });
+
+  testWidgets('halfway is not said with the voice off, or once its moment has gone',
+      (tester) async {
+    await prefs.setSessionHalfwayCall(true);
+    await prefs.setAudioCues(false);
+    var player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(3 + 29);
+    expect(player.spoken, isEmpty);
+    expect(player.showsPhase('Hold'), isTrue, reason: 'the timer is as it was');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    await prefs.setAudioCues(true);
+    player = _Player(tester, gym);
+    await player.open(items: [one('hold', 30)]);
+    await player.seconds(3 + 10);
+    await player.jump(10);
+    await player.seconds(5);
+    expect(player.said('Halfway'), 0,
+        reason: 'the clock came back past the middle');
   });
 
   testWidgets('a reps movement says the side when it changes', (tester) async {

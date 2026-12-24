@@ -17851,6 +17851,18 @@ abstract class AppLocalizations {
   /// **'Speak splits, pace and other cues while you run, and each step of a session plan'**
   String get prefsAudioCuesSubtitle;
 
+  /// Title of the toggle for the session player's halfway call
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway call in sessions'**
+  String get prefsSessionHalfwayCall;
+
+  /// Subtitle of the toggle for the session player's halfway call
+  ///
+  /// In en, this message translates to:
+  /// **'Say \"Halfway\" once during a hold of 30 seconds or more in a session plan'**
+  String get prefsSessionHalfwayCallSubtitle;
+
   /// Toggle title for minimal voice cues
   ///
   /// In en, this message translates to:
@@ -43413,6 +43425,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hold'**
   String get sessionRunHold;
+
+  /// Spoken once at the midpoint of a long hold in the session player
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway'**
+  String get sessionRunHalfway;
 
   /// Which side the current step of a movement works
   ///

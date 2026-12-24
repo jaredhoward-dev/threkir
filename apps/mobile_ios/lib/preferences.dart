@@ -158,6 +158,8 @@ class Preferences extends ChangeNotifier {
   // (persona #36). Local-only because Health Connect is an Android
   // on-device capability, not a roaming account preference.
   static const _kWriteToHealthConnect = 'write_to_health_connect';
+  // Per-device, never synced (decisions § 3246).
+  static const _kSessionHalfwayCall = 'session_halfway_call';
   // Timestamp of the last successful runs-list fetch. Drives the
   // delta-fetch path in RunsScreen so refreshes only pull rows modified
   // since, instead of re-paging the entire history every time.
@@ -287,6 +289,7 @@ class Preferences extends ChangeNotifier {
   bool _dimScreenWhileRecording = false;
   bool _hapticFeedback = true;
   bool _writeToHealthConnect = false;
+  bool _sessionHalfwayCall = false;
   ThemeMode _themeMode = ThemeMode.dark;
   Locale? _locale;
   double? _bodyWeightKg;
@@ -381,6 +384,10 @@ class Preferences extends ChangeNotifier {
   /// site. Toggled from Settings → Integrations after the user grants
   /// the Health Connect write permission.
   bool get writeToHealthConnect => _writeToHealthConnect;
+
+  /// Whether the session player says "Halfway" once on a hold of 30 s or
+  /// more. Local-only, off by default, and only heard while [audioCues] is on.
+  bool get sessionHalfwayCall => _sessionHalfwayCall;
 
   /// User's body weight in kg, mirrored from the universal
   /// `body_weight_kg` settings-bag key. Null when the user hasn't set
@@ -776,6 +783,7 @@ class Preferences extends ChangeNotifier {
     _advancedGps = _prefs.getBool(_kAdvancedGps) ?? false;
     _longCourseSparseFixes = _prefs.getBool(_kLongCourseSparseFixes) ?? false;
     _writeToHealthConnect = _prefs.getBool(_kWriteToHealthConnect) ?? false;
+    _sessionHalfwayCall = _prefs.getBool(_kSessionHalfwayCall) ?? false;
     _splitIntervalMetres = _prefs.getInt(_kSplitIntervalMetres) ?? 0;
     _undoWindowS = undoWindowSFromPref(_prefs.getInt(_kUndoWindowS));
     _splitPaceMode = SplitPaceMode.coerce(_prefs.getString(_kSplitPaceMode));
@@ -1042,6 +1050,12 @@ class Preferences extends ChangeNotifier {
   Future<void> setHapticFeedback(bool v) async {
     _hapticFeedback = v;
     await _prefs.setBool(_kHapticFeedback, v);
+    notifyListeners();
+  }
+
+  Future<void> setSessionHalfwayCall(bool v) async {
+    _sessionHalfwayCall = v;
+    await _prefs.setBool(_kSessionHalfwayCall, v);
     notifyListeners();
   }
 
