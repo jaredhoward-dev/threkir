@@ -368,8 +368,9 @@ test.describe('deletes in the app and Recently deleted', () => {
 		await expect(toasts()).toContainText('Deleted 2 runs. You can restore them for 28 days.');
 		await expect(dialog).toHaveCount(0);
 		await page.getByTestId('toast-action').click();
-		const names = await page.getByTestId('deleted-item').locator('.name').allTextContents();
-		expect(names).toHaveLength(2);
+		const listed = page.getByTestId('deleted-item').locator('.name');
+		await expect(listed).toHaveCount(2);
+		const names = await listed.allTextContents();
 		expect(new Set(names).size).toBe(2);
 	});
 
