@@ -74,6 +74,7 @@ const KIND_KEYS: Record<string, MessageKey> = {
 	saved_meal: 'waiting.kindSavedMeal',
 	recipe: 'waiting.kindRecipe',
 	run: 'recentlyDeleted.kindRun',
+	food: 'recentlyDeleted.kindFood',
 };
 
 export function kindKey(kind: string): MessageKey {
@@ -104,6 +105,7 @@ export interface ChangeText {
 const FIELDS: Record<string, MessageKey> = {
 	title: 'waiting.fieldName',
 	name: 'waiting.fieldName',
+	item_name: 'waiting.fieldName',
 	meal_slot: 'nutrition.mealSlot',
 	servings: 'waiting.fieldServings',
 	per_serving: 'waiting.fieldPerServing',
@@ -115,6 +117,16 @@ const FIELDS: Record<string, MessageKey> = {
 	is_dnf: 'liveEvent.didNotFinish',
 	exercise_count: 'gym.exercisesLabel',
 	set_count: 'gym.setsLabel',
+	calories: 'nutrition.calories',
+	protein_g: 'nutrition.protein',
+	carbs_g: 'nutrition.carbs',
+	fat_g: 'nutrition.fat',
+	fiber_g: 'nutrition.fiber',
+	sugar_g: 'nutrition.sugar',
+	sodium_mg: 'nutrition.sodium',
+	saturated_fat_g: 'nutrition.saturatedFat',
+	cholesterol_mg: 'nutrition.cholesterol',
+	is_estimate: 'nutrition.estimate',
 };
 const FIELD_ORDER = Object.keys(FIELDS);
 
@@ -169,10 +181,15 @@ function fieldText(key: string, v: unknown, w: Wording): string[] | null {
 		if (key === 'activity_type') return [activityText(v, w)];
 		return v.trim() ? [v.trim()] : [];
 	}
-	if (typeof v === 'boolean') return key === 'is_dnf' ? [w.m(v ? 'compare.cellYes' : 'compare.cellNo')] : null;
+	if (typeof v === 'boolean') {
+		return key === 'is_dnf' || key === 'is_estimate' ? [w.m(v ? 'compare.cellYes' : 'compare.cellNo')] : null;
+	}
 	if (typeof v === 'number') {
 		if (key === 'duration_s') return [w.duration(v)];
 		if (key === 'water_ml') return [`${(v / 1000).toLocaleString(w.locale)} L`];
+		if (key === 'calories') return [`${v.toLocaleString(w.locale)} kcal`];
+		if (key.endsWith('_mg')) return [`${v.toLocaleString(w.locale)} mg`];
+		if (key.endsWith('_g')) return [`${v.toLocaleString(w.locale)} g`];
 		return [v.toLocaleString(w.locale)];
 	}
 	const amounts = key === 'per_serving' ? bag(v) : null;
