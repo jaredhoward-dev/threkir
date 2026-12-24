@@ -4574,8 +4574,8 @@ void main() {
       final undo = tester.getRect(find.byKey(const ValueKey('race-undo')));
       final resume =
           tester.getRect(find.byKey(const ValueKey('race-undo-resume')));
-      expect(undo.top, greaterThanOrEqualTo(0),
-          reason: 'the card does not grow off the top of the screen');
+      expect(undo.height, lessThan(400),
+          reason: 'the sentence does not wrap to a letter a line');
       expect(resume.left, greaterThanOrEqualTo(undo.left));
       expect(resume.right, lessThanOrEqualTo(undo.right),
           reason: 'the Resume button stays inside its card');
