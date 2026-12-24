@@ -274,7 +274,9 @@ select throws_ok($$ select mcp_log_body_weight('{"request_id":"gate-00003","amou
   'without health data consent nothing is saved');
 select is(mcp_nutrition_plan(), null::jsonb, 'and nothing is read');
 reset role;
+select set_config('app.consent_write', 'on', true);
 update user_profiles set health_data_consent_at = now() where id = '5d100000-0000-4000-8000-0000000000a1';
+select set_config('app.consent_write', '', true);
 set local role mcp_connector;
 select ok(mcp_nutrition_plan() is not null, 'with consent back the plan is read again');
 reset role;
