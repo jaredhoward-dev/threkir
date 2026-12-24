@@ -47,6 +47,10 @@ class _SlowDeleteApi extends _FakeApi {
   final Completer<void> gate = Completer<void>();
   int deleteCalls = 0;
 
+  // A delete for good clears an older copy from Recently deleted first.
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {}
+
   @override
   Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
 
