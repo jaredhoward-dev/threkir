@@ -1,8 +1,8 @@
 {
   "name": "threkir-training",
   "displayName": "Threkir Training",
-  "version": "0.2.0",
-  "description": "Plain-language check-ins on your Threkir running: a short weekly training review and a race-week taper check, read from your own Threkir runs and training plan.",
+  "version": "0.3.0",
+  "description": "Plain-language help with your Threkir training: a weekly review, a race-week taper check, logging a workout you describe, fixing a mistake and a weekly tidy-up, using your own Threkir account.",
   "author": {
     "name": "Threkir",
     "url": "https://threkir.com"
@@ -15,7 +15,9 @@
     "training",
     "training plan",
     "taper",
-    "race"
+    "race",
+    "gym",
+    "workout log"
   ],
   "icon": ".claude-plugin/icon.png"
 }
