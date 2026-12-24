@@ -370,7 +370,7 @@ ChangeText _foodLines(
 
 /// What a waiting or applied edit changes, and nothing it leaves alone.
 /// A display setting's name and the word for one of its values, as the
-/// preferences screen says them (decisions § 3255). Null for a setting or a
+/// preferences screen says them (decisions § 3259). Null for a setting or a
 /// value this build does not know. The list is the database's
 /// (private.mcp_setting_choices).
 String? _settingLabel(AppLocalizations l10n, String setting) =>

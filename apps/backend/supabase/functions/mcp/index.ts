@@ -548,7 +548,7 @@ const handler = makeMcpHandler({
       return data as unknown as RouteLinkReply;
     },
   },
-  // Off unless the `mcp_settings` feature flag is on (decisions § 3255).
+  // Off unless the `mcp_settings` feature flag is on (decisions § 3259).
   settings: {
     list: async (token) => {
       const { data, error } = await userClient(token).rpc('mcp_list_settings');

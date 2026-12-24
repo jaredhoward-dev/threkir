@@ -332,7 +332,7 @@ function foodLines(before: ShownFood[], after: ShownFood[], w: Wording): ChangeT
 }
 
 /// The display settings a connected app may ask to change, as the settings
-/// pages word them (decisions § 3255). The list is the database's
+/// pages word them (decisions § 3259). The list is the database's
 /// (private.mcp_setting_choices); change_requests.test.ts holds the two together.
 export const APP_SETTINGS: Record<string, { label: MessageKey; values: Record<string, MessageKey | { text: string }> }> = {
 	default_activity_type: {

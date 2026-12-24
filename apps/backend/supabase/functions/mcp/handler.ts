@@ -273,7 +273,7 @@ export interface McpDeps extends RunDetailDeps {
   savedRoutes?: SavedRouteDeps;
   /// Absent, or the `settings` flag off, and list_settings is not registered;
   /// request_setting_change needs `own_data_write` on as well, as its function
-  /// does (decisions § 3255).
+  /// does (decisions § 3259).
   settings?: SettingsDeps;
   /// Absent, or the `saved_meals` flag off, and list_saved_meals and
   /// get_saved_meal are not registered; log_saved_meal needs the `food_log` and `food_write` flags on

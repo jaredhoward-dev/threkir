@@ -181,6 +181,7 @@ insert into server_only (fn, keeps_service_role) values
   ('clear_push_subscription', true),
   ('clear_unseen_route_coverage', true),
   ('clip_track_for_user', true),
+  ('close_park_courses_for_alerts', true),
   ('club_logo_orphan_paths', true),
   ('club_verifications_due_for_recheck', true),
   ('course_line_survey_source', true),

@@ -761,7 +761,7 @@ and install from there.
   calls them.
 - **The connector's settings tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.9,
-  [decisions § 3255](../architecture/decisions.md)). Migration
+  [decisions § 3259](../architecture/decisions.md)). Migration
   `20280513100000` adds `mcp_list_settings` and `mcp_request_setting_change`,
   a `settings` key in `mcp_tool_flags()` and the `setting` kind of
   `change_requests`; it goes after `20280507100000`, whose four kind
