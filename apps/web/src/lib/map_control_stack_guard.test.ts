@@ -772,6 +772,18 @@ test('a share page and the 3D preview each show one filled button (rule 6)', () 
 	assert.match(controls, /class="btn btn-primary preview-play"/);
 });
 
+test("a race page's action row fills one button: the season plan, else the plan, else Import result (rule 6)", () => {
+	const source = byPath.get('routes/races/[id]/+page.svelte');
+	assert.ok(source);
+	const start = source.indexOf('<div class="actions">');
+	const row = source.slice(start, source.indexOf('</div>', start));
+	assert.ok(start > 0 && row.includes('race-detail-import'), 'the race page no longer has the action row this test reads');
+	assert.equal(row.match(/class="btn btn-primary"/g)?.length, 1, 'one button in the row is filled outright');
+	assert.equal(row.match(/btn-primary/g)?.length, 3, 'and two more only when nothing before them is');
+	assert.match(row, /class="btn \{chainHref \? 'btn-outline' : 'btn-primary'\}"[^>]*data-testid="race-detail-train"/);
+	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
+});
+
 test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
 	const source = byPath.get('routes/runs/[id]/+page.svelte');
 	assert.ok(source);
