@@ -92,15 +92,12 @@ Map<String, Uint8List> readStravaArchiveMembers(
   final input = InputFileStream(zipPath);
   try {
     final archive = ZipDecoder().decodeStream(input);
-    final list = StravaArchiveReader._findActivityList(archive);
-    final prefix = list == null
-        ? ''
-        : list.name.substring(
-            0, list.name.length - StravaArchiveReader._listName.length);
+    final prefix = StravaArchiveReader._prefixOf(
+        StravaArchiveReader._findActivityList(archive));
     final wanted = {for (final p in paths) '$prefix$p': p};
     final out = <String, Uint8List>{};
     for (final f in archive.files) {
-      final rel = wanted[f.name];
+      final rel = wanted[StravaArchiveReader._memberName(f)];
       if (rel == null || !f.isFile) continue;
       final bytes = f.readBytes();
       if (bytes != null) out[rel] = bytes;
@@ -293,9 +290,10 @@ class StravaArchiveReader {
       throw const ImportRefused(ImportRefusalKind.notStravaExport,
           'Not a Strava export: no activities.csv found');
     }
-    _prefix = list.name.substring(0, list.name.length - _listName.length);
+    _prefix = _prefixOf(list);
     for (final f in archive.files) {
-      if (f.isFile) _members[f.name] = f;
+      final name = _memberName(f);
+      if (f.isFile && !name.endsWith('/')) _members[name] = f;
     }
     final rows = const CsvDecoder()
         .convert(utf8.decode(_read(list), allowMalformed: true))
@@ -338,8 +336,9 @@ class StravaArchiveReader {
   static ArchiveFile? _findActivityList(Archive archive) {
     ArchiveFile? nested;
     for (final f in archive.files) {
-      if (f.name == _listName) return f;
-      final parts = f.name.split('/');
+      final name = _memberName(f);
+      if (name == _listName) return f;
+      final parts = name.split('/');
       if (parts.length == 2 &&
           parts.last == _listName &&
           parts.first != '__MACOSX') {
@@ -347,6 +346,29 @@ class StravaArchiveReader {
       }
     }
     return nested;
+  }
+
+  /// A member's path with `/` as the only separator. Some Windows tools write
+  /// `\` when an unpacked export is zipped again, and the decoder keeps the
+  /// name as written.
+  static String _memberName(ArchiveFile file) => file.name.replaceAll(r'\', '/');
+
+  /// The folder `activities.csv` sits in, which every path in it is under.
+  static String _prefixOf(ArchiveFile? list) {
+    if (list == null) return '';
+    final name = _memberName(list);
+    return name.substring(0, name.length - _listName.length);
+  }
+
+  /// Whether [packed] ends in the length of what it unpacked to, as a whole
+  /// gzip stream does. `gzip.decode` hands back what it has of one cut short
+  /// and does not throw, so this is the only sign of it; a stream of several
+  /// members also fails this, which is why a file that still parses is kept.
+  static bool _gzipLengthHolds(Uint8List packed, int length) {
+    if (packed.length < 18) return false;
+    final stated = ByteData.sublistView(packed, packed.length - 4)
+        .getUint32(0, Endian.little);
+    return stated == length & 0xFFFFFFFF;
   }
 
   static Uint8List _read(ArchiveFile file) {
@@ -548,19 +570,22 @@ class StravaArchiveReader {
     if (!const {'gpx', 'tcx', 'fit'}.contains(format)) {
       throw FormatException('Unsupported file format: $path');
     }
+    const corrupt = (
+      file: null,
+      unreadable: FormatException('Corrupt gzip member'),
+    );
+    var cutShort = false;
     try {
       var bytes = _read(member);
       if (path.toLowerCase().endsWith('.gz')) {
-        const corrupt = (
-          file: null,
-          unreadable: FormatException('Corrupt gzip member'),
-        );
         if (bytes.isEmpty) return corrupt;
+        final packed = bytes;
         try {
-          bytes = Uint8List.fromList(gzip.decode(bytes));
+          bytes = Uint8List.fromList(gzip.decode(packed));
         } on FormatException {
           return corrupt;
         }
+        cutShort = !_gzipLengthHolds(packed, bytes.length);
       }
       if (bytes.isEmpty) throw const FormatException('the file is empty');
       final _ActivityFile file;
@@ -599,6 +624,7 @@ class StravaArchiveReader {
       }
       return (file: file, unreadable: null);
     } catch (e) {
+      if (cutShort) return corrupt;
       throw FormatException('Could not parse $path: $e');
     } finally {
       // Not `closeSync`: every member shares the archive's one file handle.

@@ -189,10 +189,17 @@ Uint8List gpsFit({bool session = true}) {
   ]);
 }
 
-/// A zip of [files] at [path], `activities.csv` among them.
-File writeStravaZip(String path, Map<String, List<int>> files) {
+/// A zip of [files] at [path], `activities.csv` among them. Every member is
+/// under [folder] when one is given, and its name is written with [separator]
+/// between folders: `\` is what some Windows tools write.
+File writeStravaZip(
+  String path,
+  Map<String, List<int>> files, {
+  String folder = '',
+  String separator = '/',
+}) {
   final archive = Archive();
-  files.forEach(
-      (name, bytes) => archive.addFile(ArchiveFile(name, bytes.length, bytes)));
+  files.forEach((name, bytes) => archive.addFile(ArchiveFile(
+      '$folder$name'.replaceAll('/', separator), bytes.length, bytes)));
   return File(path)..writeAsBytesSync(ZipEncoder().encode(archive));
 }

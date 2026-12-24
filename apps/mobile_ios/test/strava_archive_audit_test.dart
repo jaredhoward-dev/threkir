@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -292,6 +293,68 @@ void main() {
           '1,"Mar 1, 2024, 6:30:00 AM",Lunch Run,Run,1800,3.11,\n'),
     }));
     expect(r.runs.single.distanceMetres, closeTo(5005, 1));
+  });
+
+  group('member names written with backslashes', () {
+    Future<void> sameAsSlashes(String folder) async {
+      final slashes = await readWholeArchive(english(),
+          knownIds: _knownIds, efforts: _efforts);
+      final zip = writeStravaZip(
+        '${dir.path}/windows.zip',
+        {..._englishArchive(), 'activities/': const [], 'media/': const []},
+        folder: folder,
+        separator: r'\',
+      );
+      final r = await readWholeArchive(zip,
+          knownIds: _knownIds, efforts: _efforts);
+
+      expect(r.runs.map((x) => x.id), slashes.runs.map((x) => x.id));
+      expect(r.runs.map((x) => x.track.length),
+          slashes.runs.map((x) => x.track.length));
+      expect(r.failures.items.map((f) => f.name),
+          slashes.failures.items.map((f) => f.name));
+      expect(r.unreadableMaps.items.map((f) => f.name),
+          slashes.unreadableMaps.items.map((f) => f.name));
+      expect(r.heartRate.keys, slashes.heartRate.keys);
+      expect(r.photos, slashes.photos);
+      expect(readStravaArchiveMembers(zip.path, ['media/a1.jpg', 'media/'])
+          .map((name, bytes) => MapEntry(name, utf8.decode(bytes))),
+          {'media/a1.jpg': 'a'});
+    }
+
+    test('at the root (`activities\\1.fit.gz`) import the same runs',
+        () => sameAsSlashes(''));
+
+    test('one folder down (`export_1\\activities.csv`) import the same runs',
+        () => sameAsSlashes('export_1/'));
+  });
+
+  test('a gzip member cut short, and one of random bytes, are runs without '
+      'a map', () async {
+    final whole = gzip.encode(gpsFit());
+    final noise = Random(1638);
+    final r = await readWholeArchive(writeStravaZip('${dir.path}/gz.zip', {
+      'activities.csv': utf8.encode(fullStravaCsv([
+        _run(1, name: 'Cut short', file: 'activities/1.fit.gz'),
+        _run(2, name: 'Header only', file: 'activities/2.fit.gz'),
+        _run(3, name: 'Random bytes', file: 'activities/3.fit.gz'),
+        _run(4, name: 'Whole', file: 'activities/4.fit.gz'),
+        _run(5, name: 'Two members', file: 'activities/5.gpx.gz'),
+      ])),
+      'activities/1.fit.gz': whole.sublist(0, whole.length ~/ 2),
+      'activities/2.fit.gz': whole.sublist(0, 10),
+      'activities/3.fit.gz': [for (var i = 0; i < 512; i++) noise.nextInt(256)],
+      'activities/4.fit.gz': whole,
+      'activities/5.gpx.gz': [
+        ...gzip.encode(utf8.encode(_gpx.substring(0, 60))),
+        ...gzip.encode(utf8.encode(_gpx.substring(60))),
+      ],
+    }));
+    expect(r.failures.items, isEmpty);
+    expect(r.unreadableMaps.items.map((f) => f.name),
+        ['Cut short', 'Header only', 'Random bytes']);
+    expect(r.runs.map((x) => x.track.length), [0, 0, 0, 5, 2]);
+    expect(r.runs.map((x) => x.distanceMetres), everyElement(5000));
   });
 
   group('the import service', () {
