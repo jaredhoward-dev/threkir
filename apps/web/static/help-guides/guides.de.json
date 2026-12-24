@@ -616,7 +616,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Läufe kommen noch nicht unter „Zuletzt gelöscht“. Ein Lauf, den du löschst, ist endgültig weg."
+            "text": "Läufe werden getrennt freigeschaltet. Danach kommt ein wiederhergestellter Lauf mit Karte, Fotos, Kudos und Kommentaren zurück. Wenn Threkir sagt, dass sich das Löschen nicht rückgängig machen lässt, ist der Lauf sofort endgültig weg."
           }
         ]
       },

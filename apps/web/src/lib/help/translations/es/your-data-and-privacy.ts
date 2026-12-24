@@ -88,7 +88,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Las carreras todavía no pasan a Eliminados recientemente. Una carrera que elimines se borra definitivamente.',
+					text: 'Las carreras se activan por separado. Cuando lo estén, una carrera restaurada vuelve con su mapa, fotos, kudos y comentarios. Si Threkir dice que una eliminación no se puede deshacer, la carrera se borra definitivamente al momento.',
 				},
 			],
 		},
@@ -143,7 +143,7 @@ export const translation: GuideTranslation = {
 		's3.b1.i1': 'ee2da43722923b58',
 		's3.b1.i2': '2090bc38fc3836e6',
 		's3.b2': '744d7f36954d98c9',
-		's3.b3': 'b17cfd7bbbbdac8a',
+		's3.b3': '22ea5a245447a044',
 		's4.heading': '7ab60595358e5d64',
 		's4.b0.i0': '1ff19ec591d3e32c',
 		's4.b0.i1': '4875a916b34863e4',
