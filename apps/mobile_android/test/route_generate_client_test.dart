@@ -1,0 +1,176 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../lib/route_generate_client.dart';
+
+const _square = [
+  [-0.10, 51.50],
+  [-0.09, 51.50],
+  [-0.09, 51.51],
+  [-0.10, 51.50],
+];
+
+void main() {
+  test('the request body carries the preference by its wire value', () {
+    expect(
+      routeGenerateBody(const LatLng(51.5, -0.1), 5000, LoopPreference.quietStrict),
+      {
+        'start': {'lat': 51.5, 'lng': -0.1},
+        'targetDistanceM': 5000.0,
+        'preference': 'quiet_strict',
+      },
+    );
+    expect(
+      routeGenerateBody(const LatLng(51.5, -0.1), 5000, null)
+          .containsKey('preference'),
+      isFalse,
+    );
+  });
+
+  test('a served strict loop keeps its crossings in running order', () {
+    final reply = parseRouteGenerateReply(
+      200,
+      jsonEncode({
+        'coordinates': _square,
+        'distanceM': 4800,
+        'preferenceApplied': 'quiet_strict',
+        'crossings': [
+          {'point': [-0.09, 51.50], 'roadName': 'High Street', 'control': 'signal'},
+          {'point': [-0.09, 51.51], 'control': 'none_mapped'},
+          {'point': [-0.10, 51.50], 'roadName': ' ', 'control': 'roundabout'},
+        ],
+      }),
+      asked: LoopPreference.quietStrict,
+    )!;
+    expect(reply.preferenceApplied, isTrue);
+    expect(reply.strictFallbackReason, isNull);
+    final loop = reply.loop!;
+    expect(loop.distanceM, 4800);
+    expect(loop.coordinates.first, const LatLng(51.50, -0.10));
+    expect(loop.crossings!.map((c) => c.roadName), ['High Street', null, null]);
+    expect(loop.crossings!.map((c) => c.control), [
+      CrossingControl.signal,
+      CrossingControl.noneMapped,
+      CrossingControl.noneMapped,
+    ]);
+  });
+
+  test('absent crossings stay unknown and are not an empty list', () {
+    final reply = parseRouteGenerateReply(
+      200,
+      jsonEncode({
+        'coordinates': _square,
+        'distanceM': 4800,
+        'preferenceApplied': 'quiet_strict',
+      }),
+      asked: LoopPreference.quietStrict,
+    )!;
+    expect(reply.loop!.crossings, isNull);
+  });
+
+  test('an unserved strict ask carries the reason and the shorter loop', () {
+    final reply = parseRouteGenerateReply(
+      200,
+      jsonEncode({
+        'coordinates': _square,
+        'distanceM': 5100,
+        'strictFallbackReason': 'distance',
+        'crossings': [
+          {'point': [-0.09, 51.50], 'control': 'stop'},
+        ],
+        'largestQuietLoop': {
+          'coordinates': _square,
+          'distanceM': 2300,
+          'shortfallM': 2700,
+          'crossings': <Object>[],
+        },
+      }),
+      asked: LoopPreference.quietStrict,
+    )!;
+    expect(reply.preferenceApplied, isFalse);
+    expect(reply.strictFallbackReason, StrictFallbackReason.distance);
+    expect(reply.loop!.crossings, isNull);
+    expect(reply.shorterQuietLoop!.distanceM, 2300);
+    expect(reply.shorterQuietLoop!.crossings, isEmpty);
+  });
+
+  test('a strict loop the server does not vouch for reads as unavailable', () {
+    final reply = parseRouteGenerateReply(
+      200,
+      jsonEncode({'coordinates': _square, 'distanceM': 5100}),
+      asked: LoopPreference.quietStrict,
+    )!;
+    expect(reply.preferenceApplied, isFalse);
+    expect(reply.strictFallbackReason, StrictFallbackReason.unavailable);
+  });
+
+  test('a reason this build does not know reads as unavailable', () {
+    final reply = parseRouteGenerateReply(
+      422,
+      jsonEncode({'error': 'no usable route', 'strictFallbackReason': 'new_rule'}),
+      asked: LoopPreference.quietStrict,
+    )!;
+    expect(reply.loop, isNull);
+    expect(reply.strictFallbackReason, StrictFallbackReason.unavailable);
+  });
+
+  test('a soft preference counts only when the server echoes it', () {
+    String body(Object? applied) => jsonEncode({
+          'coordinates': _square,
+          'distanceM': 5000,
+          if (applied != null) 'preferenceApplied': applied,
+        });
+    expect(
+      parseRouteGenerateReply(200, body('scenic'), asked: LoopPreference.scenic)!
+          .preferenceApplied,
+      isTrue,
+    );
+    expect(
+      parseRouteGenerateReply(200, body('quiet'), asked: LoopPreference.scenic)!
+          .preferenceApplied,
+      isFalse,
+    );
+    expect(
+      parseRouteGenerateReply(200, body(null), asked: LoopPreference.scenic)!
+          .preferenceApplied,
+      isFalse,
+    );
+    expect(parseRouteGenerateReply(200, body('scenic'))!.preferenceApplied,
+        isFalse);
+  });
+
+  test('every reply the builder cannot use is null', () {
+    final ok = jsonEncode({'coordinates': _square, 'distanceM': 5000});
+    for (final status in [400, 401, 403, 429, 500, 501, 502]) {
+      expect(parseRouteGenerateReply(status, ok), isNull, reason: '$status');
+    }
+    expect(parseRouteGenerateReply(200, 'not json'), isNull);
+    expect(parseRouteGenerateReply(200, '[]'), isNull);
+    expect(parseRouteGenerateReply(200, jsonEncode({'distanceM': 5000})), isNull);
+    expect(
+      parseRouteGenerateReply(
+          200, jsonEncode({'coordinates': _square, 'distanceM': 0})),
+      isNull,
+    );
+    expect(
+      parseRouteGenerateReply(
+        200,
+        jsonEncode({
+          'coordinates': [
+            [-0.1, 51.5],
+            [-0.1, 123.0],
+          ],
+          'distanceM': 5000,
+        }),
+      ),
+      isNull,
+    );
+    expect(
+      parseRouteGenerateReply(422, jsonEncode({'error': 'no usable route'}),
+          asked: LoopPreference.scenic),
+      isNull,
+    );
+  });
+}
