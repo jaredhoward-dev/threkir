@@ -327,7 +327,7 @@ The streaming-writer group exercises the testable seam extracted from `createBac
 
 The **BackupOutcome** group covers what the settings screen is allowed to claim about a finished archive: a whole local archive discloses nothing; a blob-short one reports what it could not fetch; an outcome with no summary claims nothing. Since [decisions § 724](../architecture/decisions.md) this class builds ONE thing — the on-device archive — so there is no server verdict here to read and no fall-back to hide. LOCALLY-built archive makes no completeness claim either way (the local writer has no server verdict to read); and the English disclosure copy names both counts plus `manifest.json`.
 
-The **member names a re-zip changed** group (10 tests, decisions § 3258) restores a backup whose member names use `\` and compares it with the same backup under `/` names, signed out and signed in; heart rate under `hr\` still counts as health data and the owner in the manifest is still read. The first of two members that fold to one name is the one read, a name that differs by case or holds `..` segments is not the member and writes nothing outside the store, a run or route whose id holds a separator is skipped, and a backup zipped inside one folder is refused.
+The **member names a re-zip changed** group (10 tests, decisions § 3267) restores a backup whose member names use `\` and compares it with the same backup under `/` names, signed out and signed in; heart rate under `hr\` still counts as health data and the owner in the manifest is still read. The first of two members that fold to one name is the one read, a name that differs by case or holds `..` segments is not the member and writes nothing outside the store, a run or route whose id holds a separator is skipped, and a backup zipped inside one folder is refused.
 
 ### `apps/mobile_android/test/csv_run_importer_test.dart` — 34 tests
 
@@ -3781,11 +3781,11 @@ Imports uploaded late are compared with the account, and wait when it cannot be 
 
 ### `apps/web/src/lib/integrations/strava_archive_xml_members.test.ts` — 8 tests
 
-A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`, parsed through jsdom's `DOMParser` (`xml_test_dom.ts`, decisions § 3255): points, times and heart rate; Strava's own distance over the file's; a TCX without GPS kept from its laps, and one that caught a single fix read the same way; a GPX with no positions kept without a map; unreadable XML failing only its own activity; a gzip that will not unpack keeping its run; and the activity read matching the route read.
+A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`, parsed through jsdom's `DOMParser` (`xml_test_dom.ts`, decisions § 3264): points, times and heart rate; Strava's own distance over the file's; a TCX without GPS kept from its laps, and one that caught a single fix read the same way; a GPX with no positions kept without a map; unreadable XML failing only its own activity; a gzip that will not unpack keeping its run; and the activity read matching the route read.
 
 ### `apps/web/src/lib/integrations/own_download.test.ts` — 8 tests
 
-`ownDownloadFormat` (decisions § 3257): the format list against every manifest format the worker, the export Edge Function and the phone write (web's is the list's own constant); each format recognised (one declaration, run once per format), at the root and one folder down; a Garmin export, another program's manifest and a manifest two folders down left alone; a source check that the Garmin import refuses before it lists a member; and the Strava import called on each format, at the root and one folder down, refusing with `threkir_download` and saving nothing, while another program's manifest is still refused as not a Strava export.
+`ownDownloadFormat` (decisions § 3266): the format list against every manifest format the worker, the export Edge Function and the phone write (web's is the list's own constant); each format recognised (one declaration, run once per format), at the root and one folder down; a Garmin export, another program's manifest and a manifest two folders down left alone; a source check that the Garmin import refuses before it lists a member; and the Strava import called on each format, at the root and one folder down, refusing with `threkir_download` and saving nothing, while another program's manifest is still refused as not a Strava export.
 
 ### `apps/web/src/lib/integrations/activity_file_trackless.test.ts` — 7 tests
 
@@ -3799,6 +3799,6 @@ A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`
 
 The Strava tile's Disconnect on the phone: what it says when the call succeeds, when the function refuses with a worded reason and when it fails any other way, with the tile left connected on a failure.
 
-### Export worker's conditional writes (decisions § 3256) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (23)
+### Export worker's conditional writes (decisions § 3265) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (23)
 
 The running stamp and the outcome write carry their state filter and ask for the row back; no row matched is false and not an error, an unreadable answer is an error. In the handler, a row closed as stalled before the stamp is not built, one closed while building does not become ready, and a failure against a closed row is neither recorded nor announced.

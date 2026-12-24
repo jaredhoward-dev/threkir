@@ -289,7 +289,7 @@ find a `\`-named member yet (followups). A backup zipped inside one folder
 (`my-backup/manifest.json`) is refused as having no manifest on web and phone
 alike (also in followups). The phone skips a run or route whose id holds `/` or
 `\`, with the "no id" warning, because the id becomes a file name there
-([decisions § 3258](../architecture/decisions.md)).
+([decisions § 3267](../architecture/decisions.md)).
 
 ## `routes.json`, `goals.json`, `profile.json`
 
