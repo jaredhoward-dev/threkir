@@ -28,19 +28,13 @@
 -- Refused: a run still being recorded, and one whose fundraiser has donations,
 -- since a payment must always find its row.
 --
--- Locks (docs/backend/migration_locks.md): deleted_items is empty in production.
--- The CHECK on jobs is replaced NOT VALID, a strict superset. CREATE TRIGGER
--- takes SHARE ROW EXCLUSIVE on runs, notifications, jobs and user_profiles for
--- an instant each, with no scan.
-
-alter table public.deleted_items drop constraint deleted_items_item_kind_check;
-alter table public.deleted_items add constraint deleted_items_item_kind_check
-  check (item_kind in ('food', 'gym_workout', 'gym_routine', 'session_plan', 'run'));
-alter table public.deleted_items add column internal jsonb not null default '{}'::jsonb;
-comment on column public.deleted_items.internal is
-  'Trashed runs only: other people''s rows and the server''s own working rows, kept for a restore and left out of the data export (decisions § 3224).';
-create index deleted_items_people on public.deleted_items using gin ((internal -> 'people'))
-  where item_kind = 'run';
+-- Locks (docs/backend/migration_locks.md): the new table's key locks auth.users
+-- first and deleted_items second, the order an account deletion takes them in;
+-- deleted_items is empty in production. Every busy table's change is a file of
+-- its own, because a live run save holds `runs` while its triggers write `jobs`
+-- and `notifications`: 20280501090000 (jobs) before this one, and
+-- 20280501100100 to 20280501100400 (notifications, runs, storage.objects,
+-- user_profiles) after it.
 
 create table private.run_file_erasures (
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -52,44 +46,14 @@ create table private.run_file_erasures (
 alter table private.run_file_erasures enable row level security;
 revoke all on private.run_file_erasures from public, anon, authenticated, service_role;
 
-alter table public.jobs drop constraint jobs_kind_chk;
-alter table public.jobs add constraint jobs_kind_chk check (
-  kind in (
-    'map_match', 'token_refresh', 'strava_event', 'photo_process',
-    'notification_email', 'lifecycle_email', 'safety_email', 'web_push',
-    'weekly_digest', 'native_push', 'lifecycle_drip', 'route_photo_process',
-    'club_photo_process', 'safety_sms', 'data_export', 'export_blob_reap',
-    'distance_recompute', 'security_email', 'route_photo_orphan_sweep',
-    'segment_match', 'club_verification_email', 'dm_image_process',
-    'dm_image_orphan_sweep', 'duration_repair', 'health_hr_erase',
-    'course_line_survey', 'club_logo_orphan_sweep', 'run_climb', 'run_motion',
-    'run_file_erase'
-  )
-) not valid;
-
--- From 20280331110000_requeue_lost_jobs.sql, plus run_file_erase: it reads its
--- list again each time, so a second run finds only what is left.
-create or replace function private.job_repeatable(p_kind text)
-returns boolean
-language sql
-immutable
-set search_path = pg_catalog
-as $$
-  select case
-    when p_kind in (
-      'map_match', 'token_refresh', 'strava_event',
-      'photo_process', 'route_photo_process', 'club_photo_process',
-      'notification_email', 'lifecycle_email', 'safety_email', 'safety_sms',
-      'security_email', 'club_verification_email', 'web_push', 'native_push',
-      'data_export', 'export_blob_reap', 'route_photo_orphan_sweep',
-      'dm_image_process', 'dm_image_orphan_sweep', 'club_logo_orphan_sweep',
-      'distance_recompute', 'duration_repair', 'run_climb', 'run_motion',
-      'health_hr_erase', 'segment_match', 'course_line_survey', 'run_file_erase'
-    ) then true
-    when p_kind in ('weekly_digest', 'lifecycle_drip') then false
-    else false
-  end;
-$$;
+alter table public.deleted_items drop constraint deleted_items_item_kind_check;
+alter table public.deleted_items add constraint deleted_items_item_kind_check
+  check (item_kind in ('food', 'gym_workout', 'gym_routine', 'session_plan', 'run'));
+alter table public.deleted_items add column internal jsonb not null default '{}'::jsonb;
+comment on column public.deleted_items.internal is
+  'Trashed runs only: other people''s rows and the server''s own working rows, kept for a restore and left out of the data export (decisions § 3224).';
+create index deleted_items_people on public.deleted_items using gin ((internal -> 'people'))
+  where item_kind = 'run';
 
 -- ─────────────────────────── What points at a run ───────────────────────────
 
@@ -824,28 +788,6 @@ begin
 end;
 $$;
 
--- ─────────────────────────── A restore tells nobody ───────────────────────────
-
--- One gate on each table instead of a check in every function that announces
--- something, so one written later is quiet too.
-create or replace function private.skip_while_restoring_run()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$ begin return null; end; $$;
-
-revoke execute on function private.skip_while_restoring_run() from public, anon, authenticated, service_role;
-
-create trigger notifications_a_quiet_restore
-  before insert on public.notifications
-  for each row when (current_setting('threkir.restoring_run', true) = 'on')
-  execute function private.skip_while_restoring_run();
-
-create trigger jobs_a_quiet_restore
-  before insert on public.jobs
-  for each row when (current_setting('threkir.restoring_run', true) in ('on', 'rows'))
-  execute function private.skip_while_restoring_run();
-
 -- ─────────────────────────── Not saved again beside it ───────────────────────────
 
 -- A phone that has not heard of the delete, or the next Strava sync. Skipped,
@@ -871,10 +813,6 @@ end;
 $$;
 
 revoke execute on function private.runs_skip_trashed() from public, anon, authenticated, service_role;
-
-create trigger runs_a_skip_trashed
-  before insert on public.runs
-  for each row execute function private.runs_skip_trashed();
 
 -- ─────────────────────────── The files ───────────────────────────
 
@@ -902,20 +840,6 @@ $$;
 
 revoke execute on function private.is_trashed_run_file(text) from public, anon;
 grant execute on function private.is_trashed_run_file(text) to authenticated;
-
-create policy "trashed run files are not read" on storage.objects
-  as restrictive for select to authenticated
-  using (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
-create policy "trashed run files are not uploaded" on storage.objects
-  as restrictive for insert to authenticated
-  with check (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
-create policy "trashed run files are not overwritten" on storage.objects
-  as restrictive for update to authenticated
-  using (bucket_id <> 'runs' or not private.is_trashed_run_file(name))
-  with check (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
-create policy "trashed run files are not deleted" on storage.objects
-  as restrictive for delete to authenticated
-  using (bucket_id <> 'runs' or not private.is_trashed_run_file(name));
 
 -- A singleton: the job carries nothing and works through the whole list.
 create or replace function private.enqueue_run_file_erase()
@@ -1172,10 +1096,6 @@ end;
 $$;
 
 revoke execute on function private.forget_person_in_trash() from public, anon, authenticated, service_role;
-
-create trigger user_profiles_forget_in_trash
-  after delete on public.user_profiles
-  for each row execute function private.forget_person_in_trash();
 
 -- ─────────────────────────── A restored row stays as it was ───────────────────────────
 

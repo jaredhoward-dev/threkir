@@ -24,15 +24,10 @@
 -- Errors carry the other connector writes' SQLSTATEs: MCPV1 refused as asked,
 -- MCPN1 not this app's, MCPL1 a daily limit, MCPF1 not allowed.
 --
--- Lock: a column with a constant default, its CHECK added NOT VALID and
--- validated in the next file, a new table, functions (migration_locks.md).
-
-alter table public.water_intake add column app_ml integer not null default 0;
-alter table public.water_intake
-  add constraint water_intake_app_ml_check check (app_ml between 0 and ml) not valid;
-
-comment on column public.water_intake.app_ml is
-  'How much of ml connected apps added and the runner has not taken off since.';
+-- Lock: a new table and functions. water_intake's column is 20280502090000 and
+-- the user_profiles trigger 20280502100200, each in its own file: an account
+-- deletion or a consent withdrawal holds auth.users or user_profiles while it
+-- reaches the water tables (docs/backend/migration_locks.md).
 
 create table public.water_app_additions (
   id uuid primary key default gen_random_uuid(),
@@ -96,11 +91,6 @@ end;
 $$;
 
 revoke execute on function private.water_app_additions_forget_on_withdrawal() from public, anon, authenticated;
-
-create trigger water_app_additions_forget_on_withdrawal
-  after update of health_data_consent_at on public.user_profiles
-  for each row when (old.health_data_consent_at is not null and new.health_data_consent_at is null)
-  execute function private.water_app_additions_forget_on_withdrawal();
 
 -- ─────────────────────────── The runner's own writes ───────────────────────────
 

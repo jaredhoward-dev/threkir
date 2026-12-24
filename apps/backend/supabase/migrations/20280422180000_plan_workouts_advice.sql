@@ -27,7 +27,9 @@
 --
 -- Lock: ADD COLUMN and ADD CONSTRAINT ... NOT VALID take ACCESS EXCLUSIVE and
 -- CREATE TRIGGER takes SHARE ROW EXCLUSIVE, each for the catalogue change only
--- (docs/backend/migration_locks.md).
+-- (docs/backend/migration_locks.md). All of it is on plan_workouts: the
+-- plan_weeks trigger is 20280422180200, because a plan being saved writes its
+-- weeks and then its workouts, the opposite order, and would deadlock.
 --
 -- Plans saved before this have no key and stay silent, as § 2980 left theirs.
 
@@ -114,14 +116,6 @@ create constraint trigger plan_workouts_recheck_advice_delete
   deferrable initially deferred
   for each row
   when (old.kind = 'long')
-  execute function private.recheck_workout_advice();
-
--- A deleted week takes its workouts with it, and by commit their week row is
--- gone, so the plan is read off the week itself.
-create constraint trigger plan_weeks_recheck_workout_advice
-  after delete on plan_weeks
-  deferrable initially deferred
-  for each row
   execute function private.recheck_workout_advice();
 
 -- From 20280312100000_whole_plan_drafts.sql.

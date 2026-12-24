@@ -136,7 +136,9 @@ file that takes `ACCESS EXCLUSIVE` on `events`, then `race_sessions`, then
 `race_pings` inserts stall for the whole file, not for the instant its own
 `ALTER` needed. Several strong locks in sequence also widen the deadlock surface:
 a run save that holds a `runs` row lock and then inserts into `jobs` deadlocks
-against a migration that holds `jobs` and wants `runs`.
+against a migration that holds `jobs` and wants `runs`. The release retries a
+lock timeout (`55P03`) and not a deadlock (`40P01`), which fails it. The guard
+refuses a file that locks two busy tables (`two_tables_locked`, § Forward guard).
 
 Write one table's strong-lock DDL per file, ordered so each file's dependencies
 come first (columns before the `language sql` functions and views that read
@@ -279,7 +281,10 @@ grandfathers them by name.
 
 ## Forward guard
 
-`apps/backend/scripts/check_migration_online_safety.mjs` fails CI on three
+`apps/backend/scripts/check_migration_online_safety.mjs` fails CI on a file
+that takes write-blocking locks on two of its `BUSY_TABLES`
+(`two_tables_locked`, § One table per migration; a table the file creates does
+not count, nor does a lone `VALIDATE`), and on three
 shapes that scan a high-volume table under a lock that blocks more than the scan
 needs: a CHECK or FK added without `NOT VALID` (`blocking_add`), a `VALIDATE
 CONSTRAINT` in the same file as the DDL whose lock is still held
@@ -299,7 +304,8 @@ node apps/backend/scripts/check_migration_online_safety.mjs
 **Adding a migration requires no edit to the guard.** The already-applied
 violations are grandfathered one at a time in `GRANDFATHERED_VIOLATIONS`, each
 naming a `{filename, kind, table, constraint}` tuple (for
-`index_under_exclusive`, `constraint` is the index's name), rather than by a version
+`index_under_exclusive`, `constraint` is the index's name; for
+`two_tables_locked`, the first table locked), rather than by a version
 cutoff. The `kind` is part of the key so an entry vouching for a blocking add
 cannot silently also vouch for a same-transaction validate in the same file. The
 cutoff it replaces
