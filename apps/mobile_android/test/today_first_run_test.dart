@@ -377,6 +377,14 @@ void main() {
         required Matcher said}) async {
       final s = await _stores();
       await s.prefs.setShowGym(false);
+      // Without a run the page is the welcome state, which has no readiness.
+      await tester.runAsync(() => s.runStore.save(Run(
+            id: 'local-1',
+            startedAt: DateTime.now().subtract(const Duration(days: 1)),
+            duration: const Duration(minutes: 30),
+            distanceMetres: 6000,
+            source: RunSource.app,
+          )));
       if (lift) {
         await tester.runAsync(() => s.gymStore
             .createLocal(title: 'Push day', startedAt: DateTime.now()));
