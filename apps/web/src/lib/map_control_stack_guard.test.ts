@@ -792,15 +792,39 @@ test("a race page's action row fills one button: the season plan, else the plan,
 	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
 });
 
-test("the route page's heading actions fill no button, so an open form's submit is the one filled (rule 6)", () => {
+test("the route page's heading is one filled button, Drive and one menu: its page actions are ActionMenu rows (rules 5 and 6)", () => {
 	const source = byPath.get('routes/routes/[id]/+page.svelte');
 	assert.ok(source);
 	const start = source.indexOf('<div class="actions">');
-	const end = source.indexOf('data-testid="route-delete-btn"', start);
+	const end = source.indexOf('</header>', start);
 	assert.ok(start > 0 && end > start, 'the route page no longer has the heading action row this test reads');
 	const row = source.slice(start, end);
-	assert.ok(row.includes('data-testid="route-share-btn"'), 'Share is in the heading row');
-	assert.doesNotMatch(row, /btn-primary/, 'Share and its neighbours are outlined: sharing is a page action, not the page\'s primary (rule 5)');
+	assert.match(row, /<ActionMenu\s[^>]*items=\{routeActions\}/, 'the page actions are one ActionMenu');
+	assert.doesNotMatch(row, /<button|<a\s|class="btn/, 'no hand-built button or link in the heading row: a page action is a row of the menu (rule 5)');
+	assert.deepEqual(
+		row.match(/<[A-Z]\w+/g),
+		['<CoursePreviewButton', '<DriveCourseButton', '<ActionMenu', '<OrganiserDisputeAction'],
+		'the preview, Drive, the menu, and the dispute dialog the menu opens',
+	);
+	assert.match(row, /<OrganiserDisputeAction[\s\S]*?trigger=\{false\}/, 'the dispute action draws no button of its own here');
+	assert.match(
+		row,
+		/<CoursePreviewButton[^>]*primary=\{!editingDetails && !showReviewForm\}/,
+		'the preview is filled only while no form is open, whose submit is then the one filled button (rule 6)',
+	);
+	assert.doesNotMatch(row, /btn-primary/);
+
+	const menuStart = source.indexOf('const routeActions');
+	const menu = source.slice(menuStart, source.indexOf('async function copyShareLink', menuStart));
+	assert.ok(menuStart > 0 && menu.length > 0, 'the route page no longer builds routeActions where this test reads it');
+	for (const id of ['share', 'send', 'audience', 'visibility', 'compare', 'gpx', 'kml', 'gpx-markers']) {
+		assert.match(menu, new RegExp(`id: '${id}',\\s+label: [^\\n]+\\n\\s+description: `), `the ${id} row says what it does`);
+	}
+	for (const id of ['dispute', 'report', 'delete']) {
+		assert.match(menu, new RegExp(`id: '${id}',[^}]*destructive: true`), `${id} is set apart at the menu's end, never a visible button`);
+	}
+	assert.match(menu, /id: 'delete',[^}]*onSelect: \(\) => void openDeleteConfirm\(\)/, 'Delete still goes through its confirm');
+	assert.match(source, /data-testid="route-delete-confirm-dialog"/);
 });
 
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {
