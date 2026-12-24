@@ -2,8 +2,6 @@
 /// § 3213): how one page of the list becomes rows, how long an item has left,
 /// what each answer from the database means, and where focus goes once a row
 /// has gone. The reads and writes are in `recently_deleted_api.ts`.
-import type { MessageKey } from '../i18n/messages';
-
 export type DeletedItemKind = 'food' | 'gym_workout' | 'gym_routine' | 'session_plan' | 'run';
 
 export function parseDeletedItemKind(value: string): DeletedItemKind | null {
@@ -76,14 +74,6 @@ export function deletedItemsPage(rows: readonly DeletedItemRow[], pageSize: numb
 	};
 }
 
-export const DELETED_ITEM_KIND_KEYS = {
-	food: 'recentlyDeleted.kindFood',
-	gym_workout: 'recentlyDeleted.kindWorkout',
-	gym_routine: 'recentlyDeleted.kindRoutine',
-	session_plan: 'recentlyDeleted.kindSessionPlan',
-	run: 'recentlyDeleted.kindRun',
-} as const satisfies Record<DeletedItemKind, MessageKey>;
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /// Whole days left, rounded up so an item deleted a moment ago has 28; 0 in
@@ -109,17 +99,6 @@ export function parseRestoreResult(value: unknown): RestoreResult | null {
 			return null;
 	}
 }
-
-/// What to say about a restore, and whether the item is still in the trash.
-export const RESTORE_RESULTS = {
-	restored: { key: 'recentlyDeleted.restored', tone: 'success', leaves: true },
-	already_restored: { key: 'recentlyDeleted.alreadyRestored', tone: 'success', leaves: true },
-	conflict: { key: 'recentlyDeleted.conflict', tone: 'error', leaves: false },
-	not_found: { key: 'recentlyDeleted.restoreGone', tone: 'info', leaves: true },
-} as const satisfies Record<
-	RestoreResult,
-	{ key: MessageKey; tone: 'success' | 'info' | 'error'; leaves: boolean }
->;
 
 /// SQLSTATE 0A000 — every function of the trash refuses with it while the
 /// `recently_deleted` switch is off for the caller.

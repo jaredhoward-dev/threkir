@@ -13,13 +13,12 @@
 	import { errorCopy, errorCopyKey } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
-		DELETED_ITEM_KIND_KEYS,
-		RESTORE_RESULTS,
 		daysLeft,
 		isRecentlyDeletedOff,
 		rowAfterRemoval,
 		type DeletedItem,
 	} from '#lib/settings/recently_deleted.ts';
+	import { DELETED_ITEM_KIND_KEYS, RESTORE_RESULTS } from '#lib/settings/recently_deleted_copy.ts';
 	import { deleteForGood, fetchDeletedItems, restoreDeletedItem } from '#lib/settings/recently_deleted_api.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 

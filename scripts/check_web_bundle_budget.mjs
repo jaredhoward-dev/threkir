@@ -603,7 +603,10 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // the Waiting for you page (6.0 KB exact, counted as 7), the choice of delete
 // on four pages, and the notices for a gym or food read that failed.
 // 3002 + the same 6 KB of cover.
-export const MAX_CODE_KB = 3008;
+// Then runs in Recently deleted, and the review fixes, in the same PR: 3009
+// across 722 files, the largest chunk still 299 KB and no dependency change.
+// The 7 were not split by feature. 3009 + 6.
+export const MAX_CODE_KB = 3015;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

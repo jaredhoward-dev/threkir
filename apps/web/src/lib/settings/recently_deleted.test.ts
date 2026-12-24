@@ -9,8 +9,6 @@ import { resolve } from 'node:path';
 import { insideIfBranch } from '../core/svelte_if_guard';
 import { en } from '../i18n/locales/en';
 import {
-	DELETED_ITEM_KIND_KEYS,
-	RESTORE_RESULTS,
 	bulkDeleteOutcome,
 	daysLeft,
 	deletedItemsPage,
@@ -22,6 +20,7 @@ import {
 	type DeleteChoice,
 	type DeletedItemRow,
 } from './recently_deleted';
+import { DELETED_ITEM_KIND_KEYS, RESTORE_RESULTS } from './recently_deleted_copy';
 
 const MIGRATION = readFileSync(
 	resolve('../backend/supabase/migrations/20280422110000_deleted_items.sql'),

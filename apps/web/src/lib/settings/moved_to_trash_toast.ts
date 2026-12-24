@@ -1,6 +1,7 @@
 import { m } from '../i18n/store.svelte';
 import { showToast } from '../stores/toast.svelte';
-import { DELETED_ITEM_KIND_KEYS, type DeletedItemKind } from './recently_deleted';
+import type { DeletedItemKind } from './recently_deleted';
+import { DELETED_ITEM_KIND_KEYS } from './recently_deleted_copy';
 
 /// Longer than an ordinary toast, because this one carries a link.
 const TOAST_MS = 8000;
