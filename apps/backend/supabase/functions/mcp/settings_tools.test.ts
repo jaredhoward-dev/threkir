@@ -2,7 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/st
 import { GymWriteError, gymWriteFailure } from './gym_tools.ts';
 import { makeMcpHandler } from './handler.ts';
 import { type AskedChange, OWN_CHANGES_WAITING, OWN_EDITS_A_DAY } from './own_data_tools.ts';
-import { SETTING_NAMES, settingRefusal, SETTINGS, type SettingsDeps, settingsView } from './settings_tools.ts';
+import { NO_DEFAULT, SETTING_NAMES, settingRefusal, valueRefusal, SETTINGS, type SettingsDeps, settingsView } from './settings_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
@@ -36,7 +36,7 @@ const REST_OF_BAG = {
 };
 const NOT_SHARED = /71\.5|"?resting|hr_zones|1990|privacy|47\.37|8\.54|radius|"before"|"after"/i;
 
-function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; stored?: Record<string, unknown> } = {}) {
+function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; stored?: Record<string, unknown>; asked?: Partial<AskedChange> } = {}) {
   const calls: Array<{ dep: string; token: string; args?: unknown }> = [];
   const reply = <T>(dep: string, token: string, args: unknown, body: T): Promise<T> => {
     calls.push({ dep, token, args });
@@ -56,7 +56,7 @@ function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; stored?: Record<st
           { setting: 'privacy_default', value: 'public', choices: ['public', 'private'], app_default: 'private' },
         ],
       }),
-    requestChange: (token, payload) => reply('requestChange', token, payload, ASKED),
+    requestChange: (token, payload) => reply('requestChange', token, payload, { ...ASKED, ...o.asked }),
   };
   const handler = makeMcpHandler(
     testDeps({
@@ -199,7 +199,7 @@ Deno.test('a value off the setting\'s list, a second setting or a field too many
 
 Deno.test('every value on the list, and null, is passed on as asked, one setting a call', async () => {
   for (const setting of SETTING_NAMES) {
-    for (const value of [...SETTINGS[setting], null]) {
+    for (const value of [...SETTINGS[setting], ...(setting === NO_DEFAULT ? [] : [null])]) {
       const { handler, calls } = setup();
       const res = (await call(handler, 'request_setting_change', { request_id: REQUEST, setting, value })).result;
       assertEquals(calls, [{ dep: 'requestChange', token: TOKEN, args: { request_id: REQUEST, setting, value } }]);
@@ -208,6 +208,7 @@ Deno.test('every value on the list, and null, is passed on as asked, one setting
         kind: 'setting',
         setting,
         action: 'edit',
+        also_changes: [],
         status: 'waiting',
         expires_at: ASKED.expires_at,
         repeated: false,
@@ -216,6 +217,23 @@ Deno.test('every value on the list, and null, is passed on as asked, one setting
       assertStringIncludes(res.content[0].text, 'Waiting for you');
     }
   }
+});
+
+Deno.test('the distance unit cannot be cleared, and a unit change says when the pace format goes with it', async () => {
+  const cleared = setup();
+  const said = refusedText(await call(cleared.handler, 'request_setting_change', { ...ASK, setting: 'preferred_unit', value: null }));
+  assertEquals(cleared.calls, []);
+  assertEquals(said, valueRefusal('preferred_unit'));
+  assertStringIncludes(said, 'no default to go back to');
+
+  const both = setup({ asked: { fields: ['units_pace_format', 'value'] } });
+  const res = (await call(both.handler, 'request_setting_change', { ...ASK, setting: 'preferred_unit', value: 'mi' })).result;
+  assertEquals(res.structuredContent.also_changes, ['units_pace_format']);
+
+  const sql = await Deno.readTextFile(MIGRATION);
+  assertStringIncludes(sql, "raise exception 'change: preferred_unit has no default to go back to; ask for km or mi'");
+  const snap = sql.slice(sql.indexOf('function private.setting_pace_for_unit'));
+  assertStringIncludes(snap.slice(0, snap.indexOf('$$;')), "in ('kph', 'mph')");
 });
 
 Deno.test('list_settings gives the five settings and nothing else the function returned', async () => {
