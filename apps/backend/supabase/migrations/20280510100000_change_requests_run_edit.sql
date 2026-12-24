@@ -134,6 +134,9 @@ begin
       perform 1 from public.recipes r
         where r.id = p_request.item_id and r.user_id = p_request.user_id for update;
     when 'run' then
+      -- The owner's lock every write to runs takes before its row
+      -- (20270918000002), taken in that order so the two cannot deadlock.
+      perform pg_advisory_xact_lock(hashtext('achievements:' || p_request.user_id::text));
       perform 1 from public.runs r
         where r.id = p_request.item_id and r.user_id = p_request.user_id for update;
     else null;
@@ -318,6 +321,7 @@ begin
     return private.change_request_reply(v_id, true);
   end if;
 
+  perform pg_advisory_xact_lock(hashtext('achievements:' || v_uid::text));
   select r.* into v_run from public.runs r where r.id = (payload ->> 'run_id')::uuid and r.user_id = v_uid for update;
   if not found then
     raise exception 'The runner has no run of their own with that id; a deleted run cannot be changed.' using errcode = 'MCPN1';
