@@ -271,7 +271,7 @@ type Backend interface {
 	ListRunsForHealthErase(ctx context.Context, userID, afterID string, limit int) ([]HealthEraseRun, error)
 	// ListTrashedRunsForHealthErase is the same for the runs in Recently
 	// deleted, which have no row in runs.
-	ListTrashedRunsForHealthErase(ctx context.Context, userID string) ([]HealthEraseRun, error)
+	ListTrashedRunsForHealthErase(ctx context.Context, userID, afterID string, limit int) ([]HealthEraseRun, error)
 	DownloadRunsObject(ctx context.Context, path string) ([]byte, error)
 	UploadRunsObject(ctx context.Context, path string, body []byte, contentType string) error
 	// Road-distance path — the map_match handler's last step. Reads the run

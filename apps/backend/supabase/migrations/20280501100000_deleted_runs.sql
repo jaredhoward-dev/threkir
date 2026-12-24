@@ -1051,8 +1051,10 @@ end;
 $$;
 
 -- The runs in the trash whose files health_hr_erase must clear, for the worker,
--- in the shape it reads runs in.
-create or replace function public.trashed_runs_for_health_erase(p_user_id uuid)
+-- in the shape it reads runs in: a page in id order after p_after. PostgREST
+-- cuts any answer at max_rows and does not say so.
+create or replace function public.trashed_runs_for_health_erase(
+  p_user_id uuid, p_after uuid default null, p_limit integer default 200)
 returns table (id uuid, track_url text, has_hr boolean)
 language sql
 stable
@@ -1063,12 +1065,13 @@ as $$
          coalesce(d.content #> '{runs,0,metadata}' ?| private.run_hr_metadata_keys(), false)
            or d.content #>> '{runs,0,hr_series_url}' is not null
     from public.deleted_items d
-   where d.user_id = p_user_id and d.item_kind = 'run'
-   order by d.item_id;
+   where d.user_id = p_user_id and d.item_kind = 'run' and (p_after is null or d.item_id > p_after)
+   order by d.item_id
+   limit least(greatest(coalesce(p_limit, 200), 1), 500);
 $$;
 
-revoke execute on function public.trashed_runs_for_health_erase(uuid) from public, anon, authenticated;
-grant execute on function public.trashed_runs_for_health_erase(uuid) to service_role;
+revoke execute on function public.trashed_runs_for_health_erase(uuid, uuid, integer) from public, anon, authenticated;
+grant execute on function public.trashed_runs_for_health_erase(uuid, uuid, integer) to service_role;
 
 -- ─────────────────────────── Someone else's account ───────────────────────────
 

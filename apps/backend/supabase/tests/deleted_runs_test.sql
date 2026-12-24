@@ -16,7 +16,7 @@
 --   9. Consent withdrawal empties its heart rate.
 --  10. Another account's deletion takes its rows out of the trash.
 begin;
-select plan(82);
+select plan(84);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5e000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -390,6 +390,26 @@ select is(move_to_trash('run', pg_temp.u('2')), 'moved', 'moved');
 select is(restore_deleted_item('run', pg_temp.u('2')), 'restored', 'restored');
 select is((select metadata -> 'avg_bpm' from runs where id = pg_temp.u('2')), '133'::jsonb, 'heart rate withheld before consent is given back to a run restored after it');
 rollback to savepoint withheld;
+
+-- ── 9b. The worker's list is read in pages ──
+savepoint pages;
+select pg_temp.become(null);
+insert into deleted_items (user_id, item_kind, item_id, content, links)
+select pg_temp.u('a1'), 'run', pg_temp.u((7000 + n)::text), '{"runs": [{}]}', '{}' from generate_series(1, 1203) n;
+select is((select count(*)::int from trashed_runs_for_health_erase(pg_temp.u('a1'), null, 100000)), 500, 'one page is never cut at the API row limit');
+create temporary table read_ids (n int, id uuid) on commit drop;
+do $$
+declare v_after uuid; v_n int := 0;
+begin
+  loop
+    insert into read_ids select v_n, r.id from trashed_runs_for_health_erase(pg_temp.u('a1'), v_after, 500) r;
+    exit when not found;
+    select max(id::text)::uuid into v_after from read_ids where n = v_n;
+    v_n := v_n + 1;
+  end loop;
+end $$;
+select results_eq($$ select count(*)::int, count(distinct id)::int from read_ids $$, $$ values (1203, 1203) $$, 'and the pages hold every run once');
+rollback to savepoint pages;
 
 -- ── 8c. Gone for good ──
 select is(move_to_trash('run', pg_temp.u('1')), 'moved', 'moved');
