@@ -7,7 +7,13 @@
 import type * as GeoJSON from 'geojson';
 import { fetchRuns, fetchTrackByPath } from '#lib/core/data.ts';
 import { toLinePoint } from '#lib/runs/track_line.ts';
-import { buildHeatCells, heatBounds, toHeatGeoJSON, toTrackLinesGeoJSON } from '#lib/routes/run_heatmap.ts';
+import {
+	buildHeatCells,
+	heatBounds,
+	newestTrackPaths,
+	toHeatGeoJSON,
+	toTrackLinesGeoJSON,
+} from '#lib/routes/run_heatmap.ts';
 import type { TrackPoint } from '#lib/types.ts';
 
 const MAX_TRACKS = 250;
@@ -24,10 +30,7 @@ export interface PersonalHeat {
 
 export async function loadPersonalHeat(onprogress?: (done: number, total: number) => void): Promise<PersonalHeat> {
 	const runs = await fetchRuns({ throwOnError: true });
-	const paths = runs
-		.map((r) => (r as { track_url?: string | null }).track_url)
-		.filter((p): p is string => typeof p === 'string' && p.length > 0)
-		.slice(0, MAX_TRACKS);
+	const paths = newestTrackPaths(runs, MAX_TRACKS);
 	const tracks: TrackPoint[][] = [];
 	let cursor = 0;
 	async function worker() {

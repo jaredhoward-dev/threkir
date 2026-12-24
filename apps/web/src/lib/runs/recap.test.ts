@@ -289,6 +289,35 @@ test('buildYearInRunningRecap: zero runs → null earliest + latest start', () =
 	assert.equal(r.latestStartLocal, null);
 });
 
+test('buildYearInRunningRecap: a run from every source counts, with what an import may lack', () => {
+	const sources = ['app', 'watch', 'healthkit', 'healthconnect', 'strava', 'garmin', 'parkrun', 'race'];
+	const runs = sources.map(
+		(source, i) =>
+			({
+				...mkRun({ startedAt: `2026-05-${String(i + 1).padStart(2, '0')}T07:00:00`, distance_m: 5000, duration_s: 1500 }),
+				source,
+				elevation_gain_m: null,
+				activity_type: null,
+				metadata: null,
+			}) as unknown as Run,
+	);
+	runs.push({
+		...mkRun({ startedAt: '2026-05-09T07:00:00', distance_m: 5000, duration_s: 1500 }),
+		elevation_gain_m: null,
+		metadata: { imported_from: 'csv' },
+	} as unknown as Run);
+	const r = buildYearInRunningRecap(runs, 2026);
+	assert.equal(r.runCount, 9);
+	assert.equal(r.totalDistanceM, 45000);
+	assert.equal(r.totalDurationS, 13500);
+	assert.equal(r.totalElevationM, 0);
+	assert.equal(r.longestRunM, 5000);
+	assert.equal(r.monthly[4].runCount, 9);
+	assert.equal(r.monthly[4].distanceM, 45000);
+	assert.equal(r.bestStreakDays, 9);
+	assert.equal(r.mostUsedActivity, 'run');
+});
+
 test('buildYearInRunningRecap: elevation reads the legacy metadata key too', () => {
 	// Older rows predate the promoted column and carry only
 	// metadata.elevation_m — the key the Dart twin reads.

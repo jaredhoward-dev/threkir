@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	buildHeatCells,
 	heatBounds,
+	newestTrackPaths,
 	toHeatGeoJSON,
 	toTrackLinesGeoJSON,
 	DEFAULT_GRID_DEG,
@@ -193,4 +194,25 @@ test('toTrackLinesGeoJSON returns an empty collection for empty input', () => {
 		type: 'FeatureCollection',
 		features: [],
 	});
+});
+
+test('newestTrackPaths: imports kept without a track do not use up the cap', () => {
+	const trackless = Array.from({ length: 300 }, () => ({ track_url: null }));
+	const runs = [
+		{ track_url: 'u/strava-new.json.gz' },
+		...trackless,
+		{ track_url: 'u/garmin-old.json.gz' },
+		{ track_url: 'u/recorded-older.json.gz' },
+		{ track_url: 'u/oldest.json.gz' },
+	];
+	assert.deepEqual(newestTrackPaths(runs, 3), [
+		'u/strava-new.json.gz',
+		'u/garmin-old.json.gz',
+		'u/recorded-older.json.gz',
+	]);
+});
+
+test('newestTrackPaths: an empty or absent path is no track', () => {
+	assert.deepEqual(newestTrackPaths([{ track_url: '' }, {}, { track_url: 'u/a.json.gz' }], 250), ['u/a.json.gz']);
+	assert.deepEqual(newestTrackPaths([{ track_url: 'u/a.json.gz' }], 0), []);
 });
