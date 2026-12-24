@@ -1,6 +1,6 @@
 ---
 name: fix-a-mistake
-description: Undo or correct something in the runner's Threkir account that was logged or changed wrongly, such as a gym workout, a food entry, water, a saved meal or a plan change, and say honestly when the change still waits for the runner's own answer in Threkir. Use when they say something in Threkir is wrong, was logged twice, should be undone, removed or corrected.
+description: Undo or correct something in the runner's Threkir account that was logged or changed wrongly, such as a gym workout, a run's title or activity type, a food entry, water, a saved meal or a plan change, and say honestly when the change still waits for the runner's own answer in Threkir. Use when they say something in Threkir is wrong, was logged twice, should be undone, removed or corrected.
 ---
 
 # Fix a mistake
@@ -39,11 +39,13 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 | A saved meal or recipe | `request_saved_meal_edit` | No, it waits |
 | A plan change saved with `save_plan_change` | `undo_plan_change` with its `change_id` | Yes |
 | A planned workout ticked by mistake | `mark_planned_workout` with `done` false | Yes |
-| A run logged by mistake | Nothing here: they delete or edit it in Threkir | |
+| A run's title, notes, activity type or did-not-finish | `request_run_edit` with its `run_id` | No, it waits |
+| A run logged by mistake, or with a wrong distance, time or start | Nothing here: they delete it or correct it in Threkir | |
 
 Some details that matter:
 
 - `request_gym_workout_edit`: send only what should change. `exercises` replaces every set, so send the whole workout as it should be, with `unit`, not only the set that was wrong.
+- `request_run_edit`: send only the fields that should change, out of `title`, `notes`, `activity_type` (`run`, `walk`, `hike`, `cycle` or `stroller`) and `is_dnf`. A `title` or `notes` of null clears it. You cannot read a run's title or notes and the reply does not hold them, so tell the runner you cannot see what you would replace; they see both under Waiting for you. A title or note that mentions heart rate is refused. Nothing else of a run can be changed from here, and no tool removes one.
 - `request_saved_meal_edit`: `foods` replaces the whole list. Keep a food by sending its `food_id`; a food you leave out is taken out.
 - `request_water_total`: tell the runner the old total and the new one. To add a drink, use `add_water` instead.
 - `mark_planned_workout`: taking the tick from a workout done with a recorded run unlinks that run. It is refused until `confirmed` is true, which you send only after telling the runner that and getting a clear yes.
