@@ -221,3 +221,33 @@ test('the preference the assistant may set is the generator vocabulary and nothi
 		'the applied summary is typed on the same union',
 	);
 });
+
+test('every redraw of the line outside the generator withdraws the quiet-streets panel', () => {
+	// The crossings list and the shorter-loop offer describe the line the
+	// generator drew. A map click, a drag, undo, a keyboard nudge, an art draw
+	// and a plain recalculation all reach the page through one of two emitters,
+	// so the withdrawal lives in both and nowhere else can forget it.
+	const src = read(BUILDER);
+	assert.match(
+		src,
+		/function emitUpdate\(\) \{\s*withdrawStrictOutcome\(\);/,
+		'emitUpdate must withdraw the strict outcome before it reports the new line',
+	);
+	const preview = src.match(/function updateStraightLine\(\)[\s\S]*?\n\t\}\n/)?.[0] ?? '';
+	assert.ok(preview.length > 0, 'updateStraightLine was not found');
+	assert.match(preview, /withdrawStrictOutcome\(\);/, 'the straight-line preview is a redraw too');
+	const direct = [...src.matchAll(/\bonupdate\(\{/g)].length;
+	assert.equal(direct, 2, 'a third place that reports a line must withdraw the outcome as well');
+	const withdraw = src.match(/function withdrawStrictOutcome\(\)[\s\S]*?\n\t\}\n/)?.[0] ?? '';
+	assert.match(withdraw, /if \(generatingLoop \|\| !strictOutcome\) return;/);
+	assert.match(withdraw, /onstrictoutcome\(null\)/);
+	// Both generator entry points hold the flag for their whole run, restore
+	// included, or their own redraws would withdraw what they are about to say.
+	assert.equal([...src.matchAll(/generatingLoop = true;/g)].length, 2);
+	assert.equal([...src.matchAll(/isRouting = false;\s*generatingLoop = false;/g)].length, 2);
+	assert.match(
+		read(PAGE),
+		/onstrictoutcome=\{\(outcome\) => \(strictOutcome = outcome\)\}/,
+		'the page clears the panel on the builder\'s word',
+	);
+});
