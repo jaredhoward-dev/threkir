@@ -291,7 +291,7 @@ select is_empty(
                               'mcp_hidden_run_counts', 'mcp_personal_records', 'mcp_hand_entered_runs', 'mcp_run_laps', 'mcp_marked_done_workouts',
                               'mcp_water_intake', 'mcp_add_water', 'mcp_correct_added_water',
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
-                              'mcp_log_gym_workout', 'mcp_undo_gym_workout',
+                              'mcp_log_gym_workout', 'mcp_undo_gym_workout', 'mcp_log_session',
                               'mcp_request_gym_workout_edit', 'mcp_request_gym_workout_delete', 'mcp_waiting_changes',
                               'mcp_request_water_total', 'mcp_request_saved_meal_edit', 'mcp_request_run_edit', 'mcp_request_run_delete',
                               'mcp_request_gym_routine_edit', 'mcp_request_gym_routine_delete',

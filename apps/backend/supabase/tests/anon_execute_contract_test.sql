@@ -259,6 +259,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_log_gym_workout', true),
   ('mcp_log_manual_run', true),
   ('mcp_log_saved_meal', true),
+  ('mcp_log_session', true),
   ('mcp_mark_planned_workout', true),
   ('mcp_marked_done_workouts', true),
   ('mcp_nutrition_targets', true),

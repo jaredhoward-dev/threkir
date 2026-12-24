@@ -52,6 +52,13 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
     exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
   },
   log_manual_run: { request_id: REQUEST, started_at: '2026-12-21T07:30:00Z', distance_m: 5000, duration_s: 1800 },
+  log_session: {
+    request_id: REQUEST,
+    plan_id: ID,
+    started_at: '2026-12-21T18:00:00Z',
+    duration_s: 900,
+    steps: [{ item_id: ID, completed: 1 }],
+  },
   draft_plan_change: { operations: [{ op: 'skip', workout_id: ID }] },
   draft_training_plan: {
     request_id: REQUEST,
@@ -82,6 +89,8 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   undo_gym_workout: { workout_id: ID },
   request_gym_workout_edit: { request_id: REQUEST, workout_id: ID, title: 'Legs' },
   request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
+  request_session_edit: { request_id: REQUEST, workout_id: ID, title: 'Hips' },
+  request_session_delete: { request_id: REQUEST, workout_id: ID },
   request_water_total: { request_id: REQUEST, date: '2026-12-21', amount: 1000, unit: 'ml' },
   request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
   request_run_edit: { request_id: REQUEST, run_id: ID, title: 'River loop' },

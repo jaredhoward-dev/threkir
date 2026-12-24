@@ -104,6 +104,7 @@ const WRITE_TOOLS = [
   'log_gym_workout',
   'log_manual_run',
   'log_saved_meal',
+  'log_session',
   'mark_planned_workout',
   'pause_training_plan',
   'rename_route',
@@ -117,6 +118,8 @@ const WRITE_TOOLS = [
   'request_run_delete',
   'request_run_edit',
   'request_saved_meal_edit',
+  'request_session_delete',
+  'request_session_edit',
   'request_water_total',
   'resume_training_plan',
   'retire_gear',
@@ -1011,6 +1014,55 @@ Deno.test({
       assertEquals(typeof undone.restorable_until, 'string', 'an undone workout can be restored, as seed.sql has Recently deleted on');
       // deno-lint-ignore no-explicit-any
       assert(!(await list()).some((w: any) => w.workout_id === logged.workout_id), 'the workout is gone');
+    });
+
+    await t.step('a follow-along session is logged once with the app\'s adherence, undone, and its plan goes to the trash', async () => {
+      const made = ok(
+        await morganMcp.call('create_session_plan', {
+          title: 'E2E session log',
+          request_id: crypto.randomUUID(),
+          blocks: [{
+            rounds: 2,
+            items: [
+              { movement_name: 'Squat', kind: 'reps', reps: 10 },
+              { movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true, repeats: 3 },
+            ],
+          }],
+        }),
+        'create_session_plan',
+      );
+      const read = ok(await morganMcp.call('get_session_plan', { plan_id: made.plan_id }), 'get_session_plan');
+      const [squat, plank] = read.plan.blocks[0].items;
+      // An hour nothing else in the suite or the seed logs a workout at.
+      const start = new Date(Date.UTC(2018, 0, 1 + Math.floor(Math.random() * 300), 5));
+      const args = {
+        request_id: crypto.randomUUID(),
+        plan_id: made.plan_id,
+        started_at: start.toISOString(),
+        duration_s: 900,
+        steps: [{ item_id: squat.item_id, completed: 2 }, { item_id: plank.item_id, completed: 10, skipped: 2 }],
+      };
+      refused(await alexMcp.call('log_session', { ...args, request_id: crypto.randomUUID() }), "log_session on another runner's plan");
+      const logged = ok(await morganMcp.call('log_session', args), 'log_session');
+      assertEquals(
+        [logged.completed_steps, logged.total_steps, logged.adherence, logged.set_count],
+        [12, 14, 'completed', 12],
+        'two rounds, three repeats and both sides are counted, as the app counts them',
+      );
+      const again = ok(await morganMcp.call('log_session', args), 'log_session repeated');
+      assertEquals([again.workout_id, again.repeated], [logged.workout_id, true], 'a repeat answers the first session');
+      refused(await morganMcp.call('log_session', { ...args, request_id: crypto.randomUUID() }), 'log_session over a logged session');
+      const session = ok(await morganMcp.call('get_workout_session', { workout_id: logged.workout_id }), 'get_workout_session');
+      assert(JSON.stringify(session).includes(made.plan_id), 'the session reads back with its plan');
+      const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public,metadata->>session_adherence&id=eq.${logged.workout_id}`);
+      assertEquals(await row.json(), [{ is_public: false, session_adherence: 'completed' }], 'the app reads it, private');
+      const change = { request_id: crypto.randomUUID(), workout_id: logged.workout_id };
+      refused(await morganMcp.call('request_session_edit', { ...change, title: 'Renamed' }), 'request_session_edit without the edit level');
+      refused(await morganMcp.call('request_session_delete', change), 'request_session_delete without the edit level');
+      const undone = ok(await morganMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), 'undo_gym_workout on a session');
+      assertEquals(typeof undone.restorable_until, 'string', 'an undone session can be restored');
+      const deleted = ok(await morganMcp.call('delete_session_plan', { plan_id: made.plan_id }), 'delete_session_plan');
+      assertEquals(typeof deleted.restorable_until, 'string', 'a deleted plan goes to Recently deleted');
     });
 
     await t.step('a change to a workout the runner typed in waits for them, and only their own session can approve it', async () => {

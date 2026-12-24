@@ -211,7 +211,7 @@ select alike(pg_temp.edit_error('{"unit": "kg", "exercises": [{"name": "Row 40 k
 select alike(pg_temp.edit_error('{"title": "Session 2", "duration_s": 3600}'), 'MCPV1 change: nothing would change%', 'a change that changes nothing is refused');
 select alike(pg_temp.edit_error('{"title": "x"}', '011b'), 'MCPN1 The runner has no gym workout%', 'another runner''s workout is not found');
 update gym_workouts set metadata = '{"session_plan_id": "x"}' where id = pg_temp.id('021a');
-select alike(pg_temp.edit_error('{"title": "x"}'), 'MCPN1 %', 'nor a follow-along session, which the app is not shown');
+select alike(pg_temp.edit_error('{"unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 5}]}]}'), 'MCPV1 change: this is a follow-along session%', 'a follow-along session keeps the sets its plan gave it');
 update gym_workouts set metadata = '{"gym_session_draft": {}}' where id = pg_temp.id('021a');
 select alike(pg_temp.app_error(pg_temp.del('021a')), 'MCPV1 The runner has not finished%', 'one in progress is refused');
 update gym_workouts set metadata = '{}' where id = pg_temp.id('021a');

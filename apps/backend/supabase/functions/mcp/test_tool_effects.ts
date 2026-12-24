@@ -61,6 +61,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   },
   log_food: { does: 'add', repeatable: true },
   log_gym_workout: { does: 'add', repeatable: true },
+  log_session: { does: 'add', repeatable: true },
   log_saved_meal: { does: 'add', repeatable: true },
   // Its request_id is optional; without one a repeat overlaps the first run and is refused.
   log_manual_run: {
@@ -71,6 +72,8 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   // The runner's data is changed by their answer in Threkir, not by the request.
   request_gym_workout_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_gym_workout_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_session_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_session_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_saved_meal_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },

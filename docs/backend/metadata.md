@@ -290,7 +290,7 @@ Written by `GymWorkoutRunner` (`packages/run_recorder/lib/src/gym_workout_runner
 
 ### Session plan linkage (session planner P2)
 
-Written by the session follow-along runner on finish, when the logged `gym_workout` was driven by a `session_plans` row (yoga/pilates — cross-modal: a session is logged as a `gym_workout`). The timed step sequence is flattened by the `session_steps` pair (`expandSessionSteps`, web `apps/web/src/lib/social/session_steps.ts` ↔ mobile `apps/mobile_android/lib/session_steps.dart`).
+Written by the session follow-along runner on finish, when the logged `gym_workout` was driven by a `session_plans` row (yoga/pilates — cross-modal: a session is logged as a `gym_workout`). The Claude connector's `log_session` writes `session_plan_id`, `session_step_results` (without `side`, `round` or `actual_duration_s`), `session_adherence` and `session_discipline` for a session the runner tells it they finished (`public.mcp_log_session`, decisions § 3273), and never `session_checkin`. The timed step sequence is flattened by the `session_steps` pair (`expandSessionSteps`, web `apps/web/src/lib/social/session_steps.ts` ↔ mobile `apps/mobile_android/lib/session_steps.dart`).
 
 | Key | Shape | Writers | Readers | Required? | Notes |
 |---|---|---|---|---|---|
