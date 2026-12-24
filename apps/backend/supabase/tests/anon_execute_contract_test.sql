@@ -295,6 +295,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_update_session_plan', true),
   ('mcp_waiting_changes', true),
   ('mcp_water_intake', true),
+  ('narrow_trashed_strava_run', true),
   ('notify_data_export_failed', true),
   ('notify_data_export_ready', true),
   ('park_alert_watch_targets', true),
