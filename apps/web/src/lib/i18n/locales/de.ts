@@ -7388,6 +7388,7 @@ export const messages = {
 	"session.run.title": "Mitmachen",
 	"session.run.start": "Einheit starten",
 	"session.run.round": "Runde {round} von {total}",
+	"session.run.repeat": "Satz {repeat} von {total}",
 	"session.run.step": "{name}",
 	"session.run.done": "Bewegung abschließen",
 	"session.run.endRest": "Pause beenden",

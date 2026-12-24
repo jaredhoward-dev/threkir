@@ -282,6 +282,9 @@ Future<Map<String, Object?>> sessionPlanNumbers(
           perSide: it.perSide,
           tempo: it.tempo,
           cue: it.cue,
+          repeats: it.repeats,
+          restS: it.restS,
+          sideOrder: sessionSideOrderFromString(it.sideOrder),
         ),
     ],
   )).steps;

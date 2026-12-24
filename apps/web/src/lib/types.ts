@@ -556,6 +556,9 @@ export type PaymentRefundStatus =
 // CHECK constraint (migration 20270103_001) — keep this union in lockstep
 // (check_constraint_unions.mjs PAIRS). session_planner.md P1.
 export type SessionItemKind = 'hold' | 'reps' | 'flow' | 'rest';
+// session_plan_items.side_order — with per_side, whether sides switch after
+// each repeat or once after all of them (migration 20280506100000).
+export type SessionSideOrder = 'alternate' | 'halfway';
 // Gym programming engine (gym_programming.md, migration 20270101_001). Four
 // narrow-union ↔ CHECK pairs; the Dart side treats all four as raw String.
 // Keep each in lockstep with the migration (check_constraint_unions.mjs PAIRS).
@@ -870,7 +873,10 @@ export interface FundraiserTotals {
 
 export type SessionPlan = SessionPlanRow & OfficialFlag;
 export type SessionPlanBlock = SessionPlanBlockRow;
-export type SessionPlanItem = Omit<SessionPlanItemRow, 'kind'> & { kind: SessionItemKind };
+export type SessionPlanItem = Omit<SessionPlanItemRow, 'kind' | 'side_order'> & {
+	kind: SessionItemKind;
+	side_order: SessionSideOrder;
+};
 
 /** A plan with its blocks + items, the shape the editor + read view consume. */
 export type SessionPlanWithItems = SessionPlan & {

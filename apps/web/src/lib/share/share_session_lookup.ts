@@ -12,7 +12,7 @@
 /// leaks past what the owner chose to make public.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { SessionItemKind } from '#lib/social/session_steps.ts';
+import type { SessionItemKind, SessionSideOrder } from '#lib/social/session_steps.ts';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
 import { fetchSessionPlanRows } from '../social/session_plan_rows';
@@ -37,6 +37,9 @@ export interface SharedSessionItem {
 	per_side: boolean;
 	tempo: string | null;
 	cue: string | null;
+	repeats: number;
+	rest_s: number | null;
+	side_order: SessionSideOrder;
 }
 
 export interface SharedSession {

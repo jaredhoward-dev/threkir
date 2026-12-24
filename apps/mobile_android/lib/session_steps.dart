@@ -15,10 +15,22 @@
 ///    (left then right); the read view localizes the side word (the engine
 ///    never bakes an English suffix into movementName — that would leak
 ///    untranslated English into a non-English UI).
+///  - an item's `repeats` (invalid -> 1, capped at 20) does its work that many
+///    times, every step carrying its 1-based `repeat` and the item's
+///    `repeatCount`. With `perSide`, `sideOrder` alternate (the default) does
+///    left then right in every repeat; halfway does every left repeat, then
+///    every right.
+///  - `restS` inserts a timed `rest` step between two repeats: after the right
+///    side when alternating, between the repeats of one side when halfway.
+///    None falls between two sides, where the runner has its switch pause, and
+///    none trails the item. Its itemId is `<itemId>:rest`, its movementName
+///    ''. A `rest` item has no repeats.
 ///  - each step carries cumulative time = sum of every prior step's
 ///    contribution plus its own; a `reps` step (or any step with no positive
 ///    duration) contributes 0 to the time estimate (the runner waits on a Done
-///    tap).
+///    tap). In an item with repeats, a timed step that starts on the other
+///    side adds sessionSwitchS first. An item done once leaves its one switch
+///    out, so a plan saved before repeats existed keeps its times.
 ///  - a block repeats its items `rounds` times (invalid -> 1, capped at 10);
 ///    every step carries its 1-based `round` and the block's `roundCount`
 ///    (blockless items are round 1 of 1).
@@ -31,7 +43,9 @@
 ///  - itemId repeats across rounds and inserted rests, so every step also
 ///    carries a `key` unique within the expansion: `<itemId>:<round>[:<side>]`
 ///    for an item, `<blockId>:rest:<round>:<index of the item it follows>`
-///    for an inserted rest. Lists key on it, never on itemId.
+///    for an inserted rest. A repeat after the first appends `:<repeat>`, and
+///    the rest after a repeat is `<itemId>:rest:<round>[:<side>]:<repeat>`.
+///    Lists key on it, never on itemId.
 ///  - a `rest` item is never split into sides.
 ///  - adherence counts neither rest steps nor rest results.
 ///
@@ -41,7 +55,16 @@ library;
 
 enum SessionItemKind { hold, reps, flow, rest }
 
+enum SessionSideOrder { alternate, halfway }
+
+SessionSideOrder sessionSideOrderFromString(String raw) =>
+    raw == 'halfway' ? SessionSideOrder.halfway : SessionSideOrder.alternate;
+
 const int maxSessionRounds = 10;
+const int maxSessionRepeats = 20;
+
+/// The runner's pause between two sides, in seconds.
+const int sessionSwitchS = 3;
 
 class SessionPlanItemInput {
   const SessionPlanItemInput({
@@ -55,6 +78,9 @@ class SessionPlanItemInput {
     this.perSide = false,
     this.tempo,
     this.cue,
+    this.repeats = 1,
+    this.restS,
+    this.sideOrder = SessionSideOrder.alternate,
   });
 
   final String id;
@@ -67,6 +93,9 @@ class SessionPlanItemInput {
   final bool perSide;
   final String? tempo;
   final String? cue;
+  final int repeats;
+  final int? restS;
+  final SessionSideOrder sideOrder;
 }
 
 class SessionPlanBlockInput {
@@ -110,6 +139,8 @@ class SessionStep {
     required this.cumulativeS,
     this.round = 1,
     this.roundCount = 1,
+    this.repeat = 1,
+    this.repeatCount = 1,
   });
 
   /// unique within the expansion: a list key (itemId repeats across rounds).
@@ -133,6 +164,12 @@ class SessionStep {
 
   /// how many rounds the step's block runs (1 for blockless items).
   final int roundCount;
+
+  /// 1-based repeat of the item; a rest carries the repeat it follows.
+  final int repeat;
+
+  /// how many times the item is done in a round (1 for any other rest).
+  final int repeatCount;
 }
 
 class ExpandedSession {
@@ -161,9 +198,9 @@ List<T> _byPosition<T>(List<T> rows, int Function(T) positionOf) {
   return [for (final entry in indexed) entry.value];
 }
 
-int _blockRounds(int rounds) {
-  if (rounds < 1) return 1;
-  return rounds > maxSessionRounds ? maxSessionRounds : rounds;
+int _clampCount(int n, int max) {
+  if (n < 1) return 1;
+  return n > max ? max : n;
 }
 
 ExpandedSession expandSessionSteps(SessionPlanInput plan) {
@@ -175,11 +212,14 @@ ExpandedSession expandSessionSteps(SessionPlanInput plan) {
     SessionSide? side,
     int round,
     int roundCount,
+    int repeat,
+    int repeatCount,
   ) {
     cumulative += _stepDurationS(item.durationS);
     steps.add(
       SessionStep(
-        key: '${item.id}:$round${side == null ? '' : ':${side.name}'}',
+        key: '${item.id}:$round${side == null ? '' : ':${side.name}'}'
+            '${repeat > 1 ? ':$repeat' : ''}',
         itemId: item.id,
         movementName: item.movementName,
         kind: item.kind,
@@ -191,16 +231,64 @@ ExpandedSession expandSessionSteps(SessionPlanInput plan) {
         cumulativeS: cumulative,
         round: round,
         roundCount: roundCount,
+        repeat: repeat,
+        repeatCount: repeatCount,
       ),
     );
   }
 
   void pushItem(SessionPlanItemInput item, int round, int roundCount) {
-    if (item.perSide && item.kind != SessionItemKind.rest) {
-      pushStep(item, SessionSide.left, round, roundCount);
-      pushStep(item, SessionSide.right, round, roundCount);
-    } else {
-      pushStep(item, null, round, roundCount);
+    final isRest = item.kind == SessionItemKind.rest;
+    final repeatCount =
+        isRest ? 1 : _clampCount(item.repeats, maxSessionRepeats);
+    final rest = _stepDurationS(item.restS);
+    final halfway = item.sideOrder == SessionSideOrder.halfway;
+    final sides = item.perSide && !isRest
+        ? const <SessionSide?>[SessionSide.left, SessionSide.right]
+        : const <SessionSide?>[null];
+    final timed = item.kind != SessionItemKind.reps &&
+        _stepDurationS(item.durationS) > 0;
+    final switchS = repeatCount > 1 && timed ? sessionSwitchS : 0;
+
+    final passes = <({SessionSide? side, int repeat})>[
+      if (halfway)
+        for (final side in sides)
+          for (var repeat = 1; repeat <= repeatCount; repeat++)
+            (side: side, repeat: repeat)
+      else
+        for (var repeat = 1; repeat <= repeatCount; repeat++)
+          for (final side in sides) (side: side, repeat: repeat),
+    ];
+
+    for (final (i, pass) in passes.indexed) {
+      final side = pass.side;
+      final prev = i > 0 ? passes[i - 1] : null;
+      if (prev != null && prev.repeat < pass.repeat && rest > 0) {
+        cumulative += rest;
+        steps.add(
+          SessionStep(
+            key: '${item.id}:rest:$round'
+                '${halfway && side != null ? ':${side.name}' : ''}'
+                ':${prev.repeat}',
+            itemId: '${item.id}:rest',
+            movementName: '',
+            kind: SessionItemKind.rest,
+            durationS: rest,
+            reps: null,
+            tempo: null,
+            cue: null,
+            side: null,
+            cumulativeS: cumulative,
+            round: round,
+            roundCount: roundCount,
+            repeat: prev.repeat,
+            repeatCount: repeatCount,
+          ),
+        );
+      } else if (prev != null && prev.side != side) {
+        cumulative += switchS;
+      }
+      pushStep(item, side, round, roundCount, pass.repeat, repeatCount);
     }
   }
 
@@ -236,7 +324,7 @@ ExpandedSession expandSessionSteps(SessionPlanInput plan) {
       (i) => i.position,
     );
     if (items.isEmpty) continue;
-    final roundCount = _blockRounds(block.rounds);
+    final roundCount = _clampCount(block.rounds, maxSessionRounds);
     final restBetween = _stepDurationS(block.restBetweenS);
     final restBetweenRounds =
         _stepDurationS(block.restBetweenRoundsS ?? block.restBetweenS);

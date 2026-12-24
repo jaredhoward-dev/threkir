@@ -16177,6 +16177,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String sessionRunRepeat(int repeat, int total) {
+    return 'Série $repeat sur $total';
+  }
+
+  @override
   String sessionRunNext(String step) {
     return 'Ensuite : $step';
   }

@@ -97,6 +97,8 @@ class _PlanApi extends ApiClient {
         kind: 'hold',
         durationS: 30,
         perSide: false,
+        repeats: 1,
+        sideOrder: 'alternate',
       ),
       SessionPlanItemRow(
         id: 'i1',
@@ -106,6 +108,8 @@ class _PlanApi extends ApiClient {
         kind: 'hold',
         durationS: 30,
         perSide: false,
+        repeats: 1,
+        sideOrder: 'alternate',
       ),
       SessionPlanItemRow(
         id: 'i2',
@@ -115,6 +119,8 @@ class _PlanApi extends ApiClient {
         kind: 'reps',
         reps: 10,
         perSide: false,
+        repeats: 1,
+        sideOrder: 'alternate',
       ),
     ],
     isOfficial: false,

@@ -111,4 +111,35 @@ void main() {
       },
     ]);
   });
+
+  test('createSessionPlan writes each item\'s repeats, rest and side order',
+      () async {
+    await api.createSessionPlan(
+      id: 'plan-1',
+      title: 'Core',
+      items: [
+        (
+          id: 'i1',
+          blockId: null,
+          position: 0,
+          movementName: 'Bird dog',
+          kind: 'hold',
+          durationS: 10,
+          reps: null,
+          perSide: true,
+          tempo: null,
+          cue: null,
+          repeats: 3,
+          restS: 15,
+          sideOrder: 'halfway',
+        ),
+      ],
+    );
+    final write = fake.requests
+        .where((r) => r.$1.url.path.endsWith('/session_plan_items'))
+        .single;
+    final row = (jsonDecode(write.$2) as List).single as Map<String, dynamic>;
+    expect((row['repeats'], row['rest_s'], row['side_order']),
+        (3, 15, 'halfway'));
+  });
 }

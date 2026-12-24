@@ -18,7 +18,8 @@
  * Rules:
  *  - reaching a timed step, whether the step before ran out or was ended with
  *    Done or Skip: the other side of the same item enters `switching` (skipped
- *    when switchS is 0); a repeat of the same item (the next round) runs on
+ *    when switchS is 0); a repeat of the same item (its next repeat, or the
+ *    next round) runs on
  *    with no wait, straight from the rest before it when that rest ran out,
  *    else through `lead_in`; any other step enters `waiting` when
  *    waitBetweenSteps, else `lead_in`. The waits fall between movements, not
@@ -51,6 +52,8 @@
  * (same algorithm, edge cases, outputs, and test count).
  */
 
+import { SESSION_SWITCH_S } from './session_steps';
+
 export type PacingPhase = 'waiting' | 'lead_in' | 'running' | 'paused' | 'switching' | 'done';
 
 export type PacingStatus = 'completed' | 'skipped';
@@ -74,7 +77,7 @@ export interface PacingConfig {
 export const DEFAULT_PACING: PacingConfig = {
 	waitBetweenSteps: true,
 	leadInS: 3,
-	switchS: 3,
+	switchS: SESSION_SWITCH_S,
 	doubleTapMs: 700,
 	backRestartThresholdMs: 2000
 };

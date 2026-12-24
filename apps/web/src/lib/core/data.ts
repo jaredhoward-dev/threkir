@@ -273,6 +273,7 @@ import type {
 	SessionPlan,
 	SessionPlanWithItems,
 	SessionItemKind,
+	SessionSideOrder,
 	ReportTargetKind,
 	GeneralReportTargetKind,
 	OrganiserDisputeTargetKind
@@ -16408,6 +16409,9 @@ export type SessionPlanItemInput = {
 	per_side: boolean;
 	tempo: string | null;
 	cue: string | null;
+	repeats: number;
+	rest_s: number | null;
+	side_order: SessionSideOrder;
 	/// index into the editor's blocks array, or null for a flat (blockless) item.
 	block_index: number | null;
 };
@@ -17670,6 +17674,9 @@ export async function publishSessionAsTemplate(
 					per_side: it.per_side,
 					tempo: it.tempo,
 					cue: it.cue,
+					repeats: it.repeats,
+					rest_s: it.rest_s,
+					side_order: it.side_order,
 					block_index: it.block_id == null ? null : (blockIndexById.get(it.block_id) ?? null)
 				}));
 		})()

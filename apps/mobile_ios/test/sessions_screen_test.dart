@@ -48,6 +48,8 @@ SessionPlanItemRow _item(
       durationS: durationS,
       reps: reps,
       perSide: perSide,
+      repeats: 1,
+      sideOrder: 'alternate',
       cue: cue,
     );
 

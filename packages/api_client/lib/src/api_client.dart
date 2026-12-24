@@ -9956,6 +9956,9 @@ class ApiClient {
             SessionPlanItemRow.colPerSide: it.perSide,
             SessionPlanItemRow.colTempo: it.tempo,
             SessionPlanItemRow.colCue: it.cue,
+            SessionPlanItemRow.colRepeats: it.repeats,
+            SessionPlanItemRow.colRestS: it.restS,
+            SessionPlanItemRow.colSideOrder: it.sideOrder,
           },
       ], onConflict: SessionPlanItemRow.colId);
     }
@@ -13315,7 +13318,8 @@ typedef SessionPlanBlockInput = ({
 
 /// One movement item in a [ApiClient.createSessionPlan] call. [kind] is the raw
 /// `'hold' | 'reps' | 'flow' | 'rest'` wire value; [blockId] references a
-/// [SessionPlanBlockInput.id] (or null for a flat, blockless plan).
+/// [SessionPlanBlockInput.id] (or null for a flat, blockless plan); [sideOrder]
+/// is `'alternate' | 'halfway'`.
 typedef SessionPlanItemInput = ({
   String id,
   String? blockId,
@@ -13327,6 +13331,9 @@ typedef SessionPlanItemInput = ({
   bool perSide,
   String? tempo,
   String? cue,
+  int repeats,
+  int? restS,
+  String sideOrder,
 });
 
 /// One row of the `activities` UNION view (runs + gym_workouts + food_log),
