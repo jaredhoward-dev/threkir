@@ -26,8 +26,8 @@ function body(name: string): string {
 
 test('a row is created, updated or deleted only inside a turn', () => {
 	const calls = [...src.matchAll(/await (createGymWorkout|updateGymWorkout|deleteGymWorkout)\(/g)];
-	assert.equal(calls.length, 5, 'a new writer must take a turn too: add it here');
-	for (const name of ['durableSave', 'discardSession', 'finish']) {
+	assert.equal(calls.length, 7, 'a new writer must take a turn too: add it here');
+	for (const name of ['durableSave', 'discardSession', 'finish', 'saveFinishAgain']) {
 		assert.ok(body(name).includes('inTurn('), `${name} writes outside the queue`);
 	}
 });
@@ -44,4 +44,16 @@ test('the discard marks the session abandoned before it waits, and reads the dra
 test('an autosave that waited its turn checks again whether the session is over', () => {
 	const write = body('writeDraft');
 	assert.ok(write.includes('if (abandoned || saving) return true;'));
+});
+
+test('a draft save that was passed while stalled undoes what it wrote late', () => {
+	const write = body('writeDraft');
+	const created = write.indexOf('await createGymWorkout(');
+	const dropped = write.indexOf("await deleteGymWorkout(created.id, 'for_good')");
+	const kept = write.indexOf('draftId = created.id');
+	assert.ok(created >= 0 && dropped > created && kept > dropped, 'a late first save is removed, not adopted');
+	assert.match(write, /finally \{\s*if \(turn\.overtaken\(\)\) void saveFinishAgain\(\);/);
+	const finish = body('finish');
+	assert.ok(finish.includes('finishedWrite = {'), 'the finish is kept to write again');
+	assert.ok(body('saveFinishAgain').includes('updateGymWorkout(done.id, done.patch, done.sets)'));
 });

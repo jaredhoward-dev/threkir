@@ -22,6 +22,7 @@
 		restoreSessionDraft,
 		resumedStartedAt,
 		serialWrites,
+		type WriteTurn,
 	} from '#lib/gym/gym_session_draft.ts';
 	import RestTimer from './RestTimer.svelte';
 	import Modal from './Modal.svelte';
@@ -67,6 +68,7 @@
 	// for the one before, so none acts on a draft id an earlier write is still
 	// about to set (decisions § 3245).
 	const inTurn = serialWrites();
+	let finishedWrite: { id: string; patch: Parameters<typeof updateGymWorkout>[1]; sets: GymSetInput[] } | null = null;
 
 	// Resuming continues from the last durable save rather than billing the time
 	// the tab was gone, matching resumeSession's elapsed semantics on the run side.
@@ -230,7 +232,7 @@
 		return inTurn(writeDraft);
 	}
 
-	async function writeDraft(): Promise<boolean> {
+	async function writeDraft(turn: WriteTurn): Promise<boolean> {
 		if (abandoned || saving) return true;
 		const sets = buildSets();
 		if (sets.length === 0 && draftId === null) return true;
@@ -244,15 +246,41 @@
 					sets,
 					metadata,
 				});
+				// A save that stalled past its turn was passed by a later save, a
+				// Discard or a Finish, none of which could see this row. Landing
+				// now, it is a second row for the session, so it goes.
+				if (turn.overtaken()) {
+					await deleteGymWorkout(created.id, 'for_good');
+					return false;
+				}
 				draftId = created.id;
 			} else {
-				await updateGymWorkout(draftId, { duration_s: durationS(), metadata }, sets);
+				try {
+					await updateGymWorkout(draftId, { duration_s: durationS(), metadata }, sets);
+				} finally {
+					if (turn.overtaken()) void saveFinishAgain();
+				}
 			}
 			return true;
 		} catch (e) {
 			console.error('gym session durable save failed', e);
 			return false;
 		}
+	}
+
+	// A draft save that was passed while stalled can reach the server after
+	// the Finish that went ahead of it and put the draft marker back on the
+	// finished workout, so the Finish is written once more behind it.
+	function saveFinishAgain(): Promise<void> {
+		return inTurn(async () => {
+			const done = finishedWrite;
+			if (!done) return;
+			try {
+				await updateGymWorkout(done.id, done.patch, done.sets);
+			} catch (e) {
+				console.error('gym session finish re-save failed', e);
+			}
+		});
 	}
 
 	onMount(() => {
@@ -337,21 +365,23 @@
 			// is no longer in flight.
 			const metadata = buildMetadata();
 			const sets = buildSets();
+			const duration_s = durationS();
 			const id = await inTurn(async () => {
 				if (draftId !== null) {
-					await updateGymWorkout(draftId, { duration_s: durationS(), metadata }, sets);
+					await updateGymWorkout(draftId, { duration_s, metadata }, sets);
 					return draftId;
 				}
 				const workout = await createGymWorkout({
 					title: routine.title,
 					started_at: startedAt,
-					duration_s: durationS(),
+					duration_s,
 					sets,
 					metadata,
 				});
 				draftId = workout.id;
 				return workout.id;
 			});
+			finishedWrite = { id, patch: { duration_s, metadata }, sets };
 			abandoned = true;
 			onfinish(id);
 		} catch (e) {
