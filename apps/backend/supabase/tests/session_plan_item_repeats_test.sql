@@ -108,7 +108,7 @@ select results_eq(
   $$ values (1, null::integer) $$, 'and the rest carries no repeats');
 
 select lives_ok($$ select move_to_trash('session_plan', '7a000000-0000-4000-8000-000000000001') $$, 'the plan goes to the trash');
-select lives_ok($$ select restore_deleted_item('session_plan', '7a000000-0000-4000-8000-000000000001') $$, 'and comes back');
+select is((select restore_deleted_item('session_plan', '7a000000-0000-4000-8000-000000000001')), 'restored', 'and comes back');
 select results_eq(
   $$ select repeats, rest_s, side_order from session_plan_items
       where plan_id = '7a000000-0000-4000-8000-000000000001' and movement_name = 'Bird dog' $$,
@@ -121,7 +121,7 @@ update public.deleted_items d
          (select jsonb_agg(e - array['repeats', 'rest_s', 'side_order']) from jsonb_array_elements(d.content -> 'session_plan_items') e))
  where d.item_id = '7a000000-0000-4000-8000-000000000001';
 set local role authenticated;
-select lives_ok($$ select restore_deleted_item('session_plan', '7a000000-0000-4000-8000-000000000001') $$, 'one trashed before the columns existed comes back');
+select is((select restore_deleted_item('session_plan', '7a000000-0000-4000-8000-000000000001')), 'restored', 'one trashed before the columns existed comes back');
 reset role;
 select results_eq(
   $$ select repeats, rest_s, side_order from session_plan_items
