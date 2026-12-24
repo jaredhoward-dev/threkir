@@ -8393,6 +8393,9 @@ class SessionPlanItemRow {
   static const String colPerSide = 'per_side';
   static const String colTempo = 'tempo';
   static const String colCue = 'cue';
+  static const String colRepeats = 'repeats';
+  static const String colRestS = 'rest_s';
+  static const String colSideOrder = 'side_order';
 
   final String id;
   final String planId;
@@ -8405,6 +8408,9 @@ class SessionPlanItemRow {
   final bool perSide;
   final String? tempo;
   final String? cue;
+  final int repeats;
+  final int? restS;
+  final String sideOrder;
 
   const SessionPlanItemRow({
     required this.id,
@@ -8418,6 +8424,9 @@ class SessionPlanItemRow {
     required this.perSide,
     this.tempo,
     this.cue,
+    required this.repeats,
+    this.restS,
+    required this.sideOrder,
   });
 
   factory SessionPlanItemRow.fromJson(Map<String, dynamic> json) => SessionPlanItemRow(
@@ -8432,6 +8441,9 @@ class SessionPlanItemRow {
     perSide: (json['per_side'] as bool?) ?? false,
     tempo: json['tempo'] as String?,
     cue: json['cue'] as String?,
+    repeats: (json['repeats'] as num).toInt(),
+    restS: (json['rest_s'] as num?)?.toInt(),
+    sideOrder: json['side_order'] as String,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8446,6 +8458,9 @@ class SessionPlanItemRow {
     colPerSide: perSide,
     colTempo: tempo,
     colCue: cue,
+    colRepeats: repeats,
+    colRestS: restS,
+    colSideOrder: sideOrder,
   };
 
   SessionPlanItemRow copyWith({
@@ -8460,6 +8475,9 @@ class SessionPlanItemRow {
     bool? perSide,
     String? tempo,
     String? cue,
+    int? repeats,
+    int? restS,
+    String? sideOrder,
   }) => SessionPlanItemRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
@@ -8472,6 +8490,9 @@ class SessionPlanItemRow {
     perSide: perSide ?? this.perSide,
     tempo: tempo ?? this.tempo,
     cue: cue ?? this.cue,
+    repeats: repeats ?? this.repeats,
+    restS: restS ?? this.restS,
+    sideOrder: sideOrder ?? this.sideOrder,
   );
 }
 

@@ -7126,7 +7126,10 @@ export type Database = {
           per_side: boolean
           plan_id: string
           position: number
+          repeats: number
           reps: number | null
+          rest_s: number | null
+          side_order: string
           tempo: string | null
         }
         Insert: {
@@ -7139,7 +7142,10 @@ export type Database = {
           per_side?: boolean
           plan_id: string
           position: number
+          repeats?: number
           reps?: number | null
+          rest_s?: number | null
+          side_order?: string
           tempo?: string | null
         }
         Update: {
@@ -7152,7 +7158,10 @@ export type Database = {
           per_side?: boolean
           plan_id?: string
           position?: number
+          repeats?: number
           reps?: number | null
+          rest_s?: number | null
+          side_order?: string
           tempo?: string | null
         }
         Relationships: [
