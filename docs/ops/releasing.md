@@ -783,6 +783,14 @@ and install from there.
   course" on `/admin/park-alerts` sends `p_reopens_on`, and
   `/admin/park-alerts/activity` calls a function only migration
   `20280422140000` has.
+- **Goal times in plan changes and older gym sets need `backend@*` before
+  `web@*` and the phone builds** ([decisions § 3229](../architecture/decisions.md),
+  [§ 3230](../architecture/decisions.md)). Both read `goal` on `plan_changes`
+  and `plan_change_drafts` (migration `20280504100000`); an older database
+  refuses the unknown column, so the list of app changes fails to load. The
+  gym records and exercise pages call `gym_exercise_sets` (migration
+  `20280505100000`) once an account has a hundred workouts; without it they
+  show a notice and Retry.
 - **Recently deleted needs `backend@*` before `worker@*`**
   ([decisions § 3202](../architecture/decisions.md)): the data export reads
   `deleted_items` (migration `20280422110000`).
