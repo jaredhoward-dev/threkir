@@ -766,8 +766,8 @@ busy by its class, that the runner was happy to use. `POST /cycle` now takes
 | Field | Where | Meaning |
 |---|---|---|
 | `allowedStreets` | request, optional | up to 3 street names, each 1 to 80 characters once trimmed. Absent, `null` or `[]` means none. More than 3, a non-string, or a blank or over-long name is a 400 under any preference. A well-formed list is ignored unless the preference is `quiet_strict` |
-| `allowedStreetsUsed` | strict loop served, and it travels at least one | the allowed names the loop travels, spelled as the request spelled them, each once, in running order |
-| `allowedStreetsNotFound` | strict asked for, served or not, and at least one name was not found | the allowed names no busy road within reach of the start carries, spelled as the request spelled them |
+| `allowedStreetsUsed` | strict loop served, and the request sent at least one name | the allowed names the loop travels, spelled as the request spelled them, each once, in running order. `[]` when it travels none. Omitted when no name was sent, under another preference, and when strict was not served |
+| `allowedStreetsNotFound` | `quiet_strict` asked for with at least one name, served or not | the allowed names the map could not place, spelled as the request spelled them. `[]` when every name was found. Omitted when no name was sent and under another preference |
 
 - **Matching.** A name allows the busy roads whose map name (or `ref`, for a
   road with no name) equals it after trimming, lower-casing and collapsing runs
@@ -784,14 +784,18 @@ busy by its class, that the runner was happy to use. `POST /cycle` now takes
   held to the cap of 2, whether the runner is on a quiet street or an allowed
   one. A barred road (private, a car park aisle) stays barred under any name.
 - **Not found.** A name is not found when no busy road carries it, or when none
-  that does is on the quiet network measured from the start. When the network
-  could not be measured in time, only names the extract lacks altogether are
-  listed. A quiet street named in the list matches no busy road and is listed
-  too: it needed no allowing.
+  that does is on the quiet network measured from the start. The second test
+  applies only when the network was measured whole. When it stopped at its
+  200 km cap, when the start is on no quiet street, or when there was no time to
+  measure, only names the extract lacks altogether are listed. A quiet street
+  named in the list matches no busy road and is listed too. A missing field
+  means the list was not read, never that nothing was found.
 - **A crossing made from an allowed street** takes its `roadName` and
   `roadClass` from the busiest road at the node that is not allowed. Its
-  `control` is `none_mapped` where fewer than two quiet streets meet there,
-  because controls are worked out at build time for those nodes only.
+  `control` is the mapped signal or all-way stop where differently named busy
+  roads meet; markings are not claimed there and read `none_mapped`, because the
+  mapped crosswalk may be the one over the allowed street. Those junctions cost
+  10 bytes each in the crossing table; the total on a real extract is unmeasured.
 - **Cost.** One 9-byte row per busy directed edge, built in the same pass. A
   request that allows a street searches a shallow copy of the graph that shares
   every slice, so the graph stays immutable and nothing is copied per request.
