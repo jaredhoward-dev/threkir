@@ -222,7 +222,7 @@ const handler = makeMcpHandler({
     const { data, error } = await userClient(token)
       .from('session_plans')
       .select(
-        `${SESSION_PLAN_COLUMNS}, wait_between_steps, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue)`,
+        `${SESSION_PLAN_COLUMNS}, wait_between_steps, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue, repeats, rest_s, side_order)`,
       )
       .eq('author_id', userId)
       .eq('id', planId)
