@@ -592,7 +592,7 @@ Several private formatters were extracted from stateful classes into top-level p
 
 The Dart twin of web `core/undo_queue.test.ts`, case for case in the same order (parity pair, decisions § 523). Same fake clock + timer pair, so every assertion is deterministic; same properties — `defer` does NOT commit, `undo` cancels the mutation entirely, the window elapsing commits and does not restore, a failed commit restores AND reports, but one that fails after the account that queued it signed out (or another signed in) is only logged, the owner being the account at defer time, a second destruction commits the first and disarms its timer (one slot), a stale `undo` after the window closed is a no-op, `flush` is idempotent and waits for a commit the window timer or a displacing `defer` already started (so its failure restores and reports before a sign-out that awaits it), `pause`/`resume` spend only the remaining time and keep `id` + `windowMs` stable, a `0` window arms no timer, a negative window clamps to no-limit, and `undoWindowSFromPref` round-trips every offered choice while absent / corrupt / unrecognised values fall back to 8 s and **never** to no-limit. The Dart corrupt-value list additionally covers `8.5` and `true`, which JS's `typeof`/`Number.isFinite` gate rejects for free.
 
-### `apps/mobile_android/test/undo_bar_test.dart` — 14 tests
+### `apps/mobile_android/test/undo_bar_test.dart` — 19 tests
 
 The mobile host, and the accessibility measurement the host's design rests on. Wiring: the pill appears while the mutation is held, Undo cancels it and banners "Restored", the dismiss button commits now, a failed commit restores and reports, a second destruction takes the one slot, and `undo_window_s = 0` / a corrupt value behave as the pref contract says.
 
@@ -744,7 +744,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,129 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,132 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1182,7 +1182,7 @@ Pure tests for the Open Food Facts client (`food_search.ts`, injectable-fetcher 
 
 Pure tests for the daily nutrition aggregation (`nutrition_totals.ts`; Dart twin `nutrition_totals_test.dart`). `sumMacros` sums fields treating null as zero (zeros for an empty day); `groupByMealSlot` orders slots and omits empty ones (null slot folds into snack); `ringFraction` clamps to [0,1] and returns null on a missing/zero target.
 
-### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (84 widget) · `nutrition_log_sheet_test.dart` (65 widget)
+### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (87 widget) · `nutrition_log_sheet_test.dart` (65 widget)
 
 Dart twins of the web nutrition pure logic (equal counts) plus the mobile-only screen/widget coverage: `nutrition_screen_test.dart` (four meals, summary and water with nothing logged, a logged food under its meal with calories, water increment, and what the page must not get wrong: a loading or failed day never reads as 0 or empty, a usual food lands on the tapped day and account and Undo takes back only it, a stuck push holds up no refresh, one account's data never shows for another) and `nutrition_log_sheet_test.dart` (recent and saved foods added in one tap with the form staying open, manual entry logs to the store, Open Food Facts results render via the injected fetcher, and the barcode camera page keeps its back button, title and hint clear of the status and 3-button nav bars while the camera runs under both). Each new part of the page has its own suite: `nutrition_day_picker_test.dart`, `nutrition_summary_card_test.dart`, `nutrition_meal_card_test.dart`, `nutrition_water_card_test.dart`, `nutrition_edit_sheet_test.dart` and `food_memory_test.dart`. The iOS twin runs the same files byte-for-byte.
 
@@ -3712,6 +3712,10 @@ Pins migration `20280501100000` (decisions § 3224). A run with a row in every k
 ### `apps/mobile_android/test/gym_older_history_test.dart` — 9 tests
 
 The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out; a badge and the records list judged against an older lift; and a failed read that keeps what loaded, offers Retry, and claims neither "no history" nor a record it could not check.
+
+### Deletes on the phone (decisions § 3226)
+
+`trash_deletes_test.dart` (each store's queued delete against the switch, failures, for good, two phones, a restore elsewhere, and that only `sendDelete` deletes), `delete_item_dialog_test.dart` (the dialog in each state, 320 dp at 2x in every language), `delete_dialog_guard_test.dart` (no plain delete dialog) and `packages/api_client/test/move_to_trash_test.dart`. `undo_bar_test.dart` and `nutrition_screen_test.dart` cover the second button on the food bar.
 
 ### `apps/web/src/lib/core/capped_reads.test.ts` — 11 tests
 
