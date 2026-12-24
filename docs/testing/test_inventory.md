@@ -1733,7 +1733,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,088 declared tests across 765 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,091 declared tests across 765 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3623,7 +3623,7 @@ Two `testWidgets` added in the group "pressing a row lands on its screen" (the f
 
 Two more in that group for the posted group run (issue #1623, decisions § 2982): an event row flagged `host_run` opens `GroupRunScreen` for its id and not `EventDetailScreen`, even with a host club's slug in its details; an event row with `host_run` false still opens `EventDetailScreen` on its club's slug. One in the group "This week near you row": pressing a posted run opens `GroupRunScreen`.
 
-### `apps/mobile_android/test/today_first_run_test.dart` — 21 tests
+### `apps/mobile_android/test/today_first_run_test.dart` — 25 tests
 
 Four added in the group "Near you on the runless Home (#1596)": the section sits under the welcome block and asks before it knows a place; it is not shown to a runner with runs; it is not shown without a client to read with; and the block with rows fits a 320 dp phone at 1.5x text. A failed food read says so, and Retry reads again (decisions § 3230).
 
@@ -3661,7 +3661,7 @@ A seeded runner with runs on `/dashboard`, the place a remembered Explore map vi
 
 Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off the connector's four deletes delete for good, answer no `restorable_until` and leave the trash empty. On, every refusal still refuses and puts nothing there; each item goes in whole for 28 days, a restore gives identical rows and an app may undo it again, also after its request record was cleared; food covers the repeated delete, a restore and an undo of one entry in either order, the undo twice, another runner's id and ordinary request ids, delete for good and consent withdrawal; no daily limit is spent; the connector role reaches nothing in the trash. A run's or a meal's request sent again after the runner or an app deleted it is refused and spends no slot, and answers the run again once it is restored.
 
-### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 44 tests
+### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 55 tests
 
 Pins migration `20280426100000` (decisions § 3216). An app nobody chose for reads as `add`, and one approved on an older page cannot be given `edit`; only the runner's own session sets a level, for a connected app of theirs. Every volatile function `mcp_connector` may execute, taken from the catalogue and called, refuses a read-only app; `add` is refused only ending a plan and the two saved route writes, and `edit` nothing. A renewed grant drops `edit` and keeps `read`, removal and account deletion clear the row, the export carries it, and with the switch off nothing can be set and `edit` does not count.
 
