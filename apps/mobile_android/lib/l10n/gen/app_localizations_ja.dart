@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -503,6 +504,29 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other:
           '$count件のランはこのスマートフォンにあり、まだアップロードされていません。サインインしてオンラインになると自動でアップロードされます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランに地図がありません。アーカイブ内のファイルを読み取れませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'これらのランを表示';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ほかに$count件ありますが、一覧には表示されていません。',
     );
     return '$_temp0';
   }

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -579,6 +580,33 @@ class AppLocalizationsFr extends AppLocalizations {
           '$count courses sont sur ce téléphone et restent à envoyer. L\'envoi se fait tout seul dès que vous êtes connecté et en ligne.',
       one:
           '$count course est sur ce téléphone et reste à envoyer. L\'envoi se fait tout seul dès que vous êtes connecté et en ligne.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont là sans leur carte, car leurs fichiers dans l\'archive n\'ont pas pu être lus.',
+      one:
+          '$count course est là sans sa carte, car son fichier dans l\'archive n\'a pas pu être lu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Afficher ces courses';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count autres ne sont pas listées.',
+      one: '$count autre n\'est pas listée.',
     );
     return '$_temp0';
   }
@@ -24657,8 +24685,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone verte. Suivez les flèches sur $n tours de la boucle et terminez dans la zone rouge.',
-      one:
-          'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
+      one: 'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
     );
     return '$_temp0';
   }
@@ -24670,8 +24697,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches sur $n tours de la boucle et terminez dans cette même zone.',
-      one:
-          'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
+      one: 'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
     );
     return '$_temp0';
   }

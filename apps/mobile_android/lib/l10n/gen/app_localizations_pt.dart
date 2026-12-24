@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -584,6 +585,33 @@ class AppLocalizationsPt extends AppLocalizations {
           '$count corridas estão neste telemóvel e falta carregar. São carregadas sozinhas quando tiver sessão iniciada e ligação.',
       one:
           '$count corrida está neste telemóvel e falta carregar. É carregada sozinha quando tiver sessão iniciada e ligação.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão cá sem o mapa, porque os ficheiros delas na exportação não puderam ser lidos.',
+      one:
+          '$count corrida está cá sem o mapa, porque o ficheiro dela na exportação não pôde ser lido.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Ver estas corridas';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mais $count não aparecem na lista.',
+      one: 'Mais $count não aparece na lista.',
     );
     return '$_temp0';
   }
@@ -24621,8 +24649,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           'Comece a gravar na caixa de partida. Siga as setas $n voltas ao circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
@@ -29248,6 +29275,33 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
           '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
       one:
           '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão aqui sem o mapa, porque os arquivos delas no arquivo do Strava não puderam ser lidos.',
+      one:
+          '$count corrida está aqui sem o mapa, porque o arquivo dela no arquivo do Strava não pôde ser lido.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Ver estas corridas';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mais $count não aparecem na lista.',
+      one: 'Mais $count não aparece na lista.',
     );
     return '$_temp0';
   }
@@ -53267,8 +53321,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other:
           'Comece a gravar na caixa de largada. Siga as setas por $n voltas no circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
