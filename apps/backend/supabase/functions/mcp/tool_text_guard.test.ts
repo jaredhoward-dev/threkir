@@ -86,6 +86,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   goals: {} as McpDeps['goals'],
   gymWrites: {} as McpDeps['gymWrites'],
   planDrafts: {} as McpDeps['planDrafts'],
+  gear: {} as McpDeps['gear'],
 };
 
 const GATED_TOOLS = [
@@ -97,6 +98,8 @@ const GATED_TOOLS = [
   'set_goals',
   'create_gym_routine',
   'draft_training_plan',
+  'list_gear',
+  'retire_gear',
 ];
 
 function jwt(payload: Record<string, unknown>): string {

@@ -2375,7 +2375,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] Run detail on a wide phone layout (840 dp and up): the map-match status under the map pane is not measured by a test.
 - [ ] `eventCourseRunAfter` (2 hours) on the phone copies `private.event_course_times_after()`; change both together. A page left open past the window keeps Run this course until it rebuilds.
 - [ ] The phone's group run form does not open its pin map on the view Explore was left at, as web's does.
-- [ ] #1647: owner to decide on the closure-feed order proposed in `docs/features/park_closure_feeds.md` (decisions § 3144); the NPS key and schedule entry are the first step.
+- [ ] #1647: owner to decide on the closure-feed order proposed in `docs/features/park_closure_feeds.md` (decisions § 3144, order of work in § 3199); the NPS key and schedule entry are the first step.
 
 ## Group run course on the Run page, map seats, translations, Strava (2026-12-22, decisions § 3145 to § 3149)
 
@@ -2485,15 +2485,18 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] A run the indoor repair marks keeps a `metadata.distance_map_matched_m` the worker measured before; the road-distance job skips indoor runs but nothing clears the stored figure.
 - [ ] Not checked on a phone: whether a phone holding its own synced copy of a repaired run pulls the new `indoor` key or writes its older metadata back on the next edit.
 - [ ] **First CI run:** migration `20280421100000`, pgTAP `imports_count_everywhere_test.sql` and `mark_stored_strava_runs_indoor_test.sql` were written without a local stack.
-- [ ] graph_cycle: a junction that already had a crossing row (two quiet streets meet there) may still credit a marked crossing that lies over the allowed street, and the rows added where differently named busy roads meet (10 bytes each) have no memory figure on a real extract; measure on the Virginia extract (decisions § 3231).
-- [ ] graph_cycle: `largestQuietLoop` may travel an allowed street and the response does not say which; add `allowedStreetsUsed` inside the offer if the page needs it (decisions § 3231).
-- [ ] graph_cycle: allowed-street matching and the 9-byte busy-edge table have only run on synthetic graphs. Measure boot memory and match real names (abbreviations such as "St", roads split into differently named ways, `ref`-only roads) on a real extract (decisions § 3231).
-- [ ] **Quiet streets on web (issue #1646, decisions § 3232)** is tested against a mocked endpoint only: try it against a deployed sidecar on a real map extract.
-- [ ] **The route assistant cannot ask for quiet streets** (`ROUTE_PREFERENCES` excludes `quiet_strict`, decisions § 3232), and the crossings are listed in text only, not marked on the map.
-- [ ] **Phone Generate loop has no allow-a-street control** (web has one, decisions § 3232, § 3233).
-- [ ] **Have the i18n-checker agent review the web quiet-streets strings** in the six non-English locales; they were translated in the lane without a second pass (decisions § 3232).
-- [ ] Phone Generate loop: show the rest of the strict reply (`runOnceShare`, `turnArounds`, `quietNetworkM`) and the loop-poor `largestLoopM` choice; draw each busy-road crossing as a map marker (issue #1646, decisions § 3233).
-- [ ] Phone Generate loop: decide whether a 403 `pro_required` should say so (paywall registry entry) instead of the generic "preference could not be used" banner (decisions § 3233).
+- [ ] **Connector gear edits wait for the levels (#1684 P5.4, P3.2, decisions § 3198).** The wording for all four gear abilities is published: the read in `ai-connector-more-reads`, the add in `ai-connector-writes-gear`, retiring and tagging in `ai-connector-edits`, the last only for an assistant the runner gave the editing level. `retire_gear` and `tag_run_gear` are built behind `mcp_gear_edit`, which `check_prod_config.mjs` holds off (`HELD_OFF`) until the per-app level check is in `private.mcp_gear_edit_caller()`. Land that check with P3.2 and remove the `HELD_OFF` entry in the same change.
+- [ ] **Connector gear on the phone (#1684 P5.4).** Check on a device that an item added, retired or tagged through the connector shows on the phone's gear list and the run's gear chips without a relaunch (the phone keeps gear in an `OfflineSyncStore`).
+- [ ] **Connector gear and the levels (#1684 P3.2).** When per-app levels land, `mcp_add_gear` needs "Add" in `private.mcp_gear_caller()`; the edit level for retire and tag is the line above.
+- [ ] graph_cycle: a junction that already had a crossing row (two quiet streets meet there) may still credit a marked crossing that lies over the allowed street, and the rows added where differently named busy roads meet (10 bytes each) have no memory figure on a real extract; measure on the Virginia extract (decisions § 3244).
+- [ ] graph_cycle: `largestQuietLoop` may travel an allowed street and the response does not say which; add `allowedStreetsUsed` inside the offer if the page needs it (decisions § 3244).
+- [ ] graph_cycle: allowed-street matching and the 9-byte busy-edge table have only run on synthetic graphs. Measure boot memory and match real names (abbreviations such as "St", roads split into differently named ways, `ref`-only roads) on a real extract (decisions § 3244).
+- [ ] **Quiet streets on web (issue #1646, decisions § 3245)** is tested against a mocked endpoint only: try it against a deployed sidecar on a real map extract.
+- [ ] **The route assistant cannot ask for quiet streets** (`ROUTE_PREFERENCES` excludes `quiet_strict`, decisions § 3245), and the crossings are listed in text only, not marked on the map.
+- [ ] **Phone Generate loop has no allow-a-street control** (web has one, decisions § 3245, § 3246).
+- [ ] **Have the i18n-checker agent review the web quiet-streets strings** in the six non-English locales; they were translated in the lane without a second pass (decisions § 3245).
+- [ ] Phone Generate loop: show the rest of the strict reply (`runOnceShare`, `turnArounds`, `quietNetworkM`) and the loop-poor `largestLoopM` choice; draw each busy-road crossing as a map marker (issue #1646, decisions § 3246).
+- [ ] Phone Generate loop: decide whether a 403 `pro_required` should say so (paywall registry entry) instead of the generic "preference could not be used" banner (decisions § 3246).
 - [ ] Phone Generate loop: the dialog body string `routeBuilderLoopDialogBody` still says "we'll build a radial loop", which is only true of the on-device fallback; reword in all seven locales.
 - [ ] Phone Generate loop: run once on a device against preview (signed-in Pro, free, airplane mode) and confirm the 25 s bound is right for the Lambda's worst case.
 - [ ] Have the i18n-checker agent review the 22 `routeBuilderLoop*` strings in de/fr/es/ja/pt-PT/pt-BR; they were translated in the lane without a second pass.

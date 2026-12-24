@@ -3340,6 +3340,16 @@ insert into private.feature_flags (name, enabled) values ('mcp_training_write', 
 insert into private.feature_flags (name, enabled) values ('mcp_goal_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
+-- The shoe and bike tools and their four functions are fail-closed behind
+-- their own flag, which no migration writes (decisions § 3198).
+insert into private.feature_flags (name, enabled) values ('mcp_gear', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- Retiring an item and tagging a run sit behind a second flag, which stays off
+-- in production until the per-app levels are checked (decisions § 3198).
+insert into private.feature_flags (name, enabled) values ('mcp_gear_edit', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
 -- ─────────────── Claude connector gym routines (20280315100000) ───────────────
 --
 -- create_gym_routine and delete_gym_routine, and the RPCs behind them, are
