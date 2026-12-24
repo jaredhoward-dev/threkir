@@ -7383,6 +7383,7 @@ export const messages = {
 	"session.run.title": "Acompanhar",
 	"session.run.start": "Iniciar sessão",
 	"session.run.round": "Ronda {round} de {total}",
+	"session.run.repeat": "Série {repeat} de {total}",
 	"session.run.step": "{name}",
 	"session.run.done": "Concluir movimento",
 	"session.run.endRest": "Terminar descanso",

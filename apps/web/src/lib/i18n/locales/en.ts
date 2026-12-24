@@ -7403,6 +7403,7 @@ export const en = {
 	"session.run.title": "Follow along",
 	"session.run.start": "Start session",
 	"session.run.round": "Round {round} of {total}",
+	"session.run.repeat": "Repeat {repeat} of {total}",
 	"session.run.step": "{name}",
 	"session.run.done": "Finish move",
 	"session.run.endRest": "End rest",
