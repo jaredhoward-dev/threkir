@@ -45,8 +45,8 @@ class RunDeleteRecord {
   final DateTime? until;
   final String? token;
 
-  /// What the runner was told would happen to the run. Written down because
-  /// the delete can go out long after they were asked.
+  /// What the runner was told about it. Written down because the delete can go
+  /// out long after they were asked.
   final DeletePromise promise;
 
   bool get wanted =>
@@ -409,10 +409,6 @@ class RunDeleteLog {
     try {
       final parts = name.split('~');
       if (parts.length != 5 && parts.length != 6) return null;
-      final promise = parts.length == 6
-          ? DeletePromise.fromWire(parts[5])
-          : DeletePromise.none;
-      if (parts.length == 6 && promise == DeletePromise.none) return null;
       final state = RunDeleteState.values.asNameMap()[parts[1]];
       if (state == null) return null;
       final until = int.tryParse(parts[3]);
@@ -424,7 +420,7 @@ class RunDeleteLog {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(until, isUtc: true),
         token: parts[4].isEmpty ? null : parts[4],
-        promise: promise,
+        promise: DeletePromise.fromWire(parts.elementAtOrNull(5)),
       );
     } on FormatException {
       return null;

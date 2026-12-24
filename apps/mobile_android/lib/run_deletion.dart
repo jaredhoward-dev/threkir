@@ -13,10 +13,10 @@ import 'run_delete_log.dart';
 /// Send one queued delete ([LocalRunStore.sendDelete]). The screens and the
 /// sync's drain both go through here.
 ///
-/// The run goes to Recently deleted unless the runner was told the delete is
-/// permanent, or its switch is off; then it is deleted at once, unless they
-/// were told it can be restored, which throws [DeleteNotKept]. [onTrashed] is
-/// told when it went there (decisions § 3237).
+/// The run goes to Recently deleted, or is deleted at once, as the runner was
+/// told ([DeletePromise]); a restore that cannot be kept throws
+/// [DeleteNotKept] with the run left alone. [onTrashed] is told when it went
+/// there (decisions § 3237).
 Future<bool> sendRunDelete(
   ApiClient api,
   LocalRunStore store,
@@ -59,7 +59,7 @@ bool _answered(Object e) =>
 
 /// The account will not delete this run: it is still being recorded, or its
 /// fundraiser has donations.
-bool _inUse(Object e) => e is PostgrestException && e.code == '55006';
+bool runDeleteInUse(Object e) => e is PostgrestException && e.code == '55006';
 
 /// What [deleteRunsEverywhere] did with each run: gone, waiting for the server,
 /// or kept by the runner meanwhile. [trashed] are the deleted ones that can be
@@ -88,9 +88,9 @@ typedef RunDeletionOutcome = ({
 /// kept on another device since; the server is asked which. Back there, it is
 /// deleted like any other. Not there, or no answer, only the copy here goes.
 ///
-/// [promise] is what the runner was told. If it was that they can restore the
-/// runs, and that has been switched off since, nothing more is deleted and the
-/// rest come back as `off`.
+/// [promise] is what the runner was told. If they were offered a restore and
+/// that has been switched off since, nothing more is deleted and the rest come
+/// back as `off`.
 ///
 /// Signed out, only the copy here goes, but a delete an account is still owed
 /// stays queued for it. Throws when the deletes cannot be written down; then
@@ -148,7 +148,7 @@ Future<RunDeletionOutcome> deleteRunsEverywhere(
         break;
       } catch (e) {
         debugPrint('delete: $id not deleted from the account: $e');
-        if (!_inUse(e)) continue;
+        if (!runDeleteInUse(e)) continue;
         // Left in the queue it would be refused on every sync.
         inUse.add(id);
         await store.clearPendingRemoteDelete(id);

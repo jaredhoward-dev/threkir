@@ -247,10 +247,12 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 100),
           EnginePhase.sendSemanticsUpdate, const Duration(seconds: 2));
       expect(find.byType(RunDetailScreen), findsNothing);
-      expect(api.sent, [
-        if (on == false) 'erase a',
-        on == true ? 'move a' : 'remove a',
-      ]);
+      expect(api.sent, switch (on) {
+        true => ['move a'],
+        // It said nothing brings it back, so an older copy goes as well.
+        false => ['erase a', 'remove a'],
+        null => ['remove a'],
+      });
       expect(shows('You can restore it for 28 days'), on == true);
       expect(store.hasRun('a'), isFalse);
     });

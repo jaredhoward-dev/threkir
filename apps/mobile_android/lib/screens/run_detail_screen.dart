@@ -3859,12 +3859,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final l10n = AppLocalizations.of(context);
     var again = true;
     while (again) {
-      final promise = await confirmDeleteRuns(context,
+      final answer = await confirmDeleteRuns(context,
           api: widget.apiClient, store: widget.runStore, ids: {run.id});
-      if (promise == null || _deleting || !mounted || !context.mounted) return;
+      if (answer == null || _deleting || !mounted || !context.mounted) return;
       setState(() => _deleting = true);
       try {
-        again = await _deleteConfirmed(context, l10n, promise);
+        again = await _deleteConfirmed(context, l10n, answer);
       } finally {
         if (mounted) setState(() => _deleting = false);
       }

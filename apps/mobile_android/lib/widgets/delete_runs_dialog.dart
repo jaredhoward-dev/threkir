@@ -9,8 +9,9 @@ import 'confirm_destructive.dart';
 import 'delete_item_dialog.dart';
 
 /// Asks before deleting [ids], one or many, and answers what the runner was
-/// told, or null when they back out. [confirmDeleteItem] for runs, which live in a store of their own
-/// and are deleted in bulk (decisions § 3237).
+/// told, which the delete then has to keep to, or null when they back out.
+/// [confirmDeleteItem] for runs, which live in a store of their own and are
+/// deleted in bulk (decisions § 3237).
 Future<DeletePromise?> confirmDeleteRuns(
   BuildContext context, {
   required ApiClient? api,
@@ -38,15 +39,15 @@ Future<DeletePromise?> confirmDeleteRuns(
     );
     return choice?.promise;
   }
+  var promise = DeletePromise.none;
   final String body;
-  var told = DeletePromise.none;
   if (elsewhere) {
     body = one
         ? l10n.runDetailDeletedElsewhereDeleteBody
         : l10n.historyDeleteElsewhereBody;
   } else if (on == false || neverSent == ids.length || api?.userId == null) {
+    promise = DeletePromise.forGood;
     body = one ? l10n.runDetailDeleteBody : l10n.historyDeleteConfirmBody;
-    if (on == false) told = DeletePromise.forGood;
   } else {
     body = one ? l10n.recentlyDeletedRunBody : l10n.recentlyDeletedRunsBody;
   }
@@ -56,5 +57,5 @@ Future<DeletePromise?> confirmDeleteRuns(
     body: body,
     confirmLabel: confirmLabel,
   );
-  return ok ? told : null;
+  return ok ? promise : null;
 }

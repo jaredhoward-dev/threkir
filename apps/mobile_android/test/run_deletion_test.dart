@@ -10,7 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../lib/backup.dart';
 import '../lib/deleted_items.dart';
 import '../lib/local_run_store.dart';
-import '../lib/offline_sync_store.dart' show OfflineSyncStore;
+import '../lib/offline_sync_store.dart';
 import '../lib/run_delete_log.dart';
 import '../lib/run_deletion.dart';
 import '../lib/runs_csv_export.dart';
@@ -572,28 +572,6 @@ void main() {
       await expectGone('a');
     });
 
-    test('offline, told it can be restored, and switched off before it is '
-        'sent: the run is back and they are told', () async {
-      final told = <(DeletedItemKind, String)>[];
-      OfflineSyncStore.onDeleteNotKept = (k, name) => told.add((k, name));
-      addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
-      api.moveError = const SocketException('offline');
-      await deleteRunsEverywhere(api, store, ['a'],
-          promise: DeletePromise.restorable);
-      api
-        ..moveError = null
-        ..trashOn = false;
-      final later = await open();
-      await sync(later);
-      expect(api.asked, isEmpty);
-      expect(api.holds, contains('a'));
-      expect(later.hasRun('a'), isTrue);
-      expect(later.pendingRemoteDeleteIds, isEmpty);
-      expect(told, [(DeletedItemKind.run, '')]);
-      await sync(later);
-      expect(told, hasLength(1));
-    });
-
     test('a run that never left the phone is simply removed', () async {
       api.holds.remove('a');
       await store.save(_run('a'));
@@ -644,6 +622,47 @@ void main() {
       expect(out.kept, {'a'});
       expect(store.hasRun('a'), isTrue);
       expect((await open()).pendingRemoteDeleteIds, isEmpty);
+    });
+
+    test('promised a restore offline, and there is none when it is sent: the '
+        'run comes back and the runner is told', () async {
+      final told = <(DeletedItemKind, String)>[];
+      OfflineSyncStore.onDeleteNotKept = (kind, name) => told.add((kind, name));
+      addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
+      api.moveError = const SocketException('offline');
+      await deleteRunsEverywhere(api, store, ['a'],
+          promise: DeletePromise.restorable);
+      api.moveError = null;
+      api.trashOn = false;
+      final later = await open();
+      expect(await drainPendingDeletes(api, later), isTrue);
+      expect(api.asked, isEmpty);
+      expect(api.holds, contains('a'));
+      expect(later.hasRun('a'), isTrue);
+      expect(later.pendingRemoteDeleteIds, isEmpty);
+      expect(told, [(DeletedItemKind.run, '')]);
+    });
+
+    test('a queued delete the account refuses brings the run back too',
+        () async {
+      api.moveError = const SocketException('offline');
+      await deleteRunsEverywhere(api, store, ['a']);
+      api.moveError =
+          const PostgrestException(message: 'in use', code: '55006');
+      expect(await drainPendingDeletes(api, store), isTrue);
+      expect(store.hasRun('a'), isTrue);
+      expect(store.pendingRemoteDeleteIds, isEmpty);
+    });
+
+    test('told nothing, a queued delete follows the switch as it is when sent',
+        () async {
+      api.moveError = const SocketException('offline');
+      await deleteRunsEverywhere(api, store, ['a']);
+      api.moveError = null;
+      api.trashOn = false;
+      await sync(store);
+      await expectGone('a');
+      expect(api.asked, ['a']);
     });
 
     test('a session that ends on the way does not count as a delete', () async {

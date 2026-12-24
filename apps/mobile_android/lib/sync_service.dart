@@ -8,13 +8,13 @@ import 'package:flutter/widgets.dart' hide Route;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'backend_timeout.dart';
-import 'deleted_items.dart' show DeleteNotKept, DeletedItemKind;
+import 'deleted_items.dart';
 import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'offline_sync_store.dart' show OfflineSyncStore;
-import 'run_deletion.dart' show sendRunDelete;
+import 'run_deletion.dart' show runDeleteInUse, sendRunDelete;
 import 'server_route_reconcile.dart';
 import 'social_service.dart';
 import 'watch_ingest_queue.dart';
@@ -529,20 +529,32 @@ Future<bool> drainPendingDeletes(
   for (final id in ids) {
     try {
       if (await sendRunDelete(api, runStore, id)) ok++;
-    } on DeleteNotKept {
-      // They were told they could restore it, and now they could not.
-      final run = await runStore.runById(id);
-      await runStore.clearPendingRemoteDelete(id);
-      final title = run?.metadata?[MetadataKeys.title];
-      OfflineSyncStore.onDeleteNotKept?.call(
-          DeletedItemKind.run, title is String ? title.trim() : '');
     } catch (e) {
       debugPrint('Sync: retry delete failed for $id: $e');
+      if (e is DeleteNotKept || runDeleteInUse(e)) {
+        // Asking again would get the same answer: the run comes back instead.
+        await runStore.clearPendingRemoteDelete(id);
+        _sayRunNotDeleted(runStore, id);
+        continue;
+      }
       failed++;
     }
   }
   debugPrint('Sync: drained $ok / ${ids.length} pending deletes');
   return failed == 0;
+}
+
+void _sayRunNotDeleted(LocalRunStore runStore, String id) {
+  try {
+    final title = runStore.summaryRuns
+        .where((r) => r.id == id)
+        .firstOrNull
+        ?.metadata?['title'];
+    OfflineSyncStore.onDeleteNotKept
+        ?.call(DeletedItemKind.run, title is String ? title.trim() : '');
+  } catch (e) {
+    debugPrint('Sync: delete-not-kept notice failed: $e');
+  }
 }
 
 /// Push every pending field edit to a synced run of the signed-in runner's

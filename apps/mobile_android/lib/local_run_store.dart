@@ -2662,8 +2662,8 @@ class LocalRunStore extends ChangeNotifier {
       _serialised(() =>
           _markManyPendingRemoteDelete(runIds, ownerUserId, promise: promise));
 
-  /// What the runner was told when they deleted [runId], which sending it has
-  /// to keep to.
+  /// What the runner was told about the queued delete of [runId], which
+  /// sending it has to keep to.
   DeletePromise deletePromiseOf(String runId) =>
       _deletes[runId]?.promise ?? DeletePromise.none;
 
