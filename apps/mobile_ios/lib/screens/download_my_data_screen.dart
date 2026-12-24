@@ -14,6 +14,7 @@ import '../auth_error.dart';
 import '../backup.dart';
 import '../backup_server_client.dart';
 import '../download_my_data.dart';
+import '../download_screen.dart';
 import '../export_file_name.dart';
 import '../export_job.dart';
 import '../full_backup_job.dart';
@@ -99,6 +100,11 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
   int? _size;
   String? _sizeFor;
 
+  /// The last request the service refused before a job existed, in the
+  /// runner's words. It stays on the screen with Try again until the next
+  /// request.
+  ({String format, String reason})? _refused;
+
   FullBackupJob get _backupJob => widget.backupJob ?? FullBackupJob.instance;
 
   @override
@@ -137,6 +143,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       _exportPollFailures = 0;
       _size = null;
       _sizeFor = null;
+      _refused = null;
     });
     _backupJob.clear();
     unawaited(_resumeExportJob());
@@ -217,7 +224,10 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
   /// Ask the server to build the Art 20 archive. Returns as soon as the
   /// job is queued — the build no longer rides this phone's connection,
   /// so the app may be backgrounded or killed from here on.
-  Future<void> _requestAccountExport({bool fresh = false}) async {
+  Future<void> _requestAccountExport({
+    bool fresh = false,
+    String format = 'backup',
+  }) async {
     final l10n = AppLocalizations.of(context);
     final api = widget.apiClient;
     if (api == null || api.userId == null) {
@@ -231,9 +241,16 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       return;
     }
     if (_exportBusy) return;
-    setState(() => _exportBusy = true);
+    setState(() {
+      _exportBusy = true;
+      _refused = null;
+    });
     try {
-      final job = await client.enqueueExport(accessToken: token, fresh: fresh);
+      final job = await client.enqueueExport(
+        accessToken: token,
+        format: format,
+        fresh: fresh,
+      );
       if (!mounted) return;
       setState(() {
         _exportJob = job;
@@ -258,8 +275,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       // never told was narrower.
       if (!mounted) return;
       final retry = e.retryAfterSeconds;
-      showTopBanner(
-        context,
+      _showRefusal(
+        format,
         e.isRateLimited && retry != null
             ? l10n.settingsAccountExportRateLimited(
                 (retry / 60).ceil().clamp(1, 60))
@@ -268,14 +285,32 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     } catch (e) {
       if (mounted) {
         debugPrint('export request failed: $e');
-        showTopBanner(
-          context,
+        _showRefusal(
+          format,
           l10n.settingsAccountExportRequestFailed(friendlyError(l10n, e)),
         );
       }
     } finally {
       if (mounted) setState(() => _exportBusy = false);
     }
+  }
+
+  /// A refused request stays on the screen with Try again. Beside a download
+  /// that is building or ready the screen keeps showing that one, so the
+  /// refusal is a banner there.
+  void _showRefusal(String format, String reason) {
+    if (refusalShownOnScreen(_exportJob)) {
+      setState(() => _refused = (format: format, reason: reason));
+    } else {
+      showTopBanner(context, reason);
+    }
+  }
+
+  void _askAgain() {
+    unawaited(_requestAccountExport(
+      fresh: true,
+      format: downloadAgainFormat(_exportJob, _refused?.format),
+    ));
   }
 
   void _scheduleExportPoll(int attempt) {
@@ -565,6 +600,36 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     );
   }
 
+  /// A state's own button: filled when it is the one thing to do next.
+  Widget _stateButton({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required bool filled,
+    required VoidCallback onTap,
+  }) {
+    final onPressed = _exportBusy ? null : onTap;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: filled
+            ? FilledButton.icon(
+                key: key,
+                onPressed: onPressed,
+                icon: Icon(icon),
+                label: Text(label),
+              )
+            : OutlinedButton.icon(
+                key: key,
+                onPressed: onPressed,
+                icon: Icon(icon),
+                label: Text(label),
+              ),
+      ),
+    );
+  }
+
   bool get _exportJobBuilding =>
       isExportJobActive(_exportJob?.status ?? ExportJobStatus.none);
 
@@ -696,109 +761,123 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       );
     }
     final job = _exportJob;
-    if (job != null && job.status != ExportJobStatus.none) {
-      switch (job.status) {
-        case ExportJobStatus.queued:
-        case ExportJobStatus.running:
-          final runs = widget.runStore?.summaries.length;
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-building'),
-              text: [
-                runs == null || runs == 0
-                    ? l10n.dataDownloadGettingReadyUncounted
-                    : l10n.dataDownloadGettingReady(runs),
-                l10n.dataDownloadGettingReadyHint,
-              ].join('\n'),
-              emphasis: false,
+    final screen = downloadScreen(job, _refused != null);
+    final primary = downloadPrimary(screen);
+    switch (screen.kind) {
+      case DownloadScreenKind.idle:
+        break;
+      case DownloadScreenKind.gettingReady:
+        final runs = widget.runStore?.summaries.length;
+        widgets.add(
+          _accountNotice(
+            key: const Key('account-export-building'),
+            text: [
+              runs == null || runs == 0
+                  ? l10n.dataDownloadGettingReadyUncounted
+                  : l10n.dataDownloadGettingReady(runs),
+              l10n.dataDownloadGettingReadyHint,
+            ].join('\n'),
+            emphasis: false,
+          ),
+        );
+      case DownloadScreenKind.ready:
+        final kept = exportKeptUntil(job?.finishedAt);
+        final size = _size;
+        widgets.add(
+          _accountNotice(
+            key: const Key('account-export-ready'),
+            text: [
+              switch (job?.requestedAt) {
+                final at? => l10n.settingsAccountExportReadyDated(
+                    formatIsoInstantDay(at, l10n.localeName)),
+                null => l10n.dataDownloadReady,
+              },
+              if (size != null)
+                l10n.dataDownloadSize(formatExportSize(size, l10n.localeName)),
+              if (kept != null)
+                l10n.dataDownloadKeptUntil(formatIsoInstantDay(
+                    kept.toIso8601String(), l10n.localeName)),
+            ].join(' · '),
+            emphasis: false,
+          ),
+        );
+        widgets.add(
+          _stateButton(
+            key: const Key('account-export-download'),
+            icon: Icons.download_outlined,
+            label: l10n.dataDownloadSavePhone,
+            filled: primary == DownloadPrimary.save,
+            onTap: () => _handOver(share: false),
+          ),
+        );
+        widgets.add(
+          ListRow.action(
+            key: const Key('account-export-share'),
+            icon: Icons.ios_share,
+            title: l10n.dataDownloadShare,
+            enabled: !_exportBusy,
+            onTap: () => _handOver(share: true),
+          ),
+        );
+        if (screen.everything) widgets.add(_inside(l10n));
+        widgets.add(
+          ListRow.action(
+            key: const Key('account-export-fresh'),
+            icon: Icons.refresh,
+            title: l10n.dataDownloadMakeNew,
+            enabled: !_exportBusy,
+            onTap: _askAgain,
+          ),
+        );
+      case DownloadScreenKind.expired:
+        widgets.add(
+          _accountNotice(
+            key: const Key('account-export-expired'),
+            text: l10n.settingsAccountExportExpiredNotice,
+            emphasis: false,
+          ),
+        );
+        widgets.add(
+          ListRow.action(
+            key: const Key('account-export-fresh'),
+            icon: Icons.refresh,
+            title: l10n.dataDownloadMakeNew,
+            enabled: !_exportBusy,
+            onTap: _askAgain,
+          ),
+        );
+      case DownloadScreenKind.failed:
+        final why = screen.why;
+        widgets.add(
+          Semantics(
+            liveRegion: true,
+            child: _accountNotice(
+              key: Key(switch (why) {
+                DownloadFailure.notStarted => 'account-export-refused',
+                DownloadFailure.stalled => 'account-export-stalled',
+                _ => 'account-export-failed',
+              }),
+              text: switch (why) {
+                DownloadFailure.notStarted =>
+                  _refused?.reason ?? l10n.dataDownloadFailed,
+                DownloadFailure.tooLarge =>
+                  l10n.settingsAccountExportTooLargeNotice,
+                DownloadFailure.stalled =>
+                  l10n.settingsAccountExportStalledNotice,
+                _ => l10n.dataDownloadFailed,
+              },
             ),
-          );
-        case ExportJobStatus.ready:
-          final kept = exportKeptUntil(job.finishedAt);
-          final size = _size;
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-ready'),
-              text: [
-                switch (job.requestedAt) {
-                  final at? => l10n.settingsAccountExportReadyDated(
-                      formatIsoInstantDay(at, l10n.localeName)),
-                  null => l10n.dataDownloadReady,
-                },
-                if (size != null)
-                  l10n.dataDownloadSize(formatExportSize(size, l10n.localeName)),
-                if (kept != null)
-                  l10n.dataDownloadKeptUntil(formatIsoInstantDay(
-                      kept.toIso8601String(), l10n.localeName)),
-              ].join(' · '),
-              emphasis: false,
-            ),
-          );
-          widgets.add(
-            ListRow.action(
-              key: const Key('account-export-download'),
-              icon: Icons.download_outlined,
-              title: l10n.dataDownloadSavePhone,
-              enabled: !_exportBusy,
-              onTap: () => _handOver(share: false),
-            ),
-          );
-          widgets.add(
-            ListRow.action(
-              key: const Key('account-export-share'),
-              icon: Icons.ios_share,
-              title: l10n.dataDownloadShare,
-              enabled: !_exportBusy,
-              onTap: () => _handOver(share: true),
-            ),
-          );
-          if (job.format == null || job.format == 'backup') {
-            widgets.add(_inside(l10n));
-          }
-          widgets.add(
-            ListRow.action(
-              key: const Key('account-export-fresh'),
-              icon: Icons.refresh,
-              title: l10n.dataDownloadMakeNew,
-              enabled: !_exportBusy,
-              onTap: () => _requestAccountExport(fresh: true),
-            ),
-          );
-        case ExportJobStatus.expired:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-expired'),
-              text: l10n.settingsAccountExportExpiredNotice,
-            ),
-          );
-        case ExportJobStatus.stalled:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-stalled'),
-              text: l10n.settingsAccountExportStalledNotice,
-            ),
-          );
-        case ExportJobStatus.failed:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-failed'),
-              text: job.errorCode == 'too_large'
-                  ? l10n.settingsAccountExportTooLargeNotice
-                  : l10n.dataDownloadFailed,
-            ),
-          );
-          widgets.add(
-            ListRow.action(
-              key: const Key('account-export-retry'),
-              icon: Icons.refresh,
-              title: l10n.dataDownloadTryAgain,
-              enabled: !_exportBusy,
-              onTap: () => _requestAccountExport(fresh: true),
-            ),
-          );
-        case ExportJobStatus.none:
-          break;
-      }
+          ),
+        );
+        widgets.add(
+          _stateButton(
+            key: const Key('account-export-retry'),
+            icon: Icons.refresh,
+            label: l10n.dataDownloadTryAgain,
+            filled: primary == DownloadPrimary.retry,
+            onTap: _askAgain,
+          ),
+        );
     }
     if (_exportStatusUnreadable) {
       widgets.add(
@@ -829,6 +908,15 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final downloadIsPrimary =
+        downloadPrimary(downloadScreen(_exportJob, _refused != null)) ==
+            DownloadPrimary.download;
+    final onDownload = _busy ||
+            _exportBusy ||
+            _exportJobBuilding ||
+            (_choice == _Choice.everything && _resolveExportClient() == null)
+        ? null
+        : _download;
     return PushedPage(
       title: l10n.dataDownloadTitle,
       body: SafeArea(
@@ -867,18 +955,19 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      key: const Key('download-my-data-button'),
-                      onPressed: _busy ||
-                              _exportBusy ||
-                              _exportJobBuilding ||
-                              (_choice == _Choice.everything &&
-                                  _resolveExportClient() == null)
-                          ? null
-                          : _download,
-                      icon: const Icon(Icons.download_outlined),
-                      label: Text(l10n.dataDownloadDownload),
-                    ),
+                    child: downloadIsPrimary
+                        ? FilledButton.icon(
+                            key: const Key('download-my-data-button'),
+                            onPressed: onDownload,
+                            icon: const Icon(Icons.download_outlined),
+                            label: Text(l10n.dataDownloadDownload),
+                          )
+                        : OutlinedButton.icon(
+                            key: const Key('download-my-data-button'),
+                            onPressed: onDownload,
+                            icon: const Icon(Icons.download_outlined),
+                            label: Text(l10n.dataDownloadDownload),
+                          ),
                   ),
                 ),
                 ..._accountExportState(l10n),

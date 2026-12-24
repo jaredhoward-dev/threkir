@@ -69,3 +69,30 @@ Deno.test('the database classifier never contradicts the shared one', async () =
   }
   assert(known > 600, `only ${known} names are known`);
 });
+
+/// The database's copy of the virtual-run names, private.strava_virtual_run
+/// (migration 20280421100000), which the stored-run repair reads. The trainer
+/// and file signals are not names, so only a case without them is held to it.
+Deno.test('the database names the same virtual runs as the shared rule', async () => {
+  const dir = new URL('../../migrations/', import.meta.url);
+  const files = [...Deno.readDirSync(dir)].map((f) => f.name).sort();
+  let source = '';
+  for (const name of files) {
+    const sql = await Deno.readTextFile(new URL(name, dir));
+    if (sql.includes('create or replace function private.strava_virtual_run(')) source = sql;
+  }
+  const start = source.indexOf('create or replace function private.strava_virtual_run(');
+  const body = source.slice(source.indexOf(' in (', start), source.indexOf('$$;', start));
+  const names = new Set([...body.matchAll(/'([^']+)'/g)].map((m) => m[1]));
+  assert(names.size >= 12, 'the function was not parsed');
+  for (const name of names) assert(stravaActivityIndoor({ sport: name }), name);
+  const cases = JSON.parse(await read('fixtures/strava_export_cases.json')).indoor;
+  let virtual = 0;
+  for (const c of cases) {
+    if (c.file_indoor === true || c.trainer === true) continue;
+    const name = (c.sport ?? '').toLowerCase().replace(/[\s\-_./()'’・\u200b]/g, '');
+    if (names.has(name)) virtual++;
+    assertEquals(names.has(name), c.indoor, JSON.stringify(c));
+  }
+  assert(virtual > 0, 'no fixture case names a virtual run');
+});
