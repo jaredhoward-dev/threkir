@@ -113,6 +113,32 @@ test('a corrected run shows its distance in the runner\'s unit, its time and its
 	assert.deepEqual([close.lines, close.partial], [[], true]);
 });
 
+test('a food entry shows its name, meal and amounts in words, and a delete what goes', () => {
+	const r = request({
+		item_kind: 'food',
+		item_name: 'Porridge',
+		before: { item_name: 'Porridge', meal_slot: 'breakfast', calories: 300, protein_g: 10, sodium_mg: null, is_estimate: false },
+		after: { item_name: 'Porridge with honey', meal_slot: 'lunch', calories: 420, protein_g: null, sodium_mg: 120, is_estimate: true },
+	});
+	assert.equal(en[kindKey(r.kind)], 'Food entry');
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Name', before: ['Porridge'], after: ['Porridge with honey'] },
+			{ label: 'Meal', before: ['Breakfast'], after: ['Lunch'] },
+			{ label: 'Calories', before: ['300 kcal'], after: ['420 kcal'] },
+			{ label: 'Protein', before: ['10 g'], after: [] },
+			{ label: 'Sodium', before: [], after: ['120 mg'] },
+			{ label: 'Estimate', before: ['No'], after: ['Yes'] },
+		],
+		partial: false,
+	});
+	const gone = deleteFacts(
+		request({ item_kind: 'food', action: 'delete', before: { started_at: '2026-12-20T12:30:00Z', meal_slot: 'lunch', calories: 420 }, after: null }),
+		wording(),
+	);
+	assert.deepEqual(gone, { facts: [{ label: 'Meal', value: 'Lunch' }, { label: 'Calories', value: '420 kcal' }], partial: false });
+});
+
 test('a run edit shows its title, notes, activity type and did-not-finish in words', () => {
 	const r = request({
 		item_kind: 'run',

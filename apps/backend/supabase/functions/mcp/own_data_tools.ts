@@ -53,7 +53,7 @@ export type SavedMealEditPayload = {
 
 export type WaitingChange = {
   change_id: string;
-  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'gym_routine';
+  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'gym_routine' | 'food';
   /// A workout's. When it started, as it is now; null once the request is closed.
   workout_id?: string;
   started_at?: string | null;
@@ -65,6 +65,8 @@ export type WaitingChange = {
   run_id?: string;
   /// A gym routine's.
   routine_id?: string;
+  /// A food log entry's, with started_at.
+  entry_id?: string;
   action: 'edit' | 'delete';
   /// The fields an edit would change, never what they hold; null for a delete.
   fields: string[] | null;
@@ -100,6 +102,7 @@ const KINDS: Record<WaitingChange['kind'], { what: string; stale: string }> = {
   recipe: { what: 'the recipe', stale: 'the recipe had changed' },
   run: { what: 'the run', stale: 'the run had changed, on the runner\'s phone for instance,' },
   gym_routine: { what: 'the routine', stale: 'the routine had changed, or been shared,' },
+  food: { what: 'the food log entry', stale: 'the entry had changed' },
 };
 
 export function askedText(r: AskedChange): string {
