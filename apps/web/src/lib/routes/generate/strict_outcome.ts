@@ -15,6 +15,7 @@ import {
 	type QuietNetworkDetail,
 	type RouteCrossing,
 	type SidecarStrictReason,
+	type StrictLoopDetail,
 } from './graph_cycle';
 
 /// The sidecar's reasons, `unavailable` when the strict search never answered,
@@ -50,6 +51,14 @@ export type StrictOutcome =
 export const STRICT_UNAVAILABLE: StrictOutcome = { served: false, reason: 'unavailable' };
 export const STRICT_LOOPS_ONLY: StrictOutcome = { served: false, reason: 'loops_only' };
 
+/// The handler sends `padding: null` for a loop padded by an amount it could not
+/// read, and no field for one that is not padded. `parseStrictLoop` reads the
+/// sidecar, where null means not padded, so the handler's null is put back.
+function paddingAsSent<T extends StrictLoopDetail>(loop: T, raw: unknown): T {
+	const sent = (raw as { padding?: unknown } | null | undefined)?.padding;
+	return sent === null ? { ...loop, padding: null } : loop;
+}
+
 /// Read a 200 or 422 body. Served only when the body itself names
 /// `quiet_strict` as applied; anything else is an unserved ask.
 export function parseStrictOutcome(
@@ -59,7 +68,7 @@ export function parseStrictOutcome(
 	const allowed = parseAllowedStreets(json);
 	const applied = (json as { preferenceApplied?: unknown } | null)?.preferenceApplied;
 	if (applied === 'quiet_strict') {
-		const loop = parseStrictLoop(json);
+		const loop = paddingAsSent(parseStrictLoop(json), json);
 		const asked = ask.allowedStreets?.length ?? 0;
 		const out: StrictOutcome = {
 			served: true,
@@ -87,7 +96,12 @@ export function parseStrictOutcome(
 		...parseQuietNetwork(json),
 	};
 	const shorter = parseLargestQuietLoop(json, ask.targetDistanceM);
-	if (shorter) out.shorterQuietLoop = shorter;
+	if (shorter) {
+		out.shorterQuietLoop = paddingAsSent(
+			shorter,
+			(json as { largestQuietLoop?: unknown }).largestQuietLoop,
+		);
+	}
 	if (allowed.allowedStreetsNotFound?.length) {
 		out.allowedStreetsNotFound = allowed.allowedStreetsNotFound;
 	}

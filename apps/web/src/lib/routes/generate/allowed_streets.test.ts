@@ -271,6 +271,27 @@ test('parseStrictOutcome keeps "no crossings" apart from "crossings not known"',
 	assert.equal(none.padded, false);
 });
 
+test('a loop the handler says is padded by an unreadable amount still reads as padded', () => {
+	const ask = { targetDistanceM: TARGET };
+	const served = parseStrictOutcome(
+		{ coordinates: LOOP, distanceM: TARGET, preferenceApplied: 'quiet_strict', crossings: [], padding: null },
+		ask,
+	);
+	assert.ok(served.served);
+	assert.equal(served.padded, true);
+
+	const offered = parseStrictOutcome(
+		{
+			strictFallbackReason: 'distance',
+			largestQuietLoop: { coordinates: LOOP, distanceM: 3200, shortfallM: 1800, crossings: [], padding: null },
+		},
+		ask,
+	);
+	const taken = outcomeOfShorterLoop(offered);
+	assert.ok(taken?.served);
+	assert.equal(taken.padded, true);
+});
+
 test('parseStrictOutcome flags allowed streets the answer says nothing about', () => {
 	const served = { coordinates: LOOP, distanceM: TARGET, preferenceApplied: 'quiet_strict', crossings: [] };
 	const asked = parseStrictOutcome(served, { targetDistanceM: TARGET, allowedStreets: ['Main Street'] });
