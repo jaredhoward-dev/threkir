@@ -30,11 +30,11 @@ test.describe('/nutrition — secondary load failure surfaces', () => {
 			// (`select=id … limit=1`, decisions § 1739 amendment) reads food_log
 			// too, at a time of its own. It is not one of the page's loads, so it
 			// must not shift the ordinal that picks out the week window. Nor is the
-			// history behind the usual foods (`limit=1000`), a shortcut whose failure
+			// history behind the usual foods (newest first), a shortcut whose failure
 			// only leaves them out.
 			const url = route.request().url();
 			const isVisibilityProbe = url.includes('select=id&') && url.includes('limit=1');
-			const isShortcutRead = url.includes('limit=1000');
+			const isShortcutRead = url.includes('order=started_at.desc');
 			if (route.request().method() === 'GET' && !isVisibilityProbe && !isShortcutRead) {
 				foodLogGets += 1;
 				// #1 = today (primary, must succeed); #2 = the 7-day trend window.
