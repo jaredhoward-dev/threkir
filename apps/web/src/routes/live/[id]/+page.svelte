@@ -2193,7 +2193,6 @@
 	}
 	.locate-note {
 		margin: 0 0 var(--space-sm);
-		font-size: var(--font-size-sm);
 		color: var(--color-text-secondary);
 	}
 
