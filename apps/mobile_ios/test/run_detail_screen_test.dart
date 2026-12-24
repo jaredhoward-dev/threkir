@@ -22,6 +22,7 @@ import '../lib/screens/run_detail_screen.dart';
 import '../lib/settings_sync.dart';
 import '../lib/widgets/live_run_map.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'store_write_watch.dart';
 import 'worst_case_layout.dart';
 
@@ -3035,6 +3036,20 @@ void main() {
       expect(tester.getRect(rematch).height, greaterThanOrEqualTo(48));
       expect(tester.getRect(rematch).top,
           greaterThanOrEqualTo(tester.getRect(find.byType(LiveRunMap)).bottom));
+    });
+
+    testWidgets('no page action floats over the map, and a plain run fills '
+        'at most one button', (tester) async {
+      tester.view.physicalSize = const Size(400, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _CloudTrackApi()..track.complete(_straightTrack(3));
+      await _pump(tester, cloudRun(), apiClient: api);
+      await tester.pump();
+      await tester.pump();
+      expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(filledPrimaries(tester).length, lessThanOrEqualTo(1));
     });
 
     testWidgets('a track with no points leaves no empty map', (tester) async {

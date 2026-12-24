@@ -15,6 +15,7 @@ import '../lib/widgets/loading_skeletons.dart';
 import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'shell_harness.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -243,6 +244,39 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing);
       await _drain(tester);
     });
+
+    testWidgets('no page action floats over the map, and Start run stays the '
+        'one filled button with the conditions composer open', (tester) async {
+      await _pumpLoaded(tester, _OwnerApi());
+      expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('public-route-start-run')]);
+
+      await tester.tap(find.text('Report condition'));
+      await tester.pump();
+      expect(
+          find.ancestor(
+              of: find.text('Report condition'),
+              matching: find.byWidgetPredicate((w) => w is FilledButton)),
+          findsOneWidget,
+          reason: 'the composer is open');
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('public-route-start-run')]);
+      await _drain(tester);
+    });
+
+    testWidgets('Save is an action in the app bar', (tester) async {
+      await _pumpLoaded(tester, _ViewerApi());
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(
+          find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byTooltip(l10n.routeDetailBookmarkRoute)),
+          findsOneWidget);
+      await _drain(tester);
+    });
   });
 }
 
@@ -302,4 +336,12 @@ class _OwnerApi extends ApiClient {
         ),
         ownerId: 'owner',
       );
+}
+
+class _ViewerApi extends _OwnerApi {
+  @override
+  String? get userId => 'viewer';
+
+  @override
+  Future<bool> isRouteBookmarked(String routeId) async => false;
 }

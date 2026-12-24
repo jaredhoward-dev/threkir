@@ -319,7 +319,7 @@ class _RouteConditionsState extends State<RouteConditions> {
                     : () => setState(() => _composerOpen = false),
                 child: Text(l10n.routeConditionsCancel),
               ),
-              FilledButton(
+              FilledButton.tonal(
                 onPressed: _submitting ? null : _submit,
                 child: Text(_submitting
                     ? l10n.routeConditionsReporting

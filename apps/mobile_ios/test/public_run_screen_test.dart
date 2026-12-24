@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show DetailHero, MapControlSeat;
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton, DetailHero, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_broadcast.dart';
 import '../lib/screens/live_spectator_screen.dart';
@@ -13,6 +13,7 @@ import '../lib/screens/public_run_screen.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import 'screen_rules.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -36,6 +37,13 @@ class _FakeApi extends ApiClient {
 
   @override
   Future<List<Waypoint>> fetchClippedTrackForRun(String runId) async => track;
+}
+
+class _ViewerApi extends _FakeApi {
+  _ViewerApi({required super.run, required super.author});
+
+  @override
+  String? get userId => 'viewer';
 }
 
 RunRow _run() => RunRow(safetyAudience: false, 
@@ -345,6 +353,47 @@ void main() {
 
       expect(find.text('Live right now'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Watch live'), findsNothing);
+    });
+
+    for (final (name, run, filled) in [
+      ('a finished run', _run, 0),
+      ('a live run', _liveStub, 1),
+    ]) {
+      testWidgets('$name: no page action floats over the map, and Watch live '
+          'is the only button that may be filled', (tester) async {
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await _pumpApi(tester, _FakeApi(run: run(), author: _author('Al')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        final primaries = filledPrimaries(tester);
+        expect(primaries, hasLength(filled));
+        expect(
+            find.ancestor(
+                of: find.text('Watch live'),
+                matching: find.byWidgetPredicate((w) => primaries.contains(w))),
+            filled == 1 ? findsOneWidget : findsNothing);
+      });
+    }
+
+    testWidgets('Report is a row of the app bar menu, not a button',
+        (tester) async {
+      await _pumpApi(tester, _ViewerApi(run: _run(), author: _author('Al')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.text(l10n.runDetailReportRun), findsNothing);
+      expect(find.byTooltip(l10n.runDetailReportRun), findsNothing);
+
+      await tester.tap(find.descendant(
+          of: find.byType(AppBar), matching: find.byType(AppMenuButton)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.runDetailReportRun), findsOneWidget);
     });
   });
 }

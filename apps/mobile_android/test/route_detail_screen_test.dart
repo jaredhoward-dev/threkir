@@ -20,6 +20,7 @@ import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'shell_harness.dart';
 import 'worst_case_layout.dart';
 
@@ -412,6 +413,23 @@ void main() {
       expect(start.top, greaterThanOrEqualTo(map.bottom),
           reason: 'nothing of the page floats over its map');
       expect(find.byType(FloatingActionButton), findsNothing);
+    });
+
+    testWidgets('no page action floats over the map, and Start run is the '
+        'one filled button on the page', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+          tester,
+          _route(userId: '', waypoints: const [
+            cm.Waypoint(lat: 51.5, lng: -0.12),
+            cm.Waypoint(lat: 51.51, lng: -0.13),
+          ]));
+      expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('route-detail-start-run')]);
     });
 
     group('Drive this course', () {
