@@ -1032,7 +1032,6 @@ export const messages = {
 	"planDetail.restDay": "休養日",
 	"planDetail.restDayHint": "予定されたワークアウトはありません。回復して明日に備えましょう。",
 	"planDetail.publishLabel": "クラブのテンプレートとして公開：",
-	"planDetail.clubToPublishAria": "公開先のクラブ",
 	"planDetail.pickAClub": "— クラブを選択 —",
 	"planDetail.publish": "公開",
 	"planDetail.calendar": "カレンダー",

@@ -1037,7 +1037,6 @@ export const messages = {
 	"planDetail.restDay": "Día de descanso",
 	"planDetail.restDayHint": "No hay entrenamiento programado: recupérate y sigue mañana.",
 	"planDetail.publishLabel": "Publicar como plantilla del club:",
-	"planDetail.clubToPublishAria": "Club donde publicar",
 	"planDetail.pickAClub": "— elige un club —",
 	"planDetail.publish": "Publicar",
 	"planDetail.calendar": "Calendario",

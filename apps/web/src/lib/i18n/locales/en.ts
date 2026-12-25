@@ -1053,7 +1053,6 @@ export const en = {
 	"planDetail.restDay": "Rest day",
 	"planDetail.restDayHint": "No workout scheduled — recover and roll into tomorrow.",
 	"planDetail.publishLabel": "Publish as a club template:",
-	"planDetail.clubToPublishAria": "Club to publish to",
 	"planDetail.pickAClub": "— pick a club —",
 	"planDetail.publish": "Publish",
 	"planDetail.calendar": "Calendar",
