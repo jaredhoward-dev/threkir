@@ -5325,6 +5325,7 @@ export const messages = {
 	"raceCourse.queuePending": "{n, plural, other {#件の提案}}",
 	"raceCourse.queueLink": "{n, plural, other {確認待ちのコースの提案#件}}",
 	"races.detailShare": "共有",
+	"races.pageActions": "大会の操作",
 	"races.detailLinkCopied": "リンクをコピーしました。",
 	"races.detailShareFailed": "リンクを共有またはコピーできませんでした。",
 	"races.detailImportAfterRace": "公式結果はレース当日（{date}）からインポートできます。",
