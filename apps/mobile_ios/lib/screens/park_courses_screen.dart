@@ -39,6 +39,7 @@ import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../elevation_profile.dart' show elevationSeries;
+import '../file_name.dart';
 import '../gate_crossing.dart' show Gate;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -2040,11 +2041,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
             ? null
             : (guide: guide, checkedAt: _isoDay(course.routeGuideCheckedAt)),
       );
-      final safe = segment.name
-          .replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '')
-          .replaceAll(RegExp(r'\s+'), '_');
+      final stem = safeFileStem(segment.name, 'course');
       final tmp = await getTemporaryDirectory();
-      final file = File('${tmp.path}/${safe.isEmpty ? 'course' : safe}.gpx');
+      final file = File('${tmp.path}/$stem.gpx');
       await file.writeAsString(gpx);
       if (!anchor.mounted) return;
       await shareFilesFrom(

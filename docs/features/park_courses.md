@@ -2187,6 +2187,14 @@ platforms:
   facts, the start and finish block, the actions, the notices and the route
   guide on the right. On a phone, one column: facts, start and finish,
   actions, map, notices, profile, guide, board.
+- **GPX file name** (`safeFileStem`, the `file_name` parity pair: web
+  `routes/file_name.ts`, mobile `file_name.dart`): the course's name with
+  only what a filesystem refuses taken out, so "Lac-Mégantic" saves as
+  `Lac-Mégantic.gpx` and a name in Japanese keeps its letters. Path
+  separators, the characters Windows reserves and control characters become
+  a word break, runs of whitespace one underscore, dots and spaces at either
+  end go, the name is cut between characters at 200 bytes of UTF-8, and a
+  name with nothing left is `course.gpx`.
 - **Start and finish boxes** (decisions § 2582): when the segment has both
   stored lines (`start_gate_*`, `end_gate_*`, the lines the matcher times),
   the map draws a green start box behind the start line and a red finish box

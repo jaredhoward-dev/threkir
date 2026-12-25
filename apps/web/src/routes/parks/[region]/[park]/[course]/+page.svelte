@@ -47,6 +47,7 @@
 		type ParkNow,
 	} from '#lib/parks/park_courses.ts';
 	import { monthYearLabel } from '#lib/format/calendar.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { downloadFile } from '#lib/routes/gpx.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { siteOrigin } from '#lib/core/site_url.ts';
@@ -436,8 +437,7 @@
 			}),
 			guide: routeGuide ? { guide: routeGuide, checkedAt: course.route_guide_checked_at } : null,
 		});
-		const base = course.segment.name.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_');
-		downloadFile(gpx, `${base || 'course'}.gpx`, 'application/gpx+xml');
+		downloadFile(gpx, `${safeFileStem(course.segment.name, 'course')}.gpx`, 'application/gpx+xml');
 	}
 
 	// A stored `road` surface is a paved course: on a park or a shared-use
