@@ -1457,7 +1457,7 @@
 							class="review-textarea"
 							rows="2"
 						></textarea>
-						<button class="btn btn-primary btn-sm" onclick={submitReview} disabled={reviewSubmitting}>{m('routeDetail.submit')}</button>
+						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={submitReview} disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
 					</div>
 				{/if}
 
