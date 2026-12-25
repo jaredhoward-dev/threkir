@@ -8,6 +8,8 @@
 /// `apps/web/src/lib/social/dm_image.ts`.
 library;
 
+import 'package:api_client/api_client.dart';
+
 /// Every `direct_message_images.status` the CHECK admits.
 const List<String> kDmImageStatuses = ['pending', 'ready', 'rejected'];
 
@@ -24,7 +26,10 @@ const String kDmImageContentType = 'image/jpeg';
 const int kDmImageQuality = 85;
 
 /// How long a signed URL for a photo lives.
-const int kDmImageSignedUrlSeconds = 600;
+const int kDmImageSignedUrlSeconds = ApiClient.dmImageSignedUrlSeconds;
+
+/// A photo on screen is signed again this long before its URL lapses.
+const int kDmImageSignedUrlRefreshLeadSeconds = 60;
 
 /// A photo the server is still preparing is checked this often at first...
 const Duration kDmImageFastRecheck = Duration(seconds: 4);

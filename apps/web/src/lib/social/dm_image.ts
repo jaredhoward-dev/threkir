@@ -25,8 +25,15 @@ export const DM_IMAGE_CONTENT_TYPE = 'image/jpeg';
 /** JPEG quality for the client re-encode. */
 export const DM_IMAGE_QUALITY = 0.85;
 
-/** How long a signed URL for a photo lives. */
-export const DM_IMAGE_SIGNED_URL_SECONDS = 600;
+/**
+ * How long a signed URL for a photo lives. A URL already handed out is not
+ * checked against the bucket's SELECT policy again, so this is also how long
+ * a photo can still be fetched after an unsend, block or removal.
+ */
+export const DM_IMAGE_SIGNED_URL_SECONDS = 120;
+
+/** A photo on screen is signed again this long before its URL lapses. */
+export const DM_IMAGE_SIGNED_URL_REFRESH_LEAD_SECONDS = 60;
 
 /** A photo the server is still preparing is checked this often at first… */
 export const DM_IMAGE_FAST_RECHECK_MS = 4000;
