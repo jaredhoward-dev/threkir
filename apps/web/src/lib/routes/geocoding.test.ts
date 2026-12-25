@@ -273,7 +273,17 @@ import { geocodePlaceWithKey } from './geocoding_math';
 const geocodePlace = (q: string, signal?: AbortSignal) =>
 	geocodePlaceWithKey('', q, signal);
 
-test('geocodePlace returns null for short queries (no provider call)',
+const NO_MATCH = { status: 'ok', place: null };
+
+// The place out of a lookup that found one; fails the test on anything else.
+function foundPlace(outcome: Awaited<ReturnType<typeof geocodePlaceWithKey>>) {
+	assert.equal(outcome.status, 'ok');
+	const place = outcome.status === 'ok' ? outcome.place : null;
+	assert.ok(place, 'should return a geocoded place');
+	return place;
+}
+
+test('geocodePlace answers too_short for short queries on both providers (no provider call)',
 	async () => {
 		let fetchCalls = 0;
 		const originalFetch = globalThis.fetch;
@@ -282,10 +292,10 @@ test('geocodePlace returns null for short queries (no provider call)',
 			return new Response('[]', { status: 200 });
 		}) as typeof fetch;
 		try {
-			const out = await geocodePlace('');
-			assert.equal(out, null);
-			const out2 = await geocodePlace('a');
-			assert.equal(out2, null);
+			assert.deepEqual(await geocodePlace(''), { status: 'too_short' });
+			assert.deepEqual(await geocodePlace('a'), { status: 'too_short' });
+			assert.deepEqual(await geocodePlace('  a  '), { status: 'too_short' });
+			assert.deepEqual(await geocodePlaceWithKey('k', 'a'), { status: 'too_short' });
 			assert.equal(fetchCalls, 0, 'no network call for short queries');
 		} finally {
 			globalThis.fetch = originalFetch;
@@ -315,8 +325,7 @@ test('geocodePlace falls back to Nominatim when no MapTiler key, '
 			{ status: 200 },
 		)) as typeof fetch;
 	try {
-		const out = await geocodePlace('Virginia');
-		assert.ok(out, 'should return a geocoded place');
+		const out = foundPlace(await geocodePlace('Virginia'));
 		assert.equal(out!.name, 'Virginia, United States');
 		assert.ok(Math.abs(out!.center.lat - 37.4315) < 1e-6);
 		assert.ok(Math.abs(out!.center.lng - -78.6569) < 1e-6);
@@ -341,36 +350,75 @@ test('geocodePlace Nominatim path: no bbox → default 5km radius', async () => 
 			{ status: 200 },
 		)) as typeof fetch;
 	try {
-		const out = await geocodePlace('123 Main St');
-		assert.ok(out);
+		const out = foundPlace(await geocodePlace('123 Main St'));
 		assert.equal(out!.radiusM, 5000);
 	} finally {
 		globalThis.fetch = originalFetch;
 	}
 });
 
-test('geocodePlace returns null when Nominatim returns []', async () => {
+test('geocodePlace answers no match when Nominatim returns []', async () => {
 	const originalFetch = globalThis.fetch;
 	globalThis.fetch = (async () =>
 		new Response('[]', { status: 200 })) as typeof fetch;
 	try {
-		assert.equal(await geocodePlace('not-a-real-place-anywhere'), null);
+		assert.deepEqual(await geocodePlace('not-a-real-place-anywhere'), NO_MATCH);
 	} finally {
 		globalThis.fetch = originalFetch;
 	}
 });
 
-test('geocodePlace returns null when fetch throws', async () => {
-	const originalFetch = globalThis.fetch;
-	globalThis.fetch = async () => {
-		throw new Error('network down');
-	};
-	try {
-		assert.equal(await geocodePlace('Virginia'), null);
-	} finally {
-		globalThis.fetch = originalFetch;
-	}
+test('geocodePlace answers no match when MapTiler returns no features', async () => {
+	assert.deepEqual(
+		await withBody('{"features":[]}', () => geocodePlaceWithKey('k', 'not-a-real-place')),
+		NO_MATCH,
+	);
 });
+
+// An outage is not "that place does not exist": each provider, each way a
+// request can fail.
+for (const [provider, key] of [['Nominatim', ''], ['MapTiler', 'k']] as const) {
+	test(`geocodePlace (${provider} path) answers unavailable when fetch throws`, async () => {
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = async () => {
+			throw new Error('network down');
+		};
+		try {
+			assert.deepEqual(await geocodePlaceWithKey(key, 'Virginia'), { status: 'unavailable' });
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	for (const status of [429, 500, 503]) {
+		test(`geocodePlace (${provider} path) answers unavailable on HTTP ${status}`, async () => {
+			const originalFetch = globalThis.fetch;
+			globalThis.fetch = (async () => new Response('[]', { status })) as typeof fetch;
+			try {
+				assert.deepEqual(await geocodePlaceWithKey(key, 'Virginia'), { status: 'unavailable' });
+			} finally {
+				globalThis.fetch = originalFetch;
+			}
+		});
+	}
+
+	test(`geocodePlace (${provider} path) answers aborted when the caller cancels`, async () => {
+		const originalFetch = globalThis.fetch;
+		const controller = new AbortController();
+		globalThis.fetch = async () => {
+			controller.abort();
+			throw new Error('cancelled');
+		};
+		try {
+			assert.deepEqual(
+				await geocodePlaceWithKey(key, 'Virginia', controller.signal),
+				{ status: 'aborted' },
+			);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+}
 
 // ---- usable coordinates (decisions § 1066) ------------------------------
 //
@@ -442,22 +490,22 @@ test('searchPlaces (MapTiler path) drops a feature whose centre is not a coordin
 		);
 	});
 
-test('geocodePlace (MapTiler path) returns null on a centre that is not a coordinate',
+test('geocodePlace (MapTiler path) answers no match on a centre that is not a coordinate',
 	async () => {
-		assert.equal(
+		assert.deepEqual(
 			await withBody('{"features":[{"place_name":"X","center":[1e400,37.5]}]}', () =>
 				geocodeViaKey('Xanadu')),
-			null,
+			NO_MATCH,
 		);
-		assert.equal(
+		assert.deepEqual(
 			await withBody('{"features":[{"place_name":"X","center":[-77.4,91]}]}', () =>
 				geocodeViaKey('Xanadu')),
-			null,
+			NO_MATCH,
 		);
-		assert.equal(
+		assert.deepEqual(
 			await withBody('{"features":[{"place_name":"X","center":{}}]}', () =>
 				geocodeViaKey('Xanadu')),
-			null,
+			NO_MATCH,
 		);
 	});
 
@@ -470,15 +518,15 @@ test('geocodePlace (MapTiler path) falls back to the default radius on an unusab
 			'{"features":[{"place_name":"X","center":[-77.4,37.5],"bbox":[-77.6,1e400,-77.2,37.7]}]}',
 			() => geocodeViaKey('Xanadu'),
 		);
-		assert.ok(out);
-		assert.equal(out!.radiusM, 5000);
+		assert.equal(foundPlace(out).radiusM, 5000);
 	});
 
-test('geocodePlace (MapTiler path) returns null on a 200 with an unparseable body',
+test('geocodePlace (MapTiler path) answers unavailable on a 200 with an unparseable body',
 	async () => {
-		// The contract is null on failure. This branch used to throw out of a
-		// call site whose only handling was the null one.
-		assert.equal(await withBody('<html>502</html>', () => geocodeViaKey('Xanadu')), null);
+		assert.deepEqual(
+			await withBody('<html>502</html>', () => geocodeViaKey('Xanadu')),
+			{ status: 'unavailable' },
+		);
 	});
 
 test('searchPlaces (Nominatim path) drops a coordinate string that parses to no place',
@@ -500,28 +548,30 @@ test('searchPlaces (Nominatim path) drops a coordinate string that parses to no 
 		assert.deepEqual(results, [{ name: 'Richmond', lng: -77.4, lat: 37.5 }]);
 	});
 
-test('geocodePlace (Nominatim path) returns null on a latitude off the globe',
+test('geocodePlace (Nominatim path) answers no match on a latitude off the globe',
 	async () => {
 		const body = JSON.stringify([{ display_name: 'X', lat: '91', lon: '-77.4' }]);
-		assert.equal(await withBody(body, () => geocodePlace('Xanadu')), null);
+		assert.deepEqual(await withBody(body, () => geocodePlace('Xanadu')), NO_MATCH);
 	});
 
-test('geocodePlace (Nominatim path) returns null on a 200 with an unparseable body',
+test('geocodePlace (Nominatim path) answers unavailable on a 200 with an unparseable body',
 	async () => {
-		// § 1066 added this guard to the MapTiler branch after measuring that a
-		// 200 with an unparseable body threw a SyntaxError out of a function
-		// documented to return null. The Nominatim branch of the SAME function,
-		// a hundred lines down, still had none — its own search sibling did.
-		// A caller whose only handling is the null branch sees an exception
-		// either way, so both branches guard now.
-		assert.equal(await withBody('<html>502</html>', () => geocodePlace('Xanadu')), null);
+		assert.deepEqual(
+			await withBody('<html>502</html>', () => geocodePlace('Xanadu')),
+			{ status: 'unavailable' },
+		);
 	});
 
-test('geocodePlace (Nominatim path) returns null on a body that is not an array',
+test('geocodePlace (Nominatim path) answers unavailable on a body that is not a result list',
 	async () => {
-		// `body[0]` on an object is undefined, so this already resolved to null
-		// — pinned so the guard above cannot be "fixed" into a throw later.
-		assert.equal(await withBody('{"error":"rate limited"}', () => geocodePlace('X')), null);
+		// An error object is the provider refusing the request, and `null` is
+		// valid JSON that must not throw out of the lookup.
+		for (const body of ['{"error":"rate limited"}', 'null']) {
+			assert.deepEqual(
+				await withBody(body, () => geocodePlace('Xanadu')),
+				{ status: 'unavailable' },
+			);
+		}
 	});
 
 // ---- PlaceBias ------------------------------------------------------------

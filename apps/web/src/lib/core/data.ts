@@ -3136,7 +3136,8 @@ export async function searchClubsWithError(
 	// render" — for now, await geocoding first so the first render
 	// has both branches. Geocoding usually settles in <300ms.
 	const { geocodePlace } = await import('../routes/geocoding');
-	const place = await geocodePlace(term);
+	const outcome = await geocodePlace(term);
+	const place = outcome.status === 'ok' ? outcome.place : null;
 
 	const { data, error } = await supabase.rpc('search_clubs', {
 		p_query: term,
