@@ -2277,7 +2277,8 @@ platforms:
 - **Where I am on the web course and park pages** (issue #1584, decisions
   § 2938): a **Show my location** button on both maps, the round button of
   the shared control stack on each: on the course page `RunMap`'s
-  `whereIAm`, which only the course page passes, whose map has drawn the
+  `whereIAm` (a catalogue segment's page passes it too, with its own note
+  under the map, `segment-locate-note`), whose map has drawn the
   stack since issue #1558's tool-map line (decisions § 2956), and on the
   park page `ParkCoursesMap`'s. The click asks the browser through the one flow
   Explore's locate uses (`locateReader` in `lib/explore/map_browse.ts`: a
