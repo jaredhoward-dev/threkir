@@ -285,11 +285,30 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   HR, pace, privacy, coach, map style, auto-pause, weekly goal, coach
   personality, Strava auto-share).
 - **Web**: [`apps/web/src/lib/settings/settings.ts`](../../apps/web/src/lib/settings/settings.ts).
-  Device ID is minted once in `localStorage` (key `run_app.device_id`). The
+  Device ID is minted once in `localStorage` (key `run_app.device_id`) by
+  [`device_identity.ts`](../../apps/web/src/lib/settings/device_identity.ts),
+  the one place the settings module reaches that key. The
   Units & display page at `/settings/display` dual-writes `preferred_unit` to
   both `user_profiles.preferred_unit` (legacy column) and the universal bag;
   the page that edits every other key is listed in
   [§ Where each key is edited on web](#where-each-key-is-edited-on-web).
+
+  **With storage off** (a private window that refuses storage, blocked site
+  data, a full quota; decisions § DECISION_DEVICE_ID): `deviceIdentity()`
+  returns `saved: false` and an id that lives in memory until the page is
+  closed or reloaded. Nothing throws, and nothing per-device reaches the
+  server: `loadSettings` neither reads nor provisions a
+  `user_device_settings` row, `updateDevice` changes this page's copy only
+  (`pushDevice` sends nothing), `isPushSupported()` is false so push is not
+  offered, and no subscription is stored. **Universal settings load and save
+  as usual.** Per-device keys read as their universal value or default, and
+  the cache is the in-memory one, so a change queued while offline does not
+  survive a reload. `/settings/devices` lists the account's other devices,
+  marks none as this device, and says in one sentence that this browser is
+  not saving settings. A page that fell back stays on its in-memory id even
+  if storage comes back before it reloads. The failure shapes (no `window`,
+  a throwing getter, a throwing `getItem` or `setItem`, a write that keeps
+  nothing) are in `device_identity.test.ts`.
 
   **Offline behaviour**: a `LocalStoragePrefsCache`
   ([`apps/web/src/lib/settings/settings_cache.ts`](../../apps/web/src/lib/settings/settings_cache.ts))

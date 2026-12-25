@@ -2491,6 +2491,7 @@ export const messages = {
 	"settingsDevices.emptyText": "Jede App- oder Browser-Sitzung registriert sich beim ersten Anmelden und Speichern einer Einstellung selbst. Öffne die App auf deinem Telefon oder deiner Uhr, und diese Liste füllt sich.",
 	"settingsDevices.deviceLabelAria": "Gerätebezeichnung",
 	"settingsDevices.thisDevice": "Dieses Gerät",
+	"settingsDevices.storageOffNotice": "Dieser Browser speichert keine Einstellungen, weil sein Speicher ausgeschaltet ist.",
 	"settingsDevices.lastSeen": "Zuletzt gesehen {date}",
 	"settingsDevices.overrideCount": "{count, plural, one {# Einstellungsüberschreibung} other {# Einstellungsüberschreibungen}}",
 	"settingsDevices.pushOnTitle": "Dieses Gerät hat Push-Benachrichtigungen abonniert",

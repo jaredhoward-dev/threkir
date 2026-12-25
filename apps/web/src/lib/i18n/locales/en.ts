@@ -2507,6 +2507,7 @@ export const en = {
 	"settingsDevices.emptyText": "Each app or browser session registers itself the first time it signs in and saves a preference. Open the app on your phone or watch and this list will populate.",
 	"settingsDevices.deviceLabelAria": "Device label",
 	"settingsDevices.thisDevice": "This device",
+	"settingsDevices.storageOffNotice": "This browser is not saving settings because its storage is turned off.",
 	"settingsDevices.lastSeen": "Last seen {date}",
 	"settingsDevices.overrideCount": "{count, plural, one {# pref override} other {# pref overrides}}",
 	"settingsDevices.pushOnTitle": "This device is subscribed to push notifications",
