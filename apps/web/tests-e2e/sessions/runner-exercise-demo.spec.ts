@@ -1,15 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
+import { setStorageOnLoad } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
+import { pressDone } from '../fixtures/session-runner';
 import { USER_A } from '../fixtures/users';
+
+const LIBRARY_DIR = resolve(import.meta.dirname, '..', '..', 'src', 'lib', 'exercise_demos');
+
+function libraryFile<T>(...path: string[]): T {
+	return JSON.parse(readFileSync(resolve(LIBRARY_DIR, ...path), 'utf8')) as T;
+}
+
+const howto = (id: string) =>
+	libraryFile<{ title: string; figure_label: string }>('howto', 'en', `${id}.json`);
+const stillAt = (id: string) => libraryFile<{ still_at: number }>('movements', `${id}.json`).still_at;
 
 /**
  * The moving figure and how-to text in the session player (issue #1692). The
  * gate's read is stubbed, so the flag is whichever the test says. With it off,
  * or on for a movement no how-to file names, the player has no figure and no
  * box where one would go; with it on for a named movement the figure and its
- * text are there, and reduced motion leaves the figure still.
+ * text are there, it moves unless reduced motion is on, and a rest shows the
+ * movement it leads to. A read that fails falls back to the last answer the
+ * server gave this user in this browser.
  */
 test.describe('/sessions/[id] - exercise demonstration', () => {
 	test.use({ storageState: USER_A.storageStatePath });
@@ -17,6 +34,43 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 	const planIds: string[] = [];
 	const json = (body: string) => ({ status: 200, contentType: 'application/json', body });
 	const GATE = '**/rest/v1/rpc/exercise_demos_enabled*';
+	const GATE_KEY = `run_app.exercise_demos_gate_v1:${USER_A.id}`;
+	const storedGate = (page: Page) => page.evaluate((key) => localStorage.getItem(key), GATE_KEY);
+	const twoFrames = (page: Page) =>
+		page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+
+	/**
+	 * Every request for the pose and how-to files from here on. The dev server
+	 * serves them under their source paths; a built bundle puts them in one
+	 * chunk with a hashed name, which is known by a how-to sentence only that
+	 * chunk carries.
+	 */
+	function watchLibrary(page: Page): () => Promise<string[]> {
+		const SOURCE = /\/exercise_demos\/(?:library\.|howto\/|movements\/)/;
+		const marker = howto('plank').figure_label;
+		const seen = new Set<string>();
+		const bodies: Promise<void>[] = [];
+		page.on('request', (request) => {
+			if (SOURCE.test(request.url())) seen.add(request.url());
+		});
+		page.on('response', (response) => {
+			if (response.request().resourceType() !== 'script') return;
+			bodies.push(
+				response.text().then(
+					(text) => {
+						if (text.includes(marker)) seen.add(response.url());
+					},
+					() => {}
+				)
+			);
+		});
+		return async () => {
+			await Promise.all(bodies);
+			return [...seen];
+		};
+	}
 
 	test.afterEach(async () => {
 		const admin = getAdminClient();
@@ -49,10 +103,16 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		return { id, title };
 	}
 
-	async function openRunner(page: Page, plan: { id: string; title: string }) {
-		const gateRead = page.waitForResponse((r) => r.url().includes('/rest/v1/rpc/exercise_demos_enabled'), {
-			timeout: 15_000
-		});
+	async function openRunner(
+		page: Page,
+		plan: { id: string; title: string },
+		gate: 'answered' | 'failed' = 'answered'
+	) {
+		const isGate = (r: { url(): string }) => r.url().includes('/rest/v1/rpc/exercise_demos_enabled');
+		const gateRead =
+			gate === 'answered'
+				? page.waitForResponse(isGate, { timeout: 15_000 })
+				: page.waitForEvent('requestfailed', { predicate: isGate, timeout: 15_000 });
 		await page.goto(`/sessions/${plan.id}`);
 		await expect(page.getByRole('heading', { name: plan.title })).toBeVisible({ timeout: 10_000 });
 		await page.getByTestId('session-start').click();
@@ -62,13 +122,51 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		return runner;
 	}
 
-	test('gate off: the player has no figure and no box for one', async ({ page, mockRoute }) => {
+	// The stored answer is planted as on, and the player takes it away only once
+	// it has the server's off in hand, so its going is the sign the gate settled.
+	test('gate off: no figure, no how-to and no library download once the gate has settled', async ({
+		page,
+		mockRoute
+	}) => {
+		const library = watchLibrary(page);
+		await setStorageOnLoad(page, { local: { [GATE_KEY]: '1' } });
 		await mockRoute(page, GATE, (route) => route.fulfill(json('false')));
 		const runner = await openRunner(page, await seedPlan('Plank'));
 		await expect(runner.getByTestId('session-step-name')).toHaveText('Plank');
 		await expect(runner.getByTestId('session-start-step')).toBeVisible();
+
+		await expect.poll(() => storedGate(page)).toBeNull();
+		await twoFrames(page);
+
 		await expect(runner.getByTestId('session-demonstration')).toHaveCount(0);
 		await expect(runner.getByTestId('exercise-demo')).toHaveCount(0);
+		await expect(runner.getByTestId('exercise-demo-howto')).toHaveCount(0);
+		expect(await library()).toEqual([]);
+	});
+
+	test('gate on, motion allowed: the figure moves, and stops when reduced motion turns on', async ({
+		page,
+		mockRoute
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		const library = watchLibrary(page);
+		await mockRoute(page, GATE, (route) => route.fulfill(json('true')));
+		const runner = await openRunner(page, await seedPlan('Plank'));
+
+		const demo = runner.getByTestId('exercise-demo');
+		const figure = demo.getByTestId('exercise-demo-figure');
+		await expect(demo).toHaveAttribute('data-moving', 'true', { timeout: 10_000 });
+		const first = await figure.getAttribute('data-at');
+		await expect.poll(() => figure.getAttribute('data-at')).not.toBe(first);
+
+		// The watcher the gate-off test trusts does see the library when it loads.
+		expect(await library()).not.toEqual([]);
+
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await expect(demo).toHaveAttribute('data-moving', 'false');
+		await expect(figure).toHaveAttribute('data-at', String(stillAt('plank')));
+		await twoFrames(page);
+		await expect(figure).toHaveAttribute('data-at', String(stillAt('plank')));
 	});
 
 	test('gate on, a named movement: the figure and its how-to text', async ({ page, mockRoute }) => {
@@ -84,11 +182,9 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		await expect(figure).toHaveAttribute('aria-label', /\S/);
 
 		await expect(demo).toHaveAttribute('data-moving', 'false');
-		const stillAt = await figure.getAttribute('data-at');
-		await page.evaluate(
-			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-		);
-		await expect(figure).toHaveAttribute('data-at', stillAt ?? '');
+		const restingAt = await figure.getAttribute('data-at');
+		await twoFrames(page);
+		await expect(figure).toHaveAttribute('data-at', restingAt ?? '');
 
 		const howto = demo.getByTestId('exercise-demo-howto');
 		await howto.locator('summary').click();
@@ -130,5 +226,82 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		await expect(name).toHaveText('Plank');
 		await expect(runner.getByTestId('exercise-demo')).toBeVisible({ timeout: 10_000 });
 		await expect(runner.getByTestId('exercise-demo')).toHaveAttribute('data-demo', 'plank');
+	});
+
+	// Only the flag read is cut off; the library still comes from the server.
+	test('a failed gate read falls back to the last on the server gave this user', async ({
+		page,
+		mockRoute
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		const plan = await seedPlan('Plank');
+
+		await mockRoute(page, GATE, (route) => route.fulfill(json('true')));
+		const online = await openRunner(page, plan);
+		await expect(online.getByTestId('exercise-demo')).toBeVisible({ timeout: 10_000 });
+		expect(await storedGate(page)).toBe('1');
+
+		await mockRoute(page, GATE, (route) => route.abort());
+		const cutOff = await openRunner(page, plan, 'failed');
+		// The client tries a failed read three more times, 1 s, 2 s and 4 s apart,
+		// before it reports the failure the fallback answers.
+		await expect(cutOff.getByTestId('exercise-demo')).toBeVisible({ timeout: 20_000 });
+		await expect(cutOff.getByTestId('exercise-demo')).toHaveAttribute('data-demo', 'plank');
+		expect(await storedGate(page)).toBe('1');
+	});
+
+	test('a rest shows the figure of the movement it leads to', async ({ page, mockRoute }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await mockRoute(page, GATE, (route) => route.fulfill(json('true')));
+
+		const admin = getAdminClient();
+		const title = `e2e-demo-rest ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		const { data: planRow, error } = await admin
+			.from('session_plans')
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title })
+			.select('id')
+			.single();
+		if (error) throw error;
+		const id = planRow.id as string;
+		planIds.push(id);
+		const { data: blockRow, error: blockError } = await admin
+			.from('session_plan_blocks')
+			.insert({ plan_id: id, position: 0, name: 'Circuit', rounds: 1, rest_between_s: 30 })
+			.select('id')
+			.single();
+		if (blockError) throw blockError;
+		const { error: itemsError } = await admin.from('session_plan_items').insert(
+			['Squat', 'Push-up'].map((movement_name, position) => ({
+				plan_id: id,
+				block_id: blockRow.id as string,
+				position,
+				movement_name,
+				kind: 'reps',
+				reps: 10,
+				per_side: false
+			}))
+		);
+		if (itemsError) throw itemsError;
+
+		const runner = await openRunner(page, { id, title });
+		const band = runner.getByTestId('session-execution-band');
+		const name = band.getByTestId('session-step-name');
+		const demo = runner.getByTestId('exercise-demo');
+		const figure = demo.getByTestId('exercise-demo-figure');
+
+		await expect(name).toHaveText('Squat');
+		await expect(demo).toHaveAttribute('data-demo', 'squat', { timeout: 10_000 });
+		await expect(figure).toHaveAttribute('aria-label', howto('squat').figure_label);
+		await pressDone(runner);
+
+		await expect(name).toHaveText('Rest');
+		await expect(band.getByText('Then Push-up', { exact: true })).toBeVisible();
+		await expect(demo).toHaveAttribute('data-demo', 'push-up');
+		await expect(figure).toHaveAttribute('aria-label', howto('push-up').figure_label);
+		await expect(demo.getByTestId('exercise-demo-howto')).toContainText(howto('push-up').title);
+		await pressDone(runner);
+
+		await expect(name).toHaveText('Push-up');
+		await expect(demo).toHaveAttribute('data-demo', 'push-up');
 	});
 });
