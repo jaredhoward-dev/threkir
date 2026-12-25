@@ -29,7 +29,7 @@ import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
-import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
+import { isCrossProviderDuplicate, isImportDuplicate, type RunIdentity } from './garmin_dedupe';
 import { gunzipBlob } from '../util/gunzip';
 import { resolveStravaTrackMember } from './strava_track_member';
 import {
@@ -96,6 +96,7 @@ export interface ExistingRun {
 	source: string;
 	started_at: string;
 	distance_m: number | null;
+	duration_s: number | null;
 	/// Its Strava activity id, under either key it is stored by.
 	stravaId: string | null;
 	hasTrack: boolean;
@@ -202,15 +203,15 @@ export async function importStravaZip(
 
 	const byStravaId = new Map<string, ExistingRun>();
 	const fromElsewhere: RunIdentity[] = [];
+	const fromStrava: StravaEffort[] = [];
 	for (const run of await store.existingRuns()) {
 		if (run.stravaId !== null) byStravaId.set(run.stravaId, run);
 		const startedAtMs = Date.parse(run.started_at);
-		// Two activities in one account's archive are two activities, so only
-		// the id separates Strava from Strava. A run stored with no distance
-		// matches nothing but another one.
-		if (run.source !== 'strava' && Number.isFinite(startedAtMs) && (run.distance_m ?? 0) > 0) {
-			fromElsewhere.push({ startedAtMs, distanceM: run.distance_m as number });
-		}
+		// A run stored with no distance matches nothing but another one.
+		if (!Number.isFinite(startedAtMs) || (run.distance_m ?? 0) <= 0) continue;
+		const identity = { startedAtMs, distanceM: run.distance_m as number };
+		if (run.source === 'strava') fromStrava.push({ ...identity, durationS: run.duration_s ?? 0 });
+		else fromElsewhere.push(identity);
 	}
 	const shoes = layout.columns.gear === undefined ? [] : await store.shoes();
 
@@ -243,10 +244,17 @@ export async function importStravaZip(
 			if (existing) {
 				await fillGaps(store, archive, row, activityType, existing, progress);
 				progress.skipped++;
-			} else if (isImportDuplicate(startedAt, [row.distanceM ?? 0], new Set(), fromElsewhere)) {
+			} else if (
+				isImportDuplicate(startedAt, [row.distanceM ?? 0], new Set(), fromElsewhere) ||
+				isOtherUpload(effortOf(row, startedAt), fromStrava)
+			) {
 				progress.skipped++;
 			} else {
+				const before = progress.imported;
 				await importOne(store, archive, row, activityType, startedAt, shoes, progress);
+				if (progress.imported > before && (row.distanceM ?? 0) > 0) {
+					fromStrava.push(effortOf(row, startedAt));
+				}
 			}
 			if (progress.firstStart === null || startedAt < progress.firstStart) progress.firstStart = startedAt;
 			if (progress.lastStart === null || startedAt > progress.lastStart) progress.lastStart = startedAt;
@@ -260,6 +268,37 @@ export async function importStravaZip(
 	progress.currentName = null;
 	onProgress?.(progress);
 	return progress;
+}
+
+/// A Strava activity's start, distance and how long it lasted.
+interface StravaEffort extends RunIdentity {
+	durationS: number;
+}
+
+function effortOf(row: StravaExportRow, startedAt: string): StravaEffort {
+	return {
+		startedAtMs: Date.parse(startedAt),
+		distanceM: Math.round(row.distanceM ?? 0),
+		durationS: row.durationS ?? 0,
+	};
+}
+
+/// Whether [candidate] is one of [held] uploaded to Strava a second time (a
+/// watch and a phone): the same start and distance, and under way at the same
+/// moment. The id alone does not say, since each upload has its own. Start
+/// and distance alone are not enough inside one account: each repeat of a
+/// track session is its own activity, two 400 m repeats start within the
+/// window and measure the same, and nobody is on two runs at once. The phone
+/// applies the same rule (`KnownEfforts` in `cross_source_dedup.dart`).
+function isOtherUpload(candidate: StravaEffort, held: readonly StravaEffort[]): boolean {
+	if (!Number.isFinite(candidate.startedAtMs) || candidate.distanceM <= 0) return false;
+	return held.some((h) => {
+		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];
+		return (
+			second.startedAtMs < first.startedAtMs + first.durationS * 1000 &&
+			isCrossProviderDuplicate(candidate, [h])
+		);
+	});
 }
 
 interface ActivityTrack {

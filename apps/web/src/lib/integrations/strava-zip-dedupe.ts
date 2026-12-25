@@ -15,6 +15,7 @@ export interface StoredRunRow {
 	source: string;
 	started_at: string;
 	distance_m: number | null;
+	duration_s: number | null;
 	external_id: string | null;
 	track_url: string | null;
 	metadata: unknown;
@@ -34,6 +35,7 @@ export function toExistingRun(row: StoredRunRow): ExistingRun {
 		source: row.source,
 		started_at: row.started_at,
 		distance_m: row.distance_m,
+		duration_s: row.duration_s,
 		stravaId: tagged ? String(tagged) : external || null,
 		hasTrack: row.track_url !== null,
 		pendingPhotos: Array.isArray(pending) ? pending.filter((p): p is string => typeof p === 'string') : [],
