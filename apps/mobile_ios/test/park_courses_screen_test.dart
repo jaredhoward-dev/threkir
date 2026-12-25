@@ -22,7 +22,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:ui_kit/ui_kit.dart'
-    show DetailPage, MapControlSeat, MapRoundButton;
+    show DetailHero, DetailPage, MapControlSeat, MapRoundButton, PageBarTitle;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
@@ -41,6 +41,8 @@ import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
+import 'map_page_actions.dart';
+import 'map_page_seat.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart' show pumpUntilStoreWritesSettle;
 import 'shell_harness.dart';
@@ -1742,6 +1744,67 @@ void main() {
       await tester.tap(find.byKey(const Key('park-picked-details')));
       await _settle(tester);
       expect(find.byType(ParkCourseScreen), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('over a 3-button bar the stack keeps its seat and the sheet '
+        'ends above the bar, at rest and with a course picked; nothing is '
+        'filled at rest and Run this course is the one filled button, in the '
+        'sheet (issue #1631 rules 1 and 4 to 7)', (tester) async {
+      simulateThreeButtonBar(tester);
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(
+          courses: [
+            _course(id: 'a', name: 'Lake Loop', routeId: 'route-1'),
+            _course(id: 'b', name: 'Bluff', distanceM: 4000),
+          ],
+        ),
+        listing: _park(
+          id: 'p1',
+          name: 'Pocahontas State Park',
+          websiteUrl: 'https://example.org/park',
+        ),
+      )));
+      await _settle(tester);
+      expectMapPageSeat(tester);
+      expectMapPageActions(tester, filled: null);
+      // The park's website is a row of the bar's menu, the bar's one action.
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byWidgetPredicate(_labelledButton),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('park-menu')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('park-course-a')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final picked = find.byKey(const Key('park-picked-course'));
+      expect(picked, findsOneWidget);
+      expectMapPageSeat(tester);
+      expectMapPageActions(
+        tester,
+        filled: find.byKey(const Key('park-picked-run')),
+      );
+      expect(
+        find.descendant(
+            of: picked, matching: find.byWidgetPredicate(_labelledButton)),
+        findsNWidgets(2),
+      );
+      final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
+      expect(
+        tester.getRect(find.byKey(const Key('park-picked-run'))).bottom,
+        lessThanOrEqualTo(barTop),
+      );
+
+      await tester.tap(find.byKey(const Key('park-picked-close')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      expect(picked, findsNothing);
+      expectMapPageSeat(tester);
+      expectMapPageActions(tester, filled: null);
       await _unmount(tester);
     });
 
@@ -5089,6 +5152,83 @@ void main() {
       await _settle(tester);
       expect(api.leaderboardSeasons, isEmpty);
       expect(find.text("Sign in to see this course's boards."), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('over a 3-button bar Run this course is pinned above the bar '
+        'and the page ends above it; the name is the bar\'s title and heads '
+        'the page (issue #1631 rules 1 and 2)', (tester) async {
+      simulateThreeButtonBar(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(name: 'Lake Loop', routeId: 'route-1'),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
+      final run = tester.getRect(find.byKey(const Key('park-course-run')));
+      expect(run.bottom, lessThanOrEqualTo(barTop));
+      final page = find.ancestor(
+          of: find.byType(DetailHero), matching: find.byType(ListView));
+      expect(tester.getRect(page).bottom, lessThanOrEqualTo(run.top));
+      // One title: the bar's, which the hero under it says in full until it
+      // scrolls away. Nothing but the bar is above the page.
+      final bar = find.byType(AppBar);
+      expect(tester.getRect(bar).top, 0);
+      expect(
+        tester
+            .widget<PageBarTitle>(
+                find.descendant(of: bar, matching: find.byType(PageBarTitle)))
+            .text,
+        'Lake Loop',
+      );
+      expect(tester.getRect(page).top, tester.getRect(bar).bottom);
+      final hero = find.descendant(
+          of: find.byType(DetailHero), matching: find.text('Lake Loop'));
+      expect(hero, findsOneWidget);
+      expect(
+        find.descendant(
+          of: bar,
+          matching: find.byWidgetPredicate(_labelledButton),
+        ),
+        findsNothing,
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('with nothing pinned the page itself ends above a 3-button '
+        'bar, scrolled to its last line (issue #1631 rule 1)', (tester) async {
+      simulateThreeButtonBar(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(name: 'Lake Loop'),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-run')), findsNothing);
+      final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
+      final page = find.ancestor(
+          of: find.byType(DetailHero), matching: find.byType(ListView));
+      expect(tester.getRect(page).bottom, closeTo(barTop, 0.5));
+      await tester.drag(page, const Offset(0, -6000));
+      await _settle(tester);
+      for (final e in find
+          .descendant(of: page, matching: find.byType(Text))
+          .hitTestable()
+          .evaluate()) {
+        expect(
+          tester.getRect(find.byWidget(e.widget)).bottom,
+          lessThanOrEqualTo(barTop + 0.5),
+        );
+      }
       await _unmount(tester);
     });
 
