@@ -298,7 +298,7 @@ segments are not folded: `Tracks/…` or `x/../tracks/…` is not the member, an
 the run restores without that file. Web folds the same way in `openZip`
 (`core/zip_archive.ts`), so a `\`-named backup restores there too. A backup
 zipped inside one folder (`my-backup/manifest.json`) is read from that folder
-on web and phone alike (§ Every download and its way back in, DECISION_EXPORT_RESTORE).
+on web and phone alike (§ Every download and its way back in, decisions § 3309).
 The phone skips a run or route whose id holds `/` or
 `\`, with the "no id" warning, because the id becomes a file name there
 ([decisions § 3267](../architecture/decisions.md)).
