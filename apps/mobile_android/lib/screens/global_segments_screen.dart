@@ -769,9 +769,10 @@ class _GlobalSegmentDetailScreenState extends State<GlobalSegmentDetailScreen> {
     final theme = Theme.of(context);
     final api = widget.api;
     if (api == null || api.userId == null) {
-      return SizedBox(
-        height: 220,
-        child: SignInRequiredState(api: api, onSignedIn: _refreshBoard),
+      return SignInRequiredState(
+        api: api,
+        onSignedIn: _refreshBoard,
+        inline: true,
       );
     }
     final filtered = _gender != null || _ageBand != null;
