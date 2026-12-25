@@ -56,11 +56,53 @@ void main() {
     expect(parsed.keys.toList(), demoSegments);
   });
 
+  final table = jsonDecode(
+          File('../../fixtures/exercise_demo_cases.json').readAsStringSync())
+      as Map<String, dynamic>;
+
+  test('every ease in the shared table', () {
+    final eases = table['eases'] as List;
+    expect(eases.map((e) => (e as Map<String, dynamic>)['ease']).toSet(),
+        {'linear', 'inout', 'in', 'out', 'bounce', null});
+    for (final raw in eases) {
+      final e = raw as Map<String, dynamic>;
+      final u = (e['u'] as num).toDouble();
+      final got = demoEased(u, e['ease'] as String?);
+      final reason = '${e['ease']} at $u';
+      expect(got, closeTo(e['value'] as num, _tolerance), reason: reason);
+      if (u == 0 || u == 1) expect(got, u, reason: reason);
+    }
+  });
+
+  test('ease in and ease out never go backwards, and mirror each other', () {
+    for (final ease in ['in', 'out']) {
+      var last = 0.0;
+      for (var i = 1; i <= 10000; i++) {
+        final value = demoEased(i / 10000, ease);
+        expect(value, greaterThan(last), reason: '$ease at ${i / 10000}');
+        last = value;
+      }
+    }
+    const h = 1e-6;
+    expect((demoEased(1, 'in') - demoEased(1 - h, 'in')) / h,
+        closeTo(1.5, 1e-5));
+    expect(demoEased(h, 'in') / h, closeTo(0, 1e-5));
+    for (var i = 0; i <= 100; i++) {
+      final u = i / 100;
+      expect(demoEased(u, 'out'), closeTo(1 - demoEased(1 - u, 'in'), 1e-12));
+    }
+  });
+
   test('every case in the shared table', () {
-    final cases = (jsonDecode(
-            File('../../fixtures/exercise_demo_cases.json').readAsStringSync())
-        as Map<String, dynamic>)['cases'] as List;
+    final cases = table['cases'] as List;
     expect(cases, isNotEmpty);
+    expect(
+        cases
+            .expand((c) => ((c as Map<String, dynamic>)['movement']
+                as Map<String, dynamic>)['keyframes'] as List)
+            .map((k) => (k as Map<String, dynamic>)['ease'])
+            .toSet(),
+        {null, 'linear', 'inout', 'in', 'out'});
     for (final raw in cases) {
       final c = raw as Map<String, dynamic>;
       final name = c['name'] as String;
