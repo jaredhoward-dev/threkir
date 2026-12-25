@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:run_recorder/run_recorder.dart';
 
+import '../lib/exercise_demo_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/gym_execution_band.dart';
+import 'exercise_demo_gate_on.dart';
+import 'worst_case_layout.dart';
 
 GymRunnerStep _step({
   String name = 'Back Squat',
@@ -52,6 +55,54 @@ Future<void> _pumpBand(
 }
 
 void main() {
+  GymBandState squatSet() => GymBandState(
+        step: _step(),
+        total: 3,
+        currentIndex: 0,
+        setNumber: 1,
+        setCount: 3,
+        restRemainingS: 0,
+        entered: false,
+        targetHit: false,
+        complete: false,
+        abandoned: false,
+      );
+
+  testWidgets('the way to the how-to is there only behind the gate',
+      (tester) async {
+    await _pumpBand(tester, state: squatSet());
+    expect(exerciseHowToEntry, findsNothing);
+
+    exerciseDemosOnFor(['Back Squat']);
+    await tester.pump();
+    expect(exerciseHowToEntry, findsOneWidget);
+    expect(find.byKey(const Key('exercise-demo-figure')), findsNothing);
+
+    exerciseDemosGateValue.value = false;
+    await tester.pump();
+    expect(exerciseHowToEntry, findsNothing);
+  });
+
+  worstCaseTestWidgets('Gym execution band with the how-to button',
+      (tester, locale) async {
+    exerciseDemosOnFor(['Back Squat']);
+    final state = ValueNotifier<GymBandState>(squatSet());
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: GymExecutionBand(
+          state: state,
+          onComplete: () {},
+          onSkip: () {},
+          onRewind: () {},
+          onAbandon: () {},
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(exerciseHowToEntry, findsOneWidget);
+  });
+
   group('GymExecutionBand', () {
     testWidgets('a load set as a share of the max is shown', (tester) async {
       await _pumpBand(
