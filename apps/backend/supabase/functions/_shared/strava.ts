@@ -377,22 +377,38 @@ export type StravaRefreshFailureReason = 'invalid_grant' | 'unauthorized';
 /// so the row isn't retried forever. A 5xx, a throttle (429) or a timeout
 /// (408, 425) is transient and says nothing about the grant: no callback, the
 /// caller retries next tick. Mirrors the Go worker's isRetryableUpstreamStatus.
+/// No answer at all (the connection failed, or dropped before the tokens were
+/// read) is the same: null, no callback, and nothing thrown, so every caller
+/// reads it as failed for now.
 export async function refreshStravaToken(
 	supabase: DbClient,
 	userId: string,
 	refreshToken: string,
 	onPermanentFailure?: (reason: StravaRefreshFailureReason) => Promise<void>,
 ): Promise<string | null> {
-	const resp = await fetch('https://www.strava.com/oauth/token', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			client_id: Deno.env.get('STRAVA_CLIENT_ID'),
-			client_secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
-			refresh_token: refreshToken,
-			grant_type: 'refresh_token',
-		}),
-	});
+	// Only the error's name is logged: its message is not ours to vouch for.
+	const noAnswer = (err: unknown): null => {
+		console.warn('refreshStravaToken: no answer from Strava', {
+			userId,
+			error: err instanceof Error ? err.name : 'unknown',
+		});
+		return null;
+	};
+	let resp: Response;
+	try {
+		resp = await fetch('https://www.strava.com/oauth/token', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				client_id: Deno.env.get('STRAVA_CLIENT_ID'),
+				client_secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
+				refresh_token: refreshToken,
+				grant_type: 'refresh_token',
+			}),
+		});
+	} catch (err) {
+		return noAnswer(err);
+	}
 	if (!resp.ok) {
 		const forNow = resp.status === 408 || resp.status === 425 || resp.status === 429;
 		if (resp.status >= 400 && resp.status < 500 && !forNow && onPermanentFailure) {
@@ -414,7 +430,12 @@ export async function refreshStravaToken(
 		}
 		return null;
 	}
-	const tokens = (await resp.json()) as StravaTokens;
+	let tokens: StravaTokens;
+	try {
+		tokens = (await resp.json()) as StravaTokens;
+	} catch (err) {
+		return noAnswer(err);
+	}
 	// audit/strava May 2026 High #3 — CAS write so a concurrent
 	// refresh (cron + on-demand + webhook race) doesn't overwrite
 	// the winner's new vault row with a stale-old refresh token.

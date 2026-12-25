@@ -275,3 +275,48 @@ Deno.test('each integration is refreshed with its OWN token, and the count is th
 	);
 	assert(cas.every((c) => c.args.p_provider === 'strava'));
 });
+
+Deno.test('a refresh that gets no answer from Strava is skipped for now, and the sweep carries on', async () => {
+	// A dropped connection says nothing about the grant. Left to escape, it
+	// ended the sweep at that row, so every integration behind it went
+	// unrefreshed for the hour.
+	const { supabase, queries, rpcCalls } = makeMock({
+		expiring: [
+			{ id: 'i1', user_id: 'u1' },
+			{ id: 'i2', user_id: 'u2' },
+			{ id: 'i3', user_id: 'u3' },
+			{ id: 'i4', user_id: 'u4' },
+		],
+		vault: {
+			u1: { refresh_token: 'rt-1' },
+			u2: { refresh_token: 'rt-2' },
+			u3: { refresh_token: 'rt-3' },
+			u4: { refresh_token: 'rt-4' },
+		},
+	});
+	const warned: unknown[][] = [];
+	const origWarn = console.warn;
+	console.warn = (...args: unknown[]) => {
+		warned.push(args);
+	};
+	const restore = stubFetch((body) => {
+		const refreshToken = JSON.parse(body).refresh_token;
+		if (refreshToken === 'rt-2') throw new TypeError('network');
+		return issuedToken(refreshToken);
+	});
+	try {
+		const { refreshed } = await refreshExpiringStravaTokens(supabase);
+		assertEquals(refreshed, 3);
+	} finally {
+		restore();
+		console.warn = origWarn;
+	}
+
+	const cas = rpcCalls.filter((c) => c.name === 'set_integration_tokens_cas');
+	assertEquals(cas.map((c) => c.args.p_user_id), ['u1', 'u3', 'u4']);
+	assertEquals(queries.filter((q) => q.isUpdate), []);
+
+	assertEquals(warned.length, 1);
+	assertEquals(warned[0][1], { userId: 'u2', error: 'TypeError' });
+	assert(!JSON.stringify(warned).includes('rt-'), 'no token material in the log line');
+});
