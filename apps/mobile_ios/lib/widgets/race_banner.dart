@@ -262,7 +262,7 @@ class _RaceBannerState extends State<RaceBanner> {
                                 icon: const Icon(Icons.check_circle),
                                 label: Text(l10n.runRaceAttemptReady),
                               )
-                            : FilledButton.icon(
+                            : FilledButton.tonalIcon(
                                 key: const ValueKey('race-attempt'),
                                 onPressed: widget.controller.armAttempt,
                                 icon: const Icon(Icons.flag_outlined),

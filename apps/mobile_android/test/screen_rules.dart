@@ -8,6 +8,14 @@ final Finder _controls = find.byWidgetPredicate((w) =>
     w is FloatingActionButton ||
     w is RawChip);
 
+/// A button with words on it: what a card may hold two of (issue #1631,
+/// rule 4), and what a page does not float or put in its app bar (rule 5).
+bool labelledButton(Widget w) =>
+    w is FilledButton ||
+    w is OutlinedButton ||
+    w is TextButton ||
+    w is ElevatedButton;
+
 /// The filled buttons a page draws outside its dialogs and sheets (issue
 /// #1631, rule 6), under the theme the test pumped: pump `AppTheme`, since a
 /// theme can repaint a tonal button and a bare `MaterialApp` cannot show it.
