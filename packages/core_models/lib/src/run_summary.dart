@@ -153,8 +153,9 @@ class RunSummary {
       );
 
   /// A copy that knows whether the run's file holds a track, for a store that
-  /// has just read the file of a row whose index did not say.
-  RunSummary withHasTrack(bool value) => RunSummary(
+  /// has just read the file of a row whose index did not say; or, with null,
+  /// one that no longer says, for a store about to write the file without one.
+  RunSummary withHasTrack(bool? value) => RunSummary(
         id: id,
         startedAt: startedAt,
         duration: duration,

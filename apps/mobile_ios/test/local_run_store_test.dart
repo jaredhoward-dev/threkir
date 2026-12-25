@@ -1601,6 +1601,55 @@ void main() {
         });
       });
 
+      Map<Object?, Object?> claimed() => {
+            for (final row in readIndex()['summaries'] as List)
+              (row as Map)['id']: row['has_track'],
+          };
+
+      for (final (path, write) in <(String, Future<void> Function(LocalRunStore))>[
+        ('dropTrack', (s) => s.dropTrack('mapped')),
+        ('update', (s) => s.update(makeRun(id: 'mapped'))),
+        ('save', (s) => s.save(makeRun(id: 'mapped'))),
+      ]) {
+        test('a kill after $path wrote a run without its track, before the '
+            'index, leaves no track claimed', () async {
+          final store = await seeded();
+          expect(claimed(), {'mapped': true, 'bare': false});
+          store.debugAfterRunFileWrite = () => throw StateError('killed');
+          await expectLater(write(store), throwsStateError);
+          expect(claimed()['mapped'], isNot(true));
+
+          final reloaded = LocalRunStore();
+          await reloaded.init(overrideDirectory: tempDir);
+          final out = await reloaded.tracklessRuns(['mapped', 'bare']);
+          expect([for (final r in out) r.id], ['mapped', 'bare']);
+        });
+      }
+
+      test('every run file is written through the one call that takes the '
+          'claim back first', () {
+        final source = File('lib/local_run_store.dart').readAsStringSync();
+        final writes = RegExp(
+          r"write(?:Json|String)Atomic\(\s*(?:file\b|File\('\$\{_dir\.path\}/\$)",
+        ).allMatches(source).toList();
+        expect(writes, hasLength(7));
+        for (final w in writes) {
+          final before = source.substring(0, w.start).split('\n');
+          final near = before.skip(before.length - 12).join('\n');
+          expect(near, contains('_writeRunFiles('),
+              reason: 'line ${before.length} writes a run file directly');
+        }
+      });
+
+      test('a write that keeps the track leaves the index saying so', () async {
+        final store = await seeded();
+        store.debugAfterRunFileWrite = () => throw StateError('killed');
+        await expectLater(
+            store.update(makeRun(id: 'mapped', distance: 5100, track: track)),
+            throwsStateError);
+        expect(claimed(), {'mapped': true, 'bare': false});
+      });
+
       test('a value that is not a yes or no reads as unknown, never as a '
           'track', () async {
         await seeded();
