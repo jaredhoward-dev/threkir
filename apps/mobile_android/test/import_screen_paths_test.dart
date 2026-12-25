@@ -643,6 +643,46 @@ void main() {
     final label = healthLabelFor(l10n, isIOS: Platform.isIOS);
     final failed = l10n.importHealthFailed(label, l10n.authErrorGeneric);
 
+    testWidgets('a run two apps wrote to the health store is imported once',
+        (tester) async {
+      final store = await _makeStore();
+      Run copy(String id, int day, int startSecond, double metres) => Run(
+            id: id,
+            startedAt: DateTime.utc(2026, 4, day, 7, 0, startSecond),
+            duration: const Duration(minutes: 50),
+            distanceMetres: metres,
+            track: const [],
+            source: Platform.isIOS
+                ? RunSource.healthkit
+                : RunSource.healthconnect,
+            externalId: 'health:$id',
+          );
+      await pumpHealth(
+        tester,
+        store,
+        workouts: () async => (
+          runs: [
+            copy('from-watch-app', 15, 0, 10000),
+            copy('from-other-app', 15, 20, 10090),
+            copy('next-day', 16, 0, 10000),
+          ],
+          withheldSessionIds: <String>{},
+          failures: newImportFailureLog(),
+        ),
+      );
+
+      await _tapUntil(
+          tester, find.widgetWithText(FilledButton, 'Import from $label'),
+          until: () => tester
+              .any(find.textContaining(RegExp(r'Imported \d+ runs? from'))),
+          describe: 'the health import to finish');
+
+      expect([for (final r in store.summaryRuns) r.id],
+          unorderedEquals(['from-watch-app', 'next-day']));
+      expect(find.textContaining(l10n.importStatusImported(2, label)),
+          findsOneWidget);
+    });
+
     testWidgets('a read that throws a FormatException is not a bad file',
         (tester) async {
       final store = await _makeStore();
