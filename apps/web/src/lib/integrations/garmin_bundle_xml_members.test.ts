@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 
 import JSZip from 'jszip';
 
+import type { TrackPoint } from '../types';
 import { compositeKey } from './garmin_dedupe';
 import { ImportRefusedError } from './import_refusal';
 import { installDomParser } from './xml_test_dom';
@@ -282,6 +283,8 @@ ${lap(day, [2, 3], 60, 208, position)}
 </TrainingCenterDatabase>
 `;
 
+/// `saveRun` takes the points as it stores them; the device distance rides along.
+const distM = (run: SavedRun) => (run.track as TrackPoint[]).map((p) => p.distM);
 const xyz = (run: SavedRun) => run.track?.map((p) => [p.lat, p.lng, p.ele]);
 const counts = (p: { total: number; imported: number; skipped: number; failed: number }) => [
 	p.total,
@@ -326,14 +329,14 @@ test('a GPX and a TCX member become two private Garmin runs with their points, t
 	// A GPX has no distance of its own: the hop-sum of its positions.
 	assert.equal(gpx.distance_m, 334);
 	assert.ok(Math.abs(gpx.distance_m - 3 * 111.19) < 1);
-	assert.ok(gpx.track!.every((p) => p.distM === undefined));
+	assert.deepEqual(distM(gpx), [undefined, undefined, undefined, undefined]);
 	assert.equal(gpx.title, 'Harbour Running');
 	assert.equal(gpx.elevation_m, tcx.elevation_m);
 
 	// A TCX has the watch's: its last reading is the run, and each point
 	// carries it counted from the first.
 	assert.equal(tcx.distance_m, 320);
-	assert.deepEqual(tcx.track!.map((p) => p.distM), [0, 100, 203, 308]);
+	assert.deepEqual(distM(tcx), [0, 100, 203, 308]);
 	assert.equal(tcx.title, 'Imported Route', 'a TCX activity has no name, and the parser\'s placeholder is kept');
 });
 
