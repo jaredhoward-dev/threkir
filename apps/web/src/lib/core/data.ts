@@ -382,10 +382,10 @@ export interface FetchRunsOptions<C extends RunColumns = RunColumns> {
 	after?: KeysetCursor | null;
 	/**
 	 * Re-throw a hard fetch error instead of degrading to `[]`. Default off:
-	 * most callers want a resilient empty list. The personal heatmap opts in
-	 * so it can tell "fetch failed" (retryable error) apart from "no runs yet"
-	 * (empty state) — returning `[]` on a 500 would tell an active runner
-	 * they've never run anywhere.
+	 * most callers want a resilient empty list. A page that totals or ranks
+	 * the history opts in so it can tell "fetch failed" (retryable error)
+	 * apart from "no runs yet" (empty state) — returning `[]` on a 500 would
+	 * tell an active runner they have never run.
 	 */
 	throwOnError?: boolean;
 	/**
@@ -469,7 +469,7 @@ export async function fetchRuns(
 			}
 			return data;
 		}
-		// No explicit limit means "every run" — recap, heatmap, account export.
+		// No explicit limit means "every run" — recap, period summary, gear totals.
 		// PostgREST caps an unbounded SELECT at 1000 rows, so the history is
 		// walked, and walked by cursor: an OFFSET walk over a history that a
 		// sync or a delete changes mid-read skips or repeats a run (§ 1936).
