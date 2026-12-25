@@ -631,6 +631,12 @@ class _ImportScreenState extends State<ImportScreen> {
         noGpsNote: noGpsNote,
         l10n: l10n,
       );
+      final addedOnce =
+          savedRuns.where((r) => batch.hadCopies.contains(r.id)).length;
+      if (addedOnce > 0) {
+        _status =
+            '$_status\n${l10n.importHealthCopiesAddedOnce(addedOnce, label)}';
+      }
       if (alreadyStoredCount > 0) {
         _status = '$_status\n${l10n.importStatusAlreadyHere(alreadyStoredCount)}';
       }

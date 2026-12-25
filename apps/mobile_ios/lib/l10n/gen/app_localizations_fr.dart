@@ -890,6 +890,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses étaient en double dans $label et ont été ajoutées une seule fois.',
+      one:
+          '$count course était en double dans $label et a été ajoutée une seule fois.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String peopleFollowFailedBanner(Object error) {
     return 'Impossible de mettre à jour l\'abonnement : $error';
   }

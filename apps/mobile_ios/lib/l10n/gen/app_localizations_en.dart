@@ -881,6 +881,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs were in $label twice and were added once.',
+      one: '$count run was in $label twice and was added once.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String peopleFollowFailedBanner(Object error) {
     return 'Could not update follow: $error';
   }

@@ -212,6 +212,7 @@ void main() {
       ]);
       expect([for (final r in out.kept) r.id], ['a']);
       expect(out.dropped, 1);
+      expect(out.hadCopies, {'a'});
     });
 
     test('the copy with a map is the one kept, in the first one\'s place', () {
@@ -223,6 +224,7 @@ void main() {
       ]);
       expect([for (final r in out.kept) r.id], ['mapped', 'other']);
       expect(out.dropped, 1);
+      expect(out.hadCopies, {'mapped'});
     });
 
     test('with no map on either, the copy whose route is withheld is kept',

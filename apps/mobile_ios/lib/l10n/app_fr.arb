@@ -187,6 +187,7 @@
   "importHealthRoutesDenied": "Accès aux cartes non accordé. Les imports resteront sans carte — vous pouvez le changer dans Santé Connect à tout moment.",
   "importHealthRoutesAdding": "Ajout des cartes aux activités importées…",
   "importHealthRoutesAdded": "{count, plural, =0{Aucune carte n'a pu être ajoutée.} one{Carte ajoutée à {count} activité.} other{Cartes ajoutées à {count} activités.}}",
+  "importHealthCopiesAddedOnce": "{count, plural, one{{count} course était en double dans {label} et a été ajoutée une seule fois.} other{{count} courses étaient en double dans {label} et ont été ajoutées une seule fois.}}",
   "peopleFollowFailedBanner": "Impossible de mettre à jour l'abonnement : {error}",
   "peopleSearchHint": "Rechercher des coureurs par nom",
   "peopleClearSearchTooltip": "Effacer la recherche",

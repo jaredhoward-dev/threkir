@@ -1035,6 +1035,18 @@
       }
     }
   },
+  "importHealthCopiesAddedOnce": "{count, plural, one{{count} run was in {label} twice and was added once.} other{{count} runs were in {label} twice and were added once.}}",
+  "@importHealthCopiesAddedOnce": {
+    "description": "Line under a Health Connect or Apple Health import's result: how many of the runs added were in the health store twice (written by two apps) and were added as one run. label is the store's name.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "peopleFollowFailedBanner": "Could not update follow: {error}",
   "@peopleFollowFailedBanner": {
     "description": "Error banner when toggling follow on a person fails",

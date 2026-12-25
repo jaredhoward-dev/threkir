@@ -798,6 +798,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    return '$count件のランは$labelに2つずつあったため、1つだけ追加しました。';
+  }
+
+  @override
   String peopleFollowFailedBanner(Object error) {
     return 'フォローを更新できませんでした：$error';
   }

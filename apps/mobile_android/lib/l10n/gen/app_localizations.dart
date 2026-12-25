@@ -1115,6 +1115,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No maps could be added.} one{Added a map to 1 activity.} other{Added maps to {count} activities.}}'**
   String importHealthRoutesAdded(int count);
 
+  /// Line under a Health Connect or Apple Health import's result: how many of the runs added were in the health store twice (written by two apps) and were added as one run. label is the store's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was in {label} twice and was added once.} other{{count} runs were in {label} twice and were added once.}}'**
+  String importHealthCopiesAddedOnce(int count, String label);
+
   /// Error banner when toggling follow on a person fails
   ///
   /// In en, this message translates to:

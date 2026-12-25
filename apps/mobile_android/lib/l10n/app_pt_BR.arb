@@ -187,6 +187,7 @@
   "importHealthRoutesDenied": "Acesso aos mapas não concedido. As importações continuam sem mapa — você pode mudar isso na Conexão Saúde quando quiser.",
   "importHealthRoutesAdding": "Adicionando mapas às atividades importadas…",
   "importHealthRoutesAdded": "{count, plural, =0{Nenhum mapa pôde ser adicionado.} one{Mapa adicionado a {count} atividade.} other{Mapas adicionados a {count} atividades.}}",
+  "importHealthCopiesAddedOnce": "{count, plural, one{{count} corrida estava duas vezes em {label} e foi adicionada uma vez.} other{{count} corridas estavam duas vezes em {label} e foram adicionadas uma vez.}}",
   "peopleFollowFailedBanner": "Não foi possível atualizar o seguimento: {error}",
   "peopleSearchHint": "Buscar corredores por nome",
   "peopleClearSearchTooltip": "Limpar busca",

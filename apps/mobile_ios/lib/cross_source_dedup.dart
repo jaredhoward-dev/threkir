@@ -80,7 +80,9 @@ bool isCrossSourceDuplicate(
 }
 
 /// [runs] with one copy of each run that one read of an aggregator returned
-/// more than once, and how many copies were left out.
+/// more than once, how many copies were left out, and the ids of the kept
+/// runs that had one ([hadCopies]), so a result can count the runs that were
+/// there twice and were in fact added.
 ///
 /// [isCrossSourceDuplicate] compares a candidate with what the phone already
 /// holds, and on a first Health Connect or HealthKit import it holds neither
@@ -96,11 +98,13 @@ bool isCrossSourceDuplicate(
 /// One app writes each repeat of a track session as its own row, and two
 /// 400 m repeats start within the window and measure the same; nobody is on
 /// two runs at once, so those are kept.
-({List<Run> kept, int dropped}) withoutAggregatorCopies(
+({List<Run> kept, int dropped, Set<String> hadCopies})
+    withoutAggregatorCopies(
   List<Run> runs, {
   bool Function(Run run)? routeWithheld,
 }) {
   final kept = <Run>[];
+  final withCopies = <int>{};
   var dropped = 0;
   for (final run in runs) {
     final at = kept.indexWhere((k) => isAggregatorCopy(run, k));
@@ -109,6 +113,7 @@ bool isCrossSourceDuplicate(
       continue;
     }
     dropped++;
+    withCopies.add(at);
     final held = kept[at];
     final bool takeNew;
     if (held.track.isNotEmpty) {
@@ -122,7 +127,11 @@ bool isCrossSourceDuplicate(
     }
     kept[at] = takeNew ? _withStepsFrom(run, held) : _withStepsFrom(held, run);
   }
-  return (kept: kept, dropped: dropped);
+  return (
+    kept: kept,
+    dropped: dropped,
+    hadCopies: {for (final at in withCopies) kept[at].id},
+  );
 }
 
 /// Whether [a] and [b] are one run that two apps wrote to the same

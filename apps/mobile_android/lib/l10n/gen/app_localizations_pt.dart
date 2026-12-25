@@ -898,6 +898,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estavam duas vezes em $label e foram adicionadas uma vez.',
+      one:
+          '$count corrida estava duas vezes em $label e foi adicionada uma vez.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String peopleFollowFailedBanner(Object error) {
     return 'Não foi possível atualizar o seguimento: $error';
   }
@@ -29605,6 +29618,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other: 'Mapas adicionados a $count atividades.',
       one: 'Mapa adicionado a $count atividade.',
       zero: 'Nenhum mapa pôde ser adicionado.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estavam duas vezes em $label e foram adicionadas uma vez.',
+      one:
+          '$count corrida estava duas vezes em $label e foi adicionada uma vez.',
     );
     return '$_temp0';
   }
