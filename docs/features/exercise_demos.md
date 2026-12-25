@@ -129,8 +129,10 @@ the surface colour.
   therefore reaches an offline device when it next connects.
 - **Reviewed.** A how-to counts as reviewed only when `reviewed` holds a
   non-empty `by` and `on`; anything else shows "Not yet checked by someone
-  qualified". It is turned on in
-`apps/backend/ops/prod_config.json`, with the sign-off link.
+  qualified".
+
+It is turned on in `apps/backend/ops/prod_config.json`, with the sign-off
+link.
 
 ## Authoring a drawing
 

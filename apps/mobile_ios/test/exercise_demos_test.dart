@@ -1,6 +1,7 @@
 // The bundled exercise demonstrations: which movement name finds which entry,
 // what an unreadable bundle reads as, and the gate in front of them.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -291,6 +292,19 @@ void main() {
       expect(await kept(), isNull);
       await refreshExerciseDemos(() async => null, userId: 'a', assets: assets);
       expect(exerciseDemosGateValue.value, isFalse);
+    });
+
+    test('an answer that arrives after sign-out is dropped', () async {
+      final assets = _Assets(demoBundle());
+      final answer = Completer<bool?>();
+      final reading = refreshExerciseDemos(() => answer.future,
+          userId: 'a', assets: assets);
+      await resetExerciseDemos();
+      answer.complete(true);
+      await reading;
+      expect(exerciseDemosGateValue.value, isFalse);
+      expect(await kept(), isNull);
+      expect(assets.reads, 0);
     });
 
     test('another user with no connection does not get the first one\'s on',

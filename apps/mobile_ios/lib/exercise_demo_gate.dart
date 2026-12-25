@@ -23,6 +23,8 @@ const String exerciseDemosAsset = 'assets/exercise_demos/exercise_demos.json';
 /// The id of the one user the server last answered "on" for.
 const String kExerciseDemosOnForKey = 'exercise_demos_on_for';
 
+int _signOuts = 0;
+
 /// The demonstration for a movement's free-text [name], or null while the
 /// gate is off, the bundle is unread, or no entry carries that name.
 ExerciseDemo? exerciseDemoFor(String name) => exerciseDemosGateValue.value
@@ -57,12 +59,16 @@ Future<void> refreshExerciseDemos(
   required String? userId,
   AssetBundle? assets,
 }) async {
+  final signOutsAtStart = _signOuts;
   bool? answer;
   try {
     answer = await read();
   } catch (e) {
     debugPrint('exercise demos gate read failed: $e');
   }
+  // A sign-out landed while the server was being asked: the answer is the
+  // departed account's and must not turn the gate back on or be kept.
+  if (signOutsAtStart != _signOuts) return;
   SharedPreferences? prefs;
   String? storedFor;
   try {
@@ -99,6 +105,7 @@ Future<void> refreshExerciseDemos(
 /// once and the answer kept for that account is dropped. The bundle is the
 /// app's own content and stays.
 Future<void> resetExerciseDemos() async {
+  _signOuts++;
   exerciseDemosGateValue.value = false;
   try {
     final prefs = await SharedPreferences.getInstance();
