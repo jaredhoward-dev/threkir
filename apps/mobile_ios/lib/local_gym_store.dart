@@ -1,4 +1,6 @@
 import 'dart:async' show unawaited;
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -179,10 +181,27 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   // before, so on a new phone a lifter's older sessions are not in it. An
   // all-time record judged on the store alone is then wrong, so the sets behind
   // it are read once and kept in memory, for the record surfaces only.
+  //
+  // Whether there is anything behind the store is kept on disk beside the
+  // workouts (decisions § 3326): the bound of the last full page, or null once
+  // a fetch has brought the whole history.
 
   List<DatedGymSet>? _olderSets;
   int _olderWipes = 0;
   DateTime? _olderBound;
+
+  /// Loaded over workouts the server sent with no readable mark beside them:
+  /// nothing says they are the whole history.
+  bool _olderUnread = false;
+
+  /// The mark as last read or written, so an unchanged one is not rewritten.
+  String? _olderMarkOnDisk;
+
+  // Not `.json`: the store reads every such file here as a workout, and prunes
+  // the ones it does not hold.
+  static const _olderMarkFilename = 'older_history.mark';
+  static const _olderBoundKey = 'older_bound';
+
   bool _olderFailed = false;
   Future<void>? _olderRead;
 
@@ -206,15 +225,72 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     if (_olderWipes == wipes) return;
     _olderWipes = wipes;
     _olderBound = null;
+    _olderUnread = false;
+    _olderMarkOnDisk = null;
     _forgetOlder();
   }
 
-  /// A page came back full, or the store holds one: there may be more behind
-  /// it. Workouts never sent do not count, being this phone's alone.
+  bool get _holdsSent =>
+      rowsById.values.any((w) => w.syncState != SyncState.pendingCreate);
+
+  /// A page came back full, the mark of one could not be read, or the store
+  /// holds one: there may be more behind it. Workouts never sent do not count,
+  /// being this phone's alone.
   bool get _mayHaveOlder =>
       _olderBound != null ||
-      (rowsById.length >= kGymFetchLimit &&
-          rowsById.values.any((w) => w.syncState != SyncState.pendingCreate));
+      ((_olderUnread || rowsById.length >= kGymFetchLimit) && _holdsSent);
+
+  @override
+  Future<void> loadAll() async {
+    _dropDepartedOlder();
+    _readOlderMark();
+    await super.loadAll();
+    if (!_holdsSent) _olderUnread = false;
+  }
+
+  void _readOlderMark() {
+    _olderBound = null;
+    _olderUnread = true;
+    _olderMarkOnDisk = null;
+    final d = dir;
+    if (d == null) return;
+    final file = File('${d.path}/$_olderMarkFilename');
+    if (!file.existsSync()) return;
+    try {
+      final raw = file.readAsStringSync();
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      if (!json.containsKey(_olderBoundKey)) return;
+      final stored = json[_olderBoundKey];
+      final bound = parseServerTimestamp(stored);
+      if (stored != null && bound == null) return;
+      _olderBound = bound;
+      _olderUnread = false;
+      _olderMarkOnDisk = raw;
+    } catch (e) {
+      debugPrint('$debugLabel: unreadable older-history mark: $e');
+    }
+  }
+
+  Future<void> _saveOlderMark() {
+    final mark = <String, dynamic>{
+      kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+      _olderBoundKey: _olderBound?.toIso8601String(),
+    };
+    final encoded = jsonEncode(mark);
+    if (encoded == _olderMarkOnDisk) return Future.value();
+    final file = File('${dir!.path}/$_olderMarkFilename');
+    final wipesBefore = wipes;
+    return serialiseStoreWrite(dir!.path, () async {
+      // Signed out while this waited: the mark is the departed account's.
+      if (wipesBefore != wipes) return;
+      try {
+        await writeJsonAtomic(file, mark);
+        _olderMarkOnDisk = encoded;
+      } catch (e) {
+        debugPrint('$debugLabel: older-history mark write failed: $e');
+      }
+    });
+  }
 
   /// Sets of workouts the store does not hold; empty when there are none, or
   /// none have been read.
@@ -488,18 +564,24 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     int? fetchLimit,
   }) async {
     requireInitialised('replaceFromServer');
-    if (windowStart == null &&
-        fetchLimit != null &&
-        serverWorkouts.length >= fetchLimit) {
+    final fullPage = fetchLimit != null && serverWorkouts.length >= fetchLimit;
+    final everything = windowStart == null && windowEnd == null && !fullPage;
+    if (windowStart == null && fullPage) {
       DateTime? oldest;
       for (final w in serverWorkouts) {
         final ts = parseServerTimestamp(w.workout['started_at']);
         if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
       }
       windowStart = oldest;
-      // A full page: there may be more behind it.
+      // A full page: there may be more behind it. This page's bound, not the
+      // first one seen: workouts added elsewhere since can lie between the two
+      // and in neither page.
       _dropDepartedOlder();
-      _olderBound ??= oldest;
+      if (oldest != null) {
+        _olderBound = oldest;
+        _olderUnread = false;
+        await _saveOlderMark();
+      }
     }
     final preserved = <String, StoredGymWorkout>{};
     final syncedLocal = <String, StoredGymWorkout>{};
@@ -544,6 +626,12 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
     rowsById.addAll(preserved);
     await rewriteAll();
+    if (everything) {
+      _dropDepartedOlder();
+      _olderBound = null;
+      _olderUnread = false;
+      await _saveOlderMark();
+    }
     notifyListeners();
   }
 
