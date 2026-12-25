@@ -146,7 +146,6 @@ class _EditStore extends LocalRouteStore {
   }
 }
 
-/// Signed-in owner whose photo, conditions and segment sections load empty.
 class _ClubAdminRaces extends RaceService {
   @override
   bool get isSignedIn => true;
@@ -161,6 +160,7 @@ class _ClubAdminRaces extends RaceService {
       const [OrganiserClub(id: 'club-1', name: 'Trail Club')];
 }
 
+/// Signed-in owner whose photo, conditions and segment sections load empty.
 class _SectionsApi extends ApiClient {
   @override
   String? get userId => 'test-user';

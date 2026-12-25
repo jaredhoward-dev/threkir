@@ -535,26 +535,49 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
           ),
         ],
         attribution: MapAttribution(darkBasemap: darkBasemap),
+        // Save opens the panel: with a header the panel gets under a third of
+        // the page less the system bar, and as its last row Save rested out
+        // of view on a phone on its side or under a wrapped location note.
+        // The 4 dp above it is what lets it rest whole at 2x text over a
+        // gesture bar there.
         panel: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              FilledButton(
+                key: const ValueKey('privacy-zones-save'),
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.privacyZonesSave),
+              ),
               if (_locateNote case final note?)
-                Row(
+                // Open settings under the note, not beside it: at a large
+                // text size its label alone is wider than a narrow phone.
+                Padding(
                   key: const Key('privacy-zones-locate-note'),
-                  children: [
-                    Expanded(
-                      child: Text(note, style: theme.textTheme.bodyMedium),
-                    ),
-                    if (_locateOffersSettings)
-                      TextButton(
-                        onPressed: () =>
-                            unawaited(Geolocator.openAppSettings()),
-                        child: Text(l10n.runOpenSettings),
-                      ),
-                  ],
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(note, style: theme.textTheme.bodyMedium),
+                      if (_locateOffersSettings)
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton(
+                            onPressed: () =>
+                                unawaited(Geolocator.openAppSettings()),
+                            child: Text(l10n.runOpenSettings),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               if (_zones.isNotEmpty)
                 // A Wrap, so at a large text size Clear all drops under the
@@ -574,17 +597,6 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                     ),
                   ],
                 ),
-              FilledButton(
-                key: const ValueKey('privacy-zones-save'),
-                onPressed: _saving ? null : _save,
-                child: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.privacyZonesSave),
-              ),
             ],
           ),
         ),

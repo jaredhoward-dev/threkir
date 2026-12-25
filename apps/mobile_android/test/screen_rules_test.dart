@@ -195,6 +195,36 @@ void main() {
       expect(filledPrimaries(tester), isEmpty);
     });
 
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
+      testWidgets('counts a plain filled button and never a tonal one, '
+          'enabled or disabled ($name)', (tester) async {
+        final enabled =
+            FilledButton(onPressed: () {}, child: const Text('Start'));
+        const disabled = FilledButton(onPressed: null, child: Text('Save'));
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                enabled,
+                disabled,
+                FilledButton.tonal(
+                    onPressed: () {}, child: const Text('Share')),
+                const FilledButton.tonal(
+                    onPressed: null, child: Text('Export')),
+              ],
+            ),
+          ),
+        ));
+        expect(find.byWidgetPredicate((w) => w is FilledButton),
+            findsNWidgets(4));
+        expect(filledPrimaries(tester), [same(enabled), same(disabled)]);
+      });
+    }
+
     testWidgets('leaves out a filled button in a bottom sheet',
         (tester) async {
       await _pumpPage(tester);
