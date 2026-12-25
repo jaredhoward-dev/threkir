@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75764,
-		"sha256": "bd2f03900b92bdc94d88ae933129487619ec567066970a31580da3855f867529",
-		"glyphs": 346,
-		"ligatures": 465
+		"bytes": 75884,
+		"sha256": "8ede6833155717933dd9e53e76280fc43fd11a95099fbbff80220aa52564ee22",
+		"glyphs": 347,
+		"ligatures": 466
 	},
 	"icons": [
 		"10k",
@@ -96,6 +96,7 @@
 		"code",
 		"comment",
 		"commit",
+		"compare",
 		"computer",
 		"content_copy",
 		"conversation",

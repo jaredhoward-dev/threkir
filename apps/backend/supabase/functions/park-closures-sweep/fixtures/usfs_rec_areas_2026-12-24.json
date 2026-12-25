@@ -1,0 +1,405 @@
+{
+ "displayFieldName": "RECAREANAME",
+ "fieldAliases": {
+  "recareaid": "RECAREAID",
+  "recareaname": "RECAREANAME",
+  "forestname": "FORESTNAME",
+  "openstatus": "OPENSTATUS",
+  "open_season_start": "OPEN_SEASON_START",
+  "open_season_end": "OPEN_SEASON_END",
+  "restrictions": "RESTRICTIONS",
+  "recareaurl": "RECAREAURL"
+ },
+ "geometryType": "esriGeometryPoint",
+ "spatialReference": {
+  "wkid": 4326,
+  "latestWkid": 4326
+ },
+ "fields": [
+  {
+   "name": "recareaid",
+   "type": "esriFieldTypeInteger",
+   "alias": "RECAREAID"
+  },
+  {
+   "name": "recareaname",
+   "type": "esriFieldTypeString",
+   "alias": "RECAREANAME",
+   "length": 256
+  },
+  {
+   "name": "forestname",
+   "type": "esriFieldTypeString",
+   "alias": "FORESTNAME",
+   "length": 256
+  },
+  {
+   "name": "openstatus",
+   "type": "esriFieldTypeString",
+   "alias": "OPENSTATUS",
+   "length": 25
+  },
+  {
+   "name": "open_season_start",
+   "type": "esriFieldTypeString",
+   "alias": "OPEN_SEASON_START",
+   "length": 200
+  },
+  {
+   "name": "open_season_end",
+   "type": "esriFieldTypeString",
+   "alias": "OPEN_SEASON_END",
+   "length": 200
+  },
+  {
+   "name": "restrictions",
+   "type": "esriFieldTypeString",
+   "alias": "RESTRICTIONS",
+   "length": 1073741822
+  },
+  {
+   "name": "recareaurl",
+   "type": "esriFieldTypeString",
+   "alias": "RECAREAURL",
+   "length": 256
+  }
+ ],
+ "features": [
+  {
+   "attributes": {
+    "recareaid": 7008,
+    "recareaname": "Lake Sherwood Recreation  Area and Campground",
+    "forestname": "Monongahela National Forest",
+    "openstatus": "closed",
+    "open_season_start": null,
+    "open_season_end": null,
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/mnf/recarea/?recid=7008"
+   },
+   "geometry": {
+    "x": -80.01193215525612,
+    "y": 38.008133491064854
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 77658,
+    "recareaname": "Eastern Divide Ranger District",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "none",
+    "open_season_start": null,
+    "open_season_end": null,
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=77658"
+   },
+   "geometry": {
+    "x": -80.41410322886982,
+    "y": 37.23320731747046
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73655,
+    "recareaname": "Coles Point Day Use Area",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "closed",
+    "open_season_start": "Memorial Day Weekend",
+    "open_season_end": "Labor Day Weekend",
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73655"
+   },
+   "geometry": {
+    "x": -79.96222313646894,
+    "y": 37.95028748134094
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73687,
+    "recareaname": "Elizabeth Furnace Recreation Area",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Campground open year-round. Day Use area open mid-April - October",
+    "open_season_end": null,
+    "restrictions": "Alcoholic beverages prohibited.&nbsp; ",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73687"
+   },
+   "geometry": {
+    "x": -78.32941269789708,
+    "y": 38.92917774246812
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73689,
+    "recareaname": "Elk Garden Trailhead",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Open year round",
+    "open_season_end": null,
+    "restrictions": "No camping.\u00a0",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73689"
+   },
+   "geometry": {
+    "x": -81.5945535484374,
+    "y": 36.658597152989756
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73709,
+    "recareaname": "Fortney Branch Boat Launch",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Boating Dock and Ramp Open year round",
+    "open_season_end": null,
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73709"
+   },
+   "geometry": {
+    "x": -79.98028314055891,
+    "y": 37.928062476126875
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73721,
+    "recareaname": "Green Cove Station Visitor Center",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "closed",
+    "open_season_start": "Spring",
+    "open_season_end": "late-October",
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73721"
+   },
+   "geometry": {
+    "x": -81.64438356093002,
+    "y": 36.619287142925764
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73723,
+    "recareaname": "Greenwood Point Campground",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Open year round",
+    "open_season_end": null,
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73723"
+   },
+   "geometry": {
+    "x": -79.9647231377912,
+    "y": 37.95917448304014
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 74027,
+    "recareaname": "Whitetop Mountain Observation Site",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Open year round",
+    "open_season_end": null,
+    "restrictions": "No camping.&nbsp; ",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=74027"
+   },
+   "geometry": {
+    "x": -81.60555955052719,
+    "y": 36.63889614849784
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 74029,
+    "recareaname": "Whitetop Station Visitor Center",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "closed",
+    "open_season_start": null,
+    "open_season_end": null,
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=74029"
+   },
+   "geometry": {
+    "x": -81.625586554096,
+    "y": 36.59916713952124
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73779,
+    "recareaname": "Jackson River Canoe Access Points",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Open year round",
+    "open_season_end": null,
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73779"
+   },
+   "geometry": {
+    "x": -79.97250313738652,
+    "y": 37.91528547384774
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73829,
+    "recareaname": "McClintic Point Campground",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "April",
+    "open_season_end": "Labor Day Weekend",
+    "restrictions": "This area has no cell phone reception. This campground has first-come, first-served sites. All equipment must fit on the space provided. Limit 3 camping units and 2 vehicles per single campsite. Additional parking is remote. No chainsaws allowed. When recreating on Forest Service Lands, follow the <a href=\"https://www.fs.usda.gov/Internet/FSE_DOCUMENTS/fseprd527793.pdf\">Forest Rules for Visitors</a> and <a href=\"https://www.fs.usda.gov/detailfull/gwj/home/?cid=stelprdb5407016&amp;width=full\">Forest Supervisor&rsquo;s Orders</a>.&nbsp;<br />&nbsp; ",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73829"
+   },
+   "geometry": {
+    "x": -79.92114412808922,
+    "y": 38.01542649614371
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73843,
+    "recareaname": "Morris Hill Campground",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "closed",
+    "open_season_start": "Memorial Day Weekend",
+    "open_season_end": "late-October",
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73843"
+   },
+   "geometry": {
+    "x": -79.97111313796262,
+    "y": 37.93111747710855
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73595,
+    "recareaname": "Blowing Springs Campground",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "mid-March",
+    "open_season_end": "early-December",
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73595"
+   },
+   "geometry": {
+    "x": -79.88361312005273,
+    "y": 38.06889750843554
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73593,
+    "recareaname": "Blacksburg Shooting Range",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Open year round",
+    "open_season_end": null,
+    "restrictions": "Bring your own targets. No glass allowed.&nbsp; ",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73593"
+   },
+   "geometry": {
+    "x": -80.46306324709083,
+    "y": 37.28917232701916
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73605,
+    "recareaname": "Bolar Flat Marina",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "closed",
+    "open_season_start": "Boat launch open year round. Marina open Memorial Day Weekend - Labor Day Weekend",
+    "open_season_end": null,
+    "restrictions": "No fishing or swimming from dock. Boats must be less than 25 feet in length.&nbsp; No camping on boats or in dry storage.&nbsp; ",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73605"
+   },
+   "geometry": {
+    "x": -79.95028313548883,
+    "y": 37.99222749029802
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73609,
+    "recareaname": "Bolar Mountain Recreation Area",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "closed",
+    "open_season_start": null,
+    "open_season_end": null,
+    "restrictions": "Boats must be less than 25 feet in length. Camping in designated sites only; no camping on shorelines, islands, or boats.&nbsp;",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73609"
+   },
+   "geometry": {
+    "x": -79.96694314001326,
+    "y": 37.98361748789624
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73613,
+    "recareaname": "Boley Field Group Campground",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "April 1",
+    "open_season_end": "November 1",
+    "restrictions": "Site is limited to 25 people and 10 vehicles. ",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73613"
+   },
+   "geometry": {
+    "x": -80.52861326444469,
+    "y": 37.24945031631295
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73877,
+    "recareaname": "Pandapas Pond Day Use Area",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Open year round",
+    "open_season_end": null,
+    "restrictions": "Dogs must be leashed. <table border=\"0\" cellpadding=\"1\" cellspacing=\"1\" style=\"width:500px\"><tbody><tr><td><a href=\"http://www.fs.usda.gov/Internet/FSE_MEDIA/fseprd485549.jpg\"><img alt=\"Map delineates the boundary of the no hunting zone which surrounds the Pandapas pond day use area\" src=\"http://www.fs.usda.gov/Internet/FSE_MEDIA/fseprd485549.jpg\" style=\"height:50px; width:68px\" /></a></td><td>Hunting is not permitted in the area around Pandapas pond.\u00a0</td></tr></tbody></table>\u00a0",
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73877"
+   },
+   "geometry": {
+    "x": -80.46917324849265,
+    "y": 37.28195132530109
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 73579,
+    "recareaname": "Beartree Recreation Area",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "closed",
+    "open_season_start": "Mid-May",
+    "open_season_end": "late-October",
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73579"
+   },
+   "geometry": {
+    "x": -81.68166357496335,
+    "y": 36.66695015126432
+   }
+  },
+  {
+   "attributes": {
+    "recareaid": 78556,
+    "recareaname": "Tuscarora - Little N. Mountain (Forest TR #405.4)",
+    "forestname": "George Washington & Jefferson National Forest",
+    "openstatus": "open",
+    "open_season_start": "Open year round",
+    "open_season_end": null,
+    "restrictions": null,
+    "recareaurl": "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=78556"
+   },
+   "geometry": {
+    "x": -78.33620270083532,
+    "y": 38.942307744828206
+   }
+  }
+ ]
+}

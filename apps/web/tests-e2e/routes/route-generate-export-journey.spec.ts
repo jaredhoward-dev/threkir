@@ -4,6 +4,7 @@ import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRow } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * Routes — build → save → detail → GPX export JOURNEY (one route's life,
@@ -185,12 +186,13 @@ test.describe('Routes — build → save → detail → GPX export', () => {
 		});
 
 		await test.step('4. the plain "GPX" export downloads a line-only GPX track', async () => {
-			// The GPX button is always present on the detail page and builds
+			// The GPX row is always in the detail page's actions menu and builds
 			// the GPX client-side (toGpx) → Blob download. Capture it off the
 			// browser download event (no network round-trip exists).
+			await openRouteActions(page);
 			const [download] = await Promise.all([
 				page.waitForEvent('download'),
-				page.getByRole('button', { name: 'GPX', exact: true }).click()
+				page.getByTestId('route-export-gpx').click()
 			]);
 			expect(download.suggestedFilename()).toMatch(/\.gpx$/);
 
@@ -209,7 +211,8 @@ test.describe('Routes — build → save → detail → GPX export', () => {
 			// (routeMarkers.length > 0). It builds via toRouteGpxWithMarkers,
 			// emitting the marker as a <wpt> (with a kind→<sym> + a <desc>
 			// from the cutoff + services) BEFORE the <trk>, per GPX 1.1.
-			const markerBtn = page.getByRole('button', { name: 'GPX + markers' });
+			const markerBtn = page.getByTestId('route-export-gpx-markers');
+			await openRouteActions(page);
 			await expect(markerBtn).toBeVisible({ timeout: 10_000 });
 
 			const [download] = await Promise.all([

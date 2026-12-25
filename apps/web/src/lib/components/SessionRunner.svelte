@@ -149,10 +149,21 @@
 	// or failing, the player is laid out exactly as it is without them.
 	let demoLibrary = $state<DemoLibrary | null>(null);
 	let demoFailed = $state(false);
+	// A rest shows the movement it leads to, as the band does.
+	const demoStep = $derived(
+		current?.kind === 'rest' ? (steps[currentIndex + 1] ?? current) : current
+	);
+	// Asked for when the player opens, so every later step has the library in
+	// memory. A load that failed is asked for again at each step until it lands.
+	let demoLibraryFor: string | null | undefined;
 	$effect(() => {
+		const userId = auth.user?.id ?? null;
+		void demoStep;
+		if (demoLibraryFor !== userId) demoLibrary = null;
+		else if (untrack(() => demoLibrary)) return;
+		demoLibraryFor = userId;
 		let live = true;
-		demoLibrary = null;
-		loadExerciseDemos(auth.user?.id ?? null).then(
+		loadExerciseDemos(userId).then(
 			(library) => {
 				if (live) demoLibrary = library;
 			},
@@ -162,10 +173,6 @@
 			live = false;
 		};
 	});
-	// A rest shows the movement it leads to, as the band does.
-	const demoStep = $derived(
-		current?.kind === 'rest' ? (steps[currentIndex + 1] ?? current) : current
-	);
 	const demo = $derived.by(() => {
 		if (!demoLibrary || demoFailed || !demoStep) return null;
 		try {

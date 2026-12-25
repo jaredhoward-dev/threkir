@@ -1,0 +1,21 @@
+{
+	"id": "step-up",
+	"demo": "step-up",
+	"names": [
+		"Step-up",
+		"Step-ups"
+	],
+	"title": "Step-ups",
+	"figure_label": "A person putting one foot on a low box, standing up on it and stepping back down",
+	"setup": "Stand facing a sturdy step or bench that will not move.",
+	"steps": [
+		"Put the whole of one foot on the step.",
+		"Lean forward a little and push through that foot to stand up on the step. Bring the other foot up beside it.",
+		"Step back down slowly with the second foot, then the first."
+	],
+	"feel": "The thigh and buttock of the leg on the step.",
+	"avoid": "Pushing off the floor with the lower foot; the top knee falling inwards; dropping down instead of lowering.",
+	"easier": "Use a lower step, or hold a wall or rail.",
+	"sides": "Do all your reps on one leg, then swap.",
+	"reviewed": null
+}

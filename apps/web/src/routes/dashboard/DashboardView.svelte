@@ -689,7 +689,7 @@
 		{ value: 'app', label: 'Recorded' },
 		{ value: 'strava', label: 'Strava' },
 		{ value: 'parkrun', label: 'parkrun' },
-		{ value: 'healthkit', label: 'HealthKit' },
+		{ value: 'healthkit', label: 'Apple Health' },
 	];
 	/// Only the sources this runner actually has runs from. A chip for a
 	/// source they have never used resolves to an empty dashboard, and on a

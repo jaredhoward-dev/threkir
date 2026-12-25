@@ -5,6 +5,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
+import { openRouteActions } from '../fixtures/route-actions';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 
 /**
@@ -51,6 +52,7 @@ test.describe('/routes/[id] — send to a follower', () => {
 		browser
 	}) => {
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-send-dm-btn').click();
 
 		const dialog = page.getByTestId('send-route-dialog');
@@ -95,6 +97,7 @@ test.describe('/routes/[id] — send to a follower', () => {
 		// The picker is the DM-eligible set, not the follower list: Morgan follows
 		// nobody, so a followers-only picker would hide a send RLS accepts.
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-send-dm-btn').click();
 
 		const dialog = page.getByTestId('send-route-dialog');
@@ -128,6 +131,7 @@ test.describe('/routes/[id] — send to a follower', () => {
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
 		await page.waitForLoadState('networkidle');
 
+		await openRouteActions(page);
 		await page.getByTestId('route-send-dm-btn').click();
 		await expect(page.locator('[data-testid="share-confirm-dialog"]')).toBeHidden();
 		const dialog = page.getByTestId('send-route-dialog');
@@ -174,6 +178,7 @@ test.describe('/routes/[id] — send to a follower', () => {
 		});
 
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-send-dm-btn').click();
 
 		const dialog = page.getByTestId('send-route-dialog');
@@ -201,6 +206,7 @@ test.describe('/routes/[id] — send to a follower', () => {
 		});
 
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-send-dm-btn').click();
 
 		const dialog = page.getByTestId('send-route-dialog');
@@ -271,6 +277,7 @@ test.describe('/routes/[id] — send to a follower past the first page of follow
 			await acceptCookieConsent(context);
 			const page = await context.newPage();
 			await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
+			await openRouteActions(page);
 			await page.getByTestId('route-send-dm-btn').click();
 
 			const dialog = page.getByTestId('send-route-dialog');

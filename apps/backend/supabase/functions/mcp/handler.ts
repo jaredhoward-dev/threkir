@@ -101,6 +101,7 @@ import { registerFoodWriteTools, registerNutritionTools } from './nutrition_tool
 import { strictInput } from './strict_input.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import type { RecordToolCall } from './audit.ts';
+import { type FoodEntryRequestDeps, registerFoodEntryRequestTools } from './food_entry_requests.ts';
 import type { FoodChanges, FoodWritePayload } from './food_writes.ts';
 import { movingFields, readMotion, registerRunTools, type RunDetailDeps, type RunMotion } from './run_tools.ts';
 import type { AgeState } from './age_gate.ts';
@@ -137,13 +138,17 @@ import { type RaceDeps, registerRaceTools } from './race_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
 import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
+import { registerSessionChangeTools, registerSessionLogTools, type SessionLogDeps } from './session_log_tools.ts';
 import { type OwnDataDeps, registerOwnDataTools } from './own_data_tools.ts';
 import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tools.ts';
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
 import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
 import { registerRunEditTools, type RunEditDeps } from './run_edit_tools.ts';
 import { registerSettingsTools, type SettingsDeps } from './settings_tools.ts';
+import { registerRunDeleteTools, type RunDeleteDeps } from './run_delete_tools.ts';
+import { registerRoutineEditTools, type RoutineEditDeps } from './routine_edit_tools.ts';
 import { registerWaterTools, type WaterDeps } from './water_tools.ts';
+import { type NutritionPlanDeps, registerNutritionPlanTools } from './nutrition_plan_tools.ts';
 import { type GearDeps, registerGearTools } from './gear_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
@@ -260,6 +265,9 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `gym_log_write` flag off, and log_gym_workout and
   /// undo_gym_workout are not registered at all (decisions § 3201).
   gymLog?: GymLogDeps;
+  /// Absent, or the `gym_log_write` flag off, and log_session is not
+  /// registered at all (decisions § 3283).
+  sessionLog?: SessionLogDeps;
   /// Absent, or the `plan_upkeep` flag off, and mark_planned_workout and the
   /// pause, resume, rename and end tools are not registered (decisions § 3219).
   planUpkeep?: PlanUpkeepDeps;
@@ -271,6 +279,17 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `own_data_write` flag off, and request_run_edit is not
   /// registered; its function reads the same flag (decisions § 3248).
   runEdits?: RunEditDeps;
+  /// Absent, or the `own_data_write` flag off, and request_run_delete is not
+  /// registered; its function reads the same flag (decisions § 3281).
+  runDeletes?: RunDeleteDeps;
+  /// Absent, or the `own_data_write` flag off, and request_gym_routine_edit and
+  /// request_gym_routine_delete are not registered; their functions read the
+  /// same flag (decisions § 3282).
+  routineEdits?: RoutineEditDeps;
+  /// Absent, or any of the `own_data_write`, `food_write` and `food_log` flags
+  /// off, and request_food_entry_edit and request_food_entry_delete are not
+  /// registered; their functions read the same flags (decisions § 3284).
+  foodEntryRequests?: FoodEntryRequestDeps;
   /// Absent, or the `saved_routes` flag off, and list_saved_routes,
   /// rename_route and link_run_to_route are not registered; the functions read
   /// the same flag (decisions § 3218).
@@ -287,6 +306,10 @@ export interface McpDeps extends RunDetailDeps {
   /// correct_added_water are not registered; the functions read the same flag
   /// (decisions § 3227).
   water?: WaterDeps;
+  /// Absent, or the `food_log` flag off, and get_nutrition_plan is not
+  /// registered; set_nutrition_plan and log_body_weight need `food_write` as
+  /// well, as their functions do (decisions § 3285).
+  nutritionPlan?: NutritionPlanDeps;
   /// Absent, or the `gear` flag off for the request, and no shoe or bike tool
   /// is registered; retire_gear and tag_run_gear need `gear_edit` too
   /// (decisions § 3198).
@@ -611,8 +634,14 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   if (flags.gym_log_write && deps.gymLog) {
     registerGymLogTools(server, deps.gymLog, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
+  if (flags.gym_log_write && deps.sessionLog) {
+    registerSessionLogTools(server, deps.sessionLog, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
   if (flags.plan_upkeep && deps.planUpkeep) {
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.own_data_write && deps.ownData) {
+    registerSessionChangeTools(server, deps.ownData, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.own_data_write && deps.ownData) {
     registerOwnDataTools(server, deps.ownData, { water: flags.water_write && flags.food_log, savedMeals: flags.saved_meals }, (auth) =>
@@ -620,6 +649,15 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.own_data_write && deps.runEdits) {
     registerRunEditTools(server, deps.runEdits, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.own_data_write && deps.runDeletes) {
+    registerRunDeleteTools(server, deps.runDeletes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.own_data_write && deps.routineEdits) {
+    registerRoutineEditTools(server, deps.routineEdits, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.own_data_write && flags.food_log && flags.food_write && deps.foodEntryRequests) {
+    registerFoodEntryRequestTools(server, deps.foodEntryRequests, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.saved_routes && deps.savedRoutes) {
     registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
@@ -632,6 +670,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.water_write && deps.water) {
     registerWaterTools(server, deps.water, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.food_log && deps.nutritionPlan) {
+    registerNutritionPlanTools(server, deps.nutritionPlan, flags.food_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.gear && deps.gear) {
     registerGearTools(server, deps.gear, flags.gear_edit, (auth) => connectorAuth(auth as AuthInfo | undefined).token);

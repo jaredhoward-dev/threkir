@@ -120,6 +120,10 @@ test('a good pose file has no problems', () => {
 	assert.deepEqual(poseProblems(() => {}), []);
 	assert.deepEqual(poseProblems((m) => (m.floor_y = null)), []);
 	assert.deepEqual(poseProblems((m) => m.props.push({ type: 'rect', x: 1, y: 2, w: 3, h: 4 })), []);
+	for (const ease of ['linear', 'inout', 'in', 'out']) {
+		assert.deepEqual(poseProblems((m) => (m.keyframes[1].ease = ease)), [], ease);
+		assert.deepEqual(poseProblems((m) => (m.keyframes[2].ease = ease)), [], ease);
+	}
 });
 
 test('a pose file must hold exactly the documented fields', () => {
@@ -143,7 +147,11 @@ test('a pose file must hold the documented types', () => {
 	fires(poseProblems((m) => (m.props = [{ type: 'line', from: [1, 2] }])), /prop 0/);
 	fires(poseProblems((m) => (m.props = {})), /`props` is not an array/);
 	fires(poseProblems((m) => (m.keyframes = [m.keyframes[0]])), /`keyframes`/);
-	fires(poseProblems((m) => (m.keyframes[1].ease = 'bounce')), /keyframe 1: `ease`/);
+	fires(poseProblems((m) => (m.keyframes[1].ease = 'bounce')), /keyframe 1: `ease` is "bounce", not one of "linear", "inout", "in", "out"/);
+	fires(poseProblems((m) => (m.keyframes[2].ease = 'In')), /keyframe 2: `ease` is "In"/);
+	fires(poseProblems((m) => (m.keyframes[1].ease = 'ease-in')), /keyframe 1: `ease`/);
+	fires(poseProblems((m) => (m.keyframes[1].ease = null)), /keyframe 1: `ease` is null/);
+	fires(poseProblems((m) => (m.keyframes[1].ease = 1)), /keyframe 1: `ease` is 1/);
 	fires(poseProblems((m) => (m.keyframes[1].root = [1])), /keyframe 1: `root`/);
 	fires(poseProblems((m) => (m.keyframes[1].at = '0.5')), /keyframe 1: `at`/);
 });

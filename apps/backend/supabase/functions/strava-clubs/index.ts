@@ -42,7 +42,8 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('strava-clubs', (req: Reque
 			if (error) return null;
 			return data?.[0] ?? null;
 		},
-		refreshToken: (userId, refreshToken) => refreshStravaToken(userClient, userId, refreshToken),
+		refreshToken: (userId, refreshToken, onPermanentFailure) =>
+			refreshStravaToken(userClient, userId, refreshToken, onPermanentFailure),
 		linkedClubs: async (ids) => {
 			const { data, error } = await userClient
 				.from('clubs')

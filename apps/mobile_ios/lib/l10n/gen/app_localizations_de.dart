@@ -581,6 +581,33 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe sind ohne Karte da, weil ihre Dateien im Archiv nicht gelesen werden konnten.',
+      one:
+          '1 Lauf ist ohne Karte da, weil seine Datei im Archiv nicht gelesen werden konnte.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Diese Läufe anzeigen';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weitere sind nicht aufgeführt.',
+      one: '1 weiterer ist nicht aufgeführt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate =>
       'Importierte Läufe siehst nur du. Auf der Seite eines Laufs kannst du ihn teilen.';
 
@@ -9889,6 +9916,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingFieldNotes => 'Notizen';
 
   @override
+  String get waitingFieldComments => 'Kommentare';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Übungen';
 
   @override
@@ -9916,6 +9949,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Weitere Angabe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Erfasste Workouts, die bleiben';
 
   @override
   String get waitingPartial =>
