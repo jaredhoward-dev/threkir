@@ -9958,7 +9958,8 @@ class ApiClient {
 
   /// Session plans (session_planner.md P1) the caller can see: their own plans
   /// plus any plan owned by a club they belong to (RLS owns the authority).
-  /// Read-only on mobile in P1 — the editor lives on web first.
+  /// Read-only on mobile in P1 — the editor lives on web first. Throws on a
+  /// read error: an empty answer would tell the owner they have no plans.
   ///
   /// Each row carries `isOfficial` — the `is_official` computed field
   /// (migration 20271021000030), which the generated row type cannot hold.
@@ -9966,22 +9967,17 @@ class ApiClient {
       fetchSessionPlans() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return const [];
-    try {
-      final data = await _client
-          .from(SessionPlanRow.table)
-          .select('*, is_official')
-          .order(SessionPlanRow.colUpdatedAt, ascending: false);
-      return (data as List).map((row) {
-        final m = row as Map<String, dynamic>;
-        return (
-          plan: SessionPlanRow.fromJson(m),
-          isOfficial: m['is_official'] == true,
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('fetchSessionPlans failed: $e');
-      return const [];
-    }
+    final data = await _client
+        .from(SessionPlanRow.table)
+        .select('*, is_official')
+        .order(SessionPlanRow.colUpdatedAt, ascending: false);
+    return (data as List).map((row) {
+      final m = row as Map<String, dynamic>;
+      return (
+        plan: SessionPlanRow.fromJson(m),
+        isOfficial: m['is_official'] == true,
+      );
+    }).toList();
   }
 
   /// A single session plan with its blocks + items, for the mobile read view.
