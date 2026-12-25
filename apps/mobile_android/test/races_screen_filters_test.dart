@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -55,6 +57,14 @@ const _richmond = GeocodedPlace(
   name: 'Richmond, Virginia',
   lng: -77.43,
   lat: 37.54,
+  radiusM: 20000,
+  placeType: 'place',
+);
+
+const _raleigh = GeocodedPlace(
+  name: 'Raleigh, North Carolina',
+  lng: -78.64,
+  lat: 35.78,
   radiusM: 20000,
   placeType: 'place',
 );
@@ -176,6 +186,32 @@ void main() {
       await _typePlace(tester, 'Richmond');
       expect(find.text("Couldn't find that place."), findsNothing);
       expect(find.text('Near Richmond'), findsOneWidget);
+    });
+
+    testWidgets('a slow answer for an earlier place does not replace the '
+        'place typed after it', (tester) async {
+      final service = _FakeRaceService();
+      final answers = <String, Completer<PlaceLookup>>{};
+      await tester.pumpWidget(_app(service,
+          placeLookup: (q) =>
+              (answers[q] = Completer<PlaceLookup>()).future));
+      await tester.pump();
+      await _openFilters(tester);
+      await _typePlace(tester, 'Richmond');
+      await _typePlace(tester, 'Raleigh');
+      expect(answers.keys, ['Richmond', 'Raleigh']);
+
+      answers['Raleigh']!.complete(const PlaceLookup.found(_raleigh));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Near Raleigh'), findsOneWidget);
+
+      answers['Richmond']!.complete(const PlaceLookup.found(_richmond));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Near Raleigh'), findsOneWidget);
+      expect(find.text('Near Richmond'), findsNothing);
+      expect(service.lastNear, same(_raleigh));
     });
   });
 
