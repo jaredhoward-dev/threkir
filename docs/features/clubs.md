@@ -137,7 +137,7 @@ dual-mode), rendered in the club header on web `/clubs/[slug]` + mobile
 ### Club page actions (web)
 
 `/clubs/[slug]` keeps two kinds of thing in its header (map page rule 5,
-issue #1631, DECISION_WEB_CLUB_MENU). What a reader does with the club stays a
+issue #1631, decisions § 3312). What a reader does with the club stays a
 button, and only one is filled: **Join club** / **Request to join** for someone
 who is not a member, **New event** for the owner, admins and event organisers.
 Everything about the page is one `ActionMenu`, **Club actions**

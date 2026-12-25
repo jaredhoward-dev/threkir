@@ -211,7 +211,7 @@ The Claude connector end to end against a live stack (issue #1650, [decisions §
 
 The read-only `mcp_connector` role ([decisions § 3036](../architecture/decisions.md)): the custom access token hook gives a token carrying `client_id` the role and leaves `aud`, every other event and an empty `client_id` alone, and only Auth may call it; PostgREST may switch to the role and it inherits nothing of `authenticated`. As the role, each table the connector's tools read returns only the user's own rows (never another runner's public ones), embeds as the tools embed them, and `mcp_training_prefs` returns the week start and zone; it cannot insert, update or delete, read `runs.track_url`, `runs.metadata`, plan workout notes or structure, the settings bag, `storage.objects` or the consent stamp; the food log needs health-data consent; every read is empty once the grant's session row is gone or the token has no `session_id`; and no SECURITY DEFINER function in `public` but the connector's two is executable by the role.
 
-### `apps/mobile_android/test/local_run_store_test.dart` — 109 tests
+### `apps/mobile_android/test/local_run_store_test.dart` — 113 tests
 
 Persistence round-trips against a real temporary filesystem directory. Tests inject a tempDir via `LocalRunStore.init(overrideDirectory: ...)` so they never touch `path_provider` or the platform channel.
 
@@ -335,7 +335,7 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 92 tests
+### `apps/mobile_android/test/backup_test.dart` — 95 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
@@ -397,7 +397,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 106 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 107 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -1026,7 +1026,7 @@ The pure-JS clipper drives owner-side previews; non-owner viewers go through the
 
 TypeScript unit tests for the streaming + parallel-download backup writer (`lib/backup_writer.ts`). Run with `npx tsx --test src/lib/backup.test.ts` from `apps/web`. Exercises the pure writer seam without supabase-js: round-trip through JSZip to confirm manifest + runs + routes + profile + tracks all land; bounded-concurrency contract observed via a counter-tracking fetcher (peak in-flight ≤ `concurrency`, observable parallelism); single-track failure doesn't sink the rest (manifest counts reflect what landed); empty `runsWithTracks` produces a valid manifest-only archive; `concurrency < 1` rejected; progress events ordered (`tracks` → `writing` → `done`); profile `id` field stripped to keep the archive re-homeable.
 
-### `apps/web/src/lib/backup/backup_reader.test.ts` — 29 tests
+### `apps/web/src/lib/backup/backup_reader.test.ts` — 32 tests
 
 Pure-Dart-equivalent tests for the read side at `lib/backup_reader.ts` — `parseBackupArchive` + `stripServerManagedProfileFields` + `coalesceActivityType` + `extractEventIds`. Run with `npx tsx --test src/lib/backup_reader.test.ts`. Builds synthetic archives in-memory with a thin `buildArchive` helper; the Uint8Array `JSZip.loadAsync` accepts in Node (the parameter type is widened to accept it explicitly).
 
@@ -1595,7 +1595,7 @@ Pins the degrade-don't-throw contract on the two `SocialService` methods whose `
 
 Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pair, issue #1623): the same sixteen cases in the same order, `groupRunRefusal` taking the code and message where web takes the error object.
 
-### `apps/mobile_android/test/group_run_screens_test.dart` — 26 tests
+### `apps/mobile_android/test/group_run_screens_test.dart` — 30 tests
 
 A group run posted without a club on the phone (issue #1623, decisions § 2982, § 2990). The form: Post stays disabled until the public-place tick and then sends the day, time, cadence and zone; the posting-limit refusal reads as its sentence; a park course picked in the form goes with the post and a course that is not live is refused beside the field (issue #1627); a missing pin is named once Post is pressed; the host's edit needs no tick and keeps the start when the day and time did not move. The run's page: a stranger sees Unverified, posted by a runner, Hosted by, the public meeting point note, I'm going and Report; the host gets Edit and Delete and no Report; a run the reader cannot see says so. Near you: a posted run's row carries the Unverified tag and Hosted by, a club event's does not; the fallback offers Post a group run only while the flag read is true. The pin page: Use this pin waits for a pin and a tap drops it, and at 320 dp, 2x text and a 3-button bar the button clears the bar.
 
@@ -1764,7 +1764,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,120 declared tests across 769 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,126 declared tests across 770 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3580,9 +3580,9 @@ Rule 2 ([decisions § 2997](../architecture/decisions.md)): a map screen names i
 
 Every MapLibre marker given an element is registered with that element's classes; no rule or inline style gives one a `position` other than `absolute` (decisions § 3258); the reader is checked against the rule that misplaced the route pins.
 
-### `apps/web/src/lib/map_control_stack_guard.test.ts` — 34 tests
+### `apps/web/src/lib/map_control_stack_guard.test.ts` — 37 tests
 
-### `apps/web/src/lib/map_control_stack_guard.test.ts` — 34 tests
+### `apps/web/src/lib/map_control_stack_guard.test.ts` — 37 tests
 
 Every web map a reader pans draws `MapControlStack` and no `NavigationControl` beside it (a map that keeps MapLibre's group is listed with its reason), no hand-drawn zoom or locate button, every stack map held north-up by `lockNorthUp`, the floating search bar and the sheet frame are `MapSearchBar` and `MapSheet`, a park course's `RunMap` is on the stack, the maps on the sheet lift the stack and the credit by what it covers, the live page's sheet holds its runner and cards and names its grip in every locale, and a tool map off the sheet says why. Since issue #1631 ([decisions § 2989](../architecture/decisions.md)): the stack takes one seat at the map's foot (`TOP_SEAT`, empty, may only shrink) and a stack map goes back to its frame through the stack's round Whole course rather than a MapLibre corner button (`WHOLE_VIEW_OFF_STACK`, empty, may only shrink). The pages are measured in e2e: `parks/parks-map-first.spec.ts` (the park map's stack 1rem in from the end, at the foot over the credit, clear of the preview, and Whole course joining at its top without moving the zoom pair), `live/event-zoom.spec.ts` and `routes/course-preview-3d.spec.ts` (Show everyone and Whole course in the stack) Since decisions § 3252: a recorded track's Replay and Pace colours are a row under `RunMap`'s map (no button, link or text inside the map container, no positioned rule of its own but a marker's label), the race page's action row fills one button, the route page's heading actions fill none, and a picked card on Explore and the park page has at most two buttons under a name that opens the details.
 
@@ -3834,11 +3834,11 @@ Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `a
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
-### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 29 tests
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 30 tests
 
 Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone.
 
-### `apps/mobile_android/test/strava_archive_audit_test.dart` — 14 tests
+### `apps/mobile_android/test/strava_archive_audit_test.dart` — 18 tests
 
 New ([decisions § 3239](../architecture/decisions.md)). The invented archive the web test uses (the full-width `activities.csv` with a byte-order mark and CRLF; FIT, FIT.gz, GPX and treadmill FIT members; rows with no file; a ride; a missing file, a corrupt FIT and a corrupt gzip member; a FIT with no session; blank date and blank name rows; runs already here) read through `StravaArchive`: what is added, left out, already here and failed; a run whose file will not unpack is the csv row without a map; a FIT cut off before its session keeps its points; what a run keeps from its csv row; a row with no Activity Name has no title and, when it fails, is named by its id; a second pass adds nothing and fails the same rows; a header read by position with miles and day-first dates; an old export with one Distance column in miles. Two more for `StravaImportService`: the unreadable maps are kept apart from the failures across a relaunch, and a position saved before they existed still resumes. The builders live in `strava_archive_helper.dart` (no tests of its own).
 
@@ -3886,7 +3886,7 @@ Generate loop on the builder screen with the server call faked: the crossings ca
 
 A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`, parsed through jsdom's `DOMParser` (`xml_test_dom.ts`, decisions § 3264): points, times and heart rate; Strava's own distance over the file's; a TCX without GPS kept from its laps, and one that caught a single fix read the same way; a GPX with no positions kept without a map; unreadable XML failing only its own activity; a gzip that will not unpack keeping its run; and the activity read matching the route read.
 
-### `apps/web/src/lib/integrations/own_download.test.ts` — 8 tests
+### `apps/web/src/lib/integrations/own_download.test.ts` — 10 tests
 
 `ownDownloadFormat` (decisions § 3266): the format list against every manifest format the worker, the export Edge Function and the phone write (web's is the list's own constant); each format recognised (one declaration, run once per format), at the root and one folder down; a Garmin export, another program's manifest and a manifest two folders down left alone; a source check that the Garmin import refuses before it lists a member; and the Strava import called on each format, at the root and one folder down, refusing with `threkir_download` and saving nothing, while another program's manifest is still refused as not a Strava export.
 

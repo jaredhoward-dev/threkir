@@ -34,7 +34,7 @@ export function canManageClubEvents(role: ClubRole | null): boolean {
 }
 
 /**
- * The club page's one action menu (map page rule 5, DECISION_WEB_CLUB_MENU):
+ * The club page's one action menu (map page rule 5, decisions § 3312):
  * the phone's overflow order, Edit club then the logo, then Share club, and
  * last the rows that report or cannot be undone, ending with Leave. Join and
  * New event are what a reader does with the club and stay buttons.
