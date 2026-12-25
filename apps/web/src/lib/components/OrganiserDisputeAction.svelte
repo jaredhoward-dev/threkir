@@ -66,8 +66,16 @@
 		};
 	});
 
+	// The page keeps `available` after this component is gone, so the answer
+	// is withdrawn on teardown and whenever the target changes. The effect
+	// never reads `available`, so writing it cannot re-run it.
 	$effect(() => {
+		void targetKind;
+		void targetId;
 		available = clubs.length > 0;
+		return () => {
+			available = false;
+		};
 	});
 
 	export function open() {

@@ -930,6 +930,21 @@ test('Report as your organisation is a row of the page menu, never a button on t
 	}
 });
 
+test('the dispute withdraws its menu row when it goes away or its target changes', () => {
+	const source = byPath.get('lib/components/OrganiserDisputeAction.svelte');
+	assert.ok(source);
+	const writers = source.match(/\$effect\(\(\) => \{(?:(?!\$effect)[\s\S])*?\bavailable = [\s\S]*?\n\t\}\);/g) ?? [];
+	assert.equal(writers.length, 1, 'one effect owns `available`');
+	const effect = writers[0];
+	assert.match(effect, /void targetKind;\s+void targetId;\s+available = clubs\.length > 0;/, 'the answer follows the target');
+	assert.match(
+		effect,
+		/return \(\) => \{\s+available = false;\s+\};/,
+		'a destroyed or retargeted dispute leaves its row on the page menu',
+	);
+	assert.doesNotMatch(effect.replace(/\bavailable = /g, ''), /\bavailable\b/, 'the effect reads what it writes, so it loops');
+});
+
 test("a segment page fills no button: its retries and Compare are outlined (rule 6)", () => {
 	const source = byPath.get('routes/segments/[id]/+page.svelte');
 	assert.ok(source);
