@@ -368,10 +368,18 @@ func TestMarkDataExportRunning_PatchesOnlyTheStatusAndStartOfAStartableRow(t *te
 	if payload["status"] != "running" || payload["started_at"] != "2026-08-25T10:00:00Z" {
 		t.Errorf("payload=%v", payload)
 	}
+	// The start may be over a failure the worker recorded. The outcome
+	// write sets a code only on failure, so a code left here would still be
+	// on the row when the rebuild ends `ready`.
+	if code, present := payload["error_code"]; !present || code != nil {
+		t.Errorf("payload=%v, want error_code sent as null", payload)
+	}
 	// A retry stamps `running` over a row that may already carry a path
 	// from a previous attempt; sending anything else here would blank it.
-	if len(payload) != 2 {
-		t.Errorf("payload=%v, want exactly status + started_at", payload)
+	// `notified_at` stays too: a rebuild that fails again was already
+	// announced as failed.
+	if len(payload) != 3 {
+		t.Errorf("payload=%v, want exactly status, started_at and error_code", payload)
 	}
 	// With return=minimal a PATCH that matched nothing is the same 204 as
 	// one that matched.
@@ -461,6 +469,12 @@ func TestFinishDataExportJob_ReadyCarriesThePathAndTheCounts(t *testing.T) {
 	if _, present := payload["error_code"]; present {
 		t.Errorf("a successful build must not write an error code: %v", payload)
 	}
+	// A row rebuilt over a failure the worker recorded was announced as
+	// failed, and the two notices share one stamp: left set, the ready
+	// notice is refused.
+	if stamp, present := payload["notified_at"]; !present || stamp != nil {
+		t.Errorf("payload=%v, want notified_at sent as null", payload)
+	}
 }
 
 func TestFinishDataExportJob_FailureCarriesTheCodeAndNoPath(t *testing.T) {
@@ -487,6 +501,11 @@ func TestFinishDataExportJob_FailureCarriesTheCodeAndNoPath(t *testing.T) {
 	}
 	if _, present := payload["complete"]; present {
 		t.Errorf("a failed build claims no completeness: %v", payload)
+	}
+	// Clearing the stamp here would announce a rebuild's second failure
+	// to someone already told the export could not be made.
+	if _, present := payload["notified_at"]; present {
+		t.Errorf("a failed build must leave the notice stamp alone: %v", payload)
 	}
 }
 

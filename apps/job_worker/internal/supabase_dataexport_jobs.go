@@ -136,10 +136,15 @@ func (c *SupabaseClient) GetDataExportJob(ctx context.Context, exportJobID strin
 // The write matches only a row the handler would still build, so one closed
 // between the handler's read and this stamp (as stalled, expired, or built by
 // a concurrent delivery) stays closed. False means nothing matched.
+//
+// `error_code` is cleared because the start may be over a failure the worker
+// recorded: the outcome write sets a code only when it fails, so a rebuild
+// that succeeded would end `ready` still carrying the old one.
 func (c *SupabaseClient) MarkDataExportRunning(ctx context.Context, exportJobID, startedAt string) (bool, error) {
 	return c.patchDataExportJob(ctx, exportJobID, exportStartableFilter, map[string]any{
 		"status":     "running",
 		"started_at": startedAt,
+		"error_code": nil,
 	})
 }
 
@@ -173,6 +178,13 @@ func (c *SupabaseClient) FinishDataExportJob(ctx context.Context, exportJobID st
 	}
 	if res.ErrorCode != nil {
 		payload["error_code"] = *res.ErrorCode
+	}
+	if res.Status == "ready" {
+		// An open row that is already stamped was announced as failed and then
+		// rebuilt; left stamped, notify_data_export_ready would refuse it. The
+		// write happens once per open row, so this cannot announce twice, and
+		// a rebuild that fails again keeps the stamp and is not announced twice.
+		payload["notified_at"] = nil
 	}
 	return c.patchDataExportJob(ctx, exportJobID, exportOpenFilter, payload)
 }

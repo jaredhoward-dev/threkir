@@ -337,6 +337,14 @@ func TestExportJobContract_EveryPatchedKeyIsARealColumn(t *testing.T) {
 			t.Errorf("the worker PATCHes %q, which data_export_jobs does not have", key)
 		}
 	}
+	// Cleared by a ready write; added after the CREATE TABLE.
+	raw, err := os.ReadFile(filepath.Join(migrationsDir(t), "20270607_001_data_export_ready_notification.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?i)alter\s+table\s+data_export_jobs\s+add\s+column\s+notified_at\s+timestamptz`).Match(raw) {
+		t.Error("the worker PATCHes \"notified_at\", which data_export_jobs does not have")
+	}
 }
 
 // The request function and the ten-minute close both give up on a dead row on
