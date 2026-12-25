@@ -510,7 +510,7 @@ becomes an **action button**, not a tab.
 > `DashboardWeekLead.svelte` above the plan hero — this week's distance against
 > the plan's distance for the calendar week, else the runner's weekly goal
 > (distance, then activity count), else their recent weekly average; the plan's
-> next open session; and **Add a run** plus **Import from Strava / Garmin**
+> next open session; and **Add a run** plus **Import from another app**
 > above the fold ([decisions § 1792](../architecture/decisions.md)).
 > Nothing below it moved or went away; this is ordering, not removal.
 >
