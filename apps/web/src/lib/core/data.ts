@@ -34,6 +34,7 @@ import {
 	literalSubstringPattern,
 	literalSubstringTerm,
 	nextCursor,
+	POSTGREST_MAX_ROWS,
 	publicRouteOrder,
 	type KeysetCursor,
 	type KeysetKey,
@@ -381,10 +382,10 @@ export interface FetchRunsOptions<C extends RunColumns = RunColumns> {
 	after?: KeysetCursor | null;
 	/**
 	 * Re-throw a hard fetch error instead of degrading to `[]`. Default off:
-	 * most callers want a resilient empty list. The personal heatmap opts in
-	 * so it can tell "fetch failed" (retryable error) apart from "no runs yet"
-	 * (empty state) — returning `[]` on a 500 would tell an active runner
-	 * they've never run anywhere.
+	 * most callers want a resilient empty list. A page that totals or ranks
+	 * the history opts in so it can tell "fetch failed" (retryable error)
+	 * apart from "no runs yet" (empty state) — returning `[]` on a 500 would
+	 * tell an active runner they have never run.
 	 */
 	throwOnError?: boolean;
 	/**
@@ -468,7 +469,7 @@ export async function fetchRuns(
 			}
 			return data;
 		}
-		// No explicit limit means "every run" — recap, heatmap, account export.
+		// No explicit limit means "every run" — recap, period summary, gear totals.
 		// PostgREST caps an unbounded SELECT at 1000 rows, so the history is
 		// walked, and walked by cursor: an OFFSET walk over a history that a
 		// sync or a delete changes mid-read skips or repeats a run (§ 1936).
@@ -541,6 +542,30 @@ export async function fetchRunsWithError(
 	} catch (e) {
 		return { runs: [], error: dbError(e), next: null };
 	}
+}
+
+/// The caller's newest `limit` runs that have a stored track, as their track
+/// paths alone: what a personal heat draws. The server passes over a run kept
+/// without a track before it counts the limit, so a history of them cannot
+/// hide the older tracks behind it, and one request carries `limit` paths
+/// however long the history is. Throws on a read error: an empty answer would
+/// tell an active runner they have never run anywhere.
+export async function fetchRunsWithTrack(limit: number): Promise<Pick<Run, 'track_url'>[]> {
+	// Past `db.max-rows` the server cuts the answer and says nothing.
+	if (limit > POSTGREST_MAX_ROWS) throw new RangeError(`fetchRunsWithTrack: limit ${limit} is past one response`);
+	const userId = auth.user?.id;
+	if (!userId) return [];
+	let q = supabase
+		.from(TABLES.runs)
+		.select('track_url')
+		.eq('user_id', userId)
+		.not('track_url', 'is', null);
+	for (const k of RUN_ORDER) {
+		q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+	}
+	const { data, error } = await q.limit(limit);
+	if (error) throw dbError(error);
+	return data ?? [];
 }
 
 /// Exactly the columns the dashboard's consumers read (streaks, training-load,
