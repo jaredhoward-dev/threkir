@@ -155,6 +155,8 @@ test.describe('park course SEO', () => {
 				await expect(page.getByTestId('share-course-boards')).toHaveClass(/btn-primary/);
 				await expect(page.getByTestId('share-course-signup')).toHaveClass(/btn-outline/);
 				await expect(page.getByTestId('share-course-signup')).not.toHaveClass(/btn-primary/);
+				await expect(ends.getByTestId('share-course-ends-get-directions')).toHaveClass(/btn-outline/);
+				await expect(ends.getByTestId('share-course-ends-get-directions')).not.toHaveClass(/btn-primary/);
 				// The crawler surface is the course: no board and no runner link.
 				await expect(page.locator('a[href^="/u/"]')).toHaveCount(0);
 			} finally {

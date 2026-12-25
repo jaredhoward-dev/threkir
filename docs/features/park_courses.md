@@ -2312,7 +2312,8 @@ platforms:
   reads the stored value and returns null for anything malformed, so the page
   falls back to what it showed before. A closed course shows none of it, as
   it shows no Getting there. The `/share/course` page shows the same to a
-  visitor with no account: `share_course_lookup.ts` selects `walk_in` with the
+  visitor with no account, with the directions button outlined because See
+  the boards is that page's one filled button (issue #1631 rule 6): `share_course_lookup.ts` selects `walk_in` with the
   course row and hands the page `parseWalkIn`'s reading, and the page gives it
   to the same `RunMap`, `ParkMapLegend` and `CourseEndsBlock`, so the dashed
   line, the key entry, the sentence and the directions button cannot differ

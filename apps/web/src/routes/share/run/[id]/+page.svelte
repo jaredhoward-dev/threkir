@@ -91,7 +91,7 @@
 			<section class="live-cta" data-testid="share-run-live-cta">
 				<p class="kicker"><span class="live-dot" aria-hidden="true"></span>{m('shareRun.liveKicker')}</p>
 				<p class="live-sub">{m('shareRun.liveSub')}</p>
-				<a class="btn btn-primary" href="/live/{data.id}">{m('shareRun.liveWatch')}</a>
+				<a class="btn btn-primary" href="/live/{data.id}" data-testid="share-run-live-watch">{m('shareRun.liveWatch')}</a>
 			</section>
 		{/if}
 
@@ -121,7 +121,15 @@
 			<p class="signup-sub">
 				{m('shareRun.ctaSub')}
 			</p>
-			<a class="btn btn-primary" href="/login?signup=1">{m('shareRun.ctaButton')}</a>
+			<a
+				class="btn"
+				class:btn-primary={!live}
+				class:btn-outline={live}
+				href="/login?signup=1"
+				data-testid="share-run-signup"
+			>
+				{m('shareRun.ctaButton')}
+			</a>
 		</section>
 	{/if}
 </SharePageShell>

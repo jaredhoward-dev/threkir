@@ -764,12 +764,54 @@ test('a share page and the 3D preview each show one filled button (rule 6)', () 
 		assert.doesNotMatch(card[0], /btn-primary/, `${path}: the sign-up card is filled beside the filled action under the title`);
 	}
 	assert.match(byPath.get('routes/share/course/[region]/[park]/[course]/+page.svelte') ?? '', /class="btn btn-primary" href=\{appHref\}/);
+	const ends = (byPath.get('routes/share/course/[region]/[park]/[course]/+page.svelte') ?? '').match(/<CourseEndsBlock[\s\S]*?\/>/);
+	assert.ok(ends, 'the shared course page has no Getting there block to read');
+	assert.doesNotMatch(ends[0], /^\s*primary\b/m, 'Get directions is outlined on the shared course page, where See the boards is the filled button');
 	assert.match(byPath.get('routes/share/route/[id]/+page.svelte') ?? '', /class="btn btn-primary btn-sm" href="\/login\?signup=1"/);
 	const preview = byPath.get('lib/components/CoursePreview3D.svelte');
 	assert.ok(preview);
 	const controls = preview.slice(preview.indexOf('<div class="preview-controls">'), preview.indexOf('<style'));
 	assert.equal(controls.match(/btn-primary/g)?.length, 1, 'the preview controls fill Play alone');
 	assert.match(controls, /class="btn btn-primary preview-play"/);
+});
+
+test("a shared run fills one button: Watch live while it is being run, else the sign-up card's (rule 6)", () => {
+	const source = byPath.get('routes/share/run/[id]/+page.svelte');
+	const view = byPath.get('lib/components/RunShareView.svelte');
+	assert.ok(source && view);
+	const shown = source.slice(source.indexOf('{#if hasRun}'), source.indexOf('<div class="notfound-card">'));
+	assert.equal(shown.match(/btn-primary/g)?.length, 1, 'the shared run page fills Watch live alone above its sign-up card');
+	assert.match(shown, /\{#if live\}[\s\S]*class="btn btn-primary" href="\/live\/\{data\.id\}"/);
+	assert.match(shown, /<RunShareView[^>]*\bhideAnonCta\b/, "the page's own sign-up card stands in for the view's, which is filled");
+	const card = source.match(/<section class="signup-cta"[\s\S]*?<\/section>/);
+	assert.ok(card, 'the shared run page has no sign-up card to read');
+	assert.match(card[0], /class="btn"\s+class:btn-primary=\{!live\}\s+class:btn-outline=\{live\}/, 'the sign-up card is filled only when Watch live is not on the page');
+	assert.equal(view.match(/btn-primary/g)?.length, 1, 'RunShareView fills its signed-out sign-up button alone');
+});
+
+test('the live event page keeps its map card to the map and the stack, and fills Load map alone (rules 3 to 6)', () => {
+	const source = byPath.get('routes/live/event/[id]/[instance]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('<div class="page">'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, '');
+	const card = markup.match(/<div class="map-card">[\s\S]*?<MapControlStack[\s\S]*?\/>\s*<\/div>/);
+	assert.ok(card, 'the live event page no longer has the map card this test reads');
+	assert.doesNotMatch(card[0], /<(button|a|p|span|section|aside)\b/, 'the map card holds the map and the round stack alone (rule 3)');
+	assert.equal(markup.match(/btn-primary/g)?.length, 1, 'one filled button: Load map, which is on the page only before the map is (rule 6)');
+	assert.match(markup, /class="btn btn-primary" onclick=\{loadMapNow\}/);
+	assert.equal(markup.match(/<button\b/g)?.length, 2, 'the page has Retry and Load map and no actions of its own; a new action goes in an ActionMenu in the hero (rule 5)');
+	assert.doesNotMatch(markup, /<a\b[^>]*class="btn/, 'a link drawn as a button is a page action; it goes in an ActionMenu in the hero (rule 5)');
+});
+
+test("the route builder's panel fills Save Route alone, with two export buttons beside it (rules 5 and 6)", () => {
+	const source = byPath.get('routes/routes/new/+page.svelte');
+	assert.ok(source);
+	const pane = source.slice(source.indexOf('<aside class="sidebar">'), source.indexOf('</aside>'));
+	assert.equal(pane.match(/btn-primary/g)?.length, 1, 'the form column fills Save Route alone');
+	const row = pane.match(/<div class="primary-actions">[\s\S]*?<\/div>/);
+	assert.ok(row, 'the builder no longer has the action row this test reads');
+	assert.match(row[0], /class="btn btn-primary"[\s\S]*onclick=\{openSaveModal\}/);
+	const others = (row[0].match(/<button\b/g)?.length ?? 0) - 1;
+	assert.ok(others <= 2, `${others} buttons beside Save Route; three or more occasional actions are one ActionMenu (conventions.md § Web page header actions)`);
 });
 
 test("a race page's action row fills one button: the season plan, else the plan, else Import result (rule 6)", () => {
