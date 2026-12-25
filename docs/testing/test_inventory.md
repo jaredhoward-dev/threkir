@@ -3734,7 +3734,7 @@ Pins migration `20280502100000` (decisions § 3227): an app's addition and the p
 
 Which flags register which water tool, what each sends its function, calls refused before the database, the consent page, and the words of each reply and refusal.
 
-### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 6 tests
+### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 9 tests
 
 `request_run_edit` (decisions § 3248): served only with `own_data_write`; labelled a write that asks; sends the function the fields as given; the reply says it waits for the runner and holds no title or notes; a call the form would refuse asks nothing; an older consent page is refused before the database; a refusal in the function's words.
 

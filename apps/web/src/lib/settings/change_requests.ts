@@ -75,6 +75,8 @@ const KIND_KEYS: Record<string, MessageKey> = {
 	recipe: 'waiting.kindRecipe',
 	run: 'recentlyDeleted.kindRun',
 	setting: 'waiting.kindSetting',
+	gym_routine: 'recentlyDeleted.kindRoutine',
+	food: 'recentlyDeleted.kindFood',
 };
 
 export function kindKey(kind: string): MessageKey {
@@ -87,6 +89,7 @@ export interface Wording {
 	weight: (kg: number) => string;
 	when: (iso: string) => string;
 	duration: (seconds: number) => string;
+	distance: (metres: number) => string;
 }
 
 /// One thing that differs. A side with no lines had, or will have, nothing.
@@ -105,17 +108,33 @@ export interface ChangeText {
 const FIELDS: Record<string, MessageKey> = {
 	title: 'waiting.fieldName',
 	name: 'waiting.fieldName',
+	item_name: 'waiting.fieldName',
 	meal_slot: 'nutrition.mealSlot',
 	servings: 'waiting.fieldServings',
 	per_serving: 'waiting.fieldPerServing',
 	water_ml: 'waiting.fieldWater',
 	started_at: 'waiting.fieldStart',
 	duration_s: 'waiting.fieldLength',
+	distance_m: 'runDetail.distance',
 	notes: 'waiting.fieldNotes',
 	activity_type: 'runs.activityTypeGroup',
 	is_dnf: 'liveEvent.didNotFinish',
 	exercise_count: 'gym.exercisesLabel',
 	set_count: 'gym.setsLabel',
+	photo_count: 'runPhotos.heading',
+	comment_count: 'waiting.fieldComments',
+	kudos_count: 'waiting.fieldKudos',
+	workouts_kept: 'waiting.fieldWorkoutsKept',
+	calories: 'nutrition.calories',
+	protein_g: 'nutrition.protein',
+	carbs_g: 'nutrition.carbs',
+	fat_g: 'nutrition.fat',
+	fiber_g: 'nutrition.fiber',
+	sugar_g: 'nutrition.sugar',
+	sodium_mg: 'nutrition.sodium',
+	saturated_fat_g: 'nutrition.saturatedFat',
+	cholesterol_mg: 'nutrition.cholesterol',
+	is_estimate: 'nutrition.estimate',
 };
 const FIELD_ORDER = Object.keys(FIELDS);
 
@@ -170,10 +189,16 @@ function fieldText(key: string, v: unknown, w: Wording): string[] | null {
 		if (key === 'activity_type') return [activityText(v, w)];
 		return v.trim() ? [v.trim()] : [];
 	}
-	if (typeof v === 'boolean') return key === 'is_dnf' ? [w.m(v ? 'compare.cellYes' : 'compare.cellNo')] : null;
+	if (typeof v === 'boolean') {
+		return key === 'is_dnf' || key === 'is_estimate' ? [w.m(v ? 'compare.cellYes' : 'compare.cellNo')] : null;
+	}
 	if (typeof v === 'number') {
 		if (key === 'duration_s') return [w.duration(v)];
+		if (key === 'distance_m') return [w.distance(v)];
 		if (key === 'water_ml') return [`${(v / 1000).toLocaleString(w.locale)} L`];
+		if (key === 'calories') return [`${v.toLocaleString(w.locale)} kcal`];
+		if (key.endsWith('_mg')) return [`${v.toLocaleString(w.locale)} mg`];
+		if (key.endsWith('_g')) return [`${v.toLocaleString(w.locale)} g`];
 		return [v.toLocaleString(w.locale)];
 	}
 	const amounts = key === 'per_serving' ? bag(v) : null;
@@ -210,7 +235,22 @@ function setTypeText(type: string, w: Wording): string {
 	}
 }
 
-const SET_KEYS = ['exercise', 'reps', 'weight_kg', 'duration_s', 'rpe', 'set_type'];
+const SET_KEYS = [
+	'exercise',
+	'reps',
+	'weight_kg',
+	'duration_s',
+	'rpe',
+	'set_type',
+	'target_reps_min',
+	'target_reps_max',
+	'target_weight_kg',
+	'target_percent_1rm',
+	'target_rpe',
+	'rest_s',
+	'target_duration_s',
+	'target_distance_m',
+];
 
 /// Whether a set holds a value `readSets` leaves out of its text.
 function hasMore(s: ShownSet): boolean {
@@ -239,6 +279,86 @@ function readSets(v: unknown, w: Wording): ShownSet[] | null {
 		});
 	}
 	return out;
+}
+
+interface ShownRoutine {
+	sets: ShownSet[];
+	notes: Map<string, string>;
+	/// Each exercise's kind, which shows only through its sets.
+	modalities: string[];
+}
+
+/// A routine's exercises as one list of sets, worded as targets.
+function readRoutine(v: unknown, w: Wording): ShownRoutine | null {
+	if (v === null || v === undefined) return { sets: [], notes: new Map(), modalities: [] };
+	if (!Array.isArray(v)) return null;
+	const out: ShownRoutine = { sets: [], notes: new Map(), modalities: [] };
+	const n = (x: number) => x.toLocaleString(w.locale);
+	for (const item of v) {
+		const e = bag(item);
+		if (!e || !Array.isArray(e.sets)) return null;
+		const exercise = text(e.exercise_name) ?? w.m('waiting.fieldOther');
+		const notes = text(e.notes);
+		if (notes) out.notes.set(exercise, out.notes.has(exercise) ? `${out.notes.get(exercise)}\n${notes}` : notes);
+		out.modalities.push(`${exercise}/${text(e.modality) ?? ''}`);
+		for (const set of e.sets) {
+			const s = bag(set);
+			if (!s) return null;
+			const min = typeof s.target_reps_min === 'number' ? s.target_reps_min : null;
+			const max = typeof s.target_reps_max === 'number' && s.target_reps_max !== min ? s.target_reps_max : null;
+			const load =
+				typeof s.target_weight_kg === 'number'
+					? w.weight(s.target_weight_kg)
+					: typeof s.target_percent_1rm === 'number'
+						? `${n(s.target_percent_1rm)} ${w.m('gym.routine.progression.percentLabel')}`
+						: null;
+			const parts: string[] = [];
+			if (min !== null) {
+				const reps = max === null ? n(min) : `${n(min)}–${n(max)}`;
+				if (load) parts.push(`${reps} × ${load}`);
+				else parts.push(max === null ? w.m('waiting.reps', { count: min }) : `${w.m('gym.routine.targetReps')} ${reps}`);
+			} else if (load) parts.push(load);
+			if (typeof s.target_duration_s === 'number') parts.push(w.duration(s.target_duration_s));
+			if (typeof s.target_distance_m === 'number') parts.push(w.distance(s.target_distance_m));
+			if (typeof s.target_rpe === 'number') parts.push(`${w.m('gym.rpe')} ${n(s.target_rpe)}`);
+			if (typeof s.rest_s === 'number') parts.push(`${w.m('gym.routine.restLabel')} ${n(s.rest_s)}`);
+			const type = text(s.set_type);
+			if (type && type !== 'working') parts.push(setTypeText(type, w));
+			out.sets.push({
+				exercise,
+				text: parts.length ? formatList(parts, 'plain', w.locale) : w.m('waiting.emptySet'),
+				// The app stores one rep target with no top; a connected app's has
+				// the top equal to it. They are the same set.
+				raw: { ...s, exercise, target_reps_max: s.target_reps_max ?? s.target_reps_min },
+			});
+		}
+	}
+	return out;
+}
+
+function routineLines(before: ShownRoutine, after: ShownRoutine, w: Wording): ChangeText {
+	const sets = setLines(before.sets, after.sets, w);
+	const lines = [...sets.lines];
+	const there = (side: ShownRoutine, exercise: string) => side.sets.some((s) => s.exercise === exercise);
+	for (const exercise of new Set([...before.notes.keys(), ...after.notes.keys()])) {
+		const a = before.notes.get(exercise);
+		const b = after.notes.get(exercise);
+		if (a === b || !there(after, exercise)) continue;
+		lines.push({
+			label: formatList([exercise, w.m('waiting.fieldNotes')], 'plain', w.locale),
+			before: a ? [a] : [],
+			after: b ? [b] : [],
+		});
+	}
+	const raw = (side: ShownRoutine) => side.sets.map((s) => s.raw);
+	const setsDiffer = !same(raw(before), raw(after));
+	return {
+		lines,
+		partial:
+			(setsDiffer && sets.partial) ||
+			(sets.lines.length === 0 && !same(before.modalities, after.modalities)) ||
+			lines.length === 0,
+	};
 }
 
 function byExercise(sets: ShownSet[]): Map<string, ShownSet[]> {
@@ -424,6 +544,14 @@ export function changeText(r: ChangeRequest, w: Wording): ChangeText {
 			const sets = a && b ? setLines(a, b, w) : { lines: [], partial: true };
 			lines.push(...sets.lines);
 			partial ||= sets.partial;
+			continue;
+		}
+		if (key === 'exercises') {
+			const a = readRoutine(from, w);
+			const b = readRoutine(to, w);
+			const routine = a && b ? routineLines(a, b, w) : { lines: [], partial: true };
+			lines.push(...routine.lines);
+			partial ||= routine.partial;
 			continue;
 		}
 		if (key === 'foods') {

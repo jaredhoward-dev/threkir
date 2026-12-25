@@ -2,6 +2,7 @@ import 'dart:ui' show Locale;
 
 import 'package:api_client/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/change_request_text.dart';
@@ -101,6 +102,36 @@ void main() {
     );
   });
 
+  test('a corrected run shows its distance, its time and its start', () async {
+    await initializeDateFormatting();
+    final r = _edit(
+      {
+        'distance_m': 3000,
+        'duration_s': 1200,
+        'started_at': '2027-01-05T07:00:00+00:00',
+      },
+      {
+        'distance_m': 8000,
+        'duration_s': 2700,
+        'started_at': '2027-01-05T08:00:00+00:00',
+      },
+      kind: 'run',
+    );
+    final shown = changeText(_l10n, 'en', r);
+    expect([for (final l in shown.lines) l.label],
+        ['Date and time', 'Length', 'Distance']);
+    expect(shown.lines.last.before, [formatDistanceForPref(3000)]);
+    expect(shown.lines.last.after, [formatDistanceForPref(8000)]);
+    expect(shown.partial, isFalse);
+    final close = changeText(
+      _l10n,
+      'en',
+      _edit({'distance_m': 5000}, {'distance_m': 5001}, kind: 'run'),
+    );
+    expect(close.lines, isEmpty);
+    expect(close.partial, isTrue);
+  });
+
   test('loads follow the unit the runner chose', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
@@ -197,6 +228,35 @@ void main() {
     expect(_lines(_text({'water_ml': 3500}, {'water_ml': 0})),
         ['Total for the day: 3.5 L > 0 L']);
     expect(changeRequestDate(_edit({'day': 'soon'}, const {})), isNull);
+  });
+
+  test('a food entry shows its name, meal and amounts in words', () {
+    final r = _edit({
+      'item_name': 'Porridge',
+      'meal_slot': 'breakfast',
+      'calories': 300,
+      'protein_g': 10,
+      'sodium_mg': null,
+      'is_estimate': false,
+    }, {
+      'item_name': 'Porridge with honey',
+      'meal_slot': 'lunch',
+      'calories': 420,
+      'protein_g': null,
+      'sodium_mg': 120,
+      'is_estimate': true,
+    }, kind: 'food');
+    expect(changeRequestKind(_l10n, r), 'Food entry');
+    final t = changeText(_l10n, 'en', r);
+    expect(_lines(t), [
+      'Name: Porridge > Porridge with honey',
+      'Meal: Breakfast > Lunch',
+      'Calories: 300 kcal > 420 kcal',
+      'Protein: 10 g > ',
+      'Sodium:  > 120 mg',
+      'Estimate: No > Yes',
+    ]);
+    expect(t.partial, isFalse);
   });
 
   test('a run edit shows its title, notes, activity and did-not-finish in words',
@@ -307,6 +367,8 @@ void main() {
     ]);
     expect(t.partial, isFalse);
     expect(changeRequestKind(_l10n, _edit({}, {}, kind: 'recipe')), 'Recipe');
+    expect(changeRequestKind(_l10n, _edit({}, {}, kind: 'gym_routine')),
+        'Gym routine');
   });
 
   test('what cannot be shown is said, never left out', () {
@@ -344,6 +406,161 @@ void main() {
     }
   });
 
+  Map<String, dynamic> routineSet(int? reps, num? kg,
+          [Map<String, dynamic> more = const {}]) =>
+      {
+        'set_type': 'working',
+        'target_reps_min': reps,
+        'target_reps_max': reps,
+        'target_weight_kg': kg,
+        'target_percent_1rm': null,
+        'target_rpe': null,
+        'rest_s': null,
+        'target_duration_s': null,
+        'target_distance_m': null,
+        ...more,
+      };
+  Map<String, dynamic> exercise(String name, List<Map<String, dynamic>> sets,
+          {String? notes, String modality = 'weight_reps'}) =>
+      {'exercise_name': name, 'modality': modality, 'notes': notes, 'sets': sets};
+
+  test('a routine request shows a changed load and a removed exercise', () {
+    final plank = exercise('Plank', [
+      routineSet(null, null, {'target_duration_s': 60})
+    ], modality: 'time');
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Back squat', [routineSet(5, 80), routineSet(5, 85)]),
+            exercise('Row', [routineSet(8, 40)]),
+            plank,
+          ]
+        }, {
+          'exercises': [
+            exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)]),
+            plank,
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), [
+      'Back squat, set 2: 5 × 85.0 kg > 5 × 90.0 kg',
+      'Row: 8 × 40.0 kg > ',
+    ]);
+    expect(t.partial, isFalse);
+  });
+
+  test('an exercise a routine request adds shows its notes', () {
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Row', [routineSet(8, 40)])
+          ]
+        }, {
+          'exercises': [
+            exercise('Row', [routineSet(8, 40)]),
+            exercise('Push-up', [routineSet(10, null)],
+                notes: 'Chest to the floor', modality: 'bodyweight_reps'),
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), [
+      'Push-up:  > 10 reps',
+      'Push-up, Notes:  > Chest to the floor',
+    ]);
+    expect(t.partial, isFalse);
+  });
+
+  test('a routine made in the app, with no top to a rep target, loses one set',
+      () {
+    Map<String, dynamic> typed(int reps, num kg) =>
+        routineSet(reps, kg, {'target_reps_max': null});
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Back squat', [typed(5, 80), typed(5, 85), typed(5, 90)])
+          ]
+        }, {
+          'exercises': [
+            exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)])
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), ['Back squat, set 2: 5 × 85.0 kg > ']);
+    expect(t.partial, isFalse);
+  });
+
+  test('a routine set says its range, percent, rest and a changed note', () {
+    final t = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Bench press', [routineSet(5, 60)],
+                notes: 'Pause on the chest'),
+          ]
+        }, {
+          'exercises': [
+            exercise('Bench press', [
+              routineSet(6, null, {
+                'target_reps_max': 8,
+                'target_percent_1rm': 80,
+                'target_rpe': 8,
+                'rest_s': 120,
+                'set_type': 'amrap',
+              })
+            ], notes: 'Touch and go'),
+            exercise('Sled push', [
+              routineSet(null, null, {'target_distance_m': 40})
+            ], modality: 'distance'),
+            exercise('Push-up', [
+              routineSet(6, null, {'target_reps_max': 10})
+            ], modality: 'bodyweight_reps'),
+          ]
+        }, kind: 'gym_routine'));
+    expect(_lines(t), [
+      'Bench press, set 1: 5 × 60.0 kg > 6–8 × 80 % of 1RM, RPE 8, Rest (s) 120, AMRAP',
+      'Sled push:  > 40 m',
+      'Push-up:  > Target reps 6–10',
+      'Bench press, Notes: Pause on the chest > Touch and go',
+    ]);
+    expect(t.partial, isFalse);
+    final tempo = changeText(
+        _l10n,
+        'en',
+        _edit({
+          'exercises': [
+            exercise('Row', [
+              routineSet(8, 40, {'tempo': '3110'})
+            ])
+          ]
+        }, {
+          'exercises': [
+            exercise('Row', [routineSet(8, 45)])
+          ]
+        }, kind: 'gym_routine'));
+    expect(tempo.partial, isTrue);
+    expect(
+        changeText(_l10n, 'en',
+                _edit({'exercises': 'x'}, {'exercises': []}, kind: 'gym_routine'))
+            .partial,
+        isTrue);
+  });
+
+  test('a routine delete says how many logged workouts are kept', () {
+    final held = deleteFacts(
+        _l10n,
+        'en',
+        _edit({'title': 'Leg day', 'exercise_count': 4, 'workouts_kept': 3},
+            null,
+            action: 'delete', kind: 'gym_routine'));
+    expect([for (final f in held.facts) '${f.label} ${f.value}'],
+        ['Exercises 4', 'Logged workouts that are kept 3']);
+    expect(held.partial, isFalse);
+  });
+
   test('a deleted item says what it held', () {
     final r = _edit({
       'title': 'Leg day',
@@ -359,5 +576,36 @@ void main() {
     expect(changeRequestName(_l10n, r), 'Leg day');
     expect(changeRequestDate(r)!.toUtc(), DateTime.utc(2027, 1, 5, 8));
     expect(deleteFacts(_l10n, 'en', _edit(const {}, null)).partial, isTrue);
+  });
+
+  test('a run delete says how far it was and what goes with it', () {
+    final r = _edit({
+      'title': null,
+      'started_at': '2027-01-05T08:00:00+00:00',
+      'duration_s': 1800,
+      'distance_m': 5000,
+      'activity_type': 'run',
+      'photo_count': 2,
+      'comment_count': 1,
+      'kudos_count': 3,
+    }, null, action: 'delete', kind: 'run');
+    final held = deleteFacts(_l10n, 'en', r);
+    expect([
+      for (final f in held.facts) '${f.label} ${f.value}'
+    ], [
+      'Length 30 min',
+      'Distance ${formatDistanceForPref(5000)}',
+      'Activity Run',
+      'Photos 2',
+      'Comments 1',
+      'Kudos 3',
+    ]);
+    expect(held.partial, isFalse);
+    final bare = deleteFacts(
+        _l10n,
+        'en',
+        _edit({'title': null, 'duration_s': 1800, 'distance_m': 5000}, null,
+            action: 'delete', kind: 'run'));
+    expect([for (final f in bare.facts) f.label], ['Length', 'Distance']);
   });
 }

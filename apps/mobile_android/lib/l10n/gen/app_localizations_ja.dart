@@ -9153,6 +9153,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingFieldNotes => 'メモ';
 
   @override
+  String get waitingFieldComments => 'コメント';
+
+  @override
+  String get waitingFieldKudos => '称賛';
+
+  @override
   String get waitingFieldExercises => '種目';
 
   @override
@@ -9180,6 +9186,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'その他の項目';
+
+  @override
+  String get waitingFieldWorkoutsKept => '残る記録済みワークアウト';
 
   @override
   String get waitingPartial => 'この変更の一部はここに表示できません。';

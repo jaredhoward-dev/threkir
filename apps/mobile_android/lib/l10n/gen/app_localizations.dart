@@ -14982,6 +14982,18 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get waitingFieldNotes;
 
+  /// Waiting for you: how many comments go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get waitingFieldComments;
+
+  /// Waiting for you: how many kudos go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Kudos'**
+  String get waitingFieldKudos;
+
   /// Waiting for you: field of an item to delete: how many exercises
   ///
   /// In en, this message translates to:
@@ -15035,6 +15047,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another detail'**
   String get waitingFieldOther;
+
+  /// Waiting for you: label beside the number of logged workouts that stay when a gym routine is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Logged workouts that are kept'**
+  String get waitingFieldWorkoutsKept;
 
   /// Waiting for you: shown when something about the change cannot be shown
   ///

@@ -9916,6 +9916,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingFieldNotes => 'Notizen';
 
   @override
+  String get waitingFieldComments => 'Kommentare';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Übungen';
 
   @override
@@ -9943,6 +9949,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Weitere Angabe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Erfasste Workouts, die bleiben';
 
   @override
   String get waitingPartial =>

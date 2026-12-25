@@ -23,7 +23,7 @@ import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import type { RunMotion } from './run_tools.ts';
 import { EXCLUDED_RUN_SOURCES, parseAllowedOrigins, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
-import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
+import { type Adherence, planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
@@ -45,6 +45,7 @@ import type { AskedChange, WaitingChange } from './own_data_tools.ts';
 import type { SettingsRow } from './settings_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
 import type { AddedWater, CorrectedWater } from './water_tools.ts';
+import type { BodyWeightSaved, NutritionPlanRead, NutritionPlanSaved } from './nutrition_plan_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -365,6 +366,33 @@ const handler = makeMcpHandler({
       return { workout_id: row.id, started_at: row.started_at, ...restorableOf(data) };
     },
   },
+  // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3283).
+  sessionLog: {
+    logSession: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_log_session', { payload: payload as unknown as Json })
+        .single();
+      if (error) throw gymWriteFailure(error, 'session_log_failed');
+      const row = data as {
+        id: string;
+        started_at: string;
+        adherence: Adherence;
+        completed_steps: number;
+        total_steps: number | null;
+        set_count: number;
+        repeated: boolean;
+      };
+      return {
+        workout_id: row.id,
+        started_at: row.started_at,
+        adherence: row.adherence,
+        completed_steps: row.completed_steps,
+        total_steps: row.total_steps,
+        set_count: row.set_count,
+        repeated: row.repeated === true,
+      };
+    },
+  },
   // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3221).
   ownData: {
     requestWorkoutEdit: async (token, payload) => {
@@ -402,6 +430,46 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token)
         .rpc('mcp_request_run_edit', { payload: payload as unknown as Json });
       if (error) throw gymWriteFailure(error, 'run_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+  },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3281).
+  runDeletes: {
+    requestRunDelete: async (token, runId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_run_delete', { p_run_id: runId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'run_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
+  },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3282).
+  routineEdits: {
+    requestRoutineEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_routine_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'gym_routine_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestRoutineDelete: async (token, routineId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_routine_delete', { p_routine_id: routineId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'gym_routine_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
+  },
+  // Off unless the `mcp_own_data_write`, `mcp_food_write` and `mcp_food_log`
+  // feature flags are on (decisions § 3284).
+  foodEntryRequests: {
+    requestFoodEntryEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_food_entry_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'food_entry_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestFoodEntryDelete: async (token, entryId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_food_entry_delete', { p_entry_id: entryId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'food_entry_delete_request_failed');
       return data as unknown as AskedChange;
     },
   },
@@ -604,6 +672,25 @@ const handler = makeMcpHandler({
       });
       if (error) throw trainingWriteFailure(error, 'water_correct_failed');
       return data as unknown as CorrectedWater;
+    },
+  },
+  // The read with `mcp_food_log` on, the writes with `mcp_food_write` on as
+  // well (decisions § 3285). A failure is named by its code, never its message.
+  nutritionPlan: {
+    read: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_nutrition_plan');
+      if (error) throw new Error(error.code ?? 'nutrition_plan_read_failed');
+      return data as unknown as NutritionPlanRead | null;
+    },
+    set: async (token, plan) => {
+      const { data, error } = await userClient(token).rpc('mcp_set_nutrition_plan', { payload: plan });
+      if (error) throw trainingWriteFailure(error, 'nutrition_plan_set_failed');
+      return data as unknown as NutritionPlanSaved;
+    },
+    logWeight: async (token, entry) => {
+      const { data, error } = await userClient(token).rpc('mcp_log_body_weight', { payload: entry });
+      if (error) throw trainingWriteFailure(error, 'body_weight_log_failed');
+      return data as unknown as BodyWeightSaved;
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions

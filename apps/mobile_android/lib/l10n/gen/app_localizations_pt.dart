@@ -9912,6 +9912,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingFieldNotes => 'Notas';
 
   @override
+  String get waitingFieldComments => 'Comentários';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercícios';
 
   @override
@@ -9939,6 +9945,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Outro detalhe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Treinos registados que ficam';
 
   @override
   String get waitingPartial =>
@@ -38633,6 +38642,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get waitingFieldNotes => 'Notas';
 
   @override
+  String get waitingFieldComments => 'Comentários';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercícios';
 
   @override
@@ -38660,6 +38675,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get waitingFieldOther => 'Outro detalhe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Treinos registrados que ficam';
 
   @override
   String get waitingPartial =>

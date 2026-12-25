@@ -87,6 +87,11 @@ class StoredFood implements SyncEntry {
 ///   create → update → delete. Failures leave the entry in its pending
 ///   state for the next drain.
 class LocalFoodStore extends OfflineSyncStore<StoredFood> {
+  /// The app's one food store, set in `main`. Code with no screen to hand it
+  /// one (an answer in Waiting for you, a restore) uses this, so what it sends
+  /// and reads is what the diary holds.
+  static LocalFoodStore? app;
+
   @override
   String get storeSubdir => 'food';
 

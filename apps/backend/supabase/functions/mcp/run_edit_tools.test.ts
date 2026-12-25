@@ -2,7 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/st
 import { GymWriteError } from './gym_tools.ts';
 import { makeMcpHandler } from './handler.ts';
 import type { AskedChange } from './own_data_tools.ts';
-import { type RunEditDeps, runEditErrorText } from './run_edit_tools.ts';
+import { type RunEditDeps, type RunEditRefusal, runEditErrorText } from './run_edit_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
@@ -20,7 +20,7 @@ const ASKED: AskedChange = {
 };
 const EDIT = { request_id: 'run-edit-0001', run_id: ID, title: 'River loop', notes: null };
 
-function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; reply?: AskedChange } = {}) {
+function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; reply?: AskedChange | RunEditRefusal } = {}) {
   const calls: unknown[] = [];
   const runEdits: RunEditDeps = {
     requestRunEdit: (_token, payload) => {
@@ -75,7 +75,7 @@ Deno.test('it is labelled as a write that asks, and sends the function the field
   const { handler, calls } = setup();
   const tool = (await rpc(handler, 'tools/list')).result.tools.find((t: { name: string }) => t.name === 'request_run_edit');
   assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
-  assertEquals(Object.keys(tool.inputSchema.properties).sort(), ['activity_type', 'is_dnf', 'notes', 'request_id', 'run_id', 'title']);
+  assertEquals(Object.keys(tool.inputSchema.properties).sort(), ['activity_type', 'distance_m', 'duration_s', 'is_dnf', 'notes', 'request_id', 'run_id', 'started_at', 'title']);
   await call(handler, EDIT);
   await call(handler, { request_id: 'run-edit-0002', run_id: ID, activity_type: 'hike', is_dnf: true });
   assertEquals(calls, [EDIT, { request_id: 'run-edit-0002', run_id: ID, activity_type: 'hike', is_dnf: true }]);
@@ -106,12 +106,45 @@ Deno.test('a call the form would refuse asks nothing', async () => {
     { ...EDIT, is_dnf: 'yes' },
     { ...EDIT, title: 7 },
     { ...EDIT, title: 'x'.repeat(121) },
-    { ...EDIT, distance_m: 5000 },
-    { ...EDIT, started_at: '2026-12-20T07:30:00+00:00' },
+    { ...EDIT, distance_m: 0 },
+    { ...EDIT, distance_m: '5000' },
+    { ...EDIT, distance_m: 2000001 },
+    { ...EDIT, duration_s: 0 },
+    { ...EDIT, duration_s: 1800.5 },
+    { ...EDIT, duration_s: 864000 },
+    { ...EDIT, started_at: '2026-12-20' },
+    { ...EDIT, started_at: '2026-12-20T07:30:00' },
+    { ...EDIT, elevation_gain_m: 100 },
+    { ...EDIT, source: 'app' },
+    { ...EDIT, is_public: true },
     { ...EDIT, user_id: 'x' },
   ];
   for (const args of bad) assert((await call(handler, args)).isError, JSON.stringify(args));
   assertEquals(calls, []);
+});
+
+Deno.test('a correction to distance, time or start goes to the function as given, alone or with other fields', async () => {
+  const { handler, calls } = setup();
+  const figures = { request_id: 'run-edit-0003', run_id: ID, distance_m: 5020.5, duration_s: 1795, started_at: '2026-12-20T07:30:00-05:00' };
+  const start = { request_id: 'run-edit-0004', run_id: ID, started_at: '2026-12-20T12:30:00Z' };
+  const mixed = { request_id: 'run-edit-0005', run_id: ID, title: 'Track 5 km', duration_s: 1500 };
+  for (const args of [figures, start, mixed]) assert(!(await call(handler, args)).isError, JSON.stringify(args));
+  assertEquals(calls, [figures, start, mixed]);
+});
+
+Deno.test('an overlap the function answers is a refusal that says nothing was asked', async () => {
+  const { handler } = setup({ reply: { refusal: 'Another run is already in the history at that time (run_id x), so the corrected run would read as the same one.' } });
+  const res = await call(handler, { request_id: 'run-edit-0006', run_id: ID, started_at: '2026-12-20T12:30:00Z' });
+  assert(res.isError);
+  assertStringIncludes(res.content[0].text, 'Nothing was changed and nothing was asked: Another run is already in the history');
+  assertEquals(res.structuredContent, undefined);
+});
+
+Deno.test('the description says which runs can be corrected and that the others are refused', async () => {
+  const tool = (await rpc(setup().handler, 'tools/list')).result.tools.find((t: { name: string }) => t.name === 'request_run_edit');
+  assertStringIncludes(tool.description, 'correct only a run that was typed in');
+  assertStringIncludes(tool.description, "a recorded run's figures come from its track");
+  assert(!tool.description.includes('Distance, time, start and the track cannot be changed here'));
 });
 
 Deno.test('an app approved on an older page is refused before the database is asked', async () => {
