@@ -846,6 +846,15 @@ class _RaceListingFormState extends State<_RaceListingForm> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // A save in flight keeps the dialog up: dismissing it then would drop the
+    // answer, a failure included, where nobody can see it.
+    return PopScope(
+      canPop: !_saving,
+      child: _dialog(l),
+    );
+  }
+
+  Widget _dialog(AppLocalizations l) {
     return AlertDialog(
       title: Text(l.racesEditorTitle),
       content: SingleChildScrollView(
@@ -1071,6 +1080,14 @@ class _RaceImportFormState extends State<_RaceImportForm> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // An import in flight keeps the dialog up, so its answer is seen.
+    return PopScope(
+      canPop: !_busy,
+      child: _dialog(l),
+    );
+  }
+
+  Widget _dialog(AppLocalizations l) {
     return AlertDialog(
       title: Text(widget.race.name),
       content: SingleChildScrollView(
