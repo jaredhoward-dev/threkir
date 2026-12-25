@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/date_format.dart' show formatIsoDay;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
+import '../backend_timeout.dart';
 import '../crash_context.dart';
 import '../fab_clearance.dart';
 import '../geocoding.dart';
@@ -937,7 +938,7 @@ class _RaceListingFormState extends State<_RaceListingForm> {
         locationLabel: _location.text,
         entryUrl: _entryUrl.text,
         resultsUrl: _resultsUrl.text,
-      );
+      ).timeout(kBackendLoadTimeout);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
@@ -951,7 +952,8 @@ class _RaceListingFormState extends State<_RaceListingForm> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     // A save in flight keeps the dialog up: dismissing it then would drop the
-    // answer, a failure included, where nobody can see it.
+    // answer, a failure included, where nobody can see it. The save is
+    // bounded, so the way out always comes back.
     return PopScope(
       canPop: !_saving,
       child: _dialog(l),
@@ -1122,7 +1124,7 @@ class _RaceImportFormState extends State<_RaceImportForm> {
         listingId: widget.race.id,
         bib: _blank(_bib.text),
         matchRunId: widget.matchRunId,
-      );
+      ).timeout(kBackendLoadTimeout);
       if (!mounted) return;
       // A field read only as far as the cap still imports what it found, so a
       // truncated import used to close the sheet looking like a whole one.
@@ -1169,7 +1171,7 @@ class _RaceImportFormState extends State<_RaceImportForm> {
           gunTime: _blank(_gun.text),
           overallPlace: int.tryParse(_place.text.trim()),
         ),
-      );
+      ).timeout(kBackendLoadTimeout);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
