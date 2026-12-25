@@ -4,6 +4,7 @@ import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { deleteRoute } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { readMaybeRow } from '../fixtures/db-read';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * /routes/new — Save-Route round-trip.
@@ -95,6 +96,7 @@ test.describe('/routes/new — save round-trip', () => {
 		await expect(page.getByRole('heading', { level: 1, name: uniqueName }))
 			.toBeVisible({ timeout: 10_000 });
 		await expect(page.locator('.route-description')).toHaveText(description);
+		await openRouteActions(page);
 		await expect(page.getByTestId('route-audience-btn')).toContainText('Public');
 
 		const admin = getAdminClient();

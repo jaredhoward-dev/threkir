@@ -212,7 +212,10 @@ select alike(pg_temp.edit_error('{"title": "Session 2", "duration_s": 3600}'), '
 select alike(pg_temp.edit_error('{"title": "x"}', '011b'), 'MCPN1 The runner has no gym workout%', 'another runner''s workout is not found');
 update gym_workouts set metadata = '{"session_plan_id": "x"}' where id = pg_temp.id('021a');
 select alike(pg_temp.edit_error('{"title": "x"}'), 'MCPN1 %', 'nor a follow-along session, which the app is not shown');
+-- Only an insert can carry the marker (20280601100000), so the fixture steps round the guard.
+alter table gym_workouts disable trigger gym_workouts_keep_finished;
 update gym_workouts set metadata = '{"gym_session_draft": {}}' where id = pg_temp.id('021a');
+alter table gym_workouts enable trigger gym_workouts_keep_finished;
 select alike(pg_temp.app_error(pg_temp.del('021a')), 'MCPV1 The runner has not finished%', 'one in progress is refused');
 update gym_workouts set metadata = '{}' where id = pg_temp.id('021a');
 select is(pg_temp.requests(), 1, 'none of those stored a request');
