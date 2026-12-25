@@ -4,7 +4,9 @@
 // a screen reader and leaves a sighted reader with nothing once they type.
 //
 // A control passes when one of these is true:
-//  - it sits inside a `<label>` that has content of its own;
+//  - it is the first control inside a `<label>` that has content of its own
+//    (a label names one control, so a second box inside it is unnamed; the
+//    other branch of an `{#if}` is the same one control);
 //  - its `id` is the target of a `<label for>` with content, or of a
 //    `MetricLabel`'s `labelFor`;
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
@@ -202,8 +204,25 @@ function hasContent(el: El, source: string): boolean {
 	return body.replace(/\{[#:/@][^}]*\}/g, '').trim().length > 0;
 }
 
+/** True when `b` sits in a later branch of an `{#if}` that `a` is in, so
+ * only one of the two is ever rendered. */
+function alternatives(a: El, b: El, src: string): boolean {
+	const block = /\{([#/]|:else)/g;
+	const between = src.slice(a.start, b.start);
+	let depth = 0;
+	let floor = 0;
+	let m: RegExpExecArray | null;
+	while ((m = block.exec(between))) {
+		if (m[1] === '#') depth++;
+		else if (m[1] === '/') floor = Math.min(floor, --depth);
+		else if (depth === floor) return true;
+	}
+	return false;
+}
+
 export function unlabelledControls(source: string): string[] {
 	const els = parse(source);
+	const src = markup(source);
 	const labelFor = new Set<string>();
 	for (const el of els) {
 		if (el.name === 'label' && hasContent(el, source)) {
@@ -230,7 +249,22 @@ export function unlabelledControls(source: string): string[] {
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
 		if (attr(el, 'type') === 'hidden') continue;
-		if (el.ancestors.some((a) => a.name === 'label' && hasContent(a, source))) continue;
+		if (
+			el.ancestors.some(
+				(a) =>
+					a.name === 'label' &&
+					hasContent(a, source) &&
+					els.every(
+						(c) =>
+							c.start >= el.start ||
+							!CONTROLS.has(c.name) ||
+							!c.ancestors.includes(a) ||
+							alternatives(c, el, src)
+					)
+			)
+		) {
+			continue;
+		}
 		const id = attr(el, 'id');
 		if (id && labelFor.has(id)) continue;
 		if (
@@ -253,6 +287,20 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 	assert.equal(unlabelledControls('<textarea placeholder="Notes"></textarea>').length, 1);
 	assert.equal(unlabelledControls('<label><input type="text" /></label>').length, 1);
 	assert.equal(unlabelledControls('<label for="b">Name</label><input id="a" />').length, 1);
+	assert.deepEqual(
+		unlabelledControls(
+			`<label><span>{t('pace')}</span>\n<input placeholder="min" />\n<input placeholder="sec" /></label>`
+		),
+		['line 3: <input placeholder="sec" />'],
+		'a label names only its first control'
+	);
+	assert.equal(
+		unlabelledControls(
+			`<label>{t('a')}{#if x}<input />{/if}{#if y}<b></b>{:else}<input />{/if}</label>`
+		).length,
+		1,
+		'two blocks in one label can both render'
+	);
 	assert.equal(
 		unlabelledControls(`<div class="set-row"><input aria-label={t('a')} /></div>`).length,
 		1,
@@ -322,6 +370,13 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 				`<input aria-label={t('a', { step: name })} /></div>`
 		),
 		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<label>{t('a')}{#if clock}{#if b}<input type="time" />{/if}{:else}<input type="text" />{/if}</label>`
+		),
+		[],
+		'the two branches of one {#if} are one control'
 	);
 	assert.deepEqual(unlabelledControls('<script>const a = "<input />";</script><p>hi</p>'), []);
 });
