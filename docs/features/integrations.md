@@ -770,14 +770,14 @@ A write that holds only imports, at least one of them over seven days old, award
 
 ### What each way in sets off
 
-Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../architecture/decisions.md)). **Yes** is what should happen. A cell names a rule below the table, and the rule names its test. **Open** is a known gap.
+Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../architecture/decisions.md)). Read again on 2026-12-25, cell by cell, with one fix (D2). **Yes** is what should happen. A cell names a rule below the table, and the rule names its test. **Open** is a known gap.
 
 | Way in | Who can see it | Followers told | Badges, records | Safety contacts, default shoe | Challenges, clubs | Park course boards | Same run by two sources | Same import twice, or resumed |
 |---|---|---|---|---|---|---|---|---|
 | Strava archive, web | Private (V1) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | Only a course the runner picks (P1) | Skipped (D1) | Adds nothing (R1) |
 | Strava archive, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
-| Connected Strava, past activities | Default, never wider than on Strava (V3) | No, over a day old (F2) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D4) | Adds nothing (R3) |
-| Connected Strava, new activity | V3 | Yes, once each (F2) | Announced (B3) | No (S1) | Counted once (C1) | P1 | Skipped (D5); **open** O1 | Adds nothing (R3) |
+| Connected Strava, past activities | Default, never wider than on Strava (V3) | No, over a day old (F2) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D4); **open** O1 | Adds nothing (R3) |
+| Connected Strava, new activity | V3 | Yes, once each (F2) | Announced (B3) | No (S1) | Counted once (C1) | P1 | Skipped (D5) | Adds nothing (R3) |
 | Garmin export, `.fit`, `.gpx`, `.tcx`, web | Private (V4) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D1) | Adds nothing (R1) |
 | Health Connect, HealthKit | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
 | CSV, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
@@ -819,15 +819,15 @@ Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../archite
 **The same run twice**
 
 - D1: compared with every run on the account, whatever its source, and the import refuses to start when those runs cannot be read to the end. The Garmin importer used to carry on with a short list (`garmin_paged_identities.test.ts`, `garmin_import_guard.test.ts`).
-- D2: compared with the runs on the phone (`cross_source_dedup_test.dart`).
+- D2: compared with the runs on the phone (`cross_source_dedup_test.dart`). Health Connect and HealthKit hold what many apps wrote, so one read can return the same run twice, and on a first import the phone holds neither copy yet: `withoutAggregatorCopies` leaves one before anything is saved, the copy with a map when only one has it. Two rows are copies only when they are also under way at the same moment, so the repeats of a track session, each written as its own row, are all kept (same test file, and `import_screen_paths_test.dart` for the screen).
 - D3: `ApiClient.saveImportedRuns` also compares with the server, for a run another phone, the website or connected Strava added since the last sync (`save_imported_runs_near_test.dart`). An import whose upload was put off makes the same comparison in `saveRunsBatch`, which every later push uses (`save_runs_batch_imports_test.dart`): the account's copy is kept and the phone's gives way, unless the phone's has a trace, a route, a name, notes or an edit the account's lacks. That one stays on the phone, is not uploaded or retried, and its page asks the runner (`yield_to_stored_test.dart`). When the comparison cannot be made the run waits on the phone. A recorded run is never compared.
-- D4, D5: [§ Cross-provider near-duplicate guard](#cross-provider-near-duplicate-guard) (`_shared/strava.test.ts`, `cross_provider_test.go`).
+- D4, D5: [§ Cross-provider near-duplicate guard](#cross-provider-near-duplicate-guard) (`_shared/strava.test.ts`, `cross_provider_test.go`). When the worker cannot read the runs around a new activity it saves nothing and the job is retried on the Strava schedule ([decisions § 3212](../architecture/decisions.md)). A run recorded here and uploaded after its Strava copy arrived is kept on purpose: a recording is never refused.
 - D6: a run the account already holds from another source is skipped (`restore_accounts.test.ts`, `backup_accounts_test.dart`). Before signing in, the phone compares with its own runs, and the upload makes the D3 comparison. Two runs that were both in the backup both come back.
 - R1: the provider's own id, then D1. R2: the id derived from `external_id`, and an insert that cannot replace a row (`save_imported_runs_test.dart`). R3: the unique index on `(user_id, external_id)` (`imports_quiet_private_once_test.sql`). R4: a run already here by id or `external_id` is skipped (`restore_accounts.test.ts`).
 
 **Open**
 
-- O1: the worker compares a new activity with the runs around it. When that read fails it saves nothing and the job is retried on the Strava schedule (decisions § 3212). A run recorded here and uploaded after its Strava copy arrived is kept on purpose: a recording is never refused.
+- O1: a first sync compares each Strava activity with the runs the account held when it started, not with the activities it has just added. One run uploaded to Strava twice (a watch and a phone) is two activities there and becomes two runs here. The archive importers catch this pair; the linked account does not yet.
 
 ### Where an imported run counts
 

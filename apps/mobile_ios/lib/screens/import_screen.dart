@@ -420,6 +420,8 @@ class _ImportScreenState extends State<ImportScreen> {
     bool noGpsNote = false,
   }) async {
     final l10n = AppLocalizations.of(context);
+    final batch = withoutAggregatorCopies(runs);
+    runs = batch.kept;
     setState(() {
       _total = runs.length;
       _status = l10n.importStatusSavingLocally;
@@ -445,7 +447,7 @@ class _ImportScreenState extends State<ImportScreen> {
     // isCrossSourceDuplicate only reads source / startedAt / distanceMetres,
     // all carried by the summary.
     final existing = widget.runStore.summaryRuns;
-    var skippedCrossSource = 0;
+    var skippedCrossSource = batch.dropped;
 
     for (var i = 0; i < runs.length; i++) {
       final run = runs[i];

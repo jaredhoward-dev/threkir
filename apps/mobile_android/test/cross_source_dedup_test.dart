@@ -191,6 +191,88 @@ void main() {
     });
   });
 
+  group('withoutAggregatorCopies', () {
+    Run health(String id, DateTime startedAt, double metres,
+            {List<Waypoint> track = const [],
+            RunSource source = RunSource.healthconnect}) =>
+        Run(
+          id: id,
+          startedAt: startedAt,
+          duration: const Duration(minutes: 30),
+          distanceMetres: metres,
+          track: track,
+          source: source,
+        );
+    final seven = DateTime.utc(2026, 4, 15, 7);
+
+    test('two copies of one run in the same read leave one', () {
+      final out = withoutAggregatorCopies([
+        health('a', seven, 10000),
+        health('b', seven.add(const Duration(seconds: 30)), 10120),
+      ]);
+      expect([for (final r in out.kept) r.id], ['a']);
+      expect(out.dropped, 1);
+    });
+
+    test('the copy with a map is the one kept, in the first one\'s place', () {
+      final out = withoutAggregatorCopies([
+        health('bare', seven, 10000),
+        health('other', seven.add(const Duration(days: 1)), 5000),
+        health('mapped', seven.add(const Duration(seconds: 5)), 10050,
+            track: [Waypoint(lat: 1, lng: 1), Waypoint(lat: 1, lng: 1.001)]),
+      ]);
+      expect([for (final r in out.kept) r.id], ['mapped', 'other']);
+      expect(out.dropped, 1);
+    });
+
+    test('two runs on one morning are both kept', () {
+      final out = withoutAggregatorCopies([
+        health('warm-up', seven, 2000),
+        health('race', seven.add(const Duration(minutes: 20)), 10000),
+        health('same-start-longer', seven, 3000),
+      ]);
+      expect(out.kept, hasLength(3));
+      expect(out.dropped, 0);
+    });
+
+    test('repeats of a track session, each its own row, are all kept', () {
+      Run rep(String id, int startSecond) => Run(
+            id: id,
+            startedAt: seven.add(Duration(seconds: startSecond)),
+            duration: const Duration(seconds: 90),
+            distanceMetres: 400,
+            track: const [],
+            source: RunSource.healthconnect,
+          );
+      final out = withoutAggregatorCopies(
+          [rep('rep-1', 0), rep('rep-2', 150), rep('rep-3', 300)]);
+      expect(out.kept, hasLength(3));
+      expect(out.dropped, 0);
+    });
+
+    test('HealthKit copies collapse too, and never across the two stores', () {
+      final out = withoutAggregatorCopies([
+        health('hk-1', seven, 10000, source: RunSource.healthkit),
+        health('hk-2', seven, 10000, source: RunSource.healthkit),
+        health('hc-1', seven, 10000),
+      ]);
+      expect([for (final r in out.kept) r.id], ['hk-1', 'hc-1']);
+      expect(out.dropped, 1);
+    });
+
+    test('rows from a file or another service pass through untouched', () {
+      final rows = [
+        health('csv-1', seven, 10000, source: RunSource.app),
+        health('csv-2', seven, 10000, source: RunSource.app),
+        health('strava-1', seven, 10000, source: RunSource.strava),
+        health('strava-2', seven, 10000, source: RunSource.strava),
+      ];
+      final out = withoutAggregatorCopies(rows);
+      expect(out.kept, rows);
+      expect(out.dropped, 0);
+    });
+  });
+
   group('alsoDistanceMetres', () {
     test('a run stored at its positions before #1387 is still the same run',
         () {

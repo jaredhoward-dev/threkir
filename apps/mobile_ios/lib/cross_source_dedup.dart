@@ -79,6 +79,47 @@ bool isCrossSourceDuplicate(
   return false;
 }
 
+/// [runs] with one copy of each run that one read of an aggregator returned
+/// more than once, and how many copies were left out.
+///
+/// [isCrossSourceDuplicate] compares a candidate with what the phone already
+/// holds, and on a first Health Connect or HealthKit import it holds neither
+/// copy: a run Garmin Connect and Strava both wrote there arrived as two
+/// candidates and both were saved. The copy with a map is the one kept;
+/// otherwise the first. Runs from any other source pass through untouched,
+/// since their own ids already tell two of them apart.
+///
+/// Two rows are copies only when they are also under way at the same moment.
+/// One app writes each repeat of a track session as its own row, and two
+/// 400 m repeats start within the window and measure the same; nobody is on
+/// two runs at once, so those are kept.
+({List<Run> kept, int dropped}) withoutAggregatorCopies(List<Run> runs) {
+  final kept = <Run>[];
+  var dropped = 0;
+  for (final run in runs) {
+    final at = kAggregatorSources.contains(run.source)
+        ? kept.indexWhere((k) =>
+            k.source == run.source &&
+            _underWayTogether(run, k) &&
+            isSameEffort(run.startedAt, run.distanceMetres, k.startedAt,
+                k.distanceMetres))
+        : -1;
+    if (at < 0) {
+      kept.add(run);
+      continue;
+    }
+    dropped++;
+    if (kept[at].track.isEmpty && run.track.isNotEmpty) kept[at] = run;
+  }
+  return (kept: kept, dropped: dropped);
+}
+
+bool _underWayTogether(Run a, Run b) {
+  final first = a.startedAt.isBefore(b.startedAt) ? a : b;
+  final second = identical(first, a) ? b : a;
+  return second.startedAt.isBefore(first.startedAt.add(first.duration));
+}
+
 /// The starts and distances already here, for an archive of thousands of
 /// rows: [contains] looks only at the runs that start near the candidate.
 ///
