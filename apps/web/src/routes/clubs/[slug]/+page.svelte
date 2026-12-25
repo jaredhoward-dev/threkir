@@ -52,6 +52,7 @@
 		regenerateInviteToken,
 		joinClub,
 		leaveClub,
+		fetchMyClubs,
 		createClubPost,
 		deleteClubPost,
 		deleteClub,
@@ -71,8 +72,10 @@
 	import ClubAvatar from '#lib/components/ClubAvatar.svelte';
 	import ClubLogoControl from '#lib/components/ClubLogoControl.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
-	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
-	import { clubLogoMenuItems } from '#lib/social/club_logo.ts';
+	import type { ClubLogoBusy } from '#lib/social/club_logo.ts';
+	import { canManageClubEvents, clubActionItems } from '#lib/social/club_actions.ts';
+	import { disputeClubsFor } from '#lib/social/organiser_dispute.ts';
+	import { organiserClubsOf, type OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
@@ -196,35 +199,78 @@
 	let logoControl = $state<ReturnType<typeof ClubLogoControl> | null>(null);
 	let heroActionsEl = $state<HTMLElement | null>(null);
 
-	// Edit club and the logo actions, as on the phone (decisions § 2994).
-	const clubActions = $derived<ActionMenuItem[]>([
-		{
-			id: 'edit',
-			label: tr('clubHome.editClub'),
-			icon: 'edit',
-			onSelect: () => (showEditModal = true),
-			testid: 'club-edit',
-		},
-		...clubLogoMenuItems(!!club?.avatar_url, tr, {
-			pick: () => logoControl?.pick(),
-			remove: () => logoControl?.askRemove(),
-		}),
-	]);
+	// A public share link only for a club anon can read: /share/club/[slug]
+	// renders nothing for a private or moderation-hidden club, so handing
+	// that link out would only send people to a dead end.
+	let canShareClub = $derived(!!club && club.is_public && !club.shadow_hidden);
+	let logoBusy = $state<ClubLogoBusy>(null);
+	let disputeAction = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let myOrganiserClubs = $state<OrganiserClubCandidate[]>([]);
+	let offersDispute = $derived(!!club && !isAdmin && auth.loggedIn && !!club.is_public);
 
-	// Adding the first logo or removing the last one turns two buttons into a
-	// menu or back, which unmounts whichever of them held the focus.
+	// Auxiliary: a failed read leaves the row out, never breaks the page.
+	$effect(() => {
+		if (!offersDispute) return;
+		let live = true;
+		fetchMyClubs()
+			.then((rows) => {
+				if (live) myOrganiserClubs = organiserClubsOf(rows);
+			})
+			.catch((e) => console.error('club page: organiser club read failed', e));
+		return () => {
+			live = false;
+		};
+	});
+
+	// The page's actions in one menu, in the phone's order (decisions § 2994).
+	const clubActions = $derived(
+		club
+			? clubActionItems(
+					{
+						role: club.viewer_role ?? null,
+						signedIn: auth.loggedIn,
+						canShare: !!canShareClub,
+						isPublic: !!club.is_public,
+						hasLogo: !!club.avatar_url,
+						canDispute: disputeClubsFor(myOrganiserClubs, club.id).length > 0,
+						leaving: joinBusy,
+						logoBusy,
+					},
+					tr,
+					{
+						edit: () => (showEditModal = true),
+						pickLogo: () => logoControl?.pick(),
+						removeLogo: () => logoControl?.askRemove(),
+						share: shareClub,
+						report: () => (showReportDialog = true),
+						dispute: () => disputeAction?.openDialog(),
+						leave,
+					},
+				)
+			: [],
+	);
+
+	// A change that redraws the header (the first logo, leaving the club) can
+	// unmount whatever held the focus; it goes back to the header's menu, or
+	// to its first button when the menu is gone.
+	async function restoreActionFocus() {
+		await tick();
+		if (document.activeElement && document.activeElement !== document.body) return;
+		const actions = heroActionsEl;
+		(
+			actions?.querySelector<HTMLElement>('[data-testid="club-actions-trigger"]') ??
+			actions?.querySelector<HTMLElement>('button:not([disabled]), a[href]')
+		)?.focus();
+	}
+
 	async function onLogoChange(url: string | null) {
 		if (!club) return;
 		club = { ...club, avatar_url: url };
-		await tick();
-		if (document.activeElement && document.activeElement !== document.body) return;
-		heroActionsEl
-			?.querySelector<HTMLElement>('[data-testid="club-actions-trigger"], [data-testid="club-logo-change"]')
-			?.focus();
+		await restoreActionFocus();
 	}
 	// event_organiser is a delegated role that can manage events without full
 	// admin rights — the DB RLS (is_event_organiser) already permits it.
-	let canManageEvents = $derived(isAdmin || club?.viewer_role === 'event_organiser');
+	let canManageEvents = $derived(canManageClubEvents(club?.viewer_role ?? null));
 	let isMember = $derived(club?.viewer_role != null);
 
 	// A member with no display name is shown as their runnerHandle rather than
@@ -710,6 +756,7 @@
 		try {
 			await leaveClub(club.id);
 			await load();
+			await restoreActionFocus();
 		} catch (e: unknown) {
 			error = errorCopy(e, tr, 'clubHome.failedToLeave', 'clubHome.failedToLeave');
 		} finally {
@@ -780,10 +827,6 @@
 		}
 	}
 
-	// A public share link only for a club anon can read: /share/club/[slug]
-	// renders nothing for a private or moderation-hidden club, so handing
-	// that link out would only send people to a dead end.
-	let canShareClub = $derived(!!club && club.is_public && !club.shadow_hidden);
 	let inviteBusy = $state(false);
 
 	function inviteUrl(token: string): string {
@@ -1059,7 +1102,12 @@
 			<div class="hero-logo">
 				<ClubAvatar {club} size="4.5rem" font="2rem" />
 				{#if isAdmin}
-					<ClubLogoControl bind:this={logoControl} clubId={club.id} onchange={onLogoChange} />
+					<ClubLogoControl
+						bind:this={logoControl}
+						clubId={club.id}
+						onchange={onLogoChange}
+						onbusy={(busy) => (logoBusy = busy)}
+					/>
 				{/if}
 			</div>
 			<div class="hero-text">
@@ -1167,10 +1215,6 @@
 							{tr('clubHome.joinClub')}
 						{/if}
 					</button>
-				{:else if club.viewer_role !== 'owner'}
-					<button class="btn-secondary" onclick={leave} disabled={joinBusy}>
-						{joinBusy ? tr('clubHome.leaving') : tr('clubHome.leave')}
-					</button>
 				{/if}
 				{#if canManageEvents}
 					<button class="btn-primary" type="button" onclick={() => (showEventModal = true)}>
@@ -1178,38 +1222,25 @@
 						{tr('clubHome.newEvent')}
 					</button>
 				{/if}
-				{#if isAdmin}
+				{#if clubActions.length > 0}
 					<ActionMenu
 						items={clubActions}
 						label={tr('clubHome.clubActions')}
 						icon="more_horiz"
 						buttonClass="btn-secondary"
+						menuOnly={auth.loggedIn}
 						testid="club-actions"
 					/>
 				{/if}
-				{#if canShareClub}
-					<button class="btn-secondary" type="button" onclick={shareClub} data-testid="club-share">
-						<span class="material-symbols" aria-hidden="true">share</span>
-						{tr('clubHome.shareClub')}
-					</button>
-				{/if}
-				{#if !isAdmin && auth.loggedIn}
-					<button
-						class="btn-secondary btn-icon-only"
-						type="button"
-						onclick={() => (showReportDialog = true)}
-						aria-label={tr('clubHome.reportClub')}
-						title={tr('clubHome.reportClub')}
-					>
-						<span class="material-symbols" aria-hidden="true">flag</span>
-					</button>
-				{/if}
-				{#if !isAdmin && auth.loggedIn && club.is_public}
+				{#if offersDispute}
 					<OrganiserDisputeAction
+						bind:this={disputeAction}
 						targetKind="club"
 						targetId={club.id}
 						targetLabel={club.name}
 						targetClubId={club.id}
+						organiserClubs={myOrganiserClubs}
+						trigger={false}
 					/>
 				{/if}
 			</div>

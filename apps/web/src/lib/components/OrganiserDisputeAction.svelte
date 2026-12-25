@@ -24,10 +24,20 @@
 		ownerId?: string | null;
 		/// The runner's organiser clubs, when the page already read them.
 		organiserClubs?: OrganiserClubCandidate[];
+		/// False when the page offers the action itself (a row of its action
+		/// menu) and calls `openDialog`.
+		trigger?: boolean;
 	}
 
-	let { targetKind, targetId, targetLabel, targetClubId = null, ownerId = null, organiserClubs }: Props =
-		$props();
+	let {
+		targetKind,
+		targetId,
+		targetLabel,
+		targetClubId = null,
+		ownerId = null,
+		organiserClubs,
+		trigger = true,
+	}: Props = $props();
 
 	let loaded = $state<OrganiserClubCandidate[]>([]);
 	let open = $state(false);
@@ -54,7 +64,8 @@
 		};
 	});
 
-	function openDialog() {
+	export function openDialog() {
+		if (clubs.length === 0) return;
 		clubId = clubs[0]?.id ?? null;
 		notes = '';
 		error = null;
@@ -83,12 +94,14 @@
 </script>
 
 {#if clubs.length > 0}
-	<button
-		type="button"
-		class="btn btn-outline btn-sm"
-		data-testid="organiser-dispute-open"
-		onclick={openDialog}
-	>{m('organiserDispute.action')}</button>
+	{#if trigger}
+		<button
+			type="button"
+			class="btn btn-outline btn-sm"
+			data-testid="organiser-dispute-open"
+			onclick={openDialog}
+		>{m('organiserDispute.action')}</button>
+	{/if}
 
 	<Modal {open} title={m('organiserDispute.title')} narrow onclose={close} bodyClass="dispute-body">
 		<p class="lead">

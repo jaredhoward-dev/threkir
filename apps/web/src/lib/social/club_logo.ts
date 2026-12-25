@@ -22,21 +22,29 @@ export function clubLogoSrc(
 	return trimmed.startsWith(`${origin}/storage/v1/object/public/avatars/clubs/`) ? trimmed : '';
 }
 
+/** What the club logo is doing, when it is doing anything. */
+export type ClubLogoBusy = 'upload' | 'remove' | null;
+
 /**
  * The club page menu's logo rows: Add logo, or Change logo once there is one,
- * and then Remove logo as well, set apart as the row that deletes.
+ * and then Remove logo as well, set apart as the row that deletes. While an
+ * upload or a removal runs both are unavailable and say which is running.
  */
 export function clubLogoMenuItems(
 	hasLogo: boolean,
 	t: (key: MessageKey) => string,
 	on: { pick: () => void; remove: () => void },
+	busy: ClubLogoBusy = null,
 ): ActionMenuItem[] {
+	const status = busy ? t(busy === 'upload' ? 'clubLogo.uploading' : 'clubLogo.removing') : undefined;
 	const items: ActionMenuItem[] = [
 		{
 			id: 'logo',
 			label: t(hasLogo ? 'clubLogo.change' : 'clubLogo.add'),
+			description: status,
 			icon: 'photo_camera',
 			onSelect: on.pick,
+			disabled: busy != null,
 			testid: 'club-logo-change',
 		},
 	];
@@ -44,10 +52,11 @@ export function clubLogoMenuItems(
 		items.push({
 			id: 'logo-remove',
 			label: t('clubLogo.remove'),
-			description: t('clubLogo.removeConfirmMessage'),
+			description: status ?? t('clubLogo.removeConfirmMessage'),
 			icon: 'delete',
 			onSelect: on.remove,
 			destructive: true,
+			disabled: busy != null,
 			testid: 'club-logo-remove',
 		});
 	}

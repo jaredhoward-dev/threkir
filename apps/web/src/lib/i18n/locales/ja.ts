@@ -2177,6 +2177,7 @@ export const messages = {
 	"clubLogo.change": "ロゴを変更",
 	"clubLogo.remove": "ロゴを削除",
 	"clubLogo.uploading": "アップロード中…",
+	"clubLogo.removing": "削除中…",
 	"clubLogo.cropTitle": "クラブのロゴを調整",
 	"clubLogo.saved": "クラブのロゴを更新しました。",
 	"clubLogo.removed": "クラブのロゴを削除しました。",

@@ -48,7 +48,8 @@ test.describe('/clubs/[slug] — club links', () => {
 		clubId = club.id;
 
 		await page.goto(`/clubs/${club.slug}`);
-		await page.getByRole('button', { name: 'Edit club' }).click();
+		await page.getByTestId('club-actions-trigger').click();
+		await page.getByRole('menuitem', { name: 'Edit club' }).click();
 
 		await page.getByLabel('Website').fill('https://example.com');
 		// A javascript: URL must be dropped, not stored.
