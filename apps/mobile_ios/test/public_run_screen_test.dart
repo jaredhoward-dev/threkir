@@ -5,7 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppMenuButton, DetailHero, MapControlSeat;
+import 'package:ui_kit/ui_kit.dart'
+    show AppMenuButton, AppTheme, DetailHero, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_broadcast.dart';
 import '../lib/screens/live_spectator_screen.dart';
@@ -132,9 +133,10 @@ Future<void> _pump(WidgetTester tester) {
   );
 }
 
-Future<void> _pumpApi(WidgetTester tester, ApiClient api) {
+Future<void> _pumpApi(WidgetTester tester, ApiClient api, {ThemeData? theme}) {
   return tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: PublicRunScreen(api: api, runId: 'r1'),
@@ -364,7 +366,8 @@ void main() {
         tester.view.physicalSize = const Size(800, 3000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
-        await _pumpApi(tester, _FakeApi(run: run(), author: _author('Al')));
+        await _pumpApi(tester, _FakeApi(run: run(), author: _author('Al')),
+            theme: AppTheme.light);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppInsets, MapControlSeat;
+import 'package:ui_kit/ui_kit.dart' show AppInsets, AppTheme, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -247,7 +247,7 @@ void main() {
 
     testWidgets('no page action floats over the map, and Start run stays the '
         'one filled button with the conditions composer open', (tester) async {
-      await _pumpLoaded(tester, _OwnerApi());
+      await _pumpLoaded(tester, _OwnerApi(), theme: AppTheme.light);
       expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(filledPrimaries(tester).map((b) => b.key),
@@ -281,7 +281,9 @@ void main() {
 }
 
 Future<void> _pumpLoaded(WidgetTester tester, _OwnerApi api,
-    {Size size = const Size(800, 3000), FakeViewPadding? inset}) async {
+    {Size size = const Size(800, 3000),
+    FakeViewPadding? inset,
+    ThemeData? theme}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   if (inset != null) {
@@ -291,6 +293,7 @@ Future<void> _pumpLoaded(WidgetTester tester, _OwnerApi api,
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: PublicRouteScreen(api: api, routeId: 'r1'),

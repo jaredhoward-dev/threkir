@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
-import 'package:ui_kit/ui_kit.dart' show AppInsets, DetailHero, MapOverlayChip;
+import 'package:ui_kit/ui_kit.dart'
+    show AppInsets, AppTheme, DetailHero, MapOverlayChip;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -618,7 +619,8 @@ Future<void> _pump(WidgetTester tester, Run run,
     bool useMiles = false,
     double textScale = 1.0,
     Locale locale = const Locale('en'),
-    RunPushBlockReason? blocked}) async {
+    RunPushBlockReason? blocked,
+    ThemeData? theme}) async {
   SharedPreferences.setMockInitialValues({
     if (bodyWeightKg != null) 'body_weight_kg': bodyWeightKg,
     if (showRawTrack) 'show_raw_track': true,
@@ -639,6 +641,7 @@ Future<void> _pump(WidgetTester tester, Run run,
 
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -3057,7 +3060,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final api = _SocialApi()..track.complete(_straightTrack(3));
-      await _pump(tester, cloudRun(), apiClient: api);
+      await _pump(tester, cloudRun(), apiClient: api, theme: AppTheme.light);
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       await pumpUntil(
           tester, () => find.text(l10n.runSocialPost).evaluate().isNotEmpty,
@@ -3077,7 +3080,7 @@ void main() {
       tester.view.physicalSize = const Size(400, 6000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await _pump(tester, _run(withTrack: true));
+      await _pump(tester, _run(withTrack: true), theme: AppTheme.light);
       await tester.pump();
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       expect(find.byType(LiveRunMap), findsOneWidget);
