@@ -7,6 +7,7 @@ import 'package:core_models/core_models.dart' as cm show Route, Waypoint;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:geolocator/geolocator.dart'
     show Geolocator, PermissionDeniedException, Position;
 import 'package:path_provider/path_provider.dart';
@@ -659,6 +660,12 @@ class _ParkScreenState extends State<ParkScreen> {
 
   /// The picked course's index in [_courses]; null for the plain park map.
   int? _picked;
+
+  /// Where a screen reader's focus goes on a pick, and where it returns on
+  /// close: the picked card's heading, and the course card picked from.
+  final _pickedHeading = GlobalKey();
+  final _pickedFrom = GlobalKey();
+  int? _pickedFromIndex;
   bool _loadingRun = false;
   final _map = GlobalKey<ParkCoursesOverviewMapState>();
   final _sheet = DraggableScrollableController();
@@ -845,7 +852,11 @@ class _ParkScreenState extends State<ParkScreen> {
   /// `selected` changing), and the sheet rises so the picked card's actions
   /// are in reach.
   void _pick(int index) {
-    setState(() => _picked = index);
+    setState(() {
+      _picked = index;
+      _pickedFromIndex = index;
+    });
+    _moveReaderFocus(_pickedHeading);
     if (index < _courses.length) unawaited(_readRouteOf(_courses[index]));
     if (!_sheet.isAttached || _sheet.size >= _kParkSheetPickedSize) return;
     _sheetTarget = _kParkSheetPickedSize;
@@ -859,7 +870,20 @@ class _ParkScreenState extends State<ParkScreen> {
     moved.whenComplete(() => _sheetTarget = null);
   }
 
-  void _unpick() => setState(() => _picked = null);
+  void _unpick() {
+    if (_picked == null) return;
+    setState(() => _picked = null);
+    _moveReaderFocus(_pickedFrom);
+  }
+
+  /// After the frame, so the target is built and has its semantics node.
+  void _moveReaderFocus(GlobalKey to) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      to.currentContext?.findRenderObject()?.sendSemanticsEvent(
+        const FocusSemanticEvent(),
+      );
+    });
+  }
 
   double _sheetCover() {
     if (!_sheet.isAttached) return 0;
@@ -1021,6 +1045,7 @@ class _ParkScreenState extends State<ParkScreen> {
             _monthRunners[_courses[i].course.id],
           ),
           title: names[i],
+          focusKey: i == _pickedFromIndex ? _pickedFrom : null,
           onTap: () => _pick(i),
         ),
       // Below the cards, so a line that arrives late never moves a card
@@ -1148,6 +1173,7 @@ class _ParkScreenState extends State<ParkScreen> {
               key: const Key('park-picked-course'),
               course: pickedCourse,
               title: title,
+              headingKey: _pickedHeading,
               colour: parkCourseLineColour(picked, darkBasemap: darkBasemap),
               recordLine: _record(l10n, pickedCourse),
               api: widget.api,
@@ -1416,10 +1442,12 @@ class _ParkCourseCard extends StatelessWidget {
   final bool picked;
   final String? recordLine;
   final String? monthRunnersLine;
+  final Key? focusKey;
   final VoidCallback onTap;
 
   const _ParkCourseCard({
     super.key,
+    this.focusKey,
     required this.course,
     required this.title,
     required this.colour,
@@ -1442,6 +1470,7 @@ class _ParkCourseCard extends StatelessWidget {
       onTap: onTap,
       selected: picked,
       child: IntrinsicHeight(
+        key: focusKey,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1527,8 +1556,12 @@ class ParkPickedCourseCard extends StatelessWidget {
   final VoidCallback onDetails;
   final VoidCallback onClose;
 
+  /// On the heading, for the page to move a screen reader's focus to it.
+  final Key? headingKey;
+
   const ParkPickedCourseCard({
     super.key,
+    this.headingKey,
     required this.course,
     required this.title,
     required this.colour,
@@ -1629,6 +1662,7 @@ class ParkPickedCourseCard extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Semantics(
+                      key: headingKey,
                       header: true,
                       link: true,
                       hint: l10n.parksCourseDetails,
