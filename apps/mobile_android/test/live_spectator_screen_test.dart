@@ -16,8 +16,10 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/live_spectator_screen.dart';
 import '../lib/widgets/error_state.dart';
+import '../lib/widgets/help_button.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
+import 'map_page_actions.dart';
 import 'realtime_drain.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart' show kThreeButtonNavBar;
@@ -225,6 +227,10 @@ void main() {
       await _pump(tester);
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
+      // Retry is the failed page's one filled button, in the panel under
+      // the map (issue #1631 rule 6).
+      expectMapPageActions(tester,
+          filled: find.widgetWithText(FilledButton, 'Retry'));
     });
 
     realtimeWidgetTest(
@@ -456,6 +462,20 @@ void main() {
         expect(find.text('Finished'), findsOneWidget);
         expect(find.byKey(const Key('conclusion-card')), findsOneWidget);
         expect(find.text('View the full run'), findsOneWidget);
+        // The finished run's one action is the page's one filled button,
+        // in the panel; Help is the bar's only action and nothing labelled
+        // floats (issue #1631 rules 4 to 6).
+        final cta = find.widgetWithText(FilledButton, 'View the full run');
+        expectMapPageActions(tester, filled: cta);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('conclusion-card')),
+            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.widget<AppBar>(find.byType(AppBar)).actions,
+            [isA<HelpButton>()]);
       },
     );
 
@@ -930,6 +950,9 @@ void main() {
         });
         await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull);
+        // Watching a run in progress offers no action: no filled button and
+        // no labelled one over the map (issue #1631 rules 5 and 6).
+        expectMapPageActions(tester, filled: null);
 
         final mapFinder = find.byType(LiveRunMap);
         final map = tester.getRect(mapFinder);

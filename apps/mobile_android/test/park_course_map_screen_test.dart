@@ -9,8 +9,10 @@ import 'package:ui_kit/ui_kit.dart' show MapControlSeat, MapRoundButton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/park_courses.dart' show CourseCheckpoint;
+import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/screens/park_course_map_screen.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
+import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'worst_case_layout.dart';
 
@@ -168,6 +170,51 @@ void main() {
     await tester.pump();
     expect(opened, hasLength(1));
     expect(opened.single.toString(), contains('37.4'));
+    await _unmount(tester);
+  });
+
+  testWidgets('Run this course is the one filled button and Directions is '
+      'outlined beside it, both in the panel; the bar has no action and '
+      'nothing labelled floats (rules 4 to 6)', (tester) async {
+    await _pump(
+      tester,
+      onRun: () {},
+      directionsTo: (lat: _lat, lng: _lng),
+      launch: (_) async => true,
+    );
+    final run = find.byKey(const Key('park-course-map-run'));
+    expectMapPageActions(tester, filled: run);
+    expect(tester.widget(find.byKey(const Key('park-course-map-directions'))),
+        isA<OutlinedButton>());
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('map-first-panel')),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+      findsNWidgets(2),
+    );
+    expect(tester.widget<AppBar>(find.byType(AppBar)).actions ?? const [],
+        isEmpty);
+    await _unmount(tester);
+  });
+
+  testWidgets('with nothing to run the page has no filled button: Directions '
+      'stays outlined, and a refused location\'s Open settings is a text '
+      'button in the panel (rule 6)', (tester) async {
+    await _pump(
+      tester,
+      directionsTo: (lat: _lat, lng: _lng),
+      launch: (_) async => true,
+      locateFn: () async => throw const LocationPermanentlyDeniedException(),
+    );
+    await tester.tap(find.byKey(const ValueKey('park-course-map-locate')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('park-course-map-locate-note')),
+        findsOneWidget);
+    expectMapPageActions(tester, filled: null);
+    expect(tester.widget(find.byKey(const Key('park-course-map-directions'))),
+        isA<OutlinedButton>());
     await _unmount(tester);
   });
 

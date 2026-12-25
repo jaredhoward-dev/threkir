@@ -417,7 +417,7 @@ class _CreateForm extends StatelessWidget {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton(
+              child: FilledButton.tonal(
                 onPressed: creating ? null : onSubmit,
                 child: creating
                     ? const SizedBox(

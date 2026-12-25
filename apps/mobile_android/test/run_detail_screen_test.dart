@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
-import 'package:ui_kit/ui_kit.dart' show AppInsets, DetailHero, MapOverlayChip;
+import 'package:ui_kit/ui_kit.dart'
+    show AppInsets, AppTheme, DetailHero, MapOverlayChip;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -22,6 +23,7 @@ import '../lib/screens/run_detail_screen.dart';
 import '../lib/settings_sync.dart';
 import '../lib/widgets/live_run_map.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'store_write_watch.dart';
 import 'worst_case_layout.dart';
 
@@ -443,6 +445,19 @@ class _CloudTrackApi extends ApiClient {
       const RunMatchInfo(status: MatchStatus.skipped);
 }
 
+/// [_CloudTrackApi] whose social section loads with no kudos or comments.
+class _SocialApi extends _CloudTrackApi {
+  @override
+  Future<Map<String, ({int kudosCount, bool viewerHasKudos, int commentCount})>>
+      fetchEngagementSummaries(List<String> runIds) async => const {};
+  @override
+  Future<List<RunCommentWithAuthor>> fetchRunCommentsWithAuthors(String runId,
+          {int limit = 200}) async =>
+      const [];
+  @override
+  Future<ProfileSummary?> fetchProfileSummary(String userId) async => null;
+}
+
 /// A run the phone holds without its trace or heart rate.
 Run _cloudOnly({String key = MetadataKeys.trackUrl}) => Run(
       id: 'run-1',
@@ -604,7 +619,8 @@ Future<void> _pump(WidgetTester tester, Run run,
     bool useMiles = false,
     double textScale = 1.0,
     Locale locale = const Locale('en'),
-    RunPushBlockReason? blocked}) async {
+    RunPushBlockReason? blocked,
+    ThemeData? theme}) async {
   SharedPreferences.setMockInitialValues({
     if (bodyWeightKg != null) 'body_weight_kg': bodyWeightKg,
     if (showRawTrack) 'show_raw_track': true,
@@ -625,6 +641,7 @@ Future<void> _pump(WidgetTester tester, Run run,
 
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -3035,6 +3052,41 @@ void main() {
       expect(tester.getRect(rematch).height, greaterThanOrEqualTo(48));
       expect(tester.getRect(rematch).top,
           greaterThanOrEqualTo(tester.getRect(find.byType(LiveRunMap)).bottom));
+    });
+
+    testWidgets('no page action floats over the map, and the comment Post is '
+        'the one filled button on a plain run', (tester) async {
+      tester.view.physicalSize = const Size(400, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _SocialApi()..track.complete(_straightTrack(3));
+      await _pump(tester, cloudRun(), apiClient: api, theme: AppTheme.light);
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      await pumpUntil(
+          tester, () => find.text(l10n.runSocialPost).evaluate().isNotEmpty,
+          describe: 'the comment composer');
+      expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final filled = filledPrimaries(tester);
+      expect(filled, hasLength(1));
+      expect(
+          find.ancestor(
+              of: find.text(l10n.runSocialPost),
+              matching: find.byWidgetPredicate((w) => w == filled.single)),
+          findsOneWidget);
+    });
+
+    testWidgets('a signed-out run fills no button', (tester) async {
+      tester.view.physicalSize = const Size(400, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester, _run(withTrack: true), theme: AppTheme.light);
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(find.text(l10n.runSocialPost), findsNothing);
+      expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(filledPrimaries(tester), isEmpty);
     });
 
     testWidgets('a track with no points leaves no empty map', (tester) async {

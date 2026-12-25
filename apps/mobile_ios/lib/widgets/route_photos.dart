@@ -373,7 +373,7 @@ class _RoutePhotosState extends State<RoutePhotos> with WidgetsBindingObserver {
                                     }),
                             child: Text(l10n.routePhotosCancel),
                           ),
-                          FilledButton(
+                          FilledButton.tonal(
                             onPressed: _uploading ? null : _uploadPending,
                             child: Text(_uploading
                                 ? l10n.routePhotosUploading
