@@ -1626,6 +1626,30 @@ void main() {
         });
       }
 
+      test('a run is not written without its track when the index cannot '
+          'first be made to stop claiming one', () async {
+        final store = await seeded();
+        // Take every temporary name the index's next write would try.
+        final index = File('${tempDir.path}/index.json');
+        final claimed = await debugClaimAtomicTemp(index);
+        final next = int.parse(claimed.path.split('.').reversed.elementAt(1));
+        final taken = [
+          claimed,
+          for (var n = next + 1; n <= next + 64; n++)
+            File('${index.path}.$n.tmp')..createSync(),
+        ];
+        await expectLater(
+            store.dropTrack('mapped'), throwsA(isA<FileSystemException>()));
+        for (final f in taken) {
+          f.deleteSync();
+        }
+
+        final reloaded = LocalRunStore();
+        await reloaded.init(overrideDirectory: tempDir);
+        expect((await reloaded.runById('mapped'))!.track, hasLength(2));
+        expect(await reloaded.tracklessRuns(['mapped']), isEmpty);
+      });
+
       test('every run file is written through the one call that takes the '
           'claim back first', () {
         final source = File('lib/local_run_store.dart').readAsStringSync();
