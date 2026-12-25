@@ -225,6 +225,65 @@ void main() {
       expect(out.dropped, 1);
     });
 
+    test('with no map on either, the copy whose route is withheld is kept',
+        () {
+      for (final rows in [
+        [
+          health('bare', seven, 10000),
+          health('withheld', seven.add(const Duration(seconds: 5)), 10050),
+        ],
+        [
+          health('withheld', seven, 10050),
+          health('bare', seven.add(const Duration(seconds: 5)), 10000),
+        ],
+      ]) {
+        final out = withoutAggregatorCopies(rows,
+            routeWithheld: (run) => run.id == 'withheld');
+        expect([for (final r in out.kept) r.id], ['withheld']);
+        expect(out.dropped, 1);
+      }
+    });
+
+    test('a map already read beats a route still withheld', () {
+      final out = withoutAggregatorCopies([
+        health('withheld', seven, 10000),
+        health('mapped', seven.add(const Duration(seconds: 5)), 10050,
+            track: [Waypoint(lat: 1, lng: 1), Waypoint(lat: 1, lng: 1.001)]),
+      ], routeWithheld: (run) => run.id == 'withheld');
+      expect([for (final r in out.kept) r.id], ['mapped']);
+    });
+
+    test('the kept copy takes the steps of the one left out, never over its own',
+        () {
+      Run stepped(String id, int? steps, {int second = 0}) => Run(
+            id: id,
+            startedAt: seven.add(Duration(seconds: second)),
+            duration: const Duration(minutes: 30),
+            distanceMetres: 10000,
+            track: const [],
+            source: RunSource.healthconnect,
+            metadata: {
+              'title': id,
+              if (steps != null) MetadataKeys.steps: steps,
+            },
+          );
+      final taken = withoutAggregatorCopies(
+          [stepped('a', null), stepped('b', 9000, second: 5)]);
+      expect(taken.kept.single.id, 'a');
+      expect(taken.kept.single.metadata,
+          {'title': 'a', MetadataKeys.steps: 9000});
+
+      final own = withoutAggregatorCopies(
+          [stepped('a', 8000), stepped('b', 9000, second: 5)]);
+      expect(own.kept.single.metadata?[MetadataKeys.steps], 8000);
+
+      final swapped = withoutAggregatorCopies(
+          [stepped('a', 9000), stepped('b', null, second: 5)],
+          routeWithheld: (run) => run.id == 'b');
+      expect(swapped.kept.single.id, 'b');
+      expect(swapped.kept.single.metadata?[MetadataKeys.steps], 9000);
+    });
+
     test('two runs on one morning are both kept', () {
       final out = withoutAggregatorCopies([
         health('warm-up', seven, 2000),
