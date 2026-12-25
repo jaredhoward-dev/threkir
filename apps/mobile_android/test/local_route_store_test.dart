@@ -1060,4 +1060,237 @@ void main() {
     });
   });
 
+  group('ids that cannot name a file', () {
+    late Directory dir;
+
+    setUp(() {
+      dir = Directory('${tempDir.path}/routes')..createSync();
+    });
+
+    List<String> badIds() => [
+          '../x',
+          '../../x',
+          'a/b',
+          r'a\b',
+          r'..\x',
+          '..',
+          '.',
+          '',
+          '${tempDir.path}/abs',
+          'a\u0000b',
+          'a\nb',
+          'synced_route_ids',
+          'route_owner_tags',
+        ];
+
+    const sidecars = {
+      'synced_route_ids.json',
+      'pending_route_edits.json',
+      'route_visibility_known.json',
+      'pending_route_markers.json',
+      'offline_pinned_route_ids.json',
+      'route_owner_tags.json',
+      'pending_remote_route_deletes.json',
+    };
+
+    /// Everything under the temp parent except the store's sidecars, relative
+    /// to it.
+    Set<String> written() => {
+          for (final e in tempDir.listSync(recursive: true))
+            if (!sidecars.contains(e.uri.pathSegments.lastWhere(
+                (s) => s.isNotEmpty)))
+              e.path.substring(tempDir.path.length + 1),
+        };
+
+    Future<LocalRouteStore> openStore() async {
+      final store = LocalRouteStore();
+      await store.init(overrideDirectory: dir);
+      return store;
+    }
+
+    test('save refuses each one and writes nothing', () async {
+      final store = await openStore();
+      for (final id in badIds()) {
+        await expectLater(store.save(makeRoute(id: id)), throwsFormatException,
+            reason: 'id ${jsonEncode(id)}');
+        await expectLater(store.save(makeRoute(id: id), markSynced: true),
+            throwsFormatException,
+            reason: 'id ${jsonEncode(id)}');
+      }
+      expect(store.routes, isEmpty);
+      expect(written(), {'routes'});
+    });
+
+    test('saveImported refuses each one and keeps none of its markers',
+        () async {
+      final store = await openStore();
+      const marker = PendingRouteMarker(
+          id: 'm-1', kind: 'water', label: 'Tap', lat: 47.37, lng: 8.54);
+      for (final id in badIds()) {
+        await expectLater(store.saveImported(makeRoute(id: id), [marker]),
+            throwsFormatException,
+            reason: 'id ${jsonEncode(id)}');
+        expect(store.pendingMarkersFor(id), isEmpty);
+      }
+      expect(store.routes, isEmpty);
+      expect(written(), {'routes'});
+      expect(File('${dir.path}/pending_route_markers.json').existsSync(),
+          isFalse);
+    });
+
+    test('keepOffline refuses each one', () async {
+      final store = await openStore();
+      for (final id in badIds()) {
+        await expectLater(
+            store.keepOffline(makeRoute(id: id)), throwsFormatException,
+            reason: 'id ${jsonEncode(id)}');
+      }
+      expect(store.routes, isEmpty);
+      expect(written(), {'routes'});
+    });
+
+    test('saveBatch skips them and keeps every other row', () async {
+      final store = await openStore();
+      final bad = badIds();
+      await store.saveBatch([
+        makeRoute(id: 'good-1'),
+        for (final id in bad) makeRoute(id: id),
+        makeRoute(id: 'good-2'),
+      ]);
+      expect(store.routes.map((r) => r.id).toSet(), {'good-1', 'good-2'});
+      expect(store.isSynced('good-1'), isTrue);
+      expect(store.isSynced('good-2'), isTrue);
+      for (final id in bad) {
+        expect(store.isSynced(id), isFalse, reason: 'id ${jsonEncode(id)}');
+      }
+      expect(written(), {'routes', 'routes/good-1.json', 'routes/good-2.json'});
+
+      await store.saveBatch(
+          [makeRoute(id: '../x'), makeRoute(id: 'good-3')],
+          markSynced: false);
+      expect(store.unsyncedRoutes.map((r) => r.id), ['good-3']);
+
+      final reopened = await openStore();
+      expect(reopened.routes.map((r) => r.id).toSet(),
+          {'good-1', 'good-2', 'good-3'});
+      expect(reopened.isSynced('good-1'), isTrue);
+    });
+
+    test('saveBatch of only refused ids changes nothing', () async {
+      final store = await openStore();
+      await store.saveBatch([for (final id in badIds()) makeRoute(id: id)]);
+      expect(store.routes, isEmpty);
+      expect(written(), {'routes'});
+    });
+
+    test('delete and deleteMany leave files outside the folder alone',
+        () async {
+      final outside = File('${tempDir.path}/x.json')..writeAsStringSync('{}');
+      final nested = File('${dir.path}/a/b.json')
+        ..createSync(recursive: true);
+      final store = await openStore();
+      await store.save(makeRoute(id: 'kept'), markSynced: true);
+
+      for (final id in badIds()) {
+        await store.delete(id);
+      }
+      await store.deleteMany(badIds());
+
+      expect(outside.existsSync(), isTrue);
+      expect(nested.existsSync(), isTrue);
+      expect(File('${dir.path}/synced_route_ids.json').existsSync(), isTrue);
+      expect(File('${dir.path}/route_owner_tags.json').existsSync(), isTrue);
+      expect(store.routes.map((r) => r.id), ['kept']);
+      expect(store.isSynced('kept'), isTrue);
+    });
+
+    test('the other operations treat one as a route that is not held',
+        () async {
+      File('${tempDir.path}/x.json').writeAsStringSync('{"marker":1}');
+      final store = await openStore();
+      for (final id in badIds()) {
+        expect(
+            await store.editRoute(id, isStarred: true, pushed: false), isNull);
+        await store.keepPrivateCopy(id);
+        await store.markRouteSynced(id);
+        await store.adoptServerRow(makeRoute(id: id));
+        expect(await store.requeueUnlessOnServer(id), isFalse);
+      }
+      expect(store.routes, isEmpty);
+      expect(File('${tempDir.path}/x.json').readAsStringSync(), '{"marker":1}');
+      expect(written(), {'routes', 'x.json'});
+    });
+
+    test('a sidecar id is not kept because a file outside the folder exists',
+        () async {
+      File('${tempDir.path}/x.json').writeAsStringSync('{}');
+      File('${dir.path}/real.json')
+          .writeAsStringSync(jsonEncode(makeRoute(id: 'real').toJson()));
+      File('${dir.path}/synced_route_ids.json')
+          .writeAsStringSync(jsonEncode({
+        'ids': ['../x', 'real']
+      }));
+      File('${dir.path}/route_owner_tags.json').writeAsStringSync(jsonEncode({
+        'tags': {'../x': 'user-a', 'real': 'user-a'}
+      }));
+
+      final store = await openStore();
+      await store.save(makeRoute(id: 'other'), markSynced: true);
+
+      final ids = (jsonDecode(File('${dir.path}/synced_route_ids.json')
+              .readAsStringSync()) as Map<String, dynamic>)['ids'] as List;
+      expect(ids.toSet(), {'real', 'other'});
+      final tags = (jsonDecode(File('${dir.path}/route_owner_tags.json')
+              .readAsStringSync()) as Map<String, dynamic>)['tags'] as Map;
+      expect(tags.keys.toSet(), {'real', 'other'});
+    });
+
+    test('a stored file whose own id is one is not loaded', () async {
+      File('${dir.path}/odd.json')
+          .writeAsStringSync(jsonEncode(makeRoute(id: '../x').toJson()));
+      File('${dir.path}/real.json')
+          .writeAsStringSync(jsonEncode(makeRoute(id: 'real').toJson()));
+
+      final store = await openStore();
+
+      expect(store.routes.map((r) => r.id), ['real']);
+    });
+
+    test('ids the app writes, and odd but harmless ones, still round-trip',
+        () async {
+      const ids = [
+        '0b9f3c1e-5d1a-4c57-9b43-6a1f2f8f6c11',
+        'route-1',
+        'a%2Fb',
+        'a..b',
+        'synced_route_ids.json',
+        'Zürich loop',
+      ];
+      final store = await openStore();
+      for (final id in ids) {
+        await store.save(makeRoute(id: id));
+      }
+      await store.saveBatch([makeRoute(id: 'pulled-1')]);
+      expect(written(),
+          {'routes', for (final id in [...ids, 'pulled-1']) 'routes/$id.json'});
+
+      final reopened = await openStore();
+      expect(reopened.routes.map((r) => r.id).toSet(), {...ids, 'pulled-1'});
+
+      await reopened.delete('a%2Fb');
+      await reopened.deleteMany(['a..b']);
+      expect(File('${dir.path}/a%2Fb.json').existsSync(), isFalse);
+      expect(File('${dir.path}/a..b.json').existsSync(), isFalse);
+      expect(reopened.routes, hasLength(5));
+    });
+
+    test('a clock-time import id is still re-keyed, not refused', () async {
+      final store = await openStore();
+      await store.save(makeRoute(id: '1765000000000'));
+      expect(store.routes, hasLength(1));
+      expect(store.routes.single.id, isNot('1765000000000'));
+      expect(File('${dir.path}/${store.routes.single.id}.json').existsSync(),
+          isTrue);
+    });
+  });
 }
