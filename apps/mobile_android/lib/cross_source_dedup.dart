@@ -90,8 +90,10 @@ bool isCrossSourceDuplicate(
 /// candidates and both were saved. The copy with a map is the one kept. When
 /// neither has one yet, the copy whose route the store holds and has not
 /// released ([routeWithheld]) is kept, since it is the one a later grant can
-/// fill; otherwise the first. The kept copy takes the step count of the one
-/// left out when it has none of its own. Runs from any other source pass
+/// fill; otherwise the first. The kept copy takes the step count and the
+/// average heart rate of the one left out when it has none of its own; the
+/// caller's health-data consent check runs on what this returns, so a heart
+/// rate taken here is dropped with the rest when consent is absent. Runs from any other source pass
 /// through untouched, since their own ids already tell two of them apart.
 ///
 /// Two rows are copies only when they are also under way at the same moment.
@@ -125,7 +127,8 @@ bool isCrossSourceDuplicate(
           routeWithheld(run) &&
           !routeWithheld(held);
     }
-    kept[at] = takeNew ? _withStepsFrom(run, held) : _withStepsFrom(held, run);
+    kept[at] =
+        takeNew ? _withSummaryFrom(run, held) : _withSummaryFrom(held, run);
   }
   return (
     kept: kept,
@@ -144,9 +147,20 @@ bool isAggregatorCopy(Run a, Run b) =>
     isSameEffort(
         a.startedAt, a.distanceMetres, b.startedAt, b.distanceMetres);
 
-Run _withStepsFrom(Run kept, Run leftOut) {
-  final steps = leftOut.metadata?[MetadataKeys.steps];
-  if (steps == null || kept.metadata?[MetadataKeys.steps] != null) return kept;
+/// What the copy kept takes from the one left out when it has none of its
+/// own. The importers read both per time window, not per app, and two
+/// copies' windows differ by a few seconds, so one can come back with a
+/// figure the other lacks (a read that failed, a sample at the window's
+/// edge).
+const _takenFromCopy = [MetadataKeys.steps, MetadataKeys.avgBpm];
+
+Run _withSummaryFrom(Run kept, Run leftOut) {
+  final taken = {
+    for (final key in _takenFromCopy)
+      if (kept.metadata?[key] == null && leftOut.metadata?[key] != null)
+        key: leftOut.metadata![key],
+  };
+  if (taken.isEmpty) return kept;
   return Run(
     id: kept.id,
     startedAt: kept.startedAt,
@@ -156,7 +170,7 @@ Run _withStepsFrom(Run kept, Run leftOut) {
     routeId: kept.routeId,
     source: kept.source,
     externalId: kept.externalId,
-    metadata: {...?kept.metadata, MetadataKeys.steps: steps},
+    metadata: {...?kept.metadata, ...taken},
     createdAt: kept.createdAt,
   );
 }

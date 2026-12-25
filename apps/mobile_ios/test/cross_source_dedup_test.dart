@@ -286,6 +286,32 @@ void main() {
       expect(swapped.kept.single.metadata?[MetadataKeys.steps], 9000);
     });
 
+    test('the copy kept takes the average heart rate it lacks, never '
+        'replacing its own', () {
+      Run hr(String id, double? bpm, {int second = 0}) => Run(
+            id: id,
+            startedAt: seven.add(Duration(seconds: second)),
+            duration: const Duration(minutes: 30),
+            distanceMetres: 10000,
+            track: const [],
+            source: RunSource.healthconnect,
+            metadata: {if (bpm != null) MetadataKeys.avgBpm: bpm},
+          );
+      final taken =
+          withoutAggregatorCopies([hr('a', null), hr('b', 151, second: 5)]);
+      expect(taken.kept.single.id, 'a');
+      expect(taken.kept.single.metadata?[MetadataKeys.avgBpm], 151);
+
+      final own =
+          withoutAggregatorCopies([hr('a', 148), hr('b', 151, second: 5)]);
+      expect(own.kept.single.metadata?[MetadataKeys.avgBpm], 148);
+
+      final neither =
+          withoutAggregatorCopies([hr('a', null), hr('b', null, second: 5)]);
+      expect(neither.kept.single.metadata?.containsKey(MetadataKeys.avgBpm),
+          isFalse);
+    });
+
     test('two runs on one morning are both kept', () {
       final out = withoutAggregatorCopies([
         health('warm-up', seven, 2000),
