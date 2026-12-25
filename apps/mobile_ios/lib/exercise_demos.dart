@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:core_models/core_models.dart' show normaliseExerciseName;
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'exercise_demo_pose.dart';
 
@@ -89,7 +90,9 @@ class ExerciseDemoBundle {
         try {
           movements[e.key] =
               DemoMovement.fromJson(e.value as Map<String, dynamic>);
-        } catch (_) {}
+        } catch (err) {
+          debugPrint('exercise demos: movement ${e.key} skipped: $err');
+        }
       }
       final howto = (json['howto'] as Map<String, dynamic>)['en']
           as Map<String, dynamic>;
@@ -104,10 +107,13 @@ class ExerciseDemoBundle {
             final key = normaliseExerciseName(name);
             if (key.isNotEmpty) byName.putIfAbsent(key, () => demo);
           }
-        } catch (_) {}
+        } catch (err) {
+          debugPrint('exercise demos: how-to entry skipped: $err');
+        }
       }
       return ExerciseDemoBundle._(byName);
-    } catch (_) {
+    } catch (err) {
+      debugPrint('exercise demos: bundle unreadable: $err');
       return empty;
     }
   }
