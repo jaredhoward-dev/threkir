@@ -1001,6 +1001,61 @@ test("the route page's heading is one filled button, Drive and one menu: its pag
 	assert.match(source, /data-testid="route-delete-confirm-dialog"/);
 });
 
+/// A component the route page draws in the page itself that still fills a
+/// button, and who answers for it. Everything else it imports fills nothing.
+const ROUTE_PAGE_FILLS: Record<string, string> = {
+	'lib/components/CoursePreviewButton.svelte': "the page's one filled button, through `primary`, which the page turns off while a form of its own is open",
+	'lib/components/RunMap.svelte':
+		'Load map on the tile consent card, drawn in place of the map for a reader who has not accepted map tiles; whether it or the preview is that reader\'s primary is an owner choice not yet made',
+};
+
+test("the route page fills one button whichever forms are open: the preview, else the details Save, else the review Submit (rule 6)", () => {
+	const path = 'routes/routes/[id]/+page.svelte';
+	const source = byPath.get(path);
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('<SplitPane'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, '');
+	assert.ok(markup.startsWith('<SplitPane'), 'the route page no longer draws its loaded state in the SplitPane this test reads');
+
+	assert.match(markup, /<CoursePreviewButton\s[^<]*?primary=\{!editingDetails && !showReviewForm\}/);
+	const fills = markup.match(/<(?:button|a)\b[^>]*btn-primary[^>]*>/g) ?? [];
+	assert.equal(fills.length, 2, 'the loaded route page fills a button besides the details Save and the review Submit');
+	const details = markup.slice(markup.indexOf('{#if editingDetails}'), markup.indexOf('{:else if route.description}'));
+	assert.equal(details.match(/btn-primary/g)?.length, 1, 'the details editor fills its Save alone');
+	assert.match(details, /<button type="submit" class="btn btn-primary btn-sm" disabled=\{detailsSaving\}>/);
+	assert.match(
+		markup,
+		/class="btn \{editingDetails \? 'btn-secondary' : 'btn-primary'\} btn-sm"[^>]*data-testid="route-review-submit"/,
+		'with both forms open the details Save is the filled button and the review Submit steps down',
+	);
+
+	const drawn = new Set(markup.match(/<[A-Z]\w+/g)?.map((tag) => tag.slice(1)));
+	const imports = [...source.matchAll(/import (\w+) from '#lib\/(components\/[\w/]+\.svelte)'/g)].filter(([, name]) => drawn.has(name));
+	assert.ok(imports.length >= 15, 'the route page no longer imports its components the way this test reads them');
+	const seen = new Set<string>();
+	for (const [, name, file] of imports) {
+		const child = byPath.get(`lib/${file}`);
+		assert.ok(child, `${name} is drawn by the route page but ${file} is missing`);
+		const body = child.slice(child.indexOf('</script>'), child.includes('<style') ? child.lastIndexOf('<style') : undefined);
+		const before = body.split(/<(?:Modal|ConfirmDialog|dialog)\b/)[0];
+		if (/Dialog$/.test(name) || !/btn-primary/.test(before)) continue;
+		seen.add(`lib/${file}`);
+		assert.ok(
+			ROUTE_PAGE_FILLS[`lib/${file}`],
+			`${name} fills a button on the route page, which already fills one: make its submit tonal (btn-secondary), as SegmentsPanel's is`,
+		);
+	}
+	assert.deepEqual([...seen].sort(), Object.keys(ROUTE_PAGE_FILLS).sort(), 'ROUTE_PAGE_FILLS names a component that no longer fills a button; drop it');
+
+	for (const [file, submit] of [
+		['lib/components/SegmentsPanel.svelte', /<button class="btn btn-secondary btn-sm" type="submit"/],
+		['lib/components/RouteMarkerEditor.svelte', /<button type="submit" class="btn btn-secondary btn-sm" disabled=\{saving\}>/],
+		['lib/components/RoutePhotos.svelte', /<button class="btn btn-secondary btn-sm" type="button" onclick=\{uploadPending\}/],
+		['lib/components/RouteConditions.svelte', /<button type="submit" class="btn btn-secondary btn-sm" disabled=\{submitting\}>/],
+	] as const) {
+		assert.match(byPath.get(file) ?? '', submit, `${file}: the composer's submit is tonal, a step above its outlined Cancel`);
+	}
+});
+
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {
 	const cards: [string, string, string, string][] = [
 		['routes/explore/+page.svelte', 'data-testid="explore-card-title-link"', 'data-testid="explore-card-open"', '{/snippet}'],

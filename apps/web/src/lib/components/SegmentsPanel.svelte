@@ -276,7 +276,7 @@
 					{/if}
 				</span>
 			</div>
-			<button class="btn btn-primary btn-sm" type="submit" disabled={creating || !draftName.trim()}>
+			<button class="btn btn-secondary btn-sm" type="submit" disabled={creating || !draftName.trim()}>
 				{creating ? t('segments.creating') : t('segments.create')}
 			</button>
 		</form>
