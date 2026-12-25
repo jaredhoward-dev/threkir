@@ -44,6 +44,33 @@ LiveCutoffEta _eta({
 
 void main() {
   group('CutoffCard', () {
+    // Issue #1631 rules 4 and 6: the card rides over the recording page's
+    // stats panel, where it is a note with nothing to press.
+    for (final status in LiveCutoffStatus.values) {
+      testWidgets('${status.name}: nothing to press, nothing filled',
+          (tester) async {
+        final known = status != LiveCutoffStatus.unknown;
+        await _pump(
+          tester,
+          _eta(
+            status: status,
+            marginS: known ? 120 : null,
+            projectedArrivalElapsedS: known ? 3600 : null,
+          ),
+          false,
+        );
+        expect(
+          find.byWidgetPredicate((w) =>
+              w is ButtonStyleButton ||
+              w is IconButton ||
+              w is InkResponse ||
+              w is RawChip ||
+              w is GestureDetector),
+          findsNothing,
+        );
+      });
+    }
+
     testWidgets('on-pace shows a "to spare" margin chip + projected arrival',
         (tester) async {
       await _pump(
