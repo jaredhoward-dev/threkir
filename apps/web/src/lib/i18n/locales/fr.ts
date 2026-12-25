@@ -2464,6 +2464,7 @@ export const messages = {
 	"settingsAccount.restoreMissingManifest": "Sauvegarde non valide — manifest.json est absent",
 	"settingsAccount.restoreBadManifest": "Sauvegarde non valide — manifest.json n'est pas un objet",
 	"settingsAccount.restoreUnexpectedFormat": "Format inattendu : {format}",
+	"settingsAccount.restoreGpxOnly": "Ce zip est un téléchargement GPX destiné à d'autres applis de course et ne peut pas être restauré ici. Utilisez plutôt un téléchargement Tout ou une sauvegarde complète.",
 	"settingsAccount.restoreTooNew": "Cette sauvegarde vient d'une version plus récente ({version}). Mettez l'app à jour avant de la restaurer.",
 	"settingsAccount.restoreSectionNotList": "Sauvegarde non valide — {name} n'est pas une liste",
 	"settingsAccount.identitiesLoadFailed": "Échec du chargement des méthodes de connexion : {error}",

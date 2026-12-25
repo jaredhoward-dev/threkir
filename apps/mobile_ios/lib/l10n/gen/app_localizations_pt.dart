@@ -368,6 +368,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Isto não é uma cópia de segurança criada por esta app.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Este zip é uma transferência GPX para outras apps de corrida e não pode ser restaurado aqui. Utilize uma transferência de Tudo ou uma cópia de segurança completa.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Esta cópia de segurança foi criada por uma versão mais recente da app. Atualize a app e depois restaure-a.';
 
@@ -10119,7 +10123,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Um ficheiro de folha de cálculo, nas suas unidades e na sua hora local.';
+      'Um ficheiro de folha de cálculo, nas suas unidades e na sua hora local. Importar corridas só o lê de volta como registos simples, sem mapa; para uma cópia que possa restaurar, escolha Tudo.';
 
   @override
   String get dataDownloadDownload => 'Transferir';
@@ -29077,6 +29081,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Isto não é um backup feito por este app.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Este zip é um download GPX para outros apps de corrida e não pode ser restaurado aqui. Use um download de Tudo ou um backup completo.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Este backup foi feito por uma versão mais recente do app. Atualize o app e depois restaure-o.';
 
@@ -38820,7 +38828,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get dataDownloadListHint =>
-      'Um arquivo de planilha, nas suas unidades e no seu horário local.';
+      'Um arquivo de planilha, nas suas unidades e no seu horário local. Importar corridas só o lê de volta como registros simples, sem mapa; para uma cópia que você possa restaurar, escolha Tudo.';
 
   @override
   String get dataDownloadDownload => 'Baixar';

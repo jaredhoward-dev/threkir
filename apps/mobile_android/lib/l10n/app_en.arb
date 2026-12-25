@@ -459,6 +459,10 @@
   "@importRefusedNotBackup": {
     "description": "Error detail inside a restore-failed status when the chosen ZIP is not a backup written by this app"
   },
+  "importRefusedGpxDownload": "This zip is a GPX download for other running apps, which cannot be restored here. Use an Everything download or a full backup instead.",
+  "@importRefusedGpxDownload": {
+    "description": "Error detail inside a restore-failed status when the chosen ZIP is this app's GPX-only download, which holds files for other apps and no copy to restore. Everything is the name of the main download choice."
+  },
   "importRefusedBackupTooNew": "This backup was made by a newer version of the app. Update the app, then restore it.",
   "@importRefusedBackupTooNew": {
     "description": "Error detail inside a restore-failed status when the backup was written by a newer app version than this one"
@@ -13101,7 +13105,7 @@
   "@dataDownloadList": {
     "description": "Choice: a spreadsheet of runs"
   },
-  "dataDownloadListHint": "A spreadsheet file, in your units and your local time.",
+  "dataDownloadListHint": "A spreadsheet file, in your units and your local time. Import runs can read it back only as plain entries with no map; for a copy you can restore, choose Everything.",
   "@dataDownloadListHint": {
     "description": "What A list of my runs is"
   },

@@ -2463,6 +2463,7 @@ export const messages = {
 	"settingsAccount.restoreMissingManifest": "Cópia de segurança inválida — falta o manifest.json",
 	"settingsAccount.restoreBadManifest": "Cópia de segurança inválida — o manifest.json não é um objeto",
 	"settingsAccount.restoreUnexpectedFormat": "Formato inesperado: {format}",
+	"settingsAccount.restoreGpxOnly": "Esse zip é uma transferência GPX para outras apps de corrida e não pode ser restaurado aqui. Utilize uma transferência de Tudo ou uma cópia de segurança completa.",
 	"settingsAccount.restoreTooNew": "Esta cópia de segurança é de uma versão mais recente ({version}). Atualize a app antes de a restaurar.",
 	"settingsAccount.restoreSectionNotList": "Cópia de segurança inválida — {name} não é uma lista",
 	"settingsAccount.identitiesLoadFailed": "Falha ao carregar os métodos de início de sessão: {error}",

@@ -364,6 +364,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esto no es una copia de seguridad hecha con esta app.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Este zip es una descarga GPX para otras apps de running y no se puede restaurar aquí. Usa en su lugar una descarga de Todo o una copia de seguridad completa.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Esta copia de seguridad se hizo con una versión más reciente de la app. Actualiza la app y luego restáurala.';
 
@@ -10104,7 +10108,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Un archivo de hoja de cálculo, en tus unidades y tu hora local.';
+      'Un archivo de hoja de cálculo, en tus unidades y tu hora local. Importar carreras solo lo vuelve a leer como entradas simples sin mapa; para una copia que puedas restaurar, elige Todo.';
 
   @override
   String get dataDownloadDownload => 'Descargar';

@@ -569,6 +569,12 @@ abstract class AppLocalizations {
   /// **'This isn\'t a backup made by this app.'**
   String get importRefusedNotBackup;
 
+  /// Error detail inside a restore-failed status when the chosen ZIP is this app's GPX-only download, which holds files for other apps and no copy to restore. Everything is the name of the main download choice.
+  ///
+  /// In en, this message translates to:
+  /// **'This zip is a GPX download for other running apps, which cannot be restored here. Use an Everything download or a full backup instead.'**
+  String get importRefusedGpxDownload;
+
   /// Error detail inside a restore-failed status when the backup was written by a newer app version than this one
   ///
   /// In en, this message translates to:
@@ -15267,7 +15273,7 @@ abstract class AppLocalizations {
   /// What A list of my runs is
   ///
   /// In en, this message translates to:
-  /// **'A spreadsheet file, in your units and your local time.'**
+  /// **'A spreadsheet file, in your units and your local time. Import runs can read it back only as plain entries with no map; for a copy you can restore, choose Everything.'**
   String get dataDownloadListHint;
 
   /// The one button that starts a download

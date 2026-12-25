@@ -363,6 +363,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das ist kein Backup, das mit dieser App erstellt wurde.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Dieses ZIP ist ein GPX-Download für andere Lauf-Apps und lässt sich hier nicht wiederherstellen. Nutze stattdessen einen „Alles“-Download oder ein vollständiges Backup.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Dieses Backup wurde mit einer neueren Version der App erstellt. Aktualisiere die App und stelle es dann wieder her.';
 
@@ -10124,7 +10128,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit.';
+      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit. „Läufe importieren“ liest sie nur als einfache Einträge ohne Karte zurück; für eine Kopie, die du wiederherstellen kannst, wähle Alles.';
 
   @override
   String get dataDownloadDownload => 'Herunterladen';

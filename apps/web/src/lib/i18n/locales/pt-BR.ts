@@ -2463,6 +2463,7 @@ export const messages = {
 	"settingsAccount.restoreMissingManifest": "Backup inválido — falta o manifest.json",
 	"settingsAccount.restoreBadManifest": "Backup inválido — o manifest.json não é um objeto",
 	"settingsAccount.restoreUnexpectedFormat": "Formato inesperado: {format}",
+	"settingsAccount.restoreGpxOnly": "Esse zip é um download GPX para outros apps de corrida e não pode ser restaurado aqui. Use um download de Tudo ou um backup completo.",
 	"settingsAccount.restoreTooNew": "Este backup é de uma versão mais recente ({version}). Atualize o app antes de restaurá-lo.",
 	"settingsAccount.restoreSectionNotList": "Backup inválido — {name} não é uma lista",
 	"settingsAccount.identitiesLoadFailed": "Falha ao carregar os métodos de login: {error}",

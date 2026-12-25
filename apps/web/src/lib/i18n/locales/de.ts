@@ -2464,6 +2464,7 @@ export const messages = {
 	"settingsAccount.restoreMissingManifest": "Kein gültiges Backup — manifest.json fehlt",
 	"settingsAccount.restoreBadManifest": "Kein gültiges Backup — manifest.json ist kein Objekt",
 	"settingsAccount.restoreUnexpectedFormat": "Unerwartetes Format: {format}",
+	"settingsAccount.restoreGpxOnly": "Dieses ZIP ist ein GPX-Download für andere Lauf-Apps und lässt sich hier nicht wiederherstellen. Nutze stattdessen einen „Alles“-Download oder ein vollständiges Backup.",
 	"settingsAccount.restoreTooNew": "Dieses Backup stammt aus einer neueren Version ({version}). Aktualisiere die App, bevor du es wiederherstellst.",
 	"settingsAccount.restoreSectionNotList": "Kein gültiges Backup — {name} ist keine Liste",
 	"settingsAccount.identitiesLoadFailed": "Anmeldemethoden konnten nicht geladen werden: {error}",

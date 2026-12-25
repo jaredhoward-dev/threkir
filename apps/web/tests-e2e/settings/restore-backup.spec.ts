@@ -292,6 +292,32 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 		await expect(page.getByText(/Restored \d+ runs?\b/)).toHaveCount(0);
 	});
 
+	test('the GPX-only download is refused by what it is, with what to use instead', async ({
+		page
+	}) => {
+		const JSZip = (await import('jszip')).default;
+		const zip = new JSZip();
+		zip.file('manifest.json', JSON.stringify({ format: 'threkir-gpx', version: 1, count: 1 }));
+		zip.file('2026-04-10-0800-morning-run.gpx', '<gpx/>');
+		const buf = Buffer.from(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+
+		await page.goto('/settings/integrations');
+		await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
+			name: 'threkir-gpx.zip',
+			mimeType: 'application/zip',
+			buffer: buf
+		});
+		const dialog = page.locator('.modal', { hasText: /Restore from backup/i });
+		await expect(dialog).toBeVisible({ timeout: 5_000 });
+		await dialog.getByRole('button', { name: /^Restore$/ }).click();
+
+		const error = page.locator('.error-text');
+		await expect(error).toContainText(/GPX download for other running apps/, { timeout: 10_000 });
+		await expect(error).toContainText(/Everything download or a full backup/);
+		await expect(error).not.toContainText(/Unexpected format|threkir-gpx/);
+		await expect(page.getByText(/Restored \d+ runs?\b/)).toHaveCount(0);
+	});
+
 	test('a ZIP with the wrong manifest.format surfaces the "Unexpected format" error', async ({
 		page
 	}) => {
