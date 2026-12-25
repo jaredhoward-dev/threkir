@@ -295,10 +295,11 @@ was unpacked and zipped again by a Windows tool that writes
 `tracks\<id>.json.gz` restores its tracks and heart rate as the original does.
 The first of two members that fold to one name is the one read. Case and `..`
 segments are not folded: `Tracks/…` or `x/../tracks/…` is not the member, and
-the run restores without that file. Web reads names as written, so it does not
-find a `\`-named member yet (followups). A backup zipped inside one folder
-(`my-backup/manifest.json`) is refused as having no manifest on web and phone
-alike (also in followups). The phone skips a run or route whose id holds `/` or
+the run restores without that file. Web folds the same way in `openZip`
+(`core/zip_archive.ts`), so a `\`-named backup restores there too. A backup
+zipped inside one folder (`my-backup/manifest.json`) is read from that folder
+on web and phone alike (§ Every download and its way back in, DECISION_EXPORT_RESTORE).
+The phone skips a run or route whose id holds `/` or
 `\`, with the "no id" warning, because the id becomes a file name there
 ([decisions § 3267](../architecture/decisions.md)).
 
@@ -359,6 +360,41 @@ whole bag (decisions § 2542).
   auto-submitted, race ping rows. Those re-materialise as the user
   re-engages with their clubs, and coupling them to the backup would
   make backups dependent on the state of other users' accounts.
+
+## Every download and its way back in
+
+Issue #1638, "Every export can be brought back in, or says plainly that it
+cannot". Each row is a file the app can hand the runner; the last two columns
+are where it can be brought back, or that it cannot and where the app says so.
+
+| Download | Offered on | What it is | Back in on web | Back in on the phone |
+|---|---|---|---|---|
+| **Everything** | web and phone, Download my data | server-built zip, `manifest.format = 'run-app-backup'`, with `START-HERE.txt`, `runs.csv` and `gpx/` for a person | Yes: Settings > Account > Your data > Import runs > Restore a copy | Yes: Import runs > Full backup ZIP |
+| **Full backup** | web and phone, Download my data > Other formats | device-built zip, `run-app-backup` | Yes: Restore a copy | Yes: Full backup ZIP |
+| **A list of my runs** | web and phone, Download my data | one CSV, a row per run | No. The choice says so and points to Everything | Summaries only: Import runs > CSV brings each row back as an entry with no map. The choice says so and points to Everything |
+| `runs.csv` inside Everything | inside the zip | the runs as a list, server columns | No | Summaries only: Import runs > CSV |
+| **Cloud export (GPX zip)** | web, Other formats | server-built zip, `manifest.format = 'threkir-gpx'`, one GPX per run | No. Other formats says only the full backup restores; Restore a copy names the file and points to Everything or a full backup; the Garmin and Strava imports refuse it by name | No, and not offered here. Full backup ZIP names the file and points to Everything or a full backup |
+| **Export All Runs (JSON)** | web, Other formats | one JSON file of run rows | No. Other formats says so | No, and not offered here |
+| `gpx/` files inside Everything | inside the zip | one GPX per run, for other running apps | Not as runs. One file can be imported as a route (Routes > Import) | Not as runs. One file can be imported as a route |
+| One run as GPX | web run page | one GPX file | Not as a run; as a route through Routes > Import | Not as a run; as a route |
+| One route as GPX | web route page, phone route screen | one GPX file | Yes: Routes > Import | Yes: route import |
+
+A full copy (Everything or Full backup) is read wherever its manifest sits: at the top of the zip, or one folder down, which is what zipping the unpacked folder produces on a Mac or on Windows, with `/` or `\` in the member names. Two folders that each hold a manifest, or a manifest deeper than one folder, are refused as not a backup.
+
+The rule for the folder is `backupRoot` on both platforms
+(`apps/web/src/lib/backup/backup_reader.ts`, `apps/mobile_android/lib/backup.dart`):
+`''` when `manifest.json` is at the root, `name/` when exactly one folder
+other than `__MACOSX` holds one directly, otherwise no backup. Every member
+(`runs.json`, `tracks/…`, `hr/…`) is then read from that folder, and the
+question "is this from another account" reads the same manifest. Web folds
+`\` in member names in `openZip` (`core/zip_archive.ts`), the phone in
+`_members`. Pinned by `backup_reader.test.ts` and `backup_test.dart`.
+
+The GPX-only zip is refused by Restore under its own sentence
+(`settingsAccount.restoreGpxOnly` on web, `importRefusedGpxDownload` on the
+phone) instead of "Unexpected format: threkir-gpx". No importer takes it:
+it has no way back in, and the sentence sends the runner to Everything or a
+full backup.
 
 ## Where it's wired today
 
