@@ -373,10 +373,10 @@ are where it can be brought back, or that it cannot and where the app says so.
 | **Full backup** | web and phone, Download my data > Other formats | device-built zip, `run-app-backup` | Yes: Restore a copy | Yes: Full backup ZIP |
 | **A list of my runs** | web and phone, Download my data | one CSV, a row per run | No. The choice says so and points to Everything | Summaries only: Import runs > CSV brings each row back as an entry with no map. The choice says so and points to Everything |
 | `runs.csv` inside Everything | inside the zip | the runs as a list, server columns | No | Summaries only: Import runs > CSV |
-| **Cloud export (GPX zip)** | web, Other formats | server-built zip, `manifest.format = 'threkir-gpx'`, one GPX per run | No. Other formats says only the full backup restores; Restore a copy names the file and points to Everything or a full backup; the Garmin and Strava imports refuse it by name | No, and not offered here. Full backup ZIP names the file and points to Everything or a full backup |
+| **Cloud export (GPX zip)** | web, Other formats | server-built zip, `manifest.format = 'threkir-gpx'`, one GPX per run at `runs/<run id>.gpx`. One downloaded before #1639 has no manifest and is known by its files (below) | No. Other formats says only the full backup restores; Restore a copy names the file and points to Everything or a full backup; the Garmin and Strava imports refuse it by name, with or without its manifest | No, and not offered here. Full backup ZIP names the file and points to Everything or a full backup, with or without its manifest |
 | **Export All Runs (JSON)** | web, Other formats | one JSON file of run rows | No. Other formats says so | No, and not offered here |
 | `gpx/` files inside Everything | inside the zip | one GPX per run, for other running apps | Not as runs. One file can be imported as a route (Routes > Import) | Not as runs. One file can be imported as a route |
-| One run as GPX | web run page | one GPX file | Not as a run; as a route through Routes > Import | Not as a run; as a route |
+| One run as GPX | web run page, phone run share sheet > Export | one GPX file | Not as a run; as a route through Routes > Import. The download says so (`runDetail.downloadGpxNote`) | Not as a run; as a route. The Export menu says so under GPX (`shareCardExportGpxNote`) |
 | One route as GPX | web route page, phone route screen | one GPX file | Yes: Routes > Import | Yes: route import |
 
 A full copy (Everything or Full backup) is read wherever its manifest sits: at the top of the zip, or one folder down, which is what zipping the unpacked folder produces on a Mac or on Windows, with `/` or `\` in the member names. Two folders that each hold a manifest, or a manifest deeper than one folder, are refused as not a backup.
@@ -392,9 +392,31 @@ question "is this from another account" reads the same manifest. Web folds
 
 The GPX-only zip is refused by Restore under its own sentence
 (`settingsAccount.restoreGpxOnly` on web, `importRefusedGpxDownload` on the
-phone) instead of "Unexpected format: threkir-gpx". No importer takes it:
+phone) instead of a raw format string. No importer takes it:
 it has no way back in, and the sentence sends the runner to Everything or a
 full backup.
+
+A GPX-only zip downloaded before #1639 has no `manifest.json`. It is
+recognised by `isManifestlessGpxDownload` on both platforms
+(`backup_reader.ts`, `backup.dart`): a member named `runs/<run id>.gpx`, at
+the root or one folder down, whose `<gpx>` element carries the `creator` the
+download's writers used (`Runonward` until #1639, `Threkir` since). Both must
+hold. The creator alone is not enough, because a Strava or Garmin export can
+hold a GPX this app wrote that the runner once uploaded there, and that
+export still imports. Restore answers such a zip with the GPX-only sentence,
+and web's Garmin and Strava imports refuse it through `ownDownloadFormat`.
+
+What Restore says to a file it cannot take, on web:
+
+| The file | Sentence |
+|---|---|
+| not a zip (a `.gpx`, a `.csv`, a photo, an empty file), or a zip that cannot be opened | `settingsAccount.restoreNotZip`: it is not a zip, and Restore takes the zip Download my data saves |
+| a zip with no manifest, a manifest that is not an object, or one naming another format | `settingsAccount.restoreNotBackup`: it was not saved by Download my data, and Restore takes Everything or a full backup |
+| a GPX-only download, with or without its manifest | `settingsAccount.restoreGpxOnly` |
+
+None of them shows a file name inside the zip or the manifest's format
+string; those stay in the error's log message. The phone's equivalents
+(`importRefusedNotBackup`, `importRefusedGpxDownload`) already named neither.
 
 ## Where it's wired today
 

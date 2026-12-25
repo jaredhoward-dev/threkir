@@ -13429,6 +13429,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get shareCardExport => 'Exportar';
 
   @override
+  String get shareCardExportGpxNote =>
+      'Volta a ser importado como rota, não como corrida';
+
+  @override
   String get shareCardShareLink => 'Partilhar link';
 
   @override
@@ -42127,6 +42131,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get shareCardExport => 'Exportar';
+
+  @override
+  String get shareCardExportGpxNote =>
+      'Volta a ser importado como rota, não como corrida';
 
   @override
   String get shareCardShareLink => 'Compartilhar link';

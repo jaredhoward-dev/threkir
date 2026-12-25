@@ -13412,6 +13412,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get shareCardExport => 'Exportar';
 
   @override
+  String get shareCardExportGpxNote =>
+      'Se vuelve a importar como ruta, no como carrera';
+
+  @override
   String get shareCardShareLink => 'Compartir enlace';
 
   @override

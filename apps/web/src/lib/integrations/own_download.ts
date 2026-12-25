@@ -1,10 +1,12 @@
 /// Recognises a zip this app wrote, so an importer for another app's export
 /// can refuse it. Every download here carries a `manifest.json` naming its
-/// `format`; the Garmin importer would otherwise read the `.gpx` files in one
-/// as Garmin runs, and the runner's own history would arrive a second time.
+/// `format`, except the GPX-only download from before it had one, which is
+/// known by its files; the Garmin importer would otherwise read the `.gpx`
+/// files in one as Garmin runs, and the runner's own history would arrive a
+/// second time.
 
 import type { ZipArchive } from '../core/zip_archive';
-import { GPX_DOWNLOAD_FORMAT } from '../backup/backup_reader';
+import { GPX_DOWNLOAD_FORMAT, isManifestlessGpxDownload } from '../backup/backup_reader';
 import { BACKUP_FORMAT } from '../backup/backup_writer';
 
 /// Every `format` a manifest written by the web, the phones, the export
@@ -35,5 +37,5 @@ export async function ownDownloadFormat(
 		const format = (manifest as { format?: unknown }).format;
 		if (typeof format === 'string' && OWN_DOWNLOAD_FORMATS.includes(format)) return format;
 	}
-	return null;
+	return (await isManifestlessGpxDownload(zip)) ? GPX_DOWNLOAD_FORMAT : null;
 }

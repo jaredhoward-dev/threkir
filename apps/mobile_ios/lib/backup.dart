@@ -128,6 +128,33 @@ String? backupRoot(Iterable<String> names) {
       : null;
 }
 
+/// The `creator` the GPX-only download's writers have put on each file: the
+/// first until the download gained its manifest, the second since.
+const _gpxDownloadCreators = {'Runonward', 'Threkir'};
+
+final _gpxDownloadMember = RegExp(
+  r'^(?:[^/]+/)?runs/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.gpx$',
+  caseSensitive: false,
+);
+
+/// Whether [archive] is a GPX-only download written before it carried a
+/// `manifest.json`: a `runs/<run id>.gpx` member whose own `creator` is this
+/// app's. Web's `isManifestlessGpxDownload` in `backup_reader.ts` applies the
+/// same rule.
+@visibleForTesting
+bool isManifestlessGpxDownload(Archive archive) {
+  for (final file in archive.files) {
+    if (!file.isFile || !_gpxDownloadMember.hasMatch(_slashed(file.name))) {
+      continue;
+    }
+    final text = utf8.decode(file.content as List<int>, allowMalformed: true);
+    final root = RegExp(r'<gpx\b[^>]*>').firstMatch(text)?.group(0) ?? '';
+    final creator = RegExp(r'\screator="([^"]*)"').firstMatch(root)?.group(1);
+    return creator != null && _gpxDownloadCreators.contains(creator);
+  }
+  return false;
+}
+
 final _membersByBackupPath = Expando<Map<String, ArchiveFile>>();
 
 /// The file members of [archive] by their path inside the backup: `/` as the
@@ -767,7 +794,8 @@ class BackupService {
     }
 
     final manifest = _readJson(archive, 'manifest.json');
-    if (manifest is Map && manifest['format'] == _gpxDownloadFormat) {
+    if ((manifest is Map && manifest['format'] == _gpxDownloadFormat) ||
+        (manifest == null && isManifestlessGpxDownload(archive))) {
       throw const ImportRefused(ImportRefusalKind.gpxDownload,
           'A GPX-only download cannot be restored');
     }

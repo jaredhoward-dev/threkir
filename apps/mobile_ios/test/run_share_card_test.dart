@@ -933,6 +933,28 @@ void main() {
     });
 
     testWidgets(
+        'the Export menu says a GPX file comes back only as a route',
+        (tester) async {
+      await openSheet(tester);
+      tester
+          .state<PopupMenuButtonState<String>>(
+              find.byType(PopupMenuButton<String>))
+          .showButtonMenu();
+      await tester.pumpAndSettle();
+      final gpx = find.widgetWithText(PopupMenuItem<String>, 'GPX');
+      expect(gpx, findsOneWidget);
+      expect(
+        find.descendant(
+            of: gpx,
+            matching: find.text('Comes back in as a route, not as a run')),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(PopupMenuItem<String>, 'TCX'), findsOneWidget);
+      expect(find.widgetWithText(PopupMenuItem<String>, 'FIT'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
         'choosing Photo opens the picker; cancelling it leaves save and share '
         'disabled until a photo is chosen', (tester) async {
       var picks = 0;

@@ -3521,6 +3521,7 @@
   "errorStateRetry": "Erneut versuchen",
   "shareCardRunTitle": "Lauf teilen",
   "shareCardExport": "Exportieren",
+  "shareCardExportGpxNote": "Lässt sich wieder als Route importieren, nicht als Lauf",
   "shareCardShareLink": "Link teilen",
   "shareCardMark": "Threkir-Logo anzeigen",
   "shareCardImage": "Bild",

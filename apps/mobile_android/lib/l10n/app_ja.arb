@@ -3521,6 +3521,7 @@
   "errorStateRetry": "再試行",
   "shareCardRunTitle": "ランを共有",
   "shareCardExport": "エクスポート",
+  "shareCardExportGpxNote": "ルートとして再インポートできます（ランとしては不可）",
   "shareCardShareLink": "リンクを共有",
   "shareCardMark": "Threkirのロゴを表示",
   "shareCardImage": "画像",

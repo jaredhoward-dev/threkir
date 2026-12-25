@@ -12484,6 +12484,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareCardExport => 'エクスポート';
 
   @override
+  String get shareCardExportGpxNote => 'ルートとして再インポートできます（ランとしては不可）';
+
+  @override
   String get shareCardShareLink => 'リンクを共有';
 
   @override

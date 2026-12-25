@@ -13464,6 +13464,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareCardExport => 'Exporter';
 
   @override
+  String get shareCardExportGpxNote =>
+      'Se réimporte comme itinéraire, pas comme course';
+
+  @override
   String get shareCardShareLink => 'Partager le lien';
 
   @override

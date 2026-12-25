@@ -14,6 +14,7 @@ import {
 	GPX_DOWNLOAD_FORMAT,
 	backupRoot,
 	isBackupFromAnotherAccount,
+	isManifestlessGpxDownload,
 	parseBackupArchive,
 	stripServerManagedProfileFields,
 	coalesceRunActivity,
@@ -21,6 +22,7 @@ import {
 } from './backup_reader';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './backup_writer';
 import { AppError } from '../core/app_error';
+import { openZip } from '../core/zip_archive';
 
 interface ArchiveSpec {
 	manifest?: object | null;
@@ -71,16 +73,75 @@ async function buildArchive(spec: ArchiveSpec = {}): Promise<Uint8Array> {
 
 // ─────────────────────── parseBackupArchive ───────────────────────
 
-test('parseBackupArchive: throws when manifest.json is missing', async () => {
+function refusedAs(key: string) {
+	return (e: unknown) => e instanceof AppError && e.key === key && e.params === undefined;
+}
+
+test('parseBackupArchive: a zip with no manifest is refused as not a backup', async () => {
 	const blob = await buildArchive({ manifestSkipped: true, runs: [] });
-	await assert.rejects(() => parseBackupArchive(blob), /missing manifest/);
+	await assert.rejects(() => parseBackupArchive(blob), refusedAs('settingsAccount.restoreNotBackup'));
 });
 
-test('parseBackupArchive: throws on wrong format', async () => {
-	const blob = await buildArchive({
-		manifest: { format: 'something-else', version: 1 }
+test('parseBackupArchive: a manifest naming another format, or holding no object, is refused as not a backup', async () => {
+	for (const manifest of [JSON.stringify({ format: 'something-else', version: 1 }), '[]', 'not json {']) {
+		const blob = await buildArchive({ manifestSkipped: true, extra: { 'manifest.json': manifest } });
+		await assert.rejects(
+			() => parseBackupArchive(blob),
+			refusedAs('settingsAccount.restoreNotBackup'),
+			`not refused as not a backup: ${manifest}`
+		);
+	}
+});
+
+test('parseBackupArchive: a file that is not a zip is refused as not a zip', async () => {
+	const text = (body: string) => new TextEncoder().encode(body);
+	for (const [label, bytes] of [
+		['a GPX file', text('<?xml version="1.0"?><gpx version="1.1" creator="Threkir"></gpx>')],
+		['a CSV file', text('Date,Distance\n2026-06-01,5.0\n')],
+		['a photo', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0])],
+		['an empty file', new Uint8Array(0)]
+	] as const) {
+		await assert.rejects(
+			() => parseBackupArchive(bytes),
+			refusedAs('settingsAccount.restoreNotZip'),
+			`${label} was not refused as not a zip`
+		);
+		assert.equal(await isBackupFromAnotherAccount(bytes, 'owner').catch(() => false), false);
+	}
+});
+
+const RUN_ID = '0b6f1c1e-5a53-4a52-9d0b-3f1d7c9a2e11';
+
+function gpxBy(creator: string): string {
+	return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="${creator}" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk><trkseg><trkpt lat="38.03" lon="-78.48"><time>2026-06-01T06:00:00Z</time></trkpt></trkseg></trk>\n</gpx>\n`;
+}
+
+for (const [label, named] of [
+	['at the root', (n: string) => n],
+	['one folder down', (n: string) => `run-export/${n}`],
+	['written with backslashes', (n: string) => `run-export\\${n.replaceAll('/', '\\')}`]
+] as const) {
+	test(`parseBackupArchive: a GPX-only download from before it had a manifest, ${label}, is named`, async () => {
+		const blob = await buildArchive({
+			manifestSkipped: true,
+			extra: { [named('runs.json')]: '[]', [named(`runs/${RUN_ID}.gpx`)]: gpxBy('Runonward') }
+		});
+		await assert.rejects(() => parseBackupArchive(blob), refusedAs('settingsAccount.restoreGpxOnly'));
 	});
-	await assert.rejects(() => parseBackupArchive(blob), /Unexpected format/);
+}
+
+test('isManifestlessGpxDownload: the member name and the creator must both be this app\'s', async () => {
+	const is = async (members: Record<string, string>) =>
+		isManifestlessGpxDownload(await openZip(await buildArchive({ manifestSkipped: true, extra: members })));
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: gpxBy('Runonward') }), true);
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: gpxBy('Threkir') }), true);
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: gpxBy('Garmin Connect') }), false);
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: '<gpx><metadata><name>creator="Threkir"</name></metadata></gpx>' }), false);
+	assert.equal(await is({ 'activities/12345678901.gpx': gpxBy('Threkir') }), false, 'a file uploaded to Strava from this app');
+	assert.equal(await is({ 'DI_CONNECT/DI-Connect-Fitness/activity_1.gpx': gpxBy('Runonward') }), false);
+	assert.equal(await is({ [`a/b/runs/${RUN_ID}.gpx`]: gpxBy('Runonward') }), false);
+	assert.equal(await is({ 'runs/morning.gpx': gpxBy('Runonward') }), false);
+	assert.equal(await is({ 'runs.json': '[]' }), false);
 });
 
 test('parseBackupArchive: a GPX-only download is named, not called an unexpected format', async () => {
@@ -137,7 +198,7 @@ test('parseBackupArchive: two folders each holding a manifest are refused as hav
 	});
 	await assert.rejects(
 		() => parseBackupArchive(blob),
-		(e: unknown) => e instanceof AppError && e.key === 'settingsAccount.restoreMissingManifest'
+		(e: unknown) => e instanceof AppError && e.key === 'settingsAccount.restoreNotBackup'
 	);
 });
 

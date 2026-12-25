@@ -20529,6 +20529,12 @@ abstract class AppLocalizations {
   /// **'Export'**
   String get shareCardExport;
 
+  /// Second line under GPX in the run share card's Export menu: the file can be imported again only as a route
+  ///
+  /// In en, this message translates to:
+  /// **'Comes back in as a route, not as a run'**
+  String get shareCardExportGpxNote;
+
   /// Button in the run share sheet that shares the run's web link; it asks who may see the run first
   ///
   /// In en, this message translates to:
