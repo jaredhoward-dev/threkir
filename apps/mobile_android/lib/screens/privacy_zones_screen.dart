@@ -136,12 +136,15 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final s = widget.settingsSync.service;
     if (s == null) return;
+    // Every edit replaces the list, so a later one is a different object.
+    final sent = _zones;
     setState(() => _saving = true);
     try {
       await s.updateUniversal({
-        privacyZonesKey: _zones.map((z) => z.toJson()).toList(),
+        privacyZonesKey: sent.map((z) => z.toJson()).toList(),
       });
       if (!mounted) return;
+      if (!identical(_zones, sent)) return;
       _dirty = false;
       showTopBanner(context, l10n.privacyZonesSaved);
     } catch (e) {
@@ -550,10 +553,13 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                 key: const ValueKey('privacy-zones-save'),
                 onPressed: _saving ? null : _save,
                 child: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: l10n.editProfileSaving,
+                        ),
                       )
                     : Text(l10n.privacyZonesSave),
               ),
