@@ -461,7 +461,7 @@ export function scan(scanner, root, outFile, log, delayMs = RETRY_DELAY_MS) {
 			}
 		}
 		if (attempt === 1) {
-			log(`::warning::osv-scanner exited ${status} on ${root} (${detail}); retrying once.`);
+			log(command('warning', `osv-scanner exited ${status} on ${root} (${detail}); retrying once.`));
 			sleep(delayMs);
 		}
 	}
@@ -486,6 +486,26 @@ function readIgnores(root) {
 /** @param {number | null} s */
 const fmt = (s) => (s === null ? '-' : s.toFixed(1));
 
+/**
+ * One workflow command line. A package name, advisory id, lockfile path and
+ * waiver file all come from the PR being judged, so the message is escaped as
+ * @actions/core escapes command data: a raw CR or LF would end the command and
+ * let the rest start a second one.
+ * @param {'error' | 'warning'} level @param {string} message
+ */
+export function command(level, message) {
+	return `::${level}::${message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`;
+}
+
+/**
+ * PR-controlled text inside the job summary's markdown: kept on its line and
+ * inside its table cell, and never read as HTML.
+ * @param {string} text
+ */
+export function inline(text) {
+	return text.replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|').replace(/</g, '&lt;');
+}
+
 /** @param {readonly Finding[]} fs */
 function table(fs) {
 	if (fs.length === 0) return ['None.', ''];
@@ -493,7 +513,7 @@ function table(fs) {
 	return [
 		'| Score | Basis | Package | Version | Ecosystem | Advisory | Lockfile |',
 		'|---|---|---|---|---|---|---|',
-		...rows.map((f) => `| ${fmt(f.score)} | ${f.basis} | ${f.name} | ${f.version} | ${f.ecosystem} | ${f.ids.join(', ')} | ${f.lockfiles.join(', ')} |`),
+		...rows.map((f) => `| ${[fmt(f.score), f.basis, f.name, f.version, f.ecosystem, f.ids.join(', '), f.lockfiles.join(', ')].map(inline).join(' | ')} |`),
 		'',
 	];
 }
@@ -513,8 +533,11 @@ export function run(opts) {
 	/** @param {string} what @param {{ status: number | null, detail: string }} r */
 	const outage = (what, r) => {
 		log(
-			`::error::osv-scanner failed twice while scanning the ${what} tree (exit ${r.status}; ${r.detail}). ` +
-				'This is the scanner or the OSV database download failing, not a finding in this PR: re-run the job.',
+			command(
+				'error',
+				`osv-scanner failed twice while scanning the ${what} tree (exit ${r.status}; ${r.detail}). ` +
+					'This is the scanner or the OSV database download failing, not a finding in this PR: re-run the job.',
+			),
 		);
 		md.push(`**Scanner failure on the ${what} tree** (exit ${r.status}). Not a finding: re-run the job.`, '');
 		flush();
@@ -531,12 +554,15 @@ export function run(opts) {
 			const uncovered = uncoveredSources(head.report, opts.root);
 			md.push(`### At or above ${THRESHOLD.toFixed(1)}`, '', ...table(findings.filter(blocks)));
 			md.push('### Below the threshold or unscored', '', ...table(findings.filter((f) => !blocks(f))));
-			for (const w of ign.warnings) log(`::warning::${w}`);
-			if (ign.warnings.length) md.push('### Waivers', '', ...ign.warnings.map((w) => `- ${w}`), '');
+			for (const w of ign.warnings) log(command('warning', w));
+			if (ign.warnings.length) md.push('### Waivers', '', ...ign.warnings.map((w) => `- ${inline(w)}`), '');
 			for (const u of uncovered) {
 				log(
-					`::error::osv-scanner read ${u}, which DEPENDENCY_INPUT in scripts/check_dependency_advisories.mjs does not match, ` +
-						'so a PR changing only that file would skip this gate. Add its basename there.',
+					command(
+						'error',
+						`osv-scanner read ${u}, which DEPENDENCY_INPUT in scripts/check_dependency_advisories.mjs does not match, ` +
+							'so a PR changing only that file would skip this gate. Add its basename there.',
+					),
 				);
 			}
 			flush();
@@ -552,7 +578,7 @@ export function run(opts) {
 			flush();
 			return 0;
 		}
-		md.push(`Dependency inputs changed: ${inputs.map((p) => `\`${p}\``).join(', ')}.`, '');
+		md.push(`Dependency inputs changed: ${inputs.map((p) => `\`${inline(p)}\``).join(', ')}.`, '');
 
 		const head = scan(opts.scanner, opts.root, join(work, 'head.json'), log, opts.delayMs);
 		if (!head.ok) return outage('HEAD', head);
@@ -571,28 +597,31 @@ export function run(opts) {
 		md.push(`HEAD: ${headFindings.length} advisory group(s). Base: ${baseFindings.length}. Introduced: ${added.length}.`, '');
 		md.push(`### Introduced at or above ${THRESHOLD.toFixed(1)} (fails)`, '', ...table(failing));
 		md.push('### Introduced below the threshold or unscored (does not fail)', '', ...table(added.filter((f) => !blocks(f))));
-		const waivers = [...ign.errors.map((e) => `- **fails:** ${e}`), ...ign.warnings.map((w) => `- ${w}`), ...ign.notes.map((n) => `- ${n}`)];
+		const waivers = [...ign.errors.map((e) => `- **fails:** ${inline(e)}`), ...ign.warnings.map((w) => `- ${inline(w)}`), ...ign.notes.map((n) => `- ${inline(n)}`)];
 		if (waivers.length) md.push('### Waivers (osv-scanner.toml)', '', ...waivers, '');
 
 		for (const f of failing) {
 			log(
-				`::error::This PR introduces ${f.name}@${f.version} (${f.ecosystem}) with ${f.ids.join(' / ')} at ${fmt(f.score)} (${f.basis}) in ${f.lockfiles.join(', ')}. ` +
-					'Upgrade past the advisory, or add an ignore by ID with a reason and ignoreUntil to the osv-scanner.toml beside the lockfile.',
+				command(
+					'error',
+					`This PR introduces ${f.name}@${f.version} (${f.ecosystem}) with ${f.ids.join(' / ')} at ${fmt(f.score)} (${f.basis}) in ${f.lockfiles.join(', ')}. ` +
+						'Upgrade past the advisory, or add an ignore by ID with a reason and ignoreUntil to the osv-scanner.toml beside the lockfile.',
+				),
 			);
 		}
 		for (const f of added.filter((x) => x.score === null)) {
-			log(`::warning::This PR introduces ${f.name}@${f.version} with ${f.ids.join(' / ')}, which carries no severity; read it.`);
+			log(command('warning', `This PR introduces ${f.name}@${f.version} with ${f.ids.join(' / ')}, which carries no severity; read it.`));
 		}
-		for (const e of ign.errors) log(`::error::${e}`);
-		for (const w of ign.warnings) log(`::warning::${w}`);
+		for (const e of ign.errors) log(command('error', e));
+		for (const w of ign.warnings) log(command('warning', w));
 		for (const u of uncovered) {
-			log(`::error::osv-scanner read ${u}, which DEPENDENCY_INPUT in scripts/check_dependency_advisories.mjs does not match. Add its basename there.`);
+			log(command('error', `osv-scanner read ${u}, which DEPENDENCY_INPUT in scripts/check_dependency_advisories.mjs does not match. Add its basename there.`));
 		}
 		flush();
 		return failing.length || ign.errors.length || uncovered.length ? 1 : 0;
 	} catch (err) {
-		log(`::error::dependency-advisories could not run: ${/** @type {Error} */ (err).message}`);
-		md.push(`**Setup failure:** ${/** @type {Error} */ (err).message}`, '');
+		log(command('error', `dependency-advisories could not run: ${/** @type {Error} */ (err).message}`));
+		md.push(`**Setup failure:** ${inline(/** @type {Error} */ (err).message)}`, '');
 		flush();
 		return 2;
 	} finally {
@@ -622,7 +651,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
 		const summaryFile = process.env.GITHUB_STEP_SUMMARY;
 		code = run({ ...opts, summary: summaryFile ? (t) => appendFileSync(summaryFile, t) : undefined });
 	} catch (err) {
-		console.log(`::error::dependency-advisories: ${/** @type {Error} */ (err).message}`);
+		console.log(command('error', `dependency-advisories: ${/** @type {Error} */ (err).message}`));
 	}
 	process.exit(code);
 }
