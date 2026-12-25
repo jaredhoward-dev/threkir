@@ -2690,6 +2690,46 @@ void main() {
     });
 
     testWidgets(
+        'closing a course whose card moved when fresh courses replaced the '
+        'saved copy returns the screen reader to that course\'s own card', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final moved = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, (m) async {
+        if (m is Map && m['type'] == 'focus') moved.add(m['nodeId']);
+        return null;
+      });
+      addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, null));
+      final api = await pickOnSavedCopy(tester);
+      api.courses.addAll([
+        _course(id: 'c0', name: 'Short Spur', distanceM: 400),
+        _course(id: 'c1', name: 'Lake Loop'),
+        _course(id: 'c2', name: 'River Trail', distanceM: 3000),
+      ]);
+      api.offline = false;
+      connectivity.add([ConnectivityResult.none]);
+      await _settle(tester);
+      connectivity.add([ConnectivityResult.wifi]);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+
+      moved.clear();
+      await tester.tap(find.byKey(const Key('park-picked-close')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final card = tester
+          .getSemantics(find.byKey(const ValueKey('park-course-name-c2')));
+      expect(card.label, contains('River Trail'));
+      expect(moved, [card.id]);
+      handle.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets(
         'a course picked on the saved copy is let go when the fresh courses '
         'no longer have it', (tester) async {
       final api = await pickOnSavedCopy(tester);

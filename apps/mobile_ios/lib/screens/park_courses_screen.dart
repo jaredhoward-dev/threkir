@@ -758,6 +758,7 @@ class _ParkScreenState extends State<ParkScreen> {
             ? -1
             : _courses.indexWhere((c) => c.course.id == pickedId);
         _picked = kept < 0 ? null : kept;
+        if (kept >= 0) _pickedFromIndex = kept;
         _loading = false;
         _savedAt = null;
       });
