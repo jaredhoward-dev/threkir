@@ -118,7 +118,7 @@ export function sourceLabel(source: RunSource): string {
 	const labels: Record<RunSource, string> = {
 		app: 'Recorded',
 		watch: 'Watch',
-		healthkit: 'HealthKit',
+		healthkit: 'Apple Health',
 		healthconnect: 'Health Connect',
 		strava: 'Strava',
 		garmin: 'Garmin',

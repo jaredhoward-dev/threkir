@@ -584,6 +584,33 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont là sans leur carte, car leurs fichiers dans l\'archive n\'ont pas pu être lus.',
+      one:
+          '$count course est là sans sa carte, car son fichier dans l\'archive n\'a pas pu être lu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Afficher ces courses';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count autres ne sont pas listées.',
+      one: '$count autre n\'est pas listée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate =>
       'Vous seul voyez les courses importées. Vous pouvez en partager une depuis sa page.';
 
@@ -9913,6 +9940,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingFieldNotes => 'Notes';
 
   @override
+  String get waitingFieldComments => 'Commentaires';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercices';
 
   @override
@@ -9940,6 +9973,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Autre détail';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Entraînements enregistrés conservés';
 
   @override
   String get waitingPartial =>

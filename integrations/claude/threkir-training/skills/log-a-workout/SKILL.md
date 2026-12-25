@@ -11,7 +11,7 @@ The runner did a workout and wants it in Threkir. Save exactly what they tell yo
 
 - **A gym workout** (lifting, bodyweight exercises, sets and reps) goes in with `log_gym_workout`.
 - **A run, walk, hike, ride or stroller run** goes in with `log_manual_run`. It is saved without a GPS track and without heart rate.
-- **A yoga, pilates or mobility session they followed in Threkir** cannot be logged from here. Say so, and that Threkir saves it when they finish the session in the app.
+- **A yoga, pilates, mobility or circuit session they did from one of their own session plans** goes in with `log_session`, if that tool is offered. Find the plan with `list_session_plans`, read its items with `get_session_plan`, and check `list_workout_sessions` so you do not log one that is already there. Ask when it started, how long it took and what they skipped; never guess. A session they finished in the Threkir app is saved there already, so do not log it again. If `log_session` is not offered, say that Threkir saves a session when they finish it in the app.
 
 If they describe two workouts, do them one at a time, each with its own yes.
 
@@ -87,7 +87,7 @@ In one or two sentences: what was logged and for which day. For a gym workout, t
 
 If the run matches a workout in their plan for that day, Threkir links it by itself. If they did a planned workout and have no run to log, `mark_planned_workout` with `done` true ticks it, only when the runner says they did it.
 
-If something was logged wrong, the fix-a-mistake skill covers it: a gym workout can be taken back with `undo_gym_workout`; a run cannot be taken back from here. You can ask to change its title, notes, activity type or did-not-finish with `request_run_edit`, which waits for the runner's answer in Threkir; a wrong distance or time they correct in Threkir, where they can also delete the run.
+If something was logged wrong, the fix-a-mistake skill covers it: a gym workout can be taken back with `undo_gym_workout`; a run is not taken back at once from here. You can ask to change its title, notes, activity type or did-not-finish with `request_run_edit`, and for a run that was typed in also its distance, time or start, or to delete it with `request_run_delete`, if those tools are offered; each waits for the runner's answer in Threkir.
 
 ## Stay in your lane
 

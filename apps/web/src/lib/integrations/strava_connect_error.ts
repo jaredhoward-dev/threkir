@@ -17,10 +17,18 @@ export const STRAVA_CONNECT_ERROR_KEYS: Record<Exclude<StravaConnectError, 'gene
 	reconnect: 'settingsIntegrations.stravaErrReconnect',
 };
 
+/// `sync` answers this when Strava could not be reached to renew the token
+/// (decisions § 3242). It is worded here and not as a `StravaConnectError`
+/// reason because that classifier is parity-paired and the phone's half is
+/// not being changed with it (decisions § 3271).
+export const STRAVA_UNAVAILABLE_CODE = 'strava_unavailable';
+export const STRAVA_UNAVAILABLE_KEY: MessageKey = 'settingsIntegrations.stravaErrUnavailable';
+
 /// The error to throw for a connect the function refused with [code], or null
 /// when the card has no words of its own for it and the caller should rethrow
 /// the transport's error for `errorCopy` to classify (offline, rate limit).
 export function stravaConnectAppError(code: string | null | undefined): AppError | null {
+	if (code === STRAVA_UNAVAILABLE_CODE) return new AppError(STRAVA_UNAVAILABLE_KEY, { message: code });
 	const reason = stravaConnectError(code);
 	if (reason === 'generic') return null;
 	return new AppError(STRAVA_CONNECT_ERROR_KEYS[reason], { message: code ?? reason });

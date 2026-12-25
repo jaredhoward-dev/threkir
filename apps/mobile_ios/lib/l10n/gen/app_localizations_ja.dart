@@ -508,6 +508,29 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランに地図がありません。アーカイブ内のファイルを読み取れませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'これらのランを表示';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ほかに$count件ありますが、一覧には表示されていません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate => '取り込んだランはあなただけに表示されます。各ランのページから共有できます。';
 
   @override
@@ -9130,6 +9153,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingFieldNotes => 'メモ';
 
   @override
+  String get waitingFieldComments => 'コメント';
+
+  @override
+  String get waitingFieldKudos => '称賛';
+
+  @override
   String get waitingFieldExercises => '種目';
 
   @override
@@ -9157,6 +9186,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'その他の項目';
+
+  @override
+  String get waitingFieldWorkoutsKept => '残る記録済みワークアウト';
 
   @override
   String get waitingPartial => 'この変更の一部はここに表示できません。';

@@ -22,6 +22,7 @@ const read: ToolEffect = { does: 'read', repeatable: true };
 
 export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   get_goals: read,
+  get_nutrition_plan: read,
   get_nutrition_targets: read,
   get_run: read,
   get_saved_meal: read,
@@ -60,9 +61,17 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     repeatable: true,
     adds_only_because: 'it shares its writer with update_session_plan, and here that writer only fills the plan just inserted',
   },
+  log_body_weight: {
+    does: 'add',
+    repeatable: true,
+    adds_only_because: 'the update sets the settings mirror of the newest weight entry, as the app does with each entry it saves',
+  },
   log_food: { does: 'add', repeatable: true },
   log_gym_workout: { does: 'add', repeatable: true },
+  log_session: { does: 'add', repeatable: true },
   log_saved_meal: { does: 'add', repeatable: true },
+  // No request_id: a second plan is refused while the first is followed, so a repeat is not hinted as safe.
+  set_nutrition_plan: { does: 'add', repeatable: false },
   // Its request_id is optional; without one a repeat overlaps the first run and is refused.
   log_manual_run: {
     does: 'add',
@@ -72,9 +81,16 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   // The runner's data is changed by their answer in Threkir, not by the request.
   request_gym_workout_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_gym_workout_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_session_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_session_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_saved_meal_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_setting_change: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_run_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_gym_routine_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_gym_routine_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_food_entry_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_food_entry_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_water_total: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
 
   // Each call makes a new draft and drops the open one, whose id then stops working.

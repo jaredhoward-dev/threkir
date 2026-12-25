@@ -620,8 +620,24 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // across 724 on the branch (run 51721605045). The one new file is the lazily
 // loaded drawings; the 8 KB was not split between it and the figure, matcher
 // and gate the player loads. 3034 + the same 6 KB of cover.
-export const MAX_CODE_KB = 3040;
-export const MAX_CORE_CATALOGUE_KB = 17;
+// Raised for seven more exercise demonstrations and the two redrawn ones
+// (PR #1718, issue #1692). No dependency change and no new file; the largest
+// chunk still reads 301 KB. A Linux build of the branch reads 3037 KB across
+// 724 files against CI's 3034 before it; the 3 KB is the lazily loaded
+// drawings and how-to text. 3037 + the same 6 KB of cover.
+export const MAX_CODE_KB = 3043;
+// MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
+// the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
+// to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
+// by the plugin's own rule that a key a second area renders is core's: eight
+// nutrient and meal labels the Waiting for you page now shows for a food
+// request beside /nutrition, `runDetail.distance` and `runPhotos.heading` for
+// a run request, three `landing.source*` lines the landing page shares with
+// the import pages, and the Strava outage line the connect error module shares
+// with /settings/integrations. Each set is two areas and too small to be a
+// group. ~10% over 17 KB measured, the per-catalogue convention (decisions
+// § 2109, § 2410, § 2950, § 3310).
+export const MAX_CORE_CATALOGUE_KB = 19;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
 export const MAX_ASSET_KB = 100;

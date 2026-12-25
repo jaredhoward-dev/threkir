@@ -61,6 +61,7 @@ const SEED_CLUB_PLAN_ID = '5e551011-0000-0000-0000-000000000001';
 
 const READ_TOOLS = [
   'get_goals',
+  'get_nutrition_plan',
   'get_run',
   'get_nutrition_targets',
   'get_saved_meal',
@@ -101,24 +102,34 @@ const WRITE_TOOLS = [
   'draft_training_plan',
   'end_training_plan',
   'link_run_to_route',
+  'log_body_weight',
   'log_food',
   'log_gym_workout',
   'log_manual_run',
   'log_saved_meal',
+  'log_session',
   'mark_planned_workout',
   'pause_training_plan',
   'rename_route',
   'rename_training_plan',
+  'request_gym_routine_delete',
+  'request_gym_routine_edit',
+  'request_food_entry_delete',
+  'request_food_entry_edit',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
+  'request_run_delete',
   'request_run_edit',
   'request_saved_meal_edit',
+  'request_session_delete',
+  'request_session_edit',
   'request_setting_change',
   'request_water_total',
   'resume_training_plan',
   'retire_gear',
   'save_plan_change',
   'set_goals',
+  'set_nutrition_plan',
   'tag_run_gear',
   'undo_gym_workout',
   'undo_plan_change',
@@ -1010,6 +1021,55 @@ Deno.test({
       assert(!(await list()).some((w: any) => w.workout_id === logged.workout_id), 'the workout is gone');
     });
 
+    await t.step('a follow-along session is logged once with the app\'s adherence, undone, and its plan goes to the trash', async () => {
+      const made = ok(
+        await morganMcp.call('create_session_plan', {
+          title: 'E2E session log',
+          request_id: crypto.randomUUID(),
+          blocks: [{
+            rounds: 2,
+            items: [
+              { movement_name: 'Squat', kind: 'reps', reps: 10 },
+              { movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true, repeats: 3 },
+            ],
+          }],
+        }),
+        'create_session_plan',
+      );
+      const read = ok(await morganMcp.call('get_session_plan', { plan_id: made.plan_id }), 'get_session_plan');
+      const [squat, plank] = read.plan.blocks[0].items;
+      // An hour nothing else in the suite or the seed logs a workout at.
+      const start = new Date(Date.UTC(2018, 0, 1 + Math.floor(Math.random() * 300), 5));
+      const args = {
+        request_id: crypto.randomUUID(),
+        plan_id: made.plan_id,
+        started_at: start.toISOString(),
+        duration_s: 900,
+        steps: [{ item_id: squat.item_id, completed: 2 }, { item_id: plank.item_id, completed: 10, skipped: 2 }],
+      };
+      refused(await alexMcp.call('log_session', { ...args, request_id: crypto.randomUUID() }), "log_session on another runner's plan");
+      const logged = ok(await morganMcp.call('log_session', args), 'log_session');
+      assertEquals(
+        [logged.completed_steps, logged.total_steps, logged.adherence, logged.set_count],
+        [12, 14, 'completed', 12],
+        'two rounds, three repeats and both sides are counted, as the app counts them',
+      );
+      const again = ok(await morganMcp.call('log_session', args), 'log_session repeated');
+      assertEquals([again.workout_id, again.repeated], [logged.workout_id, true], 'a repeat answers the first session');
+      refused(await morganMcp.call('log_session', { ...args, request_id: crypto.randomUUID() }), 'log_session over a logged session');
+      const session = ok(await morganMcp.call('get_workout_session', { workout_id: logged.workout_id }), 'get_workout_session');
+      assert(JSON.stringify(session).includes(made.plan_id), 'the session reads back with its plan');
+      const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public,metadata->>session_adherence&id=eq.${logged.workout_id}`);
+      assertEquals(await row.json(), [{ is_public: false, session_adherence: 'completed' }], 'the app reads it, private');
+      const change = { request_id: crypto.randomUUID(), workout_id: logged.workout_id };
+      refused(await morganMcp.call('request_session_edit', { ...change, title: 'Renamed' }), 'request_session_edit without the edit level');
+      refused(await morganMcp.call('request_session_delete', change), 'request_session_delete without the edit level');
+      const undone = ok(await morganMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), 'undo_gym_workout on a session');
+      assertEquals(typeof undone.restorable_until, 'string', 'an undone session can be restored');
+      const deleted = ok(await morganMcp.call('delete_session_plan', { plan_id: made.plan_id }), 'delete_session_plan');
+      assertEquals(typeof deleted.restorable_until, 'string', 'a deleted plan goes to Recently deleted');
+    });
+
     await t.step('a change to a workout the runner typed in waits for them, and only their own session can approve it', async () => {
       const json = { 'Content-Type': 'application/json' };
       const rpcAs = (token: string, fn: string, body: unknown) =>
@@ -1054,6 +1114,80 @@ Deno.test({
       assertEquals(await (await rpcAs(morgan.token, 'answer_change_request', { ...yes, p_id: gone.change_id })).json(), 'applied');
       assertEquals(await titles(), [], 'approved, the workout is gone');
       await level('add');
+    });
+
+    await t.step('a change to a routine the runner made waits for them, and a shared one is refused', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const post = async (path: string, body: unknown) => {
+        const res = await rest(morgan.token, `/rest/v1/${path}`, {
+          method: 'POST',
+          headers: { ...json, Prefer: 'return=representation' },
+          body: JSON.stringify(body),
+        });
+        assert(res.ok, `the runner's own ${path} (got ${res.status})`);
+        return await res.json();
+      };
+      const answer = async (fn: string, body: unknown) => await post(`rpc/${fn}`, body);
+      const [{ id: routine_id }] = await post('gym_routines?select=id', { author_id: morgan.userId, title: 'E2E typed routine', exercise_count: 1 });
+      const [{ id: exercise_id }] = await post('gym_routine_exercises?select=id', { routine_id, exercise_name: 'Back squat', position: 0 });
+      await post('gym_routine_sets?select=id', { routine_exercise_id: exercise_id, set_index: 0, target_reps_min: 5, target_reps_max: 5, target_weight_kg: 80 });
+      const stored = async () =>
+        await (await rest(
+          morgan.token,
+          `/rest/v1/gym_routines?select=title,exercises:gym_routine_exercises(exercise_name,sets:gym_routine_sets(target_weight_kg))&exercises.order=position&id=eq.${routine_id}`,
+        )).json();
+      const before = [{ title: 'E2E typed routine', exercises: [{ exercise_name: 'Back squat', sets: [{ target_weight_kg: 80 }] }] }];
+      const args = {
+        request_id: crypto.randomUUID(),
+        routine_id,
+        title: 'E2E corrected routine',
+        unit: 'kg',
+        exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 85 }] }, { name: 'Plank', modality: 'time', sets: [{ duration_s: 60 }] }],
+      };
+      refused(await morganMcp.call('request_gym_routine_edit', args), 'request_gym_routine_edit without the edit level');
+      await setLevel(morgan.token, clientId, 'edit');
+      try {
+        const asked = ok(await morganMcp.call('request_gym_routine_edit', args), 'request_gym_routine_edit');
+        assertEquals([asked.kind, asked.routine_id, asked.status, asked.fields], ['gym_routine', routine_id, 'waiting', ['exercises', 'title']]);
+        assertEquals(await stored(), before, 'asking changed nothing');
+        assertEquals(await answer('answer_change_request', { p_id: asked.change_id, p_approve: true }), 'applied', 'the runner approves');
+        assertEquals(await stored(), [{
+          title: 'E2E corrected routine',
+          exercises: [{ exercise_name: 'Back squat', sets: [{ target_weight_kg: 85 }] }, { exercise_name: 'Plank', sets: [{ target_weight_kg: null }] }],
+        }]);
+        assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone');
+        assertEquals(await stored(), before, 'the undo puts every exercise and set back');
+
+        const share = async (on: boolean) => {
+          const res = await rest(morgan.token, `/rest/v1/gym_routines?id=eq.${routine_id}`, {
+            method: 'PATCH',
+            headers: json,
+            body: JSON.stringify({ is_public_template: on }),
+          });
+          await res.body?.cancel();
+          assert(res.ok, `the runner ${on ? 'shares' : 'unshares'} the routine (got ${res.status})`);
+        };
+        await share(true);
+        refused(
+          await morganMcp.call('request_gym_routine_edit', { request_id: crypto.randomUUID(), routine_id, title: 'Shared, renamed' }),
+          'request_gym_routine_edit of a shared routine',
+        );
+        refused(
+          await morganMcp.call('request_gym_routine_delete', { request_id: crypto.randomUUID(), routine_id }),
+          'request_gym_routine_delete of a shared routine',
+        );
+        await share(false);
+
+        const gone = ok(
+          await morganMcp.call('request_gym_routine_delete', { request_id: crypto.randomUUID(), routine_id }),
+          'request_gym_routine_delete',
+        );
+        assertEquals((await stored()).length, 1, 'asking deleted nothing');
+        assertEquals(await answer('answer_change_request', { p_id: gone.change_id, p_approve: true }), 'applied');
+        assertEquals(await stored(), [], 'approved, the routine is in Recently deleted');
+      } finally {
+        await setLevel(morgan.token, clientId, 'add');
+      }
     });
 
     await t.step('a change to a run or a saved meal waits for the runner, and needs the edit level', async () => {
@@ -1116,6 +1250,38 @@ Deno.test({
           assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', `${tool}: the runner undoes it`);
           assertEquals(await now(), before, `${tool}: the undo puts it back`);
         }
+        const typed = await add('runs', {
+          user_id: runner.userId,
+          started_at: '2019-03-02T08:00:00Z',
+          duration_s: 1800,
+          distance_m: 5000,
+          source: 'app',
+          activity_type: 'run',
+          metadata: { manual_entry: true },
+        });
+        try {
+          const figures = async () => {
+            const [r] = await read(`runs?select=distance_m,duration_s,started_at&id=eq.${typed.id}`);
+            return [r.distance_m, r.duration_s, Date.parse(r.started_at)];
+          };
+          const fix = (run_id: string, change: Record<string, unknown>) =>
+            runnerMcp.call('request_run_edit', { request_id: crypto.randomUUID(), run_id, ...change });
+          refused(await fix(run.id, { distance_m: 5100 }), "request_run_edit: a recorded run's distance");
+          refused(await fix(typed.id, { duration_s: 600 }), 'request_run_edit: a time no one runs');
+          refused(await fix(typed.id, { started_at: '2019-03-01T08:05:00Z' }), 'request_run_edit: a start on top of another run');
+          const asked = ok(
+            await fix(typed.id, { distance_m: 5100, duration_s: 1750, started_at: '2019-03-02T09:00:00Z' }),
+            'request_run_edit: a typed run corrected',
+          );
+          assertEquals([asked.status, [...asked.fields].sort()], ['waiting', ['distance_m', 'duration_s', 'started_at']]);
+          assertEquals(await figures(), [5000, 1800, Date.parse('2019-03-02T08:00:00Z')], 'asking for a correction changed nothing');
+          assertEquals(await answer('answer_change_request', { p_id: asked.change_id, p_approve: true }), 'applied', 'the runner approves the correction');
+          assertEquals(await figures(), [5100, 1750, Date.parse('2019-03-02T09:00:00Z')], 'approved, the figures are corrected');
+          assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', 'the runner undoes the correction');
+          assertEquals(await figures(), [5000, 1800, Date.parse('2019-03-02T08:00:00Z')], 'and the figures are back');
+        } finally {
+          await (await rest(runner.token, `/rest/v1/runs?id=eq.${typed.id}`, { method: 'DELETE' })).body?.cancel();
+        }
       } finally {
         await setLevel(runner.token, clientId, 'add');
         for (const path of [`runs?id=eq.${run.id}`, `meal_templates?id=eq.${meal.id}`]) {
@@ -1170,6 +1336,88 @@ Deno.test({
       assertEquals(await (await rpcAs(morgan.token, 'undo_change_request', { p_id: asked.change_id })).json(), 'undone');
       assertEquals(await prefs(), before, 'the undo puts it back');
       await level('add');
+    });
+
+    await t.step('a run an app asks to delete leaves public reads when the runner approves, and comes back on undo', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const made = await rest(runner.token, '/rest/v1/runs', {
+        method: 'POST',
+        headers: { ...json, Prefer: 'return=representation' },
+        body: JSON.stringify({
+          user_id: runner.userId,
+          started_at: '2019-03-02T08:00:00Z',
+          duration_s: 1800,
+          distance_m: 5000,
+          source: 'app',
+          activity_type: 'run',
+          is_public: true,
+          metadata: { title: 'Typed in the app, public' },
+        }),
+      });
+      assertEquals(made.status, 201, 'the runner adds a public run');
+      const [{ id: run_id }] = await made.json();
+      const answer = async (fn: string, body: unknown) =>
+        await (await rest(runner.token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) })).json();
+      const count = async (token: string, table: string) => (await (await rest(token, `/rest/v1/${table}?select=id&id=eq.${run_id}`)).json()).length;
+      const seen = async () => [await count(runner.token, 'runs'), await count(alex.token, 'public_runs')];
+      const args = { request_id: crypto.randomUUID(), run_id };
+      try {
+        refused(await runnerMcp.call('request_run_delete', args), 'request_run_delete without the edit level');
+        await setLevel(runner.token, clientId, 'edit');
+        const asked = ok(await runnerMcp.call('request_run_delete', args), 'request_run_delete');
+        assertEquals([asked.status, asked.action, asked.fields, asked.run_id, asked.repeated], ['waiting', 'delete', null, run_id, false]);
+        const again = ok(await runnerMcp.call('request_run_delete', args), 'request_run_delete sent twice');
+        assertEquals([again.change_id, again.repeated], [asked.change_id, true], 'a retry asks nothing new');
+        assertEquals(await seen(), [1, 1], 'asking deleted nothing');
+        const yes = { p_id: asked.change_id, p_approve: true };
+        const byApp = await rest(runnerMcp.token, '/rest/v1/rpc/answer_change_request', { method: 'POST', headers: json, body: JSON.stringify(yes) });
+        await byApp.body?.cancel();
+        assert(byApp.status === 401 || byApp.status === 403, `a connector token cannot approve (got ${byApp.status})`);
+        assertEquals(await answer('answer_change_request', yes), 'applied', 'the runner approves');
+        assertEquals(await seen(), [0, 0], 'approved, the run is gone for its owner and from public reads at once');
+        refused(
+          await runnerMcp.call('request_run_edit', { request_id: crypto.randomUUID(), run_id, activity_type: 'walk' }),
+          'request_run_edit on a run in Recently deleted',
+        );
+        assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', 'the runner restores it');
+        assertEquals(await seen(), [1, 1], 'restored, it is public again');
+      } finally {
+        await setLevel(runner.token, clientId, 'add');
+        await (await rest(runner.token, `/rest/v1/runs?id=eq.${run_id}`, { method: 'DELETE' })).body?.cancel();
+      }
+    });
+
+    await t.step('a correction to a meal the runner logged waits for them, and the day follows their answer', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const answer = async (fn: string, body: unknown) =>
+        await (await rest(runner.token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) })).json();
+      const added = await rest(runner.token, '/rest/v1/food_log', {
+        method: 'POST',
+        headers: { ...json, Prefer: 'return=representation' },
+        body: JSON.stringify({ user_id: runner.userId, item_name: 'E2E typed in the app', meal_slot: 'lunch', calories: 300 }),
+      });
+      assertEquals(added.status, 201, 'first-party food_log');
+      const entry_id: string = (await added.json())[0].id;
+      const kcal = async () => (await (await rest(runner.token, `/rest/v1/food_log?select=calories&id=eq.${entry_id}`)).json())[0]?.calories;
+      try {
+        const args = { request_id: crypto.randomUUID(), entry_id, calories: 450 };
+        refused(await runnerMcp.call('update_food_entry', { entry_id, calories: 450 }), 'update_food_entry on an entry the runner logged');
+        refused(await runnerMcp.call('request_food_entry_edit', args), 'request_food_entry_edit without the edit level');
+        await setLevel(runner.token, clientId, 'edit');
+        const asked = ok(await runnerMcp.call('request_food_entry_edit', args), 'request_food_entry_edit');
+        assertEquals([asked.kind, asked.status, asked.fields, asked.repeated], ['food', 'waiting', ['calories'], false]);
+        const again = ok(await runnerMcp.call('request_food_entry_edit', args), 'request_food_entry_edit sent twice');
+        assertEquals([again.change_id, again.repeated], [asked.change_id, true], 'a retry asks nothing new');
+        assertEquals(await kcal(), 300, 'asking changed nothing');
+        refused(await alexMcp.call('request_food_entry_edit', { ...args, request_id: crypto.randomUUID() }), "request_food_entry_edit on another runner's entry");
+        assertEquals(await answer('answer_change_request', { p_id: asked.change_id, p_approve: true }), 'applied', 'the runner approves');
+        assertEquals(await kcal(), 450, 'approved, it applies');
+        assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', 'the runner undoes it');
+        assertEquals(await kcal(), 300, 'the undo puts it back');
+      } finally {
+        await setLevel(runner.token, clientId, 'add');
+        await (await rest(runner.token, `/rest/v1/food_log?id=eq.${entry_id}`, { method: 'DELETE' })).body?.cancel();
+      }
     });
 
     await t.step('saved routes are listed without where they are, and no app may change one yet', async () => {
@@ -1260,6 +1508,40 @@ Deno.test({
       const raw = await rest(alexMcp.token, '/rest/v1/water_app_additions?select=ml&limit=1');
       await raw.body?.cancel();
       assert(raw.status === 401 || raw.status === 403, `a connector token cannot read the additions (got ${raw.status})`);
+    });
+
+    await t.step('a nutrition plan is set and read back as the app has it, and a weight is saved and never comes back', async () => {
+      const title = `Connector plan ${crypto.randomUUID().slice(0, 8)}`;
+      const plan = { title, target_calories: 2500, target_protein_g: 130 };
+      const set = ok(await alexMcp.call('set_nutrition_plan', plan), 'set_nutrition_plan');
+      assertEquals(set.created, true, 'with no plan followed, one is made');
+      const inApp = await rest(alex.token, `/rest/v1/nutrition_plans?select=id,target_calories&author_id=eq.${alex.userId}&title=eq.${encodeURIComponent(title)}`);
+      assertEquals(inApp.status, 200, 'first-party nutrition_plans');
+      const plans = await inApp.json();
+      assertEquals(plans.map((p: { target_calories: number }) => p.target_calories), [2500], 'the app holds the plan');
+      const read = ok(await alexMcp.call('get_nutrition_plan', {}), 'get_nutrition_plan');
+      assertEquals([read.following, read.plan.title, read.written_by_runner], [true, title, true], 'and the runner follows it');
+      refused(await alexMcp.call('set_nutrition_plan', { ...plan, target_calories: 2700 }), 'set_nutrition_plan over a plan the runner follows');
+      assertEquals(ok(await alexMcp.call('set_nutrition_plan', plan), 'set_nutrition_plan again').created, false, 'the same plan again saves nothing twice');
+
+      const entry = { request_id: crypto.randomUUID(), amount: 187.3, unit: 'lb' };
+      const first = await alexMcp.call('log_body_weight', entry);
+      assertEquals(Object.keys(ok(first, 'log_body_weight')).sort(), ['date', 'repeated', 'saved']);
+      const again = await alexMcp.call('log_body_weight', entry);
+      assertEquals(ok(again, 'log_body_weight again').repeated, true, 'a retry saves nothing twice');
+      const bad = await alexMcp.call('log_body_weight', { ...entry, request_id: crypto.randomUUID(), amount: 9393.9 });
+      refused(bad, 'log_body_weight out of range');
+      assert(!/187\.3|84\.9|9393/.test(JSON.stringify([first, again, bad])), 'no weight is in a reply or a refusal');
+      const held = await rest(alex.token, `/rest/v1/body_metrics?select=id,weight_kg&user_id=eq.${alex.userId}&order=recorded_at.desc`);
+      assertEquals(held.status, 200, 'first-party body_metrics');
+      const weights = await held.json();
+      assertEquals(weights.filter((w: { weight_kg: number }) => w.weight_kg === 84.96).length, 1, 'the app holds the one entry, in kg');
+      assertEquals(weights[0].weight_kg, 84.96, 'as the newest, which the targets read');
+      const raw = await rest(alexMcp.token, '/rest/v1/body_metrics?select=weight_kg&limit=1');
+      await raw.body?.cancel();
+      assert(raw.status === 401 || raw.status === 403, `a connector token cannot read a weight (got ${raw.status})`);
+      await (await rest(alex.token, `/rest/v1/body_metrics?id=eq.${weights[0].id}`, { method: 'DELETE' })).body?.cancel();
+      await (await rest(alex.token, `/rest/v1/nutrition_plans?id=eq.${plans[0].id}`, { method: 'DELETE' })).body?.cancel();
     });
 
     await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {
