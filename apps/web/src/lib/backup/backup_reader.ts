@@ -61,15 +61,41 @@ export function backupRoot(paths: readonly string[]): string | null {
 	return nested.length === 1 ? nested[0].slice(0, -'manifest.json'.length) : null;
 }
 
+/// The `creator` the GPX-only download's writers have put on each file: the
+/// worker and the Edge Function wrote the first until the download gained its
+/// manifest, and the second since.
+const GPX_DOWNLOAD_CREATORS: readonly string[] = ['Runonward', 'Threkir'];
+
+/// Where the GPX-only download has always put a run: `runs/<run id>.gpx`, at
+/// the root or one folder down.
+const GPX_DOWNLOAD_MEMBER = /^(?:[^/]+\/)?runs\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.gpx$/i;
+
+/// Whether `zip` is a GPX-only download written before it carried a
+/// `manifest.json`. Both the member name and the file's own `creator` must be
+/// this app's: another service's export can hold a GPX this app wrote, as a
+/// file the runner once uploaded there, and that export is not ours.
+export async function isManifestlessGpxDownload(
+	zip: Pick<ZipArchive, 'paths' | 'text'>
+): Promise<boolean> {
+	const member = zip.paths.find((p) => GPX_DOWNLOAD_MEMBER.test(p));
+	if (member === undefined) return false;
+	const root = /<gpx\b[^>]*>/.exec((await zip.text(member)) ?? '')?.[0] ?? '';
+	const creator = /\screator="([^"]*)"/.exec(root)?.[1];
+	return creator !== undefined && GPX_DOWNLOAD_CREATORS.includes(creator);
+}
+
 type BackupZip = Pick<ZipArchive, 'text' | 'bytes'>;
+
+function backupZipIn(zip: ZipArchive): BackupZip | null {
+	const root = backupRoot(zip.paths);
+	if (root === null) return null;
+	return { text: (path) => zip.text(root + path), bytes: (path) => zip.bytes(root + path) };
+}
 
 /// The archive read from the folder its manifest sits in, or null when it
 /// has no manifest.
 async function openBackupZip(file: File | Blob | Uint8Array | ArrayBuffer): Promise<BackupZip | null> {
-	const zip = await openZip(file);
-	const root = backupRoot(zip.paths);
-	if (root === null) return null;
-	return { text: (path) => zip.text(root + path), bytes: (path) => zip.bytes(root + path) };
+	return backupZipIn(await openZip(file));
 }
 
 /**
@@ -105,18 +131,34 @@ export async function isBackupFromAnotherAccount(
 export async function parseBackupArchive(
 	file: File | Blob | Uint8Array | ArrayBuffer
 ): Promise<ParsedBackup> {
-	const zip = await openBackupZip(file);
+	let opened: ZipArchive;
+	try {
+		opened = await openZip(file);
+	} catch (_e) {
+		throw new AppError('settingsAccount.restoreNotZip', { message: 'Not a zip file' });
+	}
+	const zip = backupZipIn(opened);
 
 	const manifestText = zip === null ? null : await zip.text('manifest.json');
 	if (zip === null || manifestText === null) {
-		throw new AppError('settingsAccount.restoreMissingManifest', {
-			message: 'Not a valid backup — missing manifest.json'
+		if (await isManifestlessGpxDownload(opened)) {
+			throw new AppError('settingsAccount.restoreGpxOnly', {
+				message: 'A GPX-only download cannot be restored'
+			});
+		}
+		throw new AppError('settingsAccount.restoreNotBackup', {
+			message: 'Not a backup: no manifest.json'
 		});
 	}
-	const rawManifest: unknown = JSON.parse(manifestText);
+	let rawManifest: unknown;
+	try {
+		rawManifest = JSON.parse(manifestText);
+	} catch (_e) {
+		rawManifest = null;
+	}
 	if (!isPlainObject(rawManifest)) {
-		throw new AppError('settingsAccount.restoreBadManifest', {
-			message: 'Not a valid backup — manifest.json is not an object'
+		throw new AppError('settingsAccount.restoreNotBackup', {
+			message: 'Not a backup: manifest.json is not an object'
 		});
 	}
 	const manifest = rawManifest as {
@@ -130,10 +172,8 @@ export async function parseBackupArchive(
 		});
 	}
 	if (manifest.format !== BACKUP_FORMAT) {
-		const format = String(manifest.format).slice(0, 40);
-		throw new AppError('settingsAccount.restoreUnexpectedFormat', {
-			params: { format },
-			message: `Unexpected format: ${format}`
+		throw new AppError('settingsAccount.restoreNotBackup', {
+			message: `Not a backup: format ${String(manifest.format).slice(0, 40)}`
 		});
 	}
 	const version = typeof manifest.version === 'number' ? manifest.version : 0;
