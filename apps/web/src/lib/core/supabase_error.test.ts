@@ -17,6 +17,7 @@ import {
 	PlanOverlapError,
 	supabaseErrorFields,
 	isDuplicateKeyError,
+	isDraftOverFinishedError,
 	thrownMessage
 } from './supabase_error';
 import { stripComments } from './strip_comments';
@@ -293,4 +294,12 @@ test('a refused trim keeps its own SQLSTATE and is not an overlap', () => {
 	assert.equal(isPlanTrimBlockedError(err), true);
 	assert.equal(isPlanOverlapError(err), false);
 	assert.equal(isPlanTrimBlockedError({ code: '23P01' }), false);
+});
+
+test('isDraftOverFinishedError matches GYFD1 and nothing else', () => {
+	assert.equal(isDraftOverFinishedError({ code: 'GYFD1' }), true);
+	assert.equal(isDraftOverFinishedError(new DbError('refused', 'GYFD1', 400)), true);
+	for (const other of [{ code: '23505' }, { code: 'P0001' }, { message: 'GYFD1' }, new Error('GYFD1'), null, undefined]) {
+		assert.equal(isDraftOverFinishedError(other), false);
+	}
 });

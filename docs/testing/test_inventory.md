@@ -163,7 +163,7 @@ The session plan form's repeat fields (decisions § 3244): the limits `sessionRe
 
 Web-only: the session player on a movement with repeats (decisions § 3245). Drives `session_pacing` as `SessionRunner.svelte` does (250 ms ticks, Start, Done, Skip) and finds Start asked once for a three-repeat per-side movement and once for the next, over alternate and halfway sides and with and without rests; a source guard that the runner's every `pacing =` write comes from `tickPacing` / `tapPacing` and the band shows Start only on `waiting`; `sessionProgress` counts the repeated movement once for the strip and summary; `session_phase_line.ts`'s words and the screen-reader status line. `apps/web/tests-e2e/sessions/runner-repeats.spec.ts` asserts the `session-phase-status` line.
 
-### `apps/web/src/lib/components/gym_session_runner_writes.test.ts` — 4 tests
+### `apps/web/src/lib/components/gym_session_runner_writes.test.ts` — 5 tests
 
 Web-only, source-level (decisions § 3245): `GymSessionRunner.svelte`'s autosave, discard and finish all write inside `inTurn(`; the discard sets `abandoned` before waiting and reads `draftId` after; a queued autosave re-checks `abandoned`. The queue itself is `serialWrites` in `apps/web/src/lib/gym/gym_session_draft.test.ts` (a discard asked for during the first autosave deletes the row it made; writes run in order and a failed one does not block the next), and on the phone `gym_session_screen_test.dart` holds `createLocal` open across a Discard and finds no draft left behind.
 
@@ -1401,7 +1401,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1291 tests across 137 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1292 tests across 137 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1708,7 +1708,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2257 deno tests across 169 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2327 deno tests across 175 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -3734,7 +3734,7 @@ Pins migration `20280502100000` (decisions § 3227): an app's addition and the p
 
 Which flags register which water tool, what each sends its function, calls refused before the database, the consent page, and the words of each reply and refusal.
 
-### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 6 tests
+### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 9 tests
 
 `request_run_edit` (decisions § 3248): served only with `own_data_write`; labelled a write that asks; sends the function the fields as given; the reply says it waits for the runner and holds no title or notes; a call the form would refuse asks nothing; an older consent page is refused before the database; a refusal in the function's words.
 
@@ -3774,7 +3774,7 @@ A run edit a connected app asks for (decisions § 3248): asked, shown before and
 
 The three tools behind `own_data_write`: what is sent on, that no argument can say the runner agreed, that every reply says nothing has changed and where to answer, each way a repeat can stand, and the limits against the migration.
 
-### `apps/web/src/lib/settings/change_requests.test.ts` — 20 tests
+### `apps/web/src/lib/settings/change_requests.test.ts` — 28 tests
 
 Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card) A run edit (decisions § 3248) is worded here and in `change_request_text_test.dart`; `run_edit_sync_test.dart` covers the phone sending its own unsent edit of the run before an approval and pulling the run after.
 
@@ -3855,6 +3855,10 @@ New ([decisions § 3242](../architecture/decisions.md)). `accessTokenForSync`: a
 ### `apps/backend/supabase/functions/_shared/strava_link_scope.test.ts` — 2 tests
 
 New. A disconnect drops the tokens and stamps the link and deletes no row anywhere; a reconnect writes the link row only, and its last write clears how the old link ended.
+
+### `apps/backend/supabase/tests/hold_misfiled_strava_atomic_test.sql` — 27 tests
+
+New, `plan(27)`; pins migration `20280528100000` ([decisions § 3274](../architecture/decisions.md)): a dry run writes nothing; a run deleted after the pick is neither held nor counted and does not come back on a restore; a run retyped after the pick is left; a trigger on the held table finds nothing to delete between the copy and the delete; `held` over five calls equals the rows in the held table and the rows that left `runs`; a further call holds nothing twice; gear ids and the whole row are held; one definer function, grants unchanged. Triggers stand in for the other session; two connections are not exercised. Unexecuted locally (no stack), left to CI.
 
 ### `apps/backend/supabase/tests/strava_repair_caps_test.sql` — 40 tests
 

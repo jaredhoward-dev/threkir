@@ -142,7 +142,7 @@ Deno.test('with no NPS key it asks nothing, flags nothing, and says so', async (
     } finally {
       console.log = log;
     }
-    assertEquals(h.rpcs.length, 0, 'not even the target list');
+    assertEquals(h.rpcs.map((r) => r.name), ['park_usfs_sweep_targets'], 'not even the NPS target list');
     assertEquals(h.requests.length, 0);
     assert(logged.some((l) => l.includes('NPS_API_KEY is not set')), 'the log says why');
   }
@@ -410,7 +410,7 @@ Deno.test('only a flag that leaves nothing to weigh is sent to be closed, after 
     { p_park_id: 'park-shen', p_closes: [{ course_id: 'limberlost', alert_id: 'A' }] },
   ]);
   assertEquals(
-    h.rpcs.map((r) => r.name).filter((n) => n !== 'park_nps_sweep_targets' && n !== 'park_alert_watch_targets'),
+    h.rpcs.map((r) => r.name).filter((n) => !['park_nps_sweep_targets', 'park_alert_watch_targets', 'park_usfs_sweep_targets'].includes(n)),
     ['record_park_nps_alerts', 'close_park_courses_for_alerts', 'settle_park_alert_closures'],
   );
   const body = await res.json();

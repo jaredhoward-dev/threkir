@@ -11,6 +11,7 @@ import {
 	insertRun,
 } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * The head-to-head share card (issue #1273 item 9, decisions § 2267): the
@@ -83,6 +84,7 @@ test.describe('head-to-head card', () => {
 			}),
 		);
 		await page.goto(`/routes/${routeId}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-head-to-head-open').click();
 		const dialog = page.getByTestId('head-to-head-dialog');
 		await expect(dialog).toBeVisible();
@@ -108,6 +110,7 @@ test.describe('head-to-head card', () => {
 			}),
 		);
 		await page.goto(`/routes/${routeId}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-head-to-head-open').click();
 		const dialog = page.getByTestId('head-to-head-dialog');
 		await expect(dialog.getByTestId('head-to-head-empty')).toBeVisible({ timeout: 15_000 });
@@ -131,6 +134,7 @@ test.describe('head-to-head card', () => {
 			{ times: 1 },
 		);
 		await page.goto(`/routes/${routeId}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-head-to-head-open').click();
 		const dialog = page.getByTestId('head-to-head-dialog');
 		const error = dialog.getByTestId('head-to-head-error');

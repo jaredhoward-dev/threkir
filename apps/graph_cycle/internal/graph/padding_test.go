@@ -168,7 +168,7 @@ func TestPaddedLoopsKeepEveryRule(t *testing.T) {
 	}
 }
 
-func TestPaddingLeavesTheFirstSearchAlone(t *testing.T) {
+func TestALoopThatFitsIsNeverPadded(t *testing.T) {
 	served := 0
 	for seed := range int64(300) {
 		g, src, target, ok := quietAsk(seed, 4, 8, 3500)
@@ -177,7 +177,7 @@ func TestPaddingLeavesTheFirstSearchAlone(t *testing.T) {
 		}
 		out, back := searchRadii(target)
 		first, _ := g.strictCandidates(context.Background(), src, target, out, back, strictMaxCrossings)
-		want, ok := g.serveStrict(first, target)
+		want, ok := g.serveStrict(g.withoutUTurns(first), target)
 		if !ok {
 			continue
 		}
@@ -188,6 +188,100 @@ func TestPaddingLeavesTheFirstSearchAlone(t *testing.T) {
 	}
 	if served < 20 {
 		t.Fatalf("fixture: only %d served", served)
+	}
+}
+
+func TestNoStrictLoopTurnsRoundMidStreet(t *testing.T) {
+	served, cut, padded, unserved := 0, 0, 0, 0
+	for seed := range int64(1500) {
+		g, src, target, ok := quietAsk(seed, 4, 8, 3500)
+		if !ok {
+			continue
+		}
+		res := strictAt(g, src, target)
+		if res.Strict != nil {
+			served++
+			if !slices.Equal(g.trimUTurns(res.Best.path), res.Best.path) {
+				t.Fatalf("seed %d: served %v, which turns round mid-street", seed, res.Best.path)
+			}
+			if !inDistanceBand(res.Best.DistanceM, target) {
+				t.Fatalf("seed %d: served %.0f m for %.0f", seed, res.Best.DistanceM, target)
+			}
+		}
+		out, back := searchRadii(target)
+		first, _ := g.strictCandidates(context.Background(), src, target, out, back, strictMaxCrossings)
+		uncut, ok := g.serveStrict(first, target)
+		if !ok || slices.Equal(g.trimUTurns(uncut.Best.path), uncut.Best.path) {
+			continue
+		}
+		switch {
+		case res.Strict == nil:
+			unserved++
+			if res.StrictFallback == StrictServed || res.Best == nil {
+				t.Fatalf("seed %d: reason = %q best = %v, want a reason and the plain loop", seed, res.StrictFallback, res.Best)
+			}
+		case res.Strict.Padding != nil:
+			padded++
+		default:
+			cut++
+		}
+	}
+	t.Logf("%d served; of the asks whose first pick turned mid-street, %d serve a loop that does not, %d a padded one, %d none", served, cut, padded, unserved)
+	if served < 300 || cut < 10 || padded < 5 || unserved < 10 {
+		t.Fatalf("fixture: %d served, %d cut, %d padded, %d unserved", served, cut, padded, unserved)
+	}
+}
+
+func TestPaddingChoosesOnlyRealDeadEnds(t *testing.T) {
+	// A 1200 m ring, 0 to 5, with streets south of 1 and north of 4.
+	ring := []int32{0, 1, 2, 3, 4, 5, 0}
+	town := func() *metreGraph {
+		return newMetreGraph(
+			[2]float64{0, 0}, [2]float64{100, 0}, [2]float64{300, 0}, [2]float64{300, 300}, [2]float64{200, 300}, [2]float64{0, 300},
+			[2]float64{100, -290}, [2]float64{200, 420}, [2]float64{100, -145}, [2]float64{100, -480},
+		).seg(classResidential, 0, 1, 2, 3, 4, 5, 0)
+	}
+	for _, c := range []struct {
+		name    string
+		g       *metreGraph
+		targetM float64
+		wantM   float64
+		spurs   int
+	}{
+		{"two dead ends reach the target", town().seg(classResidential, 1, 6).seg(classResidential, 4, 7), 2020, 2020, 2},
+		{"the nearer subset wins", town().seg(classResidential, 1, 6).seg(classResidential, 4, 7), 1800, 1780, 1},
+		{"a loop in the band gains nothing", town().seg(classResidential, 1, 6).seg(classResidential, 4, 7), 1300, 0, 0},
+		{"a loop over the target gains nothing", town().seg(classResidential, 1, 6).seg(classResidential, 4, 7), 1000, 0, 0},
+		{"no turning half way down a street", town().seg(classResidential, 1, 8, 6), 1490, 0, 0},
+		{"a dead end that is a busy road", town().seg(classArterial, 1, 6).seg(classResidential, 4, 7), 1650, 1440, 1},
+		{"a dead end that is private", town().seg(classResidential|attrBarred, 1, 6).seg(classResidential, 4, 7), 1650, 1440, 1},
+		{"a dead end reached only along a busy road", town().seg(classArterial, 1, 8).seg(classResidential, 8, 6).seg(classResidential, 4, 7), 1650, 1440, 1},
+		{"a street that stops at a busy road", town().seg(classResidential, 1, 6).seg(classArterial, 6, 9).seg(classResidential, 4, 7), 1650, 1440, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := c.g.b.finalize()
+			fits, short := g.padLoops(context.Background(), []*Loop{g.loopFromPath(ring)}, c.targetM)
+			if c.wantM == 0 {
+				if fits != nil || short != nil {
+					t.Fatalf("fits = %+v short = %+v, want the loop left alone", fits, short)
+				}
+				return
+			}
+			if fits == nil {
+				t.Fatalf("no padded loop in the band, short = %+v", short)
+			}
+			p := fits.Loop.path
+			if math.Abs(fits.Loop.DistanceM-c.wantM) > 12 || fits.Report.Padding.Spurs != c.spurs {
+				t.Fatalf("%.0f m with %+v, want %.0f m and %d spurs: %v", fits.Loop.DistanceM, *fits.Report.Padding, c.wantM, c.spurs, p)
+			}
+			if math.Abs(fits.Loop.DistanceM-c.targetM) > 0.15*c.targetM {
+				t.Fatalf("%.0f m is out of the band of %.0f", fits.Loop.DistanceM, c.targetM)
+			}
+			checkPadded(t, g, 0, fits.Loop, fits.Report.Padding)
+			if !slices.Equal(g.trimUTurns(p), p) {
+				t.Fatalf("turns round mid-street: %v", p)
+			}
+		})
 	}
 }
 

@@ -53,7 +53,7 @@ export const DEMO_SEGMENT_LENGTHS: Record<DemoSegment, number> = {
 
 export type DemoPoint = [number, number];
 
-export type DemoEase = 'linear' | 'inout';
+export type DemoEase = 'linear' | 'inout' | 'in' | 'out';
 
 export interface DemoKeyframe {
 	/** Position in the loop, 0 to 1. The first is 0 and the last is 1. */
@@ -127,8 +127,16 @@ export const DEMO_BACKDROP_WIDTH = 3;
 export const DEMO_HEAD_STROKE_WIDTH = 3;
 export const DEMO_FLOOR_INSET = 16;
 
-function eased(u: number, ease: DemoEase | undefined): number {
-	return ease === 'linear' ? u : u * u * (3 - 2 * u);
+/**
+ * Progress along a span for `u` from 0 to 1. `in` and `out` are the two halves
+ * of `inout`: `in` ends and `out` starts at 1.5 times the span's mean speed,
+ * with no acceleration there. Any other value is `inout`.
+ */
+export function demoEased(u: number, ease: string | undefined): number {
+	if (ease === 'linear') return u;
+	if (ease === 'in') return (u * u * (3 - u)) / 2;
+	if (ease === 'out') return (u * (3 - u * u)) / 2;
+	return u * u * (3 - 2 * u);
 }
 
 function lerp(a: number, b: number, u: number): number {
@@ -144,7 +152,7 @@ export function demoPoseAt(movement: DemoMovement, t: number): DemoPose {
 	const a = frames[next - 1];
 	const b = frames[next];
 	const span = b.at - a.at;
-	const u = eased(span > 0 ? (wrapped - a.at) / span : 0, b.ease);
+	const u = demoEased(span > 0 ? (wrapped - a.at) / span : 0, b.ease);
 	const angles = {} as Record<DemoSegment, number>;
 	for (const s of DEMO_SEGMENTS) angles[s] = lerp(a.angles[s], b.angles[s], u);
 	return { root: [lerp(a.root[0], b.root[0], u), lerp(a.root[1], b.root[1], u)], angles };

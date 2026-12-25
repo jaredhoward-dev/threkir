@@ -49,6 +49,8 @@ export const LOOP_SAMPLES = 16;
 export const FLOOR_SLACK = 5;
 export const LOOP_CLOSE_TOLERANCE = 0.01;
 
+const EASES = ['linear', 'inout', 'in', 'out'];
+
 const POSE_FIELDS = [
 	'id',
 	'view',
@@ -144,8 +146,8 @@ function keyframeProblems(frame, index) {
 	if (!isObject(frame)) return [`${where} is not an object`];
 	const out = fieldProblems(frame, ['at', 'root', 'angles'], ['ease']).map((p) => `${where}: ${p}`);
 	if ('at' in frame && !isNumber(frame.at)) out.push(`${where}: \`at\` is not a finite number`);
-	if ('ease' in frame && frame.ease !== 'linear' && frame.ease !== 'inout') {
-		out.push(`${where}: \`ease\` is neither "linear" nor "inout"`);
+	if ('ease' in frame && !EASES.includes(/** @type {string} */ (frame.ease))) {
+		out.push(`${where}: \`ease\` is ${JSON.stringify(frame.ease)}, not one of ${EASES.map((e) => `"${e}"`).join(', ')}`);
 	}
 	if ('root' in frame && !isPoint(frame.root)) out.push(`${where}: \`root\` is not [x, y]`);
 	if ('angles' in frame) {

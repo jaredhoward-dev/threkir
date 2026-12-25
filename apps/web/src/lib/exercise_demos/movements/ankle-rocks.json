@@ -1,0 +1,70 @@
+{
+  "id": "ankle-rocks",
+  "view": "side",
+  "duration_ms": 4000,
+  "still_at": 0.5,
+  "floor_y": 180,
+  "shoulder_half": 0,
+  "hip_half": 0,
+  "props": [],
+  "accent": ["shin_r", "foot_r"],
+  "keyframes": [
+    {
+      "at": 0,
+      "root": [129.3, 140],
+      "angles": {
+        "spine_lower": -86,
+        "spine_upper": -86,
+        "head": -86,
+        "upper_arm_l": 112.9,
+        "forearm_l": 60.7,
+        "upper_arm_r": 112.9,
+        "forearm_r": 60.7,
+        "thigh_l": 92,
+        "shin_l": 180,
+        "foot_l": 180,
+        "thigh_r": 4,
+        "shin_r": 92,
+        "foot_r": 0
+      }
+    },
+    {
+      "at": 0.5,
+      "root": [143.2, 143.4],
+      "angles": {
+        "spine_lower": -80,
+        "spine_upper": -80,
+        "head": -80,
+        "upper_arm_l": 120.5,
+        "forearm_l": 65.7,
+        "upper_arm_r": 120.5,
+        "forearm_r": 65.7,
+        "thigh_l": 115,
+        "shin_l": 180,
+        "foot_l": 180,
+        "thigh_r": 4.3,
+        "shin_r": 116.4,
+        "foot_r": 0
+      }
+    },
+    {
+      "at": 1,
+      "root": [129.3, 140],
+      "angles": {
+        "spine_lower": -86,
+        "spine_upper": -86,
+        "head": -86,
+        "upper_arm_l": 112.9,
+        "forearm_l": 60.7,
+        "upper_arm_r": 112.9,
+        "forearm_r": 60.7,
+        "thigh_l": 92,
+        "shin_l": 180,
+        "foot_l": 180,
+        "thigh_r": 4,
+        "shin_r": 92,
+        "foot_r": 0
+      }
+    }
+  ]
+}

@@ -460,7 +460,7 @@
 	const sourceFilterLabels = $derived<Record<RunSource, string>>({
 		app: m('runs.sourceRecorded'),
 		watch: m('runs.sourceWatch'),
-		healthkit: 'HealthKit',
+		healthkit: 'Apple Health',
 		healthconnect: 'Health Connect',
 		strava: 'Strava',
 		garmin: 'Garmin',

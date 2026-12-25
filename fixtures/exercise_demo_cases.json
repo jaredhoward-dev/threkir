@@ -3776,6 +3776,4286 @@
 					"width": 3
 				}
 			}
+		},
+		{
+			"name": "ease in just after the start",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.03,
+			"pose": {
+				"root": [
+					149.9565,
+					110.0435
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -89.913,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": 89.13,
+					"forearm_r": 88.985,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							149.9565,
+							110.0435
+						],
+						"to": [
+							149.9565,
+							146.0435
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							149.9565,
+							146.0435
+						],
+						"to": [
+							149.9565,
+							180.0435
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							149.9565,
+							180.0435
+						],
+						"to": [
+							160.9565,
+							180.0435
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.99294246077773,
+							62.04352766778568
+						],
+						"to": [
+							149.99294246077773,
+							88.04352766778568
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.99294246077773,
+							88.04352766778568
+						],
+						"to": [
+							149.99294246077773,
+							112.04352766778568
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							149.9565,
+							110.0435
+						],
+						"to": [
+							149.9565,
+							86.0435
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							149.9565,
+							86.0435
+						],
+						"to": [
+							149.99294246077773,
+							62.04352766778568
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							149.9565,
+							110.0435
+						],
+						"to": [
+							149.9565,
+							146.0435
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							149.9565,
+							146.0435
+						],
+						"to": [
+							149.9565,
+							180.0435
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							149.9565,
+							180.0435
+						],
+						"to": [
+							160.9565,
+							180.0435
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.99294246077773,
+							62.04352766778568
+						],
+						"to": [
+							150.38772076683236,
+							88.04053038134997
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							150.38772076683236,
+							88.04053038134997
+						],
+						"to": [
+							150.812860735249,
+							112.03676458605915
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.99294246077773,
+						47.04352766778568
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease in half way",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.15,
+			"pose": {
+				"root": [
+					149.0625,
+					110.9375
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -88.125,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": 71.25,
+					"forearm_r": 68.125,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							149.0625,
+							110.9375
+						],
+						"to": [
+							149.0625,
+							146.9375
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							149.0625,
+							146.9375
+						],
+						"to": [
+							149.0625,
+							180.9375
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							149.0625,
+							180.9375
+						],
+						"to": [
+							160.0625,
+							180.9375
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.84775798772262,
+							62.950349900567225
+						],
+						"to": [
+							149.84775798772262,
+							88.95034990056723
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.84775798772262,
+							88.95034990056723
+						],
+						"to": [
+							149.84775798772262,
+							112.95034990056723
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							149.0625,
+							110.9375
+						],
+						"to": [
+							149.0625,
+							86.9375
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							149.0625,
+							86.9375
+						],
+						"to": [
+							149.84775798772262,
+							62.950349900567225
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							149.0625,
+							110.9375
+						],
+						"to": [
+							149.0625,
+							146.9375
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							149.0625,
+							146.9375
+						],
+						"to": [
+							149.0625,
+							180.9375
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							149.0625,
+							180.9375
+						],
+						"to": [
+							160.0625,
+							180.9375
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.84775798772262,
+							62.950349900567225
+						],
+						"to": [
+							158.20518408560483,
+							87.57053326743997
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							158.20518408560483,
+							87.57053326743997
+						],
+						"to": [
+							167.1471737370633,
+							109.84250716005239
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.84775798772262,
+						47.950349900567225
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease in just before it arrives",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.27,
+			"pose": {
+				"root": [
+					147.4485,
+					112.5515
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -84.897,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": 38.96999999999999,
+					"forearm_r": 30.46499999999999,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							147.4485,
+							112.5515
+						],
+						"to": [
+							147.4485,
+							148.5515
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							147.4485,
+							148.5515
+						],
+						"to": [
+							147.4485,
+							182.5515
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							147.4485,
+							182.5515
+						],
+						"to": [
+							158.4485,
+							182.5515
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.58321478398702,
+							64.64662617077792
+						],
+						"to": [
+							149.58321478398702,
+							90.64662617077792
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.58321478398702,
+							90.64662617077792
+						],
+						"to": [
+							149.58321478398702,
+							114.64662617077792
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							147.4485,
+							112.5515
+						],
+						"to": [
+							147.4485,
+							88.5515
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							147.4485,
+							88.5515
+						],
+						"to": [
+							149.58321478398702,
+							64.64662617077792
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							147.4485,
+							112.5515
+						],
+						"to": [
+							147.4485,
+							148.5515
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							147.4485,
+							148.5515
+						],
+						"to": [
+							147.4485,
+							182.5515
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							147.4485,
+							182.5515
+						],
+						"to": [
+							158.4485,
+							182.5515
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.58321478398702,
+							64.64662617077792
+						],
+						"to": [
+							169.7975743077517,
+							80.99837436612341
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							169.7975743077517,
+							80.99837436612341
+						],
+						"to": [
+							190.4841112006487,
+							93.16666066201617
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.58321478398702,
+						49.64662617077792
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease in at the keyframe it arrives at",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.3,
+			"pose": {
+				"root": [
+					147,
+					113
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -84,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": 30,
+					"forearm_r": 20,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							147,
+							113
+						],
+						"to": [
+							147,
+							149
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							147,
+							149
+						],
+						"to": [
+							147,
+							183
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							147,
+							183
+						],
+						"to": [
+							158,
+							183
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.50868311842368,
+							65.13147451116144
+						],
+						"to": [
+							149.50868311842368,
+							91.13147451116144
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.50868311842368,
+							91.13147451116144
+						],
+						"to": [
+							149.50868311842368,
+							115.13147451116144
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							147,
+							113
+						],
+						"to": [
+							147,
+							89
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							147,
+							89
+						],
+						"to": [
+							149.50868311842368,
+							65.13147451116144
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							147,
+							113
+						],
+						"to": [
+							147,
+							149
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							147,
+							149
+						],
+						"to": [
+							147,
+							183
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							147,
+							183
+						],
+						"to": [
+							158,
+							183
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.50868311842368,
+							65.13147451116144
+						],
+						"to": [
+							172.02534361681907,
+							78.13147451116144
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							172.02534361681907,
+							78.13147451116144
+						],
+						"to": [
+							194.57796651568088,
+							86.33995795097749
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.50868311842368,
+						50.13147451116144
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "linear between an ease in and an ease out",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.4,
+			"pose": {
+				"root": [
+					146,
+					114
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -82,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": 9.999999999999996,
+					"forearm_r": -3.5000000000000036,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							146,
+							114
+						],
+						"to": [
+							146,
+							150
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							146,
+							150
+						],
+						"to": [
+							146,
+							184
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							146,
+							184
+						],
+						"to": [
+							157,
+							184
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.34015442304158,
+							66.23356635020231
+						],
+						"to": [
+							149.34015442304158,
+							92.23356635020231
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.34015442304158,
+							92.23356635020231
+						],
+						"to": [
+							149.34015442304158,
+							116.23356635020231
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							146,
+							114
+						],
+						"to": [
+							146,
+							90
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							146,
+							90
+						],
+						"to": [
+							149.34015442304158,
+							66.23356635020231
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							146,
+							114
+						],
+						"to": [
+							146,
+							150
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							146,
+							150
+						],
+						"to": [
+							146,
+							184
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							146,
+							184
+						],
+						"to": [
+							157,
+							184
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.34015442304158,
+							66.23356635020231
+						],
+						"to": [
+							174.94515600135898,
+							70.7484189695425
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							174.94515600135898,
+							70.7484189695425
+						],
+						"to": [
+							198.9003911634838,
+							69.28325402070593
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.34015442304158,
+						51.23356635020231
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease out at the keyframe it leaves",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.5,
+			"pose": {
+				"root": [
+					145,
+					115
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -80,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": -10,
+					"forearm_r": -27,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							145,
+							115
+						],
+						"to": [
+							145,
+							151
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							145,
+							151
+						],
+						"to": [
+							145,
+							185
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							145,
+							185
+						],
+						"to": [
+							156,
+							185
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.16755626400632,
+							67.36461392770701
+						],
+						"to": [
+							149.16755626400632,
+							93.36461392770701
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.16755626400632,
+							93.36461392770701
+						],
+						"to": [
+							149.16755626400632,
+							117.36461392770701
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							145,
+							115
+						],
+						"to": [
+							145,
+							91
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							145,
+							91
+						],
+						"to": [
+							149.16755626400632,
+							67.36461392770701
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							145,
+							115
+						],
+						"to": [
+							145,
+							151
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							145,
+							151
+						],
+						"to": [
+							145,
+							185
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							145,
+							185
+						],
+						"to": [
+							156,
+							185
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.16755626400632,
+							67.36461392770701
+						],
+						"to": [
+							174.77255784232372,
+							62.84976130836682
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							174.77255784232372,
+							62.84976130836682
+						],
+						"to": [
+							196.15671442284454,
+							51.9539893146177
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.16755626400632,
+						52.36461392770701
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease out just after it leaves",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.53,
+			"pose": {
+				"root": [
+					144.5515,
+					115.4485
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -79.103,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": -18.970000000000006,
+					"forearm_r": -37.465,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							144.5515,
+							115.4485
+						],
+						"to": [
+							144.5515,
+							151.4485
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							144.5515,
+							151.4485
+						],
+						"to": [
+							144.5515,
+							185.4485
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							144.5515,
+							185.4485
+						],
+						"to": [
+							155.5515,
+							185.4485
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.0885566598258,
+							67.8812533032488
+						],
+						"to": [
+							149.0885566598258,
+							93.8812533032488
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.0885566598258,
+							93.8812533032488
+						],
+						"to": [
+							149.0885566598258,
+							117.8812533032488
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							144.5515,
+							115.4485
+						],
+						"to": [
+							144.5515,
+							91.4485
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							144.5515,
+							91.4485
+						],
+						"to": [
+							149.0885566598258,
+							67.8812533032488
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							144.5515,
+							115.4485
+						],
+						"to": [
+							144.5515,
+							151.4485
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							144.5515,
+							151.4485
+						],
+						"to": [
+							144.5515,
+							185.4485
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							144.5515,
+							185.4485
+						],
+						"to": [
+							155.5515,
+							185.4485
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.0885566598258,
+							67.8812533032488
+						],
+						"to": [
+							173.6764683996181,
+							59.42935432868792
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							173.6764683996181,
+							59.42935432868792
+						],
+						"to": [
+							192.72586992220295,
+							44.830713925166016
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.0885566598258,
+						52.8812533032488
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease out half way",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.65,
+			"pose": {
+				"root": [
+					142.9375,
+					117.0625
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -75.875,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": -51.25,
+					"forearm_r": -75.125,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							142.9375,
+							117.0625
+						],
+						"to": [
+							142.9375,
+							153.0625
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							142.9375,
+							153.0625
+						],
+						"to": [
+							142.9375,
+							187.0625
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							142.9375,
+							187.0625
+						],
+						"to": [
+							153.9375,
+							187.0625
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							148.79441620196576,
+							69.78812497932219
+						],
+						"to": [
+							148.79441620196576,
+							95.78812497932219
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							148.79441620196576,
+							95.78812497932219
+						],
+						"to": [
+							148.79441620196576,
+							119.78812497932219
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							142.9375,
+							117.0625
+						],
+						"to": [
+							142.9375,
+							93.0625
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							142.9375,
+							93.0625
+						],
+						"to": [
+							148.79441620196576,
+							69.78812497932219
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							142.9375,
+							117.0625
+						],
+						"to": [
+							142.9375,
+							153.0625
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							142.9375,
+							153.0625
+						],
+						"to": [
+							142.9375,
+							187.0625
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							142.9375,
+							187.0625
+						],
+						"to": [
+							153.9375,
+							187.0625
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							148.79441620196576,
+							69.78812497932219
+						],
+						"to": [
+							165.0684264787513,
+							49.51112841890726
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							165.0684264787513,
+							49.51112841890726
+						],
+						"to": [
+							171.22949306069367,
+							26.315412034779932
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						148.79441620196576,
+						54.78812497932219
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease out just before it arrives",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.77,
+			"pose": {
+				"root": [
+					142.0435,
+					117.9565
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -74.087,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": -69.13,
+					"forearm_r": -95.985,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							142.0435,
+							117.9565
+						],
+						"to": [
+							142.0435,
+							153.9565
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							142.0435,
+							153.9565
+						],
+						"to": [
+							142.0435,
+							187.9565
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							142.0435,
+							187.9565
+						],
+						"to": [
+							153.0435,
+							187.9565
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							148.62375817168135,
+							70.87620098993472
+						],
+						"to": [
+							148.62375817168135,
+							96.87620098993472
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							148.62375817168135,
+							96.87620098993472
+						],
+						"to": [
+							148.62375817168135,
+							120.87620098993472
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							142.0435,
+							117.9565
+						],
+						"to": [
+							142.0435,
+							93.9565
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							142.0435,
+							93.9565
+						],
+						"to": [
+							148.62375817168135,
+							70.87620098993472
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							142.0435,
+							117.9565
+						],
+						"to": [
+							142.0435,
+							153.9565
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							142.0435,
+							153.9565
+						],
+						"to": [
+							142.0435,
+							187.9565
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							142.0435,
+							187.9565
+						],
+						"to": [
+							153.0435,
+							187.9565
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							148.62375817168135,
+							70.87620098993472
+						],
+						"to": [
+							157.88622702685828,
+							46.58203151026579
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							157.88622702685828,
+							46.58203151026579
+						],
+						"to": [
+							155.38379275969507,
+							22.71285006769162
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						148.62375817168135,
+						55.876200989934716
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease out at the keyframe it arrives at",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 0.8,
+			"pose": {
+				"root": [
+					142,
+					118
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -74,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": -70,
+					"forearm_r": -97,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							142,
+							118
+						],
+						"to": [
+							142,
+							154
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							142,
+							154
+						],
+						"to": [
+							142,
+							188
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							142,
+							188
+						],
+						"to": [
+							153,
+							188
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							148.61529653960798,
+							70.92971929748035
+						],
+						"to": [
+							148.61529653960798,
+							96.92971929748035
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							148.61529653960798,
+							96.92971929748035
+						],
+						"to": [
+							148.61529653960798,
+							120.92971929748035
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							142,
+							118
+						],
+						"to": [
+							142,
+							94
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							142,
+							94
+						],
+						"to": [
+							148.61529653960798,
+							70.92971929748035
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							142,
+							118
+						],
+						"to": [
+							142,
+							154
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							142,
+							154
+						],
+						"to": [
+							142,
+							188
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							142,
+							188
+						],
+						"to": [
+							153,
+							188
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							148.61529653960798,
+							70.92971929748035
+						],
+						"to": [
+							157.50782026607538,
+							46.49771115704673
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							157.50782026607538,
+							46.49771115704673
+						],
+						"to": [
+							154.58295602435186,
+							22.676603517655
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						148.61529653960798,
+						55.92971929748035
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease in past the end wraps",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": 1.15,
+			"pose": {
+				"root": [
+					149.0625,
+					110.9375
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -88.125,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": 71.25000000000001,
+					"forearm_r": 68.12500000000001,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							149.0625,
+							110.9375
+						],
+						"to": [
+							149.0625,
+							146.9375
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							149.0625,
+							146.9375
+						],
+						"to": [
+							149.0625,
+							180.9375
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							149.0625,
+							180.9375
+						],
+						"to": [
+							160.0625,
+							180.9375
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							149.84775798772262,
+							62.950349900567225
+						],
+						"to": [
+							149.84775798772262,
+							88.95034990056723
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							149.84775798772262,
+							88.95034990056723
+						],
+						"to": [
+							149.84775798772262,
+							112.95034990056723
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							149.0625,
+							110.9375
+						],
+						"to": [
+							149.0625,
+							86.9375
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							149.0625,
+							86.9375
+						],
+						"to": [
+							149.84775798772262,
+							62.950349900567225
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							149.0625,
+							110.9375
+						],
+						"to": [
+							149.0625,
+							146.9375
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							149.0625,
+							146.9375
+						],
+						"to": [
+							149.0625,
+							180.9375
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							149.0625,
+							180.9375
+						],
+						"to": [
+							160.0625,
+							180.9375
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							149.84775798772262,
+							62.950349900567225
+						],
+						"to": [
+							158.20518408560483,
+							87.57053326743997
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							158.20518408560483,
+							87.57053326743997
+						],
+						"to": [
+							167.1471737370633,
+							109.8425071600524
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						149.84775798772262,
+						47.950349900567225
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		},
+		{
+			"name": "ease out before the start wraps",
+			"movement": {
+				"id": "case-eased-reach",
+				"view": "side",
+				"duration_ms": 3000,
+				"still_at": 0.5,
+				"floor_y": 182,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"upper_arm_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.3,
+						"ease": "in",
+						"root": [
+							147,
+							113
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -84,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 30,
+							"forearm_r": 20,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "linear",
+						"root": [
+							145,
+							115
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -80,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -10,
+							"forearm_r": -27,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.8,
+						"ease": "out",
+						"root": [
+							142,
+							118
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -74,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": -70,
+							"forearm_r": -97,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							110
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"t": -0.35,
+			"pose": {
+				"root": [
+					142.9375,
+					117.0625
+				],
+				"angles": {
+					"spine_lower": -90,
+					"spine_upper": -75.875,
+					"head": -90,
+					"upper_arm_l": 90,
+					"forearm_l": 90,
+					"upper_arm_r": -51.25,
+					"forearm_r": -75.125,
+					"thigh_l": 90,
+					"shin_l": 90,
+					"foot_l": 0,
+					"thigh_r": 90,
+					"shin_r": 90,
+					"foot_r": 0
+				}
+			},
+			"drawing": {
+				"backdrop": [
+					{
+						"segment": "floor",
+						"from": [
+							16,
+							182
+						],
+						"to": [
+							304,
+							182
+						],
+						"tone": "muted",
+						"width": 3
+					}
+				],
+				"backdropRects": [],
+				"behind": [
+					{
+						"segment": "thigh_l",
+						"from": [
+							142.9375,
+							117.0625
+						],
+						"to": [
+							142.9375,
+							153.0625
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "shin_l",
+						"from": [
+							142.9375,
+							153.0625
+						],
+						"to": [
+							142.9375,
+							187.0625
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "foot_l",
+						"from": [
+							142.9375,
+							187.0625
+						],
+						"to": [
+							153.9375,
+							187.0625
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_l",
+						"from": [
+							148.79441620196576,
+							69.78812497932219
+						],
+						"to": [
+							148.79441620196576,
+							95.78812497932219
+						],
+						"tone": "muted",
+						"width": 7
+					},
+					{
+						"segment": "forearm_l",
+						"from": [
+							148.79441620196576,
+							95.78812497932219
+						],
+						"to": [
+							148.79441620196576,
+							119.78812497932219
+						],
+						"tone": "muted",
+						"width": 7
+					}
+				],
+				"body": [
+					{
+						"segment": "spine_lower",
+						"from": [
+							142.9375,
+							117.0625
+						],
+						"to": [
+							142.9375,
+							93.0625
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "spine_upper",
+						"from": [
+							142.9375,
+							93.0625
+						],
+						"to": [
+							148.79441620196576,
+							69.78812497932219
+						],
+						"tone": "ink",
+						"width": 8
+					},
+					{
+						"segment": "thigh_r",
+						"from": [
+							142.9375,
+							117.0625
+						],
+						"to": [
+							142.9375,
+							153.0625
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "shin_r",
+						"from": [
+							142.9375,
+							153.0625
+						],
+						"to": [
+							142.9375,
+							187.0625
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "foot_r",
+						"from": [
+							142.9375,
+							187.0625
+						],
+						"to": [
+							153.9375,
+							187.0625
+						],
+						"tone": "ink",
+						"width": 7
+					},
+					{
+						"segment": "upper_arm_r",
+						"from": [
+							148.79441620196576,
+							69.78812497932219
+						],
+						"to": [
+							165.0684264787513,
+							49.51112841890726
+						],
+						"tone": "accent",
+						"width": 7
+					},
+					{
+						"segment": "forearm_r",
+						"from": [
+							165.0684264787513,
+							49.51112841890726
+						],
+						"to": [
+							171.22949306069367,
+							26.315412034779932
+						],
+						"tone": "ink",
+						"width": 7
+					}
+				],
+				"head": {
+					"centre": [
+						148.79441620196576,
+						54.78812497932219
+					],
+					"radius": 9,
+					"width": 3
+				}
+			}
+		}
+	],
+	"eases": [
+		{
+			"ease": "linear",
+			"u": 0,
+			"value": 0
+		},
+		{
+			"ease": "linear",
+			"u": 0.1,
+			"value": 0.1
+		},
+		{
+			"ease": "linear",
+			"u": 0.25,
+			"value": 0.25
+		},
+		{
+			"ease": "linear",
+			"u": 0.5,
+			"value": 0.5
+		},
+		{
+			"ease": "linear",
+			"u": 0.75,
+			"value": 0.75
+		},
+		{
+			"ease": "linear",
+			"u": 0.9,
+			"value": 0.9
+		},
+		{
+			"ease": "linear",
+			"u": 1,
+			"value": 1
+		},
+		{
+			"ease": "inout",
+			"u": 0,
+			"value": 0
+		},
+		{
+			"ease": "inout",
+			"u": 0.1,
+			"value": 0.028000000000000004
+		},
+		{
+			"ease": "inout",
+			"u": 0.25,
+			"value": 0.15625
+		},
+		{
+			"ease": "inout",
+			"u": 0.5,
+			"value": 0.5
+		},
+		{
+			"ease": "inout",
+			"u": 0.75,
+			"value": 0.84375
+		},
+		{
+			"ease": "inout",
+			"u": 0.9,
+			"value": 0.972
+		},
+		{
+			"ease": "inout",
+			"u": 1,
+			"value": 1
+		},
+		{
+			"ease": "in",
+			"u": 0,
+			"value": 0
+		},
+		{
+			"ease": "in",
+			"u": 0.1,
+			"value": 0.014500000000000002
+		},
+		{
+			"ease": "in",
+			"u": 0.25,
+			"value": 0.0859375
+		},
+		{
+			"ease": "in",
+			"u": 0.5,
+			"value": 0.3125
+		},
+		{
+			"ease": "in",
+			"u": 0.75,
+			"value": 0.6328125
+		},
+		{
+			"ease": "in",
+			"u": 0.9,
+			"value": 0.8505000000000001
+		},
+		{
+			"ease": "in",
+			"u": 1,
+			"value": 1
+		},
+		{
+			"ease": "out",
+			"u": 0,
+			"value": 0
+		},
+		{
+			"ease": "out",
+			"u": 0.1,
+			"value": 0.14950000000000002
+		},
+		{
+			"ease": "out",
+			"u": 0.25,
+			"value": 0.3671875
+		},
+		{
+			"ease": "out",
+			"u": 0.5,
+			"value": 0.6875
+		},
+		{
+			"ease": "out",
+			"u": 0.75,
+			"value": 0.9140625
+		},
+		{
+			"ease": "out",
+			"u": 0.9,
+			"value": 0.9855
+		},
+		{
+			"ease": "out",
+			"u": 1,
+			"value": 1
+		},
+		{
+			"ease": "bounce",
+			"u": 0,
+			"value": 0
+		},
+		{
+			"ease": "bounce",
+			"u": 0.1,
+			"value": 0.028000000000000004
+		},
+		{
+			"ease": "bounce",
+			"u": 0.25,
+			"value": 0.15625
+		},
+		{
+			"ease": "bounce",
+			"u": 0.5,
+			"value": 0.5
+		},
+		{
+			"ease": "bounce",
+			"u": 0.75,
+			"value": 0.84375
+		},
+		{
+			"ease": "bounce",
+			"u": 0.9,
+			"value": 0.972
+		},
+		{
+			"ease": "bounce",
+			"u": 1,
+			"value": 1
+		},
+		{
+			"ease": null,
+			"u": 0,
+			"value": 0
+		},
+		{
+			"ease": null,
+			"u": 0.1,
+			"value": 0.028000000000000004
+		},
+		{
+			"ease": null,
+			"u": 0.25,
+			"value": 0.15625
+		},
+		{
+			"ease": null,
+			"u": 0.5,
+			"value": 0.5
+		},
+		{
+			"ease": null,
+			"u": 0.75,
+			"value": 0.84375
+		},
+		{
+			"ease": null,
+			"u": 0.9,
+			"value": 0.972
+		},
+		{
+			"ease": null,
+			"u": 1,
+			"value": 1
 		}
 	]
 }

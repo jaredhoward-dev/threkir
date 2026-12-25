@@ -10,6 +10,7 @@ import {
 	DEMO_SEGMENT_LENGTHS,
 	DEMO_VIEW_WIDTH,
 	demoDrawing,
+	demoEased,
 	demoPoseAt,
 	type DemoDrawing,
 	type DemoKeyframe,
@@ -229,7 +230,10 @@ test('every segment is drawn at its fixed length, and the chains join', () => {
 test('the shared fixture holds what the module computes now', () => {
 	const fixture = JSON.parse(
 		readFileSync(new URL('../../../../../fixtures/exercise_demo_cases.json', import.meta.url), 'utf8'),
-	) as { cases: { name: string; movement: DemoMovement; t: number; pose: DemoPose; drawing: DemoDrawing }[] };
+	) as {
+		cases: { name: string; movement: DemoMovement; t: number; pose: DemoPose; drawing: DemoDrawing }[];
+		eases: { ease: string | null; u: number; value: number }[];
+	};
 	assert.ok(fixture.cases.length >= 8);
 	assert.deepEqual(new Set(fixture.cases.map((c) => c.movement.view)), new Set(['side', 'front']));
 	for (const c of fixture.cases) {
@@ -237,5 +241,83 @@ test('the shared fixture holds what the module computes now', () => {
 		const pose = demoPoseAt(c.movement, c.t);
 		const computed = JSON.parse(JSON.stringify({ pose, drawing: demoDrawing(c.movement, pose) }));
 		assert.deepEqual(computed, { pose: c.pose, drawing: c.drawing }, c.name);
+	}
+	const arrivals = new Set(fixture.cases.flatMap((c) => c.movement.keyframes.map((k) => k.ease)));
+	assert.deepEqual(arrivals, new Set([undefined, 'linear', 'inout', 'in', 'out']));
+	assert.deepEqual(new Set(fixture.eases.map((e) => e.ease)), new Set(['linear', 'inout', 'in', 'out', 'bounce', null]));
+	for (const ease of ['linear', 'inout', 'in', 'out', 'bounce', null]) {
+		const positions = fixture.eases.filter((e) => e.ease === ease).map((e) => e.u);
+		assert.ok(positions.includes(0) && positions.includes(1) && positions.length >= 5, String(ease));
+	}
+	for (const e of fixture.eases) {
+		assert.equal(demoEased(e.u, e.ease ?? undefined), e.value, `${e.ease} at ${e.u}`);
+	}
+});
+
+const slope = (ease: string, u: number, h: number) => (demoEased(u + h, ease) - demoEased(u, ease)) / h;
+
+test('ease in and ease out run from exactly 0 to exactly 1 and never go backwards', () => {
+	for (const ease of ['in', 'out']) {
+		assert.equal(demoEased(0, ease), 0);
+		assert.equal(demoEased(1, ease), 1);
+		let last = 0;
+		for (let i = 1; i <= 10000; i++) {
+			const value = demoEased(i / 10000, ease);
+			assert.ok(value > last, `${ease} at ${i / 10000}`);
+			last = value;
+		}
+	}
+});
+
+test('ease in starts at rest and arrives at 1.5 times the mean speed; ease out is its mirror', () => {
+	const h = 1e-6;
+	assert.ok(Math.abs(slope('in', 0, h)) < 1e-5);
+	assert.ok(Math.abs(slope('in', 1 - h, h) - 1.5) < 1e-5);
+	assert.ok(Math.abs(slope('out', 0, h) - 1.5) < 1e-5);
+	assert.ok(Math.abs(slope('out', 1 - h, h)) < 1e-5);
+	for (let i = 0; i <= 100; i++) {
+		const u = i / 100;
+		near(demoEased(u, 'out'), 1 - demoEased(1 - u, 'in'));
+	}
+});
+
+test('the speed of ease in only rises and never passes 1.5; the speed of ease out only falls', () => {
+	const h = 1e-4;
+	let lastIn = -1;
+	let lastOut = 2;
+	for (let i = 0; i < 1000; i++) {
+		const u = i / 1000;
+		const speedIn = slope('in', u, h);
+		const speedOut = slope('out', u, h);
+		assert.ok(speedIn > lastIn && speedIn < 1.5, `in at ${u}`);
+		assert.ok(speedOut < lastOut && speedOut >= 0, `out at ${u}`);
+		lastIn = speedIn;
+		lastOut = speedOut;
+	}
+});
+
+test('an ease in then an ease out over equal spans is one ease in and out over both', () => {
+	for (let i = 0; i <= 200; i++) {
+		const v = i / 200;
+		const joined = v < 0.5 ? demoEased(2 * v, 'in') / 2 : 0.5 + demoEased(2 * v - 1, 'out') / 2;
+		near(joined, demoEased(v, 'inout'));
+	}
+});
+
+test('beside a linear span of the same travel, an eased span 1.5 times as long joins at the same speed', () => {
+	const h = 1e-6;
+	const travel = 30;
+	const linearSpan = 0.2;
+	const easedSpan = 0.3;
+	const linearSpeed = travel / linearSpan;
+	near((travel * 1.5) / easedSpan, linearSpeed);
+	assert.ok(Math.abs((travel * slope('in', 1 - h, h)) / easedSpan - linearSpeed) < 1e-3);
+	assert.ok(Math.abs((travel * slope('out', 0, h)) / easedSpan - linearSpeed) < 1e-3);
+});
+
+test('an ease the format does not name is the default', () => {
+	for (const u of [0, 0.2, 0.5, 0.9, 1]) {
+		assert.equal(demoEased(u, 'bounce'), demoEased(u, 'inout'));
+		assert.equal(demoEased(u, undefined), demoEased(u, 'inout'));
 	}
 });

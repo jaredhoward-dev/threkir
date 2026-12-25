@@ -33,7 +33,8 @@ import 'package:ui_kit/ui_kit.dart'
         StatGrid,
         StatTile,
         StatusPill,
-        StatusPillSize;
+        StatusPillSize,
+        reduceMotion;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../adaptive_width.dart';
@@ -861,7 +862,7 @@ class _ParkScreenState extends State<ParkScreen> {
     if (index < _courses.length) unawaited(_readRouteOf(_courses[index]));
     if (!_sheet.isAttached || _sheet.size >= _kParkSheetPickedSize) return;
     _sheetTarget = _kParkSheetPickedSize;
-    final moved = MediaQuery.disableAnimationsOf(context)
+    final moved = reduceMotion(context)
         ? Future<void>.sync(() => _sheet.jumpTo(_kParkSheetPickedSize))
         : _sheet.animateTo(
             _kParkSheetPickedSize,

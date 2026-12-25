@@ -267,6 +267,7 @@ void main() async {
   wireStoreNotices();
   if (kDebugMode) gymRoutineEditGate.pinOn();
   final foodStore = LocalFoodStore();
+  LocalFoodStore.app = foodStore;
   final prefs = Preferences();
   final watchQueue = WatchIngestQueue();
 

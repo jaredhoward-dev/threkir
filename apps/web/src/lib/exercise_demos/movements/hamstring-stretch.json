@@ -1,0 +1,89 @@
+{
+  "id": "hamstring-stretch",
+  "view": "side",
+  "duration_ms": 6000,
+  "still_at": 0.5,
+  "floor_y": 180,
+  "shoulder_half": 0,
+  "hip_half": 0,
+  "props": [],
+  "accent": ["thigh_r"],
+  "keyframes": [
+    {
+      "at": 0,
+      "root": [162.2, 114.7],
+      "angles": {
+        "spine_lower": -82,
+        "spine_upper": -82,
+        "head": -82,
+        "upper_arm_l": 129.1,
+        "forearm_l": 58,
+        "upper_arm_r": 129.1,
+        "forearm_r": 58,
+        "thigh_l": 69,
+        "shin_l": 124.1,
+        "foot_l": 0,
+        "thigh_r": 62,
+        "shin_r": 62,
+        "foot_r": -60
+      }
+    },
+    {
+      "at": 0.35,
+      "root": [150, 122.9],
+      "angles": {
+        "spine_lower": -48,
+        "spine_upper": -48,
+        "head": -48,
+        "upper_arm_l": 169,
+        "forearm_l": 98.6,
+        "upper_arm_r": 169,
+        "forearm_r": 98.6,
+        "thigh_l": 45.4,
+        "shin_l": 124.7,
+        "foot_l": 0,
+        "thigh_r": 50,
+        "shin_r": 50,
+        "foot_r": -60
+      }
+    },
+    {
+      "at": 0.65,
+      "root": [150, 122.9],
+      "angles": {
+        "spine_lower": -48,
+        "spine_upper": -48,
+        "head": -48,
+        "upper_arm_l": 169,
+        "forearm_l": 98.6,
+        "upper_arm_r": 169,
+        "forearm_r": 98.6,
+        "thigh_l": 45.4,
+        "shin_l": 124.7,
+        "foot_l": 0,
+        "thigh_r": 50,
+        "shin_r": 50,
+        "foot_r": -60
+      }
+    },
+    {
+      "at": 1,
+      "root": [162.2, 114.7],
+      "angles": {
+        "spine_lower": -82,
+        "spine_upper": -82,
+        "head": -82,
+        "upper_arm_l": 129.1,
+        "forearm_l": 58,
+        "upper_arm_r": 129.1,
+        "forearm_r": 58,
+        "thigh_l": 69,
+        "shin_l": 124.1,
+        "foot_l": 0,
+        "thigh_r": 62,
+        "shin_r": 62,
+        "foot_r": -60
+      }
+    }
+  ]
+}

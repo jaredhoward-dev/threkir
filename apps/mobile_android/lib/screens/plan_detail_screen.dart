@@ -2707,7 +2707,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final target = _currentWeekKey.currentContext;
     if (!mounted || target == null || !target.mounted) return;
     await Scrollable.ensureVisible(target,
-        duration: MediaQuery.disableAnimationsOf(context)
+        duration: reduceMotion(context)
             ? Duration.zero
             : const Duration(milliseconds: 250));
   }
