@@ -55,6 +55,7 @@
 	// control stack with Whole route, not a recorded track's own buttons
 	// (issue #1631 rules 3 and 7).
 	let runMap = $state<ReturnType<typeof RunMap>>();
+	let locateNote = $state<string | null>(null);
 	const jumps = $derived(courseJumps({ gates: null, line: mapTrack }));
 	function jumpMap(target: CourseJumpTarget) {
 		const jump = jumps.find((j) => j.target === target);
@@ -223,8 +224,11 @@
 		{#if mapTrack.length >= 2}
 			<section class="section map-section">
 				<div class="map-wrap" data-testid="segment-map">
-					<RunMap bind:this={runMap} track={mapTrack} {courseJump} />
+					<RunMap bind:this={runMap} track={mapTrack} {courseJump} whereIAm bind:locateNote />
 				</div>
+				{#if locateNote}
+					<p class="locate-note" role="status" data-testid="segment-locate-note">{locateNote}</p>
+				{/if}
 			</section>
 		{/if}
 
@@ -469,6 +473,10 @@
 		height: 300px;
 		border-radius: var(--radius-md);
 		overflow: hidden;
+	}
+	.locate-note {
+		margin: var(--space-sm) 0 0;
+		color: var(--color-text-secondary);
 	}
 	.tier-filters {
 		display: flex;

@@ -567,6 +567,20 @@ test('every map a page hosts is on the stack or keeps MapLibre\'s group for a li
 	}
 });
 
+test('a course map page has Where I am on the stack and says a refused location on the page', () => {
+	for (const path of COURSE_MAP_PAGES) {
+		const source = byPath.get(path) ?? '';
+		const tag = /<RunMap\b[^>]*\{courseJump\}[^>]*>/.exec(source)?.[0] ?? '';
+		assert.match(tag, /\swhereIAm(?=[\s/>])/, `${path}: its course map has no Where I am on the stack (rule 3)`);
+		assert.match(tag, /\sbind:locateNote(?=[\s/>])/, `${path}: nothing reads the map's refused or failed location`);
+		assert.match(
+			source,
+			/\{#if locateNote\}\s*<p\b[^>]*\brole="status"[^>]*>\s*\{locateNote\}\s*<\/p>/,
+			`${path}: the refused or failed location is not said on the page as a status note`,
+		);
+	}
+});
+
 type SpecUnit = { kind: 'test' | 'helper' | 'other'; name: string; text: string };
 
 /// A spec cut into its tests and its helper functions, comments dropped. A
