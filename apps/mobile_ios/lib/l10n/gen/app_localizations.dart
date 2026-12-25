@@ -707,6 +707,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.} other{{count} runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.}}'**
   String importResultToUpload(int count);
 
+  /// Runs a Strava archive import added without a map because their own file in the archive would not unpack
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}'**
+  String importResultUnreadableMaps(int count);
+
+  /// Opens the list of runs an import added without their map
+  ///
+  /// In en, this message translates to:
+  /// **'Show these runs'**
+  String get importResultUnreadableMapsShow;
+
+  /// Runs added without a map that the list above does not name
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 more is not listed.} other{{count} more are not listed.}}'**
+  String importResultUnreadableMapsMore(int count);
+
   /// Says who can see the runs an import added
   ///
   /// In en, this message translates to:
@@ -14964,6 +14982,18 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get waitingFieldNotes;
 
+  /// Waiting for you: how many comments go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get waitingFieldComments;
+
+  /// Waiting for you: how many kudos go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Kudos'**
+  String get waitingFieldKudos;
+
   /// Waiting for you: field of an item to delete: how many exercises
   ///
   /// In en, this message translates to:
@@ -15017,6 +15047,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another detail'**
   String get waitingFieldOther;
+
+  /// Waiting for you: label beside the number of logged workouts that stay when a gym routine is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Logged workouts that are kept'**
+  String get waitingFieldWorkoutsKept;
 
   /// Waiting for you: shown when something about the change cannot be shown
   ///

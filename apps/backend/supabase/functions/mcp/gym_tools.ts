@@ -240,6 +240,23 @@ const SET_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+export const ROUTINE_EXERCISES_SCHEMA = {
+  type: 'array',
+  minItems: 1,
+  maxItems: ROUTINE_MAX_EXERCISES,
+  items: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 120, description: 'The exercise alone, such as "Back squat".' },
+      modality: { type: 'string', enum: [...MODALITIES], description: 'Default weight_reps.' },
+      notes: { type: 'string', maxLength: 500 },
+      sets: { type: 'array', minItems: 1, maxItems: ROUTINE_MAX_SETS, items: SET_SCHEMA },
+    },
+    required: ['name', 'sets'],
+    additionalProperties: false,
+  },
+} as const;
+
 export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, authOf: AuthOf): void {
   server.registerTool(
     'create_gym_routine',
@@ -254,22 +271,7 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
           title: { type: 'string', minLength: 1, maxLength: 120 },
           notes: { type: 'string', maxLength: 1000 },
           unit: { type: 'string', enum: ['kg', 'lb'], description: 'The unit every load in this routine is given in.' },
-          exercises: {
-            type: 'array',
-            minItems: 1,
-            maxItems: ROUTINE_MAX_EXERCISES,
-            items: {
-              type: 'object',
-              properties: {
-                name: { type: 'string', minLength: 1, maxLength: 120, description: 'The exercise alone, such as "Back squat".' },
-                modality: { type: 'string', enum: [...MODALITIES], description: 'Default weight_reps.' },
-                notes: { type: 'string', maxLength: 500 },
-                sets: { type: 'array', minItems: 1, maxItems: ROUTINE_MAX_SETS, items: SET_SCHEMA },
-              },
-              required: ['name', 'sets'],
-              additionalProperties: false,
-            },
-          },
+          exercises: ROUTINE_EXERCISES_SCHEMA,
         },
         required: ['request_id', 'title', 'unit', 'exercises'],
         additionalProperties: false,

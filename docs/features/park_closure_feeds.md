@@ -15,7 +15,12 @@ day it was checked; a finding marked 12-21 was not read again on 12-23.
 Of the recommendations, the page re-read for managers with no feed is built
 (items 3 and 4, decisions § 3205; see
 [park_courses.md § Closure pages of parks with no feed](park_courses.md#closure-pages-of-parks-with-no-feed)).
-The only closure feed wired in today is the NPS alerts sweep described in [park_courses.md § Reports and closures](park_courses.md#reports-and-closures).
+Two closure feeds are wired in: the NPS alerts sweep described in
+[park_courses.md § Reports and closures](park_courses.md#reports-and-closures),
+and, since 2026-12-24, the Forest Service recreation-site status (item 6,
+decisions § 3287; see [Built: Forest Service site status](#built-forest-service-site-status-2026-12-24)),
+which is off until its flag is turned on. It was built ahead of the three
+connectors of item 5 because it is the only one with no terms question open.
 
 Separate from any feed, a weekly job re-reads the pages a dated closure cites
 and proposes a new reopening date when one clearly states it
@@ -470,6 +475,65 @@ manager's answer to a request for a feed.
 Not worth a connector: Recreation.gov (no closures, and a contractor
 agreement), BLM (no parks), USFWS (no feed).
 
+### Built: Forest Service site status (2026-12-24)
+
+Item 6 is built first of the connectors (decisions § 3287), because each of
+item 5's three waits on a terms question (below) and this layer does not: no
+key, access constraints "None", and no counsel item names it.
+
+- **Where:** `apps/backend/supabase/functions/park-closures-sweep/usfs.ts`,
+  run by the same daily sweep through the shared source shape in `source.ts`
+  (pick the parks, read the source, record what may affect a course). NPS
+  itself still runs through the handler's own loop.
+- **Parks:** `park_usfs_sweep_targets()`: each active `usfs` park with a
+  centroid and a course that is not closed. It returns nothing while the
+  `park_closures_usfs_sites` flag is off, so the sweep asks the Forest
+  Service nothing until then.
+- **Read:** one query a park for the recreation areas in a box of 0.1 degrees
+  round its centroid, a second apart, no key, without the layer's
+  `restrictions` text. An area marked `closed` or `temporarily closed` is an
+  alert; `open` and `none` are not; any other status keeps the area's earlier
+  flag standing.
+- **Match:** the alert's title is this side's own words ("Bolar Mountain
+  Recreation Area: marked closed by the Forest Service") and goes through the
+  same course-name and trail rules as an NPS alert. One rule is the source's
+  own: when the closed area is the park's own site (its name, without
+  "Recreation Area", "Day Use Area", "Campground" and the like, stands whole
+  in the park's name and is two words or more), every course of the park the
+  alert did not already match is flagged `park_wide`.
+- **Review only:** flags land in `/admin/park-alerts` beside NPS ones, with
+  alert ids of the form `usfs-recarea-<id>` and the category `Site status`.
+  The source never closes a course, and it must stay out of any rule that
+  closes a course without review: a site's status says the car park or the
+  day-use area is shut, most often for the season, not that a trail is.
+- **Reopening:** a course an admin closes from one of these flags stays in
+  the source's read (`park_usfs_sweep_targets` keeps a course closed for an
+  alert nobody has acted on since), and each park's read is settled by
+  `settle_park_alert_closures` as an NPS park's is: once the site has been
+  off the closed list for three days and three reads, or the recorded
+  reopening day has passed, the course is recorded as ready to reopen, and
+  reopens when the `park_course_alert_reopen` flag is on, with the note
+  "Forest Service closure ended: ...". A read counts only when the layer
+  answered, listed at least one area, and every area it listed carried an
+  integer `recareaid`. An area with a missing, renamed or string id may be
+  the closed one, so one such area is enough for the read not to count (a
+  numeric string is not taken as an id: the layer declares an integer).
+- **Order and time:** the source runs after the NPS half, inside what is left
+  of the request's 140 seconds, at most 25 seconds of reads. With under ten
+  seconds left it reads and records nothing, counts its parks as failed and
+  the sweep answers 502.
+- **Fail-closed:** a refused, failed, unreadable, truncated or malformed
+  answer (ArcGIS sends its errors with HTTP 200) records nothing for that
+  park and the sweep answers 502.
+- **Fixture:** `fixtures/usfs_rec_areas_2026-12-24.json` is the layer's real
+  answer to one request on 2026-12-24, cut down to the 21 areas near the four
+  Virginia parks, records unaltered. On that day Bolar Mountain Recreation
+  Area was `closed`, which flags Lake Moomaw's course, and Elizabeth Furnace
+  and Pandapas Pond were `open`.
+- **Not measured:** how many of the catalogue's 10 Forest Service courses a
+  winter of seasonal site closures flags, and whether the layer answers the
+  Edge runtime (it answered a workstation on 12-23 and 12-24).
+
 ### One interface for every source
 
 The NPS sweep already has the right three steps: pick the parks, read the
@@ -532,6 +596,9 @@ address in our words and never carries the manager's text
 ### Owner steps this implies
 
 - Request the NPS Data API key and arm the schedule (already documented).
+- Turn on `park_closures_usfs_sites` in `apps/backend/ops/prod_config.json`
+  when the Forest Service source should start
+  ([deployment.md § NPS park closures](../ops/deployment.md)).
 - Send the two questions to Virginia DCR, and the licence question to
   Boulder.
 - Look at a Massachusetts DCR park page and the forest's alerts page by hand

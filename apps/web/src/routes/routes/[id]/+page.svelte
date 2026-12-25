@@ -33,6 +33,8 @@
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import SendRouteDialog from '#lib/components/SendRouteDialog.svelte';
 	import HeadToHeadDialog from '#lib/components/HeadToHeadDialog.svelte';
 	import RoutePreviewScrubber from '#lib/components/RoutePreviewScrubber.svelte';
@@ -773,6 +775,136 @@
 	}
 
 
+	let disputeAction = $state<{ show: () => void } | null>(null);
+	let canDispute = $state(false);
+
+	const audienceIcon = $derived(
+		audienceLevel === 'followers' ? 'group' : audienceLevel === 'specific' ? 'person_add' : audienceLevel === 'public' ? 'public' : 'lock',
+	);
+	const audienceLabel = $derived(
+		audienceLevel === 'public'
+			? m('routeDetail.public')
+			: audienceLevel === 'followers'
+				? m('audience.chipFollowers')
+				: audienceLevel === 'specific'
+					? m('audience.chipShared')
+					: m('audience.levelPrivate'),
+	);
+
+	const routeActions = $derived.by<ActionMenuItem[]>(() => {
+		if (!route) return [];
+		const items: ActionMenuItem[] = [];
+		const shareable = route.is_public || isOwner;
+		if (shareable) {
+			items.push({
+				id: 'share',
+				label: m('routeDetail.share'),
+				description: m('routeDetail.menu.share'),
+				icon: 'share',
+				onSelect: () => void handleShare(),
+				testid: 'route-share-btn',
+			});
+		}
+		if (auth.user && shareable) {
+			items.push({
+				id: 'send',
+				label: m('routeDetail.sendToFollower'),
+				description: m('routeDetail.menu.send'),
+				icon: 'send',
+				onSelect: () => void handleSendToFollower(),
+				testid: 'route-send-dm-btn',
+			});
+		}
+		if (isOwner && audienceSharingOn) {
+			items.push({
+				id: 'audience',
+				label: m('audience.button'),
+				description: audienceLabel,
+				icon: audienceIcon,
+				onSelect: () => (showAudience = true),
+				testid: 'route-audience-btn',
+			});
+		} else if (isOwner) {
+			items.push({
+				id: 'visibility',
+				label: route.is_public ? m('routeDetail.public') : m('routeDetail.private'),
+				description: route.is_public ? m('routeDetail.publicToggleHint') : m('routeDetail.privateToggleHint'),
+				icon: route.is_public ? 'public' : 'public_off',
+				onSelect: () => void togglePublic(),
+				testid: 'route-visibility-btn',
+			});
+		}
+		if (auth.loggedIn) {
+			items.push({
+				id: 'compare',
+				label: m('headToHead.compare'),
+				description: m('routeDetail.menu.compare'),
+				icon: 'group',
+				onSelect: () => (showHeadToHead = true),
+				testid: 'route-head-to-head-open',
+			});
+		}
+		items.push(
+			{
+				id: 'gpx',
+				label: 'GPX',
+				description: m('routeDetail.menu.exportGpx'),
+				icon: 'download',
+				onSelect: () => void handleExportGpx(),
+				testid: 'route-export-gpx',
+			},
+			{
+				id: 'kml',
+				label: 'KML',
+				description: m('routeDetail.menu.exportKml'),
+				icon: 'download',
+				onSelect: () => void handleExportKml(),
+				testid: 'route-export-kml',
+			},
+		);
+		if (routeMarkers.length > 0) {
+			items.push({
+				id: 'gpx-markers',
+				label: m('routeDetail.exportGpxMarkers'),
+				description: m('routeDetail.menu.exportGpxMarkers'),
+				icon: 'pin_drop',
+				onSelect: () => void handleExportGpxWithMarkers(),
+				testid: 'route-export-gpx-markers',
+			});
+		}
+		if (canDispute && !isOwner && auth.user && route?.is_public) {
+			items.push({
+				id: 'dispute',
+				label: m('organiserDispute.action'),
+				icon: 'report',
+				destructive: true,
+				onSelect: () => disputeAction?.show(),
+				testid: 'organiser-dispute-open',
+			});
+		}
+		if (!isOwner && auth.user) {
+			items.push({
+				id: 'report',
+				label: m('routeDetail.reportRoute'),
+				icon: 'flag',
+				destructive: true,
+				onSelect: () => (showReportDialog = true),
+				testid: 'route-report-btn',
+			});
+		}
+		if (isOwner) {
+			items.push({
+				id: 'delete',
+				label: m('routeDetail.deleteRoute'),
+				icon: 'delete',
+				destructive: true,
+				onSelect: () => void openDeleteConfirm(),
+				testid: 'route-delete-btn',
+			});
+		}
+		return items;
+	});
+
 	async function copyShareLink() {
 		// clipboard.writeText rejects in an insecure context or when the
 		// permission is denied — surface it instead of leaving a dead button.
@@ -1091,50 +1223,11 @@
 						climbNames={previewClimbNames}
 						officialDistanceM={route.official_distance_m}
 						videoSource={isOwner ? undefined : async () => ({ points: previewPoints })}
+						primary={!editingDetails && !showReviewForm}
 					/>
 					<!-- A private course offers no drive mode, its owner included (course_drive.md gotcha 6). -->
 					{#if route.is_public === true && !route.line_unavailable}
 						<DriveCourseButton points={displayWaypoints} markers={routeMarkers} title={shownName} />
-					{/if}
-					<button class="btn btn-outline btn-sm" onclick={handleExportGpx}>GPX</button>
-					<button class="btn btn-outline btn-sm" onclick={handleExportKml}>KML</button>
-					{#if routeMarkers.length > 0}
-						<button class="btn btn-outline btn-sm" onclick={handleExportGpxWithMarkers}>
-							{m('routeDetail.exportGpxMarkers')}
-						</button>
-					{/if}
-					{#if isOwner && !audienceSharingOn}
-						<button
-							class="btn btn-outline btn-sm"
-							onclick={togglePublic}
-							title={route.is_public
-								? m('routeDetail.publicToggleHint')
-								: m('routeDetail.privateToggleHint')}
-						>
-							<span class="material-symbols">
-								{route.is_public ? 'public' : 'public_off'}
-							</span>
-							{route.is_public ? m('routeDetail.public') : m('routeDetail.private')}
-						</button>
-					{/if}
-					{#if isOwner && audienceSharingOn}
-						<button
-							class="btn btn-outline btn-sm"
-							onclick={() => (showAudience = true)}
-							title={m('audience.button')}
-							data-testid="route-audience-btn"
-						>
-							<span class="material-symbols" aria-hidden="true">
-								{audienceLevel === 'followers' ? 'group' : audienceLevel === 'specific' ? 'person_add' : audienceLevel === 'public' ? 'public' : 'lock'}
-							</span>
-							{audienceLevel === 'public'
-								? m('routeDetail.public')
-								: audienceLevel === 'followers'
-									? m('audience.chipFollowers')
-									: audienceLevel === 'specific'
-										? m('audience.chipShared')
-										: m('audience.levelPrivate')}
-						</button>
 					{/if}
 					{#if sharedWithMe}
 						<span class="shared-with-you" data-testid="route-shared-with-you" title={m('audience.sharedWithYouHint')}>
@@ -1142,56 +1235,18 @@
 							{m('audience.sharedWithYou')}
 						</span>
 					{/if}
-					{#if auth.loggedIn}
-						<button
-							class="btn btn-outline btn-sm"
-							onclick={() => (showHeadToHead = true)}
-							data-testid="route-head-to-head-open"
-						>
-							<span class="material-symbols" aria-hidden="true">group</span>
-							{m('headToHead.compare')}
-						</button>
-					{/if}
-					{#if route.is_public || isOwner}
-						<button
-							class="btn btn-outline btn-sm"
-							data-testid="route-share-btn"
-							onclick={handleShare}
-							disabled={sharing}>{m('routeDetail.share')}</button
-						>
-					{/if}
-					{#if auth.user && (route.is_public || isOwner)}
-						<button
-							class="btn btn-outline btn-sm"
-							data-testid="route-send-dm-btn"
-							onclick={handleSendToFollower}
-							disabled={sharing}>{m('routeDetail.sendToFollower')}</button
-						>
-					{/if}
-					{#if isOwner}
-						<button
-							class="btn btn-outline btn-sm"
-							data-testid="route-delete-btn"
-							onclick={openDeleteConfirm}
-							disabled={deleteChecking || deleting}
-							aria-busy={deleteChecking || deleting}
-						>
-							<span class="material-symbols" aria-hidden="true">delete</span>
-							{m('routeDetail.deleteRoute')}
-						</button>
-					{/if}
-					{#if !isOwner && auth.user}
-						<button
-							class="btn btn-outline btn-sm"
-							onclick={() => (showReportDialog = true)}
-							aria-label={m('routeDetail.reportRoute')}
-							title={m('routeDetail.reportRoute')}
-						>
-							<span class="material-symbols" aria-hidden="true">flag</span>
-						</button>
-					{/if}
+					<ActionMenu
+						items={routeActions}
+						label={m('routeDetail.menu')}
+						icon="more_horiz"
+						buttonClass="btn btn-outline btn-sm"
+						testid="route-actions"
+					/>
 					{#if !isOwner && auth.user && route.is_public}
 						<OrganiserDisputeAction
+							bind:this={disputeAction}
+							bind:available={canDispute}
+							trigger={false}
 							targetKind="route"
 							targetId={route.id}
 							targetLabel={route.name ?? undefined}
@@ -1972,6 +2027,11 @@
 		.actions {
 			justify-content: flex-start;
 			width: 100%;
+		}
+		/* The menu panel opens toward the inline start of its trigger, so a
+		 * trigger at the start of a narrow panel would open off its edge. */
+		.actions > :global(.action-menu) {
+			margin-inline-start: auto;
 		}
 	}
 

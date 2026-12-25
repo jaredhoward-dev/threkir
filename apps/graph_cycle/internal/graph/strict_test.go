@@ -363,9 +363,20 @@ func TestSearchCycleStrictDoesNotClaimAnOffLengthLoop(t *testing.T) {
 	}
 
 	// Inside the island's reach the same start is served strictly.
-	small := g.SearchCycle(context.Background(), lat, lng, 800, PrefQuietStrict)
-	if small.Applied != PrefQuietStrict || !inDistanceBand(small.Best.DistanceM, 800) {
-		t.Fatalf("800 m ask: applied = %d best = %+v, want an in-band strict loop", small.Applied, small.Best)
+	small := g.SearchCycle(context.Background(), lat, lng, 600, PrefQuietStrict)
+	if small.Applied != PrefQuietStrict || !inDistanceBand(small.Best.DistanceM, 600) {
+		t.Fatalf("600 m ask: applied = %d best = %+v, want an in-band strict loop", small.Applied, small.Best)
+	}
+
+	// The only 800 m loops the search finds there are a block and 200 m out and
+	// back along a through street. Cut, they are 400 m, and a lattice has no
+	// dead end to pad with.
+	turned := g.SearchCycle(context.Background(), lat, lng, 800, PrefQuietStrict)
+	if turned.Applied != PrefNone || turned.StrictFallback == StrictServed || turned.QuietOffer == nil {
+		t.Fatalf("800 m ask: applied = %d reason = %q offer = %+v, want it unserved with an offer", turned.Applied, turned.StrictFallback, turned.QuietOffer)
+	}
+	if o := turned.QuietOffer.Loop; !slices.Equal(g.trimUTurns(o.path), o.path) || o.DistanceM >= 0.85*800 {
+		t.Fatalf("800 m ask: offer %v, %.0f m", o.path, o.DistanceM)
 	}
 }
 

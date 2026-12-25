@@ -21,7 +21,7 @@ Every run keeps its splits, heart-rate zones, elevation and personal records, an
 
 ## Bring your history with you
 
-You do not have to start from zero. Connect Strava, import a Strava bulk export or your Garmin files, or bring runs in from Apple Health and Health Connect. GPX, TCX, KML and GeoJSON files import too.
+You do not have to start from zero. Connect another app, upload an export, or read your phone's health app. GPX, TCX, KML and GeoJSON files import too.
 
 ## Decide who sees your runs
 

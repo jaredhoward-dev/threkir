@@ -63,7 +63,7 @@ DemoPoint _point(Object? raw) {
 class DemoKeyframe {
   const DemoKeyframe({
     required this.at,
-    required this.linear,
+    required this.ease,
     required this.root,
     required this.angles,
   });
@@ -72,7 +72,7 @@ class DemoKeyframe {
     final raw = json['angles'] as Map<String, dynamic>;
     return DemoKeyframe(
       at: (json['at'] as num).toDouble(),
-      linear: json['ease'] == 'linear',
+      ease: json['ease'] is String ? json['ease'] as String : null,
       root: _point(json['root']),
       angles: {for (final s in demoSegments) s: (raw[s] as num).toDouble()},
     );
@@ -80,8 +80,9 @@ class DemoKeyframe {
 
   final double at;
 
-  /// How the figure arrives at this keyframe: linear, or eased in and out.
-  final bool linear;
+  /// How the figure arrives at this keyframe: `linear`, `in`, `out` or
+  /// `inout`. Null and any other value are `inout`.
+  final String? ease;
   final DemoPoint root;
   final Map<String, double> angles;
 }
@@ -223,6 +224,16 @@ class DemoDrawing {
   final double headWidth;
 }
 
+/// Progress along a span for [u] from 0 to 1. `in` and `out` are the two
+/// halves of `inout`: `in` ends and `out` starts at 1.5 times the span's mean
+/// speed, with no acceleration there. Any other value is `inout`.
+double demoEased(double u, String? ease) {
+  if (ease == 'linear') return u;
+  if (ease == 'in') return (u * u * (3 - u)) / 2;
+  if (ease == 'out') return (u * (3 - u * u)) / 2;
+  return u * u * (3 - 2 * u);
+}
+
 double _lerp(double a, double b, double u) => a + (b - a) * u;
 
 /// The pose at loop position [t]. A [t] outside 0 to 1 wraps, so a caller can
@@ -236,7 +247,7 @@ DemoPose demoPoseAt(DemoMovement movement, double t) {
   final b = frames[next];
   final span = b.at - a.at;
   final raw = span > 0 ? (wrapped - a.at) / span : 0.0;
-  final u = b.linear ? raw : raw * raw * (3 - 2 * raw);
+  final u = demoEased(raw, b.ease);
   return DemoPose(
     root: (x: _lerp(a.root.x, b.root.x, u), y: _lerp(a.root.y, b.root.y, u)),
     angles: {

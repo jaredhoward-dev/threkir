@@ -55,17 +55,24 @@ import {
   type SweepCourse,
   TITLE_MAX,
 } from './lib.ts';
+import { sweepResponse, sweepSource } from './source.ts';
+import { usfsSites } from './usfs.ts';
 
 /// The whole run's budget, inside the Edge runtime's 150 s wall clock, so a
 /// slow NPS cannot get the request killed with nothing recorded.
 export const SWEEP_BUDGET_MS = 120_000;
+
+/// What the NPS half and the sources after it share, under the same wall
+/// clock: a source starts only inside what the NPS half left of it.
+export const SWEEP_LIMIT_MS = 140_000;
 
 export interface ParkClosuresSweepDeps {
   getEnv: (name: string) => string | undefined;
   serviceClient: () => DbClient;
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   sleep: (ms: number) => Promise<void>;
-  /// The clock the close rule reads the day of the sweep from; the real one when absent.
+  /// The clock the close rule reads the day of the sweep from, and the wall
+  /// clock the sources after the NPS half share; the real one when absent.
   now?: () => Date;
   /// Overrides the per-request and whole-run bounds in tests.
   upstreamTimeoutMs?: number;
@@ -101,10 +108,14 @@ export function makeParkClosuresSweepHandler(
       return Response.json({ error: 'forbidden' }, { status: 403 });
     }
 
+    const now = () => (deps.now?.() ?? new Date()).getTime();
+    const started = now();
+    const usfs = () => sweepSource(usfsSites, deps, SWEEP_LIMIT_MS - (now() - started));
+
     const apiKey = deps.getEnv('NPS_API_KEY')?.trim();
     if (!apiKey) {
       console.log('park-closures-sweep: NPS_API_KEY is not set; no park was checked and nothing was flagged');
-      return Response.json({ configured: false }, { status: 200 });
+      return sweepResponse({ configured: false }, false, await usfs());
     }
 
     const db = deps.serviceClient();
@@ -135,7 +146,7 @@ export function makeParkClosuresSweepHandler(
       failed_parks: 0,
       errors: 0,
     };
-    if (targets.length === 0) return Response.json(summary, { status: 200 });
+    if (targets.length === 0) return sweepResponse(summary, false, await usfs());
 
     const budget = AbortSignal.timeout(deps.budgetMs ?? SWEEP_BUDGET_MS);
     const chunks = chunk(targets, PARKS_PER_REQUEST);
@@ -194,7 +205,7 @@ export function makeParkClosuresSweepHandler(
       }
     }
     const failed = summary.failed_parks > 0 || summary.errors > 0;
-    return Response.json(summary, { status: failed ? 502 : 200 });
+    return sweepResponse(summary, failed, await usfs());
   };
 }
 

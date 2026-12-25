@@ -86,7 +86,7 @@ test.describe('/runs — filters', () => {
 			{ value: 'app', expectedBadge: /recorded/i },
 			{ value: 'strava', expectedBadge: /strava/i },
 			{ value: 'parkrun', expectedBadge: /parkrun/i },
-			{ value: 'healthkit', expectedBadge: /healthkit/i }
+			{ value: 'healthkit', expectedBadge: /apple health/i }
 		];
 		for (const { value, expectedBadge } of sources) {
 			test(`narrows to ${value} rows only`, async ({ page }) => {

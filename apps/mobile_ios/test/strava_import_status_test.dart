@@ -1,0 +1,156 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import '../lib/l10n/date_format.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/l10n/gen/app_localizations_en.dart';
+import '../lib/local_run_store.dart';
+import '../lib/strava_import_service.dart';
+import '../lib/widgets/strava_import_status.dart';
+
+/// The result card over a finished import read back from disk, as it is when
+/// the app is opened again after the import ended.
+
+Map<String, Object?> _unreadable(String name, String? startedAt) => {
+      'name': name,
+      'started_at': startedAt,
+      'reason': 'unparseable',
+      'detail': '',
+    };
+
+void main() {
+  final l10n = AppLocalizationsEn();
+  late Directory dir;
+
+  setUpAll(initializeDateFormatting);
+  setUp(() => dir = Directory.systemTemp.createTempSync('strava_status_'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Future<StravaImportService> pumpResult(
+    WidgetTester tester, {
+    List<Map<String, Object?>> unreadable = const [],
+    int truncated = 0,
+  }) async {
+    final service = (await tester.runAsync(() async {
+      final state = File('${dir.path}/strava_import.json')
+        ..writeAsStringSync(jsonEncode({
+          'v': 1,
+          'path': null,
+          'owner': null,
+          'phase': 'done',
+          'tries': 0,
+          'rows': 4,
+          'next_row': 4,
+          'added': 4,
+          'already_here': 0,
+          'left_out': <String, int>{},
+          'photos': 0,
+          'heart_rate_dropped': 0,
+          'first_run': null,
+          'last_run': null,
+          'failures': <Object>[],
+          'failures_truncated': 0,
+          'unreadable_maps': unreadable,
+          'unreadable_maps_truncated': truncated,
+          'extras': <Object>[],
+        }));
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: Directory('${dir.path}/runs'));
+      StravaImportService.debugUseStateFile(store, state);
+      final service = StravaImportService.of(store);
+      await service.resume();
+      return service;
+    }))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: StravaImportStatus(service: service, onSeeRuns: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    return service;
+  }
+
+  const line = Key('strava-import-unreadable-maps');
+
+  testWidgets('two runs kept without their map are counted and named',
+      (tester) async {
+    await pumpResult(tester, unreadable: [
+      _unreadable('Morning Run', '2024-03-17T06:30:00.000Z'),
+      _unreadable('9000000002', null),
+    ]);
+
+    expect(find.text(l10n.importResultAdded(4)), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(line)).data,
+        l10n.importResultUnreadableMaps(2));
+    expect(l10n.importResultUnreadableMaps(2), startsWith('2 runs are here'));
+    expect(find.text('Morning Run'), findsNothing);
+
+    await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Morning Run'), findsOneWidget);
+    expect(
+        find.text(formatDateMed(DateTime.utc(2024, 3, 17, 6, 30), 'en')),
+        findsOneWidget);
+    expect(find.text('9000000002'), findsOneWidget);
+    expect(find.text(l10n.importFailuresNoDate), findsOneWidget);
+    expect(find.textContaining('not listed'), findsNothing);
+  });
+
+  testWidgets('one run kept without its map reads in the singular',
+      (tester) async {
+    await pumpResult(tester,
+        unreadable: [_unreadable('Lunch Run', '2024-03-18T12:00:00.000Z')]);
+
+    expect(tester.widget<Text>(find.byKey(line)).data,
+        l10n.importResultUnreadableMaps(1));
+    expect(l10n.importResultUnreadableMaps(1), startsWith('1 run is here'));
+  });
+
+  testWidgets('runs past what the list holds are counted, not dropped',
+      (tester) async {
+    await pumpResult(tester,
+        unreadable: [
+          _unreadable('Morning Run', '2024-03-17T06:30:00.000Z'),
+          _unreadable('Evening Run', '2024-03-17T18:30:00.000Z'),
+        ],
+        truncated: 3);
+
+    expect(tester.widget<Text>(find.byKey(line)).data,
+        l10n.importResultUnreadableMaps(5));
+    await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.importResultUnreadableMapsMore(3)), findsOneWidget);
+  });
+
+  testWidgets('a result with every map read says nothing about maps',
+      (tester) async {
+    await pumpResult(tester);
+
+    expect(find.text(l10n.importResultAdded(4)), findsOneWidget);
+    expect(find.byKey(line), findsNothing);
+    expect(find.text(l10n.importResultUnreadableMapsShow), findsNothing);
+  });
+
+  testWidgets('closing the result puts the unreadable maps away',
+      (tester) async {
+    final service = await pumpResult(tester,
+        unreadable: [_unreadable('Lunch Run', '2024-03-18T12:00:00.000Z')]);
+
+    await tester.runAsync(service.dismiss);
+    await tester.pump();
+
+    expect(find.byKey(line), findsNothing);
+    expect(service.unreadableMaps.isEmpty, isTrue);
+  });
+}

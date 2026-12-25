@@ -52,6 +52,13 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
     exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
   },
   log_manual_run: { request_id: REQUEST, started_at: '2026-12-21T07:30:00Z', distance_m: 5000, duration_s: 1800 },
+  log_session: {
+    request_id: REQUEST,
+    plan_id: ID,
+    started_at: '2026-12-21T18:00:00Z',
+    duration_s: 900,
+    steps: [{ item_id: ID, completed: 1 }],
+  },
   draft_plan_change: { operations: [{ op: 'skip', workout_id: ID }] },
   draft_training_plan: {
     request_id: REQUEST,
@@ -64,6 +71,8 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   link_run_to_route: { runner_agreed: true, run_id: ID, route_id: ID },
   undo_plan_change: { change_id: ID },
   add_water: { request_id: REQUEST, amount: 500, unit: 'ml' },
+  log_body_weight: { request_id: REQUEST, amount: 70, unit: 'kg' },
+  set_nutrition_plan: { title: 'Base', target_calories: 2400 },
   correct_added_water: { addition_id: ID, amount: 250, unit: 'ml' },
   mark_planned_workout: { workout_id: ID, done: true },
   pause_training_plan: { plan_id: ID },
@@ -82,10 +91,17 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   undo_gym_workout: { workout_id: ID },
   request_gym_workout_edit: { request_id: REQUEST, workout_id: ID, title: 'Legs' },
   request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
+  request_session_edit: { request_id: REQUEST, workout_id: ID, title: 'Hips' },
+  request_session_delete: { request_id: REQUEST, workout_id: ID },
   request_water_total: { request_id: REQUEST, date: '2026-12-21', amount: 1000, unit: 'ml' },
   request_saved_meal_edit: { request_id: REQUEST, saved_meal_id: ID, name: 'Oats' },
   request_run_edit: { request_id: REQUEST, run_id: ID, title: 'River loop' },
   request_setting_change: { request_id: REQUEST, setting: 'week_start_day', value: 'sunday' },
+  request_run_delete: { request_id: REQUEST, run_id: ID },
+  request_gym_routine_edit: { request_id: REQUEST, routine_id: ID, title: 'Legs' },
+  request_gym_routine_delete: { request_id: REQUEST, routine_id: ID },
+  request_food_entry_edit: { request_id: REQUEST, entry_id: ID, calories: 200 },
+  request_food_entry_delete: { request_id: REQUEST, entry_id: ID },
   discard_training_plan_draft: { draft_id: ID },
 };
 
@@ -146,6 +162,7 @@ const READS: Readonly<Record<string, unknown>> = {
     estimated_entries: 0,
   },
   'nutrition.readWaterIntake': null,
+  'nutritionPlan.read': { date: '2026-12-22', following: false, plan: null, following_since: null, written_by_runner: null },
   'progress.trainingLoad': {
     time_zone: null,
     now: null,

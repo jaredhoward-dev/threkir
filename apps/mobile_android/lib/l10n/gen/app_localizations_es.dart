@@ -582,6 +582,33 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras están aquí sin su mapa, porque no se pudieron leer sus archivos dentro del archivo de Strava.',
+      one:
+          '1 carrera está aquí sin su mapa, porque no se pudo leer su archivo dentro del archivo de Strava.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Ver estas carreras';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hay $count más que no aparecen en la lista.',
+      one: 'Hay 1 más que no aparece en la lista.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate =>
       'Solo tú ves las carreras importadas. Puedes compartir cualquiera desde su página.';
 
@@ -9870,6 +9897,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingFieldNotes => 'Notas';
 
   @override
+  String get waitingFieldComments => 'Comentarios';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Ejercicios';
 
   @override
@@ -9897,6 +9930,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Otro dato';
+
+  @override
+  String get waitingFieldWorkoutsKept =>
+      'Entrenamientos registrados que se conservan';
 
   @override
   String get waitingPartial =>

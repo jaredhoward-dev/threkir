@@ -53,7 +53,7 @@ export type SavedMealEditPayload = {
 
 export type WaitingChange = {
   change_id: string;
-  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'setting';
+  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'setting' | 'gym_routine' | 'food';
   /// A workout's. When it started, as it is now; null once the request is closed.
   workout_id?: string;
   started_at?: string | null;
@@ -65,6 +65,10 @@ export type WaitingChange = {
   run_id?: string;
   /// A display setting's name (settings_tools.ts).
   setting?: string;
+  /// A gym routine's.
+  routine_id?: string;
+  /// A food log entry's, with started_at.
+  entry_id?: string;
   action: 'edit' | 'delete';
   /// The fields an edit would change, never what they hold; null for a delete.
   fields: string[] | null;
@@ -100,6 +104,8 @@ const KINDS: Record<WaitingChange['kind'], { what: string; stale: string }> = {
   recipe: { what: 'the recipe', stale: 'the recipe had changed' },
   run: { what: 'the run', stale: 'the run had changed, on the runner\'s phone for instance,' },
   setting: { what: 'the setting', stale: 'the runner had changed that setting themselves' },
+  gym_routine: { what: 'the routine', stale: 'the routine had changed, or been shared,' },
+  food: { what: 'the food log entry', stale: 'the entry had changed' },
 };
 
 export function askedText(r: AskedChange): string {
@@ -132,7 +138,7 @@ const WORKOUT_ID = { type: 'string', pattern: UUID_PATTERN, description: 'workou
 const howItWorks = (item: string) =>
   `This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. A new request about the same ${item} replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time.`;
 const WORKOUTS =
-  `${howItWorks('workout')} A workout you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered. A follow-along session cannot be changed here.`;
+  `${howItWorks('workout')} A workout you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered. For a follow-along session use request_session_edit or request_session_delete, if those tools are offered.`;
 
 function refusal(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
