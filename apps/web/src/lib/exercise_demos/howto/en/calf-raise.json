@@ -1,0 +1,21 @@
+{
+	"id": "calf-raise",
+	"demo": "calf-raise",
+	"names": [
+		"Calf raises",
+		"Calf raise"
+	],
+	"title": "Calf raises",
+	"figure_label": "A person standing with fingertips on a wall, rising onto the balls of the feet and lowering",
+	"setup": "Stand tall with feet hip-width apart, fingertips on a wall.",
+	"steps": [
+		"Rise onto the balls of your feet.",
+		"Pause at the top.",
+		"Lower your heels slowly."
+	],
+	"feel": "The backs of your lower legs.",
+	"avoid": "Dropping the heels; rolling onto the outside of the feet; bouncing.",
+	"easier": "Put more weight on the wall, or raise less.",
+	"sides": "No sides.",
+	"reviewed": null
+}
