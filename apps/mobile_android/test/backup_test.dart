@@ -2374,6 +2374,25 @@ void main() {
       );
     });
 
+    test('a file that is not a zip is refused as no backup', () async {
+      for (final entry in <String, List<int>>{
+        'a GPX file': utf8.encode(
+            '<?xml version="1.0"?><gpx version="1.1" creator="Threkir"></gpx>'),
+        'a CSV file': utf8.encode('Date,Distance\n2026-06-01,5.0\n'),
+        'a photo': [0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46],
+        'an empty file': <int>[],
+      }.entries) {
+        await zipFile.writeAsBytes(entry.value);
+        await expectLater(
+          BackupService(api: _OfflineApi())
+              .restore(zipFile: zipFile, runStore: runStore),
+          throwsA(isA<ImportRefused>()
+              .having((e) => e.kind, 'kind', ImportRefusalKind.notBackup)),
+          reason: entry.key,
+        );
+      }
+    });
+
     group('a GPX-only download from before it had a manifest', () {
       const runId = '0b6f1c1e-5a53-4a52-9d0b-3f1d7c9a2e11';
       String gpxBy(String creator) =>
