@@ -29,6 +29,10 @@ class EventParkCourseBlock extends StatelessWidget {
   final VoidCallback? onRun;
   final bool runBusy;
 
+  /// False while the page fills another button, so Run this course is
+  /// outlined (issue #1631 rule 6).
+  final bool runFilled;
+
   const EventParkCourseBlock({
     super.key,
     required this.course,
@@ -39,6 +43,7 @@ class EventParkCourseBlock extends StatelessWidget {
     this.onOpenRun,
     this.onRun,
     this.runBusy = false,
+    this.runFilled = true,
   });
 
   @override
@@ -47,6 +52,12 @@ class EventParkCourseBlock extends StatelessWidget {
     final theme = Theme.of(context);
     final distance = eventCourseDistanceM(ownDistanceM, course.distanceM);
     final closure = eventCourseClosure(course);
+    final Widget runIcon = runBusy
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.directions_run);
     final muted = theme.textTheme.bodyMedium
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final closureText = switch (closure) {
@@ -92,17 +103,20 @@ class EventParkCourseBlock extends StatelessWidget {
         ],
         if (onRun != null && closure == null) ...[
           const SizedBox(height: 8),
-          FilledButton.icon(
-            key: const Key('event-park-course-run'),
-            onPressed: runBusy ? null : onRun,
-            icon: runBusy
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.directions_run),
-            label: Text(l10n.parksRunThisCourse),
-          ),
+          if (runFilled)
+            FilledButton.icon(
+              key: const Key('event-park-course-run'),
+              onPressed: runBusy ? null : onRun,
+              icon: runIcon,
+              label: Text(l10n.parksRunThisCourse),
+            )
+          else
+            OutlinedButton.icon(
+              key: const Key('event-park-course-run'),
+              onPressed: runBusy ? null : onRun,
+              icon: runIcon,
+              label: Text(l10n.parksRunThisCourse),
+            ),
         ],
         const SizedBox(height: 12),
         Semantics(

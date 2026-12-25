@@ -2321,25 +2321,108 @@ void main() {
       expectEventRules(tester, filled: null);
     });
 
-    for (final status in const [null, 'armed', 'running']) {
-      _tallTest("an organiser's race control (${status ?? 'idle'}) fills no "
-          "second button beside I'm in (rule 6)", (tester) async {
+    const rsvpKey = Key('event-rsvp-going');
+    const armKey = Key('race-arm');
+    const goKey = Key('race-go');
+    const soon = Duration(minutes: 30);
+    const later = Duration(days: 2);
+
+    // The organiser's next race control is the page's one filled button
+    // while it is the thing to do; End race never is.
+    final organiserStates = <({
+      String name,
+      String? status,
+      Duration startsIn,
+      String? rsvp,
+      Key? filled,
+    })>[
+      (name: 'idle, days ahead', status: null, startsIn: later, rsvp: null, filled: rsvpKey),
+      (name: 'idle, days ahead, answered', status: null, startsIn: later, rsvp: 'going', filled: null),
+      (name: 'idle, about to start', status: null, startsIn: soon, rsvp: null, filled: armKey),
+      (name: 'idle, about to start, answered', status: null, startsIn: soon, rsvp: 'going', filled: armKey),
+      (name: 'cancelled, about to start', status: 'cancelled', startsIn: soon, rsvp: null, filled: armKey),
+      (name: 'armed', status: 'armed', startsIn: soon, rsvp: null, filled: goKey),
+      (name: 'armed, answered', status: 'armed', startsIn: soon, rsvp: 'going', filled: goKey),
+      (name: 'armed, days ahead', status: 'armed', startsIn: later, rsvp: null, filled: goKey),
+      (name: 'running', status: 'running', startsIn: soon, rsvp: null, filled: rsvpKey),
+      (name: 'running, answered', status: 'running', startsIn: soon, rsvp: 'going', filled: null),
+      (name: 'finished', status: 'finished', startsIn: soon, rsvp: null, filled: rsvpKey),
+    ];
+    for (final state in organiserStates) {
+      _tallTest("an organiser's race control (${state.name}) leaves one "
+          'filled button, the next thing to do (rule 6)', (tester) async {
         await pumpThemed(
           tester,
           _EventSocial(
             club: _club('owner'),
             courses: const [lined],
-            raceStatus: status,
-          ),
+            raceStatus: state.status,
+            viewerRsvp: state.rsvp,
+          )..startsAt = DateTime.now().toUtc().add(state.startsIn),
         );
-        expectEventRules(tester, filled: const Key('event-rsvp-going'));
-        final control = switch (status) {
-          null => rulesL10n.eventRaceArm,
+        expectEventRules(tester, filled: state.filled);
+        final control = switch (state.status) {
+          null || 'cancelled' || 'finished' => rulesL10n.eventRaceArm,
           'armed' => rulesL10n.eventRaceFireGo,
           _ => rulesL10n.eventRaceEnd,
         };
         expect(find.widgetWithText(FilledButton, control), findsOneWidget,
-            reason: 'tonal, so still a button with a surface');
+            reason: 'filled or tonal, so always a button with a surface');
+        final rsvp = find.byKey(rsvpKey);
+        expect(rsvp, findsOneWidget);
+        if (state.filled != rsvpKey) {
+          expect(tester.widget(rsvp), isA<OutlinedButton>(),
+              reason: "I'm in stays on the page, outlined");
+        }
+      });
+    }
+
+    _tallTest('an armed race outlines Run this course too, so Fire GO is the '
+        'one filled button (rule 6)', (tester) async {
+      await pumpThemed(
+        tester,
+        _EventSocial(
+          club: _club('owner'),
+          courses: const [lined],
+          raceStatus: 'armed',
+          viewerRsvp: 'going',
+          parkCourse: parseEventParkCourse({
+            'id': 'pc1',
+            'slug': 'lake-loop-5k',
+            'status': 'open',
+            'season_reopens_on': null,
+            'global_segments': {'name': 'Lake Loop 5 km', 'distance_m': 5000},
+            'parks': {
+              'name': 'Pocahontas State Park',
+              'slug': 'pocahontas',
+              'region_code': 'US-VA',
+            },
+          }),
+        )..startsAt = DateTime.now().toUtc().add(soon),
+      );
+      expect(filledPrimaries(tester).map((b) => b.key), [goKey]);
+      expect(
+        tester.widget(find.byKey(const Key('event-park-course-run'))),
+        isA<OutlinedButton>(),
+      );
+    });
+
+    for (final status in const [null, 'armed', 'running']) {
+      _tallTest('a runner who is not the organiser keeps I\'m in filled with '
+          'the race ${status ?? 'idle'} and about to start (rule 6)', (
+        tester,
+      ) async {
+        await pumpThemed(
+          tester,
+          _EventSocial(
+            club: _club('member'),
+            courses: const [lined],
+            raceStatus: status,
+          )..startsAt = DateTime.now().toUtc().add(soon),
+        );
+        expectEventRules(tester, filled: rsvpKey);
+        expect(find.byKey(armKey), findsNothing);
+        expect(find.byKey(goKey), findsNothing);
       });
     }
 

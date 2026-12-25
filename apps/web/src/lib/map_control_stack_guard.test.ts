@@ -878,7 +878,24 @@ test("a race page fills nothing outside its action row: an organiser's Post and 
 	assert.ok(tools && markup.includes('<RaceCourseTools'));
 	const onPage = tools.slice(tools.indexOf('</script>'), tools.indexOf('<Modal'));
 	assert.ok(onPage.includes('race-course-approve'), 'RaceCourseTools no longer draws Approve before its dialogs');
-	assert.doesNotMatch(onPage, /btn-primary/, 'RaceCourseTools fills a button on the page; only its dialogs may');
+	assert.match(
+		onPage,
+		/class="btn \{placement === 'queue' \? 'btn-primary' : 'btn-outline'\} btn-sm"[\s\S]{0,120}?data-testid="race-course-approve"/,
+		'Approve is filled in the review queue and outlined on a race page',
+	);
+	assert.equal(onPage.match(/btn-primary/g)?.length, 1, 'RaceCourseTools fills a second button before its dialogs');
+	assert.match(tools, /placement = 'page'/, 'the default placement must be the one that fills nothing');
+	const tag = (text: string) => text.match(/<RaceCourseTools\b[\s\S]*?\/>/)?.[0] ?? '';
+	assert.doesNotMatch(tag(markup), /\bplacement\b/, 'the race page asks for a filled Approve beside its own filled button');
+});
+
+test("the course suggestions queue fills each row's Approve and nothing else (rule 6)", () => {
+	const source = byPath.get('routes/races/course-suggestions/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('<style'));
+	const tag = markup.match(/<RaceCourseTools\b[\s\S]*?\/>/)?.[0] ?? '';
+	assert.match(tag, /\bplacement="queue"/, 'the queue draws Approve outlined, so it looks like Reject and nothing is filled');
+	assert.doesNotMatch(markup, /btn-primary/, 'the queue page fills a button of its own beside Approve');
 });
 
 const DISPUTE_IN_MENU = [
@@ -911,6 +928,21 @@ test('Report as your organisation is a row of the page menu, never a button on t
 		);
 		assert.match(source, /<ActionMenu\s+items=\{pageActions\}/, `${path}: no ActionMenu holds the page actions`);
 	}
+});
+
+test('the dispute withdraws its menu row when it goes away or its target changes', () => {
+	const source = byPath.get('lib/components/OrganiserDisputeAction.svelte');
+	assert.ok(source);
+	const writers = source.match(/\$effect\(\(\) => \{(?:(?!\$effect)[\s\S])*?\bavailable = [\s\S]*?\n\t\}\);/g) ?? [];
+	assert.equal(writers.length, 1, 'one effect owns `available`');
+	const effect = writers[0];
+	assert.match(effect, /void targetKind;\s+void targetId;\s+available = clubs\.length > 0;/, 'the answer follows the target');
+	assert.match(
+		effect,
+		/return \(\) => \{\s+available = false;\s+\};/,
+		'a destroyed or retargeted dispute leaves its row on the page menu',
+	);
+	assert.doesNotMatch(effect.replace(/\bavailable = /g, ''), /\bavailable\b/, 'the effect reads what it writes, so it loops');
 });
 
 test("a segment page fills no button: its retries and Compare are outlined (rule 6)", () => {
