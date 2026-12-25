@@ -397,7 +397,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 107 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 110 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -778,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,165 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,167 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1240,7 +1240,7 @@ Pure tests for the age-grade helper (`age_grade.ts`, TS↔Dart parity pair with 
 
 Pure tests for the validation / clamping helpers extracted from `coach/handler.ts` so they can run under `tsx --test` without booting `createClient`. `parseAuthHeader` covers `Bearer ` prefix stripping (case-insensitive on the prefix), null / undefined / empty input, bare `Bearer ` returning null, and tokens-without-prefix being passed through verbatim. `clampRunsLimit` covers undefined / null returning the default, non-finite (NaN, Infinity, non-numeric strings) returning the default rather than the tier cap, the tier max ceilings (free=30, pro=75), the floor at 1 (zero-runs context is never useful), fractional input being truncated, string-typed integer coercion, and pro tier honouring larger requests up to its cap. `jsonError` covers the canonical pre-stream response shape, extra fields landing alongside `error`, and the spread-order behaviour where `extra.error` wins over the literal. `rateLimitHeaders` covers the free-tier finite limit / remaining, remaining clamping to 0 when usage exceeds the cap, the pro-tier finite cap (10/day) reporting correctly, and pro remaining clamping to 0 when usage exceeds the pro cap. `personalityAddendum` covers the `drill_sergeant` and `analytical` tone overrides + the empty-string default for null / undefined / unknown styles. `validateRunsLimit` also refuses a fraction and every value only `Number()` coercion reads as a count (`[5]`, `"0x10"`, `" 7 "`, `"1e2"`).
 
-### `apps/web/src/lib/settings/settings_overlay.test.ts` — 17 tests
+### `apps/web/src/lib/settings/settings_overlay.test.ts` — 18 tests
 
 Pure tests for the universal + per-device prefs overlay helper extracted from `settings.ts` so it can run under `tsx --test` without dragging in the SvelteKit `$app/env/public` virtual import. `effective<T>` covers the fallback path when neither bag has the key, universal-wins-over-fallback, device-overrides-universal, device-null fall-through to universal (null is treated as "missing", not "unset to nothing"), device-undefined fall-through, universal-null-with-no-device fallback, falsy-but-concrete values (0, '', false) winning over fallback, object / array values round-tripping, and the type-parameter being a viewer-side hint with no runtime cast.
 
@@ -1401,7 +1401,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1292 tests across 137 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1297 tests across 138 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1708,7 +1708,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2327 deno tests across 175 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2337 deno tests across 176 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1764,7 +1764,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,131 declared tests across 771 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,133 declared tests across 771 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3580,9 +3580,7 @@ Rule 2 ([decisions § 2997](../architecture/decisions.md)): a map screen names i
 
 Every MapLibre marker given an element is registered with that element's classes; no rule or inline style gives one a `position` other than `absolute` (decisions § 3258); the reader is checked against the rule that misplaced the route pins.
 
-### `apps/web/src/lib/map_control_stack_guard.test.ts` — 40 tests
-
-### `apps/web/src/lib/map_control_stack_guard.test.ts` — 40 tests
+### `apps/web/src/lib/map_control_stack_guard.test.ts` — 43 tests
 
 Every web map a reader pans draws `MapControlStack` and no `NavigationControl` beside it (a map that keeps MapLibre's group is listed with its reason), no hand-drawn zoom or locate button, every stack map held north-up by `lockNorthUp`, the floating search bar and the sheet frame are `MapSearchBar` and `MapSheet`, a park course's `RunMap` is on the stack, the maps on the sheet lift the stack and the credit by what it covers, the live page's sheet holds its runner and cards and names its grip in every locale, and a tool map off the sheet says why. Since issue #1631 ([decisions § 2989](../architecture/decisions.md)): the stack takes one seat at the map's foot (`TOP_SEAT`, empty, may only shrink) and a stack map goes back to its frame through the stack's round Whole course rather than a MapLibre corner button (`WHOLE_VIEW_OFF_STACK`, empty, may only shrink). The pages are measured in e2e: `parks/parks-map-first.spec.ts` (the park map's stack 1rem in from the end, at the foot over the credit, clear of the preview, and Whole course joining at its top without moving the zoom pair), `live/event-zoom.spec.ts` and `routes/course-preview-3d.spec.ts` (Show everyone and Whole course in the stack) Since decisions § 3252: a recorded track's Replay and Pace colours are a row under `RunMap`'s map (no button, link or text inside the map container, no positioned rule of its own but a marker's label), the race page's action row fills one button, the route page's heading actions fill none, and a picked card on Explore and the park page has at most two buttons under a name that opens the details.
 
@@ -3774,7 +3772,7 @@ A run edit a connected app asks for (decisions § 3248): asked, shown before and
 
 The three tools behind `own_data_write`: what is sent on, that no argument can say the runner agreed, that every reply says nothing has changed and where to answer, each way a repeat can stand, and the limits against the migration.
 
-### `apps/web/src/lib/settings/change_requests.test.ts` — 28 tests
+### `apps/web/src/lib/settings/change_requests.test.ts` — 30 tests
 
 Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card) A run edit (decisions § 3248) is worded here and in `change_request_text_test.dart`; `run_edit_sync_test.dart` covers the phone sending its own unsent edit of the run before an approval and pulling the run after.
 
