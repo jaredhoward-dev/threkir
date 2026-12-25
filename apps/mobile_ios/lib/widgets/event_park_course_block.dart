@@ -112,9 +112,12 @@ class EventParkCourseBlock extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         if (timesFailed)
-          Text(l10n.eventCourseTimesFailed,
-              key: const Key('event-course-times-failed'),
-              style: muted)
+          Semantics(
+            liveRegion: true,
+            child: Text(l10n.eventCourseTimesFailed,
+                key: const Key('event-course-times-failed'),
+                style: muted),
+          )
         else if (times == null)
           Text(l10n.eventCourseTimesLoading, style: muted)
         else if (times!.isEmpty)

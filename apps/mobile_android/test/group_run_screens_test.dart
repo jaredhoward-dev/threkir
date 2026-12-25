@@ -93,7 +93,9 @@ class _Social extends SocialService {
     String eventId,
     DateTime instance,
   ) async =>
-      const [];
+      courseTimesFail ? throw StateError('times unreadable') : const [];
+
+  bool courseTimesFail = false;
 
   @override
   Future<({double lat, double lng})?> fetchEventMeetPoint(
@@ -472,8 +474,10 @@ void main() {
       bool cancellationsKnown = true,
       bool goingStarted = false,
       bool goingStartedFails = false,
+      bool courseTimesFail = false,
     }) async {
       final social = page(viewer: 'stranger-1')
+        ..courseTimesFail = courseTimesFail
         ..goingStarted = goingStarted
         ..goingStartedFails = goingStartedFails
         ..event = _run(
@@ -592,6 +596,14 @@ void main() {
       expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
       expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
       await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('a failed read of the course times says so and keeps the '
+        'course on the page', (tester) async {
+      await pumpRun(tester, status: 'open', courseTimesFail: true);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(find.byKey(const Key('event-course-times-failed')), findsOneWidget);
+      expect(find.byKey(const Key('event-course-times-empty')), findsNothing);
     });
 
     testWidgets('a runner who is not going sees the course without the run '
