@@ -5346,6 +5346,7 @@ export const en = {
 	"raceCourse.queuePending": "{n, plural, one {# suggestion} other {# suggestions}}",
 	"raceCourse.queueLink": "{n, plural, one {# course suggestion to review} other {# course suggestions to review}}",
 	"races.detailShare": "Share",
+	"races.pageActions": "Race actions",
 	"races.detailLinkCopied": "Link copied.",
 	"races.detailShareFailed": "Couldn't share or copy the link.",
 	"races.detailImportAfterRace": "You can import your official result from race day, {date}.",

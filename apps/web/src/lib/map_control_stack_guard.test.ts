@@ -74,7 +74,7 @@ const NO_SHEET: Record<string, string> = {
 /// Maps that keep MapLibre's own control group, each with the reason.
 const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 	'lib/components/RunMap.svelte':
-		"a run's or a route's read-only track, whose compass stays; a park course's map (courseJump) takes the stack instead, pinned below",
+		"a run's or a route's read-only track, whose compass stays; a park course's or a catalogue segment's map (courseJump) takes the stack instead, pinned below",
 	'lib/components/parks/ParksMap.svelte':
 		'the Explore canvas, which adds the control only when rendered outside MapBrowsePage (no memory key)',
 };
@@ -167,14 +167,17 @@ const MAP_PAGES: Record<string, MapPage> = {
 		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
 	},
 	'routes/races/[id]/+page.svelte': { hosts: ['lib/components/CoursePreview3D.svelte'], unmeasured: PREVIEW_DIALOG },
-	'routes/segments/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/segments/[id]/+page.svelte': {
+		hosts: ['lib/components/RunMap.svelte'],
+		seat: { spec: 'routes/segment-catalogue-browse.spec.ts', stack: 'run-map-controls' },
+	},
 	'routes/share/course/[region]/[park]/[course]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
 	'routes/share/run/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
 	'routes/u/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
 };
 
 /// RunMap pages that give it `courseJump`, which puts it on the stack.
-const COURSE_MAP_PAGES = ['routes/parks/[region]/[park]/[course]/+page.svelte'];
+const COURSE_MAP_PAGES = ['routes/parks/[region]/[park]/[course]/+page.svelte', 'routes/segments/[id]/+page.svelte'];
 
 type Owed = { rule: number; still: RegExp; why: string };
 
@@ -824,6 +827,30 @@ test("a race page's action row fills one button: the season plan, else the plan,
 	assert.equal(row.match(/btn-primary/g)?.length, 3, 'and two more only when nothing before them is');
 	assert.match(row, /class="btn \{chainHref \? 'btn-outline' : 'btn-primary'\}"[^>]*data-testid="race-detail-train"/);
 	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
+});
+
+test("a race page's own site, results and Share are its header's ActionMenu, never buttons in the row (rule 5)", () => {
+	const source = byPath.get('routes/races/[id]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('<style'));
+	const header = markup.slice(markup.indexOf('<header class="race-header">'), markup.indexOf('</header>'));
+	assert.match(
+		header,
+		/<h1 data-testid="race-detail-name">[\s\S]{0,120}?<ActionMenu items=\{pageActions\}[^>]*testid="race-actions"/,
+		'the page actions sit beside the title, in the one ActionMenu',
+	);
+	for (const id of ['race-detail-register', 'race-detail-results', 'race-detail-share']) {
+		assert.ok(!markup.includes(id), `${id} is drawn in the markup again; it is a pageActions item`);
+		assert.ok(source.includes(`testid: '${id}'`), `${id} is no longer a pageActions item`);
+	}
+	assert.equal(markup.match(/<ActionMenu\b/g)?.length, 1);
+});
+
+test("a segment page fills no button: its retries and Compare are outlined (rule 6)", () => {
+	const source = byPath.get('routes/segments/[id]/+page.svelte');
+	assert.ok(source);
+	assert.doesNotMatch(source, /btn-primary/);
+	assert.match(source, /class="btn btn-outline btn-sm h2h-open"/);
 });
 
 test("the route page's heading actions fill no button, so an open form's submit is the one filled (rule 6)", () => {

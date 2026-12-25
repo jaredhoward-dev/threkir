@@ -5330,6 +5330,7 @@ export const messages = {
 	"raceCourse.queuePending": "{n, plural, one {# Vorschlag} other {# Vorschläge}}",
 	"raceCourse.queueLink": "{n, plural, one {# Streckenvorschlag zu prüfen} other {# Streckenvorschläge zu prüfen}}",
 	"races.detailShare": "Teilen",
+	"races.pageActions": "Aktionen für das Rennen",
 	"races.detailLinkCopied": "Link kopiert.",
 	"races.detailShareFailed": "Der Link konnte nicht geteilt oder kopiert werden.",
 	"races.detailImportAfterRace": "Dein offizielles Ergebnis kannst du ab dem Wettkampftag, {date}, importieren.",

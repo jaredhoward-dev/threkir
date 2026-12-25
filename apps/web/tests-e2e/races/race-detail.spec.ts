@@ -76,8 +76,15 @@ test.describe('/races/[id] — race detail', () => {
 			return parseFloat(style.fontSize) - parseFloat(style.lineHeight);
 		});
 		expect(cut, 'the source icon is drawn whole').toBeLessThanOrEqual(0);
-		await expect(page.getByTestId('race-detail-register')).toHaveAttribute('href', entryUrl);
-		await expect(page.getByTestId('race-detail-register')).toHaveText('Race page');
+		// The race's own page and Share are the header's two page actions, so
+		// they stand as its labelled buttons, outside the row of things to do.
+		const pageActions = page.getByTestId('race-actions');
+		await expect(pageActions.getByTestId('race-detail-register')).toHaveAttribute('href', entryUrl);
+		await expect(pageActions.getByTestId('race-detail-register')).toHaveAccessibleName('Race page');
+		await expect(pageActions.getByTestId('race-detail-share')).toHaveAccessibleName('Share');
+		await expect(page.getByTestId('race-actions-trigger')).toHaveCount(0);
+		await expect(page.locator('.actions').getByTestId('race-detail-register')).toHaveCount(0);
+		await expect(page.locator('main .btn-primary')).toHaveCount(1);
 		await expect(page.getByTestId('race-detail-train')).toBeVisible();
 		await expect(page.getByTestId('race-detail-import')).toHaveCount(0);
 		await expect(page.getByTestId('race-detail-import-later')).toBeVisible();
@@ -147,6 +154,55 @@ test.describe('/races/[id] — race detail', () => {
 		await expect(runs).toBeVisible({ timeout: 15_000 });
 		await expect(runs).toContainText('45:12');
 		await expect(page.getByTestId('race-detail-no-runs')).toHaveCount(0);
+	});
+
+	test('a race with its own page and results keeps them and Share in the header menu, with one filled button', async ({
+		page
+	}) => {
+		const raceName = `E2E Detail Menu ${Date.now()}`;
+		const entryUrl = 'https://runsignup.com/Race/UT/Moab/E2EDetailMenu';
+		const resultsUrl = 'https://runsignup.com/Race/Results/E2EDetailMenu';
+		const id = await insertRaceListing({
+			provider: 'runsignup',
+			name: raceName,
+			race_date: browserDate(60),
+			distance_m: 21_097,
+			entry_url: entryUrl
+		});
+		listings.push(id);
+		const { error } = await getAdminClient().from('race_listings').update({ results_url: resultsUrl }).eq('id', id);
+		if (error) throw new Error(`results_url update failed: ${error.message}`);
+
+		await page.goto(`/races/${id}`);
+		await expect(page.getByTestId('race-detail-name')).toHaveText(raceName, { timeout: 15_000 });
+		// Three page actions: none is a labelled button until the menu opens.
+		await expect(page.getByTestId('race-detail-register')).toHaveCount(0);
+		await expect(page.getByTestId('race-detail-results')).toHaveCount(0);
+		await expect(page.getByTestId('race-detail-share')).toHaveCount(0);
+		await expect(page.locator('main .btn-primary')).toHaveCount(1);
+		await expect(page.getByTestId('race-detail-train')).toHaveClass(/btn-primary/);
+
+		const trigger = page.getByTestId('race-actions-trigger');
+		await expect(trigger).toHaveAccessibleName(/Race actions/);
+		await trigger.click();
+		const menu = page.getByRole('menu', { name: 'Race actions' });
+		await expect(menu.getByRole('menuitem')).toHaveCount(3);
+		await expect(menu.getByTestId('race-detail-register')).toHaveAttribute('href', entryUrl);
+		await expect(menu.getByTestId('race-detail-register')).toHaveAttribute('target', '_blank');
+		await expect(menu.getByTestId('race-detail-results')).toHaveAttribute('href', resultsUrl);
+		await expect(menu.getByTestId('race-detail-results')).toHaveAccessibleName('View results');
+
+		// No share sheet in the test browser: Share copies the link and says so.
+		await page.evaluate(() => {
+			Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+			Object.defineProperty(navigator, 'clipboard', {
+				value: { writeText: async () => {} },
+				configurable: true
+			});
+		});
+		await menu.getByTestId('race-detail-share').click();
+		await expect(page.getByText('Link copied.')).toBeVisible();
+		await expect(page.getByRole('menu')).toHaveCount(0);
 	});
 
 	test('a listing that no longer exists reads as not found', async ({ page }) => {

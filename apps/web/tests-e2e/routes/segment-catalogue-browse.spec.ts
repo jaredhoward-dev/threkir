@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { expectStackSeat } from '../fixtures/map-seat';
 
 /**
  * Famous-segment catalogue BROWSE journey — the discovery half of the
@@ -165,6 +166,37 @@ test.describe('famous-segment catalogue browse', () => {
 					// that already failed above.
 				}
 			}
+		}
+	});
+
+	test("a segment's map takes the shared control stack at its seat, with no MapLibre zoom group or compass", async ({ page }) => {
+		const admin = getAdminClient();
+		const name = `Seat ${Date.now().toString(36)}`;
+		const { data, error } = await admin
+			.from('global_segments')
+			.insert({
+				name,
+				waypoints: line(-37.53, 144.53, 800),
+				distance_m: 800,
+				elevation_m: 10,
+				surface: 'road',
+				region: 'Seat, AU',
+				country_code: 'AU'
+			})
+			.select('id')
+			.single();
+		if (error) throw error;
+		const id = (data as { id: string }).id;
+		try {
+			await page.goto(`/segments/${id}`);
+			await expect(page.locator('h1', { hasText: name })).toBeVisible({ timeout: 15_000 });
+			const map = page.getByTestId('segment-map');
+			await expect(map.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
+			await expectStackSeat(map.getByTestId('run-map-controls'));
+			await expect(map.locator('.maplibregl-ctrl-compass')).toHaveCount(0);
+			await expect(map.locator('.maplibregl-ctrl-zoom-in')).toHaveCount(0);
+		} finally {
+			await admin.from('global_segments').delete().eq('id', id);
 		}
 	});
 });

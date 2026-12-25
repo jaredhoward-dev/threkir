@@ -5329,6 +5329,7 @@ export const messages = {
 	"raceCourse.queuePending": "{n, plural, one {# sugestão} other {# sugestões}}",
 	"raceCourse.queueLink": "{n, plural, one {# sugestão de percurso para analisar} other {# sugestões de percurso para analisar}}",
 	"races.detailShare": "Partilhar",
+	"races.pageActions": "Ações da prova",
 	"races.detailLinkCopied": "Link copiado.",
 	"races.detailShareFailed": "Não foi possível partilhar nem copiar o link.",
 	"races.detailImportAfterRace": "Pode importar o seu resultado oficial a partir do dia da prova, {date}.",
