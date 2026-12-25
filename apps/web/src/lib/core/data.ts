@@ -20,7 +20,6 @@ import type {
 	JsonObject,
 	OfficialFlag,
 	SegmentEffortDecision,
-	SegmentEffortState,
 	SegmentGateSource,
 	TrackPoint,
 } from '../types';
@@ -248,6 +247,7 @@ import {
 } from '../runs/smoothed_sidecar';
 import { compareLeaderboard } from '../runs/race_leaderboard';
 import { readRankRows } from '../segments/effort_rank';
+import { parseSegmentEffortState, type ReadSegmentEffortState } from '../segments/effort_state';
 import {
 	courseAttribution,
 	parkCourseAttemptFromRow,
@@ -17177,23 +17177,19 @@ export interface AdminSegmentEffort {
 	segment_name: string;
 	time_seconds: number;
 	started_at: string;
-	state: SegmentEffortState;
+	state: ReadSegmentEffortState;
 	state_reason: string | null;
 }
 
 /** One row of `private.segment_effort_state_log`, newest first. */
 export interface SegmentEffortStateLogEntry {
 	id: number;
-	old_state: SegmentEffortState | null;
-	new_state: SegmentEffortState;
+	old_state: ReadSegmentEffortState | null;
+	new_state: ReadSegmentEffortState;
 	reason: string | null;
 	decided_by: string | null;
 	decided_by_name: string | null;
 	decided_at: string;
-}
-
-export function parseSegmentEffortState(raw: unknown): SegmentEffortState {
-	return raw === 'excluded' || raw === 'under_review' || raw === 'unclaimed' ? raw : 'ok';
 }
 
 export async function fetchAdminSegmentEffort(effortId: string): Promise<AdminSegmentEffort | null> {
@@ -17236,7 +17232,7 @@ export async function adminSetSegmentEffortState(
 	effortId: string,
 	state: SegmentEffortDecision,
 	reason: string,
-): Promise<SegmentEffortState | 'unchanged'> {
+): Promise<ReadSegmentEffortState | 'unchanged'> {
 	const { data, error } = await supabase.rpc('admin_set_segment_effort_state', {
 		p_effort_id: effortId,
 		p_state: state,
@@ -17269,7 +17265,7 @@ export async function adminDecideSegmentEffortAppeal(
 	effortId: string,
 	restore: boolean,
 	reason: string,
-): Promise<SegmentEffortState> {
+): Promise<ReadSegmentEffortState> {
 	const { data, error } = await supabase.rpc('admin_decide_segment_effort_appeal', {
 		p_effort_id: effortId,
 		p_restore: restore,

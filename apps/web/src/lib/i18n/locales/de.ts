@@ -7598,6 +7598,8 @@ export const messages = {
 	"admin.reports.effort.stateOk": "In den Bestenlisten",
 	"admin.reports.effort.stateExcluded": "Ausgeschlossen",
 	"admin.reports.effort.stateUnderReview": "In Prüfung",
+	"admin.reports.effort.stateUnknown": "Dieser Seite unbekannter Status",
+	"admin.reports.effort.unknownNote": "Diese Seite kennt den Status dieser Zeit nicht und bietet deshalb keine Aktion an. Lade die Seite neu und versuche es erneut.",
 	"admin.reports.effort.reasonLabel": "Begründung, die der Läufer liest",
 	"admin.reports.effort.reasonPlaceholder": "Diese Zeit steht nicht in der Bestenliste, weil der Lauf als Radfahrt aufgezeichnet wurde.",
 	"admin.reports.effort.reasonHint": "Ein klarer Satz, bis zu 500 Zeichen. Für jede Entscheidung erforderlich.",

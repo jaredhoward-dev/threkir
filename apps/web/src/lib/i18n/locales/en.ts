@@ -7617,6 +7617,8 @@ export const en = {
 	"admin.reports.effort.stateOk": "On the boards",
 	"admin.reports.effort.stateExcluded": "Excluded",
 	"admin.reports.effort.stateUnderReview": "Under review",
+	"admin.reports.effort.stateUnknown": "State not known to this page",
+	"admin.reports.effort.unknownNote": "This page doesn't know this time's state, so it offers no action. Reload the page and try again.",
 	"admin.reports.effort.reasonLabel": "Reason the runner reads",
 	"admin.reports.effort.reasonPlaceholder": "This time is off the board because the run was recorded as a ride.",
 	"admin.reports.effort.reasonHint": "One plain sentence, up to 500 characters. Required for every decision.",
