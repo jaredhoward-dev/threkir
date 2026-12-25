@@ -2624,7 +2624,7 @@
 				{#if adminClubs.length > 0}
 					<div class="publish-row">
 						<label class="publish-label" for="plan-publish-club">{m('planDetail.publishLabel')}</label>
-						<select id="plan-publish-club" bind:value={publishingTo} aria-label={m('planDetail.clubToPublishAria')}>
+						<select id="plan-publish-club" bind:value={publishingTo}>
 							<option value="">{m('planDetail.pickAClub')}</option>
 							{#each adminClubs as c (c.id)}
 								<option value={c.id}>{c.name}</option>

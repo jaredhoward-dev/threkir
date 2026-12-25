@@ -1037,7 +1037,6 @@ export const messages = {
 	"planDetail.restDay": "Jour de repos",
 	"planDetail.restDayHint": "Aucune séance prévue — récupérez et préparez demain.",
 	"planDetail.publishLabel": "Publier comme modèle de club :",
-	"planDetail.clubToPublishAria": "Club de destination",
 	"planDetail.pickAClub": "— choisir un club —",
 	"planDetail.publish": "Publier",
 	"planDetail.calendar": "Calendrier",

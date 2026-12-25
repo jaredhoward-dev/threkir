@@ -4,16 +4,23 @@
 // a screen reader and leaves a sighted reader with nothing once they type.
 //
 // A control passes when one of these is true:
-//  - it sits inside a `<label>` that has content of its own;
+// Content means content a sighted reader gets: text that sits only inside an
+// `sr-only` or `visually-hidden` element is not a visible label, whether the
+// element is the `<label>`, a `<legend>`, a `field-label` or a span inside one.
+//
+//  - it is the first control inside a `<label>` that has content of its own
+//    (a label names one control, so a second box inside it is unnamed; the
+//    other branch of an `{#if}` is the same one control);
 //  - its `id` is the target of a `<label for>` with content, or of a
 //    `MetricLabel`'s `labelFor`;
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
 //    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
 //    The guard checks that the caption row exists, not which cell it is over.
-//  - it is one box of a field made of several: it carries an `aria-label` and
-//    sits inside a `<fieldset>` whose `<legend>` has content, or inside a
-//    `role="group"` element that holds a `field-label` with content. A
-//    `visually-hidden` legend or `field-label` does not count.
+//  - it is one box of a field made of several: it carries an `aria-label`, and
+//    the innermost `<fieldset>` or `role="group"` around it holds at least two
+//    such boxes and has a visible name (a `<legend>` with content, or for a
+//    `role="group"` a `field-label` with content). A lone field under a legend
+//    is an ordinary field and owes a label of its own.
 //
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
@@ -97,13 +104,28 @@ const FORMS = [
 	'routes/settings/upgrade/+page.svelte'
 ];
 
+// Controls on a registered form that have no visible label and wait on one
+// open owner question (#1686): is a toolbar filter exempt, as a search field
+// is? Until it is answered the guard neither passes them as labelled nor makes
+// this sweep decide. `control` is text from the control's own tag. An entry
+// fails once its control has a visible label or is gone, so the list can only
+// shrink; it is not a place for a form field that simply has no label yet.
+const TOOLBAR_FILTERS_AWAITING_OWNER: Record<string, { control: string; why: string }[]> = {
+	'routes/settings/gear/+page.svelte': [
+		{
+			control: 'bind:value={rotationFilter}',
+			why: 'the rotation filter on the gear list bar; its only label is sr-only'
+		}
+	]
+};
+
 const CONTROLS = new Set(['input', 'select', 'textarea']);
 const VOID = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'source', 'track', 'wbr', 'col']);
 const GRID_ROW = 'set-row';
 const GRID_HEAD = 'set-head';
 const GRID_CAP = 'set-cap';
 const GROUP_NAME = 'field-label';
-const HIDDEN = 'visually-hidden';
+const HIDDEN = ['sr-only', 'visually-hidden'];
 
 interface El {
 	name: string;
@@ -189,24 +211,51 @@ function hasClass(el: El, cls: string): boolean {
 	return (attr(el, 'class') ?? '').split(/\s+/).includes(cls);
 }
 
+function hidden(el: El): boolean {
+	return HIDDEN.some((cls) => hasClass(el, cls));
+}
+
 /** True when the element holds something a reader sees: text or an
- * expression, once every nested control's own tag is taken out. */
-function hasContent(el: El, source: string): boolean {
-	const src = markup(source);
+ * expression, once every nested control (a select's options included) and
+ * everything inside a screen-reader-only descendant is taken out. */
+function hasContent(el: El, src: string, els: El[]): boolean {
+	if (hidden(el)) return false;
+	const unseen = els.filter(
+		(d) => d.ancestors.includes(el) && (hidden(d) || CONTROLS.has(d.name))
+	);
 	let body = '';
 	let i = el.bodyStart;
 	while (i < el.end) {
-		if (src[i] === '<' && /[A-Za-z/]/.test(src[i + 1] ?? '')) i = tagEnd(src, i + 1);
+		const skip = unseen.find((d) => d.start === i);
+		if (skip) i = Math.max(skip.end, skip.bodyStart);
+		else if (src[i] === '<' && /[A-Za-z/]/.test(src[i + 1] ?? '')) i = tagEnd(src, i + 1);
 		else body += src[i++];
 	}
 	return body.replace(/\{[#:/@][^}]*\}/g, '').trim().length > 0;
 }
 
+/** True when `b` sits in a later branch of an `{#if}` that `a` is in, so
+ * only one of the two is ever rendered. */
+function alternatives(a: El, b: El, src: string): boolean {
+	const block = /\{([#/]|:else)/g;
+	const between = src.slice(a.start, b.start);
+	let depth = 0;
+	let floor = 0;
+	let m: RegExpExecArray | null;
+	while ((m = block.exec(between))) {
+		if (m[1] === '#') depth++;
+		else if (m[1] === '/') floor = Math.min(floor, --depth);
+		else if (depth === floor) return true;
+	}
+	return false;
+}
+
 export function unlabelledControls(source: string): string[] {
 	const els = parse(source);
+	const src = markup(source);
 	const labelFor = new Set<string>();
 	for (const el of els) {
-		if (el.name === 'label' && hasContent(el, source)) {
+		if (el.name === 'label' && hasContent(el, src, els)) {
 			const target = attr(el, 'for');
 			if (target) labelFor.add(target);
 		}
@@ -220,17 +269,33 @@ export function unlabelledControls(source: string): string[] {
 		els.some(
 			(el) =>
 				el.ancestors.includes(group) &&
-				hasContent(el, source) &&
-				!hasClass(el, HIDDEN) &&
+				hasContent(el, src, els) &&
 				(group.name === 'fieldset'
 					? el.name === 'legend'
 					: attr(group, 'role') === 'group' && hasClass(el, GROUP_NAME))
 		);
+	const groupOf = (el: El): El | undefined =>
+		[...el.ancestors].reverse().find((a) => a.name === 'fieldset' || attr(a, 'role') === 'group');
 	const failures: string[] = [];
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
 		if (attr(el, 'type') === 'hidden') continue;
-		if (el.ancestors.some((a) => a.name === 'label' && hasContent(a, source))) continue;
+		if (
+			el.ancestors.some(
+				(a) =>
+					a.name === 'label' &&
+					hasContent(a, src, els) &&
+					els.every(
+						(c) =>
+							c.start >= el.start ||
+							!CONTROLS.has(c.name) ||
+							!c.ancestors.includes(a) ||
+							alternatives(c, el, src)
+					)
+			)
+		) {
+			continue;
+		}
 		const id = attr(el, 'id');
 		if (id && labelFor.has(id)) continue;
 		if (
@@ -240,7 +305,13 @@ export function unlabelledControls(source: string): string[] {
 		) {
 			continue;
 		}
-		if (attr(el, 'aria-label') && el.ancestors.some(named)) continue;
+		const group = groupOf(el);
+		if (group && attr(el, 'aria-label') && named(group)) {
+			const boxes = els.filter(
+				(c) => CONTROLS.has(c.name) && attr(c, 'aria-label') && groupOf(c) === group
+			);
+			if (boxes.length >= 2) continue;
+		}
 		const line = source.slice(0, el.start).split('\n').length;
 		failures.push(`line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`);
 	}
@@ -254,6 +325,44 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 	assert.equal(unlabelledControls('<label><input type="text" /></label>').length, 1);
 	assert.equal(unlabelledControls('<label for="b">Name</label><input id="a" />').length, 1);
 	assert.equal(
+		unlabelledControls(
+			`<label class="f"><span class="sr-only">{t('a')}</span><select aria-label={t('a')}></select></label>`
+		).length,
+		1,
+		'screen-reader-only text is not a visible label'
+	);
+	assert.equal(
+		unlabelledControls(`<label><select><option>{t('all')}</option></select></label>`).length,
+		1,
+		"a select's options are not its label"
+	);
+	assert.equal(
+		unlabelledControls(`<label class="visually-hidden" for="a">{t('a')}</label><input id="a" />`)
+			.length,
+		1
+	);
+	assert.equal(
+		unlabelledControls(
+			`<div role="group"><span class="field-label"><span class="visually-hidden">{t('a')}</span></span>` +
+				`<input aria-label="b" /><input aria-label="c" /></div>`
+		).length,
+		2
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<label><span>{t('pace')}</span>\n<input placeholder="min" />\n<input placeholder="sec" /></label>`
+		),
+		['line 3: <input placeholder="sec" />'],
+		'a label names only its first control'
+	);
+	assert.equal(
+		unlabelledControls(
+			`<label>{t('a')}{#if x}<input />{/if}{#if y}<b></b>{:else}<input />{/if}</label>`
+		).length,
+		1,
+		'two blocks in one label can both render'
+	);
+	assert.equal(
 		unlabelledControls(`<div class="set-row"><input aria-label={t('a')} /></div>`).length,
 		1,
 		'a grid cell with no caption row has no visible label'
@@ -265,26 +374,51 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 		'a box under a legend still owes its own aria-label'
 	);
 	assert.equal(
-		unlabelledControls(`<fieldset><legend></legend><input aria-label={t('a')} /></fieldset>`).length,
-		1
+		unlabelledControls(
+			`<fieldset><legend></legend><input aria-label={t('a')} /><input aria-label={t('b')} /></fieldset>`
+		).length,
+		2
 	);
 	assert.equal(
 		unlabelledControls(
-			`<fieldset><legend class="visually-hidden">{t('a')}</legend><input aria-label={t('b')} /></fieldset>`
+			`<fieldset><legend>Contact</legend><input aria-label="Email" placeholder="Email" /></fieldset>`
 		).length,
 		1,
+		'a lone field under a legend is a placeholder-only field'
+	);
+	assert.equal(
+		unlabelledControls(
+			`<fieldset><legend>{t('a')}</legend><input aria-label="b" /><input aria-label="c" />` +
+				`<fieldset><legend>{t('d')}</legend><input aria-label="e" /></fieldset></fieldset>`
+		).length,
+		1,
+		'boxes are counted in their innermost group'
+	);
+	assert.equal(
+		unlabelledControls(
+			`<fieldset><legend class="visually-hidden">{t('a')}</legend><input aria-label={t('b')} /><input aria-label={t('c')} /></fieldset>`
+		).length,
+		2,
 		'a hidden legend is not a visible name'
 	);
 	assert.equal(
-		unlabelledControls(`<div role="group" aria-label={n}><input aria-label={t('a')} /></div>`)
-			.length,
-		1,
+		unlabelledControls(
+			`<div role="group" aria-label={n}><input aria-label={t('a')} /><input aria-label={t('b')} /></div>`
+		).length,
+		2,
 		'a group named only by aria-label has no visible name'
 	);
 });
 
 test('the scanner passes a wrapped field, a for/id pair and a captioned grid cell', () => {
 	assert.deepEqual(unlabelledControls(`<label><span>{t('a')}</span><input /></label>`), []);
+	assert.deepEqual(
+		unlabelledControls(
+			`<label>{t('a')} <span class="sr-only">{t('b')}</span><input /></label>`
+		),
+		[],
+		'hidden text beside visible text leaves the label visible'
+	);
 	assert.deepEqual(
 		unlabelledControls(
 			`<label for="{uid}-x"><span>{t('a')}</span></label><div><input id="{uid}-x" onclick={() => go(1)} /></div>`
@@ -319,19 +453,43 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 	assert.deepEqual(
 		unlabelledControls(
 			`<div role="group" aria-label={name}><span class="field-label" aria-hidden="true">{name}</span>` +
-				`<input aria-label={t('a', { step: name })} /></div>`
+				`<input aria-label={t('a', { step: name })} /><span>:</span><input aria-label={t('b', { step: name })} /></div>`
 		),
 		[]
 	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<label>{t('a')}{#if clock}{#if b}<input type="time" />{/if}{:else}<input type="text" />{/if}</label>`
+		),
+		[],
+		'the two branches of one {#if} are one control'
+	);
 	assert.deepEqual(unlabelledControls('<script>const a = "<input />";</script><p>hi</p>'), []);
+});
+
+test('every toolbar filter awaiting the owner is on a registered form', () => {
+	for (const file of Object.keys(TOOLBAR_FILTERS_AWAITING_OWNER)) {
+		assert.ok(FORMS.includes(file), `${file} is not in FORMS`);
+	}
 });
 
 for (const file of FORMS) {
 	test(`${file}: every field has a visible label`, () => {
 		const source = readFileSync(join(SRC, file), 'utf8');
 		assert.ok(/<(input|select|textarea)\b/.test(markup(source)), 'the form has no fields to check');
+		let failures = unlabelledControls(source);
+		for (const { control, why } of TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []) {
+			const waiting = failures.filter((f) => f.includes(control));
+			assert.equal(
+				waiting.length,
+				1,
+				`TOOLBAR_FILTERS_AWAITING_OWNER names "${control}" (${why}), which now has a visible ` +
+					'label or is gone: remove the entry.'
+			);
+			failures = failures.filter((f) => !f.includes(control));
+		}
 		assert.deepEqual(
-			unlabelledControls(source),
+			failures,
 			[],
 			'Give each field a visible label that stays when it is filled in ' +
 				'(docs/architecture/conventions.md § Every field has a visible label).'
