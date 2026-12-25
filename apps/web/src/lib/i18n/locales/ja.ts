@@ -2394,7 +2394,7 @@ export const messages = {
 	"settingsAccount.exporting": "エクスポート中…",
 	"settingsAccount.exportCsv": "すべてのランをエクスポート (CSV)",
 	"settingsAccount.exportJson": "すべてのランをエクスポート (JSON)",
-	"settingsAccount.cloudExportTitle": "ランごとに 1 つの GPX ファイル（GPS と心拍数を含む）をサーバーで作成します。ほかのランニングアプリ用です。",
+	"settingsAccount.cloudExportTitle": "ランごとに1つの GPX ファイル（GPS と心拍数を含む）をサーバーで作成します。ほかのランニングアプリ用です。",
 	"settingsAccount.buildingZip": "zip を作成中…",
 	"settingsAccount.cloudExport": "クラウドエクスポート (GPX zip)",
 	"settingsAccount.cloudExportFootnotePrefix": "クラウドエクスポート",
