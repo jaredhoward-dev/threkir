@@ -56,8 +56,7 @@ Future<PersonalHeat> loadPersonalHeat(
           in await api.getRunsWithTrack(limit: personalHeatMaxTracks)) {
         if (local + paths.length >= personalHeatMaxTracks) break;
         if (localIds.contains(r.id)) continue;
-        final url = r.metadata?['track_url'] as String?;
-        if (url != null && url.isNotEmpty) paths.add(url);
+        if (r.trackUrl.isNotEmpty) paths.add(r.trackUrl);
       }
     } catch (e) {
       // L4: the device's own tracks still draw when the synced list fails.

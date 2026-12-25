@@ -1,10 +1,14 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show ListCard, ListSkeleton;
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+import 'package:ui_kit/ui_kit.dart'
+    show AppTheme, EmptyState, ErrorState, ListCard, ListSkeleton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
@@ -12,6 +16,7 @@ import '../lib/restored_items.dart';
 import '../lib/screens/session_detail_screen.dart';
 import '../lib/screens/sessions_screen.dart';
 import '../lib/widgets/official_badge.dart';
+import 'pump_until.dart';
 import 'worst_case_layout.dart';
 
 SessionPlanRow _plan(String id, String title,
@@ -111,7 +116,44 @@ class _FailThenSucceedApi extends ApiClient {
   }
 }
 
+/// The server as the real [ApiClient] meets it: the fake sits at the http
+/// boundary, so a failed read reaches the screen the way it does on a phone.
+class _FakeHttp extends http.BaseClient {
+  int status = 200;
+  Object body = const <dynamic>[];
+  int reads = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/rest/v1/session_plans')) reads++;
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(body))),
+      status,
+      headers: {'content-type': 'application/json'},
+      request: request,
+    );
+  }
+}
+
+Future<SupabaseClient> _signedIn(_FakeHttp fake) async {
+  final client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
+      httpClient: fake);
+  await client.auth.setInitialSession(jsonEncode({
+    'access_token': 'fake-token',
+    'token_type': 'bearer',
+    'user': {
+      'id': 'u1',
+      'aud': 'authenticated',
+      'app_metadata': <String, dynamic>{},
+      'user_metadata': <String, dynamic>{},
+      'created_at': '2026-01-01T00:00:00Z',
+    },
+  }));
+  return client;
+}
+
 Widget _wrap(Widget child) => MaterialApp(
+      theme: AppTheme.light,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: child,
@@ -211,7 +253,8 @@ void main() {
       final gym = await _gymStore(dir);
       await tester.pumpWidget(
           _wrap(SessionsScreen(api: _FailingApi(), gymStore: gym)));
-      await tester.pump(const Duration(milliseconds: 300));
+      await pumpUntil(tester, () => find.byType(ErrorState).evaluate().isNotEmpty,
+          describe: 'the error state');
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.byType(ListSkeleton), findsNothing);
       expect(find.text("Couldn't load sessions."), findsOneWidget);
@@ -227,11 +270,14 @@ void main() {
       final gym = await _gymStore(dir);
       final api = _FailThenSucceedApi([_plan('p1', 'Morning Flow')]);
       await tester.pumpWidget(_wrap(SessionsScreen(api: api, gymStore: gym)));
-      await tester.pump(const Duration(milliseconds: 300));
+      await pumpUntil(tester, () => find.byType(ErrorState).evaluate().isNotEmpty,
+          describe: 'the error state');
       expect(find.text("Couldn't load sessions."), findsOneWidget);
 
-      await tester.tap(find.byType(FilledButton));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Retry'));
+      await pumpUntil(
+          tester, () => find.text('Morning Flow').evaluate().isNotEmpty,
+          describe: 'the list after Retry');
 
       expect(find.text("Couldn't load sessions."), findsNothing);
       expect(find.text('Morning Flow'), findsOneWidget);
@@ -239,6 +285,66 @@ void main() {
     } finally {
       dir.deleteSync(recursive: true);
     }
+  });
+
+  testWidgets(
+      'a read the server refuses is an error with Retry, never "no session '
+      'plans", and Retry reads again', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('sessions_server_error');
+    final fake = _FakeHttp()
+      ..status = 500
+      ..body = {'code': 'XX000', 'message': 'internal error'};
+    final client = (await tester.runAsync(() => _signedIn(fake)))!;
+    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(client.dispose);
+    final gym = await _gymStore(dir);
+    await tester.pumpWidget(_wrap(
+        SessionsScreen(api: ApiClient.withClient(client), gymStore: gym)));
+    await pumpUntil(tester, () => find.byType(ErrorState).evaluate().isNotEmpty,
+        describe: 'the error state');
+
+    expect(find.text("Couldn't load sessions."), findsOneWidget);
+    expect(find.byType(EmptyState), findsNothing);
+    expect(find.text('No session plans yet.'), findsNothing);
+    expect(fake.reads, 1);
+
+    fake
+      ..status = 200
+      ..body = [
+        {
+          'id': 'p1',
+          'author_id': 'u1',
+          'title': 'Morning Flow',
+          'is_public': false,
+          'created_at': '2026-01-01T00:00:00Z',
+          'updated_at': '2026-01-01T00:00:00Z',
+        },
+      ];
+    await tester.tap(find.text('Retry'));
+    await pumpUntil(
+        tester, () => find.text('Morning Flow').evaluate().isNotEmpty,
+        describe: 'the list after Retry');
+
+    expect(find.byType(ErrorState), findsNothing);
+    expect(fake.reads, 2);
+  });
+
+  testWidgets('a server answer with no plans is the empty state, not an error',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('sessions_server_empty');
+    final fake = _FakeHttp();
+    final client = (await tester.runAsync(() => _signedIn(fake)))!;
+    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(client.dispose);
+    final gym = await _gymStore(dir);
+    await tester.pumpWidget(_wrap(
+        SessionsScreen(api: ApiClient.withClient(client), gymStore: gym)));
+    await pumpUntil(tester, () => find.byType(EmptyState).evaluate().isNotEmpty,
+        describe: 'the empty state');
+
+    expect(find.text('No session plans yet.'), findsOneWidget);
+    expect(find.byType(ErrorState), findsNothing);
+    expect(fake.reads, 1);
   });
 
   testWidgets('detail lists a per-side hold once, and says it is for each side',
