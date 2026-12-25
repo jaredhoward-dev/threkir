@@ -11,7 +11,7 @@
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { clubRoleLabel, joinPolicyLabel, routeSurfaceLabel, rsvpStatusLabel } from '#lib/i18n/enum_labels.svelte.ts';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, tick } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { handleTablistKeydown } from '#lib/util/tablist.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -70,6 +70,9 @@
 	import ClubEditor from '#lib/components/ClubEditor.svelte';
 	import ClubAvatar from '#lib/components/ClubAvatar.svelte';
 	import ClubLogoControl from '#lib/components/ClubLogoControl.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
+	import { clubLogoMenuItems } from '#lib/social/club_logo.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
@@ -189,6 +192,36 @@
 	let isAdmin = $derived(
 		club?.viewer_role === 'owner' || club?.viewer_role === 'admin'
 	);
+
+	let logoControl = $state<ReturnType<typeof ClubLogoControl> | null>(null);
+	let heroActionsEl = $state<HTMLElement | null>(null);
+
+	// Edit club and the logo actions, as on the phone (decisions § 2994).
+	const clubActions = $derived<ActionMenuItem[]>([
+		{
+			id: 'edit',
+			label: tr('clubHome.editClub'),
+			icon: 'edit',
+			onSelect: () => (showEditModal = true),
+			testid: 'club-edit',
+		},
+		...clubLogoMenuItems(!!club?.avatar_url, tr, {
+			pick: () => logoControl?.pick(),
+			remove: () => logoControl?.askRemove(),
+		}),
+	]);
+
+	// Adding the first logo or removing the last one turns two buttons into a
+	// menu or back, which unmounts whichever of them held the focus.
+	async function onLogoChange(url: string | null) {
+		if (!club) return;
+		club = { ...club, avatar_url: url };
+		await tick();
+		if (document.activeElement && document.activeElement !== document.body) return;
+		heroActionsEl
+			?.querySelector<HTMLElement>('[data-testid="club-actions-trigger"], [data-testid="club-logo-change"]')
+			?.focus();
+	}
 	// event_organiser is a delegated role that can manage events without full
 	// admin rights — the DB RLS (is_event_organiser) already permits it.
 	let canManageEvents = $derived(isAdmin || club?.viewer_role === 'event_organiser');
@@ -1026,13 +1059,7 @@
 			<div class="hero-logo">
 				<ClubAvatar {club} size="4.5rem" font="2rem" />
 				{#if isAdmin}
-					<ClubLogoControl
-						clubId={club.id}
-						hasLogo={!!club.avatar_url}
-						onchange={(url) => {
-							if (club) club = { ...club, avatar_url: url };
-						}}
-					/>
+					<ClubLogoControl bind:this={logoControl} clubId={club.id} onchange={onLogoChange} />
 				{/if}
 			</div>
 			<div class="hero-text">
@@ -1113,7 +1140,7 @@
 					</p>
 				{/if}
 			</div>
-			<div class="hero-actions">
+			<div class="hero-actions" bind:this={heroActionsEl}>
 				{#if !club.viewer_role && club.viewer_status === 'pending'}
 					<button class="btn-secondary" disabled>{tr('clubHome.requestPending')}</button>
 				{:else if !club.viewer_role && club.join_policy === 'invite'}
@@ -1152,10 +1179,13 @@
 					</button>
 				{/if}
 				{#if isAdmin}
-					<button class="btn-secondary" type="button" onclick={() => (showEditModal = true)}>
-						<span class="material-symbols" aria-hidden="true">edit</span>
-						{tr('clubHome.editClub')}
-					</button>
+					<ActionMenu
+						items={clubActions}
+						label={tr('clubHome.clubActions')}
+						icon="more_horiz"
+						buttonClass="btn-secondary"
+						testid="club-actions"
+					/>
 				{/if}
 				{#if canShareClub}
 					<button class="btn-secondary" type="button" onclick={shareClub} data-testid="club-share">
@@ -2197,6 +2227,17 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		align-items: stretch;
+	}
+	/* The menu's buttons line up with the column's own, and its trigger fills
+	   the column like them. */
+	.hero-actions :global(.action-buttons) {
+		display: contents;
+	}
+	.hero-actions :global(.action-menu) {
+		display: flex;
+	}
+	.hero-actions :global(.action-menu-trigger) {
+		flex: 1;
 	}
 
 	.badge {

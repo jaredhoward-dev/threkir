@@ -2699,6 +2699,7 @@ export const messages = {
 	"clubEditor.saveChanges": "変更を保存",
 	"clubHome.visitWebsite": "ウェブサイトを見る",
 	"clubHome.editClub": "クラブを編集",
+	"clubHome.clubActions": "クラブの操作",
 	"clubHome.editClubTitle": "クラブを編集",
 	"clubEditor.createClub": "クラブを作成",
 	"clubEvent.claimSubmitted": "申請を送信しました。主催者が確認します。",

@@ -136,9 +136,20 @@ dual-mode), rendered in the club header on web `/clubs/[slug]` + mobile
 
 ### Club logo
 
-`clubs.avatar_url` is the club's logo. On web `/clubs/[slug]` the owner and
-admins see an **Add logo** / **Change logo** button and, once one is set,
-**Remove logo** under the header circle (`ClubLogoControl`). A picked image
+`clubs.avatar_url` is the club's logo. On web `/clubs/[slug]` the header shows
+the logo and nothing else; its actions sit with **Edit club** in the page's
+`ActionMenu`, for the owner and admins, as they do in the phone's overflow menu
+(decisions § 2994). A club with no logo has two actions, so they show as the
+buttons **Edit club** and **Add logo**; once a logo is set they are the
+**Club actions** menu, with **Change logo** and, last and set apart,
+**Remove logo** (`clubLogoMenuItems` in `social/club_logo.ts`).
+`ClubLogoControl` has no buttons of its own: it holds the file input, the crop
+step and the remove confirmation, and the menu calls its `pick` and
+`askRemove`, which do nothing while an upload or a removal runs (an upload
+shows "Uploading…" under the logo). Focus goes back to the menu's trigger when
+a dialog closes, and when the first upload or the removal swaps the buttons
+for the menu or back, the page moves focus to the control that replaced the
+one it was on. A picked image
 goes through the profile photo's crop step (`AvatarCropDialog`, 20 MB source
 cap, re-encoded square JPEG with EXIF dropped), then `uploadClubLogo` stores it
 in the public `avatars` bucket at `clubs/{club_id}/logo.{jpg|png|webp}` and
