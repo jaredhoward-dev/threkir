@@ -44,6 +44,7 @@ const FORMS = [
 	'lib/components/GymExecutionBand.svelte',
 	'lib/components/PlanBreakCard.svelte',
 	'lib/components/PlanCalendarFeedCard.svelte',
+	'lib/components/PlanMetaEditor.svelte',
 	'lib/components/PrivacyZonePicker.svelte',
 	'lib/components/RaceCourseTools.svelte',
 	'lib/components/RaceImportDialog.svelte',
