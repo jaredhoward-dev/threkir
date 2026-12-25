@@ -11,8 +11,8 @@ import 'photo_lightbox.dart';
 
 /// A message's photo (migration 20271213121604): "Preparing photo…" while
 /// the server re-encodes it, the image from a short-lived signed URL once it
-/// is ready (signed again a minute before it expires, and when the app comes
-/// back to the front), a note when the server could not process it, and
+/// is ready (signed again a minute before it expires while the app is in
+/// front, and when it comes back to the front), a note when the server could not process it, and
 /// another when it cannot be read. A failed read stays inside this widget;
 /// the conversation is untouched. Mirrors web's `DmImage.svelte`.
 class DmPhoto extends StatefulWidget {
@@ -34,8 +34,9 @@ class DmPhoto extends StatefulWidget {
 class _DmPhotoState extends State<DmPhoto> {
   DmImageView? _view;
   // The URL the thumbnail draws from. Each signing is a new URL, which the
-  // image cache would download and decode again, so this one is kept until
-  // it fails and only the full-screen viewer takes the renewed URL.
+  // image cache would download and decode again (dropping a download still
+  // in flight), so this one is kept from the first signing until it fails
+  // and only the full-screen viewer takes the renewed URL.
   String? _shownUrl;
   String? _failedUrl;
   bool _retried = false;
@@ -48,9 +49,13 @@ class _DmPhotoState extends State<DmPhoto> {
   @override
   void initState() {
     super.initState();
-    // Timers stand still while the app is suspended, so the URL held for
-    // the full-screen viewer may have lapsed by the time it is back.
+    // Dart timers keep firing in a backgrounded app whose process is alive
+    // (a recording's foreground service keeps it so), so a ready photo's
+    // timer is stopped when the app is hidden and coming back signs again.
     _lifecycle = AppLifecycleListener(
+      onHide: () {
+        if (_view?.status == 'ready') _timer?.cancel();
+      },
       onResume: () {
         if (_view?.status == 'ready') _load();
       },
@@ -85,6 +90,12 @@ class _DmPhotoState extends State<DmPhoto> {
     _timer = Timer(after, _load);
   }
 
+  /// A ready photo is signed again only while the app is in front.
+  void _scheduleReady(Duration after) {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null || state == AppLifecycleState.resumed) _schedule(after);
+  }
+
   /// Counts this check and says when the next one is due.
   Duration _nextCheck() => dmImageRecheckDelay(++_checks);
 
@@ -93,21 +104,30 @@ class _DmPhotoState extends State<DmPhoto> {
     try {
       final view = await widget.api.fetchDmImage(widget.imageId);
       if (!mounted || gen != _gen) return;
+      // Signed within the same second, the URL can come back unchanged and
+      // the image would not be tried again.
+      final unchanged = view?.status == 'ready' &&
+          _shownUrl != null &&
+          _shownUrl == _failedUrl &&
+          view?.url == _shownUrl;
       setState(() {
         _failed = view == null;
         _view = view;
-        if (view?.status == 'ready') {
-          if (_shownUrl == null || _shownUrl == _failedUrl) {
-            _shownUrl = view?.url;
-          } else {
-            _retried = false;
-          }
+        if (view?.status != 'ready' || unchanged) return;
+        if (_shownUrl == null || _shownUrl == _failedUrl) {
+          _shownUrl = view?.url;
+        } else {
+          // The shown URL has stood since the last signing without failing.
+          _retried = false;
+          _checks = 0;
         }
       });
       if (view?.status == 'pending') {
         _schedule(_nextCheck());
+      } else if (unchanged) {
+        _scheduleReady(_nextCheck());
       } else if (view?.status == 'ready') {
-        _schedule(
+        _scheduleReady(
           const Duration(
             seconds:
                 kDmImageSignedUrlSeconds - kDmImageSignedUrlRefreshLeadSeconds,
@@ -123,7 +143,11 @@ class _DmPhotoState extends State<DmPhoto> {
       if (_checks >= kDmImageFastChecks && _view?.status != 'ready') {
         setState(() => _failed = true);
       }
-      _schedule(next);
+      if (_view?.status == 'ready') {
+        _scheduleReady(next);
+      } else {
+        _schedule(next);
+      }
     }
   }
 
@@ -136,7 +160,7 @@ class _DmPhotoState extends State<DmPhoto> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _shownUrl != url) return;
       if (_retried) {
-        _schedule(_nextCheck());
+        _scheduleReady(_nextCheck());
         return;
       }
       _retried = true;
@@ -189,6 +213,9 @@ class _DmPhotoState extends State<DmPhoto> {
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 child: DisplaySizedNetworkImage(
                   shown,
+                  // An Image keeps its last error while a new provider
+                  // loads, which would read as the fresh URL failing.
+                  key: ValueKey(shown),
                   errorBuilder: (_, _, _) {
                     _imageFailed(shown);
                     return Center(
