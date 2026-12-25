@@ -1078,7 +1078,10 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   same message with Retry under the rings, with no `Goal <base> + <exercise>`
   line; `/nutrition/targets` shows it above the derivation, with the
   workouts row and the eat-to total reading Unknown beside the base
-  (decisions § 3322).
+  (decisions § 3322). Under a followed plan, an unread day has no target for
+  a quantity the plan sets differently on a training day (calories, carbs):
+  no ring target, no remaining chip and no adherence panel; protein and fat
+  keep theirs.
 
 ```
   Nutrition                              Wed 4 Jun

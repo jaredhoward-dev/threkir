@@ -985,7 +985,7 @@ Every control on a swept surface carries a one-line explanation (#905 workstream
 
 ### `apps/web/src/lib/form_visible_label_guard.test.ts` — 4 tests
 
-Every field on a swept form has a visible label that stays (decisions § 3250): two scanner self-tests, then one declaration run per form in `FORMS` (`GymEditor.svelte`, `RoutineEditor.svelte`, `RunEditor.svelte`, the run page's edit form) that fails a field with no wrapping `<label>` with content, no `<label for>` or `MetricLabel labelFor` naming its id, and that is not an `aria-label`led cell of a set grid with a caption row. It reads markup, so it proves a caption exists and not that CSS shows it.
+Every field on a swept form has a visible label that stays (decisions § 3250): two scanner self-tests, one test that every entry of `TOOLBAR_FILTERS_AWAITING_OWNER` still names a control with no visible label, then one declaration run per form in `FORMS` (68 files, decisions § 3323) that fails a field with no wrapping `<label>` with content (a label names only its first control), no `<label for>` or `MetricLabel labelFor` naming its id, that is not an `aria-label`led cell of a set grid with a caption row, and that is not one of two or more `aria-label`led boxes under a visible legend or group name. Text inside `sr-only` or `visually-hidden`, and a select's own options, do not count as a label. It reads markup, so it proves a caption exists and not that CSS shows it.
 
 ### `apps/web/tests-e2e/cross-cutting/full-height-panels.spec.ts` — 3 tests
 
