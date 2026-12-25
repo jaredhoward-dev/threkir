@@ -725,6 +725,59 @@ void main() {
       await _unmount(tester);
     }, layoutOnly: true);
 
+    Future<void> signedOutBoardShowsSignIn(
+      WidgetTester tester,
+      Locale locale, {
+      double? textScale,
+    }) async {
+      final Widget board = ParkCourseBoardScreen(
+        api: _ParksApi(viewer: null),
+        listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+        course: _course(name: 'Beaver Lake Trail', distanceM: 3595),
+      );
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: textScale == null
+            ? board
+            : Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: board,
+                ),
+              ),
+      ));
+      await _settle(tester);
+      final signIn = find.widgetWithText(
+          FilledButton, l10nFor(locale).signInRequiredAction);
+      expect(signIn, findsOneWidget);
+      expect(
+        find.ancestor(of: signIn, matching: find.byType(Scrollable)),
+        findsOneWidget,
+        reason: 'Sign in must scroll with the page, not in a box of its own',
+      );
+      await walkScrollable(tester, primaryScrollable(), 'Signed-out board');
+      final page = tester.getRect(primaryScrollable());
+      final button = tester.getRect(signIn);
+      expect(button.top, greaterThanOrEqualTo(page.top));
+      expect(button.bottom, lessThanOrEqualTo(page.bottom),
+          reason: 'Sign in is cut off at the end of the page');
+      expect(button.left, greaterThanOrEqualTo(0));
+      expect(button.right, lessThanOrEqualTo(kWorstCasePhone.width));
+      await _unmount(tester);
+    }
+
+    worstCaseTestWidgets('the signed-out board and its Sign in',
+        signedOutBoardShowsSignIn);
+
+    testWidgets('the signed-out board shows Sign in whole at 320 dp and 1.5x',
+        (tester) async {
+      useWorstCasePhone(tester);
+      await signedOutBoardShowsSignIn(tester, const Locale('en'),
+          textScale: 1.5);
+      expectNoOverflow(tester, 'Signed-out board at 1.5x');
+    });
+
     worstCaseTestWidgets('a closed course and its notices',
         (tester, locale) async {
       await tester.pumpWidget(worstCaseApp(
