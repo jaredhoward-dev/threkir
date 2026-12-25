@@ -2,7 +2,9 @@
 
 A moving figure and a how-to text for a movement in a session plan (issue
 #1692). The app draws the figure from pose data that ships with it: SVG on web,
-a painter on mobile. Nothing is downloaded, so it works with no connection.
+a painter on mobile. The phone bundles the files, so they work with no
+connection. Web loads them as a separate chunk the first time the gate is on,
+so offline they show only if the browser already holds that chunk.
 
 **Status: built for the first routine (15 movements, 14 drawings) and off for
 everyone.** No drawing or text has been checked by someone qualified. The
@@ -132,7 +134,8 @@ the surface colour.
   qualified".
 
 It is turned on in `apps/backend/ops/prod_config.json`, with the sign-off
-link.
+link. Local stacks and CI turn it on in `seed.sql`; production stays off
+until `prod_config.json` changes.
 
 ## Authoring a drawing
 

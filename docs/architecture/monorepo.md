@@ -517,6 +517,10 @@ pnpm gen:dart               # Dart → packages/core_models/lib/src/generated/db
 pnpm gen:types:check
 ```
 
+### After editing an exercise demonstration
+
+After editing a pose or how-to file under `apps/web/src/lib/exercise_demos/`, run `pnpm check:exercise-demos`, then `pnpm gen:exercise-demos` and commit the phone bundle it writes. After changing `pose.ts`, run `pnpm gen:exercise-demo-cases` and port the change to `exercise_demo_pose.dart`. See [exercise_demos.md](../features/exercise_demos.md).
+
 ### Regenerate app icons after editing the mark
 
 The app icon is a single vector master at `assets/icon.svg`. Every platform's
