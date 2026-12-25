@@ -26318,6 +26318,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runCourseInStartBox => 'Dans la zone de départ';
 
   @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
+
+  @override
   String get runCourseTimingHint =>
       'Le chrono se lance quand vous quittez la zone de départ.';
 

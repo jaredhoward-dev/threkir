@@ -6965,6 +6965,7 @@
   "runCourseTimingStartedNamed": "Zeitmessung gestartet: {course}",
   "runCourseToStart": "noch {distance} bis zum Start",
   "runCourseInStartBox": "In der Startbox",
+  "runCourseChipName": "{name} ·",
   "runCourseTimingHint": "Die Zeitmessung startet, sobald du die Startbox verlässt.",
   "runCourseCheckpointLabel": "Kontrollpunkt {number}",
   "runCourseCheckpointPassedLabel": "Kontrollpunkt {number}, passiert",

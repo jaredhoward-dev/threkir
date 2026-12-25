@@ -26246,6 +26246,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runCourseInStartBox => 'In der Startbox';
 
   @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
+
+  @override
   String get runCourseTimingHint =>
       'Die Zeitmessung startet, sobald du die Startbox verlässt.';
 

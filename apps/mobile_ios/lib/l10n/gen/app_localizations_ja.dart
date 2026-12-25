@@ -24425,6 +24425,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runCourseInStartBox => 'スタートボックス内';
 
   @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
+
+  @override
   String get runCourseTimingHint => 'スタートボックスを出ると計測が始まります。';
 
   @override

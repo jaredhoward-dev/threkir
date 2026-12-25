@@ -6965,6 +6965,7 @@
   "runCourseTimingStartedNamed": "Cronometragem iniciada: {course}",
   "runCourseToStart": "{distance} até a largada",
   "runCourseInStartBox": "Na caixa de largada",
+  "runCourseChipName": "{name} ·",
   "runCourseTimingHint": "A cronometragem começa quando você sair da caixa de largada.",
   "runCourseCheckpointLabel": "Ponto de controle {number}",
   "runCourseCheckpointPassedLabel": "Ponto de controle {number}, concluído",

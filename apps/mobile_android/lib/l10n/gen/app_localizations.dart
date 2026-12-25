@@ -40301,6 +40301,12 @@ abstract class AppLocalizations {
   /// **'In the start box'**
   String get runCourseInStartBox;
 
+  /// The run screen's top chip while following a park course: the course's short name and the mark that separates it from the distance to go, which follows it on the same line (or wraps under it).
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ·'**
+  String runCourseChipName(String name);
+
   /// Shown big over the map, spoken and announced once when a recording starts on a followed park course whose timing has not started: the course time starts on leaving the start box, not at Start.
   ///
   /// In en, this message translates to:
