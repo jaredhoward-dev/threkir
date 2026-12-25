@@ -671,7 +671,7 @@ export async function ingestActivity(
 			user_id: userId,
 			started_at: act.start_date,
 			distance_m: Math.round(act.distance),
-			duration_s: act.moving_time || act.elapsed_time,
+			duration_s: storedStravaDurationS(act),
 			source: 'strava',
 			// activity_type is a real column now (F3 / 20261207_001), no
 			// longer a metadata key. is_dnf defaults to false at the DB.
@@ -998,6 +998,37 @@ export function isCrossProviderDuplicate(
 		if (larger === 0 || diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
 	}
 	return false;
+}
+
+/// The duration a Strava activity is stored with, which is what a later
+/// upload of the same run is compared with.
+export function storedStravaDurationS(act: Pick<StravaActivity, 'moving_time' | 'elapsed_time'>): number {
+	return act.moving_time || act.elapsed_time;
+}
+
+/// A run from Strava: its start, distance and the duration it is stored with
+/// (0 when it has none).
+export interface StravaEffort extends RunIdentity {
+	durationS: number;
+}
+
+/// Whether `candidate` is one of `held` uploaded to Strava a second time (a
+/// watch and a phone): the same start and distance, and under way at the same
+/// moment. Start and distance alone are not enough inside one account: each
+/// repeat of a track session is its own activity, two 400 m repeats start
+/// within the window and measure the same, and nobody is on two runs at once
+/// (decisions § 3315). The same answers as the worker's `IsOtherStravaUpload`
+/// and the archive importers, pinned by
+/// `fixtures/strava_other_upload_cases.json`.
+export function isOtherStravaUpload(candidate: StravaEffort, held: readonly StravaEffort[]): boolean {
+	if (!Number.isFinite(candidate.startedAtMs) || candidate.distanceM <= 0) return false;
+	return held.some((h) => {
+		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];
+		return (
+			second.startedAtMs < first.startedAtMs + first.durationS * 1000 &&
+			isCrossProviderDuplicate(candidate, [h])
+		);
+	});
 }
 
 /// A raw `{ id, started_at, distance_m }` row as PostgREST returns it; `id`
