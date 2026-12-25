@@ -39,6 +39,7 @@ import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/widgets/race_stop_sheet.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'pre_run_dialogs.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart';
@@ -869,6 +870,46 @@ void main() {
               reason: 'a tap on $key lands on something else');
         }
       });
+
+    recordingWidgetTest('while a run records nothing is filled, the map '
+        'carries only its round stack, and every other control is in the '
+        'stats panel (issue #1631 rules 5 and 6)', (tester) async {
+      await pumpRunScreen(tester);
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      tester.takeException();
+
+      final map = find.byType(LiveRunMap);
+      final panel = find.byType(CollapsiblePanel);
+      expect(find.byKey(const ValueKey('live-run-map-zoom-out')), findsOneWidget);
+      expect(filledPrimaries(tester), isEmpty);
+      expect(controlsOnMapBesidesTheStack(tester, map), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(AppBar), findsNothing);
+      final controls = find.byWidgetPredicate(
+          (w) => w is ButtonStyleButton || w is IconButton || w is RawChip);
+      for (final e in controls.evaluate()) {
+        final own = find.byWidget(e.widget);
+        expect(
+          find.descendant(of: map, matching: own).evaluate().isNotEmpty ||
+              find.descendant(of: panel, matching: own).evaluate().isNotEmpty,
+          isTrue,
+          reason: '${e.widget.runtimeType} is neither the map\'s stack nor '
+              'in the stats panel',
+        );
+      }
+    });
     }
 
     for (final (screen, bar) in const [
