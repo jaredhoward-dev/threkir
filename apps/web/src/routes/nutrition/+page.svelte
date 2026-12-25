@@ -1969,7 +1969,7 @@
 		border-top: 1px solid var(--color-border);
 	}
 	.exercise-unknown > span:not(.material-symbols) { flex: 1; min-width: 12rem; }
-	.exercise-unknown .material-symbols { color: var(--color-danger); flex-shrink: 0; }
+	.exercise-unknown .material-symbols { color: var(--color-danger-text); flex-shrink: 0; }
 	.breakdown-icon { font-size: 1.05rem; color: var(--color-warning-text); flex-shrink: 0; }
 
 	/* Water tracker — segmented pips give a glanceable fill level the bare
