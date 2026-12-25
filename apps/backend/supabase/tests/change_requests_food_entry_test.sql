@@ -157,7 +157,7 @@ select is((select v - array['change_id', 'expires_at', 'started_at'] from t wher
   jsonb_build_object('kind', 'food', 'entry_id', pg_temp.id('0f02'), 'action', 'delete', 'fields', null, 'status', 'waiting', 'repeated', false),
   'asking to delete an entry waits for the runner');
 select is(pg_temp.day_kcal(), 580::numeric, 'and deletes nothing');
-select is(pg_temp.answer((select v from t where k = 'gone')), 'applied', 'the runner approves it');
+select is(pg_temp.answer((select v from t where k = 'gone')), 'applied', 'the runner approves the delete');
 select is((select row((select count(*) from food_log where id = pg_temp.id('0f02')),
                       (select count(*) from deleted_items where item_kind = 'food' and item_id = pg_temp.id('0f02')))::text), '(0,1)',
   'the entry is in the trash');

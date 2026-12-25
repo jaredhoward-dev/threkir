@@ -196,7 +196,7 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'gone'),
   jsonb_build_object('kind', 'gym_routine', 'routine_id', pg_temp.id('0406'), 'action', 'delete', 'fields', null, 'status', 'waiting', 'repeated', false),
   'a delete is asked for');
 select is(pg_temp.routine('0406'), (select v from t where k = 'routine6'), 'and asking deletes nothing');
-select is(pg_temp.answer((select v from t where k = 'gone')), 'applied', 'the runner approves it');
+select is(pg_temp.answer((select v from t where k = 'gone')), 'applied', 'the runner approves the delete');
 select is((select row(pg_temp.routine('0406') is null, (select count(*) from deleted_items d where d.item_kind = 'gym_routine' and d.item_id = pg_temp.id('0406')))::text),
   '(t,1)', 'the routine is off its tables and in the trash');
 select is(pg_temp.undo((select v from t where k = 'gone')), 'undone', 'the runner restores it');

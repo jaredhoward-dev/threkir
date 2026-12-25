@@ -166,7 +166,7 @@ select is(pg_temp.undo((select v from t where k = 'ask')), 'undone', 'the runner
 select is(pg_temp.run('0401'), (select v from t where k = 'run0'), 'and the run is back as it was');
 select is(pg_temp.public_reads('0401'), '1,1', 'public again');
 select is((select count(*)::int from run_kudos where run_id = pg_temp.id('0401')) + (select count(*)::int from run_comments where run_id = pg_temp.id('0401')), 2,
-  'with its kudos and comments');
+  'with its kudos and comments back');
 select is((select count(*)::int from change_requests where item_id = pg_temp.id('0401')), 0, 'and the request went with the restore');
 
 -- ── 3. Changed since the app asked ──

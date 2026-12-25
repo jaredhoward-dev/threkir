@@ -113,7 +113,7 @@ select is(pg_temp.session_row(), (select v from t where k = 'before'), 'and its 
 insert into t select 'delete', pg_temp.app($$mcp_request_gym_workout_delete('6d400000-0000-4000-8000-0000000001a1', 'pgtap-schange-03')$$);
 select is((select row(v ->> 'action', v ->> 'status')::text from t where k = 'delete'), '(delete,waiting)', 'a delete waits too');
 select is(pg_temp.runner(format('answer_change_request(%L, true)', (select v ->> 'change_id' from t where k = 'delete'))) #>> '{}',
-  'applied', 'the runner says yes');
+  'applied', 'the runner says yes to the delete');
 select is((select count(*)::integer from gym_workouts where id = '6d400000-0000-4000-8000-0000000001a1'), 0, 'the session is gone from the log');
 select pg_temp.runner($$restore_deleted_item('gym_workout', '6d400000-0000-4000-8000-0000000001a1')$$);
 select is(pg_temp.session_row(), (select v from t where k = 'before'), 'a restore brings back the same session');

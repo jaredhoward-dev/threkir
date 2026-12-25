@@ -297,8 +297,8 @@ select throws_ok($$ select mcp_log_body_weight('{"request_id":"gate-00005","amou
   'an app approved on an older page saves no weight');
 select throws_ok($$ select mcp_set_nutrition_plan('{"title":"Base","target_calories":2400}') $$, 'MCPF1',
   'The Threkir page the runner approved this app on did not list this. They can connect the app again and choose Allow on the Threkir page that opens.',
-  'and sets no plan');
-select is(mcp_nutrition_plan(), null::jsonb, 'and reads none');
+  'and an app approved on an older page sets no plan');
+select is(mcp_nutrition_plan(), null::jsonb, 'and an app approved on an older page reads none');
 reset role;
 
 select * from finish();
