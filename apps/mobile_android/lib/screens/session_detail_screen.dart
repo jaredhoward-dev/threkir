@@ -682,6 +682,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                                   style: theme.textTheme.bodyLarge,
                                 ),
                               ),
+                              ExerciseHowToEntry(name: item.movementName),
                               const SizedBox(width: AppSpace.sm),
                               // As wide as it needs, so every amount ends at the edge.
                               ConstrainedBox(

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
@@ -19,6 +21,8 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
 	const routineId = $derived(page.params.id ?? '');
+
+	const demos = exerciseDemoLibrary();
 
 	let detail = $state<GymRoutineDetail | null>(null);
 	let authorHandle = $state<string | null>(null);
@@ -183,6 +187,7 @@
 				{#each detail.exercises as ex (ex.id)}
 					<li class="exercise-card">
 						<span class="exercise-name">{ex.exercise_name}</span>
+						<ExerciseDemoLink library={demos.current} name={ex.exercise_name} />
 						<table class="set-table">
 							<thead>
 								<tr>
@@ -267,6 +272,9 @@
 	}
 	.exercise-name {
 		font-weight: 600;
+	}
+	.exercise-card :global(.demo-link) {
+		align-self: flex-start;
 	}
 	.set-table {
 		border-collapse: collapse;

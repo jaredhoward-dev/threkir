@@ -772,6 +772,8 @@ Behind `exercise_demos`, which the local seed turns on ([exercise_demos.md](../f
 5. Dark theme, a 320 px wide window, and 2x text on a 320 dp phone: nothing clipped.
 6. Reduced motion (the browser setting, Android "Remove animations", iOS "Reduce Motion"): one still pose, nothing moving.
 7. Phone offline after one visit online: the figure still shows. Sign out and in as another account while offline: no figure.
+8. Outside the player: the session plan page, the exercise picker, the workout form (type "Squat"), the gym session runner, your routine's page and an official routine's preview each show "How to do it" beside a movement with a drawing (a text button on web, an icon button on the phone) and nothing beside "Hip Thrust". It opens the figure with its text; closing it returns to where you were, and tapping it in the picker does not pick the row.
+9. With the flag off (`update private.feature_flags set enabled = false where name = 'exercise_demos'` on a local stack), none of those surfaces shows it.
 
 ## Cross-platform fixture contract
 

@@ -10,6 +10,8 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import { metricName } from '#lib/metrics/metric_name.ts';
 	import { getWeightUnit, parseWeight, weightInputValue, weightUnitLabel } from '#lib/format/units.svelte.ts';
 	import type { PrefillExercise } from '#lib/gym/gym_routine.ts';
@@ -56,6 +58,7 @@
 		oncancel,
 	}: Props = $props();
 	const uid = $props.id();
+	const demos = exerciseDemoLibrary();
 
 	const SET_TYPES: GymSetType[] = ['warmup', 'working', 'dropset', 'amrap', 'failure', 'backoff'];
 	const MODALITIES: GymExerciseModality[] = ['weight_reps', 'time', 'distance', 'bodyweight_reps'];
@@ -325,6 +328,7 @@
 							<span class="material-symbols" aria-hidden="true">close</span>
 						</button>
 					</div>
+					<ExerciseDemoLink library={demos.current} name={ex.name} />
 					{#if ei === 0}
 						<span class="field-hint" id="{uid}-exercise-hint">{t('gym.routine.exerciseNameHint')}</span>
 					{/if}
