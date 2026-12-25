@@ -258,6 +258,48 @@ void main() {
       expect(r.alreadyHere, 1);
     });
 
+    test('one run uploaded twice with no time in either row is added once, '
+        'by the time its file spans', () async {
+      const halfHour = '''<?xml version="1.0"?>
+<gpx version="1.1" creator="test"><trk><trkseg>
+  <trkpt lat="47.37" lon="8.54"><ele>400</ele><time>2024-03-01T06:30:00Z</time></trkpt>
+  <trkpt lat="47.371" lon="8.541"><ele>405</ele><time>2024-03-01T07:00:00Z</time></trkpt>
+</trkseg></trk></gpx>''';
+      FullStravaRow untimed(int n, String time, {String file = ''}) =>
+          FullStravaRow(
+            id: _id(n),
+            date: 'Mar 1, 2024, $time AM',
+            name: 'Activity $n',
+            file: file,
+            elapsedS: 0,
+            movingS: 0,
+          );
+      final r = await readWholeArchive(
+          writeStravaZip('${dir.path}/strava.zip', {
+        'activities.csv': utf8.encode(fullStravaCsv([
+          untimed(1, '6:30:00', file: 'activities/1.gpx'),
+          untimed(2, '6:30:00', file: 'activities/2.gpx'),
+        ])),
+        'activities/1.gpx': utf8.encode(halfHour),
+        'activities/2.gpx': utf8.encode(halfHour),
+      }));
+      expect(r.runs.map((x) => (x.externalId, x.duration.inSeconds)),
+          [('strava:${_id(1)}', 1800)]);
+      expect(r.alreadyHere, 1);
+
+      // With no file there is no span: neither lasted any time, so both are
+      // kept.
+      final bare = await readWholeArchive(
+          writeStravaZip('${dir.path}/bare.zip', {
+        'activities.csv': utf8.encode(fullStravaCsv([
+          untimed(3, '8:30:00'),
+          untimed(4, '8:30:00'),
+        ])),
+      }));
+      expect(bare.runs.map((x) => x.duration.inSeconds), [0, 0]);
+      expect(bare.alreadyHere, 0);
+    });
+
     test('a repeat is added when the one before it is already here from '
         'Strava, and the other upload of a run already here is not',
         () async {

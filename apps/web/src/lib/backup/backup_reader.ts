@@ -70,18 +70,42 @@ const GPX_DOWNLOAD_CREATORS: readonly string[] = ['Runonward', 'Threkir'];
 /// the root or one folder down.
 const GPX_DOWNLOAD_MEMBER = /^(?:[^/]+\/)?runs\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.gpx$/i;
 
+/// The largest `runs/<id>.gpx` the probe will open, by the size the zip
+/// declares, and how much of it the probe reads: the root element opens the
+/// file. The phone's `kGpxProbeMaxMemberBytes` and `kGpxProbeHeadBytes` in
+/// `backup.dart` are the same figures.
+export const GPX_PROBE_MAX_MEMBER_BYTES = 16 * 1024 * 1024;
+export const GPX_PROBE_HEAD_BYTES = 4096;
+
+/// The `creator` on the root element of the GPX that `head` opens, or null.
+/// Reads the first `<gpx` only and stops at its `>`, so a file of many
+/// unclosed `<gpx ` costs one pass. The phone's `gpxCreatorIn` applies the
+/// same rule.
+export function gpxCreatorIn(head: string): string | null {
+	const open = /<gpx\b/.exec(head);
+	if (open === null) return null;
+	const close = head.indexOf('>', open.index);
+	if (close < 0) return null;
+	return /\screator="([^"]*)"/.exec(head.slice(open.index, close + 1))?.[1] ?? null;
+}
+
 /// Whether `zip` is a GPX-only download written before it carried a
 /// `manifest.json`. Both the member name and the file's own `creator` must be
 /// this app's: another service's export can hold a GPX this app wrote, as a
-/// file the runner once uploaded there, and that export is not ours.
+/// file the runner once uploaded there, and that export is not ours. A member
+/// too large to open is not recognised, never an error: the zip is then
+/// whatever it was before this probe existed.
 export async function isManifestlessGpxDownload(
-	zip: Pick<ZipArchive, 'paths' | 'text'>
+	zip: Pick<ZipArchive, 'paths' | 'size' | 'head'>
 ): Promise<boolean> {
 	const member = zip.paths.find((p) => GPX_DOWNLOAD_MEMBER.test(p));
 	if (member === undefined) return false;
-	const root = /<gpx\b[^>]*>/.exec((await zip.text(member)) ?? '')?.[0] ?? '';
-	const creator = /\screator="([^"]*)"/.exec(root)?.[1];
-	return creator !== undefined && GPX_DOWNLOAD_CREATORS.includes(creator);
+	const size = zip.size(member);
+	if (size === null || size > GPX_PROBE_MAX_MEMBER_BYTES) return false;
+	const head = await zip.head(member, GPX_PROBE_HEAD_BYTES);
+	if (head === null) return false;
+	const creator = gpxCreatorIn(new TextDecoder().decode(head));
+	return creator !== null && GPX_DOWNLOAD_CREATORS.includes(creator);
 }
 
 type BackupZip = Pick<ZipArchive, 'text' | 'bytes'>;

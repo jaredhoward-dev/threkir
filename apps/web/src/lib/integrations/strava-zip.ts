@@ -29,7 +29,8 @@ import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
-import { isCrossProviderDuplicate, isImportDuplicate, type RunIdentity } from './garmin_dedupe';
+import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
+import { isOtherUpload, storedDurationS, type StravaEffort } from './strava_other_upload';
 import { gunzipBlob } from '../util/gunzip';
 import { resolveStravaTrackMember } from './strava_track_member';
 import {
@@ -250,10 +251,9 @@ export async function importStravaZip(
 			) {
 				progress.skipped++;
 			} else {
-				const before = progress.imported;
-				await importOne(store, archive, row, activityType, startedAt, shoes, progress);
-				if (progress.imported > before && (row.distanceM ?? 0) > 0) {
-					fromStrava.push(effortOf(row, startedAt));
+				const durationS = await importOne(store, archive, row, activityType, startedAt, shoes, progress);
+				if (durationS !== null && (row.distanceM ?? 0) > 0) {
+					fromStrava.push({ ...effortOf(row, startedAt), durationS });
 				}
 			}
 			if (progress.firstStart === null || startedAt < progress.firstStart) progress.firstStart = startedAt;
@@ -270,35 +270,15 @@ export async function importStravaZip(
 	return progress;
 }
 
-/// A Strava activity's start, distance and how long it lasted.
-interface StravaEffort extends RunIdentity {
-	durationS: number;
-}
-
+/// A row being read, before its file is opened: a row with no time of its own
+/// is under way with nothing that starts after it. Once the run is stored, the
+/// duration it was stored with stands in ([storedDurationS]).
 function effortOf(row: StravaExportRow, startedAt: string): StravaEffort {
 	return {
 		startedAtMs: Date.parse(startedAt),
 		distanceM: Math.round(row.distanceM ?? 0),
 		durationS: row.durationS ?? 0,
 	};
-}
-
-/// Whether [candidate] is one of [held] uploaded to Strava a second time (a
-/// watch and a phone): the same start and distance, and under way at the same
-/// moment. The id alone does not say, since each upload has its own. Start
-/// and distance alone are not enough inside one account: each repeat of a
-/// track session is its own activity, two 400 m repeats start within the
-/// window and measure the same, and nobody is on two runs at once. The phone
-/// applies the same rule (`KnownEfforts` in `cross_source_dedup.dart`).
-function isOtherUpload(candidate: StravaEffort, held: readonly StravaEffort[]): boolean {
-	if (!Number.isFinite(candidate.startedAtMs) || candidate.distanceM <= 0) return false;
-	return held.some((h) => {
-		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];
-		return (
-			second.startedAtMs < first.startedAtMs + first.durationS * 1000 &&
-			isCrossProviderDuplicate(candidate, [h])
-		);
-	});
 }
 
 interface ActivityTrack {
@@ -375,8 +355,9 @@ async function importOne(
 	startedAt: string,
 	shoes: readonly ShoeLike[],
 	progress: StravaZipProgress,
-): Promise<void> {
+): Promise<number | null> {
 	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable } = await readTrack(archive, row);
+	const durationS = storedDurationS(row.durationS, track);
 	const photos = photoPaths(archive, row);
 	const entry = { name: row.name || row.id, startedAt };
 
@@ -410,7 +391,7 @@ async function importOne(
 		saved = await store.saveRun({
 			started_at: startedAt,
 			distance_m: Math.max(0, Math.round(runDistanceM)),
-			duration_s: Math.round(row.durationS ?? 0),
+			duration_s: durationS,
 			elevation_m: row.elevationGainM !== null && row.elevationGainM > 0 ? Math.round(row.elevationGainM) : null,
 			source: 'strava',
 			activity_type: activityType,
@@ -433,13 +414,13 @@ async function importOne(
 		// read the list.
 		if (isDuplicateKeyError(err)) {
 			progress.skipped++;
-			return;
+			return null;
 		}
 		throw err;
 	}
 	if (saved === null) {
 		progress.trashed++;
-		return;
+		return null;
 	}
 	progress.imported++;
 	progress.droppedPhotos += photos.dropped;
@@ -459,6 +440,7 @@ async function importOne(
 		}
 	}
 	await uploadPhotos(store, archive, saved.id, photos.kept, entry, progress);
+	return durationS;
 }
 
 /// A run already here under its Strava id, given what an earlier import or a

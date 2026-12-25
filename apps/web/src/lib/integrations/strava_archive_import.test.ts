@@ -21,6 +21,10 @@ import {
 } from './strava-zip';
 import { toExistingRun } from './strava-zip-dedupe';
 import type { ShoeLike } from './strava_gear';
+import { installDomParser } from './xml_test_dom';
+
+// node has no DOMParser; the GPX members below need one.
+installDomParser();
 
 const HEADER =
 	'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Activity Gear,Filename,Elapsed Time,Distance,Elapsed Time,Moving Time,Distance,Elevation Gain,Media';
@@ -209,6 +213,42 @@ test('one run uploaded to Strava twice, by a watch and by a phone, is added once
 		account,
 	);
 	assert.deepEqual([later.imported, later.skipped], [2, 1]);
+});
+
+const GPX_HALF_HOUR = `<?xml version="1.0"?>
+<gpx version="1.1" creator="test"><trk><trkseg>
+  <trkpt lat="47.37" lon="8.54"><ele>400</ele><time>2019-03-10T01:15:00Z</time></trkpt>
+  <trkpt lat="47.371" lon="8.541"><ele>405</ele><time>2019-03-10T01:45:00Z</time></trkpt>
+</trkseg></trk></gpx>`;
+
+test('one run uploaded twice with no time in either row is added once, by the time its file spans', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', seconds: 0, file: 'activities/1.gpx' },
+				{ id: '2', seconds: 0, file: 'activities/2.gpx' },
+			]),
+			'activities/1.gpx': GPX_HALF_HOUR,
+			'activities/2.gpx': GPX_HALF_HOUR,
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.skipped], [1, 1]);
+	assert.deepEqual(account.runs.map((r) => [r.input.external_id, r.input.duration_s]), [['strava:1', 1800]]);
+
+	// With no file there is no span: neither lasted any time, so both are kept.
+	const bare = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '3', date: 'Mar 12, 2019, 1:15:00 AM', seconds: 0 },
+				{ id: '4', date: 'Mar 12, 2019, 1:15:00 AM', seconds: 0 },
+			]),
+		}),
+		account,
+	);
+	assert.deepEqual([bare.imported, bare.skipped], [2, 0]);
+	assert.deepEqual(account.runs.slice(1).map((r) => r.input.duration_s), [0, 0]);
 });
 
 test('a map that did not upload is reported, and running the archive again fills it in', async () => {
