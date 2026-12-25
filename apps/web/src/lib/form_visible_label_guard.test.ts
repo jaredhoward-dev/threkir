@@ -12,10 +12,12 @@
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
 //    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
 //    The guard checks that the caption row exists, not which cell it is over.
-//  - it is one box of a field made of several: it carries an `aria-label` and
-//    sits inside a `<fieldset>` whose `<legend>` has content, or inside a
-//    `role="group"` element that holds a `field-label` with content. A
-//    `visually-hidden` legend or `field-label` does not count.
+//  - it is one box of a field made of several: it carries an `aria-label`, and
+//    the innermost `<fieldset>` or `role="group"` around it holds at least two
+//    such boxes and has a visible name (a `<legend>` with content, or for a
+//    `role="group"` a `field-label` with content). A lone field under a legend
+//    is an ordinary field and owes a label of its own. A `visually-hidden`
+//    legend or `field-label` does not count.
 //
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
@@ -245,6 +247,8 @@ export function unlabelledControls(source: string): string[] {
 					? el.name === 'legend'
 					: attr(group, 'role') === 'group' && hasClass(el, GROUP_NAME))
 		);
+	const groupOf = (el: El): El | undefined =>
+		[...el.ancestors].reverse().find((a) => a.name === 'fieldset' || attr(a, 'role') === 'group');
 	const failures: string[] = [];
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
@@ -274,7 +278,13 @@ export function unlabelledControls(source: string): string[] {
 		) {
 			continue;
 		}
-		if (attr(el, 'aria-label') && el.ancestors.some(named)) continue;
+		const group = groupOf(el);
+		if (group && attr(el, 'aria-label') && named(group)) {
+			const boxes = els.filter(
+				(c) => CONTROLS.has(c.name) && attr(c, 'aria-label') && groupOf(c) === group
+			);
+			if (boxes.length >= 2) continue;
+		}
 		const line = source.slice(0, el.start).split('\n').length;
 		failures.push(`line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`);
 	}
@@ -313,20 +323,38 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 		'a box under a legend still owes its own aria-label'
 	);
 	assert.equal(
-		unlabelledControls(`<fieldset><legend></legend><input aria-label={t('a')} /></fieldset>`).length,
-		1
+		unlabelledControls(
+			`<fieldset><legend></legend><input aria-label={t('a')} /><input aria-label={t('b')} /></fieldset>`
+		).length,
+		2
 	);
 	assert.equal(
 		unlabelledControls(
-			`<fieldset><legend class="visually-hidden">{t('a')}</legend><input aria-label={t('b')} /></fieldset>`
+			`<fieldset><legend>Contact</legend><input aria-label="Email" placeholder="Email" /></fieldset>`
 		).length,
 		1,
+		'a lone field under a legend is a placeholder-only field'
+	);
+	assert.equal(
+		unlabelledControls(
+			`<fieldset><legend>{t('a')}</legend><input aria-label="b" /><input aria-label="c" />` +
+				`<fieldset><legend>{t('d')}</legend><input aria-label="e" /></fieldset></fieldset>`
+		).length,
+		1,
+		'boxes are counted in their innermost group'
+	);
+	assert.equal(
+		unlabelledControls(
+			`<fieldset><legend class="visually-hidden">{t('a')}</legend><input aria-label={t('b')} /><input aria-label={t('c')} /></fieldset>`
+		).length,
+		2,
 		'a hidden legend is not a visible name'
 	);
 	assert.equal(
-		unlabelledControls(`<div role="group" aria-label={n}><input aria-label={t('a')} /></div>`)
-			.length,
-		1,
+		unlabelledControls(
+			`<div role="group" aria-label={n}><input aria-label={t('a')} /><input aria-label={t('b')} /></div>`
+		).length,
+		2,
 		'a group named only by aria-label has no visible name'
 	);
 });
@@ -367,7 +395,7 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 	assert.deepEqual(
 		unlabelledControls(
 			`<div role="group" aria-label={name}><span class="field-label" aria-hidden="true">{name}</span>` +
-				`<input aria-label={t('a', { step: name })} /></div>`
+				`<input aria-label={t('a', { step: name })} /><span>:</span><input aria-label={t('b', { step: name })} /></div>`
 		),
 		[]
 	);
