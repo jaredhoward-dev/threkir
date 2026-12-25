@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { RUN_SOURCES } from '../runs/source_badge';
 import {
 	CLAUDE_HIDDEN_RUN_SOURCES,
 	coachWeeklyTotals,
@@ -61,4 +62,36 @@ test('weekly totals: newest first, empty weeks kept, a late evening run on its l
 	);
 	const utc = coachWeeklyTotals(runs, '2026-06-17', 'UTC', 'monday', 3);
 	assert.equal(utc[0].distance_m, 13_000, 'in UTC the same run falls on Monday');
+});
+
+test('weekly totals count every activity type and every source, as the connector\'s activity_count and distance_km do', () => {
+	const at = '2026-06-16T12:00:00.000Z';
+	const byType = [
+		{ started_at: at, distance_m: 10_000, source: 'app', activity_type: 'run' },
+		{ started_at: at, distance_m: 40_000, source: 'app', activity_type: 'cycle' },
+		{ started_at: at, distance_m: 3_000, source: 'app', activity_type: 'walk' },
+		{ started_at: at, distance_m: 7_000, source: 'app', activity_type: 'hike' },
+		{ started_at: at, distance_m: 2_000, source: 'app', activity_type: 'stroller' },
+	];
+	assert.equal(RUN_SOURCES.length, 8);
+	const bySource = RUN_SOURCES.map((source) => ({
+		started_at: at,
+		distance_m: 5_000,
+		source,
+		activity_type: 'run',
+	}));
+	const [week] = coachWeeklyTotals([...byType, ...bySource], '2026-06-17', 'UTC', 'monday', 1);
+	assert.deepEqual(week, {
+		week_start: '2026-06-15',
+		in_progress: true,
+		activities: 13,
+		distance_m: 102_000,
+		claude_cannot_see_activities: 4,
+		claude_cannot_see_m: 20_000,
+	});
+
+	const strava = { started_at: at, distance_m: 30_000, source: 'strava', activity_type: 'cycle' };
+	const [withRide] = coachWeeklyTotals([...byType, strava], '2026-06-17', 'UTC', 'monday', 1);
+	assert.equal(withRide.distance_m, 92_000, 'an imported ride adds its distance too');
+	assert.equal(withRide.claude_cannot_see_m, 30_000);
 });
