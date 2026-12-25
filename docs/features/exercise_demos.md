@@ -120,8 +120,9 @@ is interpolated on its own.
   exactly the mean speed would surge above it on the way and visibly slow
   down before the join. The format has no such curve.
 - **A planted limb.** Its angles at a pass-through keyframe come from where
-  the foot or hand has to be, not from a share of the travel, so a small jump
-  in their speed remains at each join and the foot or hand drifts a little
+  the foot or hand has to be, not from a share of the travel, so a jump
+  in their speed remains at each join (up to about three to one in `squat`
+  and `push-up`) and the foot or hand drifts a little
   between keyframes. More pass-through keyframes make both smaller.
 
 `squat` and `push-up` use the second pattern: each way is four spans of equal
