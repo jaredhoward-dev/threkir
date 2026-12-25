@@ -204,7 +204,7 @@
 			{mode === 'scheduled' ? m('raceStart.scheduledNotYet') : m('raceStart.selfTimedNotYet')}
 		</p>
 		{#if isDirector}
-			<button type="button" class="btn btn-primary-sm" onclick={onarm} disabled={busy || working} data-testid="race-arm-early">
+			<button type="button" class="btn btn-secondary btn-sm" onclick={onarm} disabled={busy || working} data-testid="race-arm-early">
 				{m('raceStart.armEarly')}
 			</button>
 		{/if}
@@ -283,7 +283,7 @@
 		<div class="attempt" data-testid="self-timed-banner" data-attempt={attempt}>
 			{#if attempt === 'join'}
 				<p>{m('raceStart.joinHint')}</p>
-				<button type="button" class="btn btn-primary-sm" onclick={onjoin} disabled={busy} data-testid="self-timed-join">
+				<button type="button" class="btn btn-secondary btn-sm" onclick={onjoin} disabled={busy} data-testid="self-timed-join">
 					{courseCount > 1 ? m('raceStart.joinChooseCourse') : m('raceStart.joinAndAttempt')}
 				</button>
 			{:else if attempt === 'choose_course'}

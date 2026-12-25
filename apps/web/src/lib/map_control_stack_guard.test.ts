@@ -1001,6 +1001,24 @@ test("the route page's heading is one filled button, Drive and one menu: its pag
 	assert.match(source, /data-testid="route-delete-confirm-dialog"/);
 });
 
+/// The components a page draws in `markup` that fill a button in the page
+/// itself, before any dialog of their own. A count of `btn-primary` in the
+/// page's source misses every one of them.
+function inPageFills(source: string, markup: string, atLeast: number): string[] {
+	const drawn = new Set(markup.match(/<[A-Z]\w+/g)?.map((tag) => tag.slice(1)));
+	const imports = [...source.matchAll(/import (\w+) from '#lib\/(components\/[\w/]+\.svelte)'/g)].filter(([, name]) => drawn.has(name));
+	assert.ok(imports.length >= atLeast, 'the page no longer imports its components the way this reads them');
+	const fills: string[] = [];
+	for (const [, name, file] of imports) {
+		const child = byPath.get(`lib/${file}`);
+		assert.ok(child, `${name} is drawn by the page but ${file} is missing`);
+		const body = child.slice(child.indexOf('</script>'), child.includes('<style') ? child.lastIndexOf('<style') : undefined);
+		const before = body.split(/<(?:Modal|ConfirmDialog|dialog)\b/)[0];
+		if (!/Dialog$/.test(name) && /btn-primary/.test(before)) fills.push(`lib/${file}`);
+	}
+	return fills.sort();
+}
+
 /// A component the route page draws in the page itself that still fills a
 /// button, and who answers for it. Everything else it imports fills nothing.
 const ROUTE_PAGE_FILLS: Record<string, string> = {
@@ -1028,23 +1046,8 @@ test("the route page fills one button whichever forms are open: the preview, els
 		'with both forms open the details Save is the filled button and the review Submit steps down',
 	);
 
-	const drawn = new Set(markup.match(/<[A-Z]\w+/g)?.map((tag) => tag.slice(1)));
-	const imports = [...source.matchAll(/import (\w+) from '#lib\/(components\/[\w/]+\.svelte)'/g)].filter(([, name]) => drawn.has(name));
-	assert.ok(imports.length >= 15, 'the route page no longer imports its components the way this test reads them');
-	const seen = new Set<string>();
-	for (const [, name, file] of imports) {
-		const child = byPath.get(`lib/${file}`);
-		assert.ok(child, `${name} is drawn by the route page but ${file} is missing`);
-		const body = child.slice(child.indexOf('</script>'), child.includes('<style') ? child.lastIndexOf('<style') : undefined);
-		const before = body.split(/<(?:Modal|ConfirmDialog|dialog)\b/)[0];
-		if (/Dialog$/.test(name) || !/btn-primary/.test(before)) continue;
-		seen.add(`lib/${file}`);
-		assert.ok(
-			ROUTE_PAGE_FILLS[`lib/${file}`],
-			`${name} fills a button on the route page, which already fills one: make its submit tonal (btn-secondary), as SegmentsPanel's is`,
-		);
-	}
-	assert.deepEqual([...seen].sort(), Object.keys(ROUTE_PAGE_FILLS).sort(), 'ROUTE_PAGE_FILLS names a component that no longer fills a button; drop it');
+	const seen = inPageFills(source, markup, 15);
+	assert.deepEqual(seen, Object.keys(ROUTE_PAGE_FILLS).sort(), 'a component the route page draws fills a button of its own (make its submit tonal, btn-secondary, as SegmentsPanel\'s is), or ROUTE_PAGE_FILLS names one that no longer does');
 
 	for (const [file, submit] of [
 		['lib/components/SegmentsPanel.svelte', /<button class="btn btn-secondary btn-sm" type="submit"/],
@@ -1054,6 +1057,66 @@ test("the route page fills one button whichever forms are open: the preview, els
 	] as const) {
 		assert.match(byPath.get(file) ?? '', submit, `${file}: the composer's submit is tonal, a step above its outlined Cancel`);
 	}
+});
+
+test("the event page fills one button: the race director's next control around the start, else the paid Register, else a class's Log as workout (rule 6)", () => {
+	const source = byPath.get('routes/clubs/[slug]/events/[id]/+page.svelte');
+	assert.ok(source);
+	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, '');
+	const from = all.indexOf('</EmptyState>');
+	const to = all.indexOf('\n<Modal');
+	assert.ok(from > 0 && to > from, 'the event page no longer has the loaded branch and the dialogs after it that this test reads');
+	const markup = all.slice(from, to);
+
+	const yields = "class=\"btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta\"";
+	assert.equal(markup.split(yields).length - 1, 3, 'sign in to register, Claim and Register each give the fill to the race control');
+	assert.match(markup, /class="btn \{racePrimary === 'arm' \? 'btn-primary' : 'btn-secondary'\} btn-sm"[^<]*?data-testid="race-arm"/, 'Arm race is filled around the start and tonal days ahead');
+	assert.match(markup, /class="btn \{racePrimary === 'go' \? 'btn-primary' : 'btn-outline'\} btn-sm race-go"[^<]*?data-testid="race-go"/);
+	assert.match(markup, /class="btn \{registerFills \? 'btn-outline' : 'btn-primary'\}"\s+data-testid="log-as-workout"/);
+	assert.equal(markup.match(/btn-primary/g)?.length, 6, 'a button on the event page is filled outright, or a seventh can be');
+	assert.doesNotMatch(markup, /class="btn btn-danger"[^>]*btn-primary/);
+	assert.match(markup, /class="btn btn-danger" onclick=\{\(\) => handleEnd\('finished'\)\}/, 'End race is never the filled button');
+
+	assert.match(source, /racePrimary = \$derived\(\s*raceDirectorPrimary\(\{/);
+	assert.match(source, /registerFills = \$derived\(\s*!isPast &&\s*!!pricing &&\s*activeException === null &&\s*registerButtonDrawn\(/);
+	assert.match(markup, /\{:else if !isPast && pricing\}\s*<div class="register-box"/, 'registerFills no longer says when the register box is drawn');
+
+	for (const [testid, cls] of [
+		['occurrence-refunds-retry', 'btn btn-outline btn-sm'],
+		['event-post-submit', 'btn btn-secondary'],
+		['open-board', 'btn btn-outline btn-sm'],
+		['event-submit-my-time', 'btn btn-outline btn-sm'],
+		['edit-result-save', 'btn btn-secondary btn-sm'],
+		['import-results-confirm', 'btn btn-secondary btn-sm'],
+	]) {
+		const tag = markup.match(new RegExp(`<(?:button|a)\\b[^<]*?data-testid="${testid}"`))?.[0];
+		assert.ok(tag?.includes(`class="${cls}"`), `${testid} is ${cls.includes('outline') ? 'outlined' : 'tonal'}: it is never the reason someone opened the event`);
+	}
+
+	assert.deepEqual(inPageFills(source, markup, 8), [], 'a component the event page draws fills a button beside the page\'s own');
+	for (const [path, text] of byPath) {
+		if (!path.endsWith('.svelte') || path.startsWith('routes/runs/')) continue;
+		assert.doesNotMatch(
+			text,
+			/btn-primary-sm/,
+			`${path}: btn-primary-sm was the event page's own filled class and is styled nowhere else; use btn-secondary or btn-outline with btn-sm, or btn-primary on the page's one filled button`,
+		);
+	}
+});
+
+test("a posted group run fills one button: I'm going until it is answered, else sign in to go (rule 6)", () => {
+	const source = byPath.get('routes/events/[id]/GroupRunView.svelte');
+	assert.ok(source);
+	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style'));
+	const markup = all.slice(all.indexOf('</EmptyState>'), all.indexOf('<ReportDialog'));
+	assert.ok(markup.length > 0, 'the group run page no longer has the loaded branch this test reads');
+	assert.equal(markup.match(/btn-primary/g)?.length, 2);
+	assert.match(
+		markup,
+		/\{#if myId\}\s*<button[^>]*class:btn-primary=\{!going\}\s+class:btn-secondary=\{going\}[\s\S]*?\{:else\}\s*<a class="btn btn-primary"[^>]*data-testid="group-run-sign-in"/,
+		'the answer is filled until it is given, and a signed-out reader has the sign-in in its place',
+	);
+	assert.deepEqual(inPageFills(source, markup, 3), []);
 });
 
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {
