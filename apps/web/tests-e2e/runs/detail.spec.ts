@@ -387,6 +387,33 @@ test.describe('/runs/[id]', () => {
 		}
 	});
 
+	test('Download GPX says the file comes back only as a route', async ({ page }) => {
+		const planted = await insertRun({
+			user_id: USER_A.id,
+			distance_m: 400,
+			duration_s: 120,
+			is_public: false,
+			track: [
+				{ lat: -37.8, lng: 144.96, ts: '2026-05-10T08:00:00Z' },
+				{ lat: -37.799, lng: 144.96, ts: '2026-05-10T08:01:00Z' },
+				{ lat: -37.798, lng: 144.96, ts: '2026-05-10T08:02:00Z' }
+			]
+		});
+		try {
+			await page.goto(`/runs/${planted}`);
+			const button = page.locator('button[title="Download GPX"]');
+			await expect(button).toBeEnabled({ timeout: 15_000 });
+			const downloadPromise = page.waitForEvent('download');
+			await button.click();
+			expect((await downloadPromise).suggestedFilename()).toMatch(/\.gpx$/);
+			await expect(
+				page.locator('.toast', { hasText: 'can come back in as a route, but not as a run' })
+			).toBeVisible();
+		} finally {
+			await deleteRun(planted);
+		}
+	});
+
 	test('Share dialog Cancel keeps the run private (consent gate)', async ({
 		page,
 		context
