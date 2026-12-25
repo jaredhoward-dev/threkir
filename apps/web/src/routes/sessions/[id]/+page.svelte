@@ -762,8 +762,8 @@
 
 		{#if isOwner && !plan.club_id && adminClubs.length > 0}
 			<section class="publish-row">
-				<span class="publish-label">{t('session.publishLabel')}</span>
-				<select bind:value={publishingTo} aria-label={t('session.publishLabel')}>
+				<label class="publish-label" for="session-publish-club">{t('session.publishLabel')}</label>
+				<select id="session-publish-club" bind:value={publishingTo}>
 					<option value="">{t('session.publishPick')}</option>
 					{#each adminClubs as c (c.id)}
 						<option value={c.id}>{c.name}</option>

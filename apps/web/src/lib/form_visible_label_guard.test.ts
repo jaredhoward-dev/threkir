@@ -10,6 +10,10 @@
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
 //    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
 //    The guard checks that the caption row exists, not which cell it is over.
+//  - it is one box of a field made of several: it carries an `aria-label` and
+//    sits inside a `<fieldset>` whose `<legend>` has content, or inside a
+//    `role="group"` element that holds a `field-label` with content. A
+//    `visually-hidden` legend or `field-label` does not count.
 //
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
@@ -23,10 +27,74 @@ import { fileURLToPath } from 'node:url';
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const FORMS = [
+	'lib/components/AvatarCropDialog.svelte',
+	'lib/components/ChallengeEditor.svelte',
+	'lib/components/ChallengeInviteLink.svelte',
+	'lib/components/CheckpointManager.svelte',
+	'lib/components/ClubVerificationCard.svelte',
+	'lib/components/CoachPlanEditCard.svelte',
+	'lib/components/ConfirmDialog.svelte',
+	'lib/components/ConnectorLevelPicker.svelte',
+	'lib/components/CourseAlerts.svelte',
+	'lib/components/DateOfBirthInput.svelte',
+	'lib/components/DriveCourseButton.svelte',
+	'lib/components/EventEditor.svelte',
+	'lib/components/FundraiserEditor.svelte',
+	'lib/components/GearBackfillModal.svelte',
 	'lib/components/GymEditor.svelte',
+	'lib/components/GymExecutionBand.svelte',
+	'lib/components/PlanBreakCard.svelte',
+	'lib/components/PlanCalendarFeedCard.svelte',
+	'lib/components/PlanMetaEditor.svelte',
+	'lib/components/PrivacyZonePicker.svelte',
+	'lib/components/RaceCourseTools.svelte',
+	'lib/components/RaceImportDialog.svelte',
+	'lib/components/RaceListingEditor.svelte',
+	'lib/components/RaceStartModeFields.svelte',
+	'lib/components/RaceStartModePanel.svelte',
+	'lib/components/ReportDialog.svelte',
+	'lib/components/RouteConditions.svelte',
+	'lib/components/RouteMarkerEditor.svelte',
 	'lib/components/RoutineEditor.svelte',
 	'lib/components/RunEditor.svelte',
-	'routes/runs/[id]/+page.svelte'
+	'lib/components/RunGearChips.svelte',
+	'lib/components/RunRaceResult.svelte',
+	'lib/components/SegmentsPanel.svelte',
+	'lib/components/SessionCheckinPrompt.svelte',
+	'lib/components/SessionPlanEditor.svelte',
+	'lib/components/StravaClubsSection.svelte',
+	'lib/components/StreamerOverlayCard.svelte',
+	'lib/components/parks/BoardFlagDialog.svelte',
+	'lib/components/parks/ParkCourseActivityDialog.svelte',
+	'lib/components/parks/ParkCourseAppealDialog.svelte',
+	'lib/components/parks/ParkCourseReportDialog.svelte',
+	'lib/components/WorkoutEditor.svelte',
+	'routes/admin/club-verification/+page.svelte',
+	'routes/admin/park-alerts/+page.svelte',
+	'routes/admin/reports/+page.svelte',
+	'routes/auth/confirm-age/+page.svelte',
+	'routes/clubs/[slug]/events/[id]/board/+page.svelte',
+	'routes/clubs/join/[token]/+page.svelte',
+	'routes/coaching/athletes/[id]/+page.svelte',
+	'routes/fundraisers/[id]/+page.svelte',
+	'routes/gym/routines/[id]/+page.svelte',
+	'routes/onboarding/+page.svelte',
+	'routes/plans/[id]/+page.svelte',
+	'routes/plans/library/[id]/+page.svelte',
+	'routes/plans/new/+page.svelte',
+	'routes/routes/[id]/roadbook/+page.svelte',
+	'routes/runs/[id]/+page.svelte',
+	'routes/safety/confirm/+page.svelte',
+	'routes/sessions/[id]/+page.svelte',
+	'routes/settings/account/data/+page.svelte',
+	'routes/settings/body/+page.svelte',
+	'routes/settings/display/+page.svelte',
+	'routes/settings/gear/+page.svelte',
+	'routes/settings/notifications/+page.svelte',
+	'routes/settings/recording/+page.svelte',
+	'routes/settings/safety/+page.svelte',
+	'routes/settings/training/+page.svelte',
+	'routes/settings/upgrade/+page.svelte'
 ];
 
 const CONTROLS = new Set(['input', 'select', 'textarea']);
@@ -34,6 +102,8 @@ const VOID = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'source', 'tra
 const GRID_ROW = 'set-row';
 const GRID_HEAD = 'set-head';
 const GRID_CAP = 'set-cap';
+const GROUP_NAME = 'field-label';
+const HIDDEN = 'visually-hidden';
 
 interface El {
 	name: string;
@@ -146,6 +216,16 @@ export function unlabelledControls(source: string): string[] {
 	const hasCaptionRow = els.some(
 		(el) => hasClass(el, GRID_CAP) && el.ancestors.some((a) => hasClass(a, GRID_HEAD))
 	);
+	const named = (group: El): boolean =>
+		els.some(
+			(el) =>
+				el.ancestors.includes(group) &&
+				hasContent(el, source) &&
+				!hasClass(el, HIDDEN) &&
+				(group.name === 'fieldset'
+					? el.name === 'legend'
+					: attr(group, 'role') === 'group' && hasClass(el, GROUP_NAME))
+		);
 	const failures: string[] = [];
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
@@ -160,6 +240,7 @@ export function unlabelledControls(source: string): string[] {
 		) {
 			continue;
 		}
+		if (attr(el, 'aria-label') && el.ancestors.some(named)) continue;
 		const line = source.slice(0, el.start).split('\n').length;
 		failures.push(`line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`);
 	}
@@ -176,6 +257,29 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 		unlabelledControls(`<div class="set-row"><input aria-label={t('a')} /></div>`).length,
 		1,
 		'a grid cell with no caption row has no visible label'
+	);
+	assert.equal(
+		unlabelledControls(`<fieldset><legend>{t('a')}</legend><input placeholder="h" /></fieldset>`)
+			.length,
+		1,
+		'a box under a legend still owes its own aria-label'
+	);
+	assert.equal(
+		unlabelledControls(`<fieldset><legend></legend><input aria-label={t('a')} /></fieldset>`).length,
+		1
+	);
+	assert.equal(
+		unlabelledControls(
+			`<fieldset><legend class="visually-hidden">{t('a')}</legend><input aria-label={t('b')} /></fieldset>`
+		).length,
+		1,
+		'a hidden legend is not a visible name'
+	);
+	assert.equal(
+		unlabelledControls(`<div role="group" aria-label={n}><input aria-label={t('a')} /></div>`)
+			.length,
+		1,
+		'a group named only by aria-label has no visible name'
 	);
 });
 
@@ -202,6 +306,20 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 		unlabelledControls(
 			`<div class="set-head"><span class="set-cap">{t('a')}</span></div>` +
 				`<div class="set-row"><input aria-label={t('gym.w', { unit: u() })} /></div>`
+		),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<fieldset><legend>{t('a')} <span class="hint">{u}</span></legend>` +
+				`<div class="pace-row"><input aria-label={t('b')} /><input aria-label={t('c')} /></div></fieldset>`
+		),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<div role="group" aria-label={name}><span class="field-label" aria-hidden="true">{name}</span>` +
+				`<input aria-label={t('a', { step: name })} /></div>`
 		),
 		[]
 	);

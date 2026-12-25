@@ -2049,7 +2049,7 @@ Every create / edit editor (`ClubEditor`, `EventEditor`, `RunEditor`, `GymEditor
 - **Optional is said in the label** with `.optional`, not in the placeholder or the help text.
 - Exempt: a search field (`AppSearchField`), and a one-box composer (a comment, a chat message) whose send button says what it is.
 
-`apps/web/src/lib/form_visible_label_guard.test.ts` checks the forms in its `FORMS` list (the gym workout and routine editors, the manual run form and `/runs/[id]`'s edit form): a field there with no `<label>` around it, no `<label for>` and no caption row over its grid fails (decisions § 3250). It reads markup, so it proves a caption exists, not that the layout shows it; a form not in the list has not been swept, and adding it is how the sweep grows.
+`apps/web/src/lib/form_visible_label_guard.test.ts` checks the forms in its `FORMS` list (read the list rather than repeating it here): a field there fails unless it has a `<label>` around it, a `<label for>`, a caption row over its grid, or, as one box of several, its own `aria-label` under a `<legend>` or a `role="group"`'s `.field-label` (decisions § 3250, § 3323). It reads markup, so it proves a caption exists, not that the layout shows it; a form not in the list has not been swept, and adding it is how the sweep grows.
 
 ### How much help text a form shows
 
