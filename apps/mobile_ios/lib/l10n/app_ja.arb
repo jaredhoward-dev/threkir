@@ -187,6 +187,7 @@
   "importHealthRoutesDenied": "地図へのアクセスは許可されませんでした。インポートは概要のみのままです。ヘルスコネクトでいつでも変更できます。",
   "importHealthRoutesAdding": "インポートしたアクティビティに地図を追加中…",
   "importHealthRoutesAdded": "{count, plural, =0{地図を追加できませんでした。} other{{count}件のアクティビティに地図を追加しました。}}",
+  "importHealthCopiesAddedOnce": "{count}件のランは{label}に2つずつあったため、1つだけ追加しました。",
   "peopleFollowFailedBanner": "フォローを更新できませんでした：{error}",
   "peopleSearchHint": "名前でランナーを検索",
   "peopleClearSearchTooltip": "検索をクリア",

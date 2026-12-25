@@ -888,6 +888,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras estaban dos veces en $label y se añadieron una sola vez.',
+      one:
+          '$count carrera estaba dos veces en $label y se añadió una sola vez.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String peopleFollowFailedBanner(Object error) {
     return 'No se pudo actualizar el seguimiento: $error';
   }

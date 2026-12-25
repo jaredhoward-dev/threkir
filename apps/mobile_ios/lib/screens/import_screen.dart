@@ -375,20 +375,16 @@ class _ImportScreenState extends State<ImportScreen> {
     Map<String, List<Waypoint>> tracks, {
     required List<Run> otherCopies,
   }) async {
-    // Hydrate only the runs a released route can actually fill — the summary
-    // index carries source + external_id + the effort, so the whole history
-    // is filtered before touching disk.
-    final candidates = <Run>[];
-    for (final summary in widget.runStore.summaryRuns) {
-      final sessionId = HealthConnectImporter.sessionIdOf(summary);
-      if (sessionId == null) continue;
-      if (!tracks.containsKey(sessionId) &&
-          !otherCopies.any((copy) => isAggregatorCopy(summary, copy))) {
-        continue;
-      }
-      final full = await widget.runStore.runById(summary.id);
-      if (full != null && full.track.isEmpty) candidates.add(full);
-    }
+    // Open only the runs a released route can actually fill: the summary
+    // index carries source, external_id and the effort, so the whole history
+    // is filtered first, and the store skips a run its index knows has a map.
+    final candidates = await widget.runStore.tracklessRuns([
+      for (final summary in widget.runStore.summaryRuns)
+        if (HealthConnectImporter.sessionIdOf(summary) case final sessionId?
+            when tracks.containsKey(sessionId) ||
+                otherCopies.any((copy) => isAggregatorCopy(summary, copy)))
+          summary.id,
+    ]);
 
     final filled = HealthConnectImporter.runsWithBackfilledTracks(
         candidates, tracks,
@@ -631,6 +627,12 @@ class _ImportScreenState extends State<ImportScreen> {
         noGpsNote: noGpsNote,
         l10n: l10n,
       );
+      final addedOnce =
+          savedRuns.where((r) => batch.hadCopies.contains(r.id)).length;
+      if (addedOnce > 0) {
+        _status =
+            '$_status\n${l10n.importHealthCopiesAddedOnce(addedOnce, label)}';
+      }
       if (alreadyStoredCount > 0) {
         _status = '$_status\n${l10n.importStatusAlreadyHere(alreadyStoredCount)}';
       }

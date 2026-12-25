@@ -621,6 +621,7 @@ void main() {
       LocalRunStore store, {
       required Future<HealthConnectImport> Function() workouts,
       Future<HealthConnectRoutes> Function()? routes,
+      ApiClient? api,
     }) async {
       await tester.binding.setSurfaceSize(const Size(800, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -630,6 +631,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: ImportScreen(
             runStore: store,
+            apiClient: api,
             requestHealthPermissionFn: () async => true,
             fetchHealthWorkoutsFn: workouts,
             requestHealthRoutePermissionFn: () async => true,
@@ -681,6 +683,87 @@ void main() {
           unorderedEquals(['from-watch-app', 'next-day']));
       expect(find.textContaining(l10n.importStatusImported(2, label)),
           findsOneWidget);
+      expect(
+          find.textContaining(l10n.importHealthCopiesAddedOnce(1, label)),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'a run that was there twice and is already stored is not reported as '
+        'added once', (tester) async {
+      final store = await _makeStore();
+      final source =
+          Platform.isIOS ? RunSource.healthkit : RunSource.healthconnect;
+      Run copy(String id, int startSecond, double metres) => Run(
+            id: id,
+            startedAt: DateTime.utc(2026, 4, 15, 7, 0, startSecond),
+            duration: const Duration(minutes: 50),
+            distanceMetres: metres,
+            track: const [],
+            source: source,
+            externalId: 'health:$id',
+          );
+      await tester.runAsync(() => store.save(copy('from-watch-app', 0, 10000)));
+      await pumpHealth(
+        tester,
+        store,
+        workouts: () async => (
+          runs: [
+            copy('from-watch-app', 0, 10000),
+            copy('from-other-app', 20, 10090),
+          ],
+          withheldSessionIds: <String>{},
+          failures: newImportFailureLog(),
+        ),
+      );
+
+      await _tapUntil(
+          tester, find.widgetWithText(FilledButton, 'Import from $label'),
+          until: () => tester
+              .any(find.textContaining(RegExp(r'Imported \d+ runs? from'))),
+          describe: 'the health import to finish');
+
+      expect(store.summaryRuns, hasLength(1));
+      expect(find.textContaining('twice'), findsNothing);
+    });
+
+    testWidgets(
+        'a heart rate taken from the copy left out is not kept without '
+        'health-data consent', (tester) async {
+      final store = await _makeStore();
+      Run copy(String id, int startSecond, double? bpm) => Run(
+            id: id,
+            startedAt: DateTime.utc(2026, 4, 15, 7, 0, startSecond),
+            duration: const Duration(minutes: 50),
+            distanceMetres: 10000,
+            track: const [],
+            source: Platform.isIOS
+                ? RunSource.healthkit
+                : RunSource.healthconnect,
+            externalId: 'health:$id',
+            metadata: {if (bpm != null) MetadataKeys.avgBpm: bpm},
+          );
+      await pumpHealth(
+        tester,
+        store,
+        api: _Account(false),
+        workouts: () async => (
+          runs: [copy('kept', 0, null), copy('left-out', 20, 151)],
+          withheldSessionIds: <String>{},
+          failures: newImportFailureLog(),
+        ),
+      );
+
+      await _tapUntil(
+          tester, find.widgetWithText(FilledButton, 'Import from $label'),
+          until: () => tester
+              .any(find.textContaining(RegExp(r'Imported \d+ runs? from'))),
+          describe: 'the health import to finish');
+
+      final stored = await tester.runAsync(() => store.runById('kept'));
+      expect(stored, isNotNull);
+      expect(runHasHeartRate(stored!), isFalse);
+      expect(find.text(l10n.importHeartRateNotKept(1)), findsOneWidget);
     });
 
     Run session(String id, int startSecond, double metres,

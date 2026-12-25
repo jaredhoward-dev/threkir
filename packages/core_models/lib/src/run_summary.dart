@@ -3,6 +3,7 @@ import 'metadata_keys.dart';
 import 'run.dart';
 import 'run_altitude.dart';
 import 'run_source.dart';
+import 'waypoint.dart';
 
 /// A lightweight projection of a [Run] carrying only the scalar fields the
 /// local-store consumers read off the full history — never the GPS [Run.track]
@@ -43,6 +44,14 @@ class RunSummary {
   final String? title;
   final bool synced;
 
+  /// Whether the run's file holds a track: true, false, or null when that is
+  /// not known. A row of an index written before this was carried reads as
+  /// null, and a reader must then open the run to find out; it is never read
+  /// as true. Unlike `title`, a missing value does not send the store through
+  /// a rebuild: not knowing costs one file read, where a missing title hid a
+  /// run from search.
+  final bool? hasTrack;
+
   const RunSummary({
     required this.id,
     required this.startedAt,
@@ -59,6 +68,7 @@ class RunSummary {
     this.createdByUserId,
     this.title,
     this.synced = false,
+    this.hasTrack,
   });
 
   /// A [Run.metadata] value of the expected type, or null.
@@ -96,6 +106,8 @@ class RunSummary {
       createdByUserId: _string(meta?[MetadataKeys.createdByUserId]),
       title: _string(meta?[MetadataKeys.title]),
       synced: synced,
+      // What `Run.toJson` writes to the file, which drops unencodable points.
+      hasTrack: finiteWaypoints(run.track).isNotEmpty,
     );
   }
 
@@ -117,6 +129,7 @@ class RunSummary {
         createdByUserId: createdByUserId,
         title: title,
         synced: value,
+        hasTrack: hasTrack,
       );
 
   /// A copy carrying [userId] as its owner tag.
@@ -136,6 +149,28 @@ class RunSummary {
         createdByUserId: userId,
         title: title,
         synced: synced,
+        hasTrack: hasTrack,
+      );
+
+  /// A copy that knows whether the run's file holds a track, for a store that
+  /// has just read the file of a row whose index did not say.
+  RunSummary withHasTrack(bool value) => RunSummary(
+        id: id,
+        startedAt: startedAt,
+        duration: duration,
+        distanceMetres: distanceMetres,
+        source: source,
+        activityType: activityType,
+        externalId: externalId,
+        avgBpm: avgBpm,
+        elevationM: elevationM,
+        indoor: indoor,
+        routeId: routeId,
+        lastModifiedAt: lastModifiedAt,
+        createdByUserId: createdByUserId,
+        title: title,
+        synced: synced,
+        hasTrack: value,
       );
 
   /// A track-less [Run] rebuilt from the carried scalars, with the
@@ -188,6 +223,7 @@ class RunSummary {
         'created_by_user_id': createdByUserId,
         'title': title,
         'synced': synced,
+        'has_track': ?hasTrack,
       };
 
   /// A field the index cannot be read without, as its own named refusal.
@@ -255,6 +291,7 @@ class RunSummary {
         createdByUserId: j['created_by_user_id'] as String?,
         title: title,
         synced: j['synced'] == true,
+        hasTrack: switch (j['has_track']) { final bool known => known, _ => null },
       );
 
   static RunSource _sourceFromName(String? name) {
