@@ -2213,7 +2213,7 @@ platforms:
   a keyboard and a screen reader follow: each block is a snippet in
   `[course]/+page.svelte`, placed once per arrangement, and one
   `MediaQuery('min-width: 72rem')` picks the arrangement and sets the
-  `two-columns` class the styles follow (decisions § DECISION_COURSE_PAGE).
+  `two-columns` class the styles follow (decisions § 3301).
   The styles never reorder
   (`order:`, `display: contents`, grid placement);
   `parks/course_page_order_guard.test.ts` holds both orders and that rule.

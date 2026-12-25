@@ -294,7 +294,7 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   [§ Where each key is edited on web](#where-each-key-is-edited-on-web).
 
   **With storage off** (a private window that refuses storage, blocked site
-  data, a full quota; decisions § DECISION_DEVICE_ID): `deviceIdentity()`
+  data, a full quota; decisions § 3305): `deviceIdentity()`
   returns `saved: false` and an id that lives in memory until the page is
   closed or reloaded. Nothing throws, and nothing per-device reaches the
   server: `loadSettings` neither reads nor provisions a

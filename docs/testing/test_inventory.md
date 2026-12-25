@@ -698,11 +698,11 @@ The centre button's long-press start-options sheet (decisions § 1892, § 1897):
 
 The minimum-data account on every mobile surface that derives a number from a run (issue #1161 round 3): run detail, a history row, the history list sorted fastest-first, and Home's card stack, each fed a 10 s / 3 m run over a two-point, one-point or empty track, a 0 m run with a one-point or empty track, and a 0 s / 0 m run, in km and in mi, as a run and as a ride, and on Home under a weekly goal on every target, once for every fixture and once for a week of only 0 m runs. Each case asserts no exception, the honest missing-value spelling (`--:--` for a pace, `--` for a speed), and a clean text sweep. The sweep is `test/rendered_text_sweep.dart`: it collects every `RichText`, `EditableText`, `Semantics` label and `Tooltip` message, offstage included, and fails on `NaN`, `Infinity`, `∞` or a negative zero (`-0`, `-0.00`, `-0:00`, U+2212 too) while letting a date, `UTC-0`, `-0.05` and a `-0:30` delta through; the suite's first two tests pin that pattern so a sweep that matches nothing cannot pass silently. The surfaces are pumped on a 400 × 9000 surface so every lazily-built list child is laid out and swept. Nine declarations, 41 cases once the fixture loops expand.
 
-### `apps/mobile_android/test/group_conversations_test.dart` — 35 tests
+### `apps/mobile_android/test/group_conversations_test.dart` — 37 tests
 
 The mobile group surfaces (issue #1365 slice 3, decisions § 2468) over an in-file fake `ApiClient`: the inbox hides groups and New group with the flag off, hides them on a failed flag read until the next poll reads it again (a definite off is not re-read), draws a group row's title, size and its "You left" / rename / latest preview, lists an invitation under Requests (Join opens the group; Decline asks first and Cancel keeps it); New group needs a trimmed title and two people and pops with the new id; the thread names senders, draws the rename line, the blocker's placeholder and the before-you-joined note and takes its title from the newest rename — or from the group row when a blocked placeholder is newer than that rename — sends to the group and keeps a draft per group across a reopen, keeps text typed while a send is in flight, shows nothing of the group on a failed flag read and opens it on the next poll, confirms Leave, shows a leaver only their own messages with no composer, reads a group the viewer is not in or the flag off as unavailable, and mutes at once; the member sheet orders owner, admins, members, invitations, makes an admin at once and confirms removal and the hand-over, lets an admin cancel an invitation but change no role, shows a member nothing to manage, invites from the follow graph minus the group, and renames with a trimmed title. Layout (the thread is a ui_kit `ConversationPage`, issue #1374): at 2x text on a 320 dp phone above a 48 dp navigation bar the composer and Send sit on screen clear of the bar without padding it twice, mute, members and the overflow stay in the bar, the composer rises above the keyboard, and a leaver's notice wraps at full width above the bar.
 
-### `apps/mobile_android/test/group_messages_test.dart` — 8 tests
+### `apps/mobile_android/test/group_messages_test.dart` — 9 tests
 
 The Dart side of the `group_messages` parity pair (decisions § 2468), mirroring web's `group_messages.test.ts` case for case except its route helper, which is web-only.
 
@@ -778,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,155 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,158 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1323,7 +1323,7 @@ The park and course label maps against their vocabularies: each of `AGENCY_LABEL
 
 The segment-effort standing (was 13). Six added cases cover the coercion hole [§ 847](../architecture/decisions.md) closed: a boolean, a single-element array or any other non-numeric in the `rank` position must be dropped rather than coerced (`Number(true)` and `Number([1])` are both `1`, which is the gold crown); a numeric string is still a real answer because PostgREST serves a `bigint` count as one; a fraction is no answer, since the RPC returns `1 + count(...)`; a rank below 1 is no answer and 1 remains the floor; a repeated `effort_id` keeps the last row; and an unusable rank does not evict a usable one for another effort.
 
-### `apps/web/src/lib/segments/effort_state.test.ts` — 7 tests
+### `apps/web/src/lib/segments/effort_state.test.ts` — 9 tests
 
 What a catalogue effort's pill says on run detail (issue #1494): an `ok` effort shows its rank (or the unknown placeholder); an `excluded` or `under_review` effort names its state in place of the rank with the trimmed reason, or no reason when it is blank, and never a rank even when one arrives; a board row with no state and a state the build does not know keep the rank. The Dart twin is `catalogueEffortHeld`, covered in both phones' `run_segment_efforts_test.dart`.
 
@@ -1764,7 +1764,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,116 declared tests across 769 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,117 declared tests across 769 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3512,7 +3512,7 @@ Whether a course's start and finish read as one place or two (issue #1584, decis
 
 The walk to a course's start on the park course page (issue #1584, decisions § 2928), over three planted courses in one park: a walk that begins at a car park reads "Park in the car park, then walk ... along the trail from where it begins to the start.", its button is Get directions to the car park ending at the car park, and the map key gains Walk to the start; a walk with no car park reads "From where the trail begins, walk ... along it to the start." with Get directions to the trail ending at the walk's first point; a course with no walk has no sentence, no key entry and Get directions to the start at the start line. The dashed line on the map is not asserted.
 
-### `apps/web/tests-e2e/parks/park-preview-small-phone.spec.ts` — 2 tests
+### `apps/web/tests-e2e/parks/park-preview-small-phone.spec.ts` — 3 tests
 
 Two declarations inside a loop over two screens and four text scales, ten cases when run. The park page's floating course card and the map on a small phone (issue #1584, decisions § 2934): a picked course's map stays clear of the card at 320 × 568 and 360 × 640 at 100 / 125 / 150 / 200% text, the card's actions and Close are reached by scrolling inside it, and a `?course=` link opens with the map clear.
 

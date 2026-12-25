@@ -7,7 +7,7 @@ import { localStore } from '../core/browser_storage';
 /// site data, a full quota, SSR) the id lives in memory for the life of the
 /// page and `saved` is false: every caller then leaves the server's device
 /// rows alone, because a row keyed by an id nobody will present again is an
-/// orphan on the account's device list (DECISION_DEVICE_ID).
+/// orphan on the account's device list (decisions § 3305).
 
 export const DEVICE_ID_KEY = 'run_app.device_id';
 
