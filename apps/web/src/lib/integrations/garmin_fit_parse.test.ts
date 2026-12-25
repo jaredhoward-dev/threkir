@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { fitTimestampIso, parseFitBuffer, garminExternalId } from './garmin-fit';
+import { fitTimestampIso, parseFitActivity, parseFitBuffer, garminExternalId } from './garmin-fit';
 
 const SEMI = 2 ** 31 / 180;
 
@@ -28,7 +28,7 @@ function crc16(buf: Uint8Array): number {
 /// `fit-file-parser` to decode it, so the test exercises `parseFitBuffer`
 /// end-to-end (F1 sub_sport, F2 running_dynamics, and the track the
 /// strava-zip path reuses for F4).
-function buildSyntheticTrailFit(): ArrayBuffer {
+function buildSyntheticTrailFit({ session: withSession = true } = {}): ArrayBuffer {
 	const chunks: Buffer[] = [];
 	type FieldDef = { num: number; baseType: number; size: number; put: (b: Buffer, o: number, v: number) => void };
 	const U8: FieldDef = { num: 0, baseType: 0x02, size: 1, put: (b, o, v) => (b[o] = v) };
@@ -112,20 +112,22 @@ function buildSyntheticTrailFit(): ArrayBuffer {
 		{ ...U16, num: 91 },
 		{ ...U16, num: 134 },
 	];
-	emit(18, 2, sessDefs, [
-		t0,
-		1,
-		3,
-		3600 * 1000,
-		3500 * 1000,
-		10000 * 100,
-		250,
-		152,
-		312,
-		Math.round(8.4 * 10),
-		Math.round(246 * 10),
-		Math.round(1180 * 10),
-	]);
+	if (withSession) {
+		emit(18, 2, sessDefs, [
+			t0,
+			1,
+			3,
+			3600 * 1000,
+			3500 * 1000,
+			10000 * 100,
+			250,
+			152,
+			312,
+			Math.round(8.4 * 10),
+			Math.round(246 * 10),
+			Math.round(1180 * 10),
+		]);
+	}
 
 	const body = Buffer.concat(chunks);
 	const header = Buffer.alloc(14);
@@ -311,6 +313,28 @@ test('parseFitBuffer — GPS track survives (the trace strava-zip reuses for F4)
 	assert.ok(Math.abs(parsed!.track[0].lat - 51.5) < 1e-4);
 	assert.ok(Math.abs(parsed!.track[0].lng - -0.12) < 1e-4);
 	assert.equal(parsed!.track[0].ele, 100);
+});
+
+test('parseFitBuffer — a file with no session is still null, the answer the Garmin import reads', async () => {
+	assert.equal(await parseFitBuffer(buildSyntheticTrailFit({ session: false })), null);
+});
+
+test('parseFitActivity — a file with no session gives no run and the records it holds', async () => {
+	const { run, records } = await parseFitActivity(buildSyntheticTrailFit({ session: false }));
+	assert.equal(run, null);
+	const whole = await parseFitBuffer(buildSyntheticTrailFit());
+	assert.equal(records.track.length, 2);
+	assert.deepEqual(records, {
+		track: whole!.track,
+		distance_stream: whole!.distance_stream,
+		hr_series: whole!.hr_series,
+	});
+});
+
+test('parseFitActivity — with a session, the run is parseFitBuffer\'s and the records are its own', async () => {
+	const { run, records } = await parseFitActivity(buildSyntheticTrailFit());
+	assert.deepEqual(run, await parseFitBuffer(buildSyntheticTrailFit()));
+	assert.deepEqual(records.track, run!.track);
 });
 
 test('parseFitBuffer — garmin_file_id is a stable, timezone-independent numeric key', async () => {

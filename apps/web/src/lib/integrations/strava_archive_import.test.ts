@@ -283,7 +283,7 @@ test('a run waiting in Recently deleted is counted as that, not added and not fa
 /// A FIT recorded on a treadmill: three heart-rate records with no position,
 /// and a session of 1800 s over 5000 m whose sub_sport is treadmill (1) unless
 /// another is given.
-function treadmillFit(subSport = 1): Uint8Array {
+function treadmillFit(subSport = 1, { session: withSession = true } = {}): Uint8Array {
 	const chunks: Buffer[] = [];
 	const define = (local: number, global: number, fields: [number, number, number][]) => {
 		const def = Buffer.alloc(6 + fields.length * 3);
@@ -301,6 +301,7 @@ function treadmillFit(subSport = 1): Uint8Array {
 		d[5] = bpm;
 		chunks.push(d);
 	}
+	if (!withSession) return fitFile(chunks);
 	define(1, 18, [[2, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00], [7, 4, 0x86], [9, 4, 0x86]]);
 	const session = Buffer.alloc(15);
 	session[0] = 1;
@@ -641,7 +642,7 @@ function fullCsv(rows: FullRow[], header = FULL_HEADER): string {
 
 /// A FIT recorded outdoors: five positions a second apart with the watch's
 /// own distance and heart rate, and a generic running session.
-function gpsFit({ session: withSession = true } = {}): Uint8Array {
+function gpsFit({ session: withSession = true, points = 5 } = {}): Uint8Array {
 	const chunks: Buffer[] = [];
 	const t0 = 1000000000;
 	const semicircles = (deg: number) => Math.round((deg * 2 ** 31) / 180);
@@ -652,7 +653,7 @@ function gpsFit({ session: withSession = true } = {}): Uint8Array {
 	def[5] = fields.length;
 	fields.forEach((f, i) => def.set(f, 6 + i * 3));
 	chunks.push(def);
-	for (let i = 0; i < 5; i++) {
+	for (let i = 0; i < points; i++) {
 		const d = Buffer.alloc(18);
 		d.writeUInt32LE(t0 + i, 1);
 		d.writeInt32LE(semicircles(51.5 + i * 0.0001), 5);
@@ -793,10 +794,7 @@ test('a whole English archive: what is added, left out, already here and failed'
 	assert.equal(out.missingMaps.items.length, 0);
 	assert.deepEqual(
 		out.unreadableMaps.items.map((f) => [f.name, f.reason]),
-		[
-			['Gzip corrupt', 'unparseable'],
-			['Watch died', 'unparseable'],
-		],
+		[['Gzip corrupt', 'unparseable']],
 	);
 	assert.deepEqual([out.filledMaps, filled], [1, 1]);
 	assert.deepEqual([out.firstStart, out.lastStart], ['2024-03-01T06:30:00.000Z', '2024-03-20T06:30:00.000Z']);
@@ -814,12 +812,74 @@ test('a whole English archive: what is added, left out, already here and failed'
 		['run', 'walk', 'hike'],
 	);
 	assert.deepEqual(
-		['9000000001', '9000000002', '9000000003', '9000000004', '9000000017'].map((id) => saved[id].track),
-		[true, true, false, false, false],
+		['9000000001', '9000000002', '9000000003', '9000000004', '9000000017', '9000000020'].map(
+			(id) => saved[id].track,
+		),
+		[true, true, false, false, false, true],
 	);
 	assert.equal(saved['9000000003'].input.metadata.indoor, true);
 	assert.equal(saved['9000000019'].input.metadata.indoor, true);
 	assert.equal('indoor' in saved['9000000004'].input.metadata, false);
+});
+
+test('a FIT with no session keeps the points it has, as on the phone', async () => {
+	const importFit = async (fit: Uint8Array) => {
+		const account = new Account();
+		const out = await importStravaZip(
+			await zipOf({
+				'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 4800 }]),
+				'activities/1.fit': fit,
+			}),
+			account,
+		);
+		return { out, account };
+	};
+
+	const died = await importFit(gpsFit({ session: false }));
+	assert.deepEqual(
+		[died.out.imported, died.out.failed, died.out.unreadableMaps.items.length, died.out.missingMaps.items.length],
+		[1, 0, 0, 0],
+	);
+	const whole = await importFit(gpsFit());
+	const [input, withSession] = [died.account.runs[0].input, whole.account.runs[0].input];
+	assert.deepEqual(input.track, withSession.track);
+	assert.deepEqual(input.track!.map((p) => p.bpm), [140, 141, 142, 143, 144]);
+	assert.deepEqual(input.track!.map((p) => p.distM), [0, 11, 22, 33, 44]);
+	assert.equal(input.track![4].ts, '2021-09-08T01:46:44.000Z');
+	assert.deepEqual(
+		[input.started_at, input.distance_m, input.duration_s],
+		[withSession.started_at, 4800, withSession.duration_s],
+		'the summary is the csv row\'s',
+	);
+	assert.equal(input.hrSeries, undefined);
+	assert.equal('indoor' in input.metadata, false);
+
+	for (const points of [0, 1]) {
+		const { out, account } = await importFit(gpsFit({ session: false, points }));
+		assert.deepEqual([out.imported, out.failed], [1, 0], `${points} points`);
+		assert.match(out.unreadableMaps.items[0].detail, /Corrupt FIT file: no session/, `${points} points`);
+		assert.equal(account.runs[0].input.track, undefined, `${points} points`);
+	}
+
+	const full = gpsFit();
+	const cut = await importFit(full.subarray(0, full.length - 40));
+	assert.deepEqual([cut.out.imported, cut.out.failed, cut.out.unreadableMaps.items.length], [0, 1, 0]);
+	assert.match(cut.out.failures.items[0].detail, /Corrupt FIT file/);
+});
+
+test('a FIT with no session and no positions keeps its heart rate and is a map the archive cannot give', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 4800 }]),
+			'activities/1.fit': treadmillFit(1, { session: false }),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed, out.unreadableMaps.items.length], [1, 0, 1]);
+	const { input } = account.runs[0];
+	assert.equal(input.track, undefined);
+	assert.deepEqual(input.hrSeries!.map((s) => s.bpm), [140, 150, 160]);
 });
 
 test('an archive whose member names use backslashes imports what the same archive with slashes does', async () => {
