@@ -1,9 +1,11 @@
 import { expect, test } from '../fixtures/test';
 
+import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
+import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 
 /**
  * /routes/[id] — in-app "Send a route to a follower" (route_direct_share.md).
@@ -206,5 +208,87 @@ test.describe('/routes/[id] — send to a follower', () => {
 
 		await expect(dialog.getByTestId('send-route-error')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('send-route-sent')).toHaveCount(0);
+	});
+});
+
+/**
+ * The picker filters the sender's whole follow graph (decisions § 2507), so
+ * the person followed longest ago, who sits past the first page of a
+ * newest-first follow list, is found by name like anyone else. The sender is
+ * ephemeral so the seeded users' follow graphs stay as other specs expect
+ * them; the followees are admin-created without a session.
+ */
+test.describe('/routes/[id] — send to a follower past the first page of follows', () => {
+	test.describe.configure({ timeout: 90_000 });
+
+	const FOLLOWEES = 55;
+	const stamp = Date.now().toString(36);
+	const nameOf = (i: number) => `Strider ${stamp} ${String(i).padStart(2, '0')}`;
+	let sender: SagaUser;
+	let ids: string[] = [];
+
+	test.beforeAll(async () => {
+		const admin = getAdminClient();
+		[sender] = await createSagaUsers(1, { displayNames: [`Sender ${stamp}`] });
+		ids = await Promise.all(
+			Array.from({ length: FOLLOWEES }, async (_, i) => {
+				const { data, error } = await admin.auth.admin.createUser({
+					email: `send-route-followee-${stamp}-${i}@test.com`,
+					password: 'sagatest123',
+					email_confirm: true
+				});
+				if (error || !data?.user) throw new Error(`followee #${i} failed: ${error?.message}`);
+				const { error: profileError } = await admin
+					.from('user_profiles')
+					.upsert({ id: data.user.id, display_name: nameOf(i), preferred_unit: 'km' });
+				if (profileError) throw new Error(`followee #${i} profile failed: ${profileError.message}`);
+				return data.user.id;
+			})
+		);
+		// Followee 0 is the oldest follow, so newest-first it is the 55th and
+		// past any 50-row first page.
+		const now = Date.now();
+		const { error: followError } = await admin.from('user_follows').insert(
+			ids.map((id, i) => ({
+				follower_id: sender.id,
+				followee_id: id,
+				followed_at: new Date(now - (FOLLOWEES - i) * 60_000).toISOString()
+			}))
+		);
+		if (followError) throw new Error(`follow seed failed: ${followError.message}`);
+		await admin.from('routes').update({ is_public: true }).eq('id', RUNNER_PUBLIC_ROUTE_ID);
+	});
+
+	test.afterAll(async () => {
+		const admin = getAdminClient();
+		if (sender) await deleteSagaUsers([sender]);
+		await Promise.all(ids.map((id) => admin.auth.admin.deleteUser(id)));
+	});
+
+	test('the oldest of 55 followed people is found by name and receives the route', async ({ browser }) => {
+		const context = await browser.newContext({ storageState: sender.storageStatePath });
+		try {
+			await acceptCookieConsent(context);
+			const page = await context.newPage();
+			await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
+			await page.getByTestId('route-send-dm-btn').click();
+
+			const dialog = page.getByTestId('send-route-dialog');
+			await dialog.getByTestId('send-route-search').fill(nameOf(0));
+			const oldest = dialog.getByRole('button', { name: nameOf(0) });
+			await expect(oldest).toBeVisible({ timeout: 15_000 });
+			await expect(dialog.getByRole('button', { name: nameOf(FOLLOWEES - 1) })).toHaveCount(0);
+
+			await oldest.click();
+			await expect(page.getByTestId('send-route-sent')).toContainText(nameOf(0));
+
+			const sent = await readRows(
+				'direct_messages by sender_id',
+				getAdminClient().from('direct_messages').select('recipient_id').eq('sender_id', sender.id)
+			);
+			expect(sent).toEqual([{ recipient_id: ids[0] }]);
+		} finally {
+			await context.close();
+		}
 	});
 });
