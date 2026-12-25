@@ -14,6 +14,7 @@ import '../lib/account_erasure_markers.dart';
 import '../lib/background_sync.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
 import '../lib/strava_import_service.dart';
 import '../lib/watch_ingest_queue.dart';
 
@@ -206,10 +207,19 @@ void main() {
         ..writeAsBytesSync([1]);
     }
 
+    final prefs = await SharedPreferences.getInstance();
+    for (final id in ['my-route', 'their-route']) {
+      await prefs.setString(roadbookPlanPrefsKey(id), '{"goal_s":14400}');
+    }
+
     final e = erasure();
     await e.prepare(_gone);
     expect(await e.eraseConfirmed(_gone), isTrue);
 
+    expect(
+      prefs.getKeys().where((k) => k.startsWith('roadbook_plan.')),
+      [roadbookPlanPrefsKey('their-route')],
+    );
     expect(api.user, isNull);
     expect(runsLeft(), {'theirs'});
     expect(routes.ownerTag('their-route'), _other);

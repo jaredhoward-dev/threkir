@@ -13,6 +13,8 @@ import 'local_routine_store.dart';
 import 'map_view_memory.dart';
 import 'offline_sync_store.dart';
 import 'orphaned_recording.dart';
+import 'screens/roadbook_screen.dart' show forgetRoadbookPlans;
+import 'watch_sent_routes.dart';
 
 /// Fresh instances of every SCREEN-OWNED [OfflineSyncStore] type, for the
 /// sign-out wipe. These stores are constructed per-screen rather than
@@ -96,5 +98,24 @@ Future<void> wipeMapPositions() async {
     await prefs.remove(kExploreViewKey);
   } catch (e) {
     debugPrint('Map position wipe on signedOut failed: $e');
+  }
+}
+
+/// Forget what was kept beside routes with no owner named: the race plans
+/// (goal and start time) and the ids a watch run may be linked to. Each goes
+/// on its own, so one failing leaves the other. The parameters are test seams.
+Future<void> wipeRouteLeftovers({
+  Future<void> Function() roadbookPlans = forgetRoadbookPlans,
+  Future<void> Function() watchSentRoutes = WatchSentRoutes.clear,
+}) async {
+  try {
+    await roadbookPlans();
+  } catch (e) {
+    debugPrint('Race plan wipe on signedOut failed: $e');
+  }
+  try {
+    await watchSentRoutes();
+  } catch (e) {
+    debugPrint('Watch sent-route wipe on signedOut failed: $e');
   }
 }

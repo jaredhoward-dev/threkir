@@ -15,7 +15,7 @@ import 'map_view_memory.dart';
 import 'offline_store_wipe.dart';
 import 'offline_sync_store.dart';
 import 'offline_tile_pack.dart';
-import 'screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
+import 'screens/roadbook_screen.dart' show forgetRoadbookPlans;
 import 'settings_sync.dart';
 import 'strava_import_service.dart';
 import 'today_widget.dart';
@@ -221,9 +221,9 @@ class AccountErasure {
   /// What is kept beside a route rather than in its store. Before the routes:
   /// they are what says which.
   Future<bool> _eraseRouteExtras(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    for (final id in routeStore.routeIdsOwnedBy(userId)) {
-      await prefs.remove(roadbookPlanPrefsKey(id));
+    final ids = routeStore.routeIdsOwnedBy(userId);
+    await forgetRoadbookPlans(routeIds: ids);
+    for (final id in ids) {
       await _deleteOfflineMap(id);
     }
     return true;

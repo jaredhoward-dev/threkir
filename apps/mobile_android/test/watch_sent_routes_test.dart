@@ -258,6 +258,16 @@ void main() {
       expect((await drained(_payload(routeId: _routeA))).routeId, _routeA);
     });
 
+    test('saves a watch run without a link once the sent ids are cleared',
+        () async {
+      await WatchSentRoutes.record([_routeA]);
+      await WatchSentRoutes.clear();
+      expect(await WatchSentRoutes.load(), isEmpty);
+      expect((await drained(_payload(routeId: _routeA))).routeId, isNull);
+      await WatchSentRoutes.record([_routeB]);
+      expect(await WatchSentRoutes.load(), {_routeB});
+    });
+
     test('saves a watch run without a link it cannot vouch for', () async {
       await WatchSentRoutes.record([_routeA]);
       final run = await drained(_payload(routeId: _routeB));

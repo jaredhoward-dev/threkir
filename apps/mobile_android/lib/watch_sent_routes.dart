@@ -57,6 +57,13 @@ class WatchSentRoutes {
     }
   }
 
+  /// Forgets every id, so a run the watch delivers under the next account is
+  /// not linked to a route the departing one sent. Throws when the write
+  /// fails: the sign-out wipe that calls it reports that.
+  static Future<void> clear() async {
+    await (await SharedPreferences.getInstance()).remove(prefsKey);
+  }
+
   static Future<List<String>> _read(SharedPreferences prefs) async {
     final raw = prefs.getString(prefsKey);
     if (raw == null) return const [];
