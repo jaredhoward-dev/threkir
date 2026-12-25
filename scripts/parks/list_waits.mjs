@@ -3,7 +3,8 @@
 // go-live gate, or scouted and never built (issue #1648). Reads each park's
 // `manifest.json` and `waits.json`, and `unbuilt_parks.json` for scouted parks
 // with no folder yet; the rules are in lib/course_waits.mjs. Exits 1,
-// printing why, when a record and its manifest disagree. Connects to nothing.
+// printing why, when a record and its manifest disagree or `unbuilt_parks.json`
+// cannot be read. Connects to nothing.
 //
 // Run: node scripts/parks/list_waits.mjs [--region us-va] [--park <slug>]
 
@@ -56,17 +57,24 @@ export function readCatalogueWaits(root, unbuiltParksFile, { region: onlyRegion 
 			if (parkProblems.length === 0) waits.push(...listParkWaits(region, park, parkWaits, manifest));
 		}
 	}
-	const unbuiltText = readIfExists(unbuiltParksFile);
-	if (unbuiltText !== null) {
-		const unbuilt = parseWaits(unbuiltText, UNBUILT_PARKS_FILE, 'unbuilt_park');
-		for (const wait of unbuilt) {
-			const park = /** @type {import('./lib/course_waits.mjs').UnbuiltPark} */ (wait.park);
-			if (fs.existsSync(path.join(root, park.region, park.slug))) {
-				problems.push(`${UNBUILT_PARKS_FILE}: wait ${wait.id} is for ${park.region}/${park.slug}, which now has a catalogue folder: move it to that folder's ${WAITS_FILE}`);
-			}
-		}
-		waits.push(...listUnbuiltParkWaits(unbuilt).filter((w) => (onlyRegion === null || w.region === onlyRegion) && (onlyPark === null || w.park === onlyPark)));
+	/** @param {{ region: string, park: string }} w */
+	const wanted = (w) => (onlyRegion === null || w.region === onlyRegion) && (onlyPark === null || w.park === onlyPark);
+	/** @type {import('./lib/course_waits.mjs').CourseWait[]} */
+	let unbuilt = [];
+	try {
+		const unbuiltText = readIfExists(unbuiltParksFile);
+		if (unbuiltText !== null) unbuilt = parseWaits(unbuiltText, UNBUILT_PARKS_FILE, 'unbuilt_park');
+	} catch (err) {
+		const why = err instanceof Error ? err.message : String(err);
+		problems.push(why.startsWith(UNBUILT_PARKS_FILE) ? why : `${UNBUILT_PARKS_FILE} cannot be read: ${why}`);
 	}
+	for (const wait of unbuilt) {
+		const park = /** @type {import('./lib/course_waits.mjs').UnbuiltPark} */ (wait.park);
+		if (wanted({ region: park.region, park: park.slug }) && fs.existsSync(path.join(root, park.region, park.slug))) {
+			problems.push(`${UNBUILT_PARKS_FILE}: wait ${wait.id} is for ${park.region}/${park.slug}, which now has a catalogue folder: move it to that folder's ${WAITS_FILE}`);
+		}
+	}
+	waits.push(...listUnbuiltParkWaits(unbuilt).filter(wanted));
 	return { waits, problems, parks };
 }
 

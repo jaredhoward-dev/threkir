@@ -205,7 +205,7 @@ The manifest stays the authority on what a built course fails: the build writes 
 - an entry's checks differ from the manifest's, or name a check the gate cannot emit;
 - an unbuilt entry's id is a course the manifest now has (set its `course`), or an `unbuilt_parks.json` entry's park now has a folder (move the entry into that folder's `waits.json`).
 
-`node scripts/parks/list_waits.mjs [--region us-va] [--park <slug>]` prints every open wait as `{ "waits": [...] }`: each entry's fields plus `region`, `park`, `park_built`, `park_name`, `osm_boundary`, `state` (`held` or `unbuilt`) and, for a held course, the manifest's `details` and `race_distance`. It exits 1, printing each disagreement, when a record is out of step. It reads files only; nothing re-checks a wait yet (the scheduled job is the rest of #1648).
+`node scripts/parks/list_waits.mjs [--region us-va] [--park <slug>]` prints every open wait as `{ "waits": [...] }`: each entry's fields plus `region`, `park`, `park_built`, `park_name`, `osm_boundary`, `state` (`held` or `unbuilt`) and, for a held course, the manifest's `details` and `race_distance`. It exits 1, printing each disagreement, when a record is out of step. An `unbuilt_parks.json` that cannot be read or parsed is one of those lines, printed whatever the narrowing; a problem with one of its entries is printed only when `--region` and `--park` take that entry's park, as for a park folder's. It reads files only; nothing re-checks a wait yet (the scheduled job is the rest of #1648).
 
 ### The weekly re-check
 
