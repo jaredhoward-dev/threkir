@@ -258,10 +258,16 @@ class _GroupMembersSheetState extends State<GroupMembersSheet> {
                   key: const ValueKey('group-rename-input'),
                   controller: _rename,
                   autofocus: true,
-                  maxLength: kGroupTitleMax,
+                  // No maxLength: it counts what the screen shows, so it
+                  // would let through a title of joined emoji that the
+                  // server, counting code points, refuses.
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: l10n.groupsTitleLabel,
+                    errorText: normalizeGroupTitle(_rename.text) == null
+                        ? l10n.groupsTitleInvalid
+                        : null,
+                    errorMaxLines: 3,
                     isDense: true,
                   ),
                 ),

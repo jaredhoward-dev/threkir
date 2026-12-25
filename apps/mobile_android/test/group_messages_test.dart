@@ -30,6 +30,27 @@ void main() {
     expect(normalizeGroupTitle('🏃' * 61), isNull);
   });
 
+  test('a title is counted in code points, not in what the screen shows', () {
+    // A family joined by zero-width joiners: one glyph, seven code points.
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+    expect(family.runes.length, 7);
+    expect(normalizeGroupTitle(family * 8), family * 8);
+    expect(normalizeGroupTitle(family * 9), isNull);
+    // A flag is two regional indicators.
+    const flag = '\u{1F1FF}\u{1F1E6}';
+    expect(normalizeGroupTitle(flag * 30), flag * 30);
+    expect(normalizeGroupTitle(flag * 31), isNull);
+    // A letter and its combining mark are two; the composed letter is one.
+    const decomposed = 'e\u0301';
+    expect(normalizeGroupTitle(decomposed * 30), decomposed * 30);
+    expect(normalizeGroupTitle(decomposed * 31), isNull);
+    expect(normalizeGroupTitle('\u00e9' * 60), '\u00e9' * 60);
+    // A skin-tone modifier is a code point of its own.
+    const waving = '\u{1F44B}\u{1F3FD}';
+    expect(normalizeGroupTitle(waving * 30), waving * 30);
+    expect(normalizeGroupTitle(waving * 31), isNull);
+  });
+
   test('seats count members and live invites against the cap of 32', () {
     expect(kGroupMaxMembers, 32);
     expect(groupSeatsLeft(1, 0), 31, reason: 'the creator takes a seat');
