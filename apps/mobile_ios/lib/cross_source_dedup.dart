@@ -85,33 +85,71 @@ bool isCrossSourceDuplicate(
 /// [isCrossSourceDuplicate] compares a candidate with what the phone already
 /// holds, and on a first Health Connect or HealthKit import it holds neither
 /// copy: a run Garmin Connect and Strava both wrote there arrived as two
-/// candidates and both were saved. The copy with a map is the one kept;
-/// otherwise the first. Runs from any other source pass through untouched,
-/// since their own ids already tell two of them apart.
+/// candidates and both were saved. The copy with a map is the one kept. When
+/// neither has one yet, the copy whose route the store holds and has not
+/// released ([routeWithheld]) is kept, since it is the one a later grant can
+/// fill; otherwise the first. The kept copy takes the step count of the one
+/// left out when it has none of its own. Runs from any other source pass
+/// through untouched, since their own ids already tell two of them apart.
 ///
 /// Two rows are copies only when they are also under way at the same moment.
 /// One app writes each repeat of a track session as its own row, and two
 /// 400 m repeats start within the window and measure the same; nobody is on
 /// two runs at once, so those are kept.
-({List<Run> kept, int dropped}) withoutAggregatorCopies(List<Run> runs) {
+({List<Run> kept, int dropped}) withoutAggregatorCopies(
+  List<Run> runs, {
+  bool Function(Run run)? routeWithheld,
+}) {
   final kept = <Run>[];
   var dropped = 0;
   for (final run in runs) {
-    final at = kAggregatorSources.contains(run.source)
-        ? kept.indexWhere((k) =>
-            k.source == run.source &&
-            _underWayTogether(run, k) &&
-            isSameEffort(run.startedAt, run.distanceMetres, k.startedAt,
-                k.distanceMetres))
-        : -1;
+    final at = kept.indexWhere((k) => isAggregatorCopy(run, k));
     if (at < 0) {
       kept.add(run);
       continue;
     }
     dropped++;
-    if (kept[at].track.isEmpty && run.track.isNotEmpty) kept[at] = run;
+    final held = kept[at];
+    final bool takeNew;
+    if (held.track.isNotEmpty) {
+      takeNew = false;
+    } else if (run.track.isNotEmpty) {
+      takeNew = true;
+    } else {
+      takeNew = routeWithheld != null &&
+          routeWithheld(run) &&
+          !routeWithheld(held);
+    }
+    kept[at] = takeNew ? _withStepsFrom(run, held) : _withStepsFrom(held, run);
   }
   return (kept: kept, dropped: dropped);
+}
+
+/// Whether [a] and [b] are one run that two apps wrote to the same
+/// aggregator: the same store, under way at the same moment, and the same
+/// effort.
+bool isAggregatorCopy(Run a, Run b) =>
+    kAggregatorSources.contains(a.source) &&
+    a.source == b.source &&
+    _underWayTogether(a, b) &&
+    isSameEffort(
+        a.startedAt, a.distanceMetres, b.startedAt, b.distanceMetres);
+
+Run _withStepsFrom(Run kept, Run leftOut) {
+  final steps = leftOut.metadata?[MetadataKeys.steps];
+  if (steps == null || kept.metadata?[MetadataKeys.steps] != null) return kept;
+  return Run(
+    id: kept.id,
+    startedAt: kept.startedAt,
+    duration: kept.duration,
+    distanceMetres: kept.distanceMetres,
+    track: kept.track,
+    routeId: kept.routeId,
+    source: kept.source,
+    externalId: kept.externalId,
+    metadata: {...?kept.metadata, MetadataKeys.steps: steps},
+    createdAt: kept.createdAt,
+  );
 }
 
 bool _underWayTogether(Run a, Run b) {

@@ -226,6 +226,25 @@ class _ImportScreenState extends State<ImportScreen> {
       setState(() => _status = l10n.importHealthReadingWorkouts);
       final imported = await _fetchHealthWorkouts();
       final runs = imported.runs;
+      final mapped = [for (final r in runs) if (r.track.isNotEmpty) r];
+      var refilled = (filled: 0, pushDeferredCount: 0);
+      if (mapped.isNotEmpty) {
+        // A run stored without its map is skipped below as already here, so
+        // this is the only place a route read now reaches it. Its own catch:
+        // a run that could not take its map takes it on the next import.
+        try {
+          refilled = await _fillHealthConnectTracks(
+            {
+              for (final r in mapped)
+                if (HealthConnectImporter.sessionIdOf(r) case final id?)
+                  id: r.track,
+            },
+            otherCopies: mapped,
+          );
+        } catch (e) {
+          debugPrint('[ImportScreen] filling stored runs\' maps failed: $e');
+        }
+      }
       // Health Connect only releases a workout's route when the exercise-route
       // permission is granted, so an import can land with maps or without.
       // Only claim there are no tracks when there genuinely are none —
@@ -240,9 +259,17 @@ class _ImportScreenState extends State<ImportScreen> {
         failures: imported.failures,
         noGpsNote: runs.every((r) => r.track.isEmpty) &&
             imported.withheldSessionIds.isEmpty,
+        withheldRouteIds: imported.withheldSessionIds,
       );
       if (!mounted) return;
-      setState(() => _withheldRouteIds = imported.withheldSessionIds);
+      setState(() {
+        _withheldRouteIds = imported.withheldSessionIds;
+        _cloudPushDeferredCount += refilled.pushDeferredCount;
+        if (refilled.filled > 0) {
+          _status =
+              '$_status\n${l10n.importHealthRoutesAdded(refilled.filled)}';
+        }
+      });
     } catch (e) {
       debugPrint('[ImportScreen] health import failed: $e');
       if (!mounted) return;
@@ -305,30 +332,67 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 
   /// Re-read the routes now that Health Connect will release them and write
-  /// them onto the runs already imported without one. A plain re-import can't
-  /// do this: `isCrossSourceDuplicate` treats Health Connect as an aggregator
-  /// and skips every workout already in the store, so the tracks would never
-  /// land. Reports how many runs gained a map, and how many of those maps did
-  /// not reach the server — the same two-part answer `_saveImportedRuns`
-  /// gives.
+  /// them onto the runs already imported without one. Reports how many runs
+  /// gained a map, and how many of those maps did not reach the server — the
+  /// same two-part answer `_saveImportedRuns` gives.
+  ///
+  /// A released route whose session is not stored belongs to a copy that was
+  /// left out as a second app's row for a stored run. Only the workout read
+  /// says which run that is, so it is read again when there is such a route.
   Future<({int filled, int pushDeferredCount})>
       _backfillHealthConnectTracks() async {
     final routes = await _fetchHealthRoutes();
     if (routes.tracks.isEmpty) return (filled: 0, pushDeferredCount: 0);
 
+    final storedSessions = {
+      for (final summary in widget.runStore.summaryRuns)
+        ?HealthConnectImporter.sessionIdOf(summary),
+    };
+    var otherCopies = const <Run>[];
+    if (routes.tracks.keys.any((id) => !storedSessions.contains(id))) {
+      // Its own catch: a failed workout read costs only the routes of copies
+      // that were left out, never the ones stored runs hold under their own
+      // session.
+      try {
+        otherCopies = [
+          for (final run in (await _fetchHealthWorkouts()).runs)
+            if (HealthConnectImporter.sessionIdOf(run) case final id?
+                when !storedSessions.contains(id) &&
+                    routes.tracks.containsKey(id))
+              run,
+        ];
+      } catch (e) {
+        debugPrint('Route backfill could not read the left-out copies: $e');
+      }
+    }
+    return _fillHealthConnectTracks(routes.tracks, otherCopies: otherCopies);
+  }
+
+  /// Write [tracks], keyed by Health Connect session, onto the stored runs
+  /// that have no map: each run's own session first, then a session in
+  /// [otherCopies] that is the same run written by another app.
+  Future<({int filled, int pushDeferredCount})> _fillHealthConnectTracks(
+    Map<String, List<Waypoint>> tracks, {
+    required List<Run> otherCopies,
+  }) async {
     // Hydrate only the runs a released route can actually fill — the summary
-    // index carries source + external_id, so the whole history is filtered
-    // before touching disk.
+    // index carries source + external_id + the effort, so the whole history
+    // is filtered before touching disk.
     final candidates = <Run>[];
     for (final summary in widget.runStore.summaryRuns) {
       final sessionId = HealthConnectImporter.sessionIdOf(summary);
-      if (sessionId == null || !routes.tracks.containsKey(sessionId)) continue;
+      if (sessionId == null) continue;
+      if (!tracks.containsKey(sessionId) &&
+          !otherCopies.any((copy) => isAggregatorCopy(summary, copy))) {
+        continue;
+      }
       final full = await widget.runStore.runById(summary.id);
-      if (full != null) candidates.add(full);
+      if (full != null && full.track.isEmpty) candidates.add(full);
     }
 
-    final filled =
-        HealthConnectImporter.runsWithBackfilledTracks(candidates, routes.tracks);
+    final filled = HealthConnectImporter.runsWithBackfilledTracks(
+        candidates, tracks,
+        otherCopies: otherCopies);
     // Keep the RESIDENT instances save() returns: markManySynced matches by
     // object identity, and our own `filled` copies can never match it.
     final storedFilled = <Run>[];
@@ -418,9 +482,14 @@ class _ImportScreenState extends State<ImportScreen> {
     required String provider,
     ImportFailureLog? failures,
     bool noGpsNote = false,
+    Set<String> withheldRouteIds = const {},
   }) async {
     final l10n = AppLocalizations.of(context);
-    final batch = withoutAggregatorCopies(runs);
+    final batch = withoutAggregatorCopies(
+      runs,
+      routeWithheld: (run) =>
+          withheldRouteIds.contains(HealthConnectImporter.sessionIdOf(run)),
+    );
     runs = batch.kept;
     setState(() {
       _total = runs.length;

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:archive/archive.dart';
-import 'package:core_models/core_models.dart' show Run, RunSource;
+import 'package:core_models/core_models.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
@@ -681,6 +681,131 @@ void main() {
           unorderedEquals(['from-watch-app', 'next-day']));
       expect(find.textContaining(l10n.importStatusImported(2, label)),
           findsOneWidget);
+    });
+
+    Run session(String id, int startSecond, double metres,
+            {List<Waypoint> track = const []}) =>
+        Run(
+          id: id,
+          startedAt: DateTime.utc(2026, 4, 15, 7, 0, startSecond),
+          duration: const Duration(minutes: 50),
+          distanceMetres: metres,
+          track: track,
+          source: RunSource.healthconnect,
+          externalId: 'healthconnect:$id',
+        );
+    final route = [
+      Waypoint(lat: 51.5, lng: -0.1, timestamp: DateTime.utc(2026, 4, 15, 7)),
+      Waypoint(
+          lat: 51.501, lng: -0.1, timestamp: DateTime.utc(2026, 4, 15, 7, 1)),
+    ];
+
+    for (final withheldFirst in [false, true]) {
+      testWidgets(
+          'the route of a copy that was withheld reaches the stored run after '
+          'the grant (withheld copy ${withheldFirst ? 'first' : 'second'})',
+          (tester) async {
+        final store = await _makeStore();
+        var granted = false;
+        final bare = session('no-route', withheldFirst ? 20 : 0, 10000);
+        Run withheld() => session('has-route', withheldFirst ? 0 : 20, 10090,
+            track: granted ? route : const []);
+        await pumpHealth(
+          tester,
+          store,
+          workouts: () async => (
+            runs: withheldFirst ? [withheld(), bare] : [bare, withheld()],
+            withheldSessionIds: granted ? <String>{} : {'has-route'},
+            failures: newImportFailureLog(),
+          ),
+          routes: () async => (
+            tracks: {'has-route': route},
+            withheldSessionIds: <String>{},
+            readFailure: null,
+          ),
+        );
+        await _tapUntil(
+            tester, find.widgetWithText(FilledButton, 'Import from $label'),
+            until: () =>
+                tester.any(find.text(l10n.importHealthRoutesAllowButton)),
+            describe: 'the route offer to appear');
+        expect(store.summaryRuns, hasLength(1));
+
+        granted = true;
+        await _tapUntil(tester, find.text(l10n.importHealthRoutesAllowButton),
+            until: () => tester.any(find.text(l10n.importHealthRoutesAdded(1))),
+            describe: 'the route to be added');
+
+        expect(store.summaryRuns, hasLength(1));
+        final stored = await tester
+            .runAsync(() => store.runById(store.summaryRuns.single.id));
+        expect(stored!.track, hasLength(2));
+      });
+    }
+
+    testWidgets(
+        'a route left with a copy that was not stored is still found when the '
+        'workouts are read again', (tester) async {
+      // What an install that imported before the withheld copy was preferred
+      // holds: the copy with no route, and the route under the other session.
+      final store = await _makeStore();
+      await tester.runAsync(() => store.save(session('no-route', 0, 10000)));
+      await pumpHealth(
+        tester,
+        store,
+        workouts: () async => (
+          runs: [
+            session('no-route', 0, 10000),
+            session('has-route', 20, 10090),
+          ],
+          withheldSessionIds: {'has-route'},
+          failures: newImportFailureLog(),
+        ),
+        routes: () async => (
+          tracks: {'has-route': route},
+          withheldSessionIds: <String>{},
+          readFailure: null,
+        ),
+      );
+      await _tapUntil(
+          tester, find.widgetWithText(FilledButton, 'Import from $label'),
+          until: () => tester.any(find.text(l10n.importHealthRoutesAllowButton)),
+          describe: 'the route offer to appear');
+      await _tapUntil(tester, find.text(l10n.importHealthRoutesAllowButton),
+          until: () => tester.any(find.text(l10n.importHealthRoutesAdded(1))),
+          describe: 'the route to be added');
+
+      expect([for (final r in store.summaryRuns) r.id], ['no-route']);
+      final stored = await tester.runAsync(() => store.runById('no-route'));
+      expect(stored!.track, hasLength(2));
+    });
+
+    testWidgets(
+        'importing again after a copy with no map was stored gives it the map',
+        (tester) async {
+      final store = await _makeStore();
+      await tester.runAsync(() => store.save(session('no-route', 0, 10000)));
+      await pumpHealth(
+        tester,
+        store,
+        workouts: () async => (
+          runs: [
+            session('no-route', 0, 10000),
+            session('has-route', 20, 10090, track: route),
+          ],
+          withheldSessionIds: <String>{},
+          failures: newImportFailureLog(),
+        ),
+      );
+      await _tapUntil(
+          tester, find.widgetWithText(FilledButton, 'Import from $label'),
+          until: () => tester.any(
+              find.textContaining(l10n.importHealthRoutesAdded(1))),
+          describe: 'the stored run to take the map');
+
+      final stored = await tester.runAsync(() => store.runById('no-route'));
+      expect(stored!.track, hasLength(2));
+      expect([for (final r in store.summaryRuns) r.id], ['no-route']);
     });
 
     testWidgets('a read that throws a FormatException is not a bad file',
