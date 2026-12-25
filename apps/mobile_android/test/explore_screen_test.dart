@@ -25,6 +25,7 @@ import '../lib/screens/group_run_form_screen.dart' show GroupRunForm;
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
 import '../lib/screens/race_detail_screen.dart' show RaceDetailScreen;
 import '../lib/social_service.dart' show SocialService;
+import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'pump_until.dart';
 import 'shell_harness.dart';
@@ -461,6 +462,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
     expectMapPageSeat(tester);
+    expectMapPageActions(tester, filled: null);
+    expect(tester.widget<AppBar>(find.byType(AppBar)).actions ?? const [],
+        isEmpty,
+        reason: 'the bar holds the title alone');
   });
 
   worstCaseTestWidgets('Explore, its stack in the seat above the sheet',
@@ -547,6 +552,11 @@ void main() {
     expect(find.byKey(const ValueKey('explore-card-save')), findsOneWidget);
     expect(_count(1), findsNothing, reason: 'the card replaces the peek');
     expectPinClear(tester, 'a');
+    expectMapPageActions(tester,
+        filled: find.byKey(const ValueKey('explore-card-run')));
+    expect(tester.widget<AppBar>(find.byType(AppBar)).actions ?? const [],
+        isEmpty,
+        reason: 'the bar holds the title alone');
 
     await tester.tap(find.byKey(const ValueKey('explore-card-close')));
     await tester.pump();

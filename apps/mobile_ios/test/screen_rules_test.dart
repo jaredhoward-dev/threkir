@@ -177,6 +177,49 @@ void main() {
     });
   });
 
+  group('controlsOnMapBesidesTheStack', () {
+    testWidgets('reports what a map draws that is not a round stack button',
+        (tester) async {
+      await _pumpPage(tester, ownControls: true);
+      final on = controlsOnMapBesidesTheStack(tester, _map);
+      expect(on, contains(isA<IconButton>()));
+      expect(on, contains(isA<FloatingActionButton>()));
+    });
+
+    testWidgets('reports a labelled chip and leaves the round stack out',
+        (tester) async {
+      const map = ValueKey('map');
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Stack(
+            key: map,
+            children: [
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: MapRoundButton(
+                  icon: Icons.add,
+                  label: 'Zoom in',
+                  onPressed: () {},
+                ),
+              ),
+              Positioned(
+                left: 16,
+                top: 16,
+                child: ActionChip(
+                    label: const Text('Look around'), onPressed: () {}),
+              ),
+            ],
+          ),
+        ),
+      ));
+      expect(find.byType(MapRoundButton), findsOneWidget);
+      expect(controlsOnMapBesidesTheStack(tester, find.byKey(map)),
+          [isA<RawChip>()]);
+    });
+  });
+
   group('filledPrimaries', () {
     testWidgets('leaves out a filled button in a dialog', (tester) async {
       await _pumpPage(tester);
