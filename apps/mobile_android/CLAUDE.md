@@ -86,6 +86,8 @@ Nearly everything under Phase 1 "Android" in `roadmap.md` is implemented. Specif
 
 ## In-app help
 
+`assets/exercise_demos/exercise_demos.json` is generated from `apps/web/src/lib/exercise_demos/` by `pnpm gen:exercise-demos` ([exercise_demos.md](../../docs/features/exercise_demos.md)); never edit it by hand.
+
 Guides are web's (`apps/web/src/lib/help/guides/`), generated into `assets/help/guides.en.json` by `scripts/gen_help_guides.mjs` — never edit the JSON or the pubspec asset entry by hand. `lib/help_guides.dart` parses it (tolerant: a bad guide, block or markup degrades, never throws) and holds `helpRouteToScreen`; `screens/help_screen.dart` renders it; a guide's route link parks a `HelpDestination` that `home_screen.dart` drains ([decisions § 1847](../../docs/architecture/decisions.md)). To add a contextual entry, put `HelpButton(routes: [<web route id>])` in the screen's AppBar. Widget tests swap `helpLibraryLoader` for `test/fixtures/help_guides.json` instead of loading the asset.
 
 ## Dart analyzer policy — treat `info` as noise

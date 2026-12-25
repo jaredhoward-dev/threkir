@@ -2810,10 +2810,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 421 migrations write a function-level `from public, anon` revoke
-today (396 as `revoke execute`, 37 as `revoke all`); it is the house form for
+trigger calls). 422 migrations write a function-level `from public, anon` revoke
+today (397 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1065 migrations in version order and fails the PR on
+keeps it — it replays all 1066 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3242,6 +3242,10 @@ SECURITY DEFINER, STABLE (sent as a GET), granted to `anon` + `authenticated` (m
 ### `plan_started_from(p_plan_id uuid) → jsonb`
 
 SECURITY DEFINER, STABLE (GET), granted to `authenticated` (migration `20271103000002`). For the caller's own plan with a `source_author_id`: `{author: {name, handle} | null, template_id}` — the author under the same visibility rule as above, and the template id only while it is still public. Null for any other plan. Backs the "Started from @creator's plan" chip (web `/plans/[id]`, mobile plan detail).
+
+### `exercise_demos_enabled()`
+
+Whether the caller sees exercise demonstrations and how-to text in the session player (migration `20280612100000`, issue #1692, [decisions § 3292](../architecture/decisions.md), [exercise_demos.md](../features/exercise_demos.md)). Returns `boolean`: `private.feature_flag_on_for('exercise_demos', auth.uid())`, so the row can be off, on for testers or on for everyone, and an absent row is off. Authenticated only; a signed-out caller cannot execute it. Nothing on the server depends on it: the figures and text ship inside the apps, and the switch only decides whether they are shown. Pinned by `exercise_demos_flag_test.sql` (7 assertions).
 
 ### `clone_session_template(template_id uuid)`
 

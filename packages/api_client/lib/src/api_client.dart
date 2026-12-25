@@ -4131,6 +4131,22 @@ class ApiClient {
     }
   }
 
+  /// What the server's `exercise_demos` gate answered
+  /// (docs/features/exercise_demos.md), or null when it could not be asked.
+  /// The demonstrations ship with the app and work with no connection, so
+  /// the caller tells "the server said off" from "no answer": see
+  /// `refreshExerciseDemos`, which alone decides what a null means.
+  Future<bool?> exerciseDemosAnswer() async {
+    try {
+      final result = await _client
+          .rpc('exercise_demos_enabled', params: const {}, get: true);
+      return result is bool ? result : null;
+    } catch (e) {
+      debugPrint('exercise_demos_enabled failed: $e');
+      return null;
+    }
+  }
+
   // ────────────────── Audience sharing ──────────────────
   //
   // Mirror of `apps/web/src/lib/core/data.ts` `audienceSharingEnabled` /

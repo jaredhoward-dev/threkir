@@ -22,8 +22,10 @@
 <script lang="ts">
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import ExerciseDemo from '#lib/components/ExerciseDemo.svelte';
 	import SessionExecutionBand from '#lib/components/SessionExecutionBand.svelte';
 	import SessionProgressStrip from '#lib/components/SessionProgressStrip.svelte';
 	import SessionSummary from '#lib/components/SessionSummary.svelte';
@@ -57,6 +59,8 @@
 		resumeResults,
 		sessionIdleSinceMs
 	} from '#lib/social/session_resume.ts';
+	import { loadExerciseDemos } from '#lib/exercise_demos/load.ts';
+	import { matchExerciseDemo, type DemoLibrary } from '#lib/exercise_demos/match.ts';
 	import type { SessionPlanWithItems } from '#lib/types.ts';
 
 	interface Props {
@@ -140,6 +144,41 @@
 	const currentIndex = $derived(pacing.index);
 	const current = $derived(currentIndex < steps.length ? steps[currentIndex] : null);
 	const phase = $derived(pacing.phase);
+
+	// L4 auxiliary: the figure and how-to text for a movement. Off, unmatched
+	// or failing, the player is laid out exactly as it is without them.
+	let demoLibrary = $state<DemoLibrary | null>(null);
+	let demoFailed = $state(false);
+	$effect(() => {
+		let live = true;
+		demoLibrary = null;
+		loadExerciseDemos(auth.user?.id ?? null).then(
+			(library) => {
+				if (live) demoLibrary = library;
+			},
+			(e) => console.warn('exercise demos failed to load', e)
+		);
+		return () => {
+			live = false;
+		};
+	});
+	// A rest shows the movement it leads to, as the band does.
+	const demoStep = $derived(
+		current?.kind === 'rest' ? (steps[currentIndex + 1] ?? current) : current
+	);
+	const demo = $derived.by(() => {
+		if (!demoLibrary || demoFailed || !demoStep) return null;
+		try {
+			return matchExerciseDemo(demoLibrary, demoStep.movementName);
+		} catch (e) {
+			console.warn('exercise demo match failed', e);
+			return null;
+		}
+	});
+	function onDemoError(e: unknown) {
+		console.warn('exercise demo failed', e);
+		demoFailed = true;
+	}
 	const shownPhase = $derived(phase === 'paused' ? pacing.pausedFrom : phase);
 	const remainingS = $derived(pacingRemainingS(pacing, pacingSteps, nowMs, config));
 	// Spoken once per phase change by the always-mounted status region; the
@@ -411,6 +450,15 @@
 	});
 </script>
 
+{#snippet exerciseDemo()}
+	{#if demo}
+		<svelte:boundary onerror={onDemoError}>
+			<ExerciseDemo howto={demo.howto} movement={demo.movement} />
+			{#snippet failed()}{/snippet}
+		</svelte:boundary>
+	{/if}
+{/snippet}
+
 <div
 	class="runner-overlay"
 	data-testid="session-runner"
@@ -508,7 +556,7 @@
 				paused={phase === 'paused'}
 				{remainingS}
 				{canPause}
-				{demonstration}
+				demonstration={demonstration ?? (demo ? exerciseDemo : undefined)}
 				onStart={() => tap('start')}
 				onDone={() => tap('done')}
 				onSkip={() => tap('skip')}

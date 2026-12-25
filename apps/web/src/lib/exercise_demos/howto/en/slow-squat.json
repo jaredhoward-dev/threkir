@@ -1,0 +1,20 @@
+{
+	"id": "slow-squat",
+	"demo": "squat",
+	"names": [
+		"Slow squats",
+		"Slow squat"
+	],
+	"title": "Slow squats",
+	"figure_label": "A person lowering slowly into a squat and standing up",
+	"setup": "Set up as for a squat.",
+	"steps": [
+		"Take 4 seconds to go down.",
+		"Take 1 second to stand up."
+	],
+	"feel": "The same muscles as a squat, tiring sooner.",
+	"avoid": "Speeding up near the bottom; losing the flat back as you tire.",
+	"easier": "Lower to a chair.",
+	"sides": "No sides.",
+	"reviewed": null
+}

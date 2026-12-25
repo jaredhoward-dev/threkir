@@ -1,0 +1,354 @@
+{
+	"library": {
+		"movements": {
+			"squat": {
+				"id": "squat",
+				"view": "side",
+				"duration_ms": 4000,
+				"still_at": 0.5,
+				"floor_y": 180,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"thigh_r",
+					"shin_r"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							99
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "inout",
+						"root": [
+							140,
+							125
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 20,
+							"shin_l": 110,
+							"foot_l": 0,
+							"thigh_r": 20,
+							"shin_r": 110,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							99
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			},
+			"plank": {
+				"id": "plank",
+				"view": "side",
+				"duration_ms": 4000,
+				"still_at": 0.5,
+				"floor_y": 180,
+				"shoulder_half": 0,
+				"hip_half": 0,
+				"props": [],
+				"accent": [
+					"spine_lower",
+					"spine_upper"
+				],
+				"keyframes": [
+					{
+						"at": 0,
+						"root": [
+							150,
+							99
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 0.5,
+						"ease": "inout",
+						"root": [
+							150,
+							105
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 80,
+							"forearm_l": 90,
+							"upper_arm_r": 80,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					},
+					{
+						"at": 1,
+						"root": [
+							150,
+							99
+						],
+						"angles": {
+							"spine_lower": -90,
+							"spine_upper": -90,
+							"head": -90,
+							"upper_arm_l": 90,
+							"forearm_l": 90,
+							"upper_arm_r": 90,
+							"forearm_r": 90,
+							"thigh_l": 90,
+							"shin_l": 90,
+							"foot_l": 0,
+							"thigh_r": 90,
+							"shin_r": 90,
+							"foot_r": 0
+						}
+					}
+				]
+			}
+		},
+		"howto": {
+			"squat": {
+				"id": "squat",
+				"demo": "squat",
+				"names": [
+					"Squat",
+					"Squats"
+				],
+				"title": "Squat",
+				"figure_label": "A person doing the movement",
+				"setup": "Stand tall.",
+				"steps": [
+					"Go down.",
+					"Come up."
+				],
+				"feel": "Your legs.",
+				"avoid": "Rushing.",
+				"easier": "Go less far.",
+				"sides": "No sides.",
+				"reviewed": null
+			},
+			"slow-squat": {
+				"id": "slow-squat",
+				"demo": "squat",
+				"names": [
+					"Slow squats"
+				],
+				"title": "Slow squats",
+				"figure_label": "A person doing the movement",
+				"setup": "Stand tall.",
+				"steps": [
+					"Go down.",
+					"Come up."
+				],
+				"feel": "Your legs.",
+				"avoid": "Rushing.",
+				"easier": "Go less far.",
+				"sides": "No sides.",
+				"reviewed": null
+			},
+			"plank": {
+				"id": "plank",
+				"demo": "plank",
+				"names": [
+					"Plank",
+					"Front plank"
+				],
+				"title": "Plank",
+				"figure_label": "A person doing the movement",
+				"setup": "Stand tall.",
+				"steps": [
+					"Go down.",
+					"Come up."
+				],
+				"feel": "Your legs.",
+				"avoid": "Rushing.",
+				"easier": "Go less far.",
+				"sides": "No sides.",
+				"reviewed": null
+			},
+			"bird-dog": {
+				"id": "bird-dog",
+				"demo": "bird-dog",
+				"names": [
+					"Bird dog"
+				],
+				"title": "Bird dog",
+				"figure_label": "A person doing the movement",
+				"setup": "Stand tall.",
+				"steps": [
+					"Go down.",
+					"Come up."
+				],
+				"feel": "Your legs.",
+				"avoid": "Rushing.",
+				"easier": "Go less far.",
+				"sides": "No sides.",
+				"reviewed": null
+			},
+			"curl-up": {
+				"id": "curl-up",
+				"demo": "plank",
+				"names": [
+					"Curl up"
+				],
+				"title": "Curl up",
+				"figure_label": "A person doing the movement",
+				"setup": "Stand tall.",
+				"steps": "Curl up, then lower.",
+				"feel": "Your legs.",
+				"avoid": "Rushing.",
+				"easier": "Go less far.",
+				"sides": "No sides.",
+				"reviewed": null
+			}
+		}
+	},
+	"cases": [
+		{
+			"name": "a listed name, as written",
+			"input": "Squat",
+			"howto": "squat",
+			"demo": "squat"
+		},
+		{
+			"name": "a plural that is listed",
+			"input": "Squats",
+			"howto": "squat",
+			"demo": "squat"
+		},
+		{
+			"name": "a plural that is not listed",
+			"input": "Planks",
+			"howto": null,
+			"demo": null
+		},
+		{
+			"name": "case is folded",
+			"input": "sQUAT",
+			"howto": "squat",
+			"demo": "squat"
+		},
+		{
+			"name": "outer and repeated spaces are folded",
+			"input": "  slow   squats ",
+			"howto": "slow-squat",
+			"demo": "squat"
+		},
+		{
+			"name": "a second movement shares the drawing and keeps its own text",
+			"input": "Slow squats",
+			"howto": "slow-squat",
+			"demo": "squat"
+		},
+		{
+			"name": "a second listed name",
+			"input": "front plank",
+			"howto": "plank",
+			"demo": "plank"
+		},
+		{
+			"name": "a hyphen is not folded to a space",
+			"input": "Front-plank",
+			"howto": null,
+			"demo": null
+		},
+		{
+			"name": "a longer name that contains a listed one",
+			"input": "Side plank",
+			"howto": null,
+			"demo": null
+		},
+		{
+			"name": "the start of a listed name",
+			"input": "Squa",
+			"howto": null,
+			"demo": null
+		},
+		{
+			"name": "an empty name",
+			"input": "",
+			"howto": null,
+			"demo": null
+		},
+		{
+			"name": "a name of spaces only",
+			"input": "   ",
+			"howto": null,
+			"demo": null
+		},
+		{
+			"name": "a how-to whose drawing is missing",
+			"input": "Bird dog",
+			"howto": null,
+			"demo": null
+		},
+		{
+			"name": "a how-to that cannot be read (steps is not a list)",
+			"input": "Curl up",
+			"howto": null,
+			"demo": null
+		}
+	]
+}

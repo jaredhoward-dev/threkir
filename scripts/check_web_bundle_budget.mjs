@@ -614,7 +614,13 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // builds of each: 3009 KB across 722 files before them and 3018 across 723
 // after. With the same 7 KB between this Mac and CI, 3025 + 6. The growth was
 // not split by feature.
-export const MAX_CODE_KB = 3031;
+// Raised for exercise demonstrations in the session player (PR #1716, issue
+// #1692). No dependency change; the largest chunk reads 301 KB on both sides.
+// CI measured 3026 KB across 723 files on main (run 51668840693) and 3034
+// across 724 on the branch (run 51721605045). The one new file is the lazily
+// loaded drawings; the 8 KB was not split between it and the figure, matcher
+// and gate the player loads. 3034 + the same 6 KB of cover.
+export const MAX_CODE_KB = 3040;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

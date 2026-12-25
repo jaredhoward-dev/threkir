@@ -7566,5 +7566,13 @@
   "routeBuilderLoopShorterOffer": "Une boucle de {distance} qui reste sur des rues calmes est disponible à partir d'ici.",
   "routeBuilderLoopUseShorter": "Utiliser la boucle calme",
   "routeBuilderLoopPadded": "Cette boucle fait des allers-retours dans des impasses pour atteindre la distance.",
-  "routeBuilderLoopShorterPadded": "La boucle plus courte fait des allers-retours dans des impasses pour atteindre sa distance."
+  "routeBuilderLoopShorterPadded": "La boucle plus courte fait des allers-retours dans des impasses pour atteindre sa distance.",
+  "exerciseDemoHowTo": "Comment faire",
+  "exerciseDemoSetup": "Mise en place",
+  "exerciseDemoSteps": "Étapes",
+  "exerciseDemoFeel": "Vous devriez sentir",
+  "exerciseDemoAvoid": "À éviter",
+  "exerciseDemoEasier": "Plus facile",
+  "exerciseDemoSides": "Côtés",
+  "exerciseDemoNotReviewed": "Pas encore vérifié par une personne qualifiée"
 }

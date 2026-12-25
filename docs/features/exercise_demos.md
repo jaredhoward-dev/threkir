@@ -1,0 +1,192 @@
+# Exercise demonstrations
+
+A moving figure and a how-to text for a movement in a session plan (issue
+#1692). The app draws the figure from pose data that ships with it: SVG on web,
+a painter on mobile. The phone bundles the files, so they work with no
+connection. Web loads them as a separate chunk the first time the gate is on,
+so offline they show only if the browser already holds that chunk.
+
+**Status: built for the first routine (15 movements, 14 drawings) and off for
+everyone.** No drawing or text has been checked by someone qualified. The
+`exercise_demos` flag stays off until that check is done and the owner agrees
+(owner decision on #1692, 2026-12-22).
+
+## Files
+
+| What | Where |
+|---|---|
+| Poses, one file per drawing | `apps/web/src/lib/exercise_demos/movements/<id>.json` |
+| How-to text, one file per movement | `apps/web/src/lib/exercise_demos/howto/en/<id>.json` |
+| Skeleton, interpolation, strokes (TS) | `apps/web/src/lib/exercise_demos/pose.ts` |
+| The same in Dart | `apps/mobile_android/lib/exercise_demo_pose.dart` |
+| Cases both matchers must agree on | `fixtures/exercise_demo_match_cases.json`, written by hand |
+| Cases both halves must agree on | `fixtures/exercise_demo_cases.json`, written from `pose.ts` by `pnpm gen:exercise-demo-cases`; `pose.test.ts` fails when the committed file is not what the module computes |
+| Matching and loading (web) | `apps/web/src/lib/exercise_demos/match.ts`, `load.ts` (the gate read and a lazy import of `library.ts`, so nothing is downloaded while the gate is off) |
+| Figure and how-to text (web) | `apps/web/src/lib/components/ExerciseDemo.svelte` |
+| Bundle, matching and gate (phone) | `apps/mobile_android/lib/exercise_demos.dart`, `exercise_demo_gate.dart` |
+| Figure and how-to sheet (phone) | `apps/mobile_android/lib/exercise_demonstration.dart` |
+| The copy the phone bundles | `apps/mobile_android/assets/exercise_demos/exercise_demos.json` (and the iOS twin): every pose and how-to file in one, written by `pnpm gen:exercise-demos` |
+| Checker and size budget | `scripts/check_exercise_demos.mjs` |
+| Contact sheet for authoring | `scripts/exercise_demos/preview.mjs` |
+
+The web folder is the source. The phone's copy is generated and committed;
+CI fails when it drifts.
+
+## Pose file
+
+```json
+{
+  "id": "squat",
+  "view": "side",
+  "duration_ms": 4000,
+  "still_at": 0.5,
+  "floor_y": 180,
+  "shoulder_half": 0,
+  "hip_half": 0,
+  "props": [{ "type": "line", "from": [230, 40], "to": [230, 180] }],
+  "accent": ["thigh_r", "shin_r"],
+  "keyframes": [
+    { "at": 0, "root": [150, 99], "angles": { "spine_lower": -90, "...": 0 } },
+    { "at": 0.5, "ease": "inout", "root": [132, 135], "angles": { "...": 0 } },
+    { "at": 1, "root": [150, 99], "angles": { "...": 0 } }
+  ]
+}
+```
+
+- The view box is 320 x 200. `root` is the pelvis.
+- Every keyframe gives an angle for all 13 segments: `spine_lower`,
+  `spine_upper`, `head`, `upper_arm_l`, `forearm_l`, `upper_arm_r`,
+  `forearm_r`, `thigh_l`, `shin_l`, `foot_l`, `thigh_r`, `shin_r`, `foot_r`.
+  Lengths are fixed in `pose.ts`.
+- An angle is the direction the segment points, in degrees: 0 is right, 90 is
+  down, -90 is up, 180 is left. Standing and facing right: spine and head -90,
+  arms, thighs and shins 90, feet 0.
+- Angles are interpolated as plain numbers and never wrapped. Keep a segment's
+  angle continuous from one keyframe to the next (write 190, not -170, after
+  170).
+- `at` runs from 0 to 1. The first keyframe is at 0, the last at 1, and the
+  last repeats the first, so the loop has no jump.
+- `ease` is how the figure arrives at a keyframe: `inout` (default) or
+  `linear`.
+- `view: "side"`: the `_l` limbs are the far side and are drawn muted, behind
+  the body. `view: "front"`: both sides are drawn alike, and `shoulder_half`
+  and `hip_half` spread the joints (`_l` at -x, `_r` at +x).
+- `accent` names the segments that are working; they take the accent colour.
+- `props` are lines and unfilled rectangles in the muted colour: a wall, a
+  chair, a step. `floor_y` draws the floor line, or `null` for none.
+- `still_at` is the loop position shown when the reader has asked for reduced
+  motion. Choose the pose that best shows the movement.
+
+Colours come from the theme, the same tokens the help illustrations use: ink is
+the text colour, muted and accent are the theme's, and the head is filled with
+the surface colour.
+
+## How-to file
+
+```json
+{
+  "id": "slow-squat",
+  "demo": "squat",
+  "names": ["Slow squats", "Slow squat"],
+  "title": "Slow squats",
+  "figure_label": "A person lowering slowly into a squat and standing up",
+  "setup": "Set up as for a squat.",
+  "steps": ["Take 4 seconds to go down.", "Take 1 second to stand up."],
+  "feel": "The same muscles as a squat, tiring sooner.",
+  "avoid": "Speeding up near the bottom; losing the flat back as you tire.",
+  "easier": "Lower to a chair.",
+  "sides": "No sides.",
+  "reviewed": null
+}
+```
+
+- `demo` names the pose file. Two movements can share one drawing.
+- `names` are the exact names a movement is matched by. A session plan's
+  movement is free text, so both sides are folded with the exercise name fold
+  (`normaliseExerciseName`) and compared for equality. Nothing is matched by a
+  guess, and no folded name appears in two files. With no match the player
+  shows its usual layout and no empty box.
+- `figure_label` is what a screen reader hears for the figure.
+- `reviewed` is `null` until a qualified person has checked the form, then
+  `{ "by": "...", "on": "YYYY-MM-DD" }`. While it is `null` the app shows "Not
+  yet checked by someone qualified" with the text.
+- The text is English only. Translation waits on an owner decision (#1692), so
+  these files are outside the i18n catalogue. The headings around the text
+  ("Set up", "Avoid" and the rest) are ordinary catalogue keys in all seven
+  languages.
+
+## The gate
+
+`exercise_demos` is a `private.feature_flags` row, off by default, read through
+`public.exercise_demos_enabled()`. Web and mobile show nothing while it is off.
+
+- **Per user.** Web asks once per signed-in user per tab; the phone asks with
+  the home screen's plan overview, and sign-out turns its gate off at once. A
+  second account on the same device is off until the server answers for it.
+- **With no connection.** Each client keeps the last "on" the server gave that
+  user (web `localStorage` key `run_app.exercise_demos_gate_v1:<user id>`,
+  phone SharedPreferences key `exercise_demos_on_for`) and uses it only when a
+  read fails. A server "off" removes it, so does signing out on the phone, and
+  with nothing kept a failed read is off. A switch turned off on the server
+  therefore reaches an offline device when it next connects.
+- **Reviewed.** A how-to counts as reviewed only when `reviewed` holds a
+  non-empty `by` and `on`; anything else shows "Not yet checked by someone
+  qualified".
+
+It is turned on in `apps/backend/ops/prod_config.json`, with the sign-off
+link. Local stacks and CI turn it on in `seed.sql`; production stays off
+until `prod_config.json` changes.
+
+## Authoring a drawing
+
+1. Write the pose file.
+2. `node scripts/exercise_demos/preview.mjs <file> <out.svg> 8`, then
+   `magick <out.svg> <out.png>`, and look at the frames.
+3. Expect two or three passes. Look for a foot through the floor, a limb that
+   swings the long way round, and a range of motion larger than the how-to
+   text asks for.
+4. `node scripts/check_exercise_demos.mjs`, then `pnpm gen:exercise-demos`.
+
+Budget: 10 kB a pose file, 1 MB for the folder and for the phone's bundle
+(10,000 and 1,000,000 bytes). The first 14 drawings are 1.4 to 4.1 kB each and
+the bundle is 30 kB.
+
+## In the session player
+
+The figure sits in the player's demonstration slot, above the movement's name.
+During a rest it shows the movement the rest leads to. With no match, or the
+gate off, the player is laid out as it was before.
+
+- **Web:** the how-to text is a closed "How to do it" disclosure under the
+  figure. The animation stops while the figure is off screen or the tab is
+  hidden.
+- **Phone:** "How to do it" under the figure opens the text in a bottom sheet,
+  so the countdown and controls do not move. The gate is read with the home
+  screen's plan overview, and the bundle is read only when the gate is on.
+- With reduced motion the figure holds `still_at` and nothing animates: the
+  `prefers-reduced-motion` query on web, Android's "Remove animations" or iOS's
+  "Reduce Motion" on the phone (`reduceMotion()` in `ui_kit` reads both).
+- A file that cannot be read or drawn counts as no match. A failure while
+  drawing is caught and logged, and the player carries on without the figure.
+
+## What the first drawings cannot show
+
+A side view has no depth, and the skeleton's proportions are fixed. Known
+limits of the first 14, for whoever checks the form:
+
+- Curl-up: the hands under the low back cannot be seen.
+- Side plank: the supporting forearm is drawn along the floor.
+- World's greatest stretch: the chest turn is suggested only by the raised arm.
+- Leg swings, side to side: the wall the runner holds is not drawn.
+- Cat-cow and bird dog: the back slopes up to the shoulders, because the arm
+  is longer than the thigh.
+- A head resting on the floor is tilted so the circle does not cut the floor.
+- The head cannot take the accent colour.
+
+## Still owed
+
+On #1692: the form check by a qualified person, the rest of the catalogue,
+equipment (barbell, cable, machine), translation of the how-to text, the
+figure wherever a movement is picked outside the session player, and a first
+look at the figures moving in a browser and on a phone (none has been seen
+outside the contact sheets).

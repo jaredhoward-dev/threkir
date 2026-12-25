@@ -1598,6 +1598,43 @@ jobs:
             echo "Reproduce with: node --test scripts/gen_help_guides.test.mjs (stdlib only, no install needed)."
             exit 1
           fi
+      # The exercise demonstration figure is drawn from pose files, with a
+      # how-to text per movement, under apps/web/src/lib/exercise_demos
+      # (docs/features/exercise_demos.md). The phone apps bundle one generated
+      # copy of both. Node strips the pose module's types itself, so these
+      # need no install either.
+      - name: Verify the exercise demonstration pose and how-to files
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: |
+          if ! node scripts/check_exercise_demos.mjs; then
+            echo "::error::A pose file under apps/web/src/lib/exercise_demos/movements or a how-to file under howto/en breaks the format in docs/features/exercise_demos.md, or the folder is over its size budget. Nothing here is about the Svelte build or the bundle. Each line above names the file and the rule."
+            echo "Reproduce with: pnpm check:exercise-demos (node scripts/check_exercise_demos.mjs; stdlib only, no install needed)."
+            exit 1
+          fi
+      - name: Unit-test the exercise demonstration checker
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: |
+          if ! node --test scripts/check_exercise_demos.test.mjs; then
+            echo "::error::The exercise demonstration checker's own unit tests failed, so its verdict above cannot be trusted. Nothing here is about the Svelte build or the bundle."
+            echo "Reproduce with: node --test scripts/check_exercise_demos.test.mjs (stdlib only, no install needed)."
+            exit 1
+          fi
+      - name: Verify the phone apps' exercise demonstration bundle matches the web folder
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: |
+          if ! node scripts/gen_exercise_demos.mjs --check; then
+            echo "::error::apps/mobile_{android,ios}/assets/exercise_demos/exercise_demos.json is stale against the pose and how-to files under apps/web/src/lib/exercise_demos. Nothing here is about the Svelte build or the bundle — the phone apps would draw or say something different from the web."
+            echo "Fix with: pnpm gen:exercise-demos (node scripts/gen_exercise_demos.mjs) and commit both files."
+            exit 1
+          fi
+      - name: Unit-test the exercise demonstration bundle generator
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: |
+          if ! node --test scripts/gen_exercise_demos.test.mjs; then
+            echo "::error::The exercise demonstration bundle generator's own unit tests failed, so the freshness check above cannot be trusted to fire. Nothing here is about the Svelte build or the bundle."
+            echo "Reproduce with: node --test scripts/gen_exercise_demos.test.mjs (stdlib only, no install needed)."
+            exit 1
+          fi
       # Each string of a translated help guide records a hash of the English
       # it was translated from; an English edit without a re-translation of
       # the strings it touched (or the file's deletion, which falls back to

@@ -7566,5 +7566,13 @@
   "routeBuilderLoopShorterOffer": "Von hier gibt es eine Runde von {distance}, die auf ruhigen Straßen bleibt.",
   "routeBuilderLoopUseShorter": "Ruhige Runde verwenden",
   "routeBuilderLoopPadded": "Diese Runde führt in Sackgassen hinein und wieder zurück, um die Distanz zu erreichen.",
-  "routeBuilderLoopShorterPadded": "Die kürzere Runde führt in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen."
+  "routeBuilderLoopShorterPadded": "Die kürzere Runde führt in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen.",
+  "exerciseDemoHowTo": "So geht's",
+  "exerciseDemoSetup": "Ausgangsposition",
+  "exerciseDemoSteps": "Schritte",
+  "exerciseDemoFeel": "Das solltest du spüren",
+  "exerciseDemoAvoid": "Vermeiden",
+  "exerciseDemoEasier": "Leichter",
+  "exerciseDemoSides": "Seiten",
+  "exerciseDemoNotReviewed": "Noch nicht von einer Fachperson geprüft"
 }
