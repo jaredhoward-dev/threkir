@@ -4792,9 +4792,9 @@ void main() {
         ),
       );
       await _settle(tester);
-      final button = find.byKey(const Key('park-course-share-gpx'));
-      await tester.ensureVisible(button);
-      await tester.runAsync(() async => tester.tap(button));
+      final row = find.byKey(const Key('park-course-share-gpx'));
+      await _openCourseMenu(tester);
+      await tester.runAsync(() async => tester.tap(row));
       await pumpUntil(
         tester,
         () => shared.isNotEmpty,
@@ -4804,7 +4804,12 @@ void main() {
       expect(File(shared.single).existsSync(), isTrue);
       await pumpUntil(
         tester,
-        () => tester.widget<ButtonStyleButton>(button).onPressed != null,
+        () => tester
+            .widget<DetailPage>(find.byType(DetailPage))
+            .actions
+            .any((a) =>
+                a.key == const Key('park-course-share-gpx') &&
+                a.onPressed != null),
         describe: 'Share GPX to come back once the share sheet closes',
       );
       await _unmount(tester);
