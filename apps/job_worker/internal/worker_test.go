@@ -252,9 +252,11 @@ type fakeBackend struct {
 	findIntegrationErr   error
 	stravaRuns           map[importedKey]*StravaRunRef
 	isAlreadyImportedErr error
-	// nearIdentities feeds FetchRunIdentitiesNear — the cross-provider
-	// dedupe guard's view of existing runs near a candidate's start.
+	// nearIdentities and nearStrava feed FetchRunsNear: the near-duplicate
+	// guard's view of existing runs near a candidate's start, from another
+	// provider and from Strava.
 	nearIdentities     []RunIdentity
+	nearStrava         []StravaEffort
 	nearIdentitiesErr  error
 	insertStravaRunErr error
 	webhookEvents      map[string]bool
@@ -1172,15 +1174,15 @@ func (f *fakeBackend) FindStravaRun(_ context.Context, userID string, activityID
 	return &read, nil
 }
 
-func (f *fakeBackend) FetchRunIdentitiesNear(_ context.Context, _ string, _ int64, _ int) ([]RunIdentity, error) {
+func (f *fakeBackend) FetchRunsNear(_ context.Context, _ string, _ int64, _ int) (HeldRuns, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.nearIdentitiesErr != nil {
 		err := f.nearIdentitiesErr
 		f.nearIdentitiesErr = nil
-		return nil, err
+		return HeldRuns{}, err
 	}
-	return f.nearIdentities, nil
+	return HeldRuns{FromElsewhere: f.nearIdentities, FromStrava: f.nearStrava}, nil
 }
 
 func (f *fakeBackend) InsertStravaRun(_ context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {

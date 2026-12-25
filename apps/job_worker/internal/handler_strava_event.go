@@ -298,18 +298,29 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 	// Garmin bulk-export ZIP or Apple HealthKit) lands the effort under a
 	// different source with no shared provider id. Pull the runs starting
 	// within the tolerance window across all sources and skip if this effort
-	// already exists under any of them. A read that failed cannot say the
+	// already exists under any of them. A run from Strava under another id (a
+	// watch and a phone each uploaded it) must also be under way at the same
+	// moment, so the next repeat of a track session is not taken for the one
+	// before it (decisions § 3315). A read that failed cannot say the
 	// effort is new, and nothing takes a second copy away later, so the event
 	// waits and is read again (decisions § 3212).
 	if startMs, perr := time.Parse(time.RFC3339, act.StartDate); perr == nil {
-		near, nearErr := w.Backend.FetchRunIdentitiesNear(
+		near, nearErr := w.Backend.FetchRunsNear(
 			ctx, userID, startMs.UnixMilli(), CrossProviderStartToleranceS)
 		if nearErr != nil {
 			return stravaNearDuplicateUnread(nearErr)
 		}
-		if IsCrossProviderDuplicate(
-			RunIdentity{StartedAtMs: startMs.UnixMilli(), DistanceM: act.Distance}, near) {
+		effort := StravaEffort{
+			RunIdentity: RunIdentity{StartedAtMs: startMs.UnixMilli(), DistanceM: act.Distance},
+			DurationS:   storedStravaDurationS(act),
+		}
+		if IsCrossProviderDuplicate(effort.RunIdentity, near.FromElsewhere) {
 			w.Log.Info("strava_event: skip — same effort already present under another source",
+				"activity_id", p.ObjectID, "user_id", userID)
+			return nil
+		}
+		if IsOtherStravaUpload(effort, near.FromStrava) {
+			w.Log.Info("strava_event: skip — same run already here under another Strava id",
 				"activity_id", p.ObjectID, "user_id", userID)
 			return nil
 		}
