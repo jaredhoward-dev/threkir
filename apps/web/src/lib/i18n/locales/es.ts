@@ -2464,6 +2464,7 @@ export const messages = {
 	"settingsAccount.restoreMissingManifest": "No es una copia de seguridad válida: falta manifest.json",
 	"settingsAccount.restoreBadManifest": "No es una copia de seguridad válida: manifest.json no es un objeto",
 	"settingsAccount.restoreUnexpectedFormat": "Formato inesperado: {format}",
+	"settingsAccount.restoreGpxOnly": "Ese zip es una descarga GPX para otras apps de running y no se puede restaurar aquí. Usa en su lugar una descarga de Todo o una copia completa.",
 	"settingsAccount.restoreTooNew": "Esta copia es de una versión más reciente ({version}). Actualiza la app antes de restaurarla.",
 	"settingsAccount.restoreSectionNotList": "No es una copia de seguridad válida: {name} no es una lista",
 	"settingsAccount.identitiesLoadFailed": "No se pudieron cargar los métodos de inicio de sesión: {error}",

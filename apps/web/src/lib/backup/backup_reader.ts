@@ -45,6 +45,33 @@ export interface ArchivedGymWorkout {
 	sets: JsonObject[];
 }
 
+/// The `format` in the manifest of the GPX-only download the export worker
+/// and the export Edge Function build. It holds a GPX file per run and no
+/// copy to restore, so Restore names it instead of calling it unexpected.
+export const GPX_DOWNLOAD_FORMAT = 'threkir-gpx';
+
+/// The folder a backup sits in: `''` at the root, `name/` one level down, or
+/// null when the zip holds no manifest. Unpacking a backup and zipping the
+/// folder again puts every member one folder down; `__MACOSX` is where a Mac
+/// keeps its own copies of file attributes. The phone's `backupRoot` in
+/// `backup.dart` applies the same rule.
+export function backupRoot(paths: readonly string[]): string | null {
+	if (paths.includes('manifest.json')) return '';
+	const nested = paths.filter((p) => /^(?!__MACOSX\/)[^/]+\/manifest\.json$/.test(p));
+	return nested.length === 1 ? nested[0].slice(0, -'manifest.json'.length) : null;
+}
+
+type BackupZip = Pick<ZipArchive, 'text' | 'bytes'>;
+
+/// The archive read from the folder its manifest sits in, or null when it
+/// has no manifest.
+async function openBackupZip(file: File | Blob | Uint8Array | ArrayBuffer): Promise<BackupZip | null> {
+	const zip = await openZip(file);
+	const root = backupRoot(zip.paths);
+	if (root === null) return null;
+	return { text: (path) => zip.text(root + path), bytes: (path) => zip.bytes(root + path) };
+}
+
 /**
  * The account the archive was taken from, or null when it does not say.
  * A row id in the archive belongs to that account.
@@ -59,7 +86,8 @@ export async function isBackupFromAnotherAccount(
 	file: File | Blob | Uint8Array | ArrayBuffer,
 	userId: string
 ): Promise<boolean> {
-	const text = await (await openZip(file)).text('manifest.json');
+	const zip = await openBackupZip(file);
+	const text = zip === null ? null : await zip.text('manifest.json');
 	const manifest: unknown = text === null ? null : JSON.parse(text);
 	const owner = isPlainObject(manifest) ? backupOwner(manifest) : null;
 	return owner !== null && owner !== userId;
@@ -77,10 +105,10 @@ export async function isBackupFromAnotherAccount(
 export async function parseBackupArchive(
 	file: File | Blob | Uint8Array | ArrayBuffer
 ): Promise<ParsedBackup> {
-	const zip = await openZip(file);
+	const zip = await openBackupZip(file);
 
-	const manifestText = await zip.text('manifest.json');
-	if (manifestText === null) {
+	const manifestText = zip === null ? null : await zip.text('manifest.json');
+	if (zip === null || manifestText === null) {
 		throw new AppError('settingsAccount.restoreMissingManifest', {
 			message: 'Not a valid backup — missing manifest.json'
 		});
@@ -96,6 +124,11 @@ export async function parseBackupArchive(
 		version?: unknown;
 		[k: string]: unknown;
 	};
+	if (manifest.format === GPX_DOWNLOAD_FORMAT) {
+		throw new AppError('settingsAccount.restoreGpxOnly', {
+			message: 'A GPX-only download cannot be restored'
+		});
+	}
 	if (manifest.format !== BACKUP_FORMAT) {
 		const format = String(manifest.format).slice(0, 40);
 		throw new AppError('settingsAccount.restoreUnexpectedFormat', {
@@ -190,7 +223,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 /// loop, which would throw part-way with nothing to say which file was wrong.
 /// A non-object ELEMENT is left for the restore to skip with a warning, so
 /// one bad row does not cost the rest of the section.
-async function readRowList(zip: ZipArchive, name: string): Promise<JsonObject[]> {
+async function readRowList(zip: BackupZip, name: string): Promise<JsonObject[]> {
 	const text = await zip.text(name);
 	if (text === null) return [];
 	const parsed: unknown = JSON.parse(text);

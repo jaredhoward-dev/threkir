@@ -2480,6 +2480,7 @@ export const en = {
 	"settingsAccount.restoreMissingManifest": "Not a valid backup — missing manifest.json",
 	"settingsAccount.restoreBadManifest": "Not a valid backup — manifest.json is not an object",
 	"settingsAccount.restoreUnexpectedFormat": "Unexpected format: {format}",
+	"settingsAccount.restoreGpxOnly": "That zip is a GPX download for other running apps, which cannot be restored here. Use an Everything download or a full backup instead.",
 	"settingsAccount.restoreTooNew": "Backup is from a newer version ({version}). Update the app before restoring.",
 	"settingsAccount.restoreSectionNotList": "Not a valid backup — {name} is not a list",
 	"settingsAccount.identitiesLoadFailed": "Failed to load sign-in methods: {error}",

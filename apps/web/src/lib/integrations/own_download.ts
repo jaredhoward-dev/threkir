@@ -4,12 +4,13 @@
 /// as Garmin runs, and the runner's own history would arrive a second time.
 
 import type { ZipArchive } from '../core/zip_archive';
+import { GPX_DOWNLOAD_FORMAT } from '../backup/backup_reader';
 import { BACKUP_FORMAT } from '../backup/backup_writer';
 
 /// Every `format` a manifest written by the web, the phones, the export
 /// worker or the export Edge Function has carried. `own_download.test.ts`
 /// reads those builders and fails when one writes a format missing here.
-export const OWN_DOWNLOAD_FORMATS: readonly string[] = [BACKUP_FORMAT, 'threkir-gpx'];
+export const OWN_DOWNLOAD_FORMATS: readonly string[] = [BACKUP_FORMAT, GPX_DOWNLOAD_FORMAT];
 
 /// The manifest sits at the root; one folder down covers a download that was
 /// unpacked and zipped again, as `stravaArchiveRoot` allows for Strava's.

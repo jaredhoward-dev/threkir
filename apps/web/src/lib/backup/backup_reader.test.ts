@@ -11,12 +11,16 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 
 import {
+	GPX_DOWNLOAD_FORMAT,
+	backupRoot,
+	isBackupFromAnotherAccount,
 	parseBackupArchive,
 	stripServerManagedProfileFields,
 	coalesceRunActivity,
 	extractEventIds
 } from './backup_reader';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './backup_writer';
+import { AppError } from '../core/app_error';
 
 interface ArchiveSpec {
 	manifest?: object | null;
@@ -25,10 +29,16 @@ interface ArchiveSpec {
 	profile?: { profile?: object | null; settings_prefs?: object } | null;
 	tracks?: Record<string, Uint8Array>;
 	manifestSkipped?: boolean;
+	/** Every member's name as the zip writes it; the default leaves it alone. */
+	named?: (name: string) => string;
+	extra?: Record<string, string>;
 }
 
 async function buildArchive(spec: ArchiveSpec = {}): Promise<Uint8Array> {
-	const zip = new JSZip();
+	const real = new JSZip();
+	const named = spec.named ?? ((name: string) => name);
+	const zip = { file: (name: string, data: string | Uint8Array) => real.file(named(name), data) };
+	for (const [name, data] of Object.entries(spec.extra ?? {})) real.file(name, data);
 	if (!spec.manifestSkipped) {
 		zip.file(
 			'manifest.json',
@@ -56,7 +66,7 @@ async function buildArchive(spec: ArchiveSpec = {}): Promise<Uint8Array> {
 	// even when the write side accepts `{ type: 'blob' }`. The
 	// parser's parameter is widened to accept Uint8Array for
 	// exactly this reason (see backup_reader.ts).
-	return zip.generateAsync({ type: 'uint8array' });
+	return real.generateAsync({ type: 'uint8array' });
 }
 
 // ─────────────────────── parseBackupArchive ───────────────────────
@@ -71,6 +81,64 @@ test('parseBackupArchive: throws on wrong format', async () => {
 		manifest: { format: 'something-else', version: 1 }
 	});
 	await assert.rejects(() => parseBackupArchive(blob), /Unexpected format/);
+});
+
+test('parseBackupArchive: a GPX-only download is named, not called an unexpected format', async () => {
+	const blob = await buildArchive({ manifest: { format: GPX_DOWNLOAD_FORMAT, version: 1 } });
+	await assert.rejects(
+		() => parseBackupArchive(blob),
+		(e: unknown) => e instanceof AppError && e.key === 'settingsAccount.restoreGpxOnly'
+	);
+});
+
+const FULL: ArchiveSpec = {
+	manifest: { format: BACKUP_FORMAT, version: BACKUP_VERSION, exported_by_user_id: 'owner' },
+	runs: [{ id: 'r-1' }],
+	routes: [{ id: 'rt-1' }],
+	profile: { profile: { display_name: 'A' }, settings_prefs: { unit: 'km' } },
+	tracks: { 'r-1': new Uint8Array([1, 2, 3]) }
+};
+
+for (const [label, named] of [
+	['inside one folder', (n: string) => `my-backup/${n}`],
+	['inside one folder, written with backslashes', (n: string) => `my-backup\\${n.replaceAll('/', '\\')}`],
+	['at the root, written with backslashes', (n: string) => n.replaceAll('/', '\\')]
+] as const) {
+	test(`parseBackupArchive: a backup ${label} is read whole`, async () => {
+		const blob = await buildArchive({
+			...FULL,
+			named,
+			extra: { '__MACOSX/my-backup/manifest.json': 'not json' }
+		});
+		const parsed = await parseBackupArchive(blob);
+		assert.deepEqual(parsed.runs, [{ id: 'r-1' }]);
+		assert.deepEqual(parsed.routes, [{ id: 'rt-1' }]);
+		assert.deepEqual(parsed.profile, { display_name: 'A' });
+		assert.deepEqual(parsed.settingsPrefs, { unit: 'km' });
+		assert.deepEqual(await parsed.getTrackBytes('r-1'), new Uint8Array([1, 2, 3]));
+		assert.equal(await isBackupFromAnotherAccount(blob, 'someone-else'), true);
+		assert.equal(await isBackupFromAnotherAccount(blob, 'owner'), false);
+	});
+}
+
+test('backupRoot: the root, one folder down, and nothing else', () => {
+	assert.equal(backupRoot(['manifest.json', 'a/manifest.json']), '');
+	assert.equal(backupRoot(['a/manifest.json', '__MACOSX/a/manifest.json', 'a/runs.json']), 'a/');
+	assert.equal(backupRoot(['a/manifest.json', 'b/manifest.json']), null);
+	assert.equal(backupRoot(['a/b/manifest.json']), null);
+	assert.equal(backupRoot(['runs.json']), null);
+});
+
+test('parseBackupArchive: two folders each holding a manifest are refused as having none', async () => {
+	const blob = await buildArchive({
+		...FULL,
+		named: (n) => `a/${n}`,
+		extra: { 'b/manifest.json': JSON.stringify(FULL.manifest) }
+	});
+	await assert.rejects(
+		() => parseBackupArchive(blob),
+		(e: unknown) => e instanceof AppError && e.key === 'settingsAccount.restoreMissingManifest'
+	);
 });
 
 test('parseBackupArchive: throws when version is newer than supported', async () => {

@@ -2459,6 +2459,7 @@ export const messages = {
 	"settingsAccount.restoreMissingManifest": "有効なバックアップではありません — manifest.json がありません",
 	"settingsAccount.restoreBadManifest": "有効なバックアップではありません — manifest.json がオブジェクトではありません",
 	"settingsAccount.restoreUnexpectedFormat": "想定外の形式です：{format}",
+	"settingsAccount.restoreGpxOnly": "この zip はほかのランニングアプリ用の GPX ダウンロードで、ここでは復元できません。代わりに「すべて」のダウンロードまたは完全バックアップを使用してください。",
 	"settingsAccount.restoreTooNew": "このバックアップは新しいバージョン（{version}）で作成されています。復元する前にアプリを更新してください。",
 	"settingsAccount.restoreSectionNotList": "有効なバックアップではありません — {name} がリストではありません",
 	"settingsAccount.identitiesLoadFailed": "ログイン方法を読み込めませんでした：{error}",
