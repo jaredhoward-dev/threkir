@@ -12,7 +12,8 @@
 //    The guard checks that the caption row exists, not which cell it is over.
 //  - it is one box of a field made of several: it carries an `aria-label` and
 //    sits inside a `<fieldset>` whose `<legend>` has content, or inside a
-//    `role="group"` element that holds a `field-label` with content.
+//    `role="group"` element that holds a `field-label` with content. A
+//    `visually-hidden` legend or `field-label` does not count.
 //
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
@@ -61,6 +62,7 @@ const FORMS = [
 	'lib/components/SegmentsPanel.svelte',
 	'lib/components/SessionCheckinPrompt.svelte',
 	'lib/components/SessionPlanEditor.svelte',
+	'lib/components/StravaClubsSection.svelte',
 	'lib/components/StreamerOverlayCard.svelte',
 	'lib/components/parks/BoardFlagDialog.svelte',
 	'lib/components/parks/ParkCourseActivityDialog.svelte',
@@ -101,6 +103,7 @@ const GRID_ROW = 'set-row';
 const GRID_HEAD = 'set-head';
 const GRID_CAP = 'set-cap';
 const GROUP_NAME = 'field-label';
+const HIDDEN = 'visually-hidden';
 
 interface El {
 	name: string;
@@ -218,6 +221,7 @@ export function unlabelledControls(source: string): string[] {
 			(el) =>
 				el.ancestors.includes(group) &&
 				hasContent(el, source) &&
+				!hasClass(el, HIDDEN) &&
 				(group.name === 'fieldset'
 					? el.name === 'legend'
 					: attr(group, 'role') === 'group' && hasClass(el, GROUP_NAME))
@@ -263,6 +267,13 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 	assert.equal(
 		unlabelledControls(`<fieldset><legend></legend><input aria-label={t('a')} /></fieldset>`).length,
 		1
+	);
+	assert.equal(
+		unlabelledControls(
+			`<fieldset><legend class="visually-hidden">{t('a')}</legend><input aria-label={t('b')} /></fieldset>`
+		).length,
+		1,
+		'a hidden legend is not a visible name'
 	);
 	assert.equal(
 		unlabelledControls(`<div role="group" aria-label={n}><input aria-label={t('a')} /></div>`)
