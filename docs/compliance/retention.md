@@ -208,7 +208,9 @@ The answer can be lost after the account is gone. Asking again is safe: a valid,
 | Run deletes waiting to be sent (`runs/deletes`) | Kept | Removed. Each erased run leaves its id, with no owner, for 30 days, so the background task cannot upload it |
 | Crash recovery (`runs/in_progress*.json`) | Removed | Removed |
 | Routes, their owner tags, markers and edits, waiting route deletes | Kept, hidden | Those the account saved or owns are removed |
-| Offline map packs and race-plan settings of those routes | Kept | Removed |
+| Offline map packs of those routes | Kept | Removed |
+| Race-plan settings (goal time, start time and pacing, `roadbook_plan.<route id>`) | Removed for every route: the setting names no account | Removed |
+| The route ids sent to the Apple Watch, which a watch run may be linked to (`apple_watch_sent_route_ids_v1`) | Removed | Removed, by the sign-out the deletion ends with |
 | Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One the watch delivers later, recorded before the deletion, is dropped whoever is signed in by then. The dates the phone had the account are kept without its id. One that cannot be read says no owner and stays until its 30-day sweep |
 | A Strava archive import: its position and the copy of the archive | Kept | Stopped and removed |
 | Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
