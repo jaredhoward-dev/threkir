@@ -401,6 +401,7 @@
 			const exercise = dayExercise({ runs: dayRuns, gym: dayGym, weightKg: weight });
 			if (!exercise.known) console.warn('nutrition: day exercise read failed', exercise.error);
 			exerciseUnknown = !exercise.known;
+			isTrainingDay = exercise.known && exercise.trainingDay;
 			exerciseKcal = exercise.known ? exercise.kcal : 0;
 			exerciseMinutes = exercise.known ? exercise.minutes : 0;
 			const prof = profileRes.data as
@@ -443,7 +444,6 @@
 				if (!current()) return;
 			}
 			governingPlan = plan;
-			isTrainingDay = exercise.known && exercise.trainingDay;
 
 			// Trend: the seven days ending on the viewed day. Surface a fetch
 			// failure the same way the day's-food path does — otherwise the

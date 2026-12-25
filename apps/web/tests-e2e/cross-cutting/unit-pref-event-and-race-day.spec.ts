@@ -75,8 +75,8 @@ test.describe('Unit pref propagation — EventEditor + RaceDayPanel', () => {
 		await expect(distanceLabel).toBeVisible();
 		await expect(distanceLabel.locator('.optional')).toHaveText('mi');
 
-		// "Target pace" label should say "per mi" not "per km".
-		const paceLabel = modal.locator('label', { hasText: 'Target pace' });
+		// "Target pace" legend should say "per mi" not "per km".
+		const paceLabel = modal.locator('legend', { hasText: 'Target pace' });
 		await expect(paceLabel).toBeVisible();
 		await expect(paceLabel.locator('.optional')).toHaveText('per mi');
 	});
@@ -101,7 +101,7 @@ test.describe('Unit pref propagation — EventEditor + RaceDayPanel', () => {
 
 		const distanceLabel = modal.locator('label', { hasText: 'Distance' });
 		await expect(distanceLabel.locator('.optional')).toHaveText('km');
-		const paceLabel = modal.locator('label', { hasText: 'Target pace' });
+		const paceLabel = modal.locator('legend', { hasText: 'Target pace' });
 		await expect(paceLabel.locator('.optional')).toHaveText('per km');
 	});
 
