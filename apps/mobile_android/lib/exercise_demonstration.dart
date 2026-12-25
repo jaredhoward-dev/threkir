@@ -102,16 +102,11 @@ class _ExerciseDemoFigureState extends State<ExerciseDemoFigure>
   }
 
   void _sync() {
-    if (reduceMotion(context)) {
-      _loop?.dispose();
-      _loop = null;
-      return;
-    }
-    if (_loop != null) return;
-    _loop = AnimationController(
+    final loop = _loop ??= AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.movement.durationMs),
-    )..repeat();
+    );
+    syncMotionLoop(context, loop, restValue: widget.movement.stillAt);
   }
 
   @override
