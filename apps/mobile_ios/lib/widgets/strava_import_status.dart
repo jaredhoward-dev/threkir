@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSpace, ProgressBar;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../import_failures.dart';
 import '../import_refusal.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -114,6 +115,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     final last = p.lastRun;
     final photos = p.photos;
     final toUpload = widget.service.toUpload;
+    final unreadable = widget.service.unreadableMaps;
     final lines = <String>[
       if (first != null && last != null)
         l10n.importResultDates(formatDateMed(first.toLocal(), tag),
@@ -165,6 +167,8 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
             const SizedBox(height: AppSpace.sm),
             Text(line, style: _quiet(theme)),
           ],
+          if (unreadable.isNotEmpty)
+            ..._unreadableMaps(l10n, theme, tag, unreadable),
           const SizedBox(height: AppSpace.sm),
           Wrap(
             spacing: AppSpace.sm,
@@ -183,6 +187,57 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
         ],
       ),
     );
+  }
+
+  /// The runs are here, so this is not in the failure report: it names the
+  /// ones whose map the archive could not give (decisions § 3239).
+  static List<Widget> _unreadableMaps(AppLocalizations l10n, ThemeData theme,
+      String tag, ImportFailureLog log) {
+    String day(String? iso) {
+      final parsed = iso == null ? null : DateTime.tryParse(iso);
+      return parsed == null
+          ? l10n.importFailuresNoDate
+          : formatDateMed(parsed, tag);
+    }
+
+    return [
+      const SizedBox(height: AppSpace.sm),
+      Text(
+        l10n.importResultUnreadableMaps(log.total),
+        key: const Key('strava-import-unreadable-maps'),
+        style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+      ),
+      if (log.items.isNotEmpty)
+        ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.zero,
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          expandedAlignment: Alignment.centerLeft,
+          title: Text(l10n.importResultUnreadableMapsShow,
+              style: theme.textTheme.bodyMedium),
+          children: [
+            for (final f in log.items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(f.name, style: theme.textTheme.bodyMedium),
+                    Text(day(f.startedAt), style: _quiet(theme)),
+                  ],
+                ),
+              ),
+            if (log.truncated > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: Text(l10n.importResultUnreadableMapsMore(log.truncated),
+                    style: _quiet(theme)),
+              ),
+          ],
+        ),
+    ];
   }
 
   static TextStyle? _quiet(ThemeData theme) =>

@@ -2600,6 +2600,7 @@ export const messages = {
 	"settingsIntegrations.stravaErrAlreadyLinked": "Esta conta Strava já está ligada a outra conta. Desligue-a primeiro nessa conta ou ligue outra conta Strava.",
 	"settingsIntegrations.stravaErrCodeRejected": "O Strava não aceitou o início de sessão. Tente ligar novamente.",
 	"settingsIntegrations.stravaErrReconnect": "O Strava deixou de aceitar esta ligação. Desligue o Strava e volte a ligá-lo.",
+	"settingsIntegrations.stravaErrUnavailable": "Não foi possível contactar o Strava neste momento. A sua ligação ao Strava está em ordem, pelo que não é preciso voltar a ligá-la. Tente novamente daqui a pouco.",
 	"settingsIntegrations.stravaErrDenied": "O acesso não foi permitido no Strava.",
 	"settingsIntegrations.stravaErrStateMismatch": "Não foi possível verificar o início de sessão. Recomece a partir das Definições; se continuar a acontecer, o seu navegador pode estar a bloquear o armazenamento deste separador.",
 	"settingsIntegrations.stravaNotConfigured": "O Strava não está configurado nesta build (PUBLIC_STRAVA_CLIENT_ID ausente).",

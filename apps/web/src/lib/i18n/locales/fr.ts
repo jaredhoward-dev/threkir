@@ -2601,6 +2601,7 @@ export const messages = {
 	"settingsIntegrations.stravaErrAlreadyLinked": "Ce compte Strava est déjà connecté à un autre compte. Déconnectez-le d'abord de cet autre compte, ou connectez un autre compte Strava.",
 	"settingsIntegrations.stravaErrCodeRejected": "Strava n'a pas accepté la connexion. Réessayez de vous connecter.",
 	"settingsIntegrations.stravaErrReconnect": "Strava n'accepte plus cette connexion. Déconnectez Strava, puis connectez-le à nouveau.",
+	"settingsIntegrations.stravaErrUnavailable": "Strava est injoignable pour le moment. Votre connexion Strava fonctionne, il n'y a rien à reconnecter. Réessayez un peu plus tard.",
 	"settingsIntegrations.stravaErrDenied": "L'accès n'a pas été autorisé sur Strava.",
 	"settingsIntegrations.stravaErrStateMismatch": "La connexion n'a pas pu être vérifiée. Recommencez depuis les Réglages ; si cela se reproduit, votre navigateur bloque peut-être le stockage pour cet onglet.",
 	"settingsIntegrations.stravaNotConfigured": "Strava n'est pas configuré sur cette version (PUBLIC_STRAVA_CLIENT_ID manquant).",

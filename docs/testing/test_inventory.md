@@ -3856,6 +3856,10 @@ New ([decisions § 3242](../architecture/decisions.md)). `accessTokenForSync`: a
 
 New. A disconnect drops the tokens and stamps the link and deletes no row anywhere; a reconnect writes the link row only, and its last write clears how the old link ended.
 
+### `apps/backend/supabase/tests/hold_misfiled_strava_atomic_test.sql` — 27 tests
+
+New, `plan(27)`; pins migration `20280528100000` ([decisions § 3274](../architecture/decisions.md)): a dry run writes nothing; a run deleted after the pick is neither held nor counted and does not come back on a restore; a run retyped after the pick is left; a trigger on the held table finds nothing to delete between the copy and the delete; `held` over five calls equals the rows in the held table and the rows that left `runs`; a further call holds nothing twice; gear ids and the whole row are held; one definer function, grants unchanged. Triggers stand in for the other session; two connections are not exercised. Unexecuted locally (no stack), left to CI.
+
 ### `apps/backend/supabase/tests/strava_repair_caps_test.sql` — 40 tests
 
 New, `plan(40)`; pins migration `20280520100000` ([decisions § 3241](../architecture/decisions.md)): the hold's limit, `held` and `remaining` down to zero, dry runs write nothing, the indoor repair clears `distance_map_matched_m` and its track version for marked and already-indoor runs, one hold signature, grants. `hold_misfiled_strava_activities_test.sql` keeps its 22; its privilege assertion now names the `(boolean, integer)` signature.
