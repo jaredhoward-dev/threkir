@@ -9,7 +9,8 @@ import { readRows } from '../fixtures/db-read';
  * Repeats inside one movement (issue #1690): the player shows which repeat is
  * on, rests between them, switches sides once when the plan says halfway, and
  * needs Start once although the plan waits between movements. Saving the plan
- * from the editor, which has no fields for them yet, keeps all three values.
+ * from the editor without touching its repeat fields keeps all three values,
+ * and turning the movement into a rest there drops them.
  */
 test.describe('/sessions/[id] - repeats inside a movement', () => {
 	test.use({ storageState: USER_A.storageStatePath });
