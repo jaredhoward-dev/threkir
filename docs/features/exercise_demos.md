@@ -133,6 +133,14 @@ planted legs and arms are solved from the fixed ankles and hands. The squat's
 ankles stay within 0.6 of a view-box unit of where they start and the
 push-up's hands within 0.5.
 
+`step-up` uses the same pattern with a rest between its parts: the lead foot
+swings onto the box (`in`, `linear`, `out`), the figure holds with that foot
+planted and the lower foot flat (the `still_at` frame), then rises (`in`,
+three `linear`, `out`) and holds on top; the way down is the same keyframes in
+reverse. Each swinging foot has keyframes that carry it over the corner of the
+box, so it stays 2 units or more above the top, and the foot on the box stays
+within 0.9 of a unit of where it was planted.
+
 The checker refuses any other value. In the app, a value the format does not
 name is drawn as `inout`, on web and on the phone alike.
 
@@ -204,8 +212,8 @@ until `prod_config.json` changes.
 4. `node scripts/check_exercise_demos.mjs`, then `pnpm gen:exercise-demos`.
 
 Budget: 10 kB a pose file, 1 MB for the folder and for the phone's bundle
-(10,000 and 1,000,000 bytes). The 21 drawings are 1.4 to 4.4 kB each and
-the bundle is 47 kB.
+(10,000 and 1,000,000 bytes). 20 of the 21 drawings are 1.4 to 4.4 kB
+each, `step-up` is 9.3 kB (21 keyframes), and the bundle is 47 kB.
 
 ## In the session player
 
