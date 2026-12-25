@@ -1488,8 +1488,9 @@ course from the run* below).
   "This course is closed right now. The event keeps the link, and no course
   times are set while it is closed."; saving without touching the link is
   not refused. Unit: `event_park_course_picker.test.ts`. Playwright:
-  `tests-e2e/clubs/event-park-course-picker.spec.ts`. Mobile's event form and
-  the posted group run form have no picker yet.
+  `tests-e2e/clubs/event-park-course-picker.spec.ts`. The posted group run
+  form and the phone's two forms carry the same picker (*Posted group runs*
+  and *On the phone's event screen* below).
   Copy for this list follows *Wording and safety* like every course surface.
 - **On the web event (shipped).** `EventParkCourse.svelte`, on the club
   event page and the posted group run's page, says "Runs <course>" with a
@@ -1627,13 +1628,6 @@ course from the run* below).
     a run named it still lists the run, under the page's own closed notice.
   - Tests: `course_group_runs.test.ts`;
     `tests-e2e/parks/park-course-group-runs.spec.ts`.
-
-Still to build: the course picker in the phone event editor and in the
-posting form, the course on the Near you row, the Discover event search and
-the Explore Events layer (each needs its server read to carry the course),
-the event surfaces and the list on the phone's park and course screens, and
-the phone pre-selecting the course when a runner starts recording from the
-event.
 
 ## Where courses are surfaced
 
