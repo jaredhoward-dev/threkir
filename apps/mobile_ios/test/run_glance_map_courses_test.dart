@@ -25,6 +25,7 @@ import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/park_course_cache.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/run_glance_map_screen.dart';
+import 'map_page_actions.dart';
 import 'supabase_test_init.dart';
 
 const _lat = 37.5;
@@ -455,6 +456,53 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('glance-courses-retry')));
     await settle(tester);
     expect(find.text('2 courses near you'), findsOneWidget);
+  });
+
+  testWidgets('at rest nothing is filled, a picked course\'s card has at most '
+      'two buttons, Run this course the one filled, and the page\'s actions '
+      'are the menu\'s rows', (
+    tester,
+  ) async {
+    await pump(tester, source());
+    expectMapPageActions(tester, filled: null);
+    final bar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(bar.actions, hasLength(1));
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byKey(const ValueKey('glance-menu')),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('glance-course-pin-near')));
+    await settle(tester);
+    final card = find.byKey(const ValueKey('glance-course-card-near'));
+    final run = find.byKey(const ValueKey('glance-course-run'));
+    expectMapPageActions(tester, filled: run);
+    final labelled = find.descendant(
+      of: card,
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is FilledButton ||
+            w is OutlinedButton ||
+            w is TextButton ||
+            w is ElevatedButton,
+      ),
+    );
+    expect(
+      labelled.evaluate().length,
+      inInclusiveRange(1, 2),
+      reason: 'a picked card has at most two buttons',
+    );
+    expect(find.descendant(of: card, matching: run), findsOneWidget);
+  });
+
+  testWidgets('a failed read\'s Retry is a text button in the sheet, with '
+      'nothing filled', (tester) async {
+    await pump(tester, source(near: (_, _) async => throw StateError('off')));
+    expect(find.byKey(const ValueKey('glance-courses-retry')), findsOneWidget);
+    expectMapPageActions(tester, filled: null);
   });
 
   testWidgets('with no course source the map is as it was, with no menu', (
