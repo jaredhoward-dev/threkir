@@ -2654,7 +2654,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
           if (_canRsvp && !_viewerGoing) ...[
             const SizedBox(height: 8),
-            FilledButton.icon(
+            FilledButton.tonalIcon(
               key: const ValueKey('self-timed-join'),
               onPressed: _busy ? null : () => _rsvp('going'),
               icon: const Icon(Icons.flag_outlined),
@@ -2734,7 +2734,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               value: _autoApproveOnArm,
               onChanged: (v) => setState(() => _autoApproveOnArm = v ?? true),
             ),
-            FilledButton.icon(
+            FilledButton.tonalIcon(
               onPressed: _raceBusy ? null : _armWithPreflight,
               icon: const Icon(Icons.bolt),
               label: Text(l10n.eventRaceArm),
@@ -2752,7 +2752,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               overflowAlignment: OverflowBarAlignment.start,
               spacing: 8,
               children: [
-                FilledButton.icon(
+                FilledButton.tonalIcon(
                   onPressed: _raceBusy
                       ? null
                       : () => _raceMutation(_RaceAction.go),
@@ -2782,7 +2782,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               children: [
                 // No Cancel once running: the server refuses running ->
                 // cancelled, and web offers only End here.
-                FilledButton.icon(
+                FilledButton.tonalIcon(
                   onPressed: _raceBusy
                       ? null
                       : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
@@ -2841,7 +2841,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               style: muted,
             ),
             const SizedBox(height: 8),
-            FilledButton.icon(
+            FilledButton.tonalIcon(
               key: const ValueKey('race-arm-early'),
               onPressed: _raceBusy ? null : _armWithPreflight,
               icon: const Icon(Icons.bolt),
@@ -2900,7 +2900,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     icon: const Icon(Icons.more_time),
                     label: Text(l10n.eventRaceExtend),
                   ),
-                FilledButton.icon(
+                FilledButton.tonalIcon(
                   key: const ValueKey('race-end'),
                   onPressed: _raceBusy
                       ? null

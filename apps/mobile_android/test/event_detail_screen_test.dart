@@ -18,9 +18,11 @@ import '../lib/preferences.dart';
 import '../lib/screens/event_detail_screen.dart';
 import '../lib/session_steps.dart';
 import '../lib/social_service.dart';
+import '../lib/widgets/course_lines_map.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
+import 'screen_rules.dart';
 import 'worst_case_layout.dart';
 import 'supabase_test_init.dart';
 
@@ -2231,6 +2233,115 @@ void main() {
 
       expect(social.lastRsvpStatus, 'going');
       expect(social.lastRsvpCourseId, 'c-10k');
+    });
+
+    Future<void> pumpThemed(WidgetTester tester, _EventSocial social) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: EventDetailScreen(
+            social: social,
+            clubSlug: 'club-1',
+            eventId: 'e1',
+          ),
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final rulesL10n = lookupAppLocalizations(const Locale('en'));
+    bool labelled(Widget w) =>
+        w is FilledButton ||
+        w is OutlinedButton ||
+        w is TextButton ||
+        w is ElevatedButton;
+
+    /// Issue #1631 rules 4 to 6 on the rendered page: which button is filled,
+    /// and that nothing of the page is over the glance, in the bar as a
+    /// labelled button, or floating.
+    void expectEventRules(WidgetTester tester, {required Key? filled}) {
+      expect(filledPrimaries(tester).map((b) => b.key), [?filled]);
+      final map = find.byType(CourseLinesMap);
+      expect(map, findsOneWidget);
+      expect(pageControlsOver(tester, map), isEmpty);
+      // The glance's own Look around chip is the baseline's opener, owed
+      // under rule 3 in map_baseline_guard_test.dart.
+      expect(
+        controlsOnMapBesidesTheStack(tester, map),
+        [isA<RawChip>()],
+      );
+      expect(
+        find.descendant(
+            of: find.byType(AppBar), matching: find.byWidgetPredicate(labelled)),
+        findsNothing,
+      );
+      expect(find.byType(FloatingActionButton), findsNothing);
+    }
+
+    _tallTest("I'm in is the one filled button until it is answered, and "
+        'nothing of the page is over the course glance (rules 4 to 6)', (
+      tester,
+    ) async {
+      await pumpThemed(
+        tester,
+        _EventSocial(club: _club('member'), courses: const [lined]),
+      );
+      expectEventRules(tester, filled: const Key('event-rsvp-going'));
+      // The page's actions are the bar's: help, and Report in its menu.
+      expect(find.byTooltip(rulesL10n.commonMore), findsOneWidget);
+    });
+
+    _tallTest('once answered nothing is filled (rule 6)', (tester) async {
+      await pumpThemed(
+        tester,
+        _EventSocial(
+          club: _club('member'),
+          courses: const [lined],
+          viewerRsvp: 'going',
+        ),
+      );
+      expectEventRules(tester, filled: null);
+    });
+
+    for (final status in const [null, 'armed', 'running']) {
+      _tallTest("an organiser's race control (${status ?? 'idle'}) fills no "
+          "second button beside I'm in (rule 6)", (tester) async {
+        await pumpThemed(
+          tester,
+          _EventSocial(
+            club: _club('owner'),
+            courses: const [lined],
+            raceStatus: status,
+          ),
+        );
+        expectEventRules(tester, filled: const Key('event-rsvp-going'));
+        final control = switch (status) {
+          null => rulesL10n.eventRaceArm,
+          'armed' => rulesL10n.eventRaceFireGo,
+          _ => rulesL10n.eventRaceEnd,
+        };
+        expect(find.widgetWithText(FilledButton, control), findsOneWidget,
+            reason: 'tonal, so still a button with a surface');
+      });
+    }
+
+    _tallTest("an open self-timed race's Join is tonal beside I'm in "
+        '(rule 6)', (tester) async {
+      await pumpThemed(
+        tester,
+        _EventSocial(
+          club: _club('member'),
+          courses: const [lined],
+          raceStatus: 'running',
+          startMode: 'self_timed',
+        ),
+      );
+      expect(find.byKey(const ValueKey('self-timed-join')), findsOneWidget);
+      expectEventRules(tester, filled: const Key('event-rsvp-going'));
     });
   });
 
