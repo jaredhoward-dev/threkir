@@ -24,6 +24,7 @@ import '../lib/widgets/track_preview.dart';
 import '../lib/widgets/verified_effort_badge.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
+import 'worst_case_layout.dart';
 
 GlobalSegmentRow _segment({
   required String id,
@@ -811,6 +812,38 @@ void main() {
         find.text('No efforts yet — be the first to run this segment.'),
         findsNothing,
       );
+    });
+
+    worstCaseTestWidgets('the signed-out leaderboard and its Sign in',
+        (tester, locale) async {
+      final api = _CatalogueApi(
+        [_segment(id: 'a', name: 'Harlem Hill')],
+        viewer: null,
+      );
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: GlobalSegmentDetailScreen(api: api, segmentId: 'a'),
+      ));
+      await tester.pumpAndSettle();
+      // The board ends the page, below the fold at this text size, so it is
+      // built once the walk has scrolled to the end.
+      await walkScrollable(
+          tester, primaryScrollable(), 'Signed-out leaderboard');
+      final signIn = find.widgetWithText(
+          FilledButton, l10nFor(locale).signInRequiredAction);
+      expect(signIn, findsOneWidget);
+      expect(
+        find.ancestor(of: signIn, matching: find.byType(Scrollable)),
+        findsOneWidget,
+        reason: 'Sign in must scroll with the page, not in a box of its own',
+      );
+      final page = tester.getRect(primaryScrollable());
+      final button = tester.getRect(signIn);
+      expect(button.top, greaterThanOrEqualTo(page.top));
+      expect(button.bottom, lessThanOrEqualTo(page.bottom),
+          reason: 'Sign in is cut off at the end of the page');
+      expect(button.left, greaterThanOrEqualTo(0));
+      expect(button.right, lessThanOrEqualTo(kWorstCasePhone.width));
     });
 
     testWidgets(

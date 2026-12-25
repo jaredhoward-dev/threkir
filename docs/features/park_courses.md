@@ -1374,6 +1374,9 @@ month is a filter on the same boards, not a stored period and not an entry.
   view of its own, which at 320 dp cut Sign in off from 1.5x text up (the
   content measured 309 dp at 1.5x; WCAG 1.4.4). The worst-case test in
   `park_courses_screen_test.dart` holds it at 2x in every locale and at 1.5x.
+  The segment page's leaderboard (`GlobalSegmentDetailScreen`) had the same
+  box and is inline the same way, held by the worst-case test in
+  `global_segments_screen_test.dart`.
 - **Runners this month.** The park page shows, under each course, how many
   runners the reader can see with a time on it this month where the park is
   (`park_course_month_runners(p_park_id)`, one call per park page, migration
@@ -2045,7 +2048,12 @@ platforms:
   On Android the system back closes the
   card before it leaves the park; iOS keeps its edge swipe, which leaves the
   park (a route that blocks its pop loses the swipe there). Close returns to
-  every course, framed again above the sheet where the pick left it. The web choice stays in
+  every course, framed again above the sheet where the pick left it. A pick
+  moves a screen reader's focus to the picked card's heading and Close returns
+  it to the course card picked from, on web and on the phone (WCAG 2.4.3); the
+  phone sends `FocusSemanticEvent` after the frame, to the heading from a card
+  or a line on the map, and back to the card when the list has built it
+  (`park_courses_screen_test.dart`). The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card used to cover the
   map's lower part and took MapLibre's default bottom-right credit with it

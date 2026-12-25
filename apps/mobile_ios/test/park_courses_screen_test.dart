@@ -1745,6 +1745,59 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('a pick moves the screen reader to the picked course\'s '
+        'heading, and closing it returns to the card picked from', (
+      tester,
+    ) async {
+      tallView(tester);
+      final handle = tester.ensureSemantics();
+      final moved = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, (m) async {
+        if (m is Map && m['type'] == 'focus') moved.add(m['nodeId']);
+        return null;
+      });
+      addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, null));
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(
+          courses: [
+            _course(id: 'a', name: 'Lake Loop'),
+            _course(id: 'b', name: 'Bluff', distanceM: 4000),
+          ],
+        ),
+        listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+      )));
+      await _settle(tester);
+      expect(moved, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('park-course-b')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final heading =
+          tester.getSemantics(find.byKey(const Key('park-picked-name')));
+      expect(heading.flagsCollection.isHeader, isTrue);
+      expect(moved, [heading.id]);
+
+      moved.clear();
+      await tester.tap(find.byKey(const Key('park-picked-close')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final card = tester
+          .getSemantics(find.byKey(const ValueKey('park-course-name-b')));
+      expect(card.label, contains('Bluff'));
+      expect(moved, [card.id]);
+      expect(
+        card.id,
+        isNot(tester
+            .getSemantics(find.byKey(const ValueKey('park-course-name-a')))
+            .id),
+      );
+      handle.dispose();
+      await _unmount(tester);
+    });
+
     testWidgets('a second tap on the picked card opens its course', (
       tester,
     ) async {
