@@ -24,7 +24,7 @@ function manifestPaths(paths: readonly string[]): string[] {
 /// A `manifest.json` that is not JSON, or names any other format, is someone
 /// else's file and says nothing.
 export async function ownDownloadFormat(
-	zip: Pick<ZipArchive, 'paths' | 'text'>,
+	zip: Pick<ZipArchive, 'paths' | 'text' | 'size' | 'head'>,
 ): Promise<string | null> {
 	for (const path of manifestPaths(zip.paths)) {
 		let manifest: unknown;

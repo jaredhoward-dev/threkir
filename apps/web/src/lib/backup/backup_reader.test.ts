@@ -15,6 +15,9 @@ import {
 	backupRoot,
 	isBackupFromAnotherAccount,
 	isManifestlessGpxDownload,
+	gpxCreatorIn,
+	GPX_PROBE_HEAD_BYTES,
+	GPX_PROBE_MAX_MEMBER_BYTES,
 	parseBackupArchive,
 	stripServerManagedProfileFields,
 	coalesceRunActivity,
@@ -142,6 +145,49 @@ test('isManifestlessGpxDownload: the member name and the creator must both be th
 	assert.equal(await is({ [`a/b/runs/${RUN_ID}.gpx`]: gpxBy('Runonward') }), false);
 	assert.equal(await is({ 'runs/morning.gpx': gpxBy('Runonward') }), false);
 	assert.equal(await is({ 'runs.json': '[]' }), false);
+});
+
+test('isManifestlessGpxDownload: a member declared over the bound is not opened and is not recognised', async () => {
+	const path = `runs/${RUN_ID}.gpx`;
+	const probe = async (size: number) => {
+		const asked: number[] = [];
+		const answer = await isManifestlessGpxDownload({
+			paths: [path],
+			size: () => size,
+			head: async (_p, maxBytes) => {
+				asked.push(maxBytes);
+				return new TextEncoder().encode(gpxBy('Threkir'));
+			}
+		});
+		return { answer, asked };
+	};
+	assert.deepEqual(await probe(GPX_PROBE_MAX_MEMBER_BYTES), { answer: true, asked: [GPX_PROBE_HEAD_BYTES] });
+	assert.deepEqual(await probe(GPX_PROBE_MAX_MEMBER_BYTES + 1), { answer: false, asked: [] });
+});
+
+test('isManifestlessGpxDownload: reads the head of a large member, and a zip over the bound is refused as before', async () => {
+	const padded = gpxBy('Threkir') + ' '.repeat(2 * 1024 * 1024);
+	const zip = await openZip(await buildArchive({ manifestSkipped: true, extra: { [`runs/${RUN_ID}.gpx`]: padded } }));
+	const head = await zip.head(`runs/${RUN_ID}.gpx`, GPX_PROBE_HEAD_BYTES);
+	assert.equal(head?.length, GPX_PROBE_HEAD_BYTES);
+	assert.equal(await zip.head('runs/none.gpx', GPX_PROBE_HEAD_BYTES), null);
+	assert.equal(await isManifestlessGpxDownload(zip), true);
+
+	const over = gpxBy('Threkir') + ' '.repeat(GPX_PROBE_MAX_MEMBER_BYTES);
+	const blob = await buildArchive({ manifestSkipped: true, extra: { [`runs/${RUN_ID}.gpx`]: over } });
+	assert.equal(await isManifestlessGpxDownload(await openZip(blob)), false);
+	await assert.rejects(() => parseBackupArchive(blob), refusedAs('settingsAccount.restoreNotBackup'));
+});
+
+test('gpxCreatorIn: many unclosed <gpx are one pass, and only the first root element is read', () => {
+	const started = performance.now();
+	assert.equal(gpxCreatorIn('<gpx '.repeat(400_000)), null);
+	assert.ok(performance.now() - started < 2000, 'a linear scan');
+	assert.equal(gpxCreatorIn('<gpx '.repeat(100) + 'creator="Threkir">'), 'Threkir');
+	assert.equal(gpxCreatorIn('<gpx version="1.1"><gpx creator="Threkir">'), null);
+	assert.equal(gpxCreatorIn('<gpxx creator="Threkir">'), null);
+	assert.equal(gpxCreatorIn('<?xml version="1.0"?>\n<gpx version="1.1" creator="Runonward">'), 'Runonward');
+	assert.equal(gpxCreatorIn(''), null);
 });
 
 test('parseBackupArchive: a GPX-only download is named, not called an unexpected format', async () => {

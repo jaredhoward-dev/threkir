@@ -137,19 +137,52 @@ final _gpxDownloadMember = RegExp(
   caseSensitive: false,
 );
 
+/// The largest `runs/<id>.gpx` the probe will open, by the size the zip
+/// declares, and how much of it the probe reads: the root element opens the
+/// file. The zip library inflates a member whole, so the declared size is
+/// what bounds the memory. Web's `GPX_PROBE_MAX_MEMBER_BYTES` and
+/// `GPX_PROBE_HEAD_BYTES` in `backup_reader.ts` are the same figures.
+@visibleForTesting
+const kGpxProbeMaxMemberBytes = 16 * 1024 * 1024;
+@visibleForTesting
+const kGpxProbeHeadBytes = 4096;
+
+final _gpxRootOpen = RegExp(r'<gpx\b');
+final _gpxCreator = RegExp(r'\screator="([^"]*)"');
+
+/// The `creator` on the root element of the GPX that [head] opens, or null.
+/// Reads the first `<gpx` only and stops at its `>`, so a file of many
+/// unclosed `<gpx ` costs one pass. Web's `gpxCreatorIn` applies the same
+/// rule.
+@visibleForTesting
+String? gpxCreatorIn(String head) {
+  final open = _gpxRootOpen.firstMatch(head);
+  if (open == null) return null;
+  final close = head.indexOf('>', open.start);
+  if (close < 0) return null;
+  return _gpxCreator
+      .firstMatch(head.substring(open.start, close + 1))
+      ?.group(1);
+}
+
 /// Whether [archive] is a GPX-only download written before it carried a
 /// `manifest.json`: a `runs/<run id>.gpx` member whose own `creator` is this
-/// app's. Web's `isManifestlessGpxDownload` in `backup_reader.ts` applies the
-/// same rule.
+/// app's. A member too large to open is not recognised, never an error: the
+/// zip is then whatever it was before this probe existed. Web's
+/// `isManifestlessGpxDownload` in `backup_reader.ts` applies the same rule.
 @visibleForTesting
 bool isManifestlessGpxDownload(Archive archive) {
   for (final file in archive.files) {
     if (!file.isFile || !_gpxDownloadMember.hasMatch(_slashed(file.name))) {
       continue;
     }
-    final text = utf8.decode(file.content as List<int>, allowMalformed: true);
-    final root = RegExp(r'<gpx\b[^>]*>').firstMatch(text)?.group(0) ?? '';
-    final creator = RegExp(r'\screator="([^"]*)"').firstMatch(root)?.group(1);
+    if (file.size > kGpxProbeMaxMemberBytes) return false;
+    final bytes = file.readBytes();
+    if (bytes == null) return false;
+    final head = bytes.length > kGpxProbeHeadBytes
+        ? Uint8List.sublistView(bytes, 0, kGpxProbeHeadBytes)
+        : bytes;
+    final creator = gpxCreatorIn(utf8.decode(head, allowMalformed: true));
     return creator != null && _gpxDownloadCreators.contains(creator);
   }
   return false;

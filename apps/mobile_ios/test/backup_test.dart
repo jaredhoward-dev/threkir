@@ -2446,6 +2446,58 @@ void main() {
         expect(isOurs({'runs/morning.gpx': gpxBy('Runonward')}), isFalse);
         expect(isOurs({'runs.json': '[]'}), isFalse);
       });
+
+      test('a member declared over the bound is not opened and is not recognised',
+          () {
+        final lead = gpxBy('Threkir');
+        ({bool answer, bool opened}) probe(int size) {
+          final zip = zipOf({'runs/$runId.gpx': lead + ' ' * (size - lead.length)});
+          final answer = isManifestlessGpxDownload(zip);
+          return (answer: answer, opened: !zip.files.single.isCompressed);
+        }
+
+        expect(probe(kGpxProbeMaxMemberBytes), (answer: true, opened: true));
+        expect(probe(kGpxProbeMaxMemberBytes + 1),
+            (answer: false, opened: false));
+      });
+
+      test(
+          'reads the head of a large member, and a zip over the bound is refused as before',
+          () async {
+        final padded = gpxBy('Threkir') + ' ' * (2 * 1024 * 1024);
+        expect(isManifestlessGpxDownload(zipOf({'runs/$runId.gpx': padded})),
+            isTrue);
+
+        final over = gpxBy('Threkir') + ' ' * kGpxProbeMaxMemberBytes;
+        final archive = Archive();
+        final bytes = utf8.encode(over);
+        archive.addFile(ArchiveFile('runs/$runId.gpx', bytes.length, bytes));
+        await zipFile.writeAsBytes(ZipEncoder().encode(archive));
+        await expectLater(
+          BackupService(api: _OfflineApi())
+              .restore(zipFile: zipFile, runStore: runStore),
+          throwsA(isA<ImportRefused>()
+              .having((e) => e.kind, 'kind', ImportRefusalKind.notBackup)),
+        );
+      });
+
+      test(
+          'many unclosed <gpx are one pass, and only the first root element is read',
+          () {
+        final watch = Stopwatch()..start();
+        expect(gpxCreatorIn('<gpx ' * 400000), isNull);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)),
+            reason: 'a linear scan');
+        expect(gpxCreatorIn('${'<gpx ' * 100}creator="Threkir">'), 'Threkir');
+        expect(gpxCreatorIn('<gpx version="1.1"><gpx creator="Threkir">'),
+            isNull);
+        expect(gpxCreatorIn('<gpxx creator="Threkir">'), isNull);
+        expect(
+            gpxCreatorIn(
+                '<?xml version="1.0"?>\n<gpx version="1.1" creator="Runonward">'),
+            'Runonward');
+        expect(gpxCreatorIn(''), isNull);
+      });
     });
 
     test('the owner of a backslash-named backup is still read', () async {

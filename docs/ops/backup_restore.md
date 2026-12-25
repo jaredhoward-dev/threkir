@@ -406,6 +406,14 @@ hold a GPX this app wrote that the runner once uploaded there, and that
 export still imports. Restore answers such a zip with the GPX-only sentence,
 and web's Garmin and Strava imports refuse it through `ownDownloadFormat`.
 
+The probe opens one file and reads little of it. It takes the first member
+with that name, leaves it alone when the zip declares it larger than 16 MiB
+(`GPX_PROBE_MAX_MEMBER_BYTES`, `kGpxProbeMaxMemberBytes`) and reads its first
+4096 bytes, where the root element is. Web stops the inflate there
+(`ZipArchive.head`); the phone's zip library inflates a member whole, so there
+the declared size is the bound. A member over the bound is not recognised and
+the zip is refused as no backup, as it was before the probe.
+
 What Restore says to a file it cannot take, on web:
 
 | The file | Sentence |
