@@ -5,7 +5,7 @@ import { shellSettings, type LoadedSettings } from './settings_overlay';
 
 /// Put the loaded settings on the app-wide signals every open view reads.
 /// The one place that does: the root layout at sign-in, and Waiting for you
-/// after a setting is approved or undone (decisions § DECISION_SETTING_FRESH).
+/// after a setting is approved or undone (decisions § 3330).
 export function applyShellSettings(settings: LoadedSettings, columnUnit?: string | null): void {
 	const shell = shellSettings(settings, columnUnit);
 	setMapStyle(shell.mapStyle);

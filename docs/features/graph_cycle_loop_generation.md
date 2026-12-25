@@ -819,7 +819,7 @@ already show.
 ### Via-point search — SPIKE, measured, not served (2026-12-25, sidecar)
 
 The "Spike: port the via-point search and spur padding" line of issue #1646,
-[decisions § DECISION_GRAPH_SPIKE](../architecture/decisions.md),
+[decisions § 3329](../architecture/decisions.md),
 `SearchViaPointSpike` in `internal/graph/viapoint.go`. **Nothing the service
 serves calls it**: `/cycle` and `SearchCycle` are unchanged. Synthetic towns
 only, no map extract.

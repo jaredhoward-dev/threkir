@@ -180,7 +180,7 @@ class SettingsSyncService extends ChangeNotifier {
     if (removed(SettingsKeys.showGym)) preferences.setShowGym(null);
     if (removed(SettingsKeys.showNutrition)) preferences.setShowNutrition(null);
     // A connected app's change to one of these, undone, takes the key out
-    // again when the runner had never chosen (decisions § DECISION_SETTING_FRESH).
+    // again when the runner had never chosen (decisions § 3330).
     if (removed(SettingsKeys.defaultActivityType)) {
       preferences.setDefaultActivityType('run');
     }
