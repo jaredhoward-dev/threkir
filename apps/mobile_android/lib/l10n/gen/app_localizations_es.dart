@@ -28654,13 +28654,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'El circuito más corto entra y sale de calles sin salida para completar su distancia.';
 
   @override
-  String get exerciseDemoHowTo => 'Cómo se hace';
+  String get exerciseDemoHowTo => 'Cómo hacerlo';
 
   @override
   String get exerciseDemoSetup => 'Preparación';
 
   @override
-  String get exerciseDemoFeel => 'Deberías sentir';
+  String get exerciseDemoSteps => 'Pasos';
+
+  @override
+  String get exerciseDemoFeel => 'Deberías notar';
 
   @override
   String get exerciseDemoAvoid => 'Evita';
@@ -28673,5 +28676,5 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exerciseDemoNotReviewed =>
-      'Aún no revisado por una persona cualificada';
+      'Aún no lo ha revisado una persona cualificada';
 }

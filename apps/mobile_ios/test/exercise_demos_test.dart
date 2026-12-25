@@ -2,9 +2,11 @@
 // what an unreadable bundle reads as, and the gate in front of them.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/exercise_demo_gate.dart';
 import '../lib/exercise_demos.dart';
@@ -80,6 +82,39 @@ void main() {
       }));
       expect(checked.match('Squats')!.howTo.reviewed, isTrue);
     });
+
+    test('only a named reviewer and a date count as reviewed', () {
+      for (final reviewed in <Object?>[
+        false,
+        true,
+        'yes',
+        0,
+        <String>[],
+        <String, dynamic>{},
+        {'by': 'A physiotherapist'},
+        {'on': '2027-01-10'},
+        {'by': '', 'on': '2027-01-10'},
+        {'by': 'A physiotherapist', 'on': ' '},
+        {'by': 3, 'on': '2027-01-10'},
+        {'by': 'A physiotherapist', 'on': null},
+      ]) {
+        final entry = howToFile('squat',
+            demo: 'squat', names: ['Squats'], reviewed: reviewed);
+        final match = ExerciseDemoBundle.parse(demoBundle(howto: {
+          'squat': entry,
+        })).match('Squats');
+        expect(match, isNotNull, reason: '$reviewed');
+        expect(match!.howTo.reviewed, isFalse, reason: '$reviewed');
+      }
+      final missing = howToFile('squat', demo: 'squat', names: ['Squats'])
+        ..remove('reviewed');
+      expect(
+          ExerciseDemoBundle.parse(demoBundle(howto: {'squat': missing}))
+              .match('Squats')!
+              .howTo
+              .reviewed,
+          isFalse);
+    });
   });
 
   group('an unreadable bundle has no demonstrations', () {
@@ -114,8 +149,79 @@ void main() {
     });
   });
 
+  test('every case in the shared matcher table', () {
+    final table = jsonDecode(
+            File('../../fixtures/exercise_demo_match_cases.json')
+                .readAsStringSync())
+        as Map<String, dynamic>;
+    final library = table['library'] as Map<String, dynamic>;
+    final bundle = ExerciseDemoBundle.parse(jsonEncode({
+      'movements': library['movements'],
+      'howto': {'en': library['howto']},
+    }));
+    final cases = table['cases'] as List;
+    expect(cases, isNotEmpty);
+    for (final raw in cases) {
+      final c = raw as Map<String, dynamic>;
+      final match = bundle.match(c['input'] as String);
+      expect(match?.howTo.id, c['howto'], reason: '${c['name']} how-to');
+      expect(match?.movement.id, c['demo'], reason: '${c['name']} drawing');
+    }
+  });
+
+  group('what one read of the gate means', () {
+    test('no answer and nothing kept: off', () {
+      final d =
+          decideExerciseDemosGate(answer: null, userId: 'a', storedFor: null);
+      expect(d.on, isFalse);
+      expect(d.store, isNull);
+    });
+
+    test('the server says on: on, and kept for this user', () {
+      final d =
+          decideExerciseDemosGate(answer: true, userId: 'a', storedFor: null);
+      expect(d.on, isTrue);
+      expect(d.store, 'a');
+    });
+
+    test('no answer later: the kept answer stands, and stays kept', () {
+      final d =
+          decideExerciseDemosGate(answer: null, userId: 'a', storedFor: 'a');
+      expect(d.on, isTrue);
+      expect(d.store, 'a');
+    });
+
+    test('the server says off: off, and nothing is kept', () {
+      for (final storedFor in ['a', 'b', null]) {
+        final d = decideExerciseDemosGate(
+            answer: false, userId: 'a', storedFor: storedFor);
+        expect(d.on, isFalse);
+        expect(d.store, isNull);
+      }
+    });
+
+    test('another user\'s kept answer is not read, and is not theirs', () {
+      final d =
+          decideExerciseDemosGate(answer: null, userId: 'b', storedFor: 'a');
+      expect(d.on, isFalse);
+      expect(d.store, 'a');
+    });
+
+    test('nobody signed in: off whatever was answered or kept', () {
+      for (final userId in [null, '']) {
+        for (final answer in [true, false, null]) {
+          final d = decideExerciseDemosGate(
+              answer: answer, userId: userId, storedFor: 'a');
+          expect(d.on, isFalse);
+          expect(d.store, 'a');
+        }
+      }
+    });
+  });
+
   group('the gate', () {
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       exerciseDemosGateValue.value = false;
       exerciseDemoBundleValue.value = ExerciseDemoBundle.empty;
     });
@@ -124,32 +230,99 @@ void main() {
       exerciseDemoBundleValue.value = ExerciseDemoBundle.empty;
     });
 
+    Future<String?> kept() async => (await SharedPreferences.getInstance())
+        .getString(kExerciseDemosOnForKey);
+
     test('on: the bundle is read once and a name finds its entry', () async {
       final assets = _Assets(demoBundle());
-      await refreshExerciseDemos(() async => true, assets: assets);
+      await refreshExerciseDemos(() async => true,
+          userId: 'a', assets: assets);
       expect(exerciseDemoFor('Bird dog')?.howTo.id, 'bird-dog');
-      await refreshExerciseDemos(() async => true, assets: assets);
+      await refreshExerciseDemos(() async => true,
+          userId: 'a', assets: assets);
       expect(assets.reads, 1);
+      expect(await kept(), 'a');
     });
 
-    test('off: nothing is read and nothing is found', () async {
+    test('off: nothing is read, found or kept', () async {
       final assets = _Assets(demoBundle());
-      await refreshExerciseDemos(() async => false, assets: assets);
+      await refreshExerciseDemos(() async => false,
+          userId: 'a', assets: assets);
       expect(assets.reads, 0);
       expect(exerciseDemoFor('Bird dog'), isNull);
+      expect(await kept(), isNull);
     });
 
-    test('a failed read is off, and turns a gate that was on off', () async {
+    test('a failed read with nothing kept is off', () async {
       final assets = _Assets(demoBundle());
-      await refreshExerciseDemos(() async => true, assets: assets);
+      for (final read in <Future<bool?> Function()>[
+        () async => null,
+        () async => throw StateError('offline'),
+      ]) {
+        await refreshExerciseDemos(read, userId: 'a', assets: assets);
+        expect(exerciseDemosGateValue.value, isFalse);
+        expect(await kept(), isNull);
+      }
+      expect(assets.reads, 0);
+    });
+
+    test('no connection after an on: the figure stays, cold start included',
+        () async {
+      final assets = _Assets(demoBundle());
+      await refreshExerciseDemos(() async => true,
+          userId: 'a', assets: assets);
+      await refreshExerciseDemos(() async => null, userId: 'a', assets: assets);
+      expect(exerciseDemoFor('Bird dog'), isNotNull);
+
+      exerciseDemosGateValue.value = false;
+      exerciseDemoBundleValue.value = ExerciseDemoBundle.empty;
       await refreshExerciseDemos(() async => throw StateError('offline'),
-          assets: assets);
+          userId: 'a', assets: _Assets(demoBundle()));
+      expect(exerciseDemoFor('Bird dog'), isNotNull);
+    });
+
+    test('an off after an on turns it off and forgets the on', () async {
+      final assets = _Assets(demoBundle());
+      await refreshExerciseDemos(() async => true,
+          userId: 'a', assets: assets);
+      await refreshExerciseDemos(() async => false,
+          userId: 'a', assets: assets);
+      expect(exerciseDemoFor('Bird dog'), isNull);
+      expect(await kept(), isNull);
+      await refreshExerciseDemos(() async => null, userId: 'a', assets: assets);
+      expect(exerciseDemosGateValue.value, isFalse);
+    });
+
+    test('another user with no connection does not get the first one\'s on',
+        () async {
+      final assets = _Assets(demoBundle());
+      await refreshExerciseDemos(() async => true,
+          userId: 'a', assets: assets);
+      await refreshExerciseDemos(() async => null, userId: 'b', assets: assets);
       expect(exerciseDemosGateValue.value, isFalse);
       expect(exerciseDemoFor('Bird dog'), isNull);
+      await refreshExerciseDemos(() async => null,
+          userId: null, assets: assets);
+      expect(exerciseDemosGateValue.value, isFalse);
+    });
+
+    test('sign-out turns the gate off and drops the kept answer', () async {
+      final assets = _Assets(demoBundle());
+      await refreshExerciseDemos(() async => true,
+          userId: 'a', assets: assets);
+      final reset = resetExerciseDemos();
+      expect(exerciseDemosGateValue.value, isFalse,
+          reason: 'off before anything is awaited');
+      await reset;
+      expect(exerciseDemoFor('Bird dog'), isNull);
+      expect(await kept(), isNull);
+      await refreshExerciseDemos(() async => null, userId: 'a', assets: assets);
+      expect(exerciseDemosGateValue.value, isFalse);
     });
 
     test('a missing asset leaves the gate on with nothing to show', () async {
-      await refreshExerciseDemos(() async => true, assets: _Assets(null));
+      await refreshExerciseDemos(() async => true,
+          userId: 'a', assets: _Assets(null));
       expect(exerciseDemosGateValue.value, isTrue);
       expect(exerciseDemoFor('Bird dog'), isNull);
     });

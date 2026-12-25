@@ -36896,6 +36896,10 @@
   "@exerciseDemoSetup": {
     "description": "Heading above the starting position in an exercise's how-to text"
   },
+  "exerciseDemoSteps": "Steps",
+  "@exerciseDemoSteps": {
+    "description": "Heading above the numbered steps in an exercise's how-to text"
+  },
   "exerciseDemoFeel": "You should feel",
   "@exerciseDemoFeel": {
     "description": "Heading above the muscles or sensation an exercise should produce, in its how-to text"

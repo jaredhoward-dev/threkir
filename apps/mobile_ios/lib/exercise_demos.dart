@@ -35,8 +35,18 @@ class ExerciseHowTo {
         avoid: json['avoid'] as String,
         easier: json['easier'] as String,
         sides: json['sides'] as String,
-        reviewed: json['reviewed'] != null,
+        reviewed: _reviewed(json['reviewed']),
       );
+
+  static bool _reviewed(Object? raw) {
+    if (raw is! Map) return false;
+    final by = raw['by'];
+    final on = raw['on'];
+    return by is String &&
+        by.trim().isNotEmpty &&
+        on is String &&
+        on.trim().isNotEmpty;
+  }
 
   final String id;
   final String demo;
@@ -50,7 +60,8 @@ class ExerciseHowTo {
   final String easier;
   final String sides;
 
-  /// Whether a qualified person has checked the form.
+  /// Whether a qualified person has checked the form: only when the file
+  /// names who and when. Anything else reads as not checked.
   final bool reviewed;
 }
 

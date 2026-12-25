@@ -54,8 +54,8 @@ class ExerciseDemonstration extends StatelessWidget {
 }
 
 /// The figure on its 320 x 200 view box, looping over the movement's
-/// duration. With animations turned off it holds the movement's still pose
-/// and runs no ticker.
+/// duration. Under reduced motion (Android's "Remove animations" or iOS
+/// "Reduce Motion") it holds the movement's still pose and runs no ticker.
 class ExerciseDemoFigure extends StatefulWidget {
   const ExerciseDemoFigure({
     super.key,
@@ -71,8 +71,19 @@ class ExerciseDemoFigure extends StatefulWidget {
 }
 
 class _ExerciseDemoFigureState extends State<ExerciseDemoFigure>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   AnimationController? _loop;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    if (mounted) setState(_sync);
+  }
 
   @override
   void didChangeDependencies() {
@@ -91,7 +102,7 @@ class _ExerciseDemoFigureState extends State<ExerciseDemoFigure>
   }
 
   void _sync() {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (reduceMotion(context)) {
       _loop?.dispose();
       _loop = null;
       return;
@@ -105,6 +116,7 @@ class _ExerciseDemoFigureState extends State<ExerciseDemoFigure>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _loop?.dispose();
     super.dispose();
   }
@@ -161,13 +173,13 @@ class ExerciseDemoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.save();
     try {
       final drawing =
           demoDrawing(movement, demoPoseAt(movement, position.value));
       final scale = size.width / demoViewWidth < size.height / demoViewHeight
           ? size.width / demoViewWidth
           : size.height / demoViewHeight;
-      canvas.save();
       canvas.translate((size.width - demoViewWidth * scale) / 2,
           (size.height - demoViewHeight * scale) / 2);
       canvas.scale(scale);
@@ -200,9 +212,10 @@ class ExerciseDemoPainter extends CustomPainter {
         ..color = ink
         ..strokeWidth = drawing.headWidth;
       canvas.drawCircle(centre, drawing.headRadius, line);
-      canvas.restore();
     } catch (e) {
       debugPrint('exercise demo paint failed: $e');
+    } finally {
+      canvas.restore();
     }
   }
 
@@ -248,6 +261,12 @@ class ExerciseHowToText extends StatelessWidget {
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ...section(l10n.exerciseDemoSetup, howTo.setup),
+        const SizedBox(height: AppSpace.md),
+        Semantics(
+          header: true,
+          child: Text(l10n.exerciseDemoSteps,
+              style: theme.textTheme.titleSmall),
+        ),
         for (final (i, step) in howTo.steps.indexed)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),

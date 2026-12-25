@@ -1368,7 +1368,10 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _refreshPlanOverview() async {
     final api = widget.apiClient;
     if (api != null) unawaited(refreshHrPrescriptionGate(api.hrPrescriptionEnabled));
-    if (api != null) unawaited(refreshExerciseDemos(api.exerciseDemosEnabled));
+    if (api != null) {
+      unawaited(
+          refreshExerciseDemos(api.exerciseDemosAnswer, userId: api.userId));
+    }
     try {
       final p = await widget.training.fetchActiveOverview();
       if (mounted) _planOverview = p;
