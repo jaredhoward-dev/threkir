@@ -867,6 +867,31 @@ test("a race page fills nothing outside its action row: an organiser's Post and 
 	assert.doesNotMatch(onPage, /btn-primary/, 'RaceCourseTools fills a button on the page; only its dialogs may');
 });
 
+const DISPUTE_IN_MENU = [
+	'routes/races/[id]/+page.svelte',
+	'routes/plans/library/[id]/+page.svelte',
+	'routes/challenges/[id]/+page.svelte',
+	'routes/gym/routines/library/[id]/+page.svelte',
+];
+const DISPUTE_AS_BUTTON = ['routes/clubs/[slug]/+page.svelte', 'routes/routes/[id]/+page.svelte'];
+
+test('Report as your organisation is a row of the page menu, never a button on the page (rule 5)', () => {
+	const hosts = files.filter(([, source]) => source.includes('<OrganiserDisputeAction')).map(([path]) => path);
+	assert.deepEqual([...hosts].sort(), [...DISPUTE_IN_MENU, ...DISPUTE_AS_BUTTON].sort());
+	for (const path of DISPUTE_IN_MENU) {
+		const source = byPath.get(path) ?? '';
+		const tag = source.match(/<OrganiserDisputeAction\b[^>]*>/)?.[0] ?? '';
+		assert.match(tag, /\bmenuRow\b/, `${path}: the dispute draws its own button`);
+		assert.match(tag, /bind:this=\{dispute\}[\s\S]*bind:available=\{disputeAvailable\}/, path);
+		assert.match(
+			source,
+			/organiserDisputeMenuItems\(disputeAvailable, \w+, \(\) => dispute\?\.open\(\)\)/,
+			`${path}: the dispute is not a pageActions row`,
+		);
+		assert.match(source, /<ActionMenu\s+items=\{pageActions\}/, `${path}: no ActionMenu holds the page actions`);
+	}
+});
+
 test("a segment page fills no button: its retries and Compare are outlined (rule 6)", () => {
 	const source = byPath.get('routes/segments/[id]/+page.svelte');
 	assert.ok(source);

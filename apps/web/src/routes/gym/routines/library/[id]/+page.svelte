@@ -2,6 +2,8 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -25,6 +27,9 @@
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
 	let adopting = $state(false);
+	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let disputeAvailable = $state(false);
+	const pageActions = $derived(organiserDisputeMenuItems(disputeAvailable, t, () => dispute?.open()));
 
 	async function load() {
 		loading = true;
@@ -130,8 +135,12 @@
 	{:else if notFound || !detail}
 		<p class="state" data-testid="gym-library-not-found">{t('gymLibrary.notFound')}</p>
 	{:else}
+		{#snippet headerActions()}
+			<ActionMenu items={pageActions} label={t('session.menu')} icon="more_horiz" testid="gym-library-actions" />
+		{/snippet}
 		<PageHeader
 			flush
+			actions={pageActions.length > 0 ? headerActions : undefined}
 			title={detail.routine.title}
 			subtitle={t('gymLibrary.byAuthor', {
 				author: authorHandle ?? t('gymLibrary.anonymousAuthor'),
@@ -157,6 +166,9 @@
 				{adopting ? t('gymLibrary.adopting') : t('gymLibrary.adopt')}
 			</button>
 			<OrganiserDisputeAction
+				bind:this={dispute}
+				bind:available={disputeAvailable}
+				menuRow
 				targetKind="gym_routine"
 				targetId={detail.routine.id}
 				targetLabel={detail.routine.title}
