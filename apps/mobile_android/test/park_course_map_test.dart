@@ -273,6 +273,32 @@ void main() {
     await _unmount(tester);
   });
 
+  testWidgets('iOS Reduce Motion alone: a jump lands at once', (tester) async {
+    final zones =
+        (start: _gate(_lat, 0), finish: _gate(_lat + 1000 / _mPerDegLat, 0));
+    await _pump(tester, zones: zones);
+    var state = _mapKey.currentState!;
+    final whole = state.camera.zoom;
+    await _tapTag(tester, 'start');
+    await tester.pump();
+    expect(state.camera.zoom, whole,
+        reason: 'with motion allowed the jump is eased, so nothing has moved '
+            'on its first frame');
+    await _unmount(tester);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _pump(tester, zones: zones);
+    state = _mapKey.currentState!;
+    expect(MediaQuery.disableAnimationsOf(state.context), isFalse);
+    expect(state.camera.zoom, whole);
+    await _tapTag(tester, 'start');
+    await tester.pump();
+    expect(state.camera.zoom, greaterThan(whole));
+    await _unmount(tester);
+  });
+
   group('the course line (issue #1601, decisions § 2920)', () {
     // 2.2 km north in 100 m steps, so the line carries two kilometre marks.
     final longLine = [

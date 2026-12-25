@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Writes fixtures/exercise_demo_cases.json: the poses and drawings pose.ts
-// computes for three small made-up movements, which the Dart half
+// computes for four small made-up movements and the value of each ease along a
+// span (an unknown and an absent `ease` included), which the Dart half
 // (apps/mobile_android/lib/exercise_demo_pose.dart) must reproduce to 1e-6.
 // The numbers are the module's own and are not rounded.
 //
@@ -10,7 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { demoDrawing, demoPoseAt } from '../../apps/web/src/lib/exercise_demos/pose.ts';
+import { demoDrawing, demoEased, demoPoseAt } from '../../apps/web/src/lib/exercise_demos/pose.ts';
 
 /** @typedef {import('../../apps/web/src/lib/exercise_demos/pose.ts').DemoMovement} DemoMovement */
 /** @typedef {import('../../apps/web/src/lib/exercise_demos/pose.ts').DemoKeyframe['angles']} DemoAngles */
@@ -124,6 +125,26 @@ const LINEAR_SWING = {
 	],
 };
 
+/** @type {DemoMovement} */
+const EASED_REACH = {
+	id: 'case-eased-reach',
+	view: 'side',
+	duration_ms: 3000,
+	still_at: 0.5,
+	floor_y: 182,
+	shoulder_half: 0,
+	hip_half: 0,
+	props: [],
+	accent: ['upper_arm_r'],
+	keyframes: [
+		{ at: 0, root: [150, 110], angles: STANDING },
+		{ at: 0.3, ease: 'in', root: [147, 113], angles: { ...STANDING, upper_arm_r: 30, forearm_r: 20, spine_upper: -84 } },
+		{ at: 0.5, ease: 'linear', root: [145, 115], angles: { ...STANDING, upper_arm_r: -10, forearm_r: -27, spine_upper: -80 } },
+		{ at: 0.8, ease: 'out', root: [142, 118], angles: { ...STANDING, upper_arm_r: -70, forearm_r: -97, spine_upper: -74 } },
+		{ at: 1, root: [150, 110], angles: STANDING },
+	],
+};
+
 /** @type {[string, DemoMovement, number][]} */
 const PLAN = [
 	['side view at the first keyframe', SIDE_SQUAT, 0],
@@ -138,7 +159,22 @@ const PLAN = [
 	['linear ease between keyframes', LINEAR_SWING, 0.1],
 	['linear ease across the long span', LINEAR_SWING, 0.6],
 	['linear ease past the end wraps', LINEAR_SWING, 2.9],
+	['ease in just after the start', EASED_REACH, 0.03],
+	['ease in half way', EASED_REACH, 0.15],
+	['ease in just before it arrives', EASED_REACH, 0.27],
+	['ease in at the keyframe it arrives at', EASED_REACH, 0.3],
+	['linear between an ease in and an ease out', EASED_REACH, 0.4],
+	['ease out at the keyframe it leaves', EASED_REACH, 0.5],
+	['ease out just after it leaves', EASED_REACH, 0.53],
+	['ease out half way', EASED_REACH, 0.65],
+	['ease out just before it arrives', EASED_REACH, 0.77],
+	['ease out at the keyframe it arrives at', EASED_REACH, 0.8],
+	['ease in past the end wraps', EASED_REACH, 1.15],
+	['ease out before the start wraps', EASED_REACH, -0.35],
 ];
+
+const EASE_VALUES = ['linear', 'inout', 'in', 'out', 'bounce', null];
+const EASE_POSITIONS = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
 
 export function exerciseDemoCases() {
 	return {
@@ -146,6 +182,9 @@ export function exerciseDemoCases() {
 			const pose = demoPoseAt(movement, t);
 			return { name, movement, t, pose, drawing: demoDrawing(movement, pose) };
 		}),
+		eases: EASE_VALUES.flatMap((ease) =>
+			EASE_POSITIONS.map((u) => ({ ease, u, value: demoEased(u, ease ?? undefined) })),
+		),
 	};
 }
 
