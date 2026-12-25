@@ -636,7 +636,7 @@ export const MAX_CODE_KB = 3043;
 // the import pages, and the Strava outage line the connect error module shares
 // with /settings/integrations. Each set is two areas and too small to be a
 // group. ~10% over 17 KB measured, the per-catalogue convention (decisions
-// § 2109, § 2410, § 2950).
+// § 2109, § 2410, § 2950, § 3310).
 export const MAX_CORE_CATALOGUE_KB = 19;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
