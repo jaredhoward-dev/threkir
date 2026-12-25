@@ -175,25 +175,50 @@ Run _withSummaryFrom(Run kept, Run leftOut) {
   );
 }
 
-bool _underWayTogether(Run a, Run b) {
-  final first = a.startedAt.isBefore(b.startedAt) ? a : b;
-  final second = identical(first, a) ? b : a;
-  return second.startedAt.isBefore(first.startedAt.add(first.duration));
+bool _underWayTogether(Run a, Run b) =>
+    _overlap(a.startedAt, a.duration, b.startedAt, b.duration);
+
+bool _overlap(DateTime startA, Duration durationA, DateTime startB,
+    Duration durationB) {
+  final aFirst = startA.isBefore(startB);
+  final firstStart = aFirst ? startA : startB;
+  final firstDuration = aFirst ? durationA : durationB;
+  final secondStart = aFirst ? startB : startA;
+  return secondStart.isBefore(firstStart.add(firstDuration));
 }
+
+/// A run from the same provider as the one being read, with how long it
+/// lasted: see [KnownEfforts.addFromSameSource].
+typedef TimedEffort = ({
+  DateTime startedAt,
+  double distanceMetres,
+  Duration duration,
+});
 
 /// The starts and distances already here, for an archive of thousands of
 /// rows: [contains] looks only at the runs that start near the candidate.
 ///
 /// Unlike [isCrossSourceDuplicate] it does not ask where a run came from. One
-/// archive can hold the same run twice, uploaded by a watch and by a phone,
-/// and two runs cannot start within the window of each other.
+/// archive can hold the same run twice, uploaded by a watch and by a phone.
+///
+/// A run from another provider is the same run when its start and distance
+/// agree. A run from the same provider ([sameSource], [addFromSameSource])
+/// must also be under way at the same moment, the rule [isAggregatorCopy]
+/// uses and for its reason: one account writes each repeat of a track
+/// session as its own activity, two 400 m repeats start within the window
+/// and measure the same, and nobody is on two runs at once.
 class KnownEfforts {
-  KnownEfforts(Iterable<({DateTime startedAt, double distanceMetres})> runs) {
+  KnownEfforts(
+    Iterable<({DateTime startedAt, double distanceMetres})> runs, {
+    Iterable<TimedEffort> sameSource = const [],
+  }) {
     runs.forEach(add);
+    sameSource.forEach(addFromSameSource);
   }
 
   final _byWindow =
       <int, List<({DateTime startedAt, double distanceMetres})>>{};
+  final _sameSourceByWindow = <int, List<TimedEffort>>{};
 
   static int _windowOf(DateTime at) =>
       at.millisecondsSinceEpoch ~/ kCrossSourceTimeWindow.inMilliseconds;
@@ -201,12 +226,26 @@ class KnownEfforts {
   void add(({DateTime startedAt, double distanceMetres}) run) =>
       (_byWindow[_windowOf(run.startedAt)] ??= []).add(run);
 
-  bool contains(DateTime startedAt, double distanceMetres) {
+  void addFromSameSource(TimedEffort run) =>
+      (_sameSourceByWindow[_windowOf(run.startedAt)] ??= []).add(run);
+
+  /// [duration] is how long the candidate lasted, compared only with runs
+  /// from its own provider. Without it a candidate is under way with nothing
+  /// that starts after it.
+  bool contains(DateTime startedAt, double distanceMetres,
+      {Duration duration = Duration.zero}) {
     final at = _windowOf(startedAt);
     for (var w = at - 1; w <= at + 1; w++) {
       for (final r in _byWindow[w] ?? const []) {
         if (isSameEffort(
             startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
+          return true;
+        }
+      }
+      for (final r in _sameSourceByWindow[w] ?? const <TimedEffort>[]) {
+        if (_overlap(startedAt, duration, r.startedAt, r.duration) &&
+            isSameEffort(
+                startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
           return true;
         }
       }

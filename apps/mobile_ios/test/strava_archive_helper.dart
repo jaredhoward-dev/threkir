@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 
 import 'package:core_models/core_models.dart';
 
+import '../lib/cross_source_dedup.dart' show TimedEffort;
 import '../lib/import_failures.dart';
 import '../lib/strava_importer.dart';
 
@@ -26,9 +27,13 @@ Future<WholeArchive> readWholeArchive(
   int startRow = 0,
   Set<String> knownIds = const {},
   List<RunEffort> efforts = const [],
+  List<TimedEffort> stravaEfforts = const [],
 }) async {
   final archive = await StravaArchive.open(zip,
-      startRow: startRow, knownIds: knownIds, efforts: efforts);
+      startRow: startRow,
+      knownIds: knownIds,
+      efforts: efforts,
+      stravaEfforts: stravaEfforts);
   final out = WholeArchive();
   try {
     while (true) {

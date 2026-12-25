@@ -397,4 +397,59 @@ void main() {
       expect(positionsMetres(const []), 0);
     });
   });
+
+  group('KnownEfforts', () {
+    final seven = DateTime.utc(2026, 4, 15, 7);
+    TimedEffort rep(int startSecond, {int seconds = 90, double metres = 400}) =>
+        (
+          startedAt: seven.add(Duration(seconds: startSecond)),
+          distanceMetres: metres,
+          duration: Duration(seconds: seconds),
+        );
+
+    test('a run from the same provider is the same run only when under way '
+        'at the same moment', () {
+      final known = KnownEfforts(const [], sameSource: [rep(0)]);
+      expect(
+          known.contains(rep(150).startedAt, 400,
+              duration: const Duration(seconds: 90)),
+          isFalse);
+      expect(
+          known.contains(rep(20).startedAt, 405,
+              duration: const Duration(seconds: 90)),
+          isTrue);
+      // The candidate started first and was still going when the other began.
+      expect(
+          known.contains(seven.subtract(const Duration(seconds: 30)), 400,
+              duration: const Duration(seconds: 90)),
+          isTrue);
+      // With no duration of its own it overlaps only what started before it.
+      expect(known.contains(seven.subtract(const Duration(seconds: 30)), 400),
+          isFalse);
+    });
+
+    test('a run from another provider needs only the same start and distance',
+        () {
+      final known = KnownEfforts([
+        (startedAt: seven, distanceMetres: 400.0),
+      ]);
+      expect(
+          known.contains(rep(150).startedAt, 400,
+              duration: const Duration(seconds: 90)),
+          isTrue);
+      expect(known.contains(rep(150).startedAt, 800), isFalse);
+    });
+
+    test('a run added from the same provider is found across the window '
+        'boundary', () {
+      final known = KnownEfforts(const []);
+      final start = DateTime.utc(2026, 4, 15, 7, 2, 59);
+      known.addFromSameSource(
+          (startedAt: start, distanceMetres: 5000, duration: const Duration(minutes: 30)));
+      expect(
+          known.contains(start.add(const Duration(seconds: 5)), 5010,
+              duration: const Duration(minutes: 30)),
+          isTrue);
+    });
+  });
 }
