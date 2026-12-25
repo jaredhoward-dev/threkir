@@ -25,10 +25,11 @@
 --     only while consent holds as well, so an answer racing a withdrawal
 --     changes nothing.
 --
--- Replaced, each from its latest definition (20280510100000):
--- private.lock_change_item, private.change_item_fingerprint,
--- private.apply_change_edit, private.undo_change_edit,
--- private.change_request_reply and private.drop_change_requests.
+-- Replaced, each from its latest definition (20280603100000, which carries the
+-- setting that 20280527100000 added): private.lock_change_item,
+-- private.change_item_fingerprint, private.apply_change_edit,
+-- private.undo_change_edit, private.change_request_reply and
+-- private.drop_change_requests. The CHECK keeps 'setting' for the same reason.
 --
 -- SQLSTATEs as there: MCPV1 refused as asked, MCPN1 no such item, MCPF1 switched
 -- off or not allowed, MCPL1 a limit.
@@ -43,7 +44,7 @@ set local lock_timeout = '5s';
 alter table public.change_requests
   drop constraint change_requests_item_kind_check,
   add constraint change_requests_item_kind_check
-    check (item_kind in ('gym_workout', 'water_day', 'saved_meal', 'recipe', 'run', 'gym_routine', 'food'));
+    check (item_kind in ('gym_workout', 'water_day', 'saved_meal', 'recipe', 'run', 'setting', 'gym_routine', 'food'));
 
 -- ─────────────────────────── A food log entry ───────────────────────────
 
@@ -155,6 +156,8 @@ begin
       perform pg_advisory_xact_lock(hashtext('achievements:' || p_request.user_id::text));
       perform 1 from public.runs r
         where r.id = p_request.item_id and r.user_id = p_request.user_id for update;
+    when 'setting' then
+      perform 1 from public.user_settings s where s.user_id = p_request.user_id for update;
     when 'gym_routine' then
       perform 1 from public.gym_routines r
         where r.id = p_request.item_id and r.author_id = p_request.user_id for update;
@@ -182,6 +185,13 @@ begin
     when 'saved_meal' then private.saved_meal_content_hash('saved_meal', p_request.item_id)
     when 'recipe' then private.saved_meal_content_hash('recipe', p_request.item_id)
     when 'run' then private.run_edit_fingerprint(p_request.user_id, p_request.item_id)
+    when 'setting' then md5(concat_ws('/',
+      coalesce((select (s.prefs -> (p_request.before ->> 'setting'))::text from public.user_settings s
+                 where s.user_id = p_request.user_id), 'none'),
+      case when p_request.before ->> 'setting' = 'preferred_unit' then concat_ws('/',
+        coalesce((select p.preferred_unit from public.user_profiles p where p.id = p_request.user_id), 'none'),
+        coalesce((select (s.prefs -> 'units_pace_format')::text from public.user_settings s
+                   where s.user_id = p_request.user_id), 'none')) end))
     when 'gym_routine' then private.gym_routine_change_fingerprint(p_request.user_id, p_request.item_id)
     when 'food' then private.food_entry_fingerprint(p_request.user_id, p_request.item_id)
   end;
@@ -202,6 +212,7 @@ begin
     when 'saved_meal' then private.apply_saved_meal_edit(p_request)
     when 'recipe' then private.apply_saved_meal_edit(p_request)
     when 'run' then private.apply_run_edit(p_request)
+    when 'setting' then private.apply_setting_edit(p_request)
     when 'gym_routine' then private.apply_gym_routine_edit(p_request)
     when 'food' then private.apply_food_entry_edit(p_request)
   end;
@@ -221,6 +232,7 @@ begin
     when 'water_day' then perform private.undo_water_day_edit(p_request);
     when 'saved_meal', 'recipe' then perform private.undo_saved_meal_edit(p_request);
     when 'run' then perform private.undo_run_edit(p_request);
+    when 'setting' then perform private.undo_setting_edit(p_request);
     when 'gym_routine' then perform private.undo_gym_routine_edit(p_request);
     when 'food' then return private.undo_food_entry_edit(p_request);
     -- No else: a kind with no undo here raises, and nothing is recorded as undone.
@@ -242,7 +254,8 @@ as $$
            'kind', c.item_kind,
            'action', c.action,
            'fields', case when c.action = 'edit' then (
-             select coalesce(jsonb_agg(k order by k), '[]') from jsonb_object_keys(c.before) k where k not in ('per_serving', 'day')) end,
+             select coalesce(jsonb_agg(k order by k), '[]') from jsonb_object_keys(c.before) k
+              where k not in ('per_serving', 'day', 'setting')) end,
            'status', case when c.status = 'waiting' and private.change_request_expires_at(c) <= now() then 'expired' else c.status end,
            'expires_at', private.change_request_expires_at(c),
            'repeated', p_repeated)
@@ -250,6 +263,7 @@ as $$
               when 'gym_workout' then jsonb_build_object('workout_id', c.item_id, 'started_at', c.item_date)
               when 'water_day' then jsonb_build_object('date', c.before -> 'day')
               when 'run' then jsonb_build_object('run_id', c.item_id, 'started_at', c.item_date)
+              when 'setting' then jsonb_build_object('setting', c.before -> 'setting')
               when 'gym_routine' then jsonb_build_object('routine_id', c.item_id)
               when 'food' then jsonb_build_object('entry_id', c.item_id, 'started_at', c.item_date)
               else jsonb_build_object('saved_meal_id', c.item_id)
