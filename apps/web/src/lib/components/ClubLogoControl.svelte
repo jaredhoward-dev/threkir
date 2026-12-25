@@ -7,20 +7,31 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
+	/// The club logo's file picker, crop step and confirmed remove, with no
+	/// buttons of its own: the club page's action menu calls `pick` and
+	/// `askRemove`.
 	interface Props {
 		clubId: string;
-		hasLogo: boolean;
 		onchange: (url: string | null) => void;
 	}
 
-	let { clubId, hasLogo, onchange }: Props = $props();
+	let { clubId, onchange }: Props = $props();
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 	// The picked file waits here while the crop dialog is open; only the
 	// cropped, re-encoded square is uploaded.
 	let cropFile = $state<File | null>(null);
 	let busy = $state(false);
+	let uploading = $state(false);
 	let showRemoveConfirm = $state(false);
+
+	export function pick() {
+		if (!busy) fileInput?.click();
+	}
+
+	export function askRemove() {
+		if (!busy) showRemoveConfirm = true;
+	}
 
 	function handleSelect(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
@@ -37,6 +48,7 @@
 	async function handleCropped(cropped: File) {
 		cropFile = null;
 		busy = true;
+		uploading = true;
 		try {
 			onchange(await uploadClubLogo(clubId, cropped));
 			showToast(m('clubLogo.saved'), 'success');
@@ -44,6 +56,7 @@
 			showToast(m('clubLogo.failed', { error: errorCopy(err, m, 'clubLogo.failed') }), 'error');
 		} finally {
 			busy = false;
+			uploading = false;
 		}
 	}
 
@@ -63,37 +76,17 @@
 	}
 </script>
 
-<div class="logo-actions" data-testid="club-logo-control">
-	<input
-		bind:this={fileInput}
-		type="file"
-		accept="image/jpeg,image/png,image/webp"
-		onchange={handleSelect}
-		hidden
-		data-testid="club-logo-file-input"
-	/>
-	<button
-		type="button"
-		class="btn btn-outline btn-sm"
-		onclick={() => fileInput?.click()}
-		disabled={busy}
-		data-testid="club-logo-change"
-	>
-		<span class="material-symbols" aria-hidden="true">photo_camera</span>
-		{busy ? m('clubLogo.uploading') : hasLogo ? m('clubLogo.change') : m('clubLogo.add')}
-	</button>
-	{#if hasLogo}
-		<button
-			type="button"
-			class="btn btn-outline btn-sm"
-			onclick={() => (showRemoveConfirm = true)}
-			disabled={busy}
-			data-testid="club-logo-remove"
-		>
-			{m('clubLogo.remove')}
-		</button>
-	{/if}
-</div>
+<input
+	bind:this={fileInput}
+	type="file"
+	accept="image/jpeg,image/png,image/webp"
+	onchange={handleSelect}
+	hidden
+	data-testid="club-logo-file-input"
+/>
+{#if uploading}
+	<p class="logo-status" role="status" data-testid="club-logo-status">{m('clubLogo.uploading')}</p>
+{/if}
 
 <AvatarCropDialog
 	file={cropFile}
@@ -113,10 +106,9 @@
 />
 
 <style>
-	.logo-actions {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 0.4rem;
+	.logo-status {
+		margin: 0;
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
 	}
 </style>

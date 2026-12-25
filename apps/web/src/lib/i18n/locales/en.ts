@@ -2720,6 +2720,7 @@ export const en = {
 	"clubEditor.saveChanges": "Save changes",
 	"clubHome.visitWebsite": "Visit our website",
 	"clubHome.editClub": "Edit club",
+	"clubHome.clubActions": "Club actions",
 	"clubHome.editClubTitle": "Edit club",
 	"clubEditor.createClub": "Create club",
 	"clubEvent.claimSubmitted": "Claim submitted — the organiser will review it.",

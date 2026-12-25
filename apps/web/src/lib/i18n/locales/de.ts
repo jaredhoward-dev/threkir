@@ -2704,6 +2704,7 @@ export const messages = {
 	"clubEditor.saveChanges": "Änderungen speichern",
 	"clubHome.visitWebsite": "Webseite besuchen",
 	"clubHome.editClub": "Club bearbeiten",
+	"clubHome.clubActions": "Club-Aktionen",
 	"clubHome.editClubTitle": "Club bearbeiten",
 	"clubEditor.createClub": "Club erstellen",
 	"clubEvent.claimSubmitted": "Anspruch eingereicht — der Veranstalter prüft ihn.",
