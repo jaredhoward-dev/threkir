@@ -363,6 +363,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce n\'est pas une sauvegarde créée par cette application.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Ce zip est un téléchargement GPX destiné à d\'autres applis de course et ne peut pas être restauré ici. Utilisez plutôt un téléchargement Tout ou une sauvegarde complète.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Cette sauvegarde a été créée par une version plus récente de l\'application. Mettez l\'application à jour, puis restaurez-la.';
 
@@ -10149,7 +10153,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Un fichier de tableur, dans vos unités et à votre heure locale.';
+      'Un fichier de tableur, dans vos unités et à votre heure locale. Importer des courses ne le relit que sous forme d\'entrées simples sans carte ; pour une copie à restaurer, choisissez Tout.';
 
   @override
   String get dataDownloadDownload => 'Télécharger';

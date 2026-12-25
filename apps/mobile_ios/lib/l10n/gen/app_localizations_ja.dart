@@ -319,6 +319,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importRefusedNotBackup => 'これはこのアプリで作成したバックアップではありません。';
 
   @override
+  String get importRefusedGpxDownload =>
+      'この zip はほかのランニングアプリ用の GPX ダウンロードで、ここでは復元できません。代わりに「すべて」のダウンロードまたは完全バックアップを使用してください。';
+
+  @override
   String get importRefusedBackupTooNew =>
       'このバックアップは新しいバージョンのアプリで作成されています。アプリを更新してから復元してください。';
 
@@ -9342,7 +9346,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dataDownloadList => 'ランの一覧';
 
   @override
-  String get dataDownloadListHint => '表計算ファイル。あなたの単位と現地時刻で書かれます。';
+  String get dataDownloadListHint =>
+      '表計算ファイル。あなたの単位と現地時刻で書かれます。「ランをインポート」で読み戻せますが、地図のない簡単な記録になります。復元できるコピーが必要なときは「すべて」を選んでください。';
 
   @override
   String get dataDownloadDownload => 'ダウンロード';

@@ -359,6 +359,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importRefusedNotBackup => 'This isn\'t a backup made by this app.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'This zip is a GPX download for other running apps, which cannot be restored here. Use an Everything download or a full backup instead.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'This backup was made by a newer version of the app. Update the app, then restore it.';
 
@@ -10004,7 +10008,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'A spreadsheet file, in your units and your local time.';
+      'A spreadsheet file, in your units and your local time. Import runs can read it back only as plain entries with no map; for a copy you can restore, choose Everything.';
 
   @override
   String get dataDownloadDownload => 'Download';

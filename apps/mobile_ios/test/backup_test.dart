@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/backup.dart';
+import '../lib/import_refusal.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_route_store.dart';
@@ -2295,18 +2296,82 @@ void main() {
           isEmpty);
     });
 
-    test('a backup zipped inside one folder is refused, as on web', () async {
+    test('a backup zipped inside one folder restores as its twin does',
+        () async {
+      final plain = await restoredOffline(backup(), 'flat');
+      final plainOnline = await restoredOnline(backup());
       for (final sep in ['/', '\\']) {
-        await zipFile
-            .writeAsBytes(renamed(backup(), (n) => 'my-backup$sep$n'));
-        expect(
-          () => BackupService(api: _OfflineApi())
-              .restore(zipFile: zipFile, runStore: runStore),
-          throwsException,
-        );
-        expect(await BackupService.fileIsFromAnotherAccount(zipFile, uid),
-            isFalse);
+        final dir = sep == '/' ? 'nested' : 'backnested';
+        final zip = Uint8List.fromList(ZipEncoder().encode(
+            ZipDecoder().decodeBytes(renamed(
+                backup(), (n) => 'my-backup$sep${n.replaceAll('/', sep)}'))
+              ..addFile(ArchiveFile(
+                  '__MACOSX${sep}my-backup${sep}manifest.json', 1, [0]))));
+        expect(namesIn(zip), contains('my-backup${sep}tracks${sep}r-1.json.gz'));
+        expect(namesIn(zip), isNot(contains('manifest.json')));
+
+        final store = await restoredOffline(zip, dir);
+        expect(store.runs.map((r) => r.id).toSet(), {'r-1', 'r-2'});
+        expect(store.runs.firstWhere((r) => r.id == 'r-1').track, hasLength(2));
+        expect(store.waitingHeartRateIds, {'r-2'});
+        expect(filesUnder(Directory('${tempDir.path}/$dir')),
+            filesUnder(Directory('${tempDir.path}/flat')));
+
+        final api = await restoredOnline(zip);
+        expect(api.trackUploads, plainOnline.trackUploads);
+        expect(api.hrUploads, plainOnline.hrUploads);
+        expect(api.upsertedRuns, hasLength(2));
       }
+      expect(plain.runs, hasLength(2));
+    });
+
+    test('the owner of a backup inside one folder is read', () async {
+      final zip = renamed(
+          buildBackupZip(manifestOverride: {
+            'format': 'run-app-backup',
+            'version': 1,
+            'exported_by_user_id': 'someone-else',
+          }),
+          (n) => 'my-backup/$n');
+      await zipFile.writeAsBytes(zip);
+      expect(await BackupService.fileIsFromAnotherAccount(zipFile, uid), isTrue);
+    });
+
+    test('two folders each holding a manifest are refused as no backup',
+        () async {
+      final archive = ZipDecoder()
+          .decodeBytes(renamed(backup(), (n) => 'a/$n'));
+      addJson(archive, 'b/manifest.json',
+          {'format': 'run-app-backup', 'version': 1});
+      await zipFile.writeAsBytes(ZipEncoder().encode(archive));
+      await expectLater(
+        BackupService(api: _OfflineApi())
+            .restore(zipFile: zipFile, runStore: runStore),
+        throwsA(isA<ImportRefused>()
+            .having((e) => e.kind, 'kind', ImportRefusalKind.notBackup)),
+      );
+    });
+
+    test('backupRoot: the root, one folder down, and nothing else', () {
+      expect(backupRoot(['manifest.json', 'a/manifest.json']), '');
+      expect(
+          backupRoot(
+              ['a/manifest.json', '__MACOSX/a/manifest.json', 'a/runs.json']),
+          'a/');
+      expect(backupRoot(['a/manifest.json', 'b/manifest.json']), isNull);
+      expect(backupRoot(['a/b/manifest.json']), isNull);
+      expect(backupRoot(['runs.json']), isNull);
+    });
+
+    test('the GPX-only download is refused by name', () async {
+      await zipFile.writeAsBytes(buildBackupZip(
+          manifestOverride: {'format': 'threkir-gpx', 'version': 1}));
+      await expectLater(
+        BackupService(api: _OfflineApi())
+            .restore(zipFile: zipFile, runStore: runStore),
+        throwsA(isA<ImportRefused>()
+            .having((e) => e.kind, 'kind', ImportRefusalKind.gpxDownload)),
+      );
     });
 
     test('the owner of a backslash-named backup is still read', () async {
