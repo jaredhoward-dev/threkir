@@ -231,24 +231,26 @@ test.describe('/routes/[id] — send to a follower past the first page of follow
 	const stamp = Date.now().toString(36);
 	const nameOf = (i: number) => `Strider ${stamp} ${String(i).padStart(2, '0')}`;
 	let sender: SagaUser;
-	let ids: string[] = [];
+	const ids: string[] = Array.from({ length: FOLLOWEES }, () => '');
 
 	test.beforeAll(async () => {
 		const admin = getAdminClient();
 		[sender] = await createSagaUsers(1, { displayNames: [`Sender ${stamp}`] });
-		ids = await Promise.all(
-			Array.from({ length: FOLLOWEES }, async (_, i) => {
+		await Promise.all(
+			ids.map(async (_, i) => {
 				const { data, error } = await admin.auth.admin.createUser({
 					email: `send-route-followee-${stamp}-${i}@test.com`,
 					password: 'sagatest123',
 					email_confirm: true
 				});
 				if (error || !data?.user) throw new Error(`followee #${i} failed: ${error?.message}`);
+				// Recorded as each is created, so a later failure still leaves
+				// afterAll every user made so far to delete.
+				ids[i] = data.user.id;
 				const { error: profileError } = await admin
 					.from('user_profiles')
 					.upsert({ id: data.user.id, display_name: nameOf(i), preferred_unit: 'km' });
 				if (profileError) throw new Error(`followee #${i} profile failed: ${profileError.message}`);
-				return data.user.id;
 			})
 		);
 		// Followee 0 is the oldest follow, so newest-first it is the 55th and
@@ -268,7 +270,7 @@ test.describe('/routes/[id] — send to a follower past the first page of follow
 	test.afterAll(async () => {
 		const admin = getAdminClient();
 		if (sender) await deleteSagaUsers([sender]);
-		await Promise.all(ids.map((id) => admin.auth.admin.deleteUser(id)));
+		await Promise.all(ids.filter(Boolean).map((id) => admin.auth.admin.deleteUser(id)));
 	});
 
 	test('the oldest of 55 followed people is found by name and receives the route', async ({ browser }) => {
