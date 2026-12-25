@@ -341,4 +341,49 @@ void main() {
       expect(exerciseDemoFor('Bird dog'), isNull);
     });
   });
+
+  group('the bundle the app ships', () {
+    test('every name of every how-to finds its own entry', () {
+      final source =
+          File('assets/exercise_demos/exercise_demos.json').readAsStringSync();
+      final bundle = ExerciseDemoBundle.parse(source);
+      final howTos = ((jsonDecode(source) as Map<String, dynamic>)['howto']
+          as Map<String, dynamic>)['en'] as Map<String, dynamic>;
+      expect(howTos, isNotEmpty);
+      for (final entry in howTos.entries) {
+        final names = (entry.value as Map<String, dynamic>)['names'] as List;
+        expect(names, isNotEmpty, reason: entry.key);
+        for (final name in names) {
+          expect(bundle.match(name as String)?.howTo.id, entry.key,
+              reason: '"$name" should find ${entry.key}');
+        }
+      }
+    });
+
+    test('the asset is declared in pubspec.yaml', () {
+      expect(File('pubspec.yaml').readAsStringSync(),
+          contains('- assets/exercise_demos/'));
+    });
+  });
+
+  group('where the gate is driven from', () {
+    test('the home screen asks the gate for the signed-in user', () {
+      final home = File('lib/screens/home_screen.dart').readAsStringSync();
+      expect(
+          home,
+          contains(
+              'refreshExerciseDemos(api.exerciseDemosAnswer, userId: api.userId)'));
+    });
+
+    test('the sign-out handler turns the gate off', () {
+      final main = File('lib/main.dart').readAsStringSync();
+      final signedOut =
+          main.indexOf('event.event == AuthChangeEvent.signedOut');
+      expect(signedOut, greaterThan(0));
+      final next = main.indexOf('} else if (event.event ==', signedOut + 1);
+      final branch = main.substring(signedOut, next > 0 ? next : main.length);
+      expect(branch, contains('resetExerciseDemos()'),
+          reason: "the departing account's answer must not outlive sign-out");
+    });
+  });
 }
