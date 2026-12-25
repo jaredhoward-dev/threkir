@@ -11,6 +11,10 @@
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
 
 	let { imageId }: { imageId: string } = $props();
+	// The thread's poll hands this component a fresh row object every few
+	// seconds. Read through a derived, the effect below re-runs only when the
+	// id itself changes, not on every poll.
+	const id = $derived(imageId);
 
 	let view = $state<DmImageView | null>(null);
 	// The URL the <img> draws from. Each signing is a new URL the browser
@@ -103,7 +107,7 @@
 	}
 
 	$effect(() => {
-		current = imageId;
+		current = id;
 		checks = 0;
 		view = null;
 		src = '';
@@ -111,7 +115,7 @@
 		srcRetried = false;
 		painted = false;
 		failed = false;
-		void load(imageId);
+		void load(id);
 	});
 
 	$effect(() => {

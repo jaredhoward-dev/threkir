@@ -379,8 +379,13 @@ test.describe('/messages — photos and links', () => {
 			const firstHref = await link.getAttribute('href');
 			expect(src).toMatch(/\/object\/sign\/dm-images\//);
 
-			// A token signed in the same second could be the same token.
-			await expect.poll(() => Date.now() - painted.at, { timeout: 5_000 }).toBeGreaterThan(1_100);
+			// A token signed in the same second could be the same token, and a
+			// request a stray timer started needs real time to reach the route.
+			const realSecond = async () => {
+				const from = Date.now();
+				await expect.poll(() => Date.now() - from, { timeout: 5_000 }).toBeGreaterThan(1_100);
+			};
+			await realSecond();
 			await v.page.clock.fastForward('01:00');
 			await expect.poll(() => signs, { timeout: 10_000 }).toBe(painted.signs + 1);
 			await expect(link).not.toHaveAttribute('href', firstHref!);
@@ -389,6 +394,7 @@ test.describe('/messages — photos and links', () => {
 
 			await setVisibility('hidden');
 			await v.page.clock.fastForward('05:00');
+			await realSecond();
 			expect(signs, 'a hidden tab signs nothing').toBe(painted.signs + 1);
 			const renewedHref = await link.getAttribute('href');
 
@@ -396,6 +402,8 @@ test.describe('/messages — photos and links', () => {
 			await expect.poll(() => signs, { timeout: 10_000 }).toBe(painted.signs + 2);
 			await expect(link).not.toHaveAttribute('href', renewedHref!);
 			await expect(img).toHaveAttribute('src', src!);
+			await realSecond();
+			expect(signs, 'coming back signs once').toBe(painted.signs + 2);
 			expect(gets).toBe(painted.gets);
 
 			const token = new URL((await link.getAttribute('href'))!).searchParams.get('token');
