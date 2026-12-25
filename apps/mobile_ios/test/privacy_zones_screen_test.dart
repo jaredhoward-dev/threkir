@@ -12,6 +12,8 @@ import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
 import 'package:api_client/api_client.dart' show SettingsService;
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
+import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'worst_case_layout.dart';
 
@@ -170,13 +172,41 @@ void main() {
       expect(find.text('Privacy zones'), findsOneWidget);
     });
 
-    testWidgets('renders the Save action in the app bar', (tester) async {
-      // Reason: edits to the zone list are non-destructive until Save
-      // is tapped — the action must be present so users can commit.
+    // Edits to the zone list are not stored until Save, so it is there with
+    // no zone drawn too (the way to store an emptied list).
+    testWidgets('Save is the one filled button, in the panel, and the bar '
+        'holds no button (rules 5 and 6)', (tester) async {
+      simulateThreeButtonBar(tester);
       final s = await _makeSync();
-      await _pump(tester, sync: s.sync);
-      await tester.pump();
-      expect(find.text('Save'), findsOneWidget);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PrivacyZonesScreen(settingsSync: s.sync),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      final save = find.byKey(const ValueKey('privacy-zones-save'));
+      Finder inBar() => find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byWidgetPredicate((w) =>
+                w is TextButton ||
+                w is FilledButton ||
+                w is OutlinedButton ||
+                w is ElevatedButton),
+          );
+      expectMapPageActions(tester, filled: save);
+      expect(inBar(), findsNothing);
+      expect(find.descendant(of: save, matching: find.text('Save')),
+          findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Clear all'), findsOneWidget);
+      expectMapPageActions(tester, filled: save);
+      expect(inBar(), findsNothing);
+      expect(save.hitTestable(), findsOneWidget);
     });
 
     testWidgets('renders a place-search field + the round Locate button', (

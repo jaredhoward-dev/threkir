@@ -330,34 +330,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       // Locate me is a map control above the zone count, not a Scaffold FAB:
       // as one it sat on the footer and covered Clear all (issue #1374 IK-3).
       child: MapFirstPage(
-        appBar: AppBar(
-          title: MapBarTitle(l10n.privacyZonesTitle),
-          actions: [
-            if (_saving)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else
-              // A long Save at a large text size ran off the bar's end
-              // (French, 320 dp at 2x): the label shrinks to half the bar.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width / 2),
-                child: TextButton(
-                  onPressed: _save,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(l10n.privacyZonesSave),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        appBar: AppBar(title: MapBarTitle(l10n.privacyZonesTitle)),
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -545,7 +518,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
             key: const ValueKey('privacy-zones-locate'),
             icon: Icons.my_location,
             label: l10n.heatmapLocateMe,
-          showsProgress: true,
+            showsProgress: true,
             onPressed: _locate,
           ),
           MapRoundButton(
@@ -562,56 +535,59 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
           ),
         ],
         attribution: MapAttribution(darkBasemap: darkBasemap),
-        panel: _zones.isEmpty && _locateNote == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
+        panel: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_locateNote case final note?)
+                Row(
+                  key: const Key('privacy-zones-locate-note'),
                   children: [
-                    if (_locateNote case final note?)
-                      Row(
-                        key: const Key('privacy-zones-locate-note'),
-                        children: [
-                          Expanded(
-                            child: Text(
-                              note,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ),
-                          if (_locateOffersSettings)
-                            TextButton(
-                              onPressed: () =>
-                                  unawaited(Geolocator.openAppSettings()),
-                              child: Text(l10n.runOpenSettings),
-                            ),
-                        ],
-                      ),
-                    if (_zones.isNotEmpty)
-                      // A Wrap, so at a large text size Clear all drops under the
-                      // count instead of sitting beside a column of wrapped words.
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            l10n.privacyZonesCount(_zones.length),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          TextButton.icon(
-                            onPressed: _confirmClearAll,
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                            label: Text(l10n.privacyZonesClearAll),
-                          ),
-                        ],
+                    Expanded(
+                      child: Text(note, style: theme.textTheme.bodyMedium),
+                    ),
+                    if (_locateOffersSettings)
+                      TextButton(
+                        onPressed: () =>
+                            unawaited(Geolocator.openAppSettings()),
+                        child: Text(l10n.runOpenSettings),
                       ),
                   ],
                 ),
+              if (_zones.isNotEmpty)
+                // A Wrap, so at a large text size Clear all drops under the
+                // count instead of sitting beside a column of wrapped words.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      l10n.privacyZonesCount(_zones.length),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    TextButton.icon(
+                      onPressed: _confirmClearAll,
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      label: Text(l10n.privacyZonesClearAll),
+                    ),
+                  ],
+                ),
+              FilledButton(
+                key: const ValueKey('privacy-zones-save'),
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.privacyZonesSave),
               ),
+            ],
+          ),
+        ),
       ),
     );
   }
