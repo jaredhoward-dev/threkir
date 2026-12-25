@@ -3231,8 +3231,10 @@ committed manifest. Each course of a rechecked park is one of three things:
   the one on the branch it runs from: the failure counts from the first run
   after its report pull request merges, and while that pull request is open
   the park waits for its turn or a manual run with `park` set to it. An
-  entry for a park whose folder is gone cannot be rebuilt; the summary names
-  it for a person to remove.
+  entry for a park whose folder is gone cannot be rebuilt and has no course
+  left to fail: the run removes it from the record, which is a change, so it
+  reaches the default branch in the run's pull request, and the summary
+  names the park under **Not visited**.
 
 When a park was written or that record changed, the run opens one **draft**
 pull request from a `parks-recheck/<run id>` branch with those files and the
