@@ -16,7 +16,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'How someone joins depends on the club\'s join policy, which you chose when you created it and can change on the web with **Edit club**, which is under **Club actions** once the club has a logo.',
+					text: 'How someone joins depends on the club\'s join policy, which you chose when you created it and can change on the web with **Edit club**, under **Club actions**.',
 				},
 				{
 					type: 'list',
@@ -55,7 +55,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'A public club also has a **Share club** button that anyone can use. It shares the club\'s public page, which shows what the club is without letting anyone in, so people still join the usual way. Private clubs have no public page, so share the invite link instead.',
+					text: 'A public club also has **Share club**, which anyone can use; when you are signed in it is under **Club actions**. It shares the club\'s public page, which shows what the club is without letting anyone in, so people still join the usual way. Private clubs have no public page, so share the invite link instead.',
 				},
 			],
 		},

@@ -53,7 +53,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Um Name, Beschreibung, Sichtbarkeit, Beitrittsregel oder Links später zu ändern, öffne den Club im Web und wähle **Club bearbeiten**; sobald der Club ein Logo hat, steht das unter **Club-Aktionen**.',
+						'Um Name, Beschreibung, Sichtbarkeit, Beitrittsregel oder Links später zu ändern, öffne den Club im Web, öffne **Club-Aktionen** und wähle **Club bearbeiten**.',
 						'Um deinen ersten Gruppenlauf hinzuzufügen, wähle im Web **Neues Event** oder tippe in der Handy-App im Tab **Events** auf **Event erstellen**.',
 						'Wie du Leute dazuholst, steht in [[guide:invite-members-and-roles|Mitglieder einladen und Rollen vergeben]].',
 					],
@@ -109,7 +109,7 @@ export const translation: GuideTranslation = {
 		's1.b1': '8cc57f936798f492',
 		's2.heading': '6620415f4bf77118',
 		's2.b0': 'a1a749aa3fcf7a85',
-		's2.b1.i0': '50d633178d4cf11a',
+		's2.b1.i0': '8f6ba43952cb39f4',
 		's2.b1.i1': '102566e11462e84f',
 		's2.b1.i2': '83bc170018336efe',
 		's2.b2': 'eb88a7323310e67e',
