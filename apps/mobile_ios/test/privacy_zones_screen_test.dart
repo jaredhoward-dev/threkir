@@ -593,7 +593,7 @@ void main() {
 
       await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
           const Offset(24, 24));
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
       expect(drawn(tester), hasLength(2));
 
       service.pending.complete();
