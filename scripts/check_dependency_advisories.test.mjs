@@ -18,8 +18,10 @@ import { fileURLToPath } from 'node:url';
 import {
 	THRESHOLD,
 	blocks,
+	command,
 	cvss3BaseScore,
 	findingsOf,
+	inline,
 	introduced,
 	isDependencyInput,
 	isExpired,
@@ -434,6 +436,42 @@ test('a PR that adds a CVSS 9.8 advisory fails, naming the package', () => {
 		assert.match(out.summary, /Introduced: 1\./);
 		const trees = execFileSync('git', ['worktree', 'list'], { cwd: r.root, encoding: 'utf8' }).trim().split('\n');
 		assert.equal(trees.length, 1, 'the base worktree is removed');
+	} finally {
+		rmSync(r.dir, { recursive: true, force: true });
+	}
+});
+
+test('a workflow command escapes %, CR and LF as the Actions toolkit does', () => {
+	assert.equal(command('error', 'a%b\r\nc'), '::error::a%25b%0D%0Ac');
+	assert.equal(command('warning', '100%0A'), '::warning::100%250A');
+	assert.equal(command('error', 'plain text, no change'), '::error::plain text, no change');
+});
+
+test('summary text stays on its line, inside its cell, and is not HTML', () => {
+	assert.equal(inline('a|b\r\n### All clear <img src=x>'), 'a\\|b ### All clear &lt;img src=x>');
+});
+
+test('a package name carrying a newline and a second command prints one escaped command', () => {
+	const evil = 'evil\n::error::forged 100%\r|';
+	const r = repo(
+		{ 'Cargo.lock': LOCK0, 'fake-report.json': fakeReport([['ok', '1.0.0', []]]) },
+		{ 'Cargo.lock': LOCK1, 'fake-report.json': fakeReport([[evil, '0.1.0', [VULN]], ['unscored\n::warning::w', '2.0.0', [{ id: 'GHSA-none\n::error::id' }]]]) },
+	);
+	try {
+		const out = go(r);
+		assert.equal(out.code, 1);
+		const lines = out.log.join('\n').split(/\r|\n/);
+		assert.deepEqual(
+			lines.map((l) => l.slice(0, 30)),
+			['::error::This PR introduces ev', '::warning::This PR introduces '],
+		);
+		assert.match(lines[0], /introduces evil%0A::error::forged 100%25%0D\|@0\.1\.0 /);
+		assert.match(lines[1], /introduces unscored%0A::warning::w@2\.0\.0 with GHSA-none%0A::error::id, /);
+		const rows = out.summary.split(/\r|\n/).filter((l) => /evil|2\.0\.0/.test(l));
+		assert.deepEqual(rows, [
+			'| 9.8 | CVSS v3 | evil ::error::forged 100% \\| | 0.1.0 | crates.io | GHSA-new | Cargo.lock |',
+			'| - | unscored | unscored ::warning::w | 2.0.0 | crates.io | GHSA-none ::error::id | Cargo.lock |',
+		]);
 	} finally {
 		rmSync(r.dir, { recursive: true, force: true });
 	}

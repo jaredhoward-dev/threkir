@@ -2482,6 +2482,9 @@ void main() {
   });
 
   group('photos, links and reactions (issue #1216)', () {
+    // The test binding answers every image request 400, and a thumbnail that
+    // fails is signed again (dm_photo_test.dart). These count the reads the
+    // timers make, so pumpWith leaves the request unanswered instead.
     DirectMessageRow photoMsg(String id, String imageId, {String? body}) =>
         DirectMessageRow(
           kind: 'text',
@@ -2501,6 +2504,10 @@ void main() {
       Future<Uint8List?> Function()? pickPhoto,
       Future<bool> Function(Uri)? openLink,
     }) async {
+      imageCache.clear();
+      imageCache.clearLiveImages();
+      debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
+      addTearDown(() => debugNetworkImageHttpClientProvider = null);
       await tester.pumpWidget(_app(MessageThreadScreen(
         api: api,
         partnerId: _partner,
@@ -2626,7 +2633,7 @@ void main() {
       await pumpWith(tester, api);
       expect(api.imageReads, ['img-1']);
 
-      const resign = Duration(seconds: ApiClient.dmImageSignedUrlSeconds - 60);
+      const resign = Duration(seconds: 60);
       await tester.pump(resign - const Duration(seconds: 1));
       expect(api.imageReads, ['img-1']);
       await tester.pump(const Duration(seconds: 1));
@@ -3237,4 +3244,13 @@ void main() {
       }
     });
   });
+}
+
+class _SilentHttpClient implements HttpClient {
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) =>
+      Completer<HttpClientRequest>().future;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

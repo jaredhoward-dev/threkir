@@ -27,7 +27,7 @@ Built exactly as specced, no migration, no new RLS, no new column — it is a no
 
 `dm_recipients.ts` is a parity pair with `apps/mobile_android/lib/dm_recipients.dart` since the mobile send shipped; see Mobile below.
 
-Pinned by `tests-e2e/routes/send-to-follower.spec.ts` (5 specs: the full send → recipient-opens-it journey across two browser contexts, the one-way-follow candidate, the private-route confirm in both directions, the failed-load retry, the refused send).
+Pinned by `tests-e2e/routes/send-to-follower.spec.ts` (6 specs: the full send → recipient-opens-it journey across two browser contexts, the one-way-follow candidate, the private-route confirm in both directions, the failed-load retry, the refused send, and the oldest of 55 followed people found by name and sent the route, since the picker filters the whole follow graph, [decisions § 2507](../architecture/decisions.md)).
 
 ### v2 — typed route attachment (renders as a card) — SHIPPED 2026-08-28
 
