@@ -211,7 +211,7 @@ The Claude connector end to end against a live stack (issue #1650, [decisions §
 
 The read-only `mcp_connector` role ([decisions § 3036](../architecture/decisions.md)): the custom access token hook gives a token carrying `client_id` the role and leaves `aud`, every other event and an empty `client_id` alone, and only Auth may call it; PostgREST may switch to the role and it inherits nothing of `authenticated`. As the role, each table the connector's tools read returns only the user's own rows (never another runner's public ones), embeds as the tools embed them, and `mcp_training_prefs` returns the week start and zone; it cannot insert, update or delete, read `runs.track_url`, `runs.metadata`, plan workout notes or structure, the settings bag, `storage.objects` or the consent stamp; the food log needs health-data consent; every read is empty once the grant's session row is gone or the token has no `session_id`; and no SECURITY DEFINER function in `public` but the connector's two is executable by the role.
 
-### `apps/mobile_android/test/local_run_store_test.dart` — 113 tests
+### `apps/mobile_android/test/local_run_store_test.dart` — 117 tests
 
 Persistence round-trips against a real temporary filesystem directory. Tests inject a tempDir via `LocalRunStore.init(overrideDirectory: ...)` so they never touch `path_provider` or the platform channel.
 
@@ -335,7 +335,7 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 95 tests
+### `apps/mobile_android/test/backup_test.dart` — 98 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
@@ -1026,7 +1026,7 @@ The pure-JS clipper drives owner-side previews; non-owner viewers go through the
 
 TypeScript unit tests for the streaming + parallel-download backup writer (`lib/backup_writer.ts`). Run with `npx tsx --test src/lib/backup.test.ts` from `apps/web`. Exercises the pure writer seam without supabase-js: round-trip through JSZip to confirm manifest + runs + routes + profile + tracks all land; bounded-concurrency contract observed via a counter-tracking fetcher (peak in-flight ≤ `concurrency`, observable parallelism); single-track failure doesn't sink the rest (manifest counts reflect what landed); empty `runsWithTracks` produces a valid manifest-only archive; `concurrency < 1` rejected; progress events ordered (`tracks` → `writing` → `done`); profile `id` field stripped to keep the archive re-homeable.
 
-### `apps/web/src/lib/backup/backup_reader.test.ts` — 32 tests
+### `apps/web/src/lib/backup/backup_reader.test.ts` — 35 tests
 
 Pure-Dart-equivalent tests for the read side at `lib/backup_reader.ts` — `parseBackupArchive` + `stripServerManagedProfileFields` + `coalesceActivityType` + `extractEventIds`. Run with `npx tsx --test src/lib/backup_reader.test.ts`. Builds synthetic archives in-memory with a thin `buildArchive` helper; the Uint8Array `JSZip.loadAsync` accepts in Node (the parameter type is widened to accept it explicitly).
 
@@ -3834,11 +3834,11 @@ Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `a
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
-### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 30 tests
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 31 tests
 
 Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone.
 
-### `apps/mobile_android/test/strava_archive_audit_test.dart` — 18 tests
+### `apps/mobile_android/test/strava_archive_audit_test.dart` — 19 tests
 
 New ([decisions § 3239](../architecture/decisions.md)). The invented archive the web test uses (the full-width `activities.csv` with a byte-order mark and CRLF; FIT, FIT.gz, GPX and treadmill FIT members; rows with no file; a ride; a missing file, a corrupt FIT and a corrupt gzip member; a FIT with no session; blank date and blank name rows; runs already here) read through `StravaArchive`: what is added, left out, already here and failed; a run whose file will not unpack is the csv row without a map; a FIT cut off before its session keeps its points; what a run keeps from its csv row; a row with no Activity Name has no title and, when it fails, is named by its id; a second pass adds nothing and fails the same rows; a header read by position with miles and day-first dates; an old export with one Distance column in miles. Two more for `StravaImportService`: the unreadable maps are kept apart from the failures across a relaunch, and a position saved before they existed still resumes. The builders live in `strava_archive_helper.dart` (no tests of its own).
 
