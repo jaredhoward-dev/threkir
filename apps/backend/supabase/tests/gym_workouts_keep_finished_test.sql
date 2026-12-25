@@ -1,4 +1,4 @@
--- Pins 20280601100000 (decisions § 3273): a draft save that reaches the server
+-- Pins 20280601100100 (decisions § 3273): a draft save that reaches the server
 -- after the finish is refused, and every write a session makes on its way to
 -- the finish still lands.
 
