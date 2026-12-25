@@ -4719,6 +4719,7 @@
   "racesCourseHideClosed": "閉鎖中のコースを隠す",
   "racesCourseClosedHint": "現在閉鎖中のコースを除きます。季節限定のコースは表示されたままです。",
   "racesAnyTimeNoFilterMatch": "この絞り込みに合う公園コースはありません。",
+  "racesClearFilters": "フィルターをクリア",
   "racesClearCourseFilters": "コースの絞り込みを解除",
   "racesRacePage": "大会ページ",
   "racesTrainForThis": "このレースに向けてトレーニング",

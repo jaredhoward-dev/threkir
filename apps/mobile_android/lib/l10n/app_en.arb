@@ -22565,6 +22565,10 @@
   "@racesAnyTimeNoFilterMatch": {
     "description": "Run any time empty state when the course filters leave no park course"
   },
+  "racesClearFilters": "Clear filters",
+  "@racesClearFilters": {
+    "description": "Button on the race calendar empty state that turns the race filters and the search off. Mirrors web races.clearFilters"
+  },
   "racesClearCourseFilters": "Clear course filters",
   "@racesClearCourseFilters": {
     "description": "Button on the Run any time empty state that turns every course filter off"

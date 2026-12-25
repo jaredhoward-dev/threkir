@@ -4719,6 +4719,7 @@
   "racesCourseHideClosed": "Ocultar percursos fechados",
   "racesCourseClosedHint": "Tira os percursos que estão fechados agora. Os sazonais continuam na lista.",
   "racesAnyTimeNoFilterMatch": "Nenhum percurso de parque corresponde a estes filtros.",
+  "racesClearFilters": "Limpar filtros",
   "racesClearCourseFilters": "Limpar filtros de percurso",
   "racesRacePage": "Página da prova",
   "racesTrainForThis": "Treinar para esta prova",

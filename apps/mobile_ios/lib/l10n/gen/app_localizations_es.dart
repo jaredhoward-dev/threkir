@@ -17656,6 +17656,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Ningún recorrido de parque coincide con estos filtros.';
 
   @override
+  String get racesClearFilters => 'Borrar filtros';
+
+  @override
   String get racesClearCourseFilters => 'Borrar filtros de recorrido';
 
   @override

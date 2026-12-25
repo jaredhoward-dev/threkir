@@ -17484,6 +17484,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'No park courses match these filters.';
 
   @override
+  String get racesClearFilters => 'Clear filters';
+
+  @override
   String get racesClearCourseFilters => 'Clear course filters';
 
   @override

@@ -16380,6 +16380,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesAnyTimeNoFilterMatch => 'この絞り込みに合う公園コースはありません。';
 
   @override
+  String get racesClearFilters => 'フィルターをクリア';
+
+  @override
   String get racesClearCourseFilters => 'コースの絞り込みを解除';
 
   @override

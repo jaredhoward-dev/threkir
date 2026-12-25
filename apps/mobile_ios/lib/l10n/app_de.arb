@@ -4719,6 +4719,7 @@
   "racesCourseHideClosed": "Gesperrte Strecken ausblenden",
   "racesCourseClosedHint": "Lässt Strecken weg, die gerade gesperrt sind. Saisonale Strecken bleiben in der Liste.",
   "racesAnyTimeNoFilterMatch": "Keine Parkstrecke passt zu diesen Filtern.",
+  "racesClearFilters": "Filter zurücksetzen",
   "racesClearCourseFilters": "Streckenfilter zurücksetzen",
   "racesRacePage": "Rennseite",
   "racesTrainForThis": "Für dieses Rennen trainieren",
