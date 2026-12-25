@@ -22,7 +22,7 @@ everyone.** No drawing or text has been checked by someone qualified. The
 | Skeleton, interpolation, strokes (TS) | `apps/web/src/lib/exercise_demos/pose.ts` |
 | The same in Dart | `apps/mobile_android/lib/exercise_demo_pose.dart` |
 | Cases both matchers must agree on | `fixtures/exercise_demo_match_cases.json`, written by hand |
-| Cases both halves must agree on | `fixtures/exercise_demo_cases.json`, written from `pose.ts` by `pnpm gen:exercise-demo-cases`; `pose.test.ts` fails when the committed file is not what the module computes |
+| Cases both halves must agree on | `fixtures/exercise_demo_cases.json` (poses and drawings, and the value of each ease along a span), written from `pose.ts` by `pnpm gen:exercise-demo-cases`; `pose.test.ts` fails when the committed file is not what the module computes |
 | Matching and loading (web) | `apps/web/src/lib/exercise_demos/match.ts`, `load.ts` (the gate read and a lazy import of `library.ts`, so nothing is downloaded while the gate is off) |
 | Figure and how-to text (web) | `apps/web/src/lib/components/ExerciseDemo.svelte` |
 | Bundle, matching and gate (phone) | `apps/mobile_android/lib/exercise_demos.dart`, `exercise_demo_gate.dart` |
@@ -68,8 +68,8 @@ CI fails when it drifts.
   170).
 - `at` runs from 0 to 1. The first keyframe is at 0, the last at 1, and the
   last repeats the first, so the loop has no jump.
-- `ease` is how the figure arrives at a keyframe: `inout` (default) or
-  `linear`.
+- `ease` is how the figure arrives at a keyframe: `inout` (default),
+  `linear`, `in` or `out`. See [Easing](#easing).
 - `view: "side"`: the `_l` limbs are the far side and are drawn muted, behind
   the body. `view: "front"`: both sides are drawn alike, and `shoulder_half`
   and `hip_half` spread the joints (`_l` at -x, `_r` at +x).
@@ -82,6 +82,58 @@ CI fails when it drifts.
 Colours come from the theme, the same tokens the help illustrations use: ink is
 the text colour, muted and accent are the theme's, and the head is filled with
 the surface colour.
+
+### Easing
+
+A span is the stretch from one keyframe to the next. With `u` the fraction of
+the span's time that has passed, the figure has covered `f(u)` of the way to
+the keyframe it is arriving at. Speeds below are in units of the span's mean
+speed (its travel divided by its time).
+
+| `ease` | `f(u)` | Speed leaving | Speed arriving | Use it when |
+|---|---|---|---|---|
+| `inout` | `u * u * (3 - 2 * u)` | 0 | 0 | the figure rests at both keyframes |
+| `linear` | `u` | 1 | 1 | the figure passes through both keyframes |
+| `in` | `u * u * (3 - u) / 2` | 0 | 1.5 | it rests at the keyframe it leaves and passes through the one it arrives at |
+| `out` | `u * (3 - u * u) / 2` | 1.5 | 0 | it passes through the keyframe it leaves and rests at the one it arrives at |
+
+`in` and `out` are the two halves of `inout`. Their speed only rises (`in`) or
+only falls (`out`), never goes above 1.5, and the acceleration is zero at the
+moving end. Every curve is 0 at `u = 0` and exactly 1 at `u = 1`.
+
+A keyframe the figure passes through (one that exists only to keep a planted
+foot or hand still, say) joins without a jump in speed only when the speeds on
+its two sides are equal, value by value: each angle and each root coordinate
+is interpolated on its own.
+
+- **`in` then `out`.** Both meet at 1.5 times their span's mean speed, so the
+  join is smooth when the two spans take the same time and cover the same
+  travel. Put the keyframe half way in time and make it the half-way pose
+  (root and free angles the mean of the poses either side). The two spans are
+  then exactly one `inout` over both.
+- **`in`, `linear`, `out`.** The `linear` span runs at its own mean speed and
+  the eased spans meet it at 1.5 times theirs. For the same time, give each
+  eased span two thirds of a `linear` span's travel; for the same travel, make
+  each eased span 1.5 times as long. Three spans of equal time and equal
+  travel cannot join smoothly: a curve that starts at rest and covers its span
+  has to go faster than its mean speed somewhere, and one made to end at
+  exactly the mean speed would surge above it on the way and visibly slow
+  down before the join. The format has no such curve.
+- **A planted limb.** Its angles at a pass-through keyframe come from where
+  the foot or hand has to be, not from a share of the travel, so a small jump
+  in their speed remains at each join and the foot or hand drifts a little
+  between keyframes. More pass-through keyframes make both smaller.
+
+`squat` and `push-up` use the second pattern: each way is four spans of equal
+time, `in`, `linear`, `linear`, `out`, with the pass-through keyframes at 20%,
+50% and 80% of the way (travel in the ratio 2 : 3 : 3 : 2). The pelvis of the
+squat and the body angle of the push-up are placed at those shares and the
+planted legs and arms are solved from the fixed ankles and hands. The squat's
+ankles stay within 0.6 of a view-box unit of where they start and the
+push-up's hands within 0.5.
+
+The checker refuses any other value. In the app, a value the format does not
+name is drawn as `inout`, on web and on the phone alike.
 
 ## How-to file
 
@@ -143,14 +195,15 @@ until `prod_config.json` changes.
 
 1. Write the pose file.
 2. `node scripts/exercise_demos/preview.mjs <file> <out.svg> 8`, then
-   `magick <out.svg> <out.png>`, and look at the frames.
+   `magick <out.svg> <out.png>`, and look at the frames. 16 frames show the
+   timing of an ease better than 8.
 3. Expect two or three passes. Look for a foot through the floor, a limb that
    swings the long way round, and a range of motion larger than the how-to
    text asks for.
 4. `node scripts/check_exercise_demos.mjs`, then `pnpm gen:exercise-demos`.
 
 Budget: 10 kB a pose file, 1 MB for the folder and for the phone's bundle
-(10,000 and 1,000,000 bytes). The first 14 drawings are 1.4 to 4.1 kB each and
+(10,000 and 1,000,000 bytes). The first 14 drawings are 1.4 to 4.4 kB each and
 the bundle is 30 kB.
 
 ## In the session player
