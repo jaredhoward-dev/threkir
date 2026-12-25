@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { MenuButton } from '#lib/util/menu_button.svelte.ts';
-	import { fitsAsButtons, menuOrder, type ActionMenuItem } from '#lib/util/action_menu.ts';
+	import { fitsAsButtons, menuOrder, selectItem, type ActionMenuItem } from '#lib/util/action_menu.ts';
 
 	/// The one overflow menu every page uses (issue #1561). One or two actions
 	/// show as labelled buttons; three or more sit behind a trigger whose menu
@@ -21,23 +21,42 @@
 		/// Draw the trigger as its icon alone, named by `label`: a menu that
 		/// repeats down a page (one per meal). Always a menu, however few items.
 		iconOnly?: boolean;
+		/// Always a menu behind the labelled trigger, however few items: a
+		/// page whose actions change with the reader's role keeps one shape.
+		menuOnly?: boolean;
 		testid?: string;
 	}
 
-	let { items, label, icon = 'add', buttonClass = 'btn btn-outline', iconOnly = false, testid }: Props = $props();
+	let {
+		items,
+		label,
+		icon = 'add',
+		buttonClass = 'btn btn-outline',
+		iconOnly = false,
+		menuOnly = false,
+		testid,
+	}: Props = $props();
 
 	const menu = new MenuButton();
 	const uid = $props.id();
 
-	let asButtons = $derived(!iconOnly && fitsAsButtons(items));
+	let asButtons = $derived(!iconOnly && !menuOnly && fitsAsButtons(items));
 	let ordered = $derived(menuOrder(items));
 
-	function pick(item: ActionMenuItem) {
+	function pick(e: MouseEvent, item: ActionMenuItem) {
+		if (item.disabled) {
+			e.preventDefault();
+			return;
+		}
 		menu.open = false;
 		// The row is about to unmount, and a dialog it opens returns focus to
 		// whatever held it.
 		menu.trigger?.focus();
-		item.onSelect?.();
+		selectItem(item);
+	}
+
+	function press(e: MouseEvent, item: ActionMenuItem) {
+		if (!selectItem(item)) e.preventDefault();
 	}
 
 	onMount(() => menu.listen());
@@ -49,16 +68,25 @@
 			{#if item.href}
 				<a
 					class={buttonClass}
-					href={item.href}
+					href={item.disabled ? undefined : item.href}
+					role={item.disabled ? 'link' : undefined}
+					tabindex={item.disabled ? 0 : undefined}
+					aria-disabled={item.disabled ? 'true' : undefined}
 					target={item.external ? '_blank' : undefined}
 					rel={item.external ? 'noopener noreferrer' : undefined}
 					data-testid={item.testid}
-					onclick={item.onSelect}
+					onclick={(e) => press(e, item)}
 				>
 					<span class="material-symbols" aria-hidden="true">{item.icon}</span>{item.label}
 				</a>
 			{:else}
-				<button type="button" class={buttonClass} data-testid={item.testid} onclick={item.onSelect}>
+				<button
+					type="button"
+					class={buttonClass}
+					aria-disabled={item.disabled ? 'true' : undefined}
+					data-testid={item.testid}
+					onclick={(e) => press(e, item)}
+				>
 					<span class="material-symbols" aria-hidden="true">{item.icon}</span>{item.label}
 				</button>
 			{/if}
@@ -115,13 +143,15 @@
 							class="action-menu-item"
 							class:danger={item.destructive}
 							role="menuitem"
-							href={item.href}
+							href={item.disabled ? undefined : item.href}
+							tabindex={item.disabled ? -1 : undefined}
+							aria-disabled={item.disabled ? 'true' : undefined}
 							target={item.external ? '_blank' : undefined}
 							rel={item.external ? 'noopener noreferrer' : undefined}
 							aria-labelledby="{uid}-{item.id}-label"
 							aria-describedby={item.description ? `${uid}-${item.id}-desc` : undefined}
 							data-testid={item.testid}
-							onclick={() => pick(item)}
+							onclick={(e) => pick(e, item)}
 						>
 							{@render row()}
 						</a>
@@ -131,10 +161,11 @@
 							class="action-menu-item"
 							class:danger={item.destructive}
 							role="menuitem"
+							aria-disabled={item.disabled ? 'true' : undefined}
 							aria-labelledby="{uid}-{item.id}-label"
 							aria-describedby={item.description ? `${uid}-${item.id}-desc` : undefined}
 							data-testid={item.testid}
-							onclick={() => pick(item)}
+							onclick={(e) => pick(e, item)}
 						>
 							{@render row()}
 						</button>
@@ -241,6 +272,14 @@
 	.action-menu-desc {
 		font-size: 0.8rem;
 		color: var(--color-text-secondary);
+	}
+	.action-menu-item[aria-disabled='true'],
+	.action-buttons [aria-disabled='true'] {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+	.action-menu-item[aria-disabled='true']:hover {
+		background: none;
 	}
 	.action-menu-item.danger {
 		color: var(--color-danger-text);

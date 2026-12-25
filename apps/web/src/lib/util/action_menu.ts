@@ -15,6 +15,10 @@ export interface ActionMenuItem {
 	/// Destroys something the reader cannot restore, or reports someone. Never
 	/// a visible button; last in the menu, set apart.
 	destructive?: boolean;
+	/// Shown and reachable by keyboard, announced as unavailable, and not
+	/// selectable: an action that cannot run right now (an upload in flight).
+	/// `description` then says why.
+	disabled?: boolean;
 	testid?: string;
 }
 
@@ -29,4 +33,12 @@ export function fitsAsButtons(items: readonly ActionMenuItem[]): boolean {
 /// the destructive ones.
 export function menuOrder(items: readonly ActionMenuItem[]): ActionMenuItem[] {
 	return [...items.filter((i) => !i.destructive), ...items.filter((i) => i.destructive)];
+}
+
+/// Runs `item`'s action and answers whether it ran. A disabled item does
+/// nothing, so its menu stays open on it and nothing moves the focus.
+export function selectItem(item: ActionMenuItem): boolean {
+	if (item.disabled) return false;
+	item.onSelect?.();
+	return true;
 }
