@@ -331,7 +331,8 @@ test.describe('/messages — photos and links', () => {
 	}
 
 	test('a shown photo keeps the URL it loaded from while its link is renewed every minute, and a hidden tab stops signing', async ({
-		browser
+		browser,
+		mockRoute
 	}) => {
 		const stamp = Date.now().toString(36);
 		const { sender, viewer } = await pair(stamp);
@@ -346,7 +347,7 @@ test.describe('/messages — photos and links', () => {
 			// of the same path with the token.
 			let signs = 0;
 			let gets = 0;
-			await v.page.route('**/storage/v1/object/sign/dm-images/**', async (route) => {
+			await mockRoute(v.page, '**/storage/v1/object/sign/dm-images/**', async (route) => {
 				if (route.request().method() === 'POST') {
 					signs += 1;
 				} else if (++gets === 1) {
