@@ -15,11 +15,17 @@ class SignInRequiredState extends StatelessWidget {
   final String? message;
   final VoidCallback? onSignedIn;
 
+  /// Whether this sits inside a page that already scrolls. It then takes the
+  /// height of its content and brings no scroll view of its own, so the
+  /// action is never cut off inside a box at a large text size (WCAG 1.4.4).
+  final bool inline;
+
   const SignInRequiredState({
     super.key,
     this.api,
     this.message,
     this.onSignedIn,
+    this.inline = false,
   });
 
   @override
@@ -32,37 +38,40 @@ class SignInRequiredState extends StatelessWidget {
         (unavailable
             ? l10n.backendUnavailableMessage
             : l10n.signInRequiredMessage);
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                unavailable ? Icons.cloud_off : Icons.lock_outline,
-                size: 48,
-                color: theme.colorScheme.outline,
+    final content = Center(
+      heightFactor: inline ? 1 : null,
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              unavailable ? Icons.cloud_off : Icons.lock_outline,
+              size: 48,
+              color: theme.colorScheme.outline,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+            if (!unavailable) ...[
+              const SizedBox(height: 16),
+              FilledButton.tonalIcon(
+                onPressed: () => _signIn(context, api),
+                icon: const Icon(Icons.login),
+                label: Text(l10n.signInRequiredAction),
               ),
-              const SizedBox(height: 12),
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
-              ),
-              if (!unavailable) ...[
-                const SizedBox(height: 16),
-                FilledButton.tonalIcon(
-                  onPressed: () => _signIn(context, api),
-                  icon: const Icon(Icons.login),
-                  label: Text(l10n.signInRequiredAction),
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
+    );
+    if (inline) return content;
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: content,
     );
   }
 

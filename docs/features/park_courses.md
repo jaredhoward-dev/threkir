@@ -1358,6 +1358,13 @@ month is a filter on the same boards, not a stored period and not an entry.
   `park_courses` parity pair (`parseBoardPeriod`, `boardPeriodParam`,
   `boardPeriodArgs`, `stepBoardMonth`); each platform words the month
   itself.
+- **Signed out on the phone.** `ParkCourseBoardScreen` shows the sign-in
+  line and its Sign in button in the page itself
+  (`SignInRequiredState(inline: true)`), at the height of their content and
+  scrolling with the page. It used to sit in a fixed 220 dp box with a scroll
+  view of its own, which at 320 dp cut Sign in off from 1.5x text up (the
+  content measured 309 dp at 1.5x; WCAG 1.4.4). The worst-case test in
+  `park_courses_screen_test.dart` holds it at 2x in every locale and at 1.5x.
 - **Runners this month.** The park page shows, under each course, how many
   runners the reader can see with a time on it this month where the park is
   (`park_course_month_runners(p_park_id)`, one call per park page, migration
