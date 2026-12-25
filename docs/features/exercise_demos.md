@@ -3,8 +3,10 @@
 A moving figure and a how-to text for a movement in a session plan (issue
 #1692). The app draws the figure from pose data that ships with it: SVG on web,
 a painter on mobile. The phone bundles the files, so they work with no
-connection. Web loads them as a separate chunk the first time the gate is on,
-so offline they show only if the browser already holds that chunk.
+connection. Web loads them as a separate chunk when the session player opens
+with the gate on, so a connection lost after that does not take the figure
+away; a web page opened with no connection does not load at all
+(§ With no connection on web).
 
 **Status: built for the first routine (15 movements, 14 drawings) and off for
 everyone.** No drawing or text has been checked by someone qualified. The
@@ -168,6 +170,44 @@ gate off, the player is laid out as it was before.
   "Reduce Motion" on the phone (`reduceMotion()` in `ui_kit` reads both).
 - A file that cannot be read or drawn counts as no match. A failure while
   drawing is caught and logged, and the player carries on without the figure.
+
+## With no connection on web
+
+The phone bundles the library, so nothing here applies to it.
+
+What holds on web:
+
+- **The player asks for the whole library when it opens.** With the gate on
+  for the signed-in user, `SessionRunner` requests the one chunk that holds
+  every pose and how-to file as it mounts, before any step needs it. Once it
+  has arrived it stays in memory for the tab, and every later step, rest and
+  "How to do it" text is drawn from it with no request. A connection lost
+  after that point changes nothing about the figure.
+- **A failed load is asked for again.** If the chunk could not be fetched (the
+  connection dropped between opening the page and the gate's answer), the
+  player shows no figure and no empty box for that step, and asks once more
+  each time the step changes, until the library arrives. One attempt per step,
+  no timer and no loop. Steps that change together share one request
+  (`library_load.ts`).
+- **The gate's answer survives a failed read**, per user, as § The gate says.
+- **With the gate off, the chunk is never requested.**
+- **The player itself needs nothing from the network while it runs.** Its
+  steps arrive as props, the clock and cues are local, and progress is kept in
+  the browser. Saving the finished session at the end does need a connection.
+
+What does not hold:
+
+- **A page opened or reloaded with no connection does not load.** The web app
+  has no service worker that caches pages or scripts (`static/sw.js` handles
+  push notifications only and answers no requests), so nothing of the app,
+  the player or the library is available on a cold offline load. Adding one
+  is a whole-app decision and is not part of this feature.
+- **The library is not stored by the app.** It lives in memory for the tab and
+  in whatever the browser's HTTP cache keeps. A reload offline loses it.
+- **A retry is a new `import()`, and the browser decides what that does.** A
+  browser that remembers a failed module fetch for the life of the page will
+  answer the retry with the same failure until the page is reloaded; the
+  player then carries on without the figure, as with the gate off.
 
 ## What the first drawings cannot show
 
