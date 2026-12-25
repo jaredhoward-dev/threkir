@@ -1,0 +1,17 @@
+{
+  "pages": [
+    {
+      "url": "https://www.seattle.gov/parks/allparks/discovery-park",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://www.seattle.gov/parks/parks/discovery-park",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

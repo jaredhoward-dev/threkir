@@ -1,0 +1,22 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/hungry-mother",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "be7b99cccebd16e4",
+          "quote": "Old Shawnee & Raiders Run Trail Change - The park's Old Shawnee and Raider's Run Trail System has been converted to a downhill biking trail system only. Please…"
+        },
+        {
+          "sha": "292929e696c2a98a",
+          "quote": "Guarded swimming and concessions are closed for the season. Unguarded swimming is available in the roped off area. The beach bathhouse is closed for the season…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

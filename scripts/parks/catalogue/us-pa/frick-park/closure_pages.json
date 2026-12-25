@@ -1,0 +1,52 @@
+{
+  "pages": [
+    {
+      "url": "https://pittsburghparks.org/frick-park/",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://pittsburghparks.org/explore-your-parks/regional-parks/frick-park/",
+        "since": "2026-12-24"
+      }
+    },
+    {
+      "url": "https://data.wprdc.org/dataset/pittsburgh-trails",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.pittsburghpa.gov/Recreation-Events/About-Parks/Parks-Rules",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://www.pittsburghpa.gov/Recreation-Events/CitiParks/Our-Parks/About-Parks/Parks-Rules",
+        "since": "2026-12-24"
+      }
+    },
+    {
+      "url": "https://www.pa.gov/agencies/penndot/projects-near-you/district-11-projects/commercial-street-bridge-replacement.html",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://www.pa.gov/agencies/penndot/projects-near-you/district-11-projects/commercial-street-bridge-replacement",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

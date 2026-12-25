@@ -1,0 +1,48 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dallasparks.org/235/White-Rock-Lake",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.dallasparks.org/ImageRepository/Document?documentID=11401",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "unreadable",
+        "detail": "not a web page (image/png)",
+        "since": "2026-12-24"
+      }
+    },
+    {
+      "url": "https://www.dallasparks.org/150/Etiquette-Emergency-System",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.dallasparks.org/Faq.aspx?QID=97",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "moved",
+        "detail": "redirects to https://www.dallasparks.org/m/faq?cat=41#question-97",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

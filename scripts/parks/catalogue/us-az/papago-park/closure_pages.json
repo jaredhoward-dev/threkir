@@ -1,0 +1,31 @@
+{
+  "pages": [
+    {
+      "url": "https://www.phoenix.gov/administration/departments/parks/activities-facilities/trails/papago-park.html",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "\"4c58d-663641fb5372d-gzip\"",
+      "last_modified": "Thu, 24 Dec 2026 16:59:00 GMT",
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.phoenix.gov/administration/departments/parks/activities-facilities/trails/heat-safety.html",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "\"3a508-663640efb44dd-gzip\"",
+      "last_modified": "Thu, 24 Dec 2026 16:54:19 GMT",
+      "notices": [
+        {
+          "sha": "cb2e3ee3f50eef6f",
+          "quote": "Since its inception, the program has evolved to meet the needs of both hikers and first responders as Phoenix continues to experience record-breaking summer he…"
+        },
+        {
+          "sha": "cbb1b2cf563e222b",
+          "quote": "In 2024, Phoenix experienced 45 days of trail closures due to extreme heat warnings between May 1 and October 13, with a total of 121 days reaching temperature…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}
