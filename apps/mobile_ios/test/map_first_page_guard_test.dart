@@ -41,8 +41,11 @@
 //     panel's filled button (decisions § 3295); `_labelledInBar` holds the
 //     one bar still owed, with why. It reads an `AppBar(` written
 //     in the page call or assigned to a local in the same file, through the
-//     file's own builders; a bar a child widget class draws, and whether an
-//     action floats in the page's body, only the rendered measure sees
+//     file's own builders and the same-file locals an action is held in, one
+//     level deep; any other bar (another widget class's, a field's) fails
+//     as unread. A bar a child widget class draws, an action reached through
+//     a second local or another file, and whether an action floats in the
+//     page's body, only the rendered measure sees
 //     (`test/map_page_actions.dart`);
 //   * rule 7: a file that draws `MapRoundButton`s either hands them to the
 //     template's `controls` or seats them with `MapControlSeat`, counted in
@@ -276,21 +279,50 @@ List<int> panelFilledIn(String s) => [
           _filledButton.allMatches(_withBuilders(s, text)).length,
     ];
 
+final _appBarCall = RegExp(r'(?<![\w.])AppBar\(');
+
+/// [text] with what the file assigns to each bare name in it appended, one
+/// level deep, so an action held in a local (`actions: [save]`) is read.
+String _withLocals(String s, String text) {
+  final out = StringBuffer(text);
+  final seen = <String>{};
+  for (final m
+      in RegExp(r'(?<![\w.$])([a-z_]\w*)\b(?!\s*[(:])').allMatches(text)) {
+    final name = m.group(1)!;
+    if (!seen.add(name)) continue;
+    for (final def in RegExp('\\b$name\\s*=(?![=>])').allMatches(s)) {
+      var depth = 0;
+      var end = def.end;
+      for (; end < s.length; end++) {
+        final c = s[end];
+        if ('([{'.contains(c)) depth++;
+        if (')]}'.contains(c)) depth--;
+        if (depth < 0 || (depth == 0 && c == ';')) break;
+      }
+      out.write(' ${s.substring(def.end, end)}');
+    }
+  }
+  return out.toString();
+}
+
+int _labelledInBarText(String s, String bar) =>
+    _labelled.allMatches(_withBuilders(s, _withLocals(s, bar))).length;
+
 /// Labelled buttons in the `appBar` of each template page call in [s]: the
-/// `AppBar(` written there, or the one a local of that name is assigned.
-/// Null for a bar that is neither, which the scanner cannot read.
+/// `AppBar(` written there, or the one a local of that name is assigned,
+/// with the file's own builders and the locals its actions are held in read
+/// through. Null for a bar that is neither (another widget class's, a
+/// field's), which the scanner cannot read.
 List<int?> labelledInBarIn(String s) => [
       for (final m in _pageCall.allMatches(s))
         if (slotIn(s, m.end - 1, 'appBar')?.trim() case final slot?)
           switch (RegExp(r'^\w+$').hasMatch(slot)
               ? RegExp('\\b$slot\\s*=\\s*AppBar\\(').firstMatch(s)
               : null) {
-            final local? => _labelled
-                .allMatches(_withBuilders(
-                    s, s.substring(local.end, _close(s, local.end - 1))))
-                .length,
-            null when slot.contains('AppBar(') =>
-              _labelled.allMatches(_withBuilders(s, slot)).length,
+            final local? => _labelledInBarText(
+                s, s.substring(local.end, _close(s, local.end - 1))),
+            null when _appBarCall.matchAsPrefix(slot) != null =>
+              _labelledInBarText(s, slot),
             null => null,
           },
     ];
@@ -489,6 +521,38 @@ void main() {
         [0]);
     expect(labelledInBarIn('MapFirstPage(appBar: widget.bar, map: m)'), [null]);
     expect(labelledInBarIn('MapBrowsePage(map: m, sheet: s)'), isEmpty);
+  });
+
+  test('the app bar reader fails a bar it cannot read and follows a local',
+      () {
+    expect(
+        labelledInBarIn('MapFirstPage(appBar: TrailAppBar(title: t, '
+            'actions: [TextButton(onPressed: _save, child: Text(s))]), '
+            'map: m)'),
+        [null]);
+    expect(
+        labelledInBarIn('MapFirstPage(appBar: PreferredSize(child: '
+            'AppBar(title: t)), map: m)'),
+        [null]);
+    expect(
+        labelledInBarIn('final save = TextButton(onPressed: _save, '
+            'child: Text(s));\n'
+            'return MapFirstPage(appBar: AppBar(title: MapBarTitle(t), '
+            'actions: [save]), map: m);\n'),
+        [1]);
+    expect(
+        labelledInBarIn('final actions = [_save(l)];\n'
+            'final bar = AppBar(title: MapBarTitle(t), actions: actions);\n'
+            'return MapFirstPage(appBar: bar, map: m);\n'
+            'Widget _save(L l) => FilledButton(a);\n'),
+        [1]);
+    expect(
+        labelledInBarIn('final l10n = AppLocalizations.of(context);\n'
+            'final more = AppBarAction(icon: i);\n'
+            'return MapFirstPage(appBar: AppBar(title: '
+            'MapBarTitle(l10n.title), actions: [AppBarActions(actions: '
+            '[more])]), map: m, panel: TextButton(b));\n'),
+        [0]);
   });
 
   test('the rule scanners see what they are meant to', () {
