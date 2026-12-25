@@ -263,7 +263,7 @@ async function geocodeViaMapTiler(
 			bbox?: [number, number, number, number];
 			place_type?: string[];
 		}>;
-	};
+	} | null;
 	try {
 		// A 200 carrying a truncated or non-JSON body is a failed lookup, not
 		// an answer that nothing matches.
@@ -271,7 +271,11 @@ async function geocodeViaMapTiler(
 	} catch (e) {
 		return abortedOutcome(e, signal) ? { status: 'aborted' } : { status: 'unavailable' };
 	}
-	const top = body.features?.[0];
+	// Only a feature list is an answer: an error object, or `null`, in its
+	// place is the provider refusing the request.
+	const features = body?.features;
+	if (!Array.isArray(features)) return { status: 'unavailable' };
+	const top = features[0];
 	const raw = top?.center;
 	if (!Array.isArray(raw)) return NO_MATCH;
 	const [lng, lat] = raw;
