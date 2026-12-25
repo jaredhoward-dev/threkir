@@ -17,6 +17,7 @@ everyone.** No drawing or text has been checked by someone qualified. The
 | How-to text, one file per movement | `apps/web/src/lib/exercise_demos/howto/en/<id>.json` |
 | Skeleton, interpolation, strokes (TS) | `apps/web/src/lib/exercise_demos/pose.ts` |
 | The same in Dart | `apps/mobile_android/lib/exercise_demo_pose.dart` |
+| Cases both matchers must agree on | `fixtures/exercise_demo_match_cases.json`, written by hand |
 | Cases both halves must agree on | `fixtures/exercise_demo_cases.json`, written from `pose.ts` by `pnpm gen:exercise-demo-cases`; `pose.test.ts` fails when the committed file is not what the module computes |
 | Matching and loading (web) | `apps/web/src/lib/exercise_demos/match.ts`, `load.ts` (the gate read and a lazy import of `library.ts`, so nothing is downloaded while the gate is off) |
 | Figure and how-to text (web) | `apps/web/src/lib/components/ExerciseDemo.svelte` |
@@ -115,8 +116,20 @@ the surface colour.
 ## The gate
 
 `exercise_demos` is a `private.feature_flags` row, off by default, read through
-`public.exercise_demos_enabled()`. Web and mobile ask it once and show nothing
-while it is off or the read fails. It is turned on in
+`public.exercise_demos_enabled()`. Web and mobile show nothing while it is off.
+
+- **Per user.** Web asks once per signed-in user per tab; the phone asks with
+  the home screen's plan overview, and sign-out turns its gate off at once. A
+  second account on the same device is off until the server answers for it.
+- **With no connection.** Each client keeps the last "on" the server gave that
+  user (web `localStorage` key `run_app.exercise_demos_gate_v1:<user id>`,
+  phone SharedPreferences key `exercise_demos_on_for`) and uses it only when a
+  read fails. A server "off" removes it, so does signing out on the phone, and
+  with nothing kept a failed read is off. A switch turned off on the server
+  therefore reaches an offline device when it next connects.
+- **Reviewed.** A how-to counts as reviewed only when `reviewed` holds a
+  non-empty `by` and `on`; anything else shows "Not yet checked by someone
+  qualified". It is turned on in
 `apps/backend/ops/prod_config.json`, with the sign-off link.
 
 ## Authoring a drawing
@@ -145,8 +158,9 @@ gate off, the player is laid out as it was before.
 - **Phone:** "How to do it" under the figure opens the text in a bottom sheet,
   so the countdown and controls do not move. The gate is read with the home
   screen's plan overview, and the bundle is read only when the gate is on.
-- With reduced motion (web) or animations off (phone) the figure holds
-  `still_at` and nothing animates.
+- With reduced motion the figure holds `still_at` and nothing animates: the
+  `prefers-reduced-motion` query on web, Android's "Remove animations" or iOS's
+  "Reduce Motion" on the phone (`reduceMotion()` in `ui_kit` reads both).
 - A file that cannot be read or drawn counts as no match. A failure while
   drawing is caught and logged, and the player carries on without the figure.
 
