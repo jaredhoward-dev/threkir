@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: '参加方法はクラブの参加ポリシーによって決まります。参加ポリシーはクラブの作成時に選んだもので、Webの**クラブを編集**で変更できます。',
+					text: '参加方法はクラブの参加ポリシーによって決まります。参加ポリシーはクラブの作成時に選んだもので、Webの**クラブを編集**で変更できます（クラブにロゴがある場合は**クラブの操作**の中にあります）。',
 				},
 				{
 					type: 'list',
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '6373b2a85a1609f6',
+		's0.b0': '06523a1eee4fb85c',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',
