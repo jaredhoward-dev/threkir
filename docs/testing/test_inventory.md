@@ -3816,7 +3816,7 @@ The counts a published recap carries: this runner's, in the UTC year, and an err
 
 ### `apps/web/src/lib/core/capped_reads.test.ts` — 15 tests
 
-The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs. An exercise history of 2,500 sets keeps a record at the 2,400th, a failed page is an error, and an unread recap count is null (decisions § 3230).
+The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs. An exercise history of 2,500 sets keeps a record at the 2,400th, a failed page is an error, and an unread recap count is null (decisions § 3230). `fetchRunsWithTrack`, the personal heat's read, is one request for `track_url` alone, picks the same tracks in the same order as the old whole-history walk, throws on a failed read and refuses a limit past 1,000 (decisions § 3296).
 
 ### `apps/web/src/lib/settings/recently_deleted.test.ts` — 23 tests
 
