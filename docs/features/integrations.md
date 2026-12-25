@@ -346,7 +346,8 @@ Independent of OAuth, both clients import Strava's "Request your archive" downlo
 | The file's heart rate, a run with a map | on the track's points | on the track's points |
 | The file's heart rate, a run with no map | kept as a series, with consent | kept as a series beside the run, sent once consent reads as given (decisions § 3174) |
 | A file that will not unpack | the run is kept; the result says its file could not be read | the run is kept and named in `unreadableMaps`; the result card counts them and lists each by name and date behind "Show these runs" (`widgets/strava_import_status.dart`), also after the app is reopened |
-| A FIT with no session | the run is kept without a map; the result says its file could not be read | the run is kept with the points the file recorded; nothing is reported |
+| A FIT with no session and two or more positions (the watch died before closing the file) | the run is kept with the points the file recorded, their heart rate and the watch's distances; nothing is reported (`parseFitActivity` in `garmin-fit.ts`; the Garmin import still skips such a file) | the same |
+| A FIT with no session and fewer than two positions | the run is kept without a map, with the file's heart rate; the result says its file could not be read | the run is kept without a map; nothing is reported |
 | A file the archive does not hold, a corrupt FIT, an unreadable date | the row fails and is named (by its Strava id when it has no name); the rest import | the same |
 | Who can see the run | only the runner | only the runner (`saveImportedRuns` sends no visibility) |
 
