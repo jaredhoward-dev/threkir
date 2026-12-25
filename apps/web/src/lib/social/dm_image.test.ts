@@ -46,12 +46,10 @@ test('a pending photo is checked fast for about three minutes, then slowly for g
 	assert.equal(44 * dmImageRecheckMs(1), 176_000);
 });
 
-test('a signed URL lives two minutes and is renewed a minute before it lapses', () => {
+test('a signed URL lives two minutes and is renewed a minute before it lapses, as on mobile', () => {
 	assert.equal(DM_IMAGE_SIGNED_URL_SECONDS, 120);
 	assert.equal(DM_IMAGE_SIGNED_URL_REFRESH_LEAD_SECONDS, 60);
-});
 
-test('the signed URL lifetime and its renewal lead match mobile', () => {
 	const repo = fileURLToPath(new URL('../../../../../', import.meta.url));
 	const api = readFileSync(repo + 'packages/api_client/lib/src/api_client.dart', 'utf8');
 	const life = api.match(/static const int dmImageSignedUrlSeconds = (\d+);/);
