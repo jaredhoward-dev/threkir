@@ -10,6 +10,9 @@
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
 //    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
 //    The guard checks that the caption row exists, not which cell it is over.
+//  - it is one box of a field made of several: it carries an `aria-label` and
+//    sits inside a `<fieldset>` whose `<legend>` has content, or inside a
+//    `role="group"` element that holds a `field-label` with content.
 //
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
@@ -32,6 +35,7 @@ const FORMS = [
 	'lib/components/ConfirmDialog.svelte',
 	'lib/components/ConnectorLevelPicker.svelte',
 	'lib/components/CourseAlerts.svelte',
+	'lib/components/DateOfBirthInput.svelte',
 	'lib/components/DriveCourseButton.svelte',
 	'lib/components/EventEditor.svelte',
 	'lib/components/FundraiserEditor.svelte',
@@ -61,6 +65,7 @@ const FORMS = [
 	'lib/components/parks/ParkCourseActivityDialog.svelte',
 	'lib/components/parks/ParkCourseAppealDialog.svelte',
 	'lib/components/parks/ParkCourseReportDialog.svelte',
+	'lib/components/WorkoutEditor.svelte',
 	'routes/admin/club-verification/+page.svelte',
 	'routes/admin/park-alerts/+page.svelte',
 	'routes/admin/reports/+page.svelte',
@@ -94,6 +99,7 @@ const VOID = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'source', 'tra
 const GRID_ROW = 'set-row';
 const GRID_HEAD = 'set-head';
 const GRID_CAP = 'set-cap';
+const GROUP_NAME = 'field-label';
 
 interface El {
 	name: string;
@@ -206,6 +212,15 @@ export function unlabelledControls(source: string): string[] {
 	const hasCaptionRow = els.some(
 		(el) => hasClass(el, GRID_CAP) && el.ancestors.some((a) => hasClass(a, GRID_HEAD))
 	);
+	const named = (group: El): boolean =>
+		els.some(
+			(el) =>
+				el.ancestors.includes(group) &&
+				hasContent(el, source) &&
+				(group.name === 'fieldset'
+					? el.name === 'legend'
+					: attr(group, 'role') === 'group' && hasClass(el, GROUP_NAME))
+		);
 	const failures: string[] = [];
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
@@ -220,6 +235,7 @@ export function unlabelledControls(source: string): string[] {
 		) {
 			continue;
 		}
+		if (attr(el, 'aria-label') && el.ancestors.some(named)) continue;
 		const line = source.slice(0, el.start).split('\n').length;
 		failures.push(`line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`);
 	}
@@ -236,6 +252,22 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 		unlabelledControls(`<div class="set-row"><input aria-label={t('a')} /></div>`).length,
 		1,
 		'a grid cell with no caption row has no visible label'
+	);
+	assert.equal(
+		unlabelledControls(`<fieldset><legend>{t('a')}</legend><input placeholder="h" /></fieldset>`)
+			.length,
+		1,
+		'a box under a legend still owes its own aria-label'
+	);
+	assert.equal(
+		unlabelledControls(`<fieldset><legend></legend><input aria-label={t('a')} /></fieldset>`).length,
+		1
+	);
+	assert.equal(
+		unlabelledControls(`<div role="group" aria-label={n}><input aria-label={t('a')} /></div>`)
+			.length,
+		1,
+		'a group named only by aria-label has no visible name'
 	);
 });
 
@@ -262,6 +294,20 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 		unlabelledControls(
 			`<div class="set-head"><span class="set-cap">{t('a')}</span></div>` +
 				`<div class="set-row"><input aria-label={t('gym.w', { unit: u() })} /></div>`
+		),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<fieldset><legend>{t('a')} <span class="hint">{u}</span></legend>` +
+				`<div class="pace-row"><input aria-label={t('b')} /><input aria-label={t('c')} /></div></fieldset>`
+		),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<div role="group" aria-label={name}><span class="field-label" aria-hidden="true">{name}</span>` +
+				`<input aria-label={t('a', { step: name })} /></div>`
 		),
 		[]
 	);
