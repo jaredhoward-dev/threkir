@@ -349,7 +349,7 @@
 							<span class="actions">
 								<button
 									type="button"
-									class="btn btn-primary btn-sm"
+									class="btn btn-outline btn-sm"
 									onclick={() => void openLink(s)}
 									disabled={busy}
 									data-testid="race-course-approve"

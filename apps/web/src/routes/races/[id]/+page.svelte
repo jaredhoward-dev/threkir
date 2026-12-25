@@ -40,6 +40,7 @@
 	import RaceImportDialog from '#lib/components/RaceImportDialog.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
+	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { safeHref } from '#lib/util/html_escape.ts';
@@ -314,6 +315,9 @@
 	// The actions about the page, in the header's menu; what a runner does
 	// with the race (plan for it, import a result) stays in the row under the
 	// title (issue #1631 rule 5).
+	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let disputeAvailable = $state(false);
+
 	const pageActions = $derived<ActionMenuItem[]>([
 		...(entryHref && entryHref !== '#'
 			? [
@@ -346,6 +350,7 @@
 			onSelect: () => void share(),
 			testid: 'race-detail-share',
 		},
+		...organiserDisputeMenuItems(disputeAvailable, m, () => dispute?.open()),
 	]);
 
 	async function share() {
@@ -520,14 +525,15 @@
 		/>
 
 		{#if race.organiser}
-			<div class="dispute-row">
-				<OrganiserDisputeAction
-					targetKind="race_listing"
-					targetId={race.id}
-					targetLabel={race.name}
-					targetClubId={race.organiser.id}
-				/>
-			</div>
+			<OrganiserDisputeAction
+				bind:this={dispute}
+				bind:available={disputeAvailable}
+				menuRow
+				targetKind="race_listing"
+				targetId={race.id}
+				targetLabel={race.name}
+				targetClubId={race.organiser.id}
+			/>
 		{/if}
 
 		<section class="section" aria-labelledby="race-runs-heading">
@@ -589,9 +595,6 @@
 />
 
 <style>
-	.dispute-row {
-		margin-block: 0.5rem;
-	}
 	.race-page {
 		display: flex;
 		flex-direction: column;

@@ -860,6 +860,52 @@ test("a race page's own site, results and Share are its header's ActionMenu, nev
 	assert.equal(markup.match(/<ActionMenu\b/g)?.length, 1);
 });
 
+test("a race page fills nothing outside its action row: an organiser's Post and Approve are outlined (rule 6)", () => {
+	const source = byPath.get('routes/races/[id]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('<style'));
+	const start = markup.indexOf('<div class="actions">');
+	const rest = markup.slice(0, start) + markup.slice(markup.indexOf('</div>', start));
+	assert.ok(start > 0);
+	assert.doesNotMatch(rest, /btn-primary/, 'a second filled button on the race page, outside its action row');
+
+	const alerts = byPath.get('lib/components/CourseAlerts.svelte');
+	assert.ok(alerts && markup.includes('<CourseAlerts'));
+	assert.doesNotMatch(alerts, /btn-primary/, 'CourseAlerts fills a button on a page that already fills one');
+	assert.match(alerts, /class="btn btn-outline"\s+disabled=\{[^}]*\}\s+data-testid="course-alert-post"/);
+
+	const tools = byPath.get('lib/components/RaceCourseTools.svelte');
+	assert.ok(tools && markup.includes('<RaceCourseTools'));
+	const onPage = tools.slice(tools.indexOf('</script>'), tools.indexOf('<Modal'));
+	assert.ok(onPage.includes('race-course-approve'), 'RaceCourseTools no longer draws Approve before its dialogs');
+	assert.doesNotMatch(onPage, /btn-primary/, 'RaceCourseTools fills a button on the page; only its dialogs may');
+});
+
+const DISPUTE_IN_MENU = [
+	'routes/races/[id]/+page.svelte',
+	'routes/plans/library/[id]/+page.svelte',
+	'routes/challenges/[id]/+page.svelte',
+	'routes/gym/routines/library/[id]/+page.svelte',
+];
+const DISPUTE_AS_BUTTON = ['routes/clubs/[slug]/+page.svelte', 'routes/routes/[id]/+page.svelte'];
+
+test('Report as your organisation is a row of the page menu, never a button on the page (rule 5)', () => {
+	const hosts = files.filter(([, source]) => source.includes('<OrganiserDisputeAction')).map(([path]) => path);
+	assert.deepEqual([...hosts].sort(), [...DISPUTE_IN_MENU, ...DISPUTE_AS_BUTTON].sort());
+	for (const path of DISPUTE_IN_MENU) {
+		const source = byPath.get(path) ?? '';
+		const tag = source.match(/<OrganiserDisputeAction\b[^>]*>/)?.[0] ?? '';
+		assert.match(tag, /\bmenuRow\b/, `${path}: the dispute draws its own button`);
+		assert.match(tag, /bind:this=\{dispute\}[\s\S]*bind:available=\{disputeAvailable\}/, path);
+		assert.match(
+			source,
+			/organiserDisputeMenuItems\(disputeAvailable, \w+, \(\) => dispute\?\.open\(\)\)/,
+			`${path}: the dispute is not a pageActions row`,
+		);
+		assert.match(source, /<ActionMenu\s+items=\{pageActions\}/, `${path}: no ActionMenu holds the page actions`);
+	}
+});
+
 test("a segment page fills no button: its retries and Compare are outlined (rule 6)", () => {
 	const source = byPath.get('routes/segments/[id]/+page.svelte');
 	assert.ok(source);

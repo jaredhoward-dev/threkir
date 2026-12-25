@@ -190,7 +190,7 @@
 				<p class="hint">{m('courseAlerts.postHint')}</p>
 				<button
 					type="submit"
-					class="btn btn-primary"
+					class="btn btn-outline"
 					disabled={busy || message.trim().length === 0}
 					data-testid="course-alert-post"
 				>
