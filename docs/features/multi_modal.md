@@ -1072,6 +1072,13 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   that the calorie and water goals leave them out, with Retry. The phone's
   own run and gym stores are not used instead: they do not hold a workout
   logged elsewhere and not pulled yet, so their sum could be short too.
+  On web the two day reads go through `fetchRunsWithError` and
+  `fetchGymWorkoutsWithError`, and `dayExercise` (`day_exercise.ts`) answers
+  `known: false` when either failed. `/nutrition` keeps the diary and puts the
+  same message with Retry under the rings, with no `Goal <base> + <exercise>`
+  line; `/nutrition/targets` shows it above the derivation, with the
+  workouts row and the eat-to total reading Unknown beside the base
+  (decisions § 3322).
 
 ```
   Nutrition                              Wed 4 Jun
