@@ -44,6 +44,7 @@
 	let cloning = $state(false);
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
+	let shareEnabled = $state(false);
 	// The actions about the page, in the header's menu (issue #1631 rule 5).
 	const pageActions = $derived<ActionMenuItem[]>([
 		...(shareEnabled
@@ -59,7 +60,6 @@
 			: []),
 		...organiserDisputeMenuItems(disputeAvailable, m, () => dispute?.open()),
 	]);
-	let shareEnabled = $state(false);
 	let shareRef = $state<string | null>(null);
 	let startDate = $state(defaultStartDate());
 
