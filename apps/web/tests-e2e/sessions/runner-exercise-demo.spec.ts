@@ -243,9 +243,7 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 
 		await mockRoute(page, GATE, (route) => route.abort());
 		const cutOff = await openRunner(page, plan, 'failed');
-		// The client tries a failed read three more times, 1 s, 2 s and 4 s apart,
-		// before it reports the failure the fallback answers.
-		await expect(cutOff.getByTestId('exercise-demo')).toBeVisible({ timeout: 20_000 });
+		await expect(cutOff.getByTestId('exercise-demo')).toBeVisible();
 		await expect(cutOff.getByTestId('exercise-demo')).toHaveAttribute('data-demo', 'plank');
 		expect(await storedGate(page)).toBe('1');
 	});
