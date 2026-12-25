@@ -34,6 +34,7 @@ const _registered = <String, (int, String)>{
   'lib/widgets/import_failure_report.dart': (1, 'the failure summary when an import ends'),
   'lib/widgets/pre_run_status.dart': (2, 'the nearby course chip loading after a Run it tap, and the indoor run line after Running indoors? is tapped'),
   'lib/widgets/run_park_course_chips.dart': (1, 'the refusal or failure after an Add to board tap'),
+  'lib/widgets/run_any_time_section.dart': (1, 'the failure line when the courses fail to load'),
   'lib/widgets/route_picker_sheet.dart': (1, 'each failed read, once: the routes, the bookmarks, or a chosen bookmark\'s line'),
   'lib/widgets/send_route_sheet.dart': (2, 'the send result and its error'),
   'lib/widgets/streamer_overlay_sheet.dart': (1, 'the copy result after a tap'),
@@ -42,6 +43,7 @@ const _registered = <String, (int, String)>{
   'lib/widgets/undo_bar.dart': (1, 'the undo message, once per pending action; its countdown is excluded'),
   'lib/widgets/workout_edit_sheet.dart': (1, 'the warning that a save clears the steps, after an edit they no longer fit'),
   'lib/widgets/workout_move_sheet.dart': (1, 'the move error after a confirm'),
+  '../../packages/ui_kit/lib/src/widgets/error_state.dart': (2, 'the failure message when a load fails, in the full and the inline form'),
   '../../packages/ui_kit/lib/src/widgets/list_skeleton.dart': (2, 'the loading label, once while loading'),
 };
 

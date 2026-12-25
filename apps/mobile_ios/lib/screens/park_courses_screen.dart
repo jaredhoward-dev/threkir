@@ -2041,9 +2041,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
             ? null
             : (guide: guide, checkedAt: _isoDay(course.routeGuideCheckedAt)),
       );
-      final stem = safeFileStem(segment.name, 'course');
+      final fileName = safeFileStem(segment.name, 'course');
       final tmp = await getTemporaryDirectory();
-      final file = File('${tmp.path}/$stem.gpx');
+      final file = File('${tmp.path}/$fileName.gpx');
       await file.writeAsString(gpx);
       if (!anchor.mounted) return;
       await shareFilesFrom(
