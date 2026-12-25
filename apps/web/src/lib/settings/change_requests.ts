@@ -1,6 +1,7 @@
 /// What the Waiting for you page decides (issue #1684 P3.3, decisions § 3222):
 /// how the rows are read, what differs between before and after, and what each
 /// answer from the database means. The calls are in `change_requests_api.ts`.
+import { sameExerciseName } from '../gym/gym_prs';
 import { formatList } from '../i18n/list_format';
 import type { MessageKey } from '../i18n/messages';
 
@@ -339,7 +340,7 @@ function readRoutine(v: unknown, w: Wording): ShownRoutine | null {
 function routineLines(before: ShownRoutine, after: ShownRoutine, w: Wording): ChangeText {
 	const sets = setLines(before.sets, after.sets, w);
 	const lines = [...sets.lines];
-	const there = (side: ShownRoutine, exercise: string) => side.sets.some((s) => s.exercise === exercise);
+	const there = (side: ShownRoutine, exercise: string) => side.sets.some((s) => sameExerciseName(s.exercise, exercise));
 	for (const exercise of new Set([...before.notes.keys(), ...after.notes.keys()])) {
 		const a = before.notes.get(exercise);
 		const b = after.notes.get(exercise);

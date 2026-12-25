@@ -11,6 +11,7 @@ import 'package:core_models/core_models.dart'
     show ActivityType, parseIsoStrictValue;
 
 import 'activity_type_labels.dart';
+import 'gym_prs.dart';
 import 'l10n/date_format.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/list_format.dart';
@@ -370,7 +371,7 @@ ChangeText _routineLines(
   final sets = _setLines(l10n, before.sets, after.sets);
   final lines = [...sets.lines];
   bool there(_Routine side, String exercise) =>
-      side.sets.any((s) => s.exercise == exercise);
+      side.sets.any((s) => sameExerciseName(s.exercise, exercise));
   for (final exercise in {...before.notes.keys, ...after.notes.keys}) {
     final a = before.notes[exercise];
     final b = after.notes[exercise];
