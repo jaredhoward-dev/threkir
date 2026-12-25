@@ -2485,6 +2485,7 @@ export const messages = {
 	"settingsDevices.emptyText": "各アプリやブラウザのセッションは、初めてサインインして設定を保存したときに自身を登録します。スマートフォンやウォッチでアプリを開くと、このリストに表示されます。",
 	"settingsDevices.deviceLabelAria": "デバイスのラベル",
 	"settingsDevices.thisDevice": "このデバイス",
+	"settingsDevices.storageOffNotice": "このブラウザはストレージがオフになっているため、設定を保存していません。",
 	"settingsDevices.lastSeen": "最終確認 {date}",
 	"settingsDevices.overrideCount": "{count, plural, other {設定の上書き#件}}",
 	"settingsDevices.pushOnTitle": "このデバイスはプッシュ通知を受け取るように設定されています",

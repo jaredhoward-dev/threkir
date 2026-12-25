@@ -2489,6 +2489,7 @@ export const messages = {
 	"settingsDevices.emptyText": "Cada sessão de app ou navegador regista-se na primeira vez que entra e guarda uma preferência. Abra a app no seu telemóvel ou relógio e esta lista será preenchida.",
 	"settingsDevices.deviceLabelAria": "Rótulo do dispositivo",
 	"settingsDevices.thisDevice": "Este dispositivo",
+	"settingsDevices.storageOffNotice": "Este navegador não está a guardar as definições porque o armazenamento está desativado.",
 	"settingsDevices.lastSeen": "Visto pela última vez em {date}",
 	"settingsDevices.overrideCount": "{count, plural, one {# preferência substituída} other {# preferências substituídas}}",
 	"settingsDevices.pushOnTitle": "Este dispositivo está inscrito para notificações push",

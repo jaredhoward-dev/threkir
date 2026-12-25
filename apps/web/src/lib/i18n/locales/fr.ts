@@ -2490,6 +2490,7 @@ export const messages = {
 	"settingsDevices.emptyText": "Chaque session d'appli ou de navigateur s'enregistre la première fois qu'elle se connecte et enregistre une préférence. Ouvrez l'appli sur votre téléphone ou votre montre et cette liste se remplira.",
 	"settingsDevices.deviceLabelAria": "Libellé de l'appareil",
 	"settingsDevices.thisDevice": "Cet appareil",
+	"settingsDevices.storageOffNotice": "Ce navigateur n'enregistre pas les réglages, car son stockage est désactivé.",
 	"settingsDevices.lastSeen": "Vu pour la dernière fois {date}",
 	"settingsDevices.overrideCount": "{count, plural, one {# préférence remplacée} other {# préférences remplacées}}",
 	"settingsDevices.pushOnTitle": "Cet appareil est abonné aux notifications push",
