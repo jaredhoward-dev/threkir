@@ -1973,10 +1973,13 @@ jobs:
     #     code-gated job skips.
     #   check_claude_plugin.mjs        — the Claude plugin under
     #     integrations/claude/ keeps the manifest, README and license the
-    #     directory blocks on, and every connector tool a SKILL.md names is one
-    #     apps/backend/supabase/functions/mcp/handler.ts registers. Reads
-    #     markdown AND the handler, because a skill edit is a docs-only diff
-    #     and a renamed tool is a code one (decisions § 3049).
+    #     directory blocks on, every connector tool a SKILL.md names is one
+    #     some non-test .ts file in apps/backend/supabase/functions/mcp/
+    #     registers, and every other backticked snake_case name in a SKILL.md
+    #     (an argument, a reply field, a value) is a word those files use.
+    #     Reads markdown AND the connector's sources, because a skill edit is
+    #     a docs-only diff and a renamed tool or field is a code one
+    #     (decisions § 3049, § 3249).
    
     # Nine unrelated guards under one job name, so the name cannot say
     # which drifted and every step says it for itself — the rule
@@ -2156,12 +2159,12 @@ jobs:
             echo "Reproduce with: node --test scripts/check_conflict_markers.test.mjs (stdlib only, no install needed)."
             exit 1
           fi
-      - name: Claude plugin skills name tools the connector registers
+      - name: Claude plugin is installable and its skills name tools, fields and values the connector has
         if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         run: |
           if ! node scripts/check_claude_plugin.mjs; then
-            echo "::error::The Claude plugin under integrations/claude/ is not one the directory would take, or a skill names a connector tool handler.ts does not register. Nothing here is about the parity registries, the doc checkboxes, the watch counts, the doc links, the test-inventory counts, the retention register or conflict markers; those are the other guards in this job."
-            echo "The failing lines above name the plugin file and the problem. A renamed or removed tool in apps/backend/supabase/functions/mcp/handler.ts means the SKILL.md that names it must move with it. Reproduce with: node scripts/check_claude_plugin.mjs."
+            echo "::error::The Claude plugin under integrations/claude/ is not one the directory would take, or a SKILL.md names in backticks a connector tool that no file in apps/backend/supabase/functions/mcp/ registers, or a field or value none of them uses. Nothing here is about the parity registries, the doc checkboxes, the watch counts, the doc links, the test-inventory counts, the retention register or conflict markers; those are the other guards in this job."
+            echo "The failing lines above name the plugin file and the problem. The guard reads every non-test .ts file in apps/backend/supabase/functions/mcp/, so a tool, argument, reply field or value renamed or removed in any of them means the SKILL.md that names it must move with it. Reproduce with: node scripts/check_claude_plugin.mjs."
             exit 1
           fi
           if ! node --test scripts/check_claude_plugin.test.mjs; then
