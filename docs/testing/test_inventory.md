@@ -983,9 +983,9 @@ The stated minimum-browser floor and its exceptions (decisions § 1670). Reads `
 
 Every control on a swept surface carries a one-line explanation (#905 workstream 5): one declared test run per surface that each `<select>`, `<input>` and toggle group has an `aria-describedby` naming an element that exists, or, for a checkbox, a `.hint` / `.field-hint` inside its label; every rendered hint key exists in `en`; and the hint copy spells out the abbreviations the labels print (HR, bpm, kg, lbs, km/h, mph, cm, AI, ml, g). `SURFACES` is the sweep's boundary, and since decisions § 1659 it names every surface the sweep set out to cover — the six preference pages from #919, the plan-and-run path from § 1651, the five creator editors, the five gym / session editors, `/nutrition/targets`, `/segments`, `/races`, `/routes/new` and `/onboarding`. A `<textarea>` is deliberately not a control here. Was `src/routes/settings/prefs_hints_guard.test.ts`.
 
-### `apps/web/src/lib/form_visible_label_guard.test.ts` — 3 tests
+### `apps/web/src/lib/form_visible_label_guard.test.ts` — 4 tests
 
-Every field on a swept form has a visible label that stays (decisions § 3250): two scanner self-tests, then one declaration run per form in `FORMS` (`GymEditor.svelte`, `RoutineEditor.svelte`, `RunEditor.svelte`, the run page's edit form) that fails a field with no wrapping `<label>` with content, no `<label for>` or `MetricLabel labelFor` naming its id, and that is not an `aria-label`led cell of a set grid with a caption row. It reads markup, so it proves a caption exists and not that CSS shows it.
+Every field on a swept form has a visible label that stays (decisions § 3250): two scanner self-tests, one test that every entry of `TOOLBAR_FILTERS_AWAITING_OWNER` still names a control with no visible label, then one declaration run per form in `FORMS` (68 files, decisions § 3323) that fails a field with no wrapping `<label>` with content (a label names only its first control), no `<label for>` or `MetricLabel labelFor` naming its id, that is not an `aria-label`led cell of a set grid with a caption row, and that is not one of two or more `aria-label`led boxes under a visible legend or group name. Text inside `sr-only` or `visually-hidden`, and a select's own options, do not count as a label. It reads markup, so it proves a caption exists and not that CSS shows it.
 
 ### `apps/web/tests-e2e/cross-cutting/full-height-panels.spec.ts` — 3 tests
 
@@ -1401,7 +1401,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1292 tests across 137 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1294 tests across 137 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1764,7 +1764,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,121 declared tests across 770 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,124 declared tests across 771 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3906,6 +3906,6 @@ A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`
 
 The Strava tile's Disconnect on the phone: what it says when the call succeeds, when the function refuses with a worded reason and when it fails any other way, with the tile left connected on a failure.
 
-### Export worker's conditional writes (decisions § 3265) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (23)
+### Export worker's conditional writes (decisions § 3265) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (25)
 
 The running stamp and the outcome write carry their state filter and ask for the row back; no row matched is false and not an error, an unreadable answer is an error. In the handler, a row closed as stalled before the stamp is not built, one closed while building does not become ready, and a failure against a closed row is neither recorded nor announced.

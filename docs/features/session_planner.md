@@ -164,6 +164,7 @@ Web-first (§24). Surfaces:
 ## Mobile & watch
 
 - **Mobile (Android/iOS, byte-identical twin §39):** the editor mirrors web; **mobile leads the follow-along runner** (TTS + timer + keep-alive page + haptics are device-led, the run-recorder precedent). The runner lands under the Fitness hub's Gym surface (a session is a gym-modality activity once logged) or off the class event detail. ARB keys in all seven catalogues.
+- **A failed list read (mobile):** `ApiClient.fetchSessionPlans` throws on a read error, as web's does, so `SessionsScreen` shows "Couldn't load sessions." with Retry and keeps "No session plans yet." for a server answer with no plans. With plans already on screen, a failed refresh keeps them under the stale-refresh banner. A signed-out caller still reads an empty list. Pinned by `packages/api_client/test/fetch_session_plans_test.dart` and, over the real client with a fake at the http boundary, `sessions_screen_test.dart`.
 - **Watch (Wear OS / watchOS):** a wrist follow-along (current pose + countdown + buzz on "switch sides") is a natural fit but **defer to P3/P4** — same call as the gym engine deferring the wrist follow-along. Build the phone runner first.
 
 ## Relationship to the gym_template seam

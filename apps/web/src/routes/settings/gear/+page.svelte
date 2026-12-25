@@ -718,6 +718,7 @@
 			<SectionHeader id={settingRowId('settingsGear.rotationsHeading')} label={t('settingsGear.rotationsHeading')} class="gear-section-head" />
 			<p class="rotations-hint">{t('settingsGear.rotationsHint')}</p>
 
+			<label class="rotation-name-label" for="gear-rotation-name">{t('settingsGear.rotationName')}</label>
 			<form
 				class="rotation-create"
 				onsubmit={(e) => {
@@ -726,11 +727,11 @@
 				}}
 			>
 				<input
+					id="gear-rotation-name"
 					type="text"
 					bind:value={newRotationName}
 					maxlength="60"
 					placeholder={t('settingsGear.rotationNamePlaceholder')}
-					aria-label={t('settingsGear.rotationName')}
 				/>
 				<button class="btn-primary btn-sm" type="submit" disabled={creatingRotation || !newRotationName.trim()}>
 					{t('settingsGear.rotationCreate')}
@@ -958,20 +959,24 @@
 
 				<div class="wear-add">
 					<div class="wear-add-row">
-						<input
-							type="text"
-							class="wear-note-input"
-							maxlength="500"
-							bind:value={wearNote}
-							placeholder={t('settingsGear.wearLogNotePlaceholder')}
-							aria-label={t('settingsGear.wearLogAddNote')}
-						/>
-						<select bind:value={wearArea} aria-label={t('settingsGear.wearLogArea')}>
-							<option value="">{t('settingsGear.wearLogAreaNone')}</option>
-							{#each WEAR_AREAS as area (area)}
-								<option value={area}>{wearAreaLabel(area)}</option>
-							{/each}
-						</select>
+						<label class="wear-note-field">
+							{t('settingsGear.wearLogAddNote')}
+							<input
+								type="text"
+								maxlength="500"
+								bind:value={wearNote}
+								placeholder={t('settingsGear.wearLogNotePlaceholder')}
+							/>
+						</label>
+						<label>
+							{t('settingsGear.wearLogArea')}
+							<select bind:value={wearArea}>
+								<option value="">{t('settingsGear.wearLogAreaNone')}</option>
+								{#each WEAR_AREAS as area (area)}
+									<option value={area}>{wearAreaLabel(area)}</option>
+								{/each}
+							</select>
+						</label>
 					</div>
 					<button
 						type="button"
@@ -1305,7 +1310,8 @@
 		display: flex;
 		gap: var(--space-sm);
 	}
-	.wear-note-input { flex: 1; min-width: 0; }
+	.wear-add-row { align-items: flex-end; }
+	.wear-note-field { flex: 1; min-width: 0; }
 	.wear-add-row select {
 		padding: 0.5rem 0.6rem;
 		border: 1px solid var(--color-border);
@@ -1400,6 +1406,12 @@
 		line-height: 1.5;
 		margin: 0 0 var(--space-md);
 		max-width: 44rem;
+	}
+	.rotation-name-label {
+		display: block;
+		margin-bottom: 0.25rem;
+		font-size: 0.85rem;
+		color: var(--color-text-secondary);
 	}
 	.rotation-create {
 		display: flex;

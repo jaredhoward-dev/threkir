@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -170,6 +171,59 @@ func TestDataExport_ARetryOfAFailedRowTriesAgain(t *testing.T) {
 	}
 	if lastFinish(t, be).res.Status != "ready" {
 		t.Fatalf("the successful retry did not clear the failure: %+v", lastFinish(t, be).res)
+	}
+}
+
+// Reachable when the worker records a failure and is lost before it reports
+// the job: the queue hands the job out again with an attempt left.
+func TestDataExport_ARebuildOverARecordedFailureEndsCleanAndIsAnnounced(t *testing.T) {
+	be := exportRowBackend(&ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup", Status: "queued"})
+	b := &recordingExportBuilder{err: errors.New("unsupported format")}
+	w := exportWorker(be, b)
+
+	if err := w.handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", 1)); err == nil {
+		t.Fatal("the first attempt should have failed")
+	}
+	row := be.exportJobs["exp-1"]
+	if row.Status != "failed" || row.ErrorCode != "build_failed" {
+		t.Fatalf("row=%s/%q, want the failure recorded", row.Status, row.ErrorCode)
+	}
+
+	b.err = nil
+	b.art = ExportArtifact{ObjectPath: "user-A/exports/x.zip", Complete: true}
+	if err := w.handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", 2)); err != nil {
+		t.Fatal(err)
+	}
+	if row.Status != "ready" || row.ObjectPath != "user-A/exports/x.zip" {
+		t.Fatalf("row=%s path=%q, want the rebuild recorded", row.Status, row.ObjectPath)
+	}
+	if row.ErrorCode != "" {
+		t.Fatalf("error_code=%q on a ready row", row.ErrorCode)
+	}
+	want := []string{"failed:exp-1", "ready:exp-1"}
+	if !reflect.DeepEqual(be.exportAnnounced, want) {
+		t.Fatalf("announced=%v, want %v", be.exportAnnounced, want)
+	}
+}
+
+func TestDataExport_ARebuildThatFailsAgainIsNotAnnouncedTwice(t *testing.T) {
+	be := exportRowBackend(&ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup", Status: "queued"})
+	b := &recordingExportBuilder{err: &ExportBuildError{Code: "upload_failed", Err: errors.New("refused")}}
+	w := exportWorker(be, b)
+
+	for attempt := int16(1); attempt <= 2; attempt++ {
+		if err := w.handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", attempt)); err == nil {
+			t.Fatalf("attempt %d should have failed", attempt)
+		}
+	}
+	if b.calls() != 2 {
+		t.Fatalf("builds=%d, want 2", b.calls())
+	}
+	if row := be.exportJobs["exp-1"]; row.Status != "failed" || row.ErrorCode != "upload_failed" {
+		t.Fatalf("row=%s/%q, want the second failure recorded", row.Status, row.ErrorCode)
+	}
+	if want := []string{"failed:exp-1"}; !reflect.DeepEqual(be.exportAnnounced, want) {
+		t.Fatalf("announced=%v, want %v", be.exportAnnounced, want)
 	}
 }
 

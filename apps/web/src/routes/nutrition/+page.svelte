@@ -12,8 +12,8 @@
 	import {
 		fetchFoodLogWithError,
 		fetchLatestWeightKg,
-		fetchRuns,
-		fetchGymWorkouts,
+		fetchRunsWithError,
+		fetchGymWorkoutsWithError,
 		createFoodEntry,
 		deleteFoodEntry,
 		fetchFoodHistory,
@@ -45,7 +45,6 @@
 	import {
 		activeAssignmentForDate,
 		planDraftFromTargets,
-		prescribedTargets,
 		type PlanDraft,
 	} from '#lib/nutrition/meal_plan.ts';
 	import { nutritionAdherence } from '#lib/nutrition/nutrition_adherence.ts';
@@ -62,7 +61,7 @@
 		type NutritionTargets,
 	} from '#lib/nutrition/nutrition_targets.ts';
 	import { healthUseDob } from '#lib/core/health_consent.ts';
-	import { exerciseCaloriesForDay } from '#lib/nutrition/exercise_calories.ts';
+	import { dayExercise, planDayTargets } from '#lib/nutrition/day_exercise.ts';
 	import {
 		sumMacros,
 		groupByMealSlot,
@@ -113,7 +112,6 @@
 	import NutritionPlanLibrary from '#lib/components/NutritionPlanLibrary.svelte';
 	import NutritionAdherencePanel from '#lib/components/NutritionAdherencePanel.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
-	import { isPlausibleRunDuration } from '#lib/runs/run_duration.ts';
 
 	// The diary day the page is showing — today unless `?date=` names an
 	// earlier one. Held as state rather than derived so `load()` and every
@@ -154,6 +152,10 @@
 	const waterFailed = $derived(waterByDay[viewDate]?.failed ?? false);
 	let weightKg = $state<number | null>(null);
 	let exerciseMinutes = $state(0);
+	// The viewed day's runs or lifts could not be read: the goals on screen
+	// leave exercise out and say so, never as a day with none.
+	let exerciseUnknown = $state(false);
+	let exerciseRetrying = $state(false);
 
 	let plans = $state<NutritionPlan[]>([]);
 	let assignments = $state<NutritionPlanAssignment[]>([]);
@@ -383,31 +385,25 @@
 				loadSettings(auth.user.id),
 				fetchLatestWeightKg(),
 				supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
-				fetchRuns({
+				fetchRunsWithError({
 					startedAtFrom: dayWindow.startIso,
 					startedAtBefore: dayWindow.endIso,
 				}),
-				fetchGymWorkouts({
+				fetchGymWorkoutsWithError({
 					startedAtFrom: dayWindow.startIso,
 					startedAtBefore: dayWindow.endIso,
 				}),
 			]);
 			if (!current()) return;
 			weightKg = weight;
-			exerciseKcal = exerciseCaloriesForDay({
-				runs: dayRuns.map((r) => ({ distanceM: r.distance_m })),
-				gymSessions: dayGym.map((w) => ({ durationS: w.duration_s, metadata: w.metadata })),
-				weightKg: weight,
-			});
-			// Active minutes that day = run + gym duration, for the hydration
-			// goal's sweat-replacement add (runs without a duration add nothing).
-			const activeSeconds =
-				dayRuns.reduce(
-					(s, r) => s + (isPlausibleRunDuration(r.duration_s ?? 0) ? (r.duration_s ?? 0) : 0),
-					0,
-				) +
-				dayGym.reduce((s, w) => s + (w.duration_s ?? 0), 0);
-			exerciseMinutes = Math.round(activeSeconds / 60);
+			// The diary stays usable when the day's exercise cannot be read, so
+			// this is its own state with its own retry, not the page's error.
+			const exercise = dayExercise({ runs: dayRuns, gym: dayGym, weightKg: weight });
+			if (!exercise.known) console.warn('nutrition: day exercise read failed', exercise.error);
+			exerciseUnknown = !exercise.known;
+			isTrainingDay = exercise.known && exercise.trainingDay;
+			exerciseKcal = exercise.known ? exercise.kcal : 0;
+			exerciseMinutes = exercise.known ? exercise.minutes : 0;
 			const prof = profileRes.data as
 				| { height_cm: number | null; gender: string | null }
 				| null;
@@ -448,7 +444,6 @@
 				if (!current()) return;
 			}
 			governingPlan = plan;
-			isTrainingDay = dayRuns.length + dayGym.length > 0;
 
 			// Trend: the seven days ending on the viewed day. Surface a fetch
 			// failure the same way the day's-food path does — otherwise the
@@ -489,6 +484,15 @@
 			if (current()) loadError = errorCopy(e, m, 'nutrition: loadError');
 		}
 		if (current()) loading = false;
+	}
+
+	async function retryExercise() {
+		exerciseRetrying = true;
+		try {
+			await load({ quiet: true });
+		} finally {
+			exerciseRetrying = false;
+		}
 	}
 
 	/// The one-tap usual foods are a shortcut, so a failed read leaves them out.
@@ -914,15 +918,21 @@
 	};
 	// A plan governing the viewed day replaces the computed target outright;
 	// a macro it leaves unprescribed has no target that day.
-	const prescribed = $derived(
-		governingPlan ? prescribedTargets(planTargetsOf(governingPlan), isTrainingDay) : null,
+	// When the day's workouts could not be read, a target the plan sets
+	// differently for a training day is neither figure: it is withheld, and
+	// the day is not scored.
+	const planDay = $derived(
+		governingPlan
+			? planDayTargets(planTargetsOf(governingPlan), exerciseUnknown ? null : isTrainingDay)
+			: null,
 	);
+	const prescribed = $derived(planDay?.judged ?? null);
 	const dayTargets = $derived<{
-		calories: number;
+		calories: number | null;
 		proteinG: number | null;
 		carbsG: number | null;
 		fatG: number | null;
-	} | null>(prescribed ?? targets);
+	} | null>(planDay?.targets ?? targets);
 	const adherence = $derived(nutritionAdherence(prescribed, consumed));
 	const trainingOverrideApplies = $derived(
 		prescribed?.isTrainingDay === true &&
@@ -1082,7 +1092,7 @@
 		</div>
 	{:else}
 		<section class="card-elevated rings-card" data-testid="macro-rings">
-			{#if dayTargets && calorieBudget}
+			{#if dayTargets && dayTargets.calories !== null && calorieBudget}
 				<SectionHeader label={dayLabel} class="nutrition-card-head">
 					{#snippet trailing()}
 						<div class="budget-head">
@@ -1147,7 +1157,19 @@
 					</div>
 				{/each}
 			</div>
-			{#if !prescribed && targets && targets.exerciseKcal > 0}
+			{#if exerciseUnknown}
+				<div class="exercise-unknown" role="alert" data-testid="exercise-load-failed">
+					<span class="material-symbols" aria-hidden="true">error</span>
+					<span>{m('nutrition.workoutsLoadFailed')}</span>
+					<button
+						class="btn btn-outline btn-sm"
+						type="button"
+						disabled={exerciseRetrying}
+						onclick={retryExercise}
+						data-testid="exercise-retry"
+					>{m('nutrition.retry')}</button>
+				</div>
+			{:else if !prescribed && targets && targets.exerciseKcal > 0}
 				<p class="goal-breakdown" data-testid="goal-breakdown">
 					<span class="material-symbols breakdown-icon" aria-hidden="true">local_fire_department</span>
 					{m(isViewingToday ? 'nutrition.goalBreakdown' : 'nutrition.day.goalBreakdown', {
@@ -1936,6 +1958,18 @@
 		padding-top: var(--space-md);
 		border-top: 1px solid var(--color-border);
 	}
+	.exercise-unknown {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+		font-size: 0.85rem;
+		margin: var(--space-md) 0 0;
+		padding-top: var(--space-md);
+		border-top: 1px solid var(--color-border);
+	}
+	.exercise-unknown > span:not(.material-symbols) { flex: 1; min-width: 12rem; }
+	.exercise-unknown .material-symbols { color: var(--color-danger-text); flex-shrink: 0; }
 	.breakdown-icon { font-size: 1.05rem; color: var(--color-warning-text); flex-shrink: 0; }
 
 	/* Water tracker — segmented pips give a glanceable fill level the bare

@@ -1183,31 +1183,31 @@
 				</label>
 				<span class="hint" id="event-distance-hint">{m('eventEditor.distanceHint')}</span>
 			</div>
-			<div class="field">
-				<label>
-					<span>{m('eventEditor.targetPace')} <span class="optional">{paceUnitLabel}</span></span>
-					<div class="pace">
-						<input
-							type="number"
-							min="0"
-							max="59"
-							bind:value={paceMin}
-							placeholder={m('eventEditor.paceMin')}
-							aria-describedby="event-pace-hint"
-						/>
-						<span class="pace-sep">:</span>
-						<input
-							type="number"
-							min="0"
-							max="59"
-							bind:value={paceSec}
-							placeholder={m('eventEditor.paceSec')}
-							aria-describedby="event-pace-hint"
-						/>
-					</div>
-				</label>
+			<fieldset class="field pace-field">
+				<legend class="field-label">{m('eventEditor.targetPace')} <span class="optional">{paceUnitLabel}</span></legend>
+				<div class="pace">
+					<input
+						type="number"
+						min="0"
+						max="59"
+						bind:value={paceMin}
+						placeholder={m('eventEditor.paceMin')}
+						aria-label={m('groupRun.paceMinutes')}
+						aria-describedby="event-pace-hint"
+					/>
+					<span class="pace-sep">:</span>
+					<input
+						type="number"
+						min="0"
+						max="59"
+						bind:value={paceSec}
+						placeholder={m('eventEditor.paceSec')}
+						aria-label={m('groupRun.paceSeconds')}
+						aria-describedby="event-pace-hint"
+					/>
+				</div>
 				<span class="hint" id="event-pace-hint">{m('eventEditor.targetPaceHint')}</span>
-			</div>
+			</fieldset>
 		{/if}
 		<div class="field">
 			<label>
@@ -1441,6 +1441,16 @@
 	}
 	.until {
 		margin-top: 0.75rem;
+	}
+	.editor-form .pace-field {
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+	.editor-form .pace-field legend {
+		padding: 0;
+		margin-bottom: 0.35rem;
 	}
 	.pace {
 		display: flex;

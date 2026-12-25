@@ -150,11 +150,14 @@
 							{:else if club.viewerIsAdmin === false}
 								<span class="hint">{m('stravaClubs.adminOnly')}</span>
 							{:else if pickerFor === club.stravaClubId}
-								<select class="picker" bind:value={pickedClubId} aria-label={m('stravaClubs.pickClubLabel')}>
-									{#each adminClubs as c (c.id)}
-										<option value={c.id}>{c.name}</option>
-									{/each}
-								</select>
+								<label class="picker-field">
+									<span>{m('stravaClubs.pickClubLabel')}</span>
+									<select class="picker" bind:value={pickedClubId}>
+										{#each adminClubs as c (c.id)}
+											<option value={c.id}>{c.name}</option>
+										{/each}
+									</select>
+								</label>
 								<button class="btn btn-primary btn-sm" type="button" disabled={busy || !pickedClubId} onclick={() => link(club)}>
 									{m('stravaClubs.linkConfirm')}
 								</button>
@@ -243,6 +246,13 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-xs);
+	}
+	.picker-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		font-size: 0.85rem;
+		color: var(--color-text-secondary);
 	}
 	.picker {
 		max-width: 14rem;

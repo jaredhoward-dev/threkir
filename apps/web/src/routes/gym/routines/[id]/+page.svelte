@@ -224,8 +224,8 @@
 			</p>
 		{:else if isOwner && adminClubs.length > 0}
 			<section class="publish-row">
-				<span class="publish-label">{t('gym.routine.publishLabel')}</span>
-				<select bind:value={publishingTo} aria-label={t('gym.routine.publishLabel')}>
+				<label class="publish-label" for="routine-publish-club">{t('gym.routine.publishLabel')}</label>
+				<select id="routine-publish-club" bind:value={publishingTo}>
 					<option value="">{t('gym.routine.publishPick')}</option>
 					{#each adminClubs as c (c.id)}
 						<option value={c.id}>{c.name}</option>

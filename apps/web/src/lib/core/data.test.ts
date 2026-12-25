@@ -1027,7 +1027,7 @@ test('fetchGymWorkouts windows by date server-side, the way its run sibling does
 	const page = read('src/routes/nutrition/+page.svelte');
 	assert.match(
 		page,
-		/fetchGymWorkouts\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
+		/fetchGymWorkoutsWithError\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
 		'/nutrition must window the gym fetch by the viewed day, not pull the newest N.'
 	);
 	assert.doesNotMatch(
@@ -1050,12 +1050,12 @@ test('the exercise-calorie surfaces decide day membership by instant, never by s
 	const targets = read('src/routes/nutrition/targets/+page.svelte');
 	assert.match(
 		targets,
-		/fetchRuns\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
+		/fetchRunsWithError\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
 		'/nutrition/targets must window its run fetch by the day, not filter the newest N.'
 	);
 	assert.match(
 		targets,
-		/fetchGymWorkouts\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
+		/fetchGymWorkoutsWithError\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
 		'/nutrition/targets must window its gym fetch by the day too.'
 	);
 	assert.match(
