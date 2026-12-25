@@ -36,6 +36,14 @@
 //     through the file's own builders (decisions § 3290). A `sheet` is not
 //     read: Explore's holds one list of actions per kind of item, checked
 //     above;
+//   * rule 5: a template page's `appBar` holds no labelled button, so a
+//     page action is an icon or an overflow row and an editor's Save is the
+//     panel's filled button (decisions § 3295); `_labelledInBar` holds the
+//     one bar still owed, with why. It reads an `AppBar(` written
+//     in the page call or assigned to a local in the same file, through the
+//     file's own builders; a bar a child widget class draws, and whether an
+//     action floats in the page's body, only the rendered measure sees
+//     (`test/map_page_actions.dart`);
 //   * rule 7: a file that draws `MapRoundButton`s either hands them to the
 //     template's `controls` or seats them with `MapControlSeat`, counted in
 //     `_unseated`, which may only shrink.
@@ -55,6 +63,18 @@ const _handPlaced = <String, int>{
 /// Labelled buttons floating over a map (rule 3) per screen, still owed.
 /// May only shrink.
 const _labelledOverMap = <String, int>{};
+
+/// Labelled buttons kept in a map page's app bar on purpose (rule 5), each
+/// with why. May only shrink.
+const _labelledInBar = <String, ({int count, String why})>{
+  'lib/screens/route_builder_screen.dart': (
+    count: 1,
+    why: 'Save. As the filled button in the panel it fits upright, but on a '
+        'phone on its side at 2x text the taller panel pushes the mode '
+        'selector into the search field in every locale; where it goes '
+        'instead is an owner choice (followups)',
+  ),
+};
 
 /// Map pages whose app bar holds something other than the page's name.
 const _barWithoutTitle = <String, String>{};
@@ -256,6 +276,25 @@ List<int> panelFilledIn(String s) => [
           _filledButton.allMatches(_withBuilders(s, text)).length,
     ];
 
+/// Labelled buttons in the `appBar` of each template page call in [s]: the
+/// `AppBar(` written there, or the one a local of that name is assigned.
+/// Null for a bar that is neither, which the scanner cannot read.
+List<int?> labelledInBarIn(String s) => [
+      for (final m in _pageCall.allMatches(s))
+        if (slotIn(s, m.end - 1, 'appBar')?.trim() case final slot?)
+          switch (RegExp(r'^\w+$').hasMatch(slot)
+              ? RegExp('\\b$slot\\s*=\\s*AppBar\\(').firstMatch(s)
+              : null) {
+            final local? => _labelled
+                .allMatches(_withBuilders(
+                    s, s.substring(local.end, _close(s, local.end - 1))))
+                .length,
+            null when slot.contains('AppBar(') =>
+              _labelled.allMatches(_withBuilders(s, slot)).length,
+            null => null,
+          },
+    ];
+
 Map<String, String> _lib() => {
       for (final f in Directory('lib')
           .listSync(recursive: true)
@@ -407,6 +446,49 @@ void main() {
     expect(panelFilledIn('MapFirstPage(map: m, panel: FilledButton(a))'), [1]);
     expect(panelFilledIn('MapFirstPage(map: m, sheet: FilledButton(a))'),
         isEmpty);
+  });
+
+  test("a map page's app bar holds no labelled button (rule 5)", () {
+    final now = <String, int>{};
+    final unread = <String>[];
+    for (final MapEntry(key: path, value: s) in _lib().entries) {
+      final bars = labelledInBarIn(s);
+      if (bars.contains(null)) unread.add(path);
+      final n = bars.nonNulls.fold(0, (a, b) => a + b);
+      if (n > 0) now[path] = n;
+    }
+    expect(unread, isEmpty,
+        reason: 'write the AppBar in the page call or in a local of the same '
+            'file, where this guard can read it');
+    final problems = _shrinkOnly(
+      {for (final e in _labelledInBar.entries) e.key: e.value.count},
+      now,
+      "labelled button(s) in a map page's app bar: a page action is an "
+          "AppBarAction (an icon or an overflow row) and an editor's Save is "
+          "the panel's filled button",
+    );
+    expect(problems, isEmpty, reason: problems.join('\n'));
+    for (final e in _labelledInBar.entries) {
+      expect(e.value.why.trim(), isNotEmpty, reason: '${e.key} says why');
+    }
+    expect(
+        labelledInBarIn('MapFirstPage(appBar: AppBar(title: MapBarTitle(t), '
+            'actions: [AppBarActions(actions: [AppBarAction(icon: i)]), '
+            'TextButton(onPressed: _save, child: Text(s))]), map: m)'),
+        [1]);
+    expect(
+        labelledInBarIn('final bar = AppBar(actions: [_save(l)]);\n'
+            'return MapFirstPage(appBar: bar, map: m, '
+            'panel: FilledButton(a));\n'
+            'Widget _save(L l) {\n  return OutlinedButton.icon(a);\n}\n'),
+        [1]);
+    expect(
+        labelledInBarIn('MapFirstPage(appBar: AppBar(title: MapBarTitle(t), '
+            'actions: [IconButton(a), AppMenuButton(actions: x)]), map: m, '
+            'panel: TextButton(b))'),
+        [0]);
+    expect(labelledInBarIn('MapFirstPage(appBar: widget.bar, map: m)'), [null]);
+    expect(labelledInBarIn('MapBrowsePage(map: m, sheet: s)'), isEmpty);
   });
 
   test('the rule scanners see what they are meant to', () {
