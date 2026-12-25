@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 /// icon and 32 padding), so a failed surface and an empty one read as one
 /// family, and a failure is never drawn as "nothing here".
 ///
+/// The message is a live region, so a screen reader speaks a failure that
+/// arrives after the page was read (WCAG 4.1.3), as web's `role="alert"` does.
+///
 /// It has no art slot on purpose: the mascot belongs to "nothing yet"
 /// surfaces, never to an error.
 ///
@@ -61,7 +64,10 @@ class ErrorState extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(message, style: theme.textTheme.bodyMedium),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(message, style: theme.textTheme.bodyMedium),
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: onRetry,
@@ -87,10 +93,13 @@ class ErrorState extends StatelessWidget {
             children: [
               Icon(icon, size: 48, color: theme.colorScheme.outline),
               const SizedBox(height: 12),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton.tonalIcon(

@@ -411,6 +411,27 @@ void main() {
     expect(find.byKey(const Key('races-any-time-map')), findsNothing);
   });
 
+  testWidgets('a screen reader is told when the courses fail to load',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    tallView(tester);
+    await tester.pumpWidget(_app(RacesScreen(
+      service: _Races(results: [_race('r1', 'Richmond 10K')]),
+      api: _ParksApi(failCourses: true),
+    )));
+    await pumpUntil(
+      tester,
+      () => find.byKey(const Key('races-any-time-error')).evaluate().isNotEmpty,
+      describe: 'the course failure to show',
+    );
+    expect(
+      tester.getSemantics(anyTime(find.text("Couldn't load park courses."))),
+      isSemantics(
+          label: "Couldn't load park courses.", isLiveRegion: true),
+    );
+    handle.dispose();
+  });
+
   testWidgets(
       'a course found by name carries its record, and failed records leave it '
       'listed without one', (tester) async {
@@ -438,6 +459,18 @@ void main() {
           .isNotEmpty,
       describe: 'the records failure to show',
     );
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      tester.getSemantics(find
+          .descendant(
+            of: find.byKey(const Key('races-any-time-records-failed')),
+            matching: find.byType(Text),
+          )
+          .first),
+      isSemantics(isLiveRegion: true),
+    );
+    handle.dispose();
     expect(anyTime(find.text('Near Loop')), findsOneWidget);
     expect(anyTime(find.textContaining('Fastest in')), findsNothing);
   });

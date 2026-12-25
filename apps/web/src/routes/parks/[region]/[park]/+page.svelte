@@ -170,6 +170,16 @@
 	// The floating preview's height, kept clear at the foot of the page so it
 	// never covers the last card or About this park.
 	let previewHeight = $state(0);
+	// The same height as the document's scroll padding, so Tab never scrolls a
+	// course card to rest under the floating preview (WCAG 2.4.11). It sits on
+	// the root because that is the box that scrolls; the rule that reads it
+	// applies only below 64rem, where the preview floats.
+	$effect(() => {
+		if (!selected) return;
+		const root = document.documentElement;
+		root.style.setProperty('--park-preview-space', `${previewHeight}px`);
+		return () => root.style.removeProperty('--park-preview-space');
+	});
 	let mapFrame = $state<HTMLElement | null>(null);
 	// Whether the map is drawn; its key shows only under a drawn map.
 	let mapShown = $state(hasAcceptedConsent());
@@ -905,6 +915,9 @@
 	   stays where it was and a tap on another card swaps the course. It is
 	   as tall as the screen less the map, and scrolls inside past that. */
 	@media (max-width: 63.99rem) {
+		:global(html) {
+			scroll-padding-bottom: var(--park-preview-space, 0px);
+		}
 		.preview {
 			position: fixed;
 			inset: auto 0 0 0;

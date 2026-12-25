@@ -2131,7 +2131,12 @@ platforms:
     (`revealMap`). The consent notice in the map's place is text and grows
     with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
     360 × 640, at 100% to 200% text. Focus moves to the panel's heading and back to the card
-    when it closes; the card's button carries `aria-pressed`. On a touch
+    when it closes; the card's button carries `aria-pressed`. While the panel
+    floats, the document's `scroll-padding-bottom` is the panel's measured
+    height (`--park-preview-space` on the root, read by a rule that applies
+    only below 64rem), so a card that takes keyboard focus scrolls clear of
+    the panel instead of resting under it (WCAG 2.4.11); the same spec holds
+    that. On a touch
     screen the map takes two fingers to move (MapLibre's cooperative
     gestures, its hint in the reader's language), so a thumb scrolling the
     page never pans the park. The choice is `?course=<slug>`, written

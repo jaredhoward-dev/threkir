@@ -725,7 +725,10 @@ class _InlineFailure extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
         children: [
-          Text(message, style: theme.textTheme.bodyMedium),
+          Semantics(
+            liveRegion: true,
+            child: Text(message, style: theme.textTheme.bodyMedium),
+          ),
           OutlinedButton.icon(
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
