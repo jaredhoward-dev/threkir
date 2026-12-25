@@ -26244,6 +26244,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runCourseInStartBox => 'En el recuadro de salida';
 
   @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
+
+  @override
   String get runCourseTimingHint =>
       'El cronometraje empieza cuando sales del recuadro de salida.';
 

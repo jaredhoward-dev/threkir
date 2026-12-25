@@ -6965,6 +6965,7 @@
   "runCourseTimingStartedNamed": "計測開始：{course}",
   "runCourseToStart": "スタートまで {distance}",
   "runCourseInStartBox": "スタートボックス内",
+  "runCourseChipName": "{name} ·",
   "runCourseTimingHint": "スタートボックスを出ると計測が始まります。",
   "runCourseCheckpointLabel": "チェックポイント{number}",
   "runCourseCheckpointPassedLabel": "チェックポイント{number}、通過済み",

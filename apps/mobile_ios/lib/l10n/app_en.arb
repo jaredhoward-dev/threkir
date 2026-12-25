@@ -33716,6 +33716,16 @@
   "@runCourseInStartBox": {
     "description": "The run screen's top chip while the runner stands in a park course's start box, before timing starts."
   },
+  "runCourseChipName": "{name} ·",
+  "@runCourseChipName": {
+    "description": "The run screen's top chip while following a park course: the course's short name and the mark that separates it from the distance to go, which follows it on the same line (or wraps under it).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Deep Run 10K"
+      }
+    }
+  },
   "runCourseTimingHint": "Timing starts when you leave the start box.",
   "@runCourseTimingHint": {
     "description": "Shown big over the map, spoken and announced once when a recording starts on a followed park course whose timing has not started: the course time starts on leaving the start box, not at Start."

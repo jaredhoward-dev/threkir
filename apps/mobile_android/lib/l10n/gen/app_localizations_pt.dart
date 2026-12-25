@@ -26267,6 +26267,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runCourseInStartBox => 'Na caixa de partida';
 
   @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
+
+  @override
   String get runCourseTimingHint =>
       'A cronometragem começa quando sair da caixa de partida.';
 
@@ -54946,6 +54951,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runCourseInStartBox => 'Na caixa de largada';
+
+  @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
 
   @override
   String get runCourseTimingHint =>

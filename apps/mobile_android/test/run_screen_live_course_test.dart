@@ -835,6 +835,28 @@ void main() {
   });
 
   testWidgets(
+      'a plain run stopped just short of a nearby course\'s finish line gets '
+      'its time on the summary, settled at Stop', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async =>
+          [LiveCourseCandidate(name: 'Lake loop', segment: _course)],
+    );
+    await startRecording(tester);
+    // The last fix is 2 m short of the line: no live fix finishes it, since
+    // the runner may yet cross; only the stop can.
+    await runEast(tester, -18, 198);
+    expect(s.cues.spoken, isEmpty);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
+    expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets(
       'a run that followed a course\'s route, its course unread, is not '
       'offered a time the server already counts', (tester) async {
     final s = await pumpRunScreen(
@@ -1628,6 +1650,13 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('run-top-chip-label')));
     expect(nameLine.height, lessThan(figure.height * 1.5),
         reason: 'the name keeps to one line');
+    final context = tester.element(find.byKey(const ValueKey('run-top-chip')));
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('run-top-chip-name')))
+            .data,
+        AppLocalizations.of(context).runCourseChipName(name));
+    expect(find.text('$name \u00b7'), findsOneWidget);
     expect(find.text('6.17 mi to go'), findsOneWidget);
     expect(figure.right, lessThanOrEqualTo(chip.right),
         reason: 'the figure is whole inside the chip');
