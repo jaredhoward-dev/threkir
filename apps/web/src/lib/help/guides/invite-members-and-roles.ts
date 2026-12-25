@@ -16,7 +16,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'How someone joins depends on the club\'s join policy, which you chose when you created it and can change with **Edit club** on the web.',
+					text: 'How someone joins depends on the club\'s join policy, which you chose when you created it and can change on the web with **Edit club**, which is under **Club actions** once the club has a logo.',
 				},
 				{
 					type: 'list',

@@ -720,7 +720,7 @@
           {
             "type": "list",
             "items": [
-              "Para mudar depois o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web e selecione **Editar clube**.",
+              "Para mudar depois o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web e selecione **Editar clube**, que fica em **Ações do clube** quando o clube já tem logo.",
               "Para adicionar a sua primeira corrida em grupo, selecione **Novo evento** na web ou toque em **Criar evento** na aba **Eventos** do app para celular.",
               "Para trazer pessoas, veja [[guide:invite-members-and-roles|Convidar membros e atribuir funções]]."
             ]
@@ -792,7 +792,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A forma de entrar depende da política de adesão do clube, que você escolheu ao criá-lo e pode mudar com **Editar clube** na web."
+            "text": "A forma de entrar depende da política de adesão do clube, que você escolheu ao criá-lo e pode mudar na web com **Editar clube**, que fica em **Ações do clube** quando o clube já tem logo."
           },
           {
             "type": "list",

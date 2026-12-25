@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'La façon de rejoindre dépend de la politique d\'adhésion du club, que vous avez choisie à sa création et que vous pouvez modifier avec **Modifier le club** sur le web.',
+					text: 'La façon de rejoindre dépend de la politique d\'adhésion du club, que vous avez choisie à sa création et que vous pouvez modifier sur le web avec **Modifier le club**, qui se trouve sous **Actions du club** dès que le club a un logo.',
 				},
 				{
 					type: 'list',
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '6373b2a85a1609f6',
+		's0.b0': '06523a1eee4fb85c',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',

@@ -529,6 +529,26 @@ test('geocodePlace (MapTiler path) answers unavailable on a 200 with an unparsea
 		);
 	});
 
+test('geocodePlace (MapTiler path) answers unavailable on a body with no feature list',
+	async () => {
+		// Only `features: []` says nothing matches. `null` is valid JSON that
+		// must not throw out of the lookup.
+		for (const body of ['{}', '{"message":"Invalid key"}', 'null', '{"features":"none"}', '{"features":{}}', '[]', '7']) {
+			assert.deepEqual(
+				await withBody(body, () => geocodeViaKey('Xanadu')),
+				{ status: 'unavailable' },
+				body,
+			);
+		}
+	});
+
+test('geocodePlace (MapTiler path) answers no match on a feature list with no usable hit',
+	async () => {
+		for (const body of ['{"features":[]}', '{"features":[null]}', '{"features":[{}]}']) {
+			assert.deepEqual(await withBody(body, () => geocodeViaKey('Xanadu')), NO_MATCH, body);
+		}
+	});
+
 test('searchPlaces (Nominatim path) drops a coordinate string that parses to no place',
 	async () => {
 		// `parseFloat('NaN')` is NaN and `parseFloat('1e400')` is Infinity, so

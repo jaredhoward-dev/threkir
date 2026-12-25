@@ -28,6 +28,7 @@
 		type SegmentAgeBand,
 		type SegmentGenderFilter,
 	} from '#lib/core/data.ts';
+	import { boardScrollStep } from '#lib/parks/course_board_scroll.ts';
 	import {
 		boardPeriodArgs,
 		boardPeriodParam,
@@ -411,9 +412,14 @@
 
 	// A link to the board (a month-close notice, a run's course chip) lands
 	// before the course has loaded, when there is nothing to scroll to yet.
+	// The board also remounts when the layout changes width, which must not
+	// scroll a second time.
+	let boardScrolledFor: string | null = null;
 	$effect(() => {
-		if (!boardSection || page.url.hash !== `#${COURSE_BOARD_HASH}`) return;
 		const section = boardSection;
+		const step = boardScrollStep(boardScrolledFor, page.url, !!section);
+		boardScrolledFor = step.scrolledFor;
+		if (!step.scroll || !section) return;
 		void tick().then(() => section.scrollIntoView());
 	});
 

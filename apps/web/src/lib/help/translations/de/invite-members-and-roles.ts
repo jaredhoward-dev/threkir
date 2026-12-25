@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Wie jemand beitritt, hängt von der Beitrittsregel des Clubs ab, die du beim Erstellen gewählt hast und im Web mit **Club bearbeiten** ändern kannst.',
+					text: 'Wie jemand beitritt, hängt von der Beitrittsregel des Clubs ab, die du beim Erstellen gewählt hast und im Web mit **Club bearbeiten** ändern kannst; sobald der Club ein Logo hat, steht das unter **Club-Aktionen**.',
 				},
 				{
 					type: 'list',
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '6373b2a85a1609f6',
+		's0.b0': '06523a1eee4fb85c',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',

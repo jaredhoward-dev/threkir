@@ -58,7 +58,7 @@ export const guide: Guide = {
 				{
 					type: 'list',
 					items: [
-						'To change the name, description, visibility, join policy or links later, open the club on the web and select **Edit club**.',
+						'To change the name, description, visibility, join policy or links later, open the club on the web and select **Edit club**, which is under **Club actions** once the club has a logo.',
 						'To add your first group run, select **New event** on the web, or tap **Create event** on the **Events** tab in the phone app.',
 						'To bring people in, see [[guide:invite-members-and-roles|Invite members and give them roles]].',
 					],

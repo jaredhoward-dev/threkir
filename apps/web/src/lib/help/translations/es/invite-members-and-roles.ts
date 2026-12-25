@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Cómo se une alguien depende de la política de ingreso del club, que elegiste al crearlo y puedes cambiar con **Editar club** en la web.',
+					text: 'Cómo se une alguien depende de la política de ingreso del club, que elegiste al crearlo y puedes cambiar en la web con **Editar club**, que está en **Acciones del club** cuando el club ya tiene logo.',
 				},
 				{
 					type: 'list',
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '6373b2a85a1609f6',
+		's0.b0': '06523a1eee4fb85c',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',
