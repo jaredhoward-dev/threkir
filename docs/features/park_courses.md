@@ -877,6 +877,15 @@ the runner" with one line saying there is nothing to decide, and no reason
 field and no exclude, hold or restore (`effortActions('unclaimed')` is
 empty). The server refuses one too, as the next paragraph says.
 
+The panel reads the state through `parseSegmentEffortState`
+(`segments/effort_state.ts`), which answers `unknown` for any value this
+build cannot name and never `ok`. An unknown state is shown as "State not
+known to this page" with one line asking for a reload, and
+`effortNoDecisionNote` (`admin/reports/segment_effort.ts`) puts that line, as
+it does the unclaimed one, in place of the reason field and every action, an
+appeal's answers included. A state added to the CHECK later therefore reaches
+an older page as a time nobody can act on, not as one on the boards.
+
 An `unclaimed` time is no moderation subject. `private.set_segment_effort_state`,
 and so `admin_set_segment_effort_state`, refuses one (`55000`, hint
 `unclaimed`) before it reads or writes anything, so the time stays

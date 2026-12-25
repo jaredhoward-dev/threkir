@@ -7590,6 +7590,8 @@ export const messages = {
 	"admin.reports.effort.stateOk": "ランキングに掲載中",
 	"admin.reports.effort.stateExcluded": "除外",
 	"admin.reports.effort.stateUnderReview": "確認中",
+	"admin.reports.effort.stateUnknown": "このページが認識できない状態",
+	"admin.reports.effort.unknownNote": "このページはこのタイムの状態を認識できないため、操作はできません。ページを再読み込みして、もう一度お試しください。",
 	"admin.reports.effort.reasonLabel": "ランナーに表示される理由",
 	"admin.reports.effort.reasonPlaceholder": "このアクティビティはライドとして記録されたため、このタイムはランキングに掲載されていません。",
 	"admin.reports.effort.reasonHint": "500文字以内のわかりやすい一文。すべての判断に必須です。",

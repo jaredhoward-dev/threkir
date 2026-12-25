@@ -7595,6 +7595,8 @@ export const messages = {
 	"admin.reports.effort.stateOk": "En las clasificaciones",
 	"admin.reports.effort.stateExcluded": "Excluido",
 	"admin.reports.effort.stateUnderReview": "En revisión",
+	"admin.reports.effort.stateUnknown": "Estado desconocido para esta página",
+	"admin.reports.effort.unknownNote": "Esta página no conoce el estado de este tiempo, así que no ofrece ninguna acción. Recarga la página e inténtalo de nuevo.",
 	"admin.reports.effort.reasonLabel": "Motivo que lee el corredor",
 	"admin.reports.effort.reasonPlaceholder": "Este tiempo no está en la clasificación porque la actividad se registró como un paseo en bici.",
 	"admin.reports.effort.reasonHint": "Una frase clara, de hasta 500 caracteres. Obligatoria en cada decisión.",
