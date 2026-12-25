@@ -2626,7 +2626,7 @@ void main() {
       await pumpWith(tester, api);
       expect(api.imageReads, ['img-1']);
 
-      const resign = Duration(seconds: ApiClient.dmImageSignedUrlSeconds - 60);
+      const resign = Duration(seconds: 60);
       await tester.pump(resign - const Duration(seconds: 1));
       expect(api.imageReads, ['img-1']);
       await tester.pump(const Duration(seconds: 1));

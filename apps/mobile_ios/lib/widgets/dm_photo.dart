@@ -83,7 +83,10 @@ class _DmPhotoState extends State<DmPhoto> {
         _schedule(_nextCheck());
       } else if (view?.status == 'ready') {
         _schedule(
-          const Duration(seconds: ApiClient.dmImageSignedUrlSeconds - 60),
+          const Duration(
+            seconds:
+                kDmImageSignedUrlSeconds - kDmImageSignedUrlRefreshLeadSeconds,
+          ),
         );
       }
     } catch (e) {
