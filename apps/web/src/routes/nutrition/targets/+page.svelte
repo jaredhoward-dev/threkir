@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
-	import { fetchLatestWeightKg, fetchRuns, fetchGymWorkouts } from '#lib/core/data.ts';
+	import { fetchLatestWeightKg, fetchRunsWithError, fetchGymWorkoutsWithError } from '#lib/core/data.ts';
 	import { loadSettings, effective, updateUniversal } from '#lib/settings/settings.ts';
 	import type { PrefsBag } from '#lib/settings/settings.ts';
 	import {
@@ -27,7 +27,7 @@
 		healthUseDobState,
 		type HealthUseDobState,
 	} from '#lib/core/health_consent.ts';
-	import { exerciseCaloriesForDay } from '#lib/nutrition/exercise_calories.ts';
+	import { dayExercise } from '#lib/nutrition/day_exercise.ts';
 	import { diaryWindow, isoDateOf } from '#lib/nutrition/diary_day.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -48,6 +48,9 @@
 	let dobState = $state<HealthUseDobState>('absent');
 	let sex = $state<string | null>(null);
 	let exerciseKcal = $state(0);
+	// Today's runs or lifts could not be read: the add-on is unknown, so the
+	// total is too, and neither is shown as a figure.
+	let exerciseUnknown = $state(false);
 	let activityLevel = $state<ActivityLevel>('moderate');
 	let goal = $state<WeightGoal>('maintain');
 
@@ -82,11 +85,11 @@
 				loadSettings(auth.user!.id),
 				fetchLatestWeightKg(),
 				supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
-				fetchRuns({
+				fetchRunsWithError({
 					startedAtFrom: dayWindow.startIso,
 					startedAtBefore: dayWindow.endIso,
 				}),
-				fetchGymWorkouts({
+				fetchGymWorkoutsWithError({
 					startedAtFrom: dayWindow.startIso,
 					startedAtBefore: dayWindow.endIso,
 				}),
@@ -102,11 +105,10 @@
 			activityLevel =
 				effective<ActivityLevel>(settings, 'nutrition_activity_level', 'moderate') ?? 'moderate';
 			goal = effective<WeightGoal>(settings, 'nutrition_goal', 'maintain') ?? 'maintain';
-			exerciseKcal = exerciseCaloriesForDay({
-				runs: todayRuns.map((r) => ({ distanceM: r.distance_m })),
-				gymSessions: todayGym.map((w) => ({ durationS: w.duration_s, metadata: w.metadata })),
-				weightKg: weight,
-			});
+			const exercise = dayExercise({ runs: todayRuns, gym: todayGym, weightKg: weight });
+			if (!exercise.known) console.warn('nutrition/targets: day exercise read failed', exercise.error);
+			exerciseUnknown = !exercise.known;
+			exerciseKcal = exercise.known ? exercise.kcal : 0;
 			recompute();
 		} catch (e) {
 			loadError = errorCopy(e, m, 'nutrition/targets: loadError');
@@ -171,12 +173,28 @@
 			<button class="btn btn-outline" type="button" onclick={() => void load()}>{m('nutrition.retry')}</button>
 		</div>
 	{:else}
+		{#if exerciseUnknown}
+			<div class="load-error-banner" role="alert" data-testid="exercise-load-failed">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{m('nutrition.workoutsLoadFailed')}</div>
+				<button
+					class="btn btn-outline"
+					type="button"
+					onclick={() => void load()}
+					data-testid="exercise-retry"
+				>{m('nutrition.retry')}</button>
+			</div>
+		{/if}
 		{#if targets}
 			{@const totalCalories = targets.calories}
 			<section class="card-elevated goal-card" data-testid="targets-goal">
 				<SectionHeader label={m('nutrition.targets.total')}>
 					{#snippet trailing()}
-						<span class="goal-total">{totalCalories} kcal</span>
+						{#if exerciseUnknown}
+							<span class="goal-total" data-testid="targets-total-unknown">{m('nutrition.targets.exerciseUnknown')}</span>
+						{:else}
+							<span class="goal-total">{totalCalories} kcal</span>
+						{/if}
 					{/snippet}
 				</SectionHeader>
 				<ul class="derivation">
@@ -196,7 +214,12 @@
 						<span class="term">{m('nutrition.targets.base')}</span>
 						<span class="value">{targets.baseCalories} kcal</span>
 					</li>
-					{#if targets.exerciseKcal > 0}
+					{#if exerciseUnknown}
+						<li data-testid="targets-exercise-unknown">
+							<span class="term">{m('nutrition.targets.exercise')}</span>
+							<span class="value">{m('nutrition.targets.exerciseUnknown')}</span>
+						</li>
+					{:else if targets.exerciseKcal > 0}
 						<li>
 							<span class="term">
 								{m('nutrition.targets.exercise')}
