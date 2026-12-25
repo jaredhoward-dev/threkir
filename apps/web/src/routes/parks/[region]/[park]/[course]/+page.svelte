@@ -1097,7 +1097,9 @@
 		gap: var(--space-sm);
 	}
 	.title-row h1 {
+		min-width: 0;
 		margin: 0;
+		overflow-wrap: anywhere;
 	}
 	.meta {
 		display: inline-flex;

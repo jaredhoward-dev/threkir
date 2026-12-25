@@ -2186,7 +2186,8 @@ platforms:
   other: the map, its profile and the board right under them on the left; the
   facts, the start and finish block, the actions, the notices and the route
   guide on the right. On a phone, one column: facts, start and finish,
-  actions, map, notices, profile, guide, board.
+  actions, map, notices, profile, guide, board. The title wraps inside a
+  long unbroken word (`overflow-wrap: anywhere`), as the park page's does.
 - **GPX file name** (`safeFileStem`, the `file_name` parity pair: web
   `routes/file_name.ts`, mobile `file_name.dart`): the course's name with
   only what a filesystem refuses taken out, so "Lac-Mégantic" saves as
