@@ -100,8 +100,9 @@ persistence** in v1 — no `race_plans` table. The page is print-friendly
 for a crew chat. The default goal seeds from route distance at a moderate trail
 pace, editable.
 
-Mobile has no URL to encode, so its controls are screen-local; share is a
-share-sheet text dump.
+Mobile has no URL to encode; it keeps the goal time, start time and pacing per
+route on the device (`roadbook_plan.<route id>`). The key names no account, so
+sign-out removes every plan (decisions § 3328). Share is a share-sheet text dump.
 
 ## Entry point
 
