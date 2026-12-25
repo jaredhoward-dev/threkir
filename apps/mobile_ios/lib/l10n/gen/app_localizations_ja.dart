@@ -26648,4 +26648,28 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       '短いほうのループは距離を補うため、行き止まりの通りを往復します。';
+
+  @override
+  String get exerciseDemoHowTo => 'やり方';
+
+  @override
+  String get exerciseDemoSetup => '準備';
+
+  @override
+  String get exerciseDemoSteps => '手順';
+
+  @override
+  String get exerciseDemoFeel => '効いている場所';
+
+  @override
+  String get exerciseDemoAvoid => '避けること';
+
+  @override
+  String get exerciseDemoEasier => '楽にするには';
+
+  @override
+  String get exerciseDemoSides => '左右';
+
+  @override
+  String get exerciseDemoNotReviewed => '有資格者による確認はまだです';
 }

@@ -1,0 +1,53 @@
+/**
+ * The exercise demonstrations gate and the library behind it
+ * (docs/features/exercise_demos.md § The gate).
+ *
+ * The gate is the `exercise_demos` row in `private.feature_flags`, read
+ * through `public.exercise_demos_enabled()`. The answer is kept for the tab
+ * per signed-in user, so another account on the same tab asks again and is
+ * off until answered. A failed read is not kept for the tab; it falls back to
+ * the last answer the server gave this user in this browser (`gate.ts`), and
+ * to off when there is none.
+ */
+import { localStore } from '../core/browser_storage.ts';
+import { supabase } from '../core/supabase';
+import { supabaseErrorFields, thrownMessage } from '../core/supabase_error';
+import { settleExerciseDemosGate, type GateRead } from './gate.ts';
+import type { DemoLibrary } from './match.ts';
+
+let probe: { userId: string | null; answer: Promise<boolean> } | null = null;
+
+async function readGate(): Promise<GateRead> {
+	try {
+		const { data, error } = await supabase.rpc('exercise_demos_enabled', undefined, { get: true });
+		if (error) {
+			console.warn('exercise_demos_enabled failed', supabaseErrorFields(error));
+			return { ok: false };
+		}
+		return { ok: true, enabled: data === true };
+	} catch (e) {
+		console.warn('exercise_demos_enabled failed', thrownMessage(e));
+		return { ok: false };
+	}
+}
+
+export function exerciseDemosEnabled(userId: string | null): Promise<boolean> {
+	if (probe && probe.userId === userId) return probe.answer;
+	const answer = readGate().then((read) => {
+		if (!read.ok && probe?.answer === answer) probe = null;
+		return settleExerciseDemosGate(read, userId, localStore());
+	});
+	probe = { userId, answer };
+	return answer;
+}
+
+/** The pose and how-to files, or null while the gate is off for [userId] or anything fails. */
+export async function loadExerciseDemos(userId: string | null): Promise<DemoLibrary | null> {
+	if (!(await exerciseDemosEnabled(userId))) return null;
+	try {
+		return (await import('./library.ts')).DEMO_LIBRARY;
+	} catch (e) {
+		console.warn('exercise demos failed to load', thrownMessage(e));
+		return null;
+	}
+}

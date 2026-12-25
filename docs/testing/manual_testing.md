@@ -761,6 +761,18 @@ Use a ≥840dp-logical-width device: a 10" tablet AVD (e.g. Pixel Tablet) in lan
 
 ---
 
+## Exercise demonstrations (web and mobile)
+
+Behind `exercise_demos`, which the local seed turns on ([exercise_demos.md](../features/exercise_demos.md)). Not yet walked on any platform.
+
+1. Build a session plan with "Squats", then a movement no how-to file names, then "Plank". Start it on web and on a phone.
+2. Squats: a moving figure above the name and "How to do it" (a disclosure on web, a bottom sheet on the phone) with Set up, Steps, You should feel, Avoid, Easier, Sides and "Not yet checked by someone qualified".
+3. The unmatched movement: the player as it was, with no gap where the figure would be.
+4. A rest before Plank shows the plank figure.
+5. Dark theme, a 320 px wide window, and 2x text on a 320 dp phone: nothing clipped.
+6. Reduced motion (the browser setting, Android "Remove animations", iOS "Reduce Motion"): one still pose, nothing moving.
+7. Phone offline after one visit online: the figure still shows. Sign out and in as another account while offline: no figure.
+
 ## Cross-platform fixture contract
 
 The single most important thing to keep aligned across all five clients (mobile_android, mobile_ios, web, watch_wear, watch_ios). One JSON fixture, four tests:

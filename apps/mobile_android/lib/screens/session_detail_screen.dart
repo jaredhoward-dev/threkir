@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../audio_cues.dart';
 import '../event_gym_template.dart';
+import '../exercise_demonstration.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../health_consent_gate.dart';
 import '../local_gym_store.dart';
@@ -37,7 +38,7 @@ import '../undo_queue.dart';
 import '../widgets/undo_bar.dart';
 import '../widgets/visibility_icon.dart';
 
-typedef SessionDemonstration = Widget Function(
+typedef SessionDemonstration = Widget? Function(
     BuildContext context, SessionStep step);
 
 /// Read-only mobile view of a session plan's blocks and movements
@@ -62,8 +63,9 @@ class SessionDetailScreen extends StatefulWidget {
   /// The runner's in-progress record (issue #1655); a test swaps it.
   final SessionResumeStore resumeStore;
 
-  /// How a movement goes, drawn above its name in the player. The player is
-  /// laid out to look right without one.
+  /// How a movement goes, drawn above its name in the player; null from it
+  /// for a movement with nothing to show. The player is laid out to look
+  /// right without one. Left out, it is the bundled exercise demonstration.
   final SessionDemonstration? demonstration;
 
   @override
@@ -324,7 +326,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           steps: _steps,
           outline: _outline,
           checkinScore: _checkinScoreToShow(),
-          demonstration: widget.demonstration,
+          demonstration:
+              widget.demonstration ?? sessionExerciseDemonstration,
           waitBetweenSteps: _waitBetweenSteps,
           resumeFrom: resumeFrom,
           onProgress: _saveProgress,
@@ -1705,6 +1708,15 @@ class _SessionExecutionBand extends StatelessWidget {
   final List<Widget> header;
   final List<Widget> footer;
 
+  Widget? _demonstration(BuildContext context, SessionStep shown) {
+    try {
+      return demonstration?.call(context, shown);
+    } catch (e) {
+      debugPrint('session demonstration failed: $e');
+      return null;
+    }
+  }
+
   ({IconData icon, String label, Color? fill, Color? line}) _phase(
       BuildContext context, AppLocalizations l10n) {
     final scheme = Theme.of(context).colorScheme;
@@ -1799,6 +1811,7 @@ class _SessionExecutionBand extends StatelessWidget {
     final side = _sideName(l10n, step);
     final phase = _phase(context, l10n);
     final clock = _clock(l10n);
+    final shown = _demonstration(context, rest && next != null ? next : step);
     Widget line(String text, {TextStyle? style, Key? key}) => Text(text,
         key: key, textAlign: TextAlign.center, style: style ?? muted);
 
@@ -1820,10 +1833,10 @@ class _SessionExecutionBand extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ...header,
-              if (demonstration != null) ...[
+              if (shown != null) ...[
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 208),
-                  child: demonstration!(context, rest && next != null ? next : step),
+                  child: shown,
                 ),
                 const SizedBox(height: AppSpace.md),
               ],

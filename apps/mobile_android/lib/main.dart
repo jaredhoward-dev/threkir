@@ -59,6 +59,7 @@ import 'settings_sync.dart';
 import 'challenge_invite_link.dart';
 import 'club_invite_link.dart';
 import 'entity_link.dart';
+import 'exercise_demo_gate.dart';
 import 'shared_file_import.dart';
 import 'social_service.dart';
 import 'strava_import_service.dart';
@@ -659,6 +660,8 @@ void main() async {
         // The active plan saved for offline reads (today's workout on Home,
         // the Run tab and the dashboard) belongs to the departing account.
         unawaited(clearActivePlanCache());
+        // The exercise demonstrations gate was the departing account's answer.
+        unawaited(resetExerciseDemos());
         // Water taps still waiting to be sent go too, as unsynced food does.
         unawaited(WaterDays.of(apiNonNull).clear());
         // Unsent message drafts, and the kudos and follows remembered this

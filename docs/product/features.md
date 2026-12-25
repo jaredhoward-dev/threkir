@@ -774,6 +774,10 @@ Used across: account deletion, run deletion, club leave, event cancel, RSVP chan
 
 ---
 
+## Exercise demonstrations
+
+A moving figure and a how-to text (set up, steps, what to feel, what to avoid, an easier version, sides) for a movement in the session player, on web and phone, matched to the movement by exact name. Built for the first routine (15 movements, 14 drawings) and behind the default-off `exercise_demos` switch until a qualified person has checked the form (issue #1692, decisions § 3292, [exercise_demos.md](../features/exercise_demos.md)).
+
 ## Competitor-parity features (backlog — not yet in a phase)
 
 These are stubs. Each closes a gap against a specific competitor (see `docs/product/competitors.md`) and is listed with its sizing + open decisions in `docs/product/roadmap.md § Competitor-parity backlog`. Flesh each one out on delivery — do **not** treat the stubs below as a spec.
