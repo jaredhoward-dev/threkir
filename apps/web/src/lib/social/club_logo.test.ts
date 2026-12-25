@@ -77,3 +77,20 @@ test('each logo row runs its own handler', () => {
 	for (const item of items) item.onSelect?.();
 	assert.deepEqual(calls, ['pick', 'remove']);
 });
+
+test('while an upload or a removal runs, both logo rows are unavailable and say which', () => {
+	for (const [busy, status] of [['upload', 'clubLogo.uploading'], ['remove', 'clubLogo.removing']] as const) {
+		const items = clubLogoMenuItems(true, key, noop, busy);
+		assert.deepEqual(
+			items.map((i) => [i.id, i.disabled, i.description]),
+			[
+				['logo', true, status],
+				['logo-remove', true, status],
+			],
+		);
+	}
+	const idle = clubLogoMenuItems(true, key, noop);
+	assert.deepEqual(idle.map((i) => i.disabled), [false, false]);
+	assert.equal(idle[0].description, undefined);
+	assert.equal(idle[1].description, 'clubLogo.removeConfirmMessage');
+});

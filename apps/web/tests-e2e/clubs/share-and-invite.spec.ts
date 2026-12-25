@@ -129,6 +129,28 @@ test.describe('/clubs/[slug] — public share', () => {
 		});
 	});
 
+	test.describe('signed in', () => {
+		test.use({ storageState: USER_A.storageStatePath });
+
+		test('Share club is a row of the Club actions menu', async ({ page, baseURL }) => {
+			await page.addInitScript(captureShare);
+			await page.goto('/clubs/richmond-run-club');
+			await expect(
+				page.getByRole('heading', { level: 1, name: 'Richmond Run Club' })
+			).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByRole('button', { name: 'Share club' })).toHaveCount(0);
+
+			const trigger = page.getByTestId('club-actions-trigger');
+			await trigger.click();
+			await page.getByRole('menuitem', { name: 'Share club' }).click();
+			await expect.poll(() => sharedPayload(page), { timeout: 5_000 }).toEqual({
+				title: 'Richmond Run Club',
+				url: `${originOf(baseURL)}/share/club/richmond-run-club`
+			});
+			await expect(trigger).toBeFocused();
+		});
+	});
+
 	test.describe('private club', () => {
 		test.use({ storageState: USER_A.storageStatePath });
 
@@ -141,6 +163,9 @@ test.describe('/clubs/[slug] — public share', () => {
 				'Only people with this link can join.'
 			);
 			await expect(page.getByRole('button', { name: 'Share club' })).toHaveCount(0);
+			await page.getByTestId('club-actions-trigger').click();
+			await expect(page.getByRole('menuitem', { name: 'Edit club' })).toBeVisible();
+			await expect(page.getByRole('menuitem', { name: 'Share club' })).toHaveCount(0);
 		});
 	});
 });

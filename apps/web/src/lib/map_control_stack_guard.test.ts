@@ -887,11 +887,18 @@ const DISPUTE_IN_MENU = [
 	'routes/challenges/[id]/+page.svelte',
 	'routes/gym/routines/library/[id]/+page.svelte',
 ];
-const DISPUTE_AS_BUTTON = ['routes/clubs/[slug]/+page.svelte', 'routes/routes/[id]/+page.svelte'];
+// The club page reads the organiser clubs itself and builds the row in
+// `clubActionItems`, so it is held to the menu row alone.
+const DISPUTE_IN_CLUB_MENU = ['routes/clubs/[slug]/+page.svelte'];
+const DISPUTE_AS_BUTTON = ['routes/routes/[id]/+page.svelte'];
 
 test('Report as your organisation is a row of the page menu, never a button on the page (rule 5)', () => {
 	const hosts = files.filter(([, source]) => source.includes('<OrganiserDisputeAction')).map(([path]) => path);
-	assert.deepEqual([...hosts].sort(), [...DISPUTE_IN_MENU, ...DISPUTE_AS_BUTTON].sort());
+	assert.deepEqual([...hosts].sort(), [...DISPUTE_IN_MENU, ...DISPUTE_IN_CLUB_MENU, ...DISPUTE_AS_BUTTON].sort());
+	for (const path of DISPUTE_IN_CLUB_MENU) {
+		const tag = (byPath.get(path) ?? '').match(/<OrganiserDisputeAction\b[^>]*>/)?.[0] ?? '';
+		assert.match(tag, /\bmenuRow\b/, `${path}: the dispute draws its own button`);
+	}
 	for (const path of DISPUTE_IN_MENU) {
 		const source = byPath.get(path) ?? '';
 		const tag = source.match(/<OrganiserDisputeAction\b[^>]*>/)?.[0] ?? '';

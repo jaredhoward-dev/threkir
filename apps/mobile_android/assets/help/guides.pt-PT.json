@@ -720,7 +720,7 @@
           {
             "type": "list",
             "items": [
-              "Para alterar mais tarde o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web e selecione **Editar clube**, que fica em **Ações do clube** quando o clube já tem logótipo.",
+              "Para alterar mais tarde o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web, abra **Ações do clube** e selecione **Editar clube**.",
               "Para adicionar a sua primeira corrida em grupo, selecione **Novo evento** na web, ou toque em **Criar evento** no separador **Eventos** na app do telemóvel.",
               "Para trazer pessoas, consulte [[guide:invite-members-and-roles|Convidar membros e atribuir-lhes papéis]]."
             ]
@@ -792,7 +792,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A forma como alguém entra depende da política de adesão do clube, que escolheu ao criá-lo e pode alterar na web com **Editar clube**, que fica em **Ações do clube** quando o clube já tem logótipo."
+            "text": "A forma como alguém entra depende da política de adesão do clube, que escolheu ao criá-lo e pode alterar na web com **Editar clube**, em **Ações do clube**."
           },
           {
             "type": "list",
@@ -831,7 +831,7 @@
           },
           {
             "type": "p",
-            "text": "Um clube público tem também um botão **Partilhar clube** que qualquer pessoa pode usar. Partilha a página pública do clube, que mostra do que se trata sem deixar ninguém entrar, pelo que as pessoas continuam a aderir da forma habitual. Os clubes privados não têm página pública, por isso partilhe antes o link de convite."
+            "text": "Um clube público tem também **Partilhar clube**, que qualquer pessoa pode usar; com a sessão iniciada, fica em **Ações do clube**. Partilha a página pública do clube, que mostra do que se trata sem deixar ninguém entrar, pelo que as pessoas continuam a aderir da forma habitual. Os clubes privados não têm página pública, por isso partilhe antes o link de convite."
           }
         ]
       },

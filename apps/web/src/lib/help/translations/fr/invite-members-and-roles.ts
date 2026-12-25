@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'La façon de rejoindre dépend de la politique d\'adhésion du club, que vous avez choisie à sa création et que vous pouvez modifier sur le web avec **Modifier le club**, qui se trouve sous **Actions du club** dès que le club a un logo.',
+					text: 'La façon de rejoindre dépend de la politique d\'adhésion du club, que vous avez choisie à sa création et que vous pouvez modifier sur le web avec **Modifier le club**, sous **Actions du club**.',
 				},
 				{
 					type: 'list',
@@ -49,7 +49,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Un club public a aussi un bouton **Partager le club** que tout le monde peut utiliser. Il partage la page publique du club, qui présente le club sans laisser entrer personne : on le rejoint donc toujours de la manière habituelle. Les clubs privés n\'ont pas de page publique ; partagez plutôt le lien d\'invitation.',
+					text: 'Un club public a aussi **Partager le club**, que tout le monde peut utiliser ; une fois connecté, vous le trouvez sous **Actions du club**. Il partage la page publique du club, qui présente le club sans laisser entrer personne : on le rejoint donc toujours de la manière habituelle. Les clubs privés n\'ont pas de page publique ; partagez plutôt le lien d\'invitation.',
 				},
 			],
 		},
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '06523a1eee4fb85c',
+		's0.b0': '2277cf315516d7e0',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',
@@ -116,7 +116,7 @@ export const translation: GuideTranslation = {
 		's1.b1': '71a8c58fdf04e4c7',
 		's1.b2': 'ac04b52b16128c47',
 		's1.b3': '95001612b9e89408',
-		's1.b4': 'fe0f03aad3f43baa',
+		's1.b4': '0a3c8b52135f6fc1',
 		's2.heading': 'ac0d31b6960aec87',
 		's2.b0': '5e020c1365ade658',
 		's2.b1.i0': '001fdb020367ef82',

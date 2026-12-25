@@ -2182,6 +2182,7 @@ export const messages = {
 	"clubLogo.change": "Logo ändern",
 	"clubLogo.remove": "Logo entfernen",
 	"clubLogo.uploading": "Wird hochgeladen…",
+	"clubLogo.removing": "Wird entfernt…",
 	"clubLogo.cropTitle": "Club-Logo anpassen",
 	"clubLogo.saved": "Club-Logo aktualisiert.",
 	"clubLogo.removed": "Club-Logo entfernt.",

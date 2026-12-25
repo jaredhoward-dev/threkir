@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Cómo se une alguien depende de la política de ingreso del club, que elegiste al crearlo y puedes cambiar en la web con **Editar club**, que está en **Acciones del club** cuando el club ya tiene logo.',
+					text: 'Cómo se une alguien depende de la política de ingreso del club, que elegiste al crearlo y puedes cambiar en la web con **Editar club**, en **Acciones del club**.',
 				},
 				{
 					type: 'list',
@@ -49,7 +49,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Un club público también tiene un botón **Compartir club** que cualquiera puede usar. Comparte la página pública del club, que muestra de qué va el club sin dejar entrar a nadie, así que la gente sigue uniéndose de la forma habitual. Los clubs privados no tienen página pública, así que comparte el enlace de invitación.',
+					text: 'Un club público también tiene **Compartir club**, que cualquiera puede usar; si has iniciado sesión, está en **Acciones del club**. Comparte la página pública del club, que muestra de qué va el club sin dejar entrar a nadie, así que la gente sigue uniéndose de la forma habitual. Los clubs privados no tienen página pública, así que comparte el enlace de invitación.',
 				},
 			],
 		},
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '06523a1eee4fb85c',
+		's0.b0': '2277cf315516d7e0',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',
@@ -116,7 +116,7 @@ export const translation: GuideTranslation = {
 		's1.b1': '71a8c58fdf04e4c7',
 		's1.b2': 'ac04b52b16128c47',
 		's1.b3': '95001612b9e89408',
-		's1.b4': 'fe0f03aad3f43baa',
+		's1.b4': '0a3c8b52135f6fc1',
 		's2.heading': 'ac0d31b6960aec87',
 		's2.b0': '5e020c1365ade658',
 		's2.b1.i0': '001fdb020367ef82',

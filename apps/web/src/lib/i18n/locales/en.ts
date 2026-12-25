@@ -2198,6 +2198,7 @@ export const en = {
 	"clubLogo.change": "Change logo",
 	"clubLogo.remove": "Remove logo",
 	"clubLogo.uploading": "Uploading…",
+	"clubLogo.removing": "Removing…",
 	"clubLogo.cropTitle": "Adjust club logo",
 	"clubLogo.saved": "Club logo updated.",
 	"clubLogo.removed": "Club logo removed.",

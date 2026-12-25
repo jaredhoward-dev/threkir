@@ -2181,6 +2181,7 @@ export const messages = {
 	"clubLogo.change": "Alterar logótipo",
 	"clubLogo.remove": "Remover logótipo",
 	"clubLogo.uploading": "A carregar…",
+	"clubLogo.removing": "A remover…",
 	"clubLogo.cropTitle": "Ajustar logótipo do clube",
 	"clubLogo.saved": "Logótipo do clube atualizado.",
 	"clubLogo.removed": "Logótipo do clube removido.",

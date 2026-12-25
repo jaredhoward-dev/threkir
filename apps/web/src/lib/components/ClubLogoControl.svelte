@@ -6,6 +6,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import type { ClubLogoBusy } from '#lib/social/club_logo.ts';
 
 	/// The club logo's file picker, crop step and confirmed remove, with no
 	/// buttons of its own: the club page's action menu calls `pick` and
@@ -13,17 +14,23 @@
 	interface Props {
 		clubId: string;
 		onchange: (url: string | null) => void;
+		/// What is running, so the menu can show its rows as unavailable.
+		onbusy?: (busy: ClubLogoBusy) => void;
 	}
 
-	let { clubId, onchange }: Props = $props();
+	let { clubId, onchange, onbusy }: Props = $props();
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 	// The picked file waits here while the crop dialog is open; only the
 	// cropped, re-encoded square is uploaded.
 	let cropFile = $state<File | null>(null);
-	let busy = $state(false);
-	let uploading = $state(false);
+	let busy = $state<ClubLogoBusy>(null);
 	let showRemoveConfirm = $state(false);
+
+	function setBusy(next: ClubLogoBusy) {
+		busy = next;
+		onbusy?.(next);
+	}
 
 	export function pick() {
 		if (!busy) fileInput?.click();
@@ -47,23 +54,21 @@
 
 	async function handleCropped(cropped: File) {
 		cropFile = null;
-		busy = true;
-		uploading = true;
+		setBusy('upload');
 		try {
 			onchange(await uploadClubLogo(clubId, cropped));
 			showToast(m('clubLogo.saved'), 'success');
 		} catch (err) {
 			showToast(m('clubLogo.failed', { error: errorCopy(err, m, 'clubLogo.failed') }), 'error');
 		} finally {
-			busy = false;
-			uploading = false;
+			setBusy(null);
 		}
 	}
 
 	// The delete hits Storage and cannot be undone, so it confirms first.
 	async function handleRemove() {
 		showRemoveConfirm = false;
-		busy = true;
+		setBusy('remove');
 		try {
 			await removeClubLogo(clubId);
 			onchange(null);
@@ -71,7 +76,7 @@
 		} catch (err) {
 			showToast(m('clubLogo.failed', { error: errorCopy(err, m, 'clubLogo.failed') }), 'error');
 		} finally {
-			busy = false;
+			setBusy(null);
 		}
 	}
 </script>
@@ -84,8 +89,10 @@
 	hidden
 	data-testid="club-logo-file-input"
 />
-{#if uploading}
-	<p class="logo-status" role="status" data-testid="club-logo-status">{m('clubLogo.uploading')}</p>
+{#if busy}
+	<p class="logo-status" role="status" data-testid="club-logo-status">
+		{m(busy === 'upload' ? 'clubLogo.uploading' : 'clubLogo.removing')}
+	</p>
 {/if}
 
 <AvatarCropDialog

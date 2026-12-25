@@ -53,7 +53,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Para alterar mais tarde o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web e selecione **Editar clube**, que fica em **Ações do clube** quando o clube já tem logótipo.',
+						'Para alterar mais tarde o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web, abra **Ações do clube** e selecione **Editar clube**.',
 						'Para adicionar a sua primeira corrida em grupo, selecione **Novo evento** na web, ou toque em **Criar evento** no separador **Eventos** na app do telemóvel.',
 						'Para trazer pessoas, consulte [[guide:invite-members-and-roles|Convidar membros e atribuir-lhes papéis]].',
 					],
@@ -109,7 +109,7 @@ export const translation: GuideTranslation = {
 		's1.b1': '8cc57f936798f492',
 		's2.heading': '6620415f4bf77118',
 		's2.b0': 'a1a749aa3fcf7a85',
-		's2.b1.i0': '50d633178d4cf11a',
+		's2.b1.i0': '8f6ba43952cb39f4',
 		's2.b1.i1': '102566e11462e84f',
 		's2.b1.i2': '83bc170018336efe',
 		's2.b2': 'eb88a7323310e67e',

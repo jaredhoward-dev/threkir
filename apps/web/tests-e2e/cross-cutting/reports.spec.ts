@@ -73,7 +73,8 @@ test.describe('reports — Report dialog wires up to submit_report', () => {
 				page.getByRole('heading', { name: clubName, level: 1 }),
 			).toBeVisible({ timeout: 10_000 });
 
-			await page.getByRole('button', { name: /Report this club/i }).click();
+			await page.getByTestId('club-actions-trigger').click();
+			await page.getByRole('menuitem', { name: 'Report this club' }).click();
 
 			const dialog = page.locator('.modal', { hasText: /Report this club/ });
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
@@ -154,7 +155,8 @@ test.describe('reports — Report dialog wires up to submit_report', () => {
 
 		try {
 			await page.goto(`/clubs/${slug}`);
-			await page.getByRole('button', { name: /Report this club/i }).click();
+			await page.getByTestId('club-actions-trigger').click();
+			await page.getByRole('menuitem', { name: 'Report this club' }).click();
 			const dialog = page.locator('.modal', { hasText: /Report this club/ });
 			await expect(dialog).toBeVisible();
 			await dialog.getByRole('button', { name: 'Submit report' }).click();
