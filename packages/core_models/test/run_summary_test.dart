@@ -189,6 +189,27 @@ void main() {
       expect(RunSummary.fromIndexJson(untitled).title, isNull);
     });
 
+    test('whether the run has a track survives the index, and a row '
+        'without it reads as unknown', () {
+      final bare = RunSummary.fromRun(buildRun(), synced: false);
+      expect(bare.hasTrack, isFalse);
+      expect(RunSummary.fromIndexJson(bare.toIndexJson()).hasTrack, isFalse);
+      expect(bare.withHasTrack(true).withSynced(true).hasTrack, isTrue);
+      expect(bare.withHasTrack(true).withOwner('u').hasTrack, isTrue);
+      expect(
+          RunSummary.fromIndexJson(bare.withHasTrack(true).toIndexJson())
+              .hasTrack,
+          isTrue);
+
+      final old = bare.toIndexJson()..remove('has_track');
+      expect(RunSummary.fromIndexJson(old).hasTrack, isNull);
+      expect(RunSummary.fromIndexJson(old).toIndexJson().containsKey('has_track'),
+          isFalse);
+      expect(
+          RunSummary.fromIndexJson({...old, 'has_track': 'yes'}).hasTrack,
+          isNull);
+    });
+
     test('source falls back to app for an unknown wire value', () {
       final j = RunSummary.fromRun(buildRun(), synced: false).toIndexJson()
         ..['source'] = 'martian';

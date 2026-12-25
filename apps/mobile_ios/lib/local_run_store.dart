@@ -430,6 +430,46 @@ class LocalRunStore extends ChangeNotifier {
     return loaded?.run;
   }
 
+  /// The runs among [ids] whose file holds no track, read in full.
+  ///
+  /// A run the index knows to have a track is not opened. A row whose index
+  /// does not say (written before the index carried it) is opened as before,
+  /// and what the file showed is kept in the index so the next call does not
+  /// open it again. Keeping it is its own effect: when it fails the runs are
+  /// still returned.
+  Future<List<Run>> tracklessRuns(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    final known = {
+      for (final s in _summaries)
+        if (wanted.contains(s.id)) s.id: s.hasTrack,
+    };
+    final out = <Run>[];
+    final learned = <String, bool>{};
+    for (final id in ids) {
+      if (known[id] == true) continue;
+      final run = await runById(id);
+      if (run == null) continue;
+      if (known[id] == null && known.containsKey(id)) {
+        learned[id] = finiteWaypoints(run.track).isNotEmpty;
+      }
+      if (run.track.isEmpty) out.add(run);
+    }
+    if (learned.isNotEmpty) {
+      try {
+        for (var i = 0; i < _summaries.length; i++) {
+          final has = learned[_summaries[i].id];
+          if (has != null && _summaries[i].hasTrack == null) {
+            _summaries[i] = _summaries[i].withHasTrack(has);
+          }
+        }
+        await _persistIndex();
+      } catch (e) {
+        debugPrint('local_run_store: could not note which runs have a track: $e');
+      }
+    }
+    return out;
+  }
+
   /// Hydrate the next [count] oldest not-yet-resident runs (by index order)
   /// into [_runs] from disk, returning how many were added. The run-list's
   /// "load more" calls this to extend the window before falling back to a cloud
