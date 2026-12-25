@@ -11,11 +11,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppInsets, MapControlSeat, SectionHeader;
+import 'package:ui_kit/ui_kit.dart'
+    show AppInsets, AppTheme, MapControlSeat, SectionHeader;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
 import '../lib/preferences.dart';
+import '../lib/race_service.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/run_stop_dock.dart' show RunStartRequest;
 import '../lib/social_service.dart' show ClubView;
@@ -36,9 +38,11 @@ cm.Route _route({
   String userId = 'test-user',
   double? officialDistanceMetres,
   bool official = false,
+  String? clubId,
 }) =>
     cm.Route(
       id: 'r1',
+      clubId: clubId,
       userId: userId,
       name: name,
       waypoints: waypoints,
@@ -143,6 +147,20 @@ class _EditStore extends LocalRouteStore {
 }
 
 /// Signed-in owner whose photo, conditions and segment sections load empty.
+class _ClubAdminRaces extends RaceService {
+  @override
+  bool get isSignedIn => true;
+  @override
+  bool get isReady => true;
+  @override
+  Future<List<CourseAlertView>> fetchCourseAlerts(
+          {String? listingId, String? routeId, int limit = 20}) async =>
+      const [];
+  @override
+  Future<List<OrganiserClub>> fetchMyOrganiserClubs() async =>
+      const [OrganiserClub(id: 'club-1', name: 'Trail Club')];
+}
+
 class _SectionsApi extends ApiClient {
   @override
   String? get userId => 'test-user';
@@ -245,6 +263,8 @@ Future<void> _pump(
   bool useMiles = false,
   ApiClient? apiClient,
   Locale? locale,
+  ThemeData? theme,
+  RaceService? raceService,
 }) async {
   SharedPreferences.setMockInitialValues({'use_miles': useMiles});
   final prefs = Preferences();
@@ -256,11 +276,13 @@ Future<void> _pump(
     preferences: prefs,
     apiClient: apiClient,
     isOwner: isOwner,
+    raceService: raceService,
   );
   await tester.pumpWidget(
     locale != null
         ? worstCaseApp(locale: locale, home: screen)
         : MaterialApp(
+            theme: theme,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: screen,
@@ -435,8 +457,12 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing);
     });
 
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
     testWidgets('no page action floats over the map, and Start run stays the '
-        'one filled button with each composer open', (tester) async {
+        'one filled button with each composer open ($name)', (tester) async {
       tester.view.physicalSize = const Size(800, 5000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -456,7 +482,8 @@ void main() {
             cm.Waypoint(lat: 51.51, lng: -0.13),
           ]),
           isOwner: true,
-          apiClient: _SectionsApi());
+          apiClient: _SectionsApi(),
+          theme: theme);
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       await pumpUntil(
           tester,
@@ -488,6 +515,35 @@ void main() {
       await pumpUntil(
           tester, () => submit(l10n.routePhotosUpload).evaluate().isNotEmpty,
           describe: 'the picked photo\'s Upload button');
+      expect(filled(), [const Key('route-detail-start-run')]);
+    });
+    }
+
+    testWidgets('a club admin\'s course-alert Post is tonal beside Start run',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+          tester,
+          _route(clubId: 'club-1', waypoints: const [
+            cm.Waypoint(lat: 51.5, lng: -0.12),
+            cm.Waypoint(lat: 51.51, lng: -0.13),
+          ]),
+          apiClient: _SectionsApi(),
+          theme: AppTheme.light,
+          raceService: _ClubAdminRaces());
+      const post = Key('course-alert-post');
+      await pumpUntil(tester, () => find.byKey(post).evaluate().isNotEmpty,
+          describe: 'the course-alert composer');
+      Iterable<Key?> filled() => filledPrimaries(tester).map((b) => b.key);
+      expect(tester.widget<FilledButton>(find.byKey(post)).enabled, isFalse);
+      expect(filled(), [const Key('route-detail-start-run')]);
+
+      await tester.enterText(
+          find.byKey(const Key('course-alert-message')), 'Bridge closed');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(find.byKey(post)).enabled, isTrue);
       expect(filled(), [const Key('route-detail-start-run')]);
     });
 
