@@ -34,6 +34,7 @@ import {
 	literalSubstringPattern,
 	literalSubstringTerm,
 	nextCursor,
+	POSTGREST_MAX_ROWS,
 	publicRouteOrder,
 	type KeysetCursor,
 	type KeysetKey,
@@ -541,6 +542,30 @@ export async function fetchRunsWithError(
 	} catch (e) {
 		return { runs: [], error: dbError(e), next: null };
 	}
+}
+
+/// The caller's newest `limit` runs that have a stored track, as their track
+/// paths alone: what a personal heat draws. The server passes over a run kept
+/// without a track before it counts the limit, so a history of them cannot
+/// hide the older tracks behind it, and one request carries `limit` paths
+/// however long the history is. Throws on a read error: an empty answer would
+/// tell an active runner they have never run anywhere.
+export async function fetchRunsWithTrack(limit: number): Promise<Pick<Run, 'track_url'>[]> {
+	// Past `db.max-rows` the server cuts the answer and says nothing.
+	if (limit > POSTGREST_MAX_ROWS) throw new RangeError(`fetchRunsWithTrack: limit ${limit} is past one response`);
+	const userId = auth.user?.id;
+	if (!userId) return [];
+	let q = supabase
+		.from(TABLES.runs)
+		.select('track_url')
+		.eq('user_id', userId)
+		.not('track_url', 'is', null);
+	for (const k of RUN_ORDER) {
+		q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+	}
+	const { data, error } = await q.limit(limit);
+	if (error) throw dbError(error);
+	return data ?? [];
 }
 
 /// Exactly the columns the dashboard's consumers read (streaks, training-load,

@@ -1,11 +1,12 @@
 // "Where you've run", Explore's personal Heat (issue #1558): the signed-in
 // runner's own GPS tracks as a heat grid and, close in, the tracks
 // themselves. Read once per visit from the runner's own runs (RLS scopes
-// them), newest first, at most MAX_TRACKS tracks so a long history stays a
-// bounded download. The grid and the lines are the pure run_heatmap.ts.
+// them): the newest MAX_TRACKS that have a track, chosen by the server, so a
+// long history is one narrow request and a bounded download. The grid and the
+// lines are the pure run_heatmap.ts.
 
 import type * as GeoJSON from 'geojson';
-import { fetchRuns, fetchTrackByPath } from '#lib/core/data.ts';
+import { fetchRunsWithTrack, fetchTrackByPath } from '#lib/core/data.ts';
 import { toLinePoint } from '#lib/runs/track_line.ts';
 import {
 	buildHeatCells,
@@ -29,8 +30,7 @@ export interface PersonalHeat {
 }
 
 export async function loadPersonalHeat(onprogress?: (done: number, total: number) => void): Promise<PersonalHeat> {
-	const runs = await fetchRuns({ throwOnError: true });
-	const paths = newestTrackPaths(runs, MAX_TRACKS);
+	const paths = newestTrackPaths(await fetchRunsWithTrack(MAX_TRACKS), MAX_TRACKS);
 	const tracks: TrackPoint[][] = [];
 	let cursor = 0;
 	async function worker() {

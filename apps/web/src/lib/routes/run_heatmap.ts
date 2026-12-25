@@ -150,8 +150,9 @@ export function toTrackLinesGeoJSON(
 /// The stored tracks a personal heat draws: the newest `max` runs that have
 /// one. A run kept without a track (a CSV row, a treadmill session, a Strava
 /// sync whose stream was throttled) is passed over before the cap is counted,
-/// so a history of them cannot hide the older tracks behind it. Web only: the
-/// phone has the server apply the same rule before its limit.
+/// so a history of them cannot hide the older tracks behind it. Web only, and
+/// read over rows the server has already chosen by the same rule
+/// (`fetchRunsWithTrack`), as the phone's are.
 export function newestTrackPaths(
 	runsNewestFirst: ReadonlyArray<{ track_url?: string | null }>,
 	max: number,
