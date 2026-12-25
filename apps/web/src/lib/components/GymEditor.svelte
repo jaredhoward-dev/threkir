@@ -20,6 +20,8 @@
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import { metricName } from '#lib/metrics/metric_name.ts';
 	import ExerciseCataloguePicker from '#lib/components/ExerciseCataloguePicker.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
@@ -82,6 +84,7 @@
 		oncancel
 	}: Props = $props();
 	const uid = $props.id();
+	const demos = exerciseDemoLibrary();
 
 	/// Customs created from the picker this session, kept locally so they bind +
 	/// autocomplete immediately without waiting for the host to reload.
@@ -362,6 +365,7 @@
 						<span class="material-symbols">delete</span>
 					</button>
 				</div>
+				<ExerciseDemoLink library={demos.current} name={ex.name} />
 				{#if ei === 0}
 					<span class="field-hint" id="{uid}-exercise-hint">{t('gym.editor.exerciseHint')}</span>
 				{/if}
