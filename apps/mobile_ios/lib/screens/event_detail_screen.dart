@@ -1709,13 +1709,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ownDistanceM: e.row.distanceM,
                 onOpen: () => _open
                     .openOnce(() => _openParkCourse(e.parkCourse!)),
-                onRun: eventCourseRunOffered(
-                  nextLive: e.confirmedNextStart,
-                  goingNext: e.viewerRsvp == 'going',
-                  started: _startedOccurrence,
-                  goingStarted: _goingStarted,
-                  now: DateTime.now(),
-                )
+                onRun: _courseRunOffered(e)
                     ? () => loadEventParkCourseIntoRecorder(
                           context,
                           api: _api ??= ApiClient(),
@@ -2318,14 +2312,33 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return active != null && !_cancelled.contains(active.toUtc());
   }
 
-  /// "I'm in", the page's one filled button until it is answered.
+  bool _courseRunOffered(EventView e) =>
+      eventCourseRunOffered(
+        nextLive: e.confirmedNextStart,
+        goingNext: e.viewerRsvp == 'going',
+        started: _startedOccurrence,
+        goingStarted: _goingStarted,
+        now: DateTime.now(),
+      );
+
+  /// Whether the course block draws its filled Run this course.
+  bool _courseRunShown(EventView e) => switch (e.parkCourse) {
+        final course? =>
+          isAthleticEventCategory(e.row.category) &&
+              eventCourseClosure(course) == null &&
+              _courseRunOffered(e),
+        null => false,
+      };
+
+  /// "I'm in", the page's one filled button until it is answered, and
+  /// outlined while Run this course is the filled one.
   HeroCta _rsvpCta(AppLocalizations l10n, EventView e) {
     final current = _currentRsvp(e);
     return HeroCta(
       key: const Key('event-rsvp-going'),
       label: l10n.eventRsvpGoing,
       icon: current == 'going' ? Icons.check_circle : null,
-      outlined: current != null,
+      outlined: current != null || _courseRunShown(e),
       // Off rather than spinning: the answer being sent may be Maybe or no.
       onPressed: _busy ? null : () => _rsvp('going'),
       secondary: _rsvpOthers(l10n, current),

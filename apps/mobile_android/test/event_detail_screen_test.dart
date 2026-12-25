@@ -1892,6 +1892,20 @@ void main() {
           findsOneWidget);
     });
 
+    _tallTest("once going, Run this course is the one filled button; on a "
+        "started occurrence it is filled and I'm in, for the next one, is "
+        'outlined (issue #1631 rule 6)', (tester) async {
+      await pumpWith(tester, course('open'),
+          viewerRsvp: 'going', startsIn: const Duration(days: 2));
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('event-park-course-run')]);
+      await pumpWith(tester, course('open'),
+          startsIn: const Duration(minutes: -10), goingStarted: true);
+      expect(find.byKey(const Key('event-rsvp-going')), findsOneWidget);
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('event-park-course-run')]);
+    });
+
     _tallTest('offers Run this course to a runner who is going', (
       tester,
     ) async {

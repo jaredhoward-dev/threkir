@@ -22,6 +22,7 @@ import '../lib/event_park_course_picker.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/near_you_section.dart';
 import '../lib/widgets/unverified_tag.dart';
+import 'screen_rules.dart';
 
 typedef _Ref = ({String slug, String kind, String name});
 
@@ -500,6 +501,61 @@ void main() {
           findsOneWidget);
       expect(find.byKey(const Key('event-course-times-empty')), findsOneWidget);
       expect(find.byKey(const Key('event-park-course-run')), findsOneWidget);
+    });
+
+    testWidgets("I'm going is the one filled button until the reader answers; "
+        'the page\'s actions are rows of the bar\'s menu (issue #1631 rules 5 '
+        'and 6)', (tester) async {
+      await pumpRun(tester, status: 'open');
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const ValueKey('group-run-going')]);
+      expect(runButton, findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byWidgetPredicate((w) =>
+              w is FilledButton ||
+              w is OutlinedButton ||
+              w is TextButton ||
+              w is ElevatedButton),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('group-run-report')), findsNothing);
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('group-run-report')), findsOneWidget);
+    });
+
+    testWidgets('once going, Run this course is the one filled button (rule 6)',
+        (tester) async {
+      await pumpRun(tester, status: 'open', viewerRsvp: 'going');
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('event-park-course-run')]);
+    });
+
+    testWidgets("on a repeating run that has started, Run this course is "
+        "filled and I'm going, for the next one, is outlined (rule 6)",
+        (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          startsIn: const Duration(minutes: -10),
+          goingStarted: true);
+      expect(find.byKey(const ValueKey('group-run-going')), findsOneWidget);
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('event-park-course-run')]);
+    });
+
+    testWidgets("a closed course offers no run, so I'm going stays filled "
+        '(rule 6)', (tester) async {
+      await pumpRun(tester,
+          status: 'closed',
+          startsIn: const Duration(minutes: -10),
+          goingStarted: true);
+      expect(runButton, findsNothing);
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const ValueKey('group-run-going')]);
     });
 
     testWidgets('cancellations that could not be read keep the run on the '
