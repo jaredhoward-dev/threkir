@@ -23,9 +23,13 @@ class _Api extends ApiClient {
       newest.take(limit).toList();
 
   @override
-  Future<List<cm.Run>> getRunsWithTrack({required int limit}) async {
+  Future<List<({String id, String trackUrl})>> getRunsWithTrack(
+      {required int limit}) async {
     askedFor = limit;
-    return tracked.take(limit).toList();
+    return [
+      for (final r in tracked.take(limit))
+        (id: r.id, trackUrl: r.metadata!['track_url'] as String),
+    ];
   }
 
   @override

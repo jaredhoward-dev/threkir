@@ -2484,20 +2484,29 @@ class ApiClient {
     return data.map<Run>((row) => _runFromRow(row)).toList();
   }
 
-  /// The caller's newest runs that have a stored GPS track, newest first.
-  /// The server applies the filter, so runs without a track (a treadmill
-  /// session, most imports) do not use up [limit].
-  Future<List<Run>> getRunsWithTrack({required int limit}) async {
+  /// The id and track path of the caller's newest runs that have a stored GPS
+  /// track, newest first, `id` breaking a tie on the start instant. The server
+  /// applies the filter, so runs without a track (a treadmill session, most
+  /// imports) do not use up [limit].
+  Future<List<({String id, String trackUrl})>> getRunsWithTrack(
+      {required int limit}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     final data = await _client
         .from(RunRow.table)
-        .select()
+        .select('${RunRow.colId}, ${RunRow.colTrackUrl}')
         .eq(RunRow.colUserId, userId)
         .not(RunRow.colTrackUrl, 'is', null)
         .order(RunRow.colStartedAt, ascending: false)
+        .order(RunRow.colId, ascending: false)
         .limit(limit);
-    return data.map<Run>((row) => _runFromRow(row)).toList();
+    return [
+      for (final row in data)
+        (
+          id: row[RunRow.colId] as String,
+          trackUrl: row[RunRow.colTrackUrl] as String,
+        ),
+    ];
   }
 
   /// How far behind its cursor [getRunsModifiedSince] re-reads. `updated_at`

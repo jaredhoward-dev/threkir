@@ -279,7 +279,8 @@ class _ShellApi extends _Api {
       const [];
 
   @override
-  Future<List<cm.Run>> getRunsWithTrack({required int limit}) async =>
+  Future<List<({String id, String trackUrl})>> getRunsWithTrack(
+          {required int limit}) async =>
       const [];
 
   @override
