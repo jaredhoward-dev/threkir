@@ -5,7 +5,9 @@
  * The gate is the `exercise_demos` row in `private.feature_flags`, read
  * through `public.exercise_demos_enabled()`. The answer is kept for the tab
  * per signed-in user, so another account on the same tab asks again and is
- * off until answered. A failed read is not kept for the tab; it falls back to
+ * off until answered. The read is not retried by the client (its three
+ * retries would hold the stored fallback back about seven seconds). A failed
+ * read is not kept for the tab; it falls back to
  * the last answer the server gave this user in this browser (`gate.ts`), and
  * to off when there is none.
  */
@@ -20,7 +22,9 @@ let probe: { userId: string | null; answer: Promise<boolean> } | null = null;
 
 async function readGate(): Promise<GateRead> {
 	try {
-		const { data, error } = await supabase.rpc('exercise_demos_enabled', undefined, { get: true });
+		const { data, error } = await supabase
+			.rpc('exercise_demos_enabled', undefined, { get: true })
+			.retry(false);
 		if (error) {
 			console.warn('exercise_demos_enabled failed', supabaseErrorFields(error));
 			return { ok: false };
