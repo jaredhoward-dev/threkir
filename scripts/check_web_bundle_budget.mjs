@@ -620,7 +620,12 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // across 724 on the branch (run 51721605045). The one new file is the lazily
 // loaded drawings; the 8 KB was not split between it and the figure, matcher
 // and gate the player loads. 3034 + the same 6 KB of cover.
-export const MAX_CODE_KB = 3040;
+// Raised for seven more exercise demonstrations and the two redrawn ones
+// (PR #1718, issue #1692). No dependency change and no new file; the largest
+// chunk still reads 301 KB. A Linux build of the branch reads 3037 KB across
+// 724 files against CI's 3034 before it; the 3 KB is the lazily loaded
+// drawings and how-to text. 3037 + the same 6 KB of cover.
+export const MAX_CODE_KB = 3043;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
