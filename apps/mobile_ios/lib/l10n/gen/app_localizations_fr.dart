@@ -17710,6 +17710,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucun parcours de parc ne correspond à ces filtres.';
 
   @override
+  String get racesClearFilters => 'Effacer les filtres';
+
+  @override
   String get racesClearCourseFilters => 'Effacer les filtres de parcours';
 
   @override

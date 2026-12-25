@@ -27175,6 +27175,12 @@ abstract class AppLocalizations {
   /// **'No park courses match these filters.'**
   String get racesAnyTimeNoFilterMatch;
 
+  /// Button on the race calendar empty state that turns the race filters and the search off. Mirrors web races.clearFilters
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get racesClearFilters;
+
   /// Button on the Run any time empty state that turns every course filter off
   ///
   /// In en, this message translates to:

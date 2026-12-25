@@ -4719,6 +4719,7 @@
   "racesCourseHideClosed": "Masquer les parcours fermés",
   "racesCourseClosedHint": "Retire les parcours fermés en ce moment. Les parcours saisonniers restent dans la liste.",
   "racesAnyTimeNoFilterMatch": "Aucun parcours de parc ne correspond à ces filtres.",
+  "racesClearFilters": "Effacer les filtres",
   "racesClearCourseFilters": "Effacer les filtres de parcours",
   "racesRacePage": "Page de l'épreuve",
   "racesTrainForThis": "S'entraîner pour cette épreuve",

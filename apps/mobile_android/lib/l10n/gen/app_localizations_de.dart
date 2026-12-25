@@ -17653,6 +17653,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Keine Parkstrecke passt zu diesen Filtern.';
 
   @override
+  String get racesClearFilters => 'Filter zurücksetzen';
+
+  @override
   String get racesClearCourseFilters => 'Streckenfilter zurücksetzen';
 
   @override

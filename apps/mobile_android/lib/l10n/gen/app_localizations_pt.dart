@@ -17684,6 +17684,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhum percurso de parque corresponde a estes filtros.';
 
   @override
+  String get racesClearFilters => 'Limpar filtros';
+
+  @override
   String get racesClearCourseFilters => 'Limpar filtros de percurso';
 
   @override
@@ -46367,6 +46370,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get racesAnyTimeNoFilterMatch =>
       'Nenhum percurso de parque corresponde a estes filtros.';
+
+  @override
+  String get racesClearFilters => 'Limpar filtros';
 
   @override
   String get racesClearCourseFilters => 'Limpar filtros de percurso';
