@@ -38,7 +38,7 @@
 //     above;
 //   * rule 5: a template page's `appBar` holds no labelled button, so a
 //     page action is an icon or an overflow row and an editor's Save is the
-//     panel's filled button (decisions § 3295); `_labelledInBar` holds the
+//     panel's filled button (decisions § 3297); `_labelledInBar` holds the
 //     one bar still owed, with why. It reads an `AppBar(` written
 //     in the page call or assigned to a local in the same file, through the
 //     file's own builders and the same-file locals an action is held in, one
