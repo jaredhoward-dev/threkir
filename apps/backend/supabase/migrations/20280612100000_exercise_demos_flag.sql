@@ -1,4 +1,4 @@
--- Exercise demonstrations: the switch (issue #1692, decisions § 3289,
+-- Exercise demonstrations: the switch (issue #1692, decisions § 3292,
 -- docs/features/exercise_demos.md).
 --
 -- The figures and how-to text ship inside the web and phone apps. They stay

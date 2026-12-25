@@ -3314,7 +3314,7 @@ insert into private.feature_flags (name, enabled) values ('recently_deleted_runs
 --
 -- The figures and how-to text in the session player are fail-closed behind a
 -- private.feature_flags row no migration writes, so prod stays off until
--- prod_config.json turns it on (issue #1692, decisions § 3289). Local stacks
+-- prod_config.json turns it on (issue #1692, decisions § 3292). Local stacks
 -- and CI open it so the player's specs exercise it.
 insert into private.feature_flags (name, enabled) values ('exercise_demos', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

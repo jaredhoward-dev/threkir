@@ -3245,7 +3245,7 @@ SECURITY DEFINER, STABLE (GET), granted to `authenticated` (migration `202711030
 
 ### `exercise_demos_enabled()`
 
-Whether the caller sees exercise demonstrations and how-to text in the session player (migration `20280612100000`, issue #1692, [decisions § 3289](../architecture/decisions.md), [exercise_demos.md](../features/exercise_demos.md)). Returns `boolean`: `private.feature_flag_on_for('exercise_demos', auth.uid())`, so the row can be off, on for testers or on for everyone, and an absent row is off. Authenticated only; a signed-out caller cannot execute it. Nothing on the server depends on it: the figures and text ship inside the apps, and the switch only decides whether they are shown. Pinned by `exercise_demos_flag_test.sql` (7 assertions).
+Whether the caller sees exercise demonstrations and how-to text in the session player (migration `20280612100000`, issue #1692, [decisions § 3292](../architecture/decisions.md), [exercise_demos.md](../features/exercise_demos.md)). Returns `boolean`: `private.feature_flag_on_for('exercise_demos', auth.uid())`, so the row can be off, on for testers or on for everyone, and an absent row is off. Authenticated only; a signed-out caller cannot execute it. Nothing on the server depends on it: the figures and text ship inside the apps, and the switch only decides whether they are shown. Pinned by `exercise_demos_flag_test.sql` (7 assertions).
 
 ### `clone_session_template(template_id uuid)`
 
