@@ -3,6 +3,7 @@
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
 	import VerifiedTimeBadge from '#lib/components/VerifiedTimeBadge.svelte';
 	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
@@ -224,6 +225,10 @@
 	// the map and their entries in the key (one Start and finish where they
 	// share a box), and the Whole course button among the zoom controls.
 	const jumps = $derived(courseJumps({ gates: boxGates, line: mapTrack }));
+	// The one reading of the breakpoint: the markup arranges the blocks by it
+	// and the styles follow the class it sets, so the two cannot disagree.
+	const wide = new MediaQuery('min-width: 72rem');
+	const twoColumns = $derived(wide.current && mapTrack.length >= 2);
 	let runMap = $state<ReturnType<typeof RunMap>>();
 	let locateNote = $state<string | null>(null);
 	let mapLoaded = $state(false);
@@ -566,508 +571,546 @@
 			data-testid="park-course-not-found"
 		/>
 	{:else}
-		{@const wayfinding = courseOffersWayfinding(course.status)}
-		{@const canSeeRoute = !!course.route_id && wayfinding}
-		{@const canDownload = mapTrack.length >= 2 && wayfinding}
-		<header class="detail-header">
-			<div class="title-row">
-				<h1>{course.segment.name}</h1>
-				<HelpLink route="/parks/[region]/[park]/[course]" />
-			</div>
-			<p class="meta">
-				<span class="material-symbols" aria-hidden="true">park</span>
-				{park.name}&nbsp;·&nbsp;{regionName(park.region_code)}
-			</p>
-			<ParkPartOf parkId={park.id} />
-			{#if course.status === 'closed'}
-				<p class="closed-banner" role="status" data-testid="park-course-closed">
-					<span class="material-symbols" aria-hidden="true">block</span>
-					{m('parks.closedBanner')}
+		<!-- A snippet so the blocks inside it, snippets themselves, see a park
+		     and a course that are there: a closure does not keep the check above. -->
+		{#snippet detail(park: Park, course: ParkCourse)}
+			{@const wayfinding = courseOffersWayfinding(course.status)}
+			{@const canSeeRoute = !!course.route_id && wayfinding}
+			{@const canDownload = mapTrack.length >= 2 && wayfinding}
+			<header class="detail-header">
+				<div class="title-row">
+					<h1>{course.segment.name}</h1>
+					<HelpLink route="/parks/[region]/[park]/[course]" />
+				</div>
+				<p class="meta">
+					<span class="material-symbols" aria-hidden="true">park</span>
+					{park.name}&nbsp;·&nbsp;{regionName(park.region_code)}
 				</p>
-			{/if}
-		</header>
+				<ParkPartOf parkId={park.id} />
+				{#if course.status === 'closed'}
+					<p class="closed-banner" role="status" data-testid="park-course-closed">
+						<span class="material-symbols" aria-hidden="true">block</span>
+						{m('parks.closedBanner')}
+					</p>
+				{/if}
+			</header>
 
-		<div class="course-layout" class:with-map={mapTrack.length >= 2}>
-			<!-- Two columns from 72rem: the map with the board right under it, and
-			     beside them the summary, getting there, the actions and the guide.
-			     Below 72rem the wrappers step aside and the blocks read in one column
-			     in their own order. -->
-			<!-- On a wide screen the board sits under the map, in sight, and
-			     this steps aside. replaceState: Back leaves the page rather
-			     than undoing the jump. First in the document, so a keyboard reaches
-			     it before the board it leads to. -->
-			<a class="board-card" href="#{COURSE_BOARD_HASH}" data-sveltekit-replacestate data-testid="park-course-board-card">
-				<span class="material-symbols" aria-hidden="true">emoji_events</span>
-				<span class="board-card-text">
-					<span class="board-card-title">{m('parks.boardTitle')}</span>
-					{#if !auth.loggedIn}
-						<span>{m('parks.signInForBoards')}</span>
-					{:else if !standing || (standing.leaderSeconds == null && !wayfinding)}
-						<!-- A closed course invites nobody to run it. -->
-						<span>{m('parks.boardCardOpen')}</span>
-					{:else if standing.leaderSeconds == null}
-						<span>{m('parks.boardCardNone')}</span>
-					{:else}
-						{#if standing.mine}
-							<span>{m('parks.boardCardMine', { rank: standing.mine.rank, time: formatDuration(standing.mine.seconds) })}</span>
-						{/if}
-						{#if !standing.mine || standing.mine.rank > 1}
-							<span>{m('parks.boardCardFastest', { time: formatDuration(standing.leaderSeconds) })}</span>
-						{/if}
-					{/if}
-				</span>
-				<span class="material-symbols" aria-hidden="true">chevron_right</span>
-			</a>
-			<div class="col-main">
-				{#if mapTrack.length >= 2}
-					<section class="map-block" aria-label={m('parks.courseMapLabel')}>
-						<div class="map-wrap">
-							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} walkIn={walkInLine} {courseOverview} {courseJump} whereIAm bind:locateNote bind:distanceBadgesShown={badgesShown} />
+			<div class="course-layout" class:two-columns={twoColumns}>
+				<!-- Each block is written once, in the order a phone shows them, and laid
+				     out twice below: one column in that order, or from 72rem two
+				     independent columns. The document order is the order on screen at
+				     either width, which is the order a keyboard and a screen reader
+				     follow (WCAG 1.3.2, 2.4.3). -->
+				{#snippet summaryBlock()}
+					<div class="summary">
+						<div class="key-stats" data-testid="park-course-stats">
+							<div class="key-stat">
+								<span class="key-stat-value">
+									<span data-testid="park-course-distance">{fmtCourseDistance(course.segment.distance_m)}</span>
+									{#if laps}<span class="chip" data-testid="park-course-laps">{m('parks.lapsChip', { n: laps })}</span>{/if}
+								</span>
+								<span class="key-stat-label">{m('parks.statDistance')}</span>
+							</div>
+							{#if course.segment.elevation_m != null && Number(course.segment.elevation_m) > 0}
+								<div class="key-stat">
+									<span class="key-stat-value">{formatElevation(Number(course.segment.elevation_m))}</span>
+									<span class="key-stat-label">{m('parks.statElevation')}</span>
+								</div>
+							{/if}
+							{#if shapeKey}
+								<div class="key-stat">
+									<span class="key-stat-value">{m(shapeKey)}</span>
+									<span class="key-stat-label">{m('parks.statShape')}</span>
+								</div>
+							{/if}
+							{#if course.segment.surface}
+								<div class="key-stat">
+									<span class="key-stat-value">{courseSurfaceLabel(course.segment.surface)}</span>
+									<span class="key-stat-label">{m('parks.statSurface')}</span>
+								</div>
+							{/if}
+							{#if difficultyKey}
+								<div class="key-stat">
+									<span class="key-stat-value">{m(difficultyKey)}</span>
+									<span class="key-stat-label">{m('parks.statDifficulty')}</span>
+								</div>
+							{/if}
 						</div>
-						{#if locateNote}
-							<p class="locate-note" role="status" data-testid="park-course-locate-note">{locateNote}</p>
+						{#if course.status !== 'open' && statusKey}
+							{#if seasonReopens}
+								<!-- The reopening sentence ends in its own full stop, so the note
+								     goes on its own line, as on the phone. -->
+								<p class="status-line">
+									<span data-testid="park-course-season-reopens">{m('parks.seasonReopens', { date: seasonReopens })}</span>
+									{#if statusCheckedLabel}
+										<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+									{/if}
+								</p>
+								{#if course.status_note}
+									<p class="status-line" data-testid="park-course-status-note">{course.status_note}</p>
+								{/if}
+							{:else}
+								<p class="status-line">
+									{courseStatusLine(statusKey, course.status_note, m)}
+									{#if statusCheckedLabel}
+										<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+									{/if}
+								</p>
+							{/if}
 						{/if}
-						<ParkMapLegend items={legendItems} testid="park-course-legend" />
-						{#if boxInstruction}
-							<p class="box-instruction" data-testid="park-course-ends-instruction">{boxInstruction}</p>
-							<RecordInAppNote testid="park-course-record-in-app" />
+						{#if course.segment.description}
+							<p class="description" data-testid="park-course-description">{course.segment.description}</p>
 						{/if}
-						{#if credit}
+					</div>
+				{/snippet}
+				<!-- replaceState: Back leaves the page rather than undoing the jump. -->
+				{#snippet boardCard()}
+					<a class="board-card" href="#{COURSE_BOARD_HASH}" data-sveltekit-replacestate data-testid="park-course-board-card">
+						<span class="material-symbols" aria-hidden="true">emoji_events</span>
+						<span class="board-card-text">
+							<span class="board-card-title">{m('parks.boardTitle')}</span>
+							{#if !auth.loggedIn}
+								<span>{m('parks.signInForBoards')}</span>
+							{:else if !standing || (standing.leaderSeconds == null && !wayfinding)}
+								<!-- A closed course invites nobody to run it. -->
+								<span>{m('parks.boardCardOpen')}</span>
+							{:else if standing.leaderSeconds == null}
+								<span>{m('parks.boardCardNone')}</span>
+							{:else}
+								{#if standing.mine}
+									<span>{m('parks.boardCardMine', { rank: standing.mine.rank, time: formatDuration(standing.mine.seconds) })}</span>
+								{/if}
+								{#if !standing.mine || standing.mine.rank > 1}
+									<span>{m('parks.boardCardFastest', { time: formatDuration(standing.leaderSeconds) })}</span>
+								{/if}
+							{/if}
+						</span>
+						<span class="material-symbols" aria-hidden="true">chevron_right</span>
+					</a>
+				{/snippet}
+				{#snippet mapBlock()}
+					{#if mapTrack.length >= 2}
+						<section class="map-block" aria-label={m('parks.courseMapLabel')}>
+							<div class="map-wrap">
+								<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} walkIn={walkInLine} {courseOverview} {courseJump} whereIAm bind:locateNote bind:distanceBadgesShown={badgesShown} />
+							</div>
+							{#if locateNote}
+								<p class="locate-note" role="status" data-testid="park-course-locate-note">{locateNote}</p>
+							{/if}
+							<ParkMapLegend items={legendItems} testid="park-course-legend" />
+							{#if boxInstruction}
+								<p class="box-instruction" data-testid="park-course-ends-instruction">{boxInstruction}</p>
+								<RecordInAppNote testid="park-course-record-in-app" />
+							{/if}
+							{#if credit}
+								<p class="attribution" data-testid="park-course-attribution">
+									{'text' in credit ? credit.text : m(credit.key)}
+								</p>
+							{/if}
+						</section>
+					{/if}
+				{/snippet}
+				{#snippet endsBlock()}
+					{#if ends}
+						<div class="ends-slot">
+							<CourseEndsBlock
+								{ends}
+								gettingThere={routeGuide?.gettingThere ? { text: routeGuide.gettingThere, lang: routeGuide.lang } : null}
+								primary
+								{walkIn}
+								testidPrefix="park-course"
+							/>
+						</div>
+					{/if}
+				{/snippet}
+				{#snippet actionsBlock()}
+					{#if canSeeRoute || canDownload}
+						<div class="course-actions">
+							{#if canSeeRoute}
+								<!-- The web records no runs, so this opens the course's route
+								     page rather than a recorder; the phone's button is Run
+								     this course. Under Getting there, the way to the start
+								     is the one filled action. -->
+								<a
+									class="btn action"
+									class:btn-primary={!ends}
+									class:btn-outline={!!ends}
+									href="/routes/{course.route_id}"
+									data-testid="park-course-route"
+								>
+									<span class="material-symbols" aria-hidden="true">route</span>
+									{m('parks.seeRoute')}
+								</a>
+							{/if}
+							{#if canDownload}
+								<button
+									type="button"
+									class="btn action"
+									class:btn-primary={!canSeeRoute && !ends}
+									class:btn-outline={canSeeRoute || !!ends}
+									onclick={downloadGpx}
+									data-testid="park-course-gpx"
+								>
+									<span class="material-symbols" aria-hidden="true">download</span>
+									{m('parks.downloadGpx')}
+								</button>
+							{/if}
+						</div>
+					{/if}
+				{/snippet}
+				{#snippet groupRunsBlock()}
+					<ParkCourseGroupRuns
+						scope="course"
+						courses={[{ id: course.id, name: course.segment.name }]}
+					/>
+				{/snippet}
+				{#snippet noticesBlock()}
+					<div class="notices-slot">
+						<ParkCourseNotices
+							distanceM={Number(course.segment.distance_m)}
+							sharedUse={parseSharedUse(course.shared_use)}
+							surface={course.segment.surface}
+							parkKind={parkKindOf(park)}
+							guide={routeGuide}
+							testidPrefix="park-course"
+						/>
+						{#if credit && mapTrack.length < 2}
 							<p class="attribution" data-testid="park-course-attribution">
 								{'text' in credit ? credit.text : m(credit.key)}
 							</p>
 						{/if}
-					</section>
-				{/if}
-				{#if elevations}
-					<div class="elevation elevation-slot" data-testid="park-course-elevation">
-						<SectionHeader title label={m('parks.elevationTitle')} />
-						<ElevationProfile
-							{elevations}
-							totalGain={course.segment.elevation_m == null ? null : Number(course.segment.elevation_m)}
-							totalDistance={Number(course.segment.distance_m)}
-							onhover={(idx) => (chartHoverIdx = idx)}
-						/>
+						<!-- Kept with the notices, away from Navigate: it is for the rare
+						     runner or land manager with a problem, not a next step. -->
+						<p class="report-row">
+							<button
+								type="button"
+								class="report-link"
+								onclick={() => (showReport = true)}
+								data-testid="park-course-report"
+							>
+								<span class="material-symbols" aria-hidden="true">flag</span>
+								{m('parks.report.action')}
+							</button>
+						</p>
 					</div>
-				{/if}
-
-				<section
-					class="board"
-					id={COURSE_BOARD_HASH}
-					bind:this={boardSection}
-					aria-labelledby="park-board-title"
-					data-testid="park-board-section"
-					data-reads-out={boardReadsOut}
-				>
-					<SectionHeader title label={m('parks.boardTitle')} id="park-board-title" />
-					<p class="visually-hidden" role="status" data-testid="park-board-status">{boardStatus}</p>
-					{#if !auth.loggedIn}
-						<p class="muted" data-testid="park-course-sign-in">
-							{m('parks.signInForBoards')}
-							<a href="/login?return_to={encodeURIComponent(`${shownUrl().pathname}${shownUrl().search}#${COURSE_BOARD_HASH}`)}">{m('parks.signIn')}</a>
-						</p>
-					{:else if probeFailed}
-						<p class="muted board-error" role="alert" data-testid="park-board-error">
-							{m('parks.boardFailed')}
-							<button
-								type="button"
-								class="btn btn-outline btn-sm"
-								onclick={() => course && void probeBoard(course.segment.id)}
-							>
-								{m('parks.retry')}
-							</button>
-						</p>
-					{:else if anyTimes === null}
-						<p class="muted">{m('segments.loading')}</p>
-					{:else if !anyTimes}
-						<EmptyState
-							icon="emoji_events"
-							headingLevel={3}
-							title={m('parks.firstTimeTitle')}
-							data-testid="park-board-invite"
-						/>
-					{:else}
-						<div class="board-head">
-							<div class="segmented" role="group" aria-label={m('parks.boardKindLabel')}>
-								<button
-									type="button"
-									class:active={boardKind === 'fastest'}
-									aria-pressed={boardKind === 'fastest'}
-									onclick={() => (boardKind = 'fastest')}
-									data-testid="park-board-fastest"
-								>
-									{m('parks.boardFastest')}
-								</button>
-								<button
-									type="button"
-									class:active={boardKind === 'completions'}
-									aria-pressed={boardKind === 'completions'}
-									onclick={() => (boardKind = 'completions')}
-									data-testid="park-board-completions"
-								>
-									{m('parks.boardCompletions')}
-								</button>
-							</div>
-							<div class="segmented" role="group" aria-label={m('parks.boardSeasonLabel')}>
-								<button
-									type="button"
-									class:active={period?.kind === 'month'}
-									aria-pressed={period?.kind === 'month'}
-									onclick={() => {
-										const next = thisMonth();
-										if (next) setPeriod(next);
-									}}
-									data-testid="park-period-this-month"
-								>
-									{m('parks.periodThisMonth')}
-								</button>
-								<button
-									type="button"
-									class:active={period?.kind === 'year'}
-									aria-pressed={period?.kind === 'year'}
-									onclick={() => setPeriod({ kind: 'year', season: park!.park_season })}
-									data-testid="park-season-this-year"
-								>
-									{m('parks.seasonThisYear', { year: park.park_season })}
-								</button>
-								<button
-									type="button"
-									class:active={period?.kind === 'all'}
-									aria-pressed={period?.kind === 'all'}
-									onclick={() => setPeriod({ kind: 'all' })}
-									data-testid="park-season-all-time"
-								>
-									{m('parks.seasonAllTime')}
-								</button>
-							</div>
-							<button
-								type="button"
-								class="btn btn-outline btn-sm h2h-open"
-								onclick={() => (showHeadToHead = true)}
-								data-testid="park-board-compare"
-							>
-								<span class="material-symbols" aria-hidden="true">group</span>
-								{m('headToHead.compare')}
-							</button>
+				{/snippet}
+				{#snippet elevationBlock()}
+					{#if elevations}
+						<div class="elevation elevation-slot" data-testid="park-course-elevation">
+							<SectionHeader title label={m('parks.elevationTitle')} />
+							<ElevationProfile
+								{elevations}
+								totalGain={course.segment.elevation_m == null ? null : Number(course.segment.elevation_m)}
+								totalDistance={Number(course.segment.distance_m)}
+								onhover={(idx) => (chartHoverIdx = idx)}
+							/>
 						</div>
-
-						{#if period?.kind === 'month'}
-							<div class="month-nav" data-testid="park-period-month-nav">
-								<button
-									type="button"
-									class="month-step"
-									aria-label={m('parks.periodPrevMonth')}
-									aria-disabled={!prevMonth}
-									onclick={() => prevMonth && setPeriod(prevMonth)}
-									data-testid="park-period-prev"
-								>
-									<span class="material-symbols" aria-hidden="true">chevron_left</span>
-								</button>
-								<span class="month-label" aria-live="polite" data-testid="park-period-month">
-									{monthYearLabel(period.season, period.month, currentLocale())}
-								</span>
-								<button
-									type="button"
-									class="month-step"
-									aria-label={m('parks.periodNextMonth')}
-									aria-disabled={!nextMonth}
-									onclick={() => nextMonth && setPeriod(nextMonth)}
-									data-testid="park-period-next"
-								>
-									<span class="material-symbols" aria-hidden="true">chevron_right</span>
-								</button>
-							</div>
-						{/if}
-
-						{#if boardKind === 'fastest'}
-							<div class="tier-filters" data-testid="park-board-filters">
-								<label>
-									{m('segments.gender')}
-									<select bind:value={genderFilter}>
-										<option value={null}>{m('segments.all')}</option>
-										<option value="male">{m('segments.men')}</option>
-										<option value="female">{m('segments.women')}</option>
-									</select>
-								</label>
-								<label>
-									{m('segments.ageBand')}
-									<select bind:value={ageFilter}>
-										<option value={null}>{m('segments.allAges')}</option>
-										{#each SEGMENT_AGE_BANDS as band (band)}
-											<option value={band}>{band}</option>
-										{/each}
-									</select>
-								</label>
-							</div>
-						{/if}
-
-						{#if boardFailed}
+					{/if}
+				{/snippet}
+				{#snippet guideBlock()}
+					{#if routeGuide && wayfinding}
+						<div class="guide-slot">
+							<ParkCourseRouteGuide
+								guide={routeGuide}
+								checkedAt={course.route_guide_checked_at}
+								gettingThereAbove={!!ends}
+								testidPrefix="park-course"
+							/>
+						</div>
+					{/if}
+				{/snippet}
+				{#snippet boardBlock()}
+					<section
+						class="board"
+						id={COURSE_BOARD_HASH}
+						bind:this={boardSection}
+						aria-labelledby="park-board-title"
+						data-testid="park-board-section"
+						data-reads-out={boardReadsOut}
+					>
+						<SectionHeader title label={m('parks.boardTitle')} id="park-board-title" />
+						<p class="visually-hidden" role="status" data-testid="park-board-status">{boardStatus}</p>
+						{#if !auth.loggedIn}
+							<p class="muted" data-testid="park-course-sign-in">
+								{m('parks.signInForBoards')}
+								<a href="/login?return_to={encodeURIComponent(`${shownUrl().pathname}${shownUrl().search}#${COURSE_BOARD_HASH}`)}">{m('parks.signIn')}</a>
+							</p>
+						{:else if probeFailed}
 							<p class="muted board-error" role="alert" data-testid="park-board-error">
 								{m('parks.boardFailed')}
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									onclick={() => course && void refreshBoard(course.segment.id)}
+									onclick={() => course && void probeBoard(course.segment.id)}
 								>
 									{m('parks.retry')}
 								</button>
 							</p>
-						{:else if boardKind === 'fastest'}
-							<OldMatchNote segment={course.segment} />
-							{#if fastest == null}
-								<p class="muted">{m('segments.loading')}</p>
-							{:else if fastest.length === 0 && (genderFilter || ageFilter)}
-								<!-- The course has times; these filters leave none. Saying
-								     "run it and yours is the first" here would be untrue. -->
-								<p class="muted" data-testid="park-board-empty-filtered">
-									{m('segments.noEffortsFiltered')}
+						{:else if anyTimes === null}
+							<p class="muted">{m('segments.loading')}</p>
+						{:else if !anyTimes}
+							<EmptyState
+								icon="emoji_events"
+								headingLevel={3}
+								title={m('parks.firstTimeTitle')}
+								data-testid="park-board-invite"
+							/>
+						{:else}
+							<div class="board-head">
+								<div class="segmented" role="group" aria-label={m('parks.boardKindLabel')}>
+									<button
+										type="button"
+										class:active={boardKind === 'fastest'}
+										aria-pressed={boardKind === 'fastest'}
+										onclick={() => (boardKind = 'fastest')}
+										data-testid="park-board-fastest"
+									>
+										{m('parks.boardFastest')}
+									</button>
+									<button
+										type="button"
+										class:active={boardKind === 'completions'}
+										aria-pressed={boardKind === 'completions'}
+										onclick={() => (boardKind = 'completions')}
+										data-testid="park-board-completions"
+									>
+										{m('parks.boardCompletions')}
+									</button>
+								</div>
+								<div class="segmented" role="group" aria-label={m('parks.boardSeasonLabel')}>
+									<button
+										type="button"
+										class:active={period?.kind === 'month'}
+										aria-pressed={period?.kind === 'month'}
+										onclick={() => {
+											const next = thisMonth();
+											if (next) setPeriod(next);
+										}}
+										data-testid="park-period-this-month"
+									>
+										{m('parks.periodThisMonth')}
+									</button>
+									<button
+										type="button"
+										class:active={period?.kind === 'year'}
+										aria-pressed={period?.kind === 'year'}
+										onclick={() => setPeriod({ kind: 'year', season: park!.park_season })}
+										data-testid="park-season-this-year"
+									>
+										{m('parks.seasonThisYear', { year: park.park_season })}
+									</button>
+									<button
+										type="button"
+										class:active={period?.kind === 'all'}
+										aria-pressed={period?.kind === 'all'}
+										onclick={() => setPeriod({ kind: 'all' })}
+										data-testid="park-season-all-time"
+									>
+										{m('parks.seasonAllTime')}
+									</button>
+								</div>
+								<button
+									type="button"
+									class="btn btn-outline btn-sm h2h-open"
+									onclick={() => (showHeadToHead = true)}
+									data-testid="park-board-compare"
+								>
+									<span class="material-symbols" aria-hidden="true">group</span>
+									{m('headToHead.compare')}
+								</button>
+							</div>
+
+							{#if period?.kind === 'month'}
+								<div class="month-nav" data-testid="park-period-month-nav">
+									<button
+										type="button"
+										class="month-step"
+										aria-label={m('parks.periodPrevMonth')}
+										aria-disabled={!prevMonth}
+										onclick={() => prevMonth && setPeriod(prevMonth)}
+										data-testid="park-period-prev"
+									>
+										<span class="material-symbols" aria-hidden="true">chevron_left</span>
+									</button>
+									<span class="month-label" aria-live="polite" data-testid="park-period-month">
+										{monthYearLabel(period.season, period.month, currentLocale())}
+									</span>
+									<button
+										type="button"
+										class="month-step"
+										aria-label={m('parks.periodNextMonth')}
+										aria-disabled={!nextMonth}
+										onclick={() => nextMonth && setPeriod(nextMonth)}
+										data-testid="park-period-next"
+									>
+										<span class="material-symbols" aria-hidden="true">chevron_right</span>
+									</button>
+								</div>
+							{/if}
+
+							{#if boardKind === 'fastest'}
+								<div class="tier-filters" data-testid="park-board-filters">
+									<label>
+										{m('segments.gender')}
+										<select bind:value={genderFilter}>
+											<option value={null}>{m('segments.all')}</option>
+											<option value="male">{m('segments.men')}</option>
+											<option value="female">{m('segments.women')}</option>
+										</select>
+									</label>
+									<label>
+										{m('segments.ageBand')}
+										<select bind:value={ageFilter}>
+											<option value={null}>{m('segments.allAges')}</option>
+											{#each SEGMENT_AGE_BANDS as band (band)}
+												<option value={band}>{band}</option>
+											{/each}
+										</select>
+									</label>
+								</div>
+							{/if}
+
+							{#if boardFailed}
+								<p class="muted board-error" role="alert" data-testid="park-board-error">
+									{m('parks.boardFailed')}
 									<button
 										type="button"
 										class="btn btn-outline btn-sm"
-										onclick={() => {
-											genderFilter = null;
-											ageFilter = null;
-										}}
-										data-testid="park-board-clear-filters"
+										onclick={() => course && void refreshBoard(course.segment.id)}
 									>
-										{m('segments.clearFilters')}
+										{m('parks.retry')}
 									</button>
 								</p>
-							{:else if fastest.length === 0}
+							{:else if boardKind === 'fastest'}
+								<OldMatchNote segment={course.segment} />
+								{#if fastest == null}
+									<p class="muted">{m('segments.loading')}</p>
+								{:else if fastest.length === 0 && (genderFilter || ageFilter)}
+									<!-- The course has times; these filters leave none. Saying
+									     "run it and yours is the first" here would be untrue. -->
+									<p class="muted" data-testid="park-board-empty-filtered">
+										{m('segments.noEffortsFiltered')}
+										<button
+											type="button"
+											class="btn btn-outline btn-sm"
+											onclick={() => {
+												genderFilter = null;
+												ageFilter = null;
+											}}
+											data-testid="park-board-clear-filters"
+										>
+											{m('segments.clearFilters')}
+										</button>
+									</p>
+								{:else if fastest.length === 0}
+									<p class="muted" data-testid="park-board-empty">{m('parks.noEfforts')}</p>
+								{:else}
+									<ol data-testid="park-board">
+										{#each fastest as entry (entry.effort.id)}
+											<li class:viewer={entry.effort.user_id === auth.user?.id}>
+												<span class="rank">#{entry.rank}</span>
+												<a href="/u/{entry.athlete.id}" class="athlete">
+													<Avatar url={entry.athlete.avatar_url} name={entry.athlete.display_name} size="1.6rem" font="0.72rem" />
+													<span class="athlete-name">{entry.athlete.display_name ?? m('segments.runnerFallback')}</span>
+												</a>
+												<span class="value-cell">
+													<span class="value">{formatDuration(Math.round(entry.effort.time_seconds))}</span>
+													{#if entry.verified}<VerifiedTimeBadge />{/if}
+													<AdminEffortLink effortId={entry.effort.id} />
+													{#if canFlagEntry(entry.effort.user_id, auth.user?.id)}
+														<button
+															type="button"
+															class="flag-entry"
+															onclick={() => (flagEntry = entry)}
+															aria-label={m('boardFlag.action')}
+															title={m('boardFlag.action')}
+															data-testid="board-flag-open"
+														>
+															<span class="material-symbols" aria-hidden="true">flag</span>
+														</button>
+													{/if}
+												</span>
+											</li>
+										{/each}
+									</ol>
+									{#if myPlace}
+										<p class="my-place" data-testid="park-board-my-place">
+											{m('parks.boardMyPlace', { rank: myPlace.rank, time: formatDuration(myPlace.seconds) })}
+											{#if myPlace.verified}<VerifiedTimeBadge />{/if}
+										</p>
+									{/if}
+								{/if}
+							{:else if completions == null}
+								<p class="muted">{m('segments.loading')}</p>
+							{:else if completions.length === 0}
 								<p class="muted" data-testid="park-board-empty">{m('parks.noEfforts')}</p>
 							{:else}
 								<ol data-testid="park-board">
-									{#each fastest as entry (entry.effort.id)}
-										<li class:viewer={entry.effort.user_id === auth.user?.id}>
+									{#each completions as entry (entry.athlete.id)}
+										<li class:viewer={entry.athlete.id === auth.user?.id}>
 											<span class="rank">#{entry.rank}</span>
 											<a href="/u/{entry.athlete.id}" class="athlete">
 												<Avatar url={entry.athlete.avatar_url} name={entry.athlete.display_name} size="1.6rem" font="0.72rem" />
 												<span class="athlete-name">{entry.athlete.display_name ?? m('segments.runnerFallback')}</span>
 											</a>
-											<span class="value-cell">
-												<span class="value">{formatDuration(Math.round(entry.effort.time_seconds))}</span>
-												{#if entry.verified}<VerifiedTimeBadge />{/if}
-												<AdminEffortLink effortId={entry.effort.id} />
-												{#if canFlagEntry(entry.effort.user_id, auth.user?.id)}
-													<button
-														type="button"
-														class="flag-entry"
-														onclick={() => (flagEntry = entry)}
-														aria-label={m('boardFlag.action')}
-														title={m('boardFlag.action')}
-														data-testid="board-flag-open"
-													>
-														<span class="material-symbols" aria-hidden="true">flag</span>
-													</button>
-												{/if}
-											</span>
+											<span class="value">{m('parks.completionDays', { n: entry.completions })}</span>
 										</li>
 									{/each}
 								</ol>
-								{#if myPlace}
-									<p class="my-place" data-testid="park-board-my-place">
-										{m('parks.boardMyPlace', { rank: myPlace.rank, time: formatDuration(myPlace.seconds) })}
-										{#if myPlace.verified}<VerifiedTimeBadge />{/if}
-									</p>
-								{/if}
 							{/if}
-						{:else if completions == null}
-							<p class="muted">{m('segments.loading')}</p>
-						{:else if completions.length === 0}
-							<p class="muted" data-testid="park-board-empty">{m('parks.noEfforts')}</p>
-						{:else}
-							<ol data-testid="park-board">
-								{#each completions as entry (entry.athlete.id)}
-									<li class:viewer={entry.athlete.id === auth.user?.id}>
-										<span class="rank">#{entry.rank}</span>
-										<a href="/u/{entry.athlete.id}" class="athlete">
-											<Avatar url={entry.athlete.avatar_url} name={entry.athlete.display_name} size="1.6rem" font="0.72rem" />
-											<span class="athlete-name">{entry.athlete.display_name ?? m('segments.runnerFallback')}</span>
-										</a>
-										<span class="value">{m('parks.completionDays', { n: entry.completions })}</span>
-									</li>
-								{/each}
-							</ol>
 						{/if}
-					{/if}
-				</section>
-			</div>
-			<div class="col-side">
-				<div class="summary">
-					<div class="key-stats" data-testid="park-course-stats">
-						<div class="key-stat">
-							<span class="key-stat-value">
-								<span data-testid="park-course-distance">{fmtCourseDistance(course.segment.distance_m)}</span>
-								{#if laps}<span class="chip" data-testid="park-course-laps">{m('parks.lapsChip', { n: laps })}</span>{/if}
-							</span>
-							<span class="key-stat-label">{m('parks.statDistance')}</span>
-						</div>
-						{#if course.segment.elevation_m != null && Number(course.segment.elevation_m) > 0}
-							<div class="key-stat">
-								<span class="key-stat-value">{formatElevation(Number(course.segment.elevation_m))}</span>
-								<span class="key-stat-label">{m('parks.statElevation')}</span>
-							</div>
-						{/if}
-						{#if shapeKey}
-							<div class="key-stat">
-								<span class="key-stat-value">{m(shapeKey)}</span>
-								<span class="key-stat-label">{m('parks.statShape')}</span>
-							</div>
-						{/if}
-						{#if course.segment.surface}
-							<div class="key-stat">
-								<span class="key-stat-value">{courseSurfaceLabel(course.segment.surface)}</span>
-								<span class="key-stat-label">{m('parks.statSurface')}</span>
-							</div>
-						{/if}
-						{#if difficultyKey}
-							<div class="key-stat">
-								<span class="key-stat-value">{m(difficultyKey)}</span>
-								<span class="key-stat-label">{m('parks.statDifficulty')}</span>
-							</div>
-						{/if}
+					</section>
+				{/snippet}
+				{#if twoColumns}
+					<div class="col-main">
+						{@render mapBlock()}
+						{@render elevationBlock()}
+						{@render boardBlock()}
 					</div>
-					{#if course.status !== 'open' && statusKey}
-						{#if seasonReopens}
-							<!-- The reopening sentence ends in its own full stop, so the note
-							     goes on its own line, as on the phone. -->
-							<p class="status-line">
-								<span data-testid="park-course-season-reopens">{m('parks.seasonReopens', { date: seasonReopens })}</span>
-								{#if statusCheckedLabel}
-									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
-								{/if}
-							</p>
-							{#if course.status_note}
-								<p class="status-line" data-testid="park-course-status-note">{course.status_note}</p>
-							{/if}
-						{:else}
-							<p class="status-line">
-								{courseStatusLine(statusKey, course.status_note, m)}
-								{#if statusCheckedLabel}
-									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
-								{/if}
-							</p>
-						{/if}
-					{/if}
-					{#if course.segment.description}
-						<p class="description" data-testid="park-course-description">{course.segment.description}</p>
-					{/if}
-				</div>
-
-				{#if ends}
-					<div class="ends-slot">
-						<CourseEndsBlock
-							{ends}
-							gettingThere={routeGuide?.gettingThere ? { text: routeGuide.gettingThere, lang: routeGuide.lang } : null}
-							primary
-							{walkIn}
-							testidPrefix="park-course"
-						/>
+					<div class="col-side">
+						{@render summaryBlock()}
+						{@render endsBlock()}
+						{@render actionsBlock()}
+						{@render groupRunsBlock()}
+						{@render noticesBlock()}
+						{@render guideBlock()}
 					</div>
-				{/if}
-
-				{#if canSeeRoute || canDownload}
-					<div class="course-actions">
-						{#if canSeeRoute}
-							<!-- The web records no runs, so this opens the course's route
-							     page rather than a recorder; the phone's button is Run
-							     this course. Under Getting there, the way to the start
-							     is the one filled action. -->
-							<a
-								class="btn action"
-								class:btn-primary={!ends}
-								class:btn-outline={!!ends}
-								href="/routes/{course.route_id}"
-								data-testid="park-course-route"
-							>
-								<span class="material-symbols" aria-hidden="true">route</span>
-								{m('parks.seeRoute')}
-							</a>
-						{/if}
-						{#if canDownload}
-							<button
-								type="button"
-								class="btn action"
-								class:btn-primary={!canSeeRoute && !ends}
-								class:btn-outline={canSeeRoute || !!ends}
-								onclick={downloadGpx}
-								data-testid="park-course-gpx"
-							>
-								<span class="material-symbols" aria-hidden="true">download</span>
-								{m('parks.downloadGpx')}
-							</button>
-						{/if}
-					</div>
-				{/if}
-
-				<ParkCourseGroupRuns
-					scope="course"
-					class="group-runs-slot"
-					courses={[{ id: course.id, name: course.segment.name }]}
-				/>
-
-				<div class="notices-slot">
-					<ParkCourseNotices
-						distanceM={Number(course.segment.distance_m)}
-						sharedUse={parseSharedUse(course.shared_use)}
-						surface={course.segment.surface}
-						parkKind={parkKindOf(park)}
-						guide={routeGuide}
-						testidPrefix="park-course"
-					/>
-					{#if credit && mapTrack.length < 2}
-						<p class="attribution" data-testid="park-course-attribution">
-							{'text' in credit ? credit.text : m(credit.key)}
-						</p>
-					{/if}
-					<!-- Kept with the notices, away from Navigate: it is for the rare
-					     runner or land manager with a problem, not a next step. -->
-					<p class="report-row">
-						<button
-							type="button"
-							class="report-link"
-							onclick={() => (showReport = true)}
-							data-testid="park-course-report"
-						>
-							<span class="material-symbols" aria-hidden="true">flag</span>
-							{m('parks.report.action')}
-						</button>
-					</p>
-				</div>
-
-				{#if routeGuide && wayfinding}
-					<div class="guide-slot">
-						<ParkCourseRouteGuide
-							guide={routeGuide}
-							checkedAt={course.route_guide_checked_at}
-							gettingThereAbove={!!ends}
-							testidPrefix="park-course"
-						/>
-					</div>
+				{:else}
+					{@render summaryBlock()}
+					{@render boardCard()}
+					{@render mapBlock()}
+					{@render endsBlock()}
+					{@render actionsBlock()}
+					{@render groupRunsBlock()}
+					{@render noticesBlock()}
+					{@render elevationBlock()}
+					{@render guideBlock()}
+					{@render boardBlock()}
 				{/if}
 			</div>
-		</div>
-		<ParkCourseReportDialog
-			open={showReport}
-			courseId={course.id}
-			courseName={course.segment.name}
-			onclose={() => (showReport = false)}
-		/>
-		{#if flagEntry}
-			<BoardFlagDialog
-				open={flagEntry != null}
-				effortId={flagEntry.effort.id}
-				runnerName={flagEntry.athlete.display_name ?? m('segments.runnerFallback')}
-				timeLabel={formatDuration(Math.round(flagEntry.effort.time_seconds))}
-				onclose={() => (flagEntry = null)}
+			<ParkCourseReportDialog
+				open={showReport}
+				courseId={course.id}
+				courseName={course.segment.name}
+				onclose={() => (showReport = false)}
 			/>
-		{/if}
-		<HeadToHeadDialog
-			open={showHeadToHead}
-			onclose={() => (showHeadToHead = false)}
-			kind="global_segment"
-			targetId={course.segment.id}
-		/>
+			{#if flagEntry}
+				<BoardFlagDialog
+					open={flagEntry != null}
+					effortId={flagEntry.effort.id}
+					runnerName={flagEntry.athlete.display_name ?? m('segments.runnerFallback')}
+					timeLabel={formatDuration(Math.round(flagEntry.effort.time_seconds))}
+					onclose={() => (flagEntry = null)}
+				/>
+			{/if}
+			<HeadToHeadDialog
+				open={showHeadToHead}
+				onclose={() => (showHeadToHead = false)}
+				kind="global_segment"
+				targetId={course.segment.id}
+			/>
+		{/snippet}
+		{@render detail(park, course)}
 	{/if}
 </div>
 
@@ -1152,27 +1195,19 @@
 	}
 	/* One column on a phone, in the order a runner needs it: what the course
 	   is, the card that jumps to the board, the map with the sentence about
-	   its boxes, getting there, the
-	   actions, the notices, the profile, the guide, then the board. From 72rem
-	   two independent columns, so neither one's length opens a gap in the
-	   other: the map with the board right under it, and beside them the
-	   summary, getting there, the actions and the guide (its full list folded
-	   away). */
+	   its boxes, getting there, the actions, the notices, the profile, the
+	   guide, then the board. From 72rem two independent columns, so neither
+	   one's length opens a gap in the other: the map with the board right
+	   under it, and beside them the summary, getting there, the actions and
+	   the guide (its full list folded away). The markup arranges the blocks
+	   for each, so nothing here reorders them. */
 	.course-layout {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-lg);
 		align-items: start;
 	}
-	.col-main,
-	.col-side {
-		display: contents;
-	}
-	.summary {
-		order: 1;
-	}
 	.board-card {
-		order: 2;
 		display: flex;
 		align-items: center;
 		gap: var(--space-md);
@@ -1196,49 +1231,22 @@
 	.board-card-title {
 		font-weight: 600;
 	}
-	.map-block {
-		order: 3;
-	}
-	.ends-slot {
-		order: 4;
-	}
-	.course-actions {
-		order: 5;
-	}
-	.col-side :global(.group-runs-slot) {
-		order: 6;
-	}
-	.notices-slot {
-		order: 6;
-	}
-	.elevation-slot {
-		order: 7;
-	}
-	.guide-slot {
-		order: 8;
-	}
 	.board {
-		order: 9;
 		scroll-margin-top: var(--space-lg);
 	}
-	@media (min-width: 72rem) {
-		.course-layout.with-map {
-			grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
-			column-gap: var(--space-xl);
-		}
-		.with-map .col-main,
-		.with-map .col-side {
-			display: flex;
-			flex-direction: column;
-			gap: var(--space-lg);
-			min-width: 0;
-		}
-		.with-map .map-wrap {
-			height: 26rem;
-		}
-		.with-map .board-card {
-			display: none;
-		}
+	.course-layout.two-columns {
+		grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+		column-gap: var(--space-xl);
+	}
+	.col-main,
+	.col-side {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-lg);
+		min-width: 0;
+	}
+	.two-columns .map-wrap {
+		height: 26rem;
 	}
 	.locate-note {
 		margin: var(--space-sm) 0 0;
