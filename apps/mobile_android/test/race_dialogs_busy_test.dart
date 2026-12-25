@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lib/backend_timeout.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/race_service.dart';
 import '../lib/screens/races_screen.dart';
 
-RaceListingView _listing() => const RaceListingView(
+const _submitFailed = "Couldn't save the race. Please try again.";
+const _importFailed = "Couldn't import the result. Please try again.";
+
+RaceListingView _listing({String provider = 'manual'}) => RaceListingView(
       id: 'r1',
-      provider: 'manual',
+      provider: provider,
       providerRaceId: null,
       name: 'Spring Half',
       raceDate: '2020-05-10',
@@ -28,6 +32,10 @@ class _SlowRaceService extends RaceService {
   final import = Completer<ImportRaceResultOutcome>();
   int? submittedDistanceM;
   bool submitted = false;
+  bool configured = false;
+
+  @override
+  Future<bool> isProviderConfigured(String provider) async => configured;
 
   @override
   Future<RaceListingView> submitRaceListing({
@@ -161,6 +169,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(result, isTrue);
+  });
+
+  testWidgets('submit a race that never answers says it failed and lets go',
+      (tester) async {
+    final service = _SlowRaceService();
+    var closed = false;
+    await tester.pumpWidget(_host(
+        (context) => showRaceListingForm(context, service),
+        (_) => closed = true));
+    await _fillAndSave(tester);
+
+    await tester.pump(kBackendLoadTimeout - const Duration(seconds: 1));
+    expect(find.text(_submitFailed), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text(_submitFailed), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(closed, isFalse);
+    expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNotNull,
+        reason: 'the runner can send it again');
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(closed, isTrue);
+  });
+
+  testWidgets('a pasted result that never answers says it failed and lets go',
+      (tester) async {
+    final service = _SlowRaceService();
+    var closed = false;
+    await tester.pumpWidget(_host(
+        (context) =>
+            showRaceImportSheet(context, service: service, race: _listing()),
+        (_) => closed = true));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field(1), '1:47:23');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Import result'));
+    await tester.pump();
+
+    await tester.pump(kBackendLoadTimeout - const Duration(seconds: 1));
+    expect(find.text(_importFailed), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text(_importFailed), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(closed, isFalse);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(closed, isTrue);
+  });
+
+  testWidgets('a bib import that never answers says it failed and lets go',
+      (tester) async {
+    final service = _SlowRaceService()..configured = true;
+    var closed = false;
+    await tester.pumpWidget(_host(
+        (context) => showRaceImportSheet(context,
+            service: service, race: _listing(provider: 'runsignup')),
+        (_) => closed = true));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field(0), '412');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Import my result'));
+    await tester.pump();
+
+    await _tryToDismiss(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.pump(kBackendLoadTimeout);
+    await tester.pump();
+    expect(find.text(_importFailed), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(closed, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(closed, isTrue);
   });
 
   group('submit a race reads the distance as typed', () {

@@ -4742,6 +4742,53 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('Share GPX names the file after the course, keeping its '
+        'letters and dropping what a file name cannot hold', (tester) async {
+      tallView(tester);
+      final tmp = Directory.systemTemp.createTempSync('park_course_gpx_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPathProvider(tmp);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      const share = MethodChannel('dev.fluttercommunity.plus/share');
+      final shared = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(share, (call) async {
+        final args = call.arguments as Map;
+        shared.addAll((args['paths'] as List).cast<String>());
+        return 'dev.fluttercommunity.plus/share/success';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(share, null));
+
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(name: 'Sentier du Lac: Été / 東山'),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final button = find.byKey(const Key('park-course-share-gpx'));
+      await tester.ensureVisible(button);
+      await tester.runAsync(() async => tester.tap(button));
+      await pumpUntil(
+        tester,
+        () => shared.isNotEmpty,
+        describe: 'Share GPX to hand its file to the share sheet',
+      );
+      expect(shared, ['${tmp.path}/Sentier_du_Lac_Été_東山.gpx']);
+      expect(File(shared.single).existsSync(), isTrue);
+      await pumpUntil(
+        tester,
+        () => tester.widget<ButtonStyleButton>(button).onPressed != null,
+        describe: 'Share GPX to come back once the share sheet closes',
+      );
+      await _unmount(tester);
+    });
+
     testWidgets('an empty board is an invitation, with its filters hidden', (
       tester,
     ) async {
