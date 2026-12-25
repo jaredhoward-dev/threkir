@@ -2205,9 +2205,29 @@ platforms:
   dividers, so no count of facts leaves an empty filled slot. From 72rem the
   page is two independent columns, so neither one's length opens a gap in the
   other: the map, its profile and the board right under them on the left; the
-  facts, the start and finish block, the actions, the notices and the route
-  guide on the right. On a phone, one column: facts, start and finish,
-  actions, map, notices, profile, guide, board.
+  facts, the start and finish block, the actions, the group runs, the notices
+  and the route guide on the right. On a phone, or with no line to draw, one
+  column: facts, the card that jumps to the board, map, start and finish,
+  actions, group runs, notices, profile, guide, board. The document order is
+  the order on screen at both widths (WCAG 1.3.2, 2.4.3), which is the order
+  a keyboard and a screen reader follow: each block is a snippet in
+  `[course]/+page.svelte`, placed once per arrangement, and one
+  `MediaQuery('min-width: 72rem')` picks the arrangement and sets the
+  `two-columns` class the styles follow (decisions § DECISION_COURSE_PAGE).
+  The styles never reorder
+  (`order:`, `display: contents`, grid placement);
+  `parks/course_page_order_guard.test.ts` holds both orders and that rule.
+  Crossing 72rem (a tablet turned on its side) rebuilds the blocks in the
+  other arrangement, so the map loads again. The title wraps inside a long
+  unbroken word (`overflow-wrap: anywhere`), as the park page's does.
+- **GPX file name** (`safeFileStem`, the `file_name` parity pair: web
+  `routes/file_name.ts`, mobile `file_name.dart`): the course's name with
+  only what a filesystem refuses taken out, so "Lac-Mégantic" saves as
+  `Lac-Mégantic.gpx` and a name in Japanese keeps its letters. Path
+  separators, the characters Windows reserves and control characters become
+  a word break, runs of whitespace one underscore, dots and spaces at either
+  end go, the name is cut between characters at 200 bytes of UTF-8, and a
+  name with nothing left is `course.gpx`.
 - **Start and finish boxes** (decisions § 2582): when the segment has both
   stored lines (`start_gate_*`, `end_gate_*`, the lines the matcher times),
   the map draws a green start box behind the start line and a red finish box
