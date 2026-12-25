@@ -11,10 +11,10 @@ import 'photo_lightbox.dart';
 
 /// A message's photo (migration 20271213121604): "Preparing photo…" while
 /// the server re-encodes it, the image from a short-lived signed URL once it
-/// is ready (signed again a minute before it expires), a note when the
-/// server could not process it, and another when it cannot be read. A failed
-/// read stays inside this widget; the conversation is untouched. Mirrors
-/// web's `DmImage.svelte`.
+/// is ready (signed again a minute before it expires, and when the app comes
+/// back to the front), a note when the server could not process it, and
+/// another when it cannot be read. A failed read stays inside this widget;
+/// the conversation is untouched. Mirrors web's `DmImage.svelte`.
 class DmPhoto extends StatefulWidget {
   const DmPhoto({
     super.key,
@@ -33,14 +33,28 @@ class DmPhoto extends StatefulWidget {
 
 class _DmPhotoState extends State<DmPhoto> {
   DmImageView? _view;
+  // The URL the thumbnail draws from. Each signing is a new URL, which the
+  // image cache would download and decode again, so this one is kept until
+  // it fails and only the full-screen viewer takes the renewed URL.
+  String? _shownUrl;
+  String? _failedUrl;
+  bool _retried = false;
   bool _failed = false;
   Timer? _timer;
   int _checks = 0;
   int _gen = 0;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    // Timers stand still while the app is suspended, so the URL held for
+    // the full-screen viewer may have lapsed by the time it is back.
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (_view?.status == 'ready') _load();
+      },
+    );
     _load();
   }
 
@@ -52,12 +66,16 @@ class _DmPhotoState extends State<DmPhoto> {
     _gen++;
     _checks = 0;
     _view = null;
+    _shownUrl = null;
+    _failedUrl = null;
+    _retried = false;
     _failed = false;
     _load();
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _timer?.cancel();
     super.dispose();
   }
@@ -78,6 +96,13 @@ class _DmPhotoState extends State<DmPhoto> {
       setState(() {
         _failed = view == null;
         _view = view;
+        if (view?.status == 'ready') {
+          if (_shownUrl == null || _shownUrl == _failedUrl) {
+            _shownUrl = view?.url;
+          } else {
+            _retried = false;
+          }
+        }
       });
       if (view?.status == 'pending') {
         _schedule(_nextCheck());
@@ -100,6 +125,23 @@ class _DmPhotoState extends State<DmPhoto> {
       }
       _schedule(next);
     }
+  }
+
+  /// The thumbnail could not be read from [url] (it lapsed before the bytes
+  /// were fetched, or the network dropped): sign again at once, then on the
+  /// recheck cadence if the fresh URL fails too.
+  void _imageFailed(String url) {
+    if (_failedUrl == url) return;
+    _failedUrl = url;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _shownUrl != url) return;
+      if (_retried) {
+        _schedule(_nextCheck());
+        return;
+      }
+      _retried = true;
+      _load();
+    });
   }
 
   Widget _note(String key, IconData icon, String text) {
@@ -127,7 +169,8 @@ class _DmPhotoState extends State<DmPhoto> {
     final l10n = AppLocalizations.of(context);
     final view = _view;
     final url = view?.url;
-    if (view?.status == 'ready' && url != null) {
+    final shown = _shownUrl;
+    if (view?.status == 'ready' && url != null && shown != null) {
       final w = view!.width;
       final h = view.height;
       final aspect = w != null && h != null && w > 0 && h > 0 ? w / h : 4 / 3;
@@ -145,14 +188,17 @@ class _DmPhotoState extends State<DmPhoto> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 child: DisplaySizedNetworkImage(
-                  url,
-                  errorBuilder: (_, _, _) => Center(
-                    child: _note(
-                      'dm-photo-unavailable',
-                      Icons.broken_image_outlined,
-                      l10n.messagesPhotoUnavailableToView,
-                    ),
-                  ),
+                  shown,
+                  errorBuilder: (_, _, _) {
+                    _imageFailed(shown);
+                    return Center(
+                      child: _note(
+                        'dm-photo-unavailable',
+                        Icons.broken_image_outlined,
+                        l10n.messagesPhotoUnavailableToView,
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
