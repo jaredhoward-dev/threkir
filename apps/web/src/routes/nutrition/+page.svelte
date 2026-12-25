@@ -45,7 +45,6 @@
 	import {
 		activeAssignmentForDate,
 		planDraftFromTargets,
-		prescribedTargets,
 		type PlanDraft,
 	} from '#lib/nutrition/meal_plan.ts';
 	import { nutritionAdherence } from '#lib/nutrition/nutrition_adherence.ts';
@@ -62,7 +61,7 @@
 		type NutritionTargets,
 	} from '#lib/nutrition/nutrition_targets.ts';
 	import { healthUseDob } from '#lib/core/health_consent.ts';
-	import { dayExercise } from '#lib/nutrition/day_exercise.ts';
+	import { dayExercise, planDayTargets } from '#lib/nutrition/day_exercise.ts';
 	import {
 		sumMacros,
 		groupByMealSlot,
@@ -919,15 +918,21 @@
 	};
 	// A plan governing the viewed day replaces the computed target outright;
 	// a macro it leaves unprescribed has no target that day.
-	const prescribed = $derived(
-		governingPlan ? prescribedTargets(planTargetsOf(governingPlan), isTrainingDay) : null,
+	// When the day's workouts could not be read, a target the plan sets
+	// differently for a training day is neither figure: it is withheld, and
+	// the day is not scored.
+	const planDay = $derived(
+		governingPlan
+			? planDayTargets(planTargetsOf(governingPlan), exerciseUnknown ? null : isTrainingDay)
+			: null,
 	);
+	const prescribed = $derived(planDay?.judged ?? null);
 	const dayTargets = $derived<{
-		calories: number;
+		calories: number | null;
 		proteinG: number | null;
 		carbsG: number | null;
 		fatG: number | null;
-	} | null>(prescribed ?? targets);
+	} | null>(planDay?.targets ?? targets);
 	const adherence = $derived(nutritionAdherence(prescribed, consumed));
 	const trainingOverrideApplies = $derived(
 		prescribed?.isTrainingDay === true &&
@@ -1087,7 +1092,7 @@
 		</div>
 	{:else}
 		<section class="card-elevated rings-card" data-testid="macro-rings">
-			{#if dayTargets && calorieBudget}
+			{#if dayTargets && dayTargets.calories !== null && calorieBudget}
 				<SectionHeader label={dayLabel} class="nutrition-card-head">
 					{#snippet trailing()}
 						<div class="budget-head">

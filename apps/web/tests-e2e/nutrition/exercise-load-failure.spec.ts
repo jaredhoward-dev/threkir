@@ -1,7 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
+import { browserDate, noonOnBrowserDay } from '../fixtures/dates';
+import { getAdminClient } from '../fixtures/local-supabase';
 import type { MockRoute } from '../fixtures/mock-route';
+import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -90,5 +93,98 @@ test.describe('nutrition: a failed read of the day exercise', () => {
 		await expect(notice).toHaveCount(0, { timeout: 10_000 });
 		await expect(page.getByTestId('targets-total-unknown')).toHaveCount(0);
 		await expect(goal.locator('.goal-total')).toContainText('kcal');
+	});
+});
+
+/**
+ * A followed plan with its own training-day targets: with the day's workouts
+ * unread the page cannot tell which calorie and carb figure is the day's, so
+ * it draws neither and scores nothing. Protein and fat, which the plan does
+ * not change on a training day, stay. Seeded as plan-day-adherence.spec.ts
+ * seeds its follower, on a day that holds a lift.
+ */
+test.describe('nutrition: a failed read of the day exercise under a plan', () => {
+	let user: SagaUser;
+
+	test.beforeAll(async () => {
+		[user] = await createSagaUsers(1, { healthConsent: true, displayNames: ['Plan Unread'] });
+		const admin = getAdminClient();
+		const { data: plan, error } = await admin
+			.from('nutrition_plans')
+			.insert({
+				author_id: user.id,
+				title: 'E2E Unread Workouts Plan',
+				target_calories: 2000,
+				target_protein_g: 150,
+				target_carbs_g: 200,
+				target_fat_g: 70,
+				training_calories: 2600,
+				training_carbs_g: 300,
+			})
+			.select('id')
+			.single();
+		if (error || !plan) throw new Error(`seed plan failed: ${error?.message}`);
+		const { error: aErr } = await admin.from('nutrition_plan_assignments').insert({
+			plan_id: plan.id,
+			client_id: user.id,
+			assigned_by: user.id,
+			start_date: browserDate(-3),
+		});
+		if (aErr) throw new Error(`seed assignment failed: ${aErr.message}`);
+		const { error: fErr } = await admin.from('food_log').insert({
+			user_id: user.id,
+			started_at: noonOnBrowserDay(-1),
+			item_name: 'E2E unread training day',
+			calories: 2500,
+			protein_g: 160,
+			carbs_g: 290,
+			fat_g: 70,
+			meal_slot: 'lunch',
+		});
+		if (fErr) throw new Error(`seed food failed: ${fErr.message}`);
+		const { error: gErr } = await admin
+			.from('gym_workouts')
+			.insert({ user_id: user.id, started_at: noonOnBrowserDay(-1), title: 'E2E lift', duration_s: 1800 });
+		if (gErr) throw new Error(`seed gym failed: ${gErr.message}`);
+	});
+
+	test.afterAll(async () => {
+		await deleteSagaUsers([user]);
+	});
+
+	test('calories and carbs have no target and the day is not scored until the read succeeds', async ({
+		browser,
+		mockRoute,
+	}) => {
+		const ctx = await browser.newContext({ storageState: user.storageStatePath });
+		const page = await ctx.newPage();
+		try {
+			const reads = await failDayExerciseReads(page, mockRoute);
+
+			await page.goto(`/nutrition?date=${browserDate(-1)}`);
+
+			const rings = page.getByTestId('macro-rings');
+			await expect(page.getByTestId('exercise-load-failed')).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByTestId('plan-following')).toContainText('E2E Unread Workouts Plan');
+			// Neither the rest-day nor the training-day figure is drawn.
+			await expect(rings).not.toContainText('/ 2000');
+			await expect(rings).not.toContainText('/ 2600');
+			await expect(rings).not.toContainText('/ 200');
+			await expect(rings).not.toContainText('/ 300');
+			await expect(rings).toContainText('/ 150');
+			await expect(rings).toContainText('/ 70');
+			await expect(page.getByTestId('calorie-budget')).toHaveCount(0);
+			await expect(page.getByTestId('plan-adherence')).toHaveCount(0);
+			await expect(page.getByTestId('plan-training-day')).toHaveCount(0);
+
+			reads.failing = false;
+			await page.getByTestId('exercise-retry').click();
+			await expect(page.getByTestId('exercise-load-failed')).toHaveCount(0, { timeout: 10_000 });
+			await expect(rings).toContainText('2500 / 2600 kcal');
+			await expect(page.getByTestId('plan-training-day')).toBeVisible();
+			await expect(page.getByTestId('plan-adherence-verdict')).toHaveAttribute('data-verdict', 'on_target');
+		} finally {
+			await ctx.close();
+		}
 	});
 });

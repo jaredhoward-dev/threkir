@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { MAX_RUN_DURATION_S } from '../runs/run_duration';
-import { dayExercise } from './day_exercise';
+import { dayExercise, planDayTargets } from './day_exercise';
 import { exerciseCaloriesForDay } from './exercise_calories';
 
 const ok = <T extends object>(rows: T) => ({ ...rows, error: null });
@@ -88,6 +88,79 @@ test('an implausible or missing run duration adds no active minutes', () => {
 	assert.ok(got.known);
 	assert.equal(got.minutes, 0);
 	assert.equal(got.trainingDay, true);
+});
+
+const plan = {
+	targetCalories: 2200,
+	targetProteinG: 150,
+	targetCarbsG: 250,
+	targetFatG: 70,
+	trainingCalories: 2600,
+	trainingCarbsG: 330,
+};
+const noOverride = { ...plan, trainingCalories: null, trainingCarbsG: null };
+
+test('a plan with training-day targets and unread workouts withholds calories and carbs', () => {
+	assert.deepEqual(planDayTargets(plan, null), {
+		targets: { calories: null, proteinG: 150, carbsG: null, fatG: 70 },
+		judged: null,
+		withheld: true,
+	});
+});
+
+test('only the quantity the plan overrides is withheld', () => {
+	assert.deepEqual(planDayTargets({ ...plan, trainingCalories: null }, null), {
+		targets: { calories: 2200, proteinG: 150, carbsG: null, fatG: 70 },
+		judged: null,
+		withheld: true,
+	});
+	assert.deepEqual(planDayTargets({ ...plan, trainingCarbsG: null }, null)?.targets, {
+		calories: null,
+		proteinG: 150,
+		carbsG: 250,
+		fatG: 70,
+	});
+});
+
+test('a plan with no training-day targets is unaffected by unread workouts', () => {
+	const rest = { calories: 2200, proteinG: 150, carbsG: 250, fatG: 70, isTrainingDay: false };
+	assert.deepEqual(planDayTargets(noOverride, null), {
+		targets: { calories: 2200, proteinG: 150, carbsG: 250, fatG: 70 },
+		judged: rest,
+		withheld: false,
+	});
+});
+
+test('a training-day target equal to the rest-day one is not withheld', () => {
+	const got = planDayTargets({ ...plan, trainingCalories: 2200, trainingCarbsG: 250 }, null);
+	assert.equal(got?.withheld, false);
+	assert.equal(got?.targets.calories, 2200);
+	assert.equal(got?.judged?.isTrainingDay, false);
+});
+
+test('a known training day takes the training targets, a known rest day the rest ones', () => {
+	assert.deepEqual(planDayTargets(plan, true), {
+		targets: { calories: 2600, proteinG: 150, carbsG: 330, fatG: 70 },
+		judged: { calories: 2600, proteinG: 150, carbsG: 330, fatG: 70, isTrainingDay: true },
+		withheld: false,
+	});
+	assert.deepEqual(planDayTargets(plan, false), {
+		targets: { calories: 2200, proteinG: 150, carbsG: 250, fatG: 70 },
+		judged: { calories: 2200, proteinG: 150, carbsG: 250, fatG: 70, isTrainingDay: false },
+		withheld: false,
+	});
+});
+
+test('a plan with no calorie target prescribes nothing, read or unread', () => {
+	const bare = { ...plan, targetCalories: Number.NaN };
+	assert.equal(planDayTargets(bare, null), null);
+	assert.equal(planDayTargets(bare, true), null);
+});
+
+test('/nutrition takes a governed day from planDayTargets, with unread workouts as null', () => {
+	const src = readFileSync(new URL('../../routes/nutrition/+page.svelte', import.meta.url), 'utf8');
+	assert.match(src, /planDayTargets\(\s*planTargetsOf\(governingPlan\),\s*exerciseUnknown \? null : isTrainingDay\s*\)/);
+	assert.doesNotMatch(src, /\bprescribedTargets\(/);
 });
 
 for (const page of ['+page.svelte', 'targets/+page.svelte']) {

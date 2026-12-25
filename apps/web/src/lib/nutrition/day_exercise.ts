@@ -10,6 +10,7 @@
 
 import { isPlausibleRunDuration } from '../runs/run_duration';
 import { exerciseCaloriesForDay } from './exercise_calories';
+import { prescribedTargets, type PlanTargets, type PrescribedDay } from './meal_plan';
 
 export interface DayRunsRead {
 	runs: { distance_m: number | null; duration_s?: number | null }[];
@@ -49,5 +50,44 @@ export function dayExercise(input: {
 		kcal,
 		minutes: Math.round(activeSeconds / 60),
 		trainingDay: runs.length + workouts.length > 0,
+	};
+}
+
+export interface PlanDayTargets {
+	/// What the rings and budgets draw. Calories or carbs are null when the
+	/// plan sets a different figure for a training day and the day's workouts
+	/// could not be read, so neither figure can be called the day's.
+	targets: {
+		calories: number | null;
+		proteinG: number | null;
+		carbsG: number | null;
+		fatG: number | null;
+	};
+	/// What the day may be scored against: null when a target is withheld,
+	/// because the day's verdict rests on every prescribed macro.
+	judged: PrescribedDay | null;
+	withheld: boolean;
+}
+
+/// The plan's targets for a day whose training status is `trainingDay`, null
+/// meaning the day's workouts could not be read. Null when the plan has no
+/// calorie target to prescribe, as `prescribedTargets` is.
+export function planDayTargets(plan: PlanTargets, trainingDay: boolean | null): PlanDayTargets | null {
+	if (trainingDay !== null) {
+		const judged = prescribedTargets(plan, trainingDay);
+		if (judged === null) return null;
+		const { calories, proteinG, carbsG, fatG } = judged;
+		return { targets: { calories, proteinG, carbsG, fatG }, judged, withheld: false };
+	}
+	const rest = prescribedTargets(plan, false);
+	const training = prescribedTargets(plan, true);
+	if (rest === null || training === null) return null;
+	const calories = rest.calories === training.calories ? rest.calories : null;
+	const carbsG = rest.carbsG === training.carbsG ? rest.carbsG : null;
+	const withheld = calories !== rest.calories || carbsG !== rest.carbsG;
+	return {
+		targets: { calories, proteinG: rest.proteinG, carbsG, fatG: rest.fatG },
+		judged: withheld ? null : rest,
+		withheld,
 	};
 }
