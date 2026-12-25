@@ -213,7 +213,7 @@ until `prod_config.json` changes.
 
 Budget: 10 kB a pose file, 1 MB for the folder and for the phone's bundle
 (10,000 and 1,000,000 bytes). 20 of the 21 drawings are 1.4 to 4.4 kB
-each, `step-up` is 9.3 kB (21 keyframes), and the bundle is 47 kB.
+each, `step-up` is 9.3 kB (21 keyframes), and the bundle is 50 kB.
 
 ## In the session player
 
