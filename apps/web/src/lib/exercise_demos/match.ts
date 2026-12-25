@@ -54,6 +54,17 @@ export function howtoReadable(howto: ExerciseHowto): boolean {
 	);
 }
 
+/**
+ * Whether a qualified person has checked the form. Only a `reviewed` naming
+ * who and when counts; anything else shows "not yet checked".
+ */
+export function howtoReviewed(howto: ExerciseHowto): boolean {
+	const r: unknown = howto.reviewed;
+	if (typeof r !== 'object' || r === null) return false;
+	const { by, on } = r as { by?: unknown; on?: unknown };
+	return typeof by === 'string' && by.trim() !== '' && typeof on === 'string' && on.trim() !== '';
+}
+
 /** Whether a pose file draws: a positive loop length and finite coordinates at the still pose. */
 export function demoDrawable(movement: DemoMovement): boolean {
 	try {

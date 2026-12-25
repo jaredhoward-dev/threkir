@@ -22,6 +22,7 @@
 <script lang="ts">
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import ExerciseDemo from '#lib/components/ExerciseDemo.svelte';
@@ -150,7 +151,8 @@
 	let demoFailed = $state(false);
 	$effect(() => {
 		let live = true;
-		loadExerciseDemos().then(
+		demoLibrary = null;
+		loadExerciseDemos(auth.user?.id ?? null).then(
 			(library) => {
 				if (live) demoLibrary = library;
 			},

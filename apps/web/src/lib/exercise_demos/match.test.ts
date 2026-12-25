@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { demoDrawable, howtoReadable, matchExerciseDemo, type ExerciseHowto } from './match';
+import { readFileSync } from 'node:fs';
+import { demoDrawable, howtoReadable, howtoReviewed, matchExerciseDemo, type ExerciseHowto } from './match';
 import { DEMO_SEGMENTS, type DemoMovement, type DemoSegment } from './pose';
 
 function standing(): Record<DemoSegment, number> {
@@ -109,4 +110,42 @@ test('a pose file that cannot be drawn is no match', () => {
 		matchExerciseDemo({ howtos: [howto('plank', 'plank', ['Plank'])], movements: [noFrames] }, 'Plank'),
 		null,
 	);
+});
+
+test('reviewed counts only when it names who and when', () => {
+	const base = howto('plank', 'plank', ['Plank']);
+	const withReviewed = (reviewed: unknown) => ({ ...base, reviewed }) as unknown as ExerciseHowto;
+	assert.equal(howtoReviewed(withReviewed({ by: 'A physiotherapist', on: '2027-01-15' })), true);
+	const missing: Partial<ExerciseHowto> = { ...base };
+	delete missing.reviewed;
+	assert.equal(howtoReviewed(missing as ExerciseHowto), false);
+	for (const not of [null, undefined, false, true, 'yes', 1, [], {}, { by: 'A physiotherapist' }, { on: '2027-01-15' }, { by: '', on: '2027-01-15' }, { by: 'A physiotherapist', on: ' ' }, { by: 1, on: 2 }]) {
+		assert.equal(howtoReviewed(withReviewed(not)), false, JSON.stringify(not));
+	}
+});
+
+interface MatchCases {
+	library: { movements: Record<string, DemoMovement>; howto: Record<string, ExerciseHowto> };
+	cases: { name: string; input: string; howto: string | null; demo: string | null }[];
+}
+
+test('the shared matcher cases, replayed (the phone replays the same file)', () => {
+	const shared: MatchCases = JSON.parse(
+		readFileSync(new URL('../../../../../fixtures/exercise_demo_match_cases.json', import.meta.url), 'utf8'),
+	);
+	const library = {
+		movements: Object.values(shared.library.movements),
+		howtos: Object.values(shared.library.howto),
+	};
+	assert.ok(shared.cases.length >= 10);
+	for (const c of shared.cases) {
+		const hit = matchExerciseDemo(library, c.input);
+		assert.deepEqual(
+			{ howto: hit?.howto.id ?? null, demo: hit?.movement.id ?? null },
+			{ howto: c.howto, demo: c.demo },
+			c.name,
+		);
+	}
+	for (const [id, file] of Object.entries(shared.library.movements)) assert.equal(file.id, id);
+	for (const [id, file] of Object.entries(shared.library.howto)) assert.equal(file.id, id);
 });
