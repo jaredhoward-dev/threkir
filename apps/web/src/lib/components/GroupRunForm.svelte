@@ -9,6 +9,7 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
+	import { MIN_PLACE_QUERY_LENGTH } from '#lib/routes/geocoding_math.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, quietFix } from '#lib/routes/map_view_memory.ts';
 	import {
 		GROUP_RUN_CADENCES,
@@ -167,21 +168,24 @@
 
 	async function findPlace() {
 		const term = place.trim();
-		if (!term || finding) return;
+		if (term.length < MIN_PLACE_QUERY_LENGTH || finding) return;
 		finding = true;
 		findError = null;
 		try {
 			const { geocodePlace } = await import('#lib/routes/geocoding.ts');
-			const hit = await geocodePlace(term, undefined, mapCenter ? { proximity: mapCenter } : undefined);
+			const outcome = await geocodePlace(term, undefined, mapCenter ? { proximity: mapCenter } : undefined);
+			const hit = outcome.status === 'ok' ? outcome.place : null;
 			if (hit) {
 				lat = hit.center.lat;
 				lng = hit.center.lng;
-			} else {
+			} else if (outcome.status === 'ok') {
 				findError = m('groupRun.placeNotFound');
+			} else if (outcome.status === 'unavailable') {
+				findError = m('groupRun.placeUnavailable');
 			}
 		} catch (e) {
 			console.warn('[group-run] place lookup failed', e);
-			findError = m('groupRun.placeNotFound');
+			findError = m('groupRun.placeUnavailable');
 		} finally {
 			finding = false;
 		}
@@ -358,7 +362,7 @@
 				type="button"
 				class="btn btn-secondary"
 				onclick={findPlace}
-				disabled={finding || place.trim() === ''}
+				disabled={finding || place.trim().length < MIN_PLACE_QUERY_LENGTH}
 				data-testid="group-run-place-find"
 			>
 				{m('groupRun.placeFind')}
