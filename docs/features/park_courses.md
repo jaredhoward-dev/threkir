@@ -1524,7 +1524,10 @@ course from the run* below).
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
   over `event_course_times`, names through `fetchGroupProfiles`, a nameless
   runner as their `Runner #XXXX` handle, each row opening the run), for the
-  occurrence `courseTimesPickedOccurrence` picks, as web does. The club
+  occurrence `courseTimesPickedOccurrence` picks, as web does. A failed
+  read of the times is announced to a screen reader (a live region on the
+  failure line, web's `role="alert"`); the loading and empty lines are not.
+  The club
   event form, creating and editing (an organiser's Edit event on the event
   screen, decisions § 3072), and the posted run form (posting and editing)
   carry the same picker (`EventParkCoursePicker` over

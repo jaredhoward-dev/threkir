@@ -30,6 +30,7 @@ const _registered = <String, (int, String)>{
   'lib/widgets/audience_sheet.dart': (1, 'the audience summary after a selection'),
   'lib/widgets/coach_assist_consent_switch.dart': (1, 'the save error after a toggle'),
   'lib/widgets/coach_share_sheet.dart': (1, 'the share error after a send'),
+  'lib/widgets/event_park_course_block.dart': (1, 'the failure line when a run\'s course times fail to load'),
   'lib/widgets/group_people_picker.dart': (1, 'the selected count after a pick'),
   'lib/widgets/import_failure_report.dart': (1, 'the failure summary when an import ends'),
   'lib/widgets/pre_run_status.dart': (2, 'the nearby course chip loading after a Run it tap, and the indoor run line after Running indoors? is tapped'),
