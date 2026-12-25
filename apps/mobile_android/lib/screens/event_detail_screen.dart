@@ -1720,6 +1720,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         )
                     : null,
                 runBusy: _loadingCourseRun,
+                runFilled: _racePrimary == null,
                 times: _courseTimes,
                 timesFailed: _courseTimesFailed,
                 onOpenRun: (runId) => Navigator.of(context).push(
@@ -2330,15 +2331,44 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         null => false,
       };
 
+  /// The race director's next control, while it is the thing to do and so
+  /// the page's one filled button (issue #1631 rule 6): Fire GO while a
+  /// host-started race is armed, and Arm race around the start of the
+  /// occurrence on screen. Null for everyone else and at any other time. End
+  /// race is never it: it ends the race and asks first.
+  _RaceAction? get _racePrimary {
+    final e = _event;
+    if (e == null ||
+        _club?.isRaceDirector != true ||
+        !isAthleticEventCategory(e.row.category) ||
+        _raceMode != SessionStartMode.hostGo) {
+      return null;
+    }
+    final status = _raceSession?.status ?? 'idle';
+    if (status == 'armed') return _RaceAction.go;
+    final active = _activeInstance;
+    if (active == null ||
+        !_canRsvp ||
+        (status != 'idle' && status != 'cancelled')) {
+      return null;
+    }
+    final now = DateTime.now();
+    final dueToArm = !now.isBefore(active.subtract(eventCourseRunIdleLead)) &&
+        now.isBefore(active.add(eventCourseRunAfter));
+    return dueToArm ? _RaceAction.arm : null;
+  }
+
   /// "I'm in", the page's one filled button until it is answered, and
-  /// outlined while Run this course is the filled one.
+  /// outlined while Run this course or the race director's next control is
+  /// the filled one.
   HeroCta _rsvpCta(AppLocalizations l10n, EventView e) {
     final current = _currentRsvp(e);
     return HeroCta(
       key: const Key('event-rsvp-going'),
       label: l10n.eventRsvpGoing,
       icon: current == 'going' ? Icons.check_circle : null,
-      outlined: current != null || _courseRunShown(e),
+      outlined:
+          current != null || _courseRunShown(e) || _racePrimary != null,
       // Off rather than spinning: the answer being sent may be Maybe or no.
       onPressed: _busy ? null : () => _rsvp('going'),
       secondary: _rsvpOthers(l10n, current),
@@ -2747,11 +2777,20 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               value: _autoApproveOnArm,
               onChanged: (v) => setState(() => _autoApproveOnArm = v ?? true),
             ),
-            FilledButton.tonalIcon(
-              onPressed: _raceBusy ? null : _armWithPreflight,
-              icon: const Icon(Icons.bolt),
-              label: Text(l10n.eventRaceArm),
-            ),
+            if (_racePrimary == _RaceAction.arm)
+              FilledButton.icon(
+                key: const ValueKey('race-arm'),
+                onPressed: _raceBusy ? null : _armWithPreflight,
+                icon: const Icon(Icons.bolt),
+                label: Text(l10n.eventRaceArm),
+              )
+            else
+              FilledButton.tonalIcon(
+                key: const ValueKey('race-arm'),
+                onPressed: _raceBusy ? null : _armWithPreflight,
+                icon: const Icon(Icons.bolt),
+                label: Text(l10n.eventRaceArm),
+              ),
           ] else if (status == 'armed') ...[
             Text(
               l10n.eventRaceArmedHint,
@@ -2765,7 +2804,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               overflowAlignment: OverflowBarAlignment.start,
               spacing: 8,
               children: [
-                FilledButton.tonalIcon(
+                FilledButton.icon(
+                  key: const ValueKey('race-go'),
                   onPressed: _raceBusy
                       ? null
                       : () => _raceMutation(_RaceAction.go),
