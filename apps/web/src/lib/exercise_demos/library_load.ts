@@ -6,6 +6,7 @@
  * while it is in flight share it, a loaded library is kept for the tab, and
  * a failed import is not kept: the next caller asks again.
  */
+import { thrownMessage } from '../core/supabase_error.ts';
 import type { DemoLibrary } from './match.ts';
 
 export type DemoLibraryImporter = () => Promise<DemoLibrary>;
@@ -24,7 +25,7 @@ export function demoLibraryLoader(importLibrary: DemoLibraryImporter): (gate: Pr
 					return library;
 				},
 				(e: unknown) => {
-					console.warn('exercise demos failed to load', e instanceof Error ? e.message : String(e));
+					console.warn('exercise demos failed to load', thrownMessage(e));
 					return null;
 				}
 			)
