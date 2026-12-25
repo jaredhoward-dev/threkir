@@ -8,8 +8,8 @@ with the gate on, so a connection lost after that does not take the figure
 away; a web page opened with no connection does not load at all
 (§ With no connection on web).
 
-**Status: built for the first routine (15 movements, 14 drawings) and off for
-everyone.** No drawing or text has been checked by someone qualified. The
+**Status: built for 22 movements (21 drawings): the first routine and seven more from the official routines, and off
+for everyone.** No drawing or text has been checked by someone qualified. The
 `exercise_demos` flag stays off until that check is done and the owner agrees
 (owner decision on #1692, 2026-12-22).
 
@@ -203,8 +203,8 @@ until `prod_config.json` changes.
 4. `node scripts/check_exercise_demos.mjs`, then `pnpm gen:exercise-demos`.
 
 Budget: 10 kB a pose file, 1 MB for the folder and for the phone's bundle
-(10,000 and 1,000,000 bytes). The first 14 drawings are 1.4 to 4.4 kB each and
-the bundle is 30 kB.
+(10,000 and 1,000,000 bytes). The 21 drawings are 1.4 to 4.4 kB each and
+the bundle is 47 kB.
 
 ## In the session player
 
@@ -265,7 +265,7 @@ What does not hold:
 ## What the first drawings cannot show
 
 A side view has no depth, and the skeleton's proportions are fixed. Known
-limits of the first 14, for whoever checks the form:
+limits of the 21, for whoever checks the form:
 
 - Curl-up: the hands under the low back cannot be seen.
 - Side plank: the supporting forearm is drawn along the floor.
@@ -275,10 +275,21 @@ limits of the first 14, for whoever checks the form:
   is longer than the thigh.
 - A head resting on the floor is tilted so the circle does not cut the floor.
 - The head cannot take the accent colour.
+- Glute stretch: drawn as one knee held and drawn in while lying down. The
+  pull across, towards the opposite shoulder, has no depth to show it.
+- Hip flexor stretch and ankle rocks: the tailbone tuck and the knee tracking
+  over the middle toes cannot be seen, and the two drawings look alike.
+- Hamstring stretch: the flat back is a straight line by construction, so the
+  drawing cannot show the rounding the text warns about.
+- Calf stretch: only the straight-knee hold is drawn; the bent-knee second
+  hold is in the text only.
+- Single-leg calf raise: the free leg is the far, muted one, tucked behind.
 
 ## Still owed
 
-On #1692: the form check by a qualified person, the rest of the catalogue,
+On #1692: the form check by a qualified person, the three official routine
+movements with no file yet (Bulgarian Split Squat, Hip Thrust and Romanian
+Deadlift, which need a bench or a load), the rest of the catalogue,
 equipment (barbell, cable, machine), translation of the how-to text, the
 figure wherever a movement is picked outside the session player, and a first
 look at the figures moving in a browser and on a phone (none has been seen
