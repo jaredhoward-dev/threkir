@@ -26,7 +26,10 @@ const FORMS = [
 	'lib/components/GymEditor.svelte',
 	'lib/components/RoutineEditor.svelte',
 	'lib/components/RunEditor.svelte',
-	'routes/runs/[id]/+page.svelte'
+	'routes/gym/routines/[id]/+page.svelte',
+	'routes/plans/[id]/+page.svelte',
+	'routes/runs/[id]/+page.svelte',
+	'routes/sessions/[id]/+page.svelte'
 ];
 
 const CONTROLS = new Set(['input', 'select', 'textarea']);
