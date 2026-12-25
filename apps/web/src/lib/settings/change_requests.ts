@@ -522,6 +522,15 @@ function settingText(r: ChangeRequest, w: Wording): ChangeText {
 	return { lines, partial: r.partial };
 }
 
+/// Whether an answer changed a display setting on the server, so the app-wide
+/// units and the saved settings are read again at once. Only an approval that
+/// was applied and an undo that was made do; a refusal, a stale or expired
+/// request and every other kind leave the settings as they were.
+export function settingChanged(kind: string, press: 'approve' | 'refuse' | 'undo', answer: unknown): boolean {
+	if (kind !== 'setting') return false;
+	return press === 'approve' ? answer === 'applied' : press === 'undo' && answer === 'undone';
+}
+
 /// What a waiting or applied edit changes. What it leaves alone is left out,
 /// but for a field of a run the app asked to set to what it already is.
 export function changeText(r: ChangeRequest, w: Wording): ChangeText {
