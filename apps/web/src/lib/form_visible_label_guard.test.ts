@@ -29,7 +29,8 @@ const FORMS = [
 	'routes/gym/routines/[id]/+page.svelte',
 	'routes/plans/[id]/+page.svelte',
 	'routes/runs/[id]/+page.svelte',
-	'routes/sessions/[id]/+page.svelte'
+	'routes/sessions/[id]/+page.svelte',
+	'routes/settings/gear/+page.svelte'
 ];
 
 const CONTROLS = new Set(['input', 'select', 'textarea']);
