@@ -139,9 +139,11 @@ class AppTheme {
         shadowColor: ink,
       ),
       filledButtonTheme: FilledButtonThemeData(
+        // No colours here: FilledButton.tonal reads this theme too, so a
+        // fill set here paints every tonal button as the primary. A filled
+        // button takes the scheme's primary pair, a tonal one its
+        // secondaryContainer pair.
         style: FilledButton.styleFrom(
-          backgroundColor: coralDeep,
-          foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -345,9 +347,11 @@ class AppTheme {
         shadowColor: night,
       ),
       filledButtonTheme: FilledButtonThemeData(
+        // No colours here: FilledButton.tonal reads this theme too, so a
+        // fill set here paints every tonal button as the primary. A filled
+        // button takes the scheme's primary pair, a tonal one its
+        // secondaryContainer pair.
         style: FilledButton.styleFrom(
-          backgroundColor: coral,
-          foregroundColor: onCoral,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

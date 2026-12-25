@@ -8,15 +8,25 @@ final Finder _controls = find.byWidgetPredicate((w) =>
     w is RawChip);
 
 /// The filled buttons a page draws outside its dialogs and sheets (issue
-/// #1631, rule 6). A tonal button is a [FilledButton] too, so the fill is
-/// read from the `Material` the button draws: anything but the tonal fill
-/// counts. A disabled button draws the same grey either way, so it counts.
+/// #1631, rule 6), under the theme the test pumped: pump `AppTheme`, since a
+/// theme can repaint a tonal button and a bare `MaterialApp` cannot show it.
+/// A tonal button is a [FilledButton] too, so an enabled one is read from the
+/// `Material` it draws: anything but the theme's tonal fill counts. Disabled,
+/// both variants draw the same grey, so the variant is read from the button's
+/// own default style instead.
 List<FilledButton> filledPrimaries(WidgetTester tester) {
   final filled = <FilledButton>[];
   for (final element
       in find.byWidgetPredicate((w) => w is FilledButton).evaluate()) {
     if (element.findAncestorWidgetOfExactType<Dialog>() != null ||
         element.findAncestorWidgetOfExactType<BottomSheet>() != null) {
+      continue;
+    }
+    final button = element.widget as FilledButton;
+    final tonalFill = Theme.of(element).colorScheme.secondaryContainer;
+    if (!button.enabled) {
+      final rest = button.defaultStyleOf(element).backgroundColor?.resolve({});
+      if (rest != tonalFill) filled.add(button);
       continue;
     }
     Material? surface;
@@ -31,9 +41,7 @@ List<FilledButton> filledPrimaries(WidgetTester tester) {
     }
 
     element.visitChildren(visit);
-    if (surface?.color != Theme.of(element).colorScheme.secondaryContainer) {
-      filled.add(element.widget as FilledButton);
-    }
+    if (surface?.color != tonalFill) filled.add(button);
   }
   return filled;
 }
