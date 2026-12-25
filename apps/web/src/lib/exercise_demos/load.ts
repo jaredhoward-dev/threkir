@@ -13,6 +13,7 @@ import { localStore } from '../core/browser_storage.ts';
 import { supabase } from '../core/supabase';
 import { supabaseErrorFields, thrownMessage } from '../core/supabase_error';
 import { settleExerciseDemosGate, type GateRead } from './gate.ts';
+import { demoLibraryLoader } from './library_load.ts';
 import type { DemoLibrary } from './match.ts';
 
 let probe: { userId: string | null; answer: Promise<boolean> } | null = null;
@@ -41,13 +42,13 @@ export function exerciseDemosEnabled(userId: string | null): Promise<boolean> {
 	return answer;
 }
 
-/** The pose and how-to files, or null while the gate is off for [userId] or anything fails. */
-export async function loadExerciseDemos(userId: string | null): Promise<DemoLibrary | null> {
-	if (!(await exerciseDemosEnabled(userId))) return null;
-	try {
-		return (await import('./library.ts')).DEMO_LIBRARY;
-	} catch (e) {
-		console.warn('exercise demos failed to load', thrownMessage(e));
-		return null;
-	}
+const library = demoLibraryLoader(async () => (await import('./library.ts')).DEMO_LIBRARY);
+
+/**
+ * The pose and how-to files, or null while the gate is off for [userId] or
+ * the chunk could not be fetched. A failed fetch is not kept: the next call
+ * asks for the chunk again (`library_load.ts`).
+ */
+export function loadExerciseDemos(userId: string | null): Promise<DemoLibrary | null> {
+	return library(exerciseDemosEnabled(userId));
 }
