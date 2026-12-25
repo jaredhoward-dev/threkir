@@ -17448,6 +17448,10 @@
   "@shareCardExport": {
     "description": "Button to export a run to a file format"
   },
+  "shareCardExportGpxNote": "Comes back in as a route, not as a run",
+  "@shareCardExportGpxNote": {
+    "description": "Second line under GPX in the run share card's Export menu: the file can be imported again only as a route"
+  },
   "shareCardShareLink": "Share link",
   "@shareCardShareLink": {
     "description": "Button in the run share sheet that shares the run's web link; it asks who may see the run first"

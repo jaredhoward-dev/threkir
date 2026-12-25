@@ -3521,6 +3521,7 @@
   "errorStateRetry": "Tentar novamente",
   "shareCardRunTitle": "Compartilhar corrida",
   "shareCardExport": "Exportar",
+  "shareCardExportGpxNote": "Volta a ser importado como rota, não como corrida",
   "shareCardShareLink": "Compartilhar link",
   "shareCardMark": "Mostrar o logo da Threkir",
   "shareCardImage": "Imagem",

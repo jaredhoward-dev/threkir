@@ -2374,6 +2374,61 @@ void main() {
       );
     });
 
+    group('a GPX-only download from before it had a manifest', () {
+      const runId = '0b6f1c1e-5a53-4a52-9d0b-3f1d7c9a2e11';
+      String gpxBy(String creator) =>
+          '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="$creator" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk><trkseg><trkpt lat="38.03" lon="-78.48"/></trkseg></trk>\n</gpx>\n';
+      Archive zipOf(Map<String, String> members) {
+        final archive = Archive();
+        members.forEach((name, body) {
+          final bytes = utf8.encode(body);
+          archive.addFile(ArchiveFile(name, bytes.length, bytes));
+        });
+        return ZipDecoder().decodeBytes(ZipEncoder().encode(archive));
+      }
+
+      test('is refused by name, at the root and one folder down', () async {
+        for (final root in ['', 'run-export/', r'run-export\']) {
+          final sep = root.endsWith(r'\') ? r'\' : '/';
+          await zipFile.writeAsBytes(ZipEncoder().encode(zipOf({
+            '${root}runs.json': '[]',
+            '${root}runs$sep$runId.gpx': gpxBy('Runonward'),
+          })));
+          await expectLater(
+            BackupService(api: _OfflineApi())
+                .restore(zipFile: zipFile, runStore: runStore),
+            throwsA(isA<ImportRefused>()
+                .having((e) => e.kind, 'kind', ImportRefusalKind.gpxDownload)),
+            reason: 'root "$root"',
+          );
+        }
+      });
+
+      test("the member name and the creator must both be this app's", () {
+        bool isOurs(Map<String, String> members) =>
+            isManifestlessGpxDownload(zipOf(members));
+        expect(isOurs({'runs/$runId.gpx': gpxBy('Runonward')}), isTrue);
+        expect(isOurs({'runs/$runId.gpx': gpxBy('Threkir')}), isTrue);
+        expect(isOurs({'runs/$runId.gpx': gpxBy('Garmin Connect')}), isFalse);
+        expect(
+            isOurs({
+              'runs/$runId.gpx':
+                  '<gpx><metadata><name>creator="Threkir"</name></metadata></gpx>'
+            }),
+            isFalse);
+        expect(isOurs({'activities/12345678901.gpx': gpxBy('Threkir')}),
+            isFalse);
+        expect(
+            isOurs({
+              'DI_CONNECT/DI-Connect-Fitness/activity_1.gpx': gpxBy('Runonward')
+            }),
+            isFalse);
+        expect(isOurs({'a/b/runs/$runId.gpx': gpxBy('Runonward')}), isFalse);
+        expect(isOurs({'runs/morning.gpx': gpxBy('Runonward')}), isFalse);
+        expect(isOurs({'runs.json': '[]'}), isFalse);
+      });
+    });
+
     test('the owner of a backslash-named backup is still read', () async {
       final zip = renamed(
           buildBackupZip(manifestOverride: {

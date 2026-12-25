@@ -13282,6 +13282,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareCardExport => 'Export';
 
   @override
+  String get shareCardExportGpxNote => 'Comes back in as a route, not as a run';
+
+  @override
   String get shareCardShareLink => 'Share link';
 
   @override

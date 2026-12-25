@@ -1137,10 +1137,23 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
                   ),
                 PopupMenuButton<String>(
                   onSelected: _busy ? null : _shareFile,
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'gpx', child: Text('GPX')),
-                    PopupMenuItem(value: 'tcx', child: Text('TCX')),
-                    PopupMenuItem(value: 'fit', child: Text('FIT')),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'gpx',
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('GPX'),
+                          Text(
+                            l10n.shareCardExportGpxNote,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(value: 'tcx', child: Text('TCX')),
+                    const PopupMenuItem(value: 'fit', child: Text('FIT')),
                   ],
                   child: TextButton.icon(
                     onPressed: _busy ? null : () {},

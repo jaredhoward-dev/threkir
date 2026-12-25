@@ -13423,6 +13423,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get shareCardExport => 'Exportieren';
 
   @override
+  String get shareCardExportGpxNote =>
+      'Lässt sich wieder als Route importieren, nicht als Lauf';
+
+  @override
   String get shareCardShareLink => 'Link teilen';
 
   @override
