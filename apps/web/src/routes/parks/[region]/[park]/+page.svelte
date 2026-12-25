@@ -916,7 +916,8 @@
 	   as tall as the screen less the map, and scrolls inside past that. */
 	@media (max-width: 63.99rem) {
 		:global(html) {
-			scroll-padding-bottom: var(--park-preview-space, 0px);
+			--park-preview-space: 0px;
+			scroll-padding-bottom: var(--park-preview-space);
 		}
 		.preview {
 			position: fixed;
