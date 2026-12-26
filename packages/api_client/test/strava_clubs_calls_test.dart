@@ -88,7 +88,7 @@ void main() {
     });
 
     test('a failed call throws', () async {
-      fake.answerByPath[_fnPath] = (502, {'error': 'strava_unavailable'});
+      fake.answerByPath[_fnPath] = (503, {'error': 'strava_unavailable'});
       await expectLater(
           api.fetchMyStravaClubs(), throwsA(isA<FunctionException>()));
     });
@@ -115,7 +115,7 @@ void main() {
       (403, 'not_club_admin', StravaClubLinkError.notClubAdmin),
       (401, 'refresh_failed', StravaClubLinkError.reconnect),
       (400, 'strava_not_connected', StravaClubLinkError.reconnect),
-      (502, 'strava_unavailable', StravaClubLinkError.unavailable),
+      (503, 'strava_unavailable', StravaClubLinkError.unavailable),
       (503, 'strava_rate_limited', StravaClubLinkError.rateLimited),
       (500, 'link_failed', StravaClubLinkError.generic),
     ]) {
