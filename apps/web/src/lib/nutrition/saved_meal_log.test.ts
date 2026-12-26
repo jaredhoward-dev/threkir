@@ -46,14 +46,12 @@ interface Case {
 
 const fixture: { cases: Case[] } = JSON.parse(readFileSync(FIXTURE, 'utf-8'));
 
-/// One tap of "Log". A meal the runner names replaces the saved ones, as the
-/// phone's log form does; with none the saved ones stand, as on this page.
+/// One tap of "Log" (decisions § 3353).
 function oneTap(c: Case): TemplateLogInput[] {
-	const slot = (saved: MealSlot | null | undefined) => (c.meal_slot === null ? (saved ?? null) : null);
 	const items = c.saved.items.map((it, position) => ({
 		position,
 		itemName: it.item_name,
-		mealSlot: slot(it.meal_slot),
+		mealSlot: it.meal_slot ?? null,
 		quantity: it.quantity,
 		calories: it.calories,
 		proteinG: it.protein_g,
@@ -61,7 +59,7 @@ function oneTap(c: Case): TemplateLogInput[] {
 		fatG: it.fat_g,
 		externalId: it.external_id,
 	}));
-	const plan = { name: c.saved.name, mealSlot: slot(c.saved.meal_slot) };
+	const plan = { name: c.saved.name, mealSlot: c.saved.meal_slot };
 	if (c.saved.kind === 'meal') return entriesFromTemplate({ ...plan, items }, c.meal_slot);
 	const one = logInputFromRecipe({ ...plan, servings: c.saved.servings, ingredients: items }, c.meal_slot);
 	return one ? [one] : [];

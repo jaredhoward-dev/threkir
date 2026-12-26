@@ -15918,8 +15918,8 @@ function fetchEstimatedFoodKeys(userId: string): Promise<Set<string>> {
 
 /// Log every item of a template as a food_log entry at `startedAt` (default
 /// now), one round-trip. Returns the count logged. This is the one-tap
-/// "Log meal template" path; the slot/item shaping (item → template-default →
-/// `slotOverride`, position order) is the pure `entriesFromTemplate` parity
+/// "Log meal template" path; the slot/item shaping (`slotOverride` → item →
+/// template-default, position order) is the pure `entriesFromTemplate` parity
 /// helper so the resolution can't drift from the mobile twin.
 export async function logMealTemplate(
 	detail: MealTemplateDetail,

@@ -244,22 +244,22 @@ test('logInputFromRecipe yields one entry with the recipe name + summed macros',
 	assert.equal(input.productRef, null);
 });
 
-test('logInputFromRecipe uses the recipe default slot over the override', () => {
+test('logInputFromRecipe uses the override slot over the recipe default', () => {
 	const input = logInputFromRecipe(recipe([ing(0, 'A', { calories: 1 })], { mealSlot: 'dinner' }), 'lunch');
-	assert.equal(input?.mealSlot, 'dinner');
+	assert.equal(input?.mealSlot, 'lunch');
 });
 
-test('logInputFromRecipe falls back to the override slot when no default', () => {
-	const input = logInputFromRecipe(recipe([ing(0, 'A', { calories: 1 })]), 'snack');
-	assert.equal(input?.mealSlot, 'snack');
+test('logInputFromRecipe keeps the recipe default slot with no override', () => {
+	const input = logInputFromRecipe(recipe([ing(0, 'A', { calories: 1 })], { mealSlot: 'dinner' }));
+	assert.equal(input?.mealSlot, 'dinner');
 });
 
 test('logInputFromRecipe ignores an invalid override slot', () => {
 	const input = logInputFromRecipe(
-		recipe([ing(0, 'A', { calories: 1 })]),
+		recipe([ing(0, 'A', { calories: 1 })], { mealSlot: 'dinner' }),
 		'brunch' as unknown as 'lunch',
 	);
-	assert.equal(input?.mealSlot, null);
+	assert.equal(input?.mealSlot, 'dinner');
 });
 
 test('logInputFromRecipe empty recipe yields null', () => {
