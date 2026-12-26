@@ -44,6 +44,17 @@ test('/admin/reports reads the source out of the course note and out of each his
 	assert.doesNotMatch(panel, /\{h\.note\}/);
 });
 
+test('/admin/park-alerts/activity reads the source out of the note, and links it only when the row links no alert', () => {
+	const page = readFileSync(
+		fileURLToPath(new URL('../../routes/admin/park-alerts/activity/+page.svelte', import.meta.url)),
+		'utf8',
+	);
+	assert.match(page, /\{@const note = readClosureNote\(row\.note\)\}/);
+	assert.match(page, /\{@const noteSource = row\.url \? null : note\.source\}/);
+	assert.match(page, /<ClosureSourceLink source=\{noteSource\} \/>/);
+	assert.doesNotMatch(page, /\{row\.note\}/);
+});
+
 test('a note with no source is left whole', () => {
 	for (const note of ['Bridge out past the second ford.', 'Source of the creek is flooded, see https://example.org/x']) {
 		assert.deepEqual(readClosureNote(note), { text: note, source: null });

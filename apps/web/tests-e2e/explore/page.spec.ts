@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { expectStackSeat } from '../fixtures/map-seat';
+import { insertEvent } from '../fixtures/simulate';
 
 /**
  * Explore (issue #1558) is one map with layers on the shared MapBrowsePage
@@ -27,6 +28,7 @@ const PARK_PATH = `/parks/us-va/${PARK_SLUG}`;
 
 let parkId: string | null = null;
 let segmentId: string | null = null;
+let courseId: string | null = null;
 
 test.beforeAll(async () => {
 	const admin = getAdminClient();
@@ -65,15 +67,20 @@ test.beforeAll(async () => {
 		.single();
 	if (seg.error) throw seg.error;
 	segmentId = seg.data.id;
-	const course = await admin.from('park_courses').insert({
-		park_id: parkId,
-		global_segment_id: segmentId,
-		slug: 'loop',
-		course_shape: 'loop',
-		geometry_source: 'osm',
-		checkpoints: [],
-	});
+	const course = await admin
+		.from('park_courses')
+		.insert({
+			park_id: parkId,
+			global_segment_id: segmentId,
+			slug: 'loop',
+			course_shape: 'loop',
+			geometry_source: 'osm',
+			checkpoints: [],
+		})
+		.select('id')
+		.single();
 	if (course.error) throw course.error;
+	courseId = course.data.id;
 });
 
 test.afterAll(async () => {
@@ -383,6 +390,45 @@ test.describe('Explore does what the old map pages did', () => {
 		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', '/clubs/e2e-riverside');
 		await page.reload();
 		await expect(page).toHaveURL(/show=events/);
+	});
+
+	test('an event that names a park course says so on its club card, and one that does not says nothing (issue #1627)', async ({
+		context,
+		page,
+	}) => {
+		const admin = getAdminClient();
+		const club = await admin
+			.from('clubs')
+			.insert({
+				owner_id: USER_A.id,
+				name: `E2E Explore Club ${TAG}`,
+				slug: `e2e-explore-club-${TAG}`,
+				is_public: true,
+				location_point: `SRID=4326;POINT(${LNG} ${LAT})`,
+			})
+			.select('id')
+			.single();
+		if (club.error) throw club.error;
+		try {
+			const onCourse = await insertEvent({ club_id: club.data.id, author_id: USER_A.id, title: 'E2E Explore Course Run' });
+			const plain = await insertEvent({ club_id: club.data.id, author_id: USER_A.id, title: 'E2E Explore Plain Run' });
+			const named = await admin.from('events').update({ park_course_id: courseId }).eq('id', onCourse);
+			if (named.error) throw named.error;
+
+			await setStorageOnLoad(context, { local: { explore_map_last_view: `${LAT},${LNG},12` } });
+			await page.goto('/explore?show=events&view=list');
+			await page.getByTestId(`explore-row-events-${club.data.id}`).click({ timeout: 15_000 });
+			await expect(
+				page.getByTestId(`explore-card-event-${onCourse}`).getByTestId('explore-card-event-course'),
+			).toHaveText(`Runs Explore Loop ${TAG}`);
+			await expect(page.getByTestId(`explore-card-event-${plain}`)).toBeVisible();
+			await expect(
+				page.getByTestId(`explore-card-event-${plain}`).getByTestId('explore-card-event-course'),
+			).toHaveCount(0);
+		} finally {
+			await admin.from('events').delete().eq('club_id', club.data.id);
+			await admin.from('clubs').delete().eq('id', club.data.id);
+		}
 	});
 
 	test('Heat offers "Where you\'ve run" when signed in, and club pins', async ({ page }) => {

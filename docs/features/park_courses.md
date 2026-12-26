@@ -3030,7 +3030,8 @@ page check below.
 - **What the jobs did** at `/admin/park-alerts/activity` (web, admins; linked
   from `/admin/park-alerts`), over 7, 30, 90 or 365 days: every status change
   with no actor, with its source (an alert, failing runs, a season), note and
-  alert link; the closures and the reopenings held back by their flags (each
+  alert link (the address in a sweep closure's note is never printed, and is
+  the link only when the change is tied to no alert, decisions § 3361); the closures and the reopenings held back by their flags (each
   would-be closure with its alert, its course and the trail the alert closes,
   decisions § 3344), with a line saying whether each flag is on; and the
   alerts first seen

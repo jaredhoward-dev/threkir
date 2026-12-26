@@ -113,10 +113,16 @@ for (const c of fixture.cases) {
 	});
 }
 
-test('the cases cover a meal, a recipe, a part serving, a missing nutrient and an empty one', () => {
+test('the cases cover a meal, a recipe, a meal chosen over the saved one, a part serving, a missing nutrient and an empty one', () => {
 	const has = (p: (c: Case) => boolean) => fixture.cases.some(p);
 	assert.ok(has((c) => c.saved.kind === 'meal' && c.servings === 1));
 	assert.ok(has((c) => c.saved.kind === 'recipe' && c.servings === 1 && c.saved.servings > 1));
+	for (const kind of ['meal', 'recipe']) {
+		assert.ok(
+			has((c) => c.saved.kind === kind && !!c.saved.meal_slot && !!c.meal_slot && c.saved.meal_slot !== c.meal_slot),
+			kind,
+		);
+	}
 	assert.ok(has((c) => c.saved.kind === 'meal' && c.servings % 1 !== 0));
 	assert.ok(has((c) => c.saved.kind === 'recipe' && c.servings % 1 !== 0));
 	assert.ok(has((c) => c.expect.some((e) => e.carbs_g === null || e.fat_g === null)));

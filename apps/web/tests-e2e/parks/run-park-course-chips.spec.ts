@@ -128,6 +128,39 @@ test.describe('run detail park course chips', () => {
 			await expect(error).toHaveCount(0);
 		});
 
+		test('a second press while Retry is loading asks for nothing', async ({ page, mockRoute }) => {
+			let fail = true;
+			let asked = 0;
+			let release!: () => void;
+			const held = new Promise<void>((resolve) => (release = resolve));
+			await mockRoute(page, '**/rest/v1/rpc/run_park_course_times*', async (route) => {
+				if (fail) {
+					await route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' });
+					return;
+				}
+				asked += 1;
+				await held;
+				await route.fallback();
+			});
+			await page.goto(`/runs/${runId}`);
+			const error = page.getByTestId('run-park-courses-error');
+			const retry = error.getByRole('button', { name: 'Retry' });
+			await expect(retry).toHaveAttribute('aria-busy', 'false', { timeout: 20_000 });
+
+			fail = false;
+			await retry.press('Enter');
+			await expect(retry).toHaveAttribute('aria-disabled', 'true');
+			await expect.poll(() => asked).toBe(1);
+			await retry.press('Enter');
+			await expect(retry).toHaveAttribute('aria-busy', 'true');
+			release();
+
+			const chip = page.getByTestId('run-park-course-chip');
+			await expect(chip).toBeFocused({ timeout: 20_000 });
+			await expect(error).toHaveCount(0);
+			expect(asked).toBe(1);
+		});
+
 		test('a run with no park course shows no chips', async ({ page }) => {
 			const admin = getAdminClient();
 			await admin.from('park_courses').delete().eq('park_id', parkId);

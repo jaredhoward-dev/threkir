@@ -7,10 +7,12 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
 	import { amIAdmin, fetchParkAlertActivity } from '#lib/core/data.ts';
 	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
+	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import {
 		ACTIVITY_PERIODS,
 		isQuiet,
@@ -227,6 +229,8 @@
 					{:else}
 						<ul class="rows">
 							{#each activity.changes as row (row.id)}
+								{@const note = readClosureNote(row.note)}
+								{@const noteSource = row.url ? null : note.source}
 								<li
 									class="card-elevated"
 									data-testid="park-activity-change-row"
@@ -243,7 +247,12 @@
 										</strong>
 										· {t(sourceLabel[row.source])}
 									</p>
-									{#if row.note}<p class="muted">{row.note}</p>{/if}
+									{#if note.text || noteSource}
+										<p class="muted">
+											{note.text}
+											{#if noteSource}<ClosureSourceLink source={noteSource} />{/if}
+										</p>
+									{/if}
 									{@render source(row)}
 								</li>
 							{/each}
