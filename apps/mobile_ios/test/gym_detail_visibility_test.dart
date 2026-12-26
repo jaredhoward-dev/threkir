@@ -136,6 +136,7 @@ void main() {
     await pumpUntil(tester, () => !tester.any(find.text(l10n.gymKeptBoth)),
         describe: 'the notice to go');
     expect(store.byId(id)!.notice, isNull);
+    await pumpUntilStoreWritesSettle(tester);
   });
 
   testWidgets('detail shows Private chip + make-public toggle flips the store',
