@@ -182,6 +182,8 @@ const READS: Readonly<Record<string, unknown>> = {
     activities_left_out: false,
   },
   'progress.challenges': { time_zone: null, challenges: [] },
+  'trainingWrites.undoableRuns': new Set<string>(),
+  'gymLog.undoableWorkouts': new Set<string>(),
   'ownData.waitingChanges': [],
   'savedMeals.list': { saved_meals: [], truncated: false },
   'savedMeals.get': { saved_meal_id: ID, kind: 'meal', per_serving: {}, missing: [], food_list: [] },

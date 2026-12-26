@@ -12,7 +12,7 @@
 --   6. The switch off and a revoked connection refuse; only mcp_connector and
 --      service_role may call it.
 begin;
-select plan(28);
+select plan(29);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -143,6 +143,8 @@ select is((select count from rate_limits where user_id = '3d400000-0000-4000-800
   3, 'or spent one of the day''s logs, which gym workouts share');
 select pg_temp.act_as('app');
 set local role mcp_connector;
+select is((select workout_id from mcp_undoable_gym_workouts(array(select v from ids where k = 'eighty'))), (select v from ids where k = 'eighty'),
+  'the app is told it can take back a session it logged');
 select lives_ok($$ select mcp_undo_gym_workout((select v from ids where k = 'eighty')) $$, 'undo_gym_workout takes a logged session back');
 reset role;
 select is((select count(*)::integer from gym_workouts where id = (select v from ids where k = 'eighty')), 0, 'and it is gone from the log');

@@ -355,6 +355,11 @@ const handler = makeMcpHandler({
       const row = data as { id: string; started_at: string };
       return { workout_id: row.id, started_at: row.started_at, ...restorableOf(data) };
     },
+    undoableWorkouts: async (token, workoutIds) => {
+      const { data, error } = await userClient(token).rpc('mcp_undoable_gym_workouts', { p_workout_ids: workoutIds });
+      if (error) throw new Error(error.code ?? 'undoable_gym_workouts_read_failed');
+      return new Set((data ?? []).map((r) => r.workout_id));
+    },
   },
   // Off unless the `mcp_gym_log_write` feature flag is on (decisions § 3283).
   sessionLog: {
@@ -583,6 +588,11 @@ const handler = makeMcpHandler({
       if (error) throw trainingWriteFailure(error, 'manual_run_undo_failed');
       const row = data as { id: string; started_at: string; repeated: boolean };
       return { run_id: row.id, started_at: row.started_at, repeated: row.repeated === true, ...restorableOf(data) };
+    },
+    undoableRuns: async (token, runIds) => {
+      const { data, error } = await userClient(token).rpc('mcp_undoable_runs', { p_run_ids: runIds });
+      if (error) throw new Error(error.code ?? 'undoable_runs_read_failed');
+      return new Set((data ?? []).map((r) => r.run_id));
     },
   },
   // While `mcp_training_load_read` is on (decisions § 3203).

@@ -16,7 +16,7 @@
 --   7. The daily cap, the switch off and a revoked connection refuse.
 --   8. Only mcp_connector and service_role may call the two functions.
 begin;
-select plan(69);
+select plan(72);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -44,6 +44,8 @@ insert into gym_routines (id, author_id, title, exercise_count) values
 
 create temporary table ids (k text primary key, v uuid) on commit drop;
 grant all on ids to mcp_connector, authenticated;
+create temporary table told (k text primary key, v text[]) on commit drop;
+grant all on told to mcp_connector;
 
 create function pg_temp.act_as(p_who text) returns void language sql as $$
   select set_config('request.jwt.claims', case p_who
@@ -72,6 +74,13 @@ $$;
 
 create function pg_temp.workouts_of_a() returns integer language sql as $$
   select count(*)::integer from public.gym_workouts where user_id = '3b200000-0000-4000-8000-0000000000a1';
+$$;
+
+-- The keys of `ids` whose workout the calling app is told it can take back.
+create function pg_temp.undoable() returns text[] language sql as $$
+  select coalesce(array_agg(i.k order by i.k), '{}')
+    from mcp_undoable_gym_workouts(array(select v from ids union all select '3b200000-0000-4000-8000-000000000111'::uuid)) u
+    left join ids i on i.v = u.workout_id;
 $$;
 
 grant usage on schema extensions to mcp_connector;
@@ -237,6 +246,8 @@ select isnt(pg_temp.records(), (select records from before_undo), 'its records s
 reset role;
 select pg_temp.act_as('app');
 set local role mcp_connector;
+select is(pg_temp.undoable(), array['kg', 'lb', 'other-day', 'undo'],
+  'the app is told it can take back every workout it logged, and not one the runner typed');
 select is((select id from mcp_undo_gym_workout((select v from ids where k = 'undo'))), (select v from ids where k = 'undo'),
   'the undo removes it');
 reset role;
@@ -266,6 +277,8 @@ set local role mcp_connector;
 select throws_ok($$ select mcp_undo_gym_workout((select v from ids where k = 'mine')) $$, 'MCPN1',
   'This app logged no gym workout with that id, or it is removed already. A connected app can remove only a workout it logged itself; the runner deletes others in Threkir.',
   'another connected app''s workout is refused');
+insert into ids select 'by-c2', id from mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0033', '{"started_at": "2024-03-16T18:00:00Z"}'));
+select is(pg_temp.undoable(), array['by-c2'], 'and that app is told only of the one it logged');
 reset role;
 select pg_temp.act_as('app');
 update private.mcp_gym_workout_requests set client_id = null where request_id = 'pgtap-glog-0031';
@@ -318,6 +331,10 @@ select throws_ok($$ select mcp_undo_gym_workout((select v from ids where k = 'ot
   'The runner has shared this workout, so a connected app cannot remove it; the runner can delete it in Threkir.',
   'nor one the runner has shared');
 reset role;
+set local role mcp_connector;
+insert into ids select 'untouched', id from mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0034', '{"started_at": "2024-03-18T18:00:00Z"}'));
+insert into told select 'on', pg_temp.undoable();
+reset role;
 select is((select count(*)::integer from gym_workouts where id in (select v from ids where k in ('kg', 'lb', 'other-day'))), 3,
   'all three are still there');
 
@@ -334,6 +351,7 @@ select is((select row(f -> 'gym_log_write', f -> 'gym_write')::text from mcp_too
 select throws_ok($$ select mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0041')) $$, 'MCPF1',
   'Logging gym workouts from a connected app is not switched on.', 'the switch off refuses a log');
 select throws_ok($$ select mcp_undo_gym_workout((select v from ids where k = 'kg')) $$, 'MCPF1', null, 'and an undo');
+insert into told select 'switched off', pg_temp.undoable();
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_gym_log_write';
 select pg_temp.act_as('revoked');
@@ -341,16 +359,21 @@ set local role mcp_connector;
 select throws_ok($$ select mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0042')) $$, 'MCPF1',
   'Access to Threkir was revoked or has expired; reconnect the connector.', 'a revoked connection cannot log');
 select throws_ok($$ select mcp_undo_gym_workout((select v from ids where k = 'kg')) $$, 'MCPF1', null, 'or undo');
+insert into told select 'disconnected', pg_temp.undoable();
+reset role;
+select is((select jsonb_object_agg(k, v) from told), '{"on": ["untouched"], "switched off": [], "disconnected": []}'::jsonb,
+  'of every workout here, the app is told it can take back only the untouched one, and only while an undo would be let through');
 
 -- ── 8. Grants ──
 reset role;
 select is(
   array(select f || ' ' || r
           from unnest(array['anon', 'authenticated', 'mcp_connector', 'service_role']) r,
-               unnest(array['public.mcp_log_gym_workout(jsonb)', 'public.mcp_undo_gym_workout(uuid)']) f
+               unnest(array['public.mcp_log_gym_workout(jsonb)', 'public.mcp_undo_gym_workout(uuid)', 'public.mcp_undoable_gym_workouts(uuid[])']) f
          where has_function_privilege(r, f, 'execute') order by 1),
   array['public.mcp_log_gym_workout(jsonb) mcp_connector', 'public.mcp_log_gym_workout(jsonb) service_role',
-        'public.mcp_undo_gym_workout(uuid) mcp_connector', 'public.mcp_undo_gym_workout(uuid) service_role'],
+        'public.mcp_undo_gym_workout(uuid) mcp_connector', 'public.mcp_undo_gym_workout(uuid) service_role',
+        'public.mcp_undoable_gym_workouts(uuid[]) mcp_connector', 'public.mcp_undoable_gym_workouts(uuid[]) service_role'],
   'only the connector and the service role may call them');
 
 select * from finish();

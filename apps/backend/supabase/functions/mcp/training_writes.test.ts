@@ -53,6 +53,7 @@ function setup(o: Opts = {}) {
         repeated: o.repeated ?? false,
         restorable_until: null,
       }),
+    undoableRuns: () => Promise.resolve(new Set<string>()),
   };
   const deps = testDeps({
     readToolFlags: () =>

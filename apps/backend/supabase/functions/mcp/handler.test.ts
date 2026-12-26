@@ -365,6 +365,7 @@ Deno.test('list_recent_runs reads as the token\'s user, with the window and limi
     source: 'app',
     entry: 'recorded',
     moving_pace_s_per_km: null,
+    can_undo: false,
   }]);
 });
 
