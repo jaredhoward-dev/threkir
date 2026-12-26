@@ -6,7 +6,7 @@
 -- cases stay in mcp_plan_reads_test.sql.
 
 begin;
-select plan(64);
+select plan(134);
 
 select ok(private.mcp_mentions_heart_rate(n), 'withheld: ' || n)
   from unnest(array[
@@ -48,7 +48,51 @@ select ok(private.mcp_mentions_heart_rate(n), 'withheld: ' || n)
     'ゾーン2HR',
     'ゾーン2 HRで走る',
     '目標MAFペース',
-    '脈拍を抑える'
+    '脈拍を抑える',
+    'ハートレート150',
+    'ハートレートを150以下に',
+    'ﾊｰﾄﾚｰﾄ',
+    '脈150以下',
+    '脈は150まで',
+    '最大脈150',
+    '脈を抑えて走る',
+    '150の脈',
+    'パルス150',
+    'ﾊﾟﾙｽ150以下',
+    '鼓動を感じる',
+    '毎分150拍',
+    '1分間に150拍',
+    '150拍/分',
+    '140〜150拍/分',
+    '毎分150拍以下で散歩',
+    'ピッチ180。毎分150拍まで',
+    'ピッチを落として毎分150拍以下',
+    'Trainingspuls 140',
+    'Zielpulsbereich',
+    'Herzrate 150',
+    '150 Schläge pro Minute',
+    'Schläge/min',
+    'Durchschnittspuls',
+    'MHF 190',
+    'fréq. card. 150',
+    'FCmoy 145',
+    'FC repos',
+    'battements par minute',
+    'rythme cardiaque',
+    'FCmáx',
+    'FC media 150',
+    'FCmed 150',
+    'latidos por minuto',
+    '150 lpm',
+    'ritmo cardíaco',
+    'batidas por minuto',
+    'batimentos por minuto',
+    'frequencímetro',
+    'freq. cardíaca',
+    'b.p.m. 150',
+    'H.R. 150',
+    'F.C. 150',
+    'HRavg 150'
   ]) n;
 
 select ok(not private.mcp_mentions_heart_rate(n), 'let through: ' || n)
@@ -76,7 +120,33 @@ select ok(not private.mcp_mentions_heart_rate(n), 'let through: ' || n)
     'LSDで20km',
     'Mサイズのごはん150g',
     'ミックスpulsesカレー',
-    'マフトゥール'
+    'マフトゥール',
+    '山脈を走る',
+    '山脈100kmコース',
+    '静脈の検査',
+    '文脈',
+    '脈絡のないメモ',
+    '人脈づくりラン',
+    'インパルス150',
+    'パルス20分',
+    'ハートのコース',
+    'ピッチ180拍',
+    'ピッチは毎分180拍',
+    'ケイデンスは今日も毎分180拍',
+    '毎分180拍のメトロノーム',
+    '180拍/分のピッチ',
+    '毎分170歩',
+    '4拍のリズム',
+    'Impuls 150',
+    'Trainingsimpuls',
+    '3 Runden pro Minute',
+    'Batida de coco',
+    'batida de banana 150 ml',
+    'frequent cardio',
+    'propulsion',
+    'impulsion',
+    'compulsory rest',
+    'Impulso final'
   ]) n;
 
 select ok(
