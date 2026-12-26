@@ -119,6 +119,7 @@ test.describe('/runs — load failure', () => {
 		// The affordance survives as the retry, and recovers.
 		const retry = page.getByRole('button', { name: 'Retry' });
 		await expect(retry).toBeVisible();
+		await expect(retry).toBeFocused();
 		await retry.click();
 		await expect(page.getByTestId('runs-load-more-error')).toHaveCount(0, { timeout: 15_000 });
 	});

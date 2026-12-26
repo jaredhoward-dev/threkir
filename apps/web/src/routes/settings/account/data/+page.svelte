@@ -377,7 +377,7 @@
 								? m('settingsAccount.exportStalledNotice')
 								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={handsFocus(askAgain, ['[data-testid="export-job-retry"]', '#download-preparing', '#download-ready', '[data-testid="download-my-data-button"]'])} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={handsFocus(askAgain, ['[data-testid="export-job-retry"]', '[data-testid="export-job-state"]', '[data-testid="download-my-data-button"]'])} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}

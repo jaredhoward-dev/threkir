@@ -117,8 +117,13 @@ test.describe('run detail park course chips', () => {
 			await expect(page.getByRole('heading', { name: 'Segments', exact: true })).toBeVisible();
 			await expect(page.getByTestId('run-park-courses')).toHaveCount(0);
 
+			const retry = error.getByRole('button', { name: 'Retry' });
+			await retry.click();
+			await expect(retry).toHaveAttribute('aria-busy', 'false');
+			await expect(retry).toBeFocused();
+
 			fail = false;
-			await error.getByRole('button', { name: 'Retry' }).click();
+			await retry.click();
 			await expect(page.getByTestId('run-park-course-chip')).toContainText('#1 in 2026', { timeout: 20_000 });
 			await expect(error).toHaveCount(0);
 		});

@@ -134,7 +134,7 @@
 	{#if failed}
 		<p class="park-course-error" role="status" data-testid="run-park-courses-error">
 			<span>{m('runDetail.parkCoursesLoadFailed')}</span>
-			<button type="button" class="retry" onclick={handsFocus(load, COURSE_TIMES_FOCUS)} disabled={loading} aria-busy={loading}>{m('runs.retry')}</button>
+			<button type="button" class="retry" onclick={handsFocus(() => (loading ? undefined : load()), COURSE_TIMES_FOCUS)} aria-disabled={loading} aria-busy={loading}>{m('runs.retry')}</button>
 		</p>
 	{:else}
 		{#if groups.listed.length > 0}

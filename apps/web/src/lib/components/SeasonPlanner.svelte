@@ -522,11 +522,6 @@
 {/if}
 
 <style>
-	/* aria-disabled, not disabled: a retry that fails again must keep focus. */
-	.btn[aria-disabled='true'] {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
 	.season-planner {
 		display: flex;
 		flex-direction: column;

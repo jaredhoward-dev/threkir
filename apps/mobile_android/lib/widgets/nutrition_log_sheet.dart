@@ -26,6 +26,7 @@ import '../food_memory.dart' show recentFoods;
 import '../food_search.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../local_food_store.dart';
@@ -987,9 +988,11 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
                   detail: o.detail,
                   savedMeal: _slotChosen || o.savedSlots.isEmpty
                       ? null
-                      : o.savedSlots
-                          .map((s) => _slotLabel(l10n, s))
-                          .join(', '),
+                      : formatList(
+                          l10n,
+                          [for (final s in o.savedSlots) _slotLabel(l10n, s)],
+                          kind: ListKind.plain,
+                        ),
                   kcal: o.kcal,
                   onAdd: () => _logSaved(o),
                   onDelete: o.onDelete == null ? null : () => _deleteSaved(o),

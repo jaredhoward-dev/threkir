@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AppError } from '../core/app_error';
 import { errorCopy } from '../i18n/error_copy';
+import { SUPPORTED_LOCALES } from '../i18n/locale';
 import { en } from '../i18n/locales/en';
 import {
 	STRAVA_APPS_URL,
@@ -74,7 +75,7 @@ test('the codes and outcomes are the ones the function answers', () => {
 
 test('every locale gives the address the button opens', () => {
 	const address = STRAVA_APPS_URL.replace('https://www.', '');
-	for (const name of ['en', 'de', 'es', 'fr', 'ja', 'pt-BR', 'pt-PT']) {
+	for (const name of SUPPORTED_LOCALES) {
 		const source = readFileSync(resolve(`src/lib/i18n/locales/${name}.ts`), 'utf-8');
 		const line = source.split('\n').find((l) => l.includes('"settingsIntegrations.stravaGrantBody"'));
 		assert.ok(line?.includes(address), name);

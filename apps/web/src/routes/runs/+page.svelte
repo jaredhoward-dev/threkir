@@ -1130,8 +1130,10 @@
 				<button
 					type="button"
 					class="btn btn-outline"
-					disabled={loadingMore}
+					aria-disabled={loadingMore}
+					aria-busy={loadingMore}
 					onclick={handsFocus(loadMore, firstAddedRow)}
+					data-testid="runs-load-more"
 				>
 					{loadingMore
 						? m('shell.loading')
