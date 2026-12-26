@@ -83,6 +83,8 @@ test.describe('run detail board prompt', () => {
 		await dialog.getByRole('button', { name: 'Make public', exact: true }).click();
 		await expect(chip).toContainText('Public', { timeout: 10_000 });
 		await expect(prompt).toHaveCount(0);
+		// The closed dialog gave focus back to the prompt, which then left.
+		await expect(page.getByTestId('run-park-course-chip')).toBeFocused();
 	});
 
 	test('cancelling the confirm leaves the run private and the prompt in place', async ({ page, mockRoute }) => {
@@ -112,6 +114,7 @@ test.describe('run detail board prompt', () => {
 		await expect(prompt).toBeVisible({ timeout: 20_000 });
 		await prompt.getByTestId('run-board-prompt-dismiss').click();
 		await expect(prompt).toHaveCount(0);
+		await expect(page.getByTestId('run-park-course-chip')).toBeFocused();
 
 		await page.reload();
 		await expect(page.getByTestId('run-park-courses')).toBeVisible({ timeout: 20_000 });
