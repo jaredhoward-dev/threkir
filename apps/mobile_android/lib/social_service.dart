@@ -2406,7 +2406,7 @@ class SocialService extends ChangeNotifier {
         .from('event_exceptions')
         .select('event_id, instance_start')
         .inFilter('event_id', ids)
-        .gte('instance_start', at.toIso8601String());
+        .gte('instance_start', instanceStartKey(at));
     final cancelled = <String, List<DateTime>>{};
     for (final x in (exceptions as List)) {
       final id = (x as Map)['event_id'];
