@@ -179,6 +179,7 @@ Future<void> runBackgroundSyncCycle(
           owner: userId,
           holdsMore: outcome.holdsMore,
           inTrash: outcome.inTrash);
+      store.noteLeftOut(unsynced, outcome.inTrash, owner: userId);
       final failed = outcome.failedIds;
       final landed = [
         for (final r in unsynced)

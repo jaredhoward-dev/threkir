@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/background_sync.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/run_notice_log.dart';
 
 class _FakeApiClient extends ApiClient {
   String? fakeUserId = 'user-1';
@@ -56,6 +57,7 @@ class _FakeApiClient extends ApiClient {
 
   final Map<String, String> alreadyStored = {};
   Set<String> holdsMore = const {};
+  Set<String> inTrash = const {};
 
   @override
   Future<RunPushOutcome> saveRunsBatch(
@@ -71,7 +73,8 @@ class _FakeApiClient extends ApiClient {
         retryable: saveBatchFailedIds,
         blocked: saveBatchBlockedIds,
         alreadyStored: alreadyStored,
-        holdsMore: holdsMore);
+        holdsMore: holdsMore,
+        inTrash: inTrash);
   }
 
   @override
@@ -183,6 +186,22 @@ void main() {
     expect(store.isSynced('own'), isTrue);
     expect(store.unsyncedCount, 0);
     expect(api.attachedSeries, ['server-id']);
+  });
+
+  test('writes down which runs were left out because they are deleted, not '
+      'the parked ones', () async {
+    await store.save(_untaggedRun('dropped'));
+    await store.save(_untaggedRun('richer'));
+    await store.save(_untaggedRun('elsewhere'));
+    final api = _FakeApiClient()
+      ..alreadyStored.addAll(
+          {'dropped': 'dropped', 'richer': 'richer', 'elsewhere': 'server-id'})
+      ..holdsMore = {'richer'}
+      ..inTrash = {'dropped', 'richer'};
+    await runBackgroundSyncCycle(api, store, routeStore);
+    expect(store.hasRun('richer'), isTrue);
+    expect(store.noticesOf(RunNotice.leftOut, 'user-1'), {'dropped'});
+    expect(store.noticesOf(RunNotice.leftOutOfStrava, 'user-1'), isEmpty);
   });
 
   test('keeps a copy that holds more than the server\'s, unsent', () async {

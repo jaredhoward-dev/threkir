@@ -9,6 +9,7 @@ import '../lib/l10n/date_format.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/local_run_store.dart';
+import '../lib/run_notice_log.dart';
 import '../lib/strava_import_service.dart';
 import '../lib/widgets/strava_import_status.dart';
 
@@ -39,6 +40,7 @@ void main() {
     int missingPhotos = 0,
     List<Map<String, Object?>> missing = const [],
     List<Map<String, Object?>> tooLarge = const [],
+    List<String> inTrash = const [],
   }) async {
     final service = (await tester.runAsync(() async {
       final state = File('${dir.path}/strava_import.json')
@@ -70,6 +72,9 @@ void main() {
         }));
       final store = LocalRunStore();
       await store.init(overrideDirectory: Directory('${dir.path}/runs'));
+      store
+        ..currentUserIdProvider = (() => 'me')
+        ..addNotice(RunNotice.leftOutOfStrava, inTrash, 'me');
       StravaImportService.debugUseStateFile(store, state);
       final service = StravaImportService.of(store);
       await service.resume();
@@ -115,6 +120,21 @@ void main() {
     expect(find.text('9000000002'), findsOneWidget);
     expect(find.text(l10n.importFailuresNoDate), findsOneWidget);
     expect(find.textContaining('not listed'), findsNothing);
+  });
+
+  testWidgets('runs left out because they were deleted are said, not counted as '
+      'added', (tester) async {
+    await pumpResult(tester, inTrash: ['a']);
+    expect(find.text(l10n.importResultAdded(3)), findsOneWidget);
+    expect(find.text(l10n.recentlyDeletedRunsNotAdded(1)), findsOneWidget);
+    await tester.tap(find.text(l10n.importResultClose));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.recentlyDeletedRunsNotAdded(1)), findsNothing);
+
+    await pumpResult(tester, inTrash: ['a', 'b', 'c', 'd']);
+    expect(find.text(l10n.importResultAdded(0)), findsOneWidget);
+    expect(find.text(l10n.importResultPrivate), findsNothing);
+    expect(find.text(l10n.importResultSeeRuns), findsNothing);
   });
 
   testWidgets('one run kept without its map reads in the singular',

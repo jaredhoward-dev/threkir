@@ -55,6 +55,9 @@ class _FakeServer extends ApiClient {
   int largestPush = 0;
   bool offline = false;
   bool mapsFail = false;
+
+  /// External ids in Recently deleted: skipped, and said so.
+  final Set<String> trashed = {};
   FutureOr<void> Function()? onPush;
 
   final List<Map<String, dynamic>> gear = [];
@@ -159,20 +162,23 @@ class _FakeServer extends ApiClient {
       final ids = {for (final r in runs) r.id};
       return RunPushOutcome(
           retryable: ids,
-          trackFailed: ids,
-          interruptedBy: const SocketException('offline'));
+          trackFailed: ids);
     }
     final already = <String, String>{};
+    final inTrash = <String>{};
     for (final r in runs) {
       final held = rows[r.externalId];
-      if (held != null && held != r.id) {
+      if (trashed.contains(r.externalId)) {
+        already[r.id] = r.id;
+        inTrash.add(r.id);
+      } else if (held != null && held != r.id) {
         already[r.id] = held;
       } else {
         rows[r.externalId!] = r.id;
         sent.add(r);
       }
     }
-    return RunPushOutcome(alreadyStored: already);
+    return RunPushOutcome(alreadyStored: already, inTrash: inTrash);
   }
 }
 
@@ -332,6 +338,29 @@ void main() {
     server.mapsFail = false;
     expect(await drainImportQueue(server, store), ImportDrain.finished);
     expect(store.queuedImportCount, 0);
+  });
+
+  test('runs in Recently deleted are counted, whoever uploads them, until the '
+      'result is closed', () async {
+    store.currentUserIdProvider = () => 'user-1';
+    final server = _FakeServer()..trashed.addAll(['strava:1', 'strava:3']);
+    var service = await run(archive(4), server);
+    expect(service.inTrash, 2);
+    expect(store.summaries, hasLength(2));
+    service = await run(archive(4), server);
+    expect(service.inTrash, 2, reason: 'the same two again, not four');
+    await service.dismiss();
+    expect(service.inTrash, 0);
+
+    // Offline first: the background task sends them, from its own store.
+    server.offline = true;
+    service = await run(archive(4), server);
+    expect(service.inTrash, 0);
+    server.offline = false;
+    await drainImportQueue(server, await openStore());
+    expect(service.inTrash, 2);
+    store.currentUserIdProvider = () => 'other';
+    expect(service.inTrash, 0);
   });
 
   test('killed while reading, the next launch carries on from there', () async {

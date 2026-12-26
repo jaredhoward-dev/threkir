@@ -14,6 +14,7 @@ import 'import_failures.dart';
 import 'import_queue_drain.dart';
 import 'import_refusal.dart';
 import 'local_run_store.dart';
+import 'run_notice_log.dart';
 import 'strava_gear.dart';
 import 'imported_run_id.dart';
 import 'strava_importer.dart';
@@ -232,6 +233,20 @@ class StravaImportService extends ChangeNotifier {
   /// Runs saved on this phone that the server does not have yet.
   int get toUpload => _store.queuedImportCount;
 
+  /// Runs of the archive the account did not take, because they are in Recently
+  /// deleted. Counted by the upload queue, which may run long after the import
+  /// (decisions § 3402).
+  int get inTrash => _store
+      .noticesOf(RunNotice.leftOutOfStrava, _store.currentUserIdProvider?.call())
+      .length;
+
+  void _forgetInTrash() {
+    final owner = _store.currentUserIdProvider?.call();
+    if (owner == null) return;
+    const kind = RunNotice.leftOutOfStrava;
+    _store.clearNotices(kind, _store.noticesOf(kind, owner), owner);
+  }
+
   /// Gear and photos of the runs added, attached once each run is on the
   /// server. Saved with the position, so a killed app still attaches them.
   List<StravaRunExtras> _extras = [];
@@ -273,6 +288,7 @@ class StravaImportService extends ChangeNotifier {
     _extras = [];
     _knownRows = [];
     _tries = 0;
+    _forgetInTrash();
     _set(const StravaImportProgress(phase: StravaImportPhase.opening));
     _run(api);
   }
@@ -327,6 +343,7 @@ class StravaImportService extends ChangeNotifier {
     _tooLargeMaps = newImportFailureLog();
     _extras = [];
     _knownRows = [];
+    _forgetInTrash();
     _set(const StravaImportProgress());
     await _deleteState();
   }

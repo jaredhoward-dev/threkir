@@ -10254,6 +10254,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Han vuelto $count carreras. No se pudieron mover a Eliminados recientemente, así que no se eliminaron.',
+      one:
+          'Ha vuelto $count carrera. No se pudo mover a Eliminados recientemente, así que no se eliminó.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get dataDownloadTitle => 'Descargar mis datos';
 
   @override

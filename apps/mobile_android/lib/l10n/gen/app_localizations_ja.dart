@@ -9468,6 +9468,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランが元に戻りました。「最近削除した項目」に移動できなかったため、削除されていません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get dataDownloadTitle => 'データをダウンロード';
 
   @override

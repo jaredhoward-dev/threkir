@@ -13217,6 +13217,15 @@
       }
     }
   },
+  "recentlyDeletedRunsNotDeleted": "{count, plural, one{{count} run is back. It couldn't go to Recently deleted, so it wasn't deleted.} other{{count} runs are back. They couldn't go to Recently deleted, so they weren't deleted.}}",
+  "@recentlyDeletedRunsNotDeleted": {
+    "description": "recentlyDeletedNotDeleted for several runs at once, said the next time the app is open",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dataDownloadTitle": "Download my data",
   "@dataDownloadTitle": {
     "description": "Download my data screen title"

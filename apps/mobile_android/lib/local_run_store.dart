@@ -10,6 +10,7 @@ import 'deleted_items.dart' show DeletePromise;
 import 'imported_run_id.dart';
 import 'legacy_route_id.dart';
 import 'run_delete_log.dart';
+import 'run_notice_log.dart';
 import 'run_upload_signal.dart';
 
 /// Persists runs as JSON files on disk for offline-first sync.
@@ -79,6 +80,52 @@ class LocalRunStore extends ChangeNotifier {
   static const _deletesDirname = 'deletes';
   RunDeleteLog get _deleteLog =>
       RunDeleteLog(Directory('${_dir.path}/$_deletesDirname'), () => clock());
+  RunNoticeLog get _notices =>
+      RunNoticeLog(Directory('${_dir.path}/run_notices'));
+
+  /// Write down something the runner is owed a word about, for when the app is
+  /// open. Auxiliary (L4): a notice that cannot be kept never stops a sync.
+  void addNotice(RunNotice notice, Iterable<String> ids, String owner) {
+    try {
+      _notices.add(notice, ids, owner);
+    } catch (e) {
+      debugPrint('Run notice not kept: $e');
+    }
+  }
+
+  /// Write down which of [pushed] left this phone because the account has them
+  /// in Recently deleted, [inTrash]. For after [yieldToStored]: a copy it kept
+  /// is parked, and its page says so. A Strava archive's runs come
+  /// [fromImportQueue], and are said on the import's card.
+  void noteLeftOut(List<Run> pushed, Set<String> inTrash,
+      {required String owner, bool fromImportQueue = false}) {
+    for (final r in pushed) {
+      if (!inTrash.contains(r.id) || hasRun(r.id)) continue;
+      final strava = fromImportQueue &&
+          (r.externalId?.startsWith('strava:') ?? false);
+      addNotice(strava ? RunNotice.leftOutOfStrava : RunNotice.leftOut, [r.id],
+          owner);
+    }
+  }
+
+  Set<String> noticesOf(RunNotice notice, String? owner) {
+    if (_dirOrNull == null || owner == null) return const {};
+    try {
+      return _notices.read(notice, owner);
+    } catch (e) {
+      debugPrint('Run notices not read: $e');
+      return const {};
+    }
+  }
+
+  void clearNotices(RunNotice notice, Iterable<String> ids, String owner) {
+    try {
+      _notices.remove(notice, ids, owner);
+    } catch (e) {
+      debugPrint('Run notices not cleared: $e');
+    }
+  }
+
   // Local edits to runs that have already reached the server, by run id: the
   // fields changed and the server `updated_at` they were made on. Such a run
   // stays synced — its row exists — and is pushed by
@@ -1478,8 +1525,16 @@ class LocalRunStore extends ChangeNotifier {
         }
         _readDeletes();
         notifyListeners();
+        var noticesGone = true;
+        try {
+          _notices.removeOwner(userId);
+        } catch (e) {
+          debugPrint('Account erasure: run notices not removed: $e');
+          noticesGone = false;
+        }
         final heartRateGone = await _eraseHeartRateOf(userId);
         return heartRateGone &&
+            noticesGone &&
             !_deletes.values.any(
                 (d) => d.state == RunDeleteState.done && _hasRunFile(d.id));
       });

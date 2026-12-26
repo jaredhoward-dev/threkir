@@ -2632,6 +2632,7 @@
   "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} course n'a pas été ajoutée, car vous l'avez supprimée. Vous pouvez la restaurer depuis Supprimés récemment.} other{{count} courses n'ont pas été ajoutées, car vous les avez supprimées. Vous pouvez les restaurer depuis Supprimés récemment.}}",
   "recentlyDeletedMoved": "Supprimé : {name}. Vous pouvez restaurer cet élément pendant 28 jours.",
   "recentlyDeletedNotDeleted": "{name} est de retour. Impossible de déplacer cet élément vers Supprimés récemment : il n'a donc pas été supprimé.",
+  "recentlyDeletedRunsNotDeleted": "{count, plural, one{{count} course est de retour. Impossible de la déplacer vers Supprimés récemment : elle n'a donc pas été supprimée.} other{{count} courses sont de retour. Impossible de les déplacer vers Supprimés récemment : elles n'ont donc pas été supprimées.}}",
   "dataDownloadTitle": "Télécharger mes données",
   "dataDownloadSubtitle": "Une copie de ce que Threkir conserve à votre sujet.",
   "dataDownloadEverything": "Tout",
