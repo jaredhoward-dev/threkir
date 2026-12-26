@@ -1346,6 +1346,40 @@ void main() {
       });
     }
 
+    for (final (name, count) in [('full', kGymFetchLimit), ('short', 3)]) {
+      test('a wipe queued behind a $name page takes the page and its mark '
+          'with it', () async {
+        final held = Completer<void>();
+        final holding = serialiseStoreWrite(dir.path, () => held.future);
+        final refresh = store.replaceFromServer(_page(count),
+            fetchLimit: kGymFetchLimit);
+        final wipe = store.clear();
+        held.complete();
+        await Future.wait([holding, refresh, wipe]);
+        await store.debugWritesSettled();
+
+        expect(dir.listSync().whereType<File>(), isEmpty);
+        expect(store.rowsById, isEmpty);
+        expect(store.olderSetsMissing, isFalse);
+        final reloaded = await restarted();
+        expect(reloaded.rowsById, isEmpty);
+        expect(reloaded.olderSetsMissing, isFalse);
+      });
+    }
+
+    test('known gap: a store that has only pushed its own workouts reads '
+        'complete until a restart (followups, decisions § 3329)', () async {
+      await store.createLocal(
+          title: 'Offline', startedAt: DateTime.utc(2026, 6, 1));
+      final loaded = await restarted();
+      await loaded.syncWithServer(_FakeGymApi());
+      expect(loaded.pendingCount, 0);
+      expect(mark().existsSync(), isFalse);
+
+      expect(loaded.olderSetsMissing, isFalse);
+      expect((await restarted()).olderSetsMissing, isTrue);
+    });
+
     test('a wipe removes the mark, from another store over the same files too',
         () async {
       await store.replaceFromServer(_page(kGymFetchLimit),
@@ -1458,6 +1492,12 @@ void main() {
 
         final reloaded = await restarted();
         expect(reloaded.olderSetsMissing, isTrue);
+
+        // With no bound to go by, the oldest workout held.
+        final api = _OlderSetsApi();
+        await (await restarted()).ensureOlderSets(api);
+        expect(api.upTo,
+            DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
 
         await reloaded.replaceFromServer(_page(3),
             fetchLimit: kGymFetchLimit);
