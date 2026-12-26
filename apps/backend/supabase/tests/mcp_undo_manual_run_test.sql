@@ -14,8 +14,12 @@
 --   5. Off, or with the session gone, it is refused; no API role but the
 --      connector's calls it, and none reads the record.
 --   6. The next log clears a record whose run went over 30 days ago.
+--
+-- and 20280626110000 (decisions § 3387): mcp_undoable_runs names the runs an
+-- undo would take back, of all of those above, and none while the undo itself
+-- would be refused.
 begin;
-select plan(47);
+select plan(51);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -55,6 +59,11 @@ $$;
 create function pg_temp.log(p_k text, p_day integer) returns uuid language sql as $$
   select id from mcp_log_manual_run(jsonb_build_object('request_id', 'undo-run-' || p_k, 'distance_m', 5000, 'duration_s', 1500,
     'started_at', '2024-04-' || lpad(p_day::text, 2, '0') || 'T12:00:00Z'));
+$$;
+-- The keys of `ids` whose run the calling app is told it can take back.
+create function pg_temp.undoable() returns text[] language sql as $$
+  select coalesce(array_agg(i.k order by i.k), '{}')
+    from mcp_undoable_runs(array(select v from ids)) u join ids i on i.v = u.run_id;
 $$;
 create function pg_temp.spent() returns integer language sql security definer as $$
   select coalesce(sum(count), 0)::integer from public.rate_limits
@@ -123,6 +132,8 @@ delete from runs where id = pg_temp.id('deleted');
 
 select pg_temp.act_as('a1', 'c2');
 set local role mcp_connector;
+insert into ids select 'by-c2', pg_temp.log('by-c2', 18);
+select is(pg_temp.undoable(), array['by-c2'], 'another connected app is told of the run it logged, and of none this one did');
 select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('other-app')) $$, 'MCPN1',
   'This app logged no run with that id, and it can take back only a run it logged itself with log_manual_run. You can ask the runner to approve deleting it with request_run_delete, or correcting it with request_run_edit, if those tools are offered; otherwise they can do it in Threkir.',
   'another connected app is refused, and told what it can ask for');
@@ -133,6 +144,8 @@ select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('fine')) $$, 'MCPN1', 
 reset role;
 select pg_temp.act_as('a1', 'c1');
 set local role mcp_connector;
+select is(pg_temp.undoable(), array['fine', 'other-app'],
+  'of every run here, this app is told it can take back only the two it logged that nothing happened to');
 select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('typed')) $$, 'MCPN1', null, 'a run the runner typed is not its to remove');
 select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('unknown')) $$, 'MCPN1', null, 'nor one with no record of who logged it');
 select throws_ok($$ select mcp_undo_manual_run(null) $$, 'MCPN1', null, 'nor no run at all');
@@ -147,7 +160,7 @@ select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('linked')) $$, 'MCPP1'
 select throws_ok(format('select mcp_undo_manual_run(%L)', pg_temp.id(k)), 'MCPP1', null, 'and one with a ' || k)
   from unnest(array['photo', 'comment', 'kudos', 'reaction', 'share', 'fundraiser', 'result']) k;
 reset role;
-select is((select count(*)::int from runs where user_id = '7c000000-0000-4000-8000-0000000000a1'), 15, 'and every one of them is still there');
+select is((select count(*)::int from runs where user_id = '7c000000-0000-4000-8000-0000000000a1'), 16, 'and every one of them is still there');
 select is(pg_temp.spent(), 1, 'a refusal spends no undo');
 
 -- ── 3. Recently deleted ──
@@ -185,6 +198,7 @@ set local role mcp_connector;
 
 -- ── 4. The day's limit ──
 insert into ids select 'limit', pg_temp.log('limit', 20);
+select is(pg_temp.undoable(), array['limit', 'other-app'], 'a run undone, or restored by the runner, is no longer one it can take back');
 reset role;
 update rate_limits set count = 30 where user_id = '7c000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_undo_day';
 set local role mcp_connector;
@@ -202,6 +216,34 @@ select is((select array_agg(run_id = pg_temp.id('limit')) from private.mcp_logge
   array[true], 'the next log clears the record of a run gone over 30 days, and keeps one whose run is there');
 
 -- ── 5. Who may ──
+create temporary table told (k text primary key, v text[]) on commit drop;
+grant all on told to mcp_connector;
+set local role mcp_connector;
+insert into told select 'on', pg_temp.undoable();
+reset role;
+update private.feature_flags set enabled = false where name = 'mcp_training_write';
+set local role mcp_connector;
+insert into told select 'switched off', pg_temp.undoable();
+reset role;
+update private.feature_flags set enabled = true where name = 'mcp_training_write';
+create or replace function private.mcp_consent_page() returns integer language sql stable security definer set search_path = '' as $$
+  select coalesce(nullif(current_setting('pgtap.page', true), '')::integer, private.mcp_newest_consent_page());
+$$;
+create or replace function private.mcp_app_level() returns text language sql stable security definer set search_path = '' as $$
+  select coalesce(nullif(current_setting('pgtap.level', true), ''), 'add');
+$$;
+select set_config('pgtap.page', '3', true);
+set local role mcp_connector;
+insert into told select 'approved on page 3', pg_temp.undoable();
+reset role;
+select set_config('pgtap.page', '', true), set_config('pgtap.level', 'read', true);
+set local role mcp_connector;
+insert into told select 'only reads', pg_temp.undoable();
+reset role;
+select set_config('pgtap.level', '', true);
+set local role mcp_connector;
+insert into told select 'allowed again', pg_temp.undoable();
+reset role;
 update private.feature_flags set enabled = false where name = 'mcp_training_write';
 set local role mcp_connector;
 select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('late')) $$, 'MCPF1', null, 'with the switch off it is refused');
@@ -210,10 +252,17 @@ update private.feature_flags set enabled = true where name = 'mcp_training_write
 delete from auth.sessions where id = '7c000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('late')) $$, 'MCPF1', null, 'and once the app was disconnected');
+insert into told select 'disconnected', pg_temp.undoable();
 reset role;
+select is((select jsonb_object_agg(k, v) from told), '{"on": ["late", "limit", "other-app"], "switched off": [],
+    "approved on page 3": [], "only reads": [], "allowed again": ["late", "limit", "other-app"], "disconnected": []}'::jsonb,
+  'and what it can take back is told only while an undo would be let through');
 select ok(has_function_privilege('mcp_connector', 'public.mcp_undo_manual_run(uuid)', 'execute')
       and not has_function_privilege('anon', 'public.mcp_undo_manual_run(uuid)', 'execute')
-      and not has_function_privilege('authenticated', 'public.mcp_undo_manual_run(uuid)', 'execute'), 'only the connector''s role calls it');
+      and not has_function_privilege('authenticated', 'public.mcp_undo_manual_run(uuid)', 'execute')
+      and has_function_privilege('mcp_connector', 'public.mcp_undoable_runs(uuid[])', 'execute')
+      and not has_function_privilege('anon', 'public.mcp_undoable_runs(uuid[])', 'execute')
+      and not has_function_privilege('authenticated', 'public.mcp_undoable_runs(uuid[])', 'execute'), 'only the connector''s role calls them');
 select ok(not has_table_privilege('mcp_connector', 'private.mcp_logged_runs', 'select, insert, update, delete')
       and not has_table_privilege('authenticated', 'private.mcp_logged_runs', 'select, insert, update, delete')
       and (select relrowsecurity from pg_class where oid = 'private.mcp_logged_runs'::regclass), 'and the record is out of reach');

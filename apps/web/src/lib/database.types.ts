@@ -10657,6 +10657,18 @@ export type Database = {
         }[]
       }
       mcp_undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
+      mcp_undoable_gym_workouts: {
+        Args: { p_workout_ids: string[] }
+        Returns: {
+          workout_id: string
+        }[]
+      }
+      mcp_undoable_runs: {
+        Args: { p_run_ids: string[] }
+        Returns: {
+          run_id: string
+        }[]
+      }
       mcp_update_food_entry: {
         Args: { changes: Json; p_id: string }
         Returns: Json

@@ -591,6 +591,8 @@ Deno.test({
         }),
         'log_manual_run for a run to take back',
       );
+      const canUndo = async (id: string) => ok(await runnerMcp.call('get_run', { run_id: id }), 'get_run').run.can_undo;
+      assertEquals(await canUndo(wrong.run_id), true, 'the app is told it can take back the run it logged');
       assertEquals(ok(await runnerMcp.call('undo_manual_run', { run_id: wrong.run_id }), 'undo_manual_run').repeated, false);
       assertEquals(ok(await runnerMcp.call('undo_manual_run', { run_id: wrong.run_id }), 'undo_manual_run again').repeated, true);
       refused(await alexMcp.call('undo_manual_run', { run_id: loggedRunId }), 'undo_manual_run for another runner\'s run');
@@ -1025,6 +1027,7 @@ Deno.test({
       // deno-lint-ignore no-explicit-any
       const mine = (await list()).find((w: any) => w.workout_id === logged.workout_id);
       assertEquals(mine?.sets[0].weight_kg, 61.23, 'the load is stored in kg');
+      assertEquals(mine?.can_undo, true, 'and the app that logged it can take it back');
       const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public&id=eq.${logged.workout_id}`);
       assertEquals(await row.json(), [{ is_public: false }], 'the app reads it, private');
       refused(await alexMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), "undo_gym_workout on another runner's workout");
@@ -1072,6 +1075,7 @@ Deno.test({
       refused(await morganMcp.call('log_session', { ...args, request_id: crypto.randomUUID() }), 'log_session over a logged session');
       const session = ok(await morganMcp.call('get_workout_session', { workout_id: logged.workout_id }), 'get_workout_session');
       assert(JSON.stringify(session).includes(made.plan_id), 'the session reads back with its plan');
+      assertEquals(session.session.can_undo, true, 'and the app that logged it can take it back');
       const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public,metadata->>session_adherence&id=eq.${logged.workout_id}`);
       assertEquals(await row.json(), [{ is_public: false, session_adherence: 'completed' }], 'the app reads it, private');
       const change = { request_id: crypto.randomUUID(), workout_id: logged.workout_id };

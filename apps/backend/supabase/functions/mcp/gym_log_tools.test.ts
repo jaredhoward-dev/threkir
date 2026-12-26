@@ -41,6 +41,7 @@ function setup(o: { flags?: Partial<ToolFlags>; repeated?: boolean; fail?: Error
       calls.push({ dep: 'undo', token, args: id });
       return o.fail ? Promise.reject(o.fail) : Promise.resolve({ workout_id: id, started_at: '2026-12-18T23:00:00+00:00', restorable_until: null });
     },
+    undoableWorkouts: () => Promise.resolve(new Set<string>()),
   };
   const flags = { ...NO_TOOL_FLAGS, ...(o.flags ?? { gym_log_write: true }) };
   return { handler: makeMcpHandler(testDeps({ gymLog, readToolFlags: () => Promise.resolve(flags) })), calls };

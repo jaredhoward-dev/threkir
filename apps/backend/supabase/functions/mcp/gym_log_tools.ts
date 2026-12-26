@@ -46,6 +46,8 @@ export interface GymLogDeps {
   /// Each throws a GymWriteError for a refusal its function raised.
   logWorkout: (token: string, payload: GymLogPayload) => Promise<GymLogResult>;
   undoWorkout: (token: string, workoutId: string) => Promise<{ workout_id: string; started_at: string } & Restorable>;
+  /// Those of `workoutIds` this app logged and undoWorkout would take back now.
+  undoableWorkouts: (token: string, workoutIds: string[]) => Promise<Set<string>>;
 }
 
 export function gymLogErrorText(err: unknown): string | null {
@@ -165,11 +167,11 @@ export function registerGymLogTools(server: McpServer, deps: GymLogDeps, tokenOf
     {
       title: 'Undo a gym workout this app logged',
       description:
-        'Removes a gym workout that this same app logged with log_gym_workout, when the runner says it was wrong or did not happen. Tell the runner which one (its date and exercises) and remove it only after they say yes in this conversation. Its sets leave their gym totals, lift records and training load. A workout the runner or another connected app logged, or one the runner has edited, shared or restored from Recently deleted since, cannot be removed here; they can delete it in Threkir. ' +
+        'Removes a gym workout that this same app logged with log_gym_workout, or a follow-along session it logged with log_session, when the runner says it was wrong or did not happen. Tell the runner which one (its date and exercises) and remove it only after they say yes in this conversation. Its sets leave their gym totals, lift records and training load. A workout the runner or another connected app logged, or one the runner has edited, shared or restored from Recently deleted since, cannot be removed here; they can delete it in Threkir. ' +
         RESTORE_NOTICE,
       inputSchema: strictInput<{ workout_id: string }>({
         type: 'object',
-        properties: { workout_id: { type: 'string', pattern: UUID_PATTERN, description: 'From log_gym_workout or list_gym_workouts.' } },
+        properties: { workout_id: { type: 'string', pattern: UUID_PATTERN, description: 'From log_gym_workout or log_session, or from list_gym_workouts or list_workout_sessions where can_undo is true.' } },
         required: ['workout_id'],
         additionalProperties: false,
       }),
