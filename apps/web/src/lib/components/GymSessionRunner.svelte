@@ -74,6 +74,9 @@
 		untrack(() => draft?.id ?? null),
 		{
 			create: async (id, fields) => {
+				// A create sent again may find the first one stored: what was logged
+				// since is then still to be laid over it.
+				firstSent ??= lastWritten = asCopy(fields);
 				try {
 					await createGymWorkout({ id, title: routine.title, started_at: startedAt, ...fields });
 				} catch (e) {
@@ -81,11 +84,11 @@
 					// elsewhere. The update that follows brings it back.
 					if ((e as { code?: unknown }).code !== 'PGRST116') throw e;
 				}
-				lastWritten = asCopy(fields);
 			},
 			update: writeOver,
 		},
 	);
+
 	function asCopy(
 		fields: (Omit<SessionFields, 'metadata' | 'duration_s'> & Pick<GymWorkout, 'metadata' | 'duration_s'>) | null,
 	): GymWorkoutCopy {
@@ -94,10 +97,9 @@
 				title: draft ? draft.title : routine.title,
 				notes: draft?.notes ?? null,
 				is_public: draft?.is_public ?? false,
-				started_at: startedAt,
 				duration_s: fields?.duration_s ?? null,
 				metadata: fields?.metadata ?? {},
-			} as GymWorkoutCopy['row'],
+			},
 			sets: fields?.sets ?? [],
 		};
 	}
@@ -110,6 +112,7 @@
 			from,
 			local,
 			seen,
+			startedAt: draft?.started_at ?? startedAt,
 			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(from, local)),
 		});
 		if (!saved) return;
@@ -141,6 +144,7 @@
 	// Another device can have added to the row since this session last wrote
 	// it: only what changed here is laid over it (decisions § 3420).
 	let lastWritten = untrack(() => asCopy(draft ? { ...draft, sets: buildSets() } : null));
+	let firstSent: GymWorkoutCopy | null = null;
 	let seen: StoredGymWorkout | null = null;
 	let finishedElsewhere = $state(false);
 

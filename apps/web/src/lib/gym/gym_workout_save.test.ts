@@ -47,7 +47,9 @@ class Account implements GymEditServer {
 		if (this.loseAnswer) throw new Error('answer lost');
 		return { status: 'saved' as const, copy: stored };
 	}
-	async bringBack(_id: string, was: GymWorkoutCopy['row']) {
+	startedAt = '';
+	async bringBack(_id: string, was: GymWorkoutCopy['row'] & { started_at: string }) {
+		this.startedAt = was.started_at;
 		this.put({ row: was, sets: [] });
 	}
 }
@@ -56,6 +58,7 @@ const edit = (from: GymWorkoutCopy, local: GymWorkoutCopy, seen: StoredGymWorkou
 	from,
 	local,
 	seen,
+	startedAt: 'when it began',
 	bringBack: () => true,
 });
 
@@ -91,6 +94,17 @@ test('a save whose answer was lost adds nothing when it is sent again', async ()
 	assert.equal(saved?.keptBoth, false);
 });
 
+test('a first save that landed unanswered gains the sets logged since, cut short or not', async () => {
+	const first = copy([set('Squat', 5)], { metadata: OPEN });
+	const local = copy([set('Squat', 5), set('Dip', 6)], { metadata: OPEN });
+	for (const landed of [first, { ...first, sets: [] }]) {
+		const account = new Account();
+		account.put(landed);
+		await saveGymEdit(account, 'w', edit(first, local, null));
+		assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Dip 6']);
+	}
+});
+
 test('a weight the form rounds is not an edit of the stored one', async () => {
 	const account = new Account();
 	const seen = account.put(copy([{ ...set('Squat', 5), weight_kg: 60 }]));
@@ -109,6 +123,7 @@ test('deleted elsewhere: brought back with every set, or left deleted', async ()
 	const saved = await saveGymEdit(account, 'w', e);
 	assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Dip 6']);
 	assert.equal(saved?.broughtBack, true);
+	assert.equal(account.startedAt, 'when it began');
 });
 
 test('a session finished elsewhere stays finished and gains each set logged here', async () => {

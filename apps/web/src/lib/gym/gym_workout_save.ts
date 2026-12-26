@@ -31,7 +31,7 @@ export interface GymEditServer {
 	): Promise<GymEditAnswer>;
 	/// Brings a deleted workout back, without its sets if it has to be made
 	/// again from `was`.
-	bringBack(id: string, was: GymWorkoutCopy['row']): Promise<void>;
+	bringBack(id: string, was: GymWorkoutCopy['row'] & { started_at: string }): Promise<void>;
 }
 
 export interface GymEdit {
@@ -40,6 +40,7 @@ export interface GymEdit {
 	local: GymWorkoutCopy;
 	/// The account's version last seen, to save a read.
 	seen: StoredGymWorkout | null;
+	startedAt: string;
 	/// Asked when the workout was deleted on another device meanwhile.
 	bringBack: () => boolean;
 }
@@ -65,7 +66,7 @@ export async function saveGymEdit(
 			continue;
 		}
 		if (!edit.bringBack()) return null;
-		await server.bringBack(id, edit.local.row);
+		await server.bringBack(id, { ...edit.local.row, started_at: edit.startedAt });
 		broughtBack = true;
 		seen = null;
 	}

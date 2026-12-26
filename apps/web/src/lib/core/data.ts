@@ -15262,7 +15262,7 @@ export const gymEditServer: GymEditServer = {
 		if (error && error.code !== '0A000') throw dbError(error);
 		if (data === 'restored' || data === 'already_restored') return;
 		const { error: madeError } = await supabase.rpc('restore_gym_workout_row', {
-			p_row: { started_at: new Date().toISOString(), ...was, id } as unknown as Json,
+			p_row: { ...was, id } as unknown as Json,
 		});
 		if (madeError) throw dbError(madeError);
 	},
@@ -15287,6 +15287,7 @@ export async function closeGymDraft(draft: GymWorkout): Promise<void> {
 		from: { row: draft, sets: [] },
 		local: { row: { ...draft, metadata: stripSessionDraft(draft.metadata) }, sets: [] },
 		seen: null,
+		startedAt: draft.started_at,
 		bringBack: () => false,
 	});
 	if (!closed) throw new Error('closeGymDraft');
