@@ -2801,6 +2801,7 @@
   "integrationsStravaName": "Strava",
   "integrationsStravaEnded": "Strava との連携は{date}に終了したため、新しいランが届かなくなっています。もう一度連携すると、また届くようになります。",
   "integrationsStravaEndedElsewhere": "お使いの Strava アカウントが別の Threkir アカウントと連携しているため、{date}から新しいランが届いていません。こちらで受け取るには、先にそちらの連携を解除してください。",
+  "integrationsStravaFirstImportReach": "連携で取り込まれるのは直近90日分だけです。それより前のランは、最長1年前まで同期するか、Strava のエクスポートを読み込んでください。",
   "integrationsStravaConnect": "連携する",
   "integrationsStravaConnectSubtitle": "連携してアクティビティを自動同期",
   "integrationsStravaWaitingFirstSync": "連携済み · 初回同期を待機中",

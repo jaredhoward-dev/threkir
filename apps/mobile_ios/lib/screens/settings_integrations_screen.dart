@@ -128,6 +128,7 @@ class _SettingsIntegrationsScreenState
   /// When a link the runner did not end stopped, until they connect again or
   /// close the notice (decisions § 3397).
   StravaEnd? _stravaEnd;
+  bool _stravaJustConnected = false;
   late final RaceService _raceService = widget.raceService ?? RaceService();
   late final ConnectedAppsApi? _connectedApps = widget.connectedAppsApi ??
       (ApiClient.isInitialized ? SupabaseConnectedAppsApi() : null);
@@ -311,6 +312,7 @@ class _SettingsIntegrationsScreenState
         );
         return;
       }
+      setState(() => _stravaJustConnected = true);
       // Connecting triggers a 90-day backfill, and Strava can throttle it
       // (or the walk can stop early for three other reasons). Saying only
       // "Strava connected" is what stops the runner coming back for the
@@ -361,7 +363,10 @@ class _SettingsIntegrationsScreenState
     final l10n = AppLocalizations.of(context);
     final api = widget.apiClient;
     if (api == null) return;
-    setState(() => _stravaBusy = true);
+    setState(() {
+      _stravaBusy = true;
+      _stravaJustConnected = false;
+    });
     try {
       final res = await api.syncStrava(lookbackDays: lookbackDays);
       if (!mounted) return;
@@ -701,6 +706,11 @@ class _SettingsIntegrationsScreenState
               ],
             ),
           ],
+          if (connected && _stravaJustConnected)
+            Text(
+              l10n.integrationsStravaFirstImportReach,
+              key: const ValueKey('strava-first-import-reach'),
+            ),
           if (connected && resumable != null)
             Text(
               resumable

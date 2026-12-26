@@ -10835,6 +10835,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get integrationsStravaFirstImportReach =>
+      'Al conectar solo se traen los últimos 90 días; para carreras más antiguas, sincroniza hasta un año atrás o importa tu exportación de Strava.';
+
+  @override
   String get integrationsStravaConnect => 'Conectar';
 
   @override

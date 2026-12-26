@@ -10881,6 +10881,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get integrationsStravaFirstImportReach =>
+      'La connexion ne récupère que les 90 derniers jours : pour les courses plus anciennes, synchronisez jusqu\'à un an en arrière ou importez votre export Strava.';
+
+  @override
   String get integrationsStravaConnect => 'Connecter';
 
   @override

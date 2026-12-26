@@ -10728,6 +10728,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get integrationsStravaFirstImportReach =>
+      'Connecting brings in the last 90 days only, so for older runs sync up to a year back or import your Strava export.';
+
+  @override
   String get integrationsStravaConnect => 'Connect';
 
   @override

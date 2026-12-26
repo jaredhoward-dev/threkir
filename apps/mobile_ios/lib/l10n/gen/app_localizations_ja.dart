@@ -9991,6 +9991,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get integrationsStravaFirstImportReach =>
+      '連携で取り込まれるのは直近90日分だけです。それより前のランは、最長1年前まで同期するか、Strava のエクスポートを読み込んでください。';
+
+  @override
   String get integrationsStravaConnect => '連携する';
 
   @override

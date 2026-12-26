@@ -13931,6 +13931,10 @@
       }
     }
   },
+  "integrationsStravaFirstImportReach": "Connecting brings in the last 90 days only, so for older runs sync up to a year back or import your Strava export.",
+  "@integrationsStravaFirstImportReach": {
+    "description": "On the Strava tile right after connecting. Says how far back the first import went and how to get older runs"
+  },
   "integrationsStravaConnect": "Connect",
   "@integrationsStravaConnect": {
     "description": "Button under that notice that starts the Strava sign-in"

@@ -2599,6 +2599,7 @@ export const messages = {
 	"settingsIntegrations.stravaNotConfigured": "このビルドでは Strava が設定されていません（PUBLIC_STRAVA_CLIENT_ID がありません）。",
 	"settingsIntegrations.stravaEnded": "Strava との連携は{date}に終了したため、新しいランが届かなくなっています。もう一度連携すると、また届くようになります。",
 	"settingsIntegrations.stravaEndedElsewhere": "お使いの Strava アカウントが別の Threkir アカウントと連携しているため、{date}から新しいランが届いていません。こちらで受け取るには、先にそちらの連携を解除してください。",
+	"settingsIntegrations.stravaFirstImportReach": "連携で取り込まれたのは、直近90日間のランだけです。",
 	"settingsIntegrations.stravaDisconnected": "Strava の連携を解除しました。",
 	"settingsIntegrations.disconnectFailed": "連携を解除できませんでした：{error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava はまだここに連携されています。もう一度解除してください。",

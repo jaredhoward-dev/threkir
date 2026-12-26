@@ -165,6 +165,7 @@
 				// never be said at all.
 				stravaPartial = result.complete ? null : { resumable: result.resumable };
 				stravaTracksOwed = result.tracksOwed;
+				stravaJustConnected = true;
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
 					result.complete
@@ -362,10 +363,12 @@
 	// When a link the runner did not end stopped, until they connect again or
 	// close the notice (decisions § 3397).
 	let stravaEnd = $state<StravaEnd | null>(null);
+	let stravaJustConnected = $state(false);
 
 	async function handleSyncStrava(item: IntegrationUI) {
 		if (item.loading) return;
 		item.loading = true;
+		stravaJustConnected = false;
 		try {
 			const result = await syncStrava(stravaLookbackDays);
 			await refreshIntegrations();
@@ -557,6 +560,11 @@
 							</span>
 						{/if}
 						{#if integration.connected && integration.provider === 'strava'}
+							{#if stravaJustConnected}
+								<p class="sync-note" role="status" data-testid="strava-first-import-reach">
+									{m('settingsIntegrations.stravaFirstImportReach')}
+								</p>
+							{/if}
 							<p class="sync-note">
 								{m('settingsIntegrations.syncNotePrefix')}<strong>{m('settingsIntegrations.syncNoteBold')}</strong>{m('settingsIntegrations.syncNoteSuffix')}
 							</p>

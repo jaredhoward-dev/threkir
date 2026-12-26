@@ -2604,6 +2604,7 @@ export const messages = {
 	"settingsIntegrations.stravaNotConfigured": "Strava ist in diesem Build nicht konfiguriert (PUBLIC_STRAVA_CLIENT_ID fehlt).",
 	"settingsIntegrations.stravaEnded": "Deine Strava-Verbindung wurde am {date} beendet, deshalb kommen hier keine neuen Läufe mehr an. Verbinde Strava erneut, damit sie wieder ankommen.",
 	"settingsIntegrations.stravaEndedElsewhere": "Seit dem {date} kommen hier keine neuen Läufe mehr an, weil dein Strava-Konto mit einem anderen Threkir-Konto verbunden ist; trenne es dort zuerst, wenn du sie hier haben möchtest.",
+	"settingsIntegrations.stravaFirstImportReach": "Beim Verbinden wurden nur deine Läufe der letzten 90 Tage übernommen.",
 	"settingsIntegrations.stravaDisconnected": "Strava getrennt.",
 	"settingsIntegrations.disconnectFailed": "Trennen fehlgeschlagen: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava ist hier noch verbunden. Versuche erneut, die Verbindung zu trennen.",

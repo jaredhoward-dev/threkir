@@ -2801,6 +2801,7 @@
   "integrationsStravaName": "Strava",
   "integrationsStravaEnded": "Deine Strava-Verbindung wurde am {date} beendet, deshalb kommen hier keine neuen Läufe mehr an. Verbinde Strava erneut, damit sie wieder ankommen.",
   "integrationsStravaEndedElsewhere": "Seit dem {date} kommen hier keine neuen Läufe mehr an, weil dein Strava-Konto mit einem anderen Threkir-Konto verbunden ist; trenne es dort zuerst, wenn du sie hier haben möchtest.",
+  "integrationsStravaFirstImportReach": "Beim Verbinden kommen nur die letzten 90 Tage dazu; für ältere Läufe kannst du bis zu einem Jahr zurück synchronisieren oder deinen Strava-Export importieren.",
   "integrationsStravaConnect": "Verbinden",
   "integrationsStravaConnectSubtitle": "Verbinden, um Aktivitäten automatisch zu synchronisieren",
   "integrationsStravaWaitingFirstSync": "Verbunden · wartet auf erste Synchronisierung",

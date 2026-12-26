@@ -2603,6 +2603,7 @@ export const messages = {
 	"settingsIntegrations.stravaNotConfigured": "O Strava não está configurado nesta build (PUBLIC_STRAVA_CLIENT_ID ausente).",
 	"settingsIntegrations.stravaEnded": "Sua conexão com o Strava terminou em {date}, então as corridas novas não chegam mais aqui. Conecte o Strava de novo para recebê-las.",
 	"settingsIntegrations.stravaEndedElsewhere": "Desde {date} não chegam corridas novas aqui porque sua conta do Strava está conectada a outra conta do Threkir; se quiser recebê-las aqui, desconecte-a primeiro lá.",
+	"settingsIntegrations.stravaFirstImportReach": "Ao conectar, só chegaram suas corridas dos últimos 90 dias.",
 	"settingsIntegrations.stravaDisconnected": "Strava desconectado.",
 	"settingsIntegrations.disconnectFailed": "Não foi possível desconectar: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "O Strava ainda está conectado aqui. Tente desconectar de novo.",

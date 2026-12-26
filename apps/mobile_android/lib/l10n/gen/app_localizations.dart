@@ -16122,6 +16122,12 @@ abstract class AppLocalizations {
   /// **'New runs stopped arriving here on {date} because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.'**
   String integrationsStravaEndedElsewhere(String date);
 
+  /// On the Strava tile right after connecting. Says how far back the first import went and how to get older runs
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting brings in the last 90 days only, so for older runs sync up to a year back or import your Strava export.'**
+  String get integrationsStravaFirstImportReach;
+
   /// Button under that notice that starts the Strava sign-in
   ///
   /// In en, this message translates to:

@@ -156,6 +156,8 @@ void main() {
     expect(api.codes, ['c1']);
     expect(_notice, findsNothing);
     expect(api.closed, isEmpty);
+    expect(find.text(l10n.integrationsStravaFirstImportReach), findsOneWidget,
+        reason: 'how far back it went, where the result is seen');
     await tester.pump(const Duration(seconds: 7));
   });
 
@@ -163,6 +165,7 @@ void main() {
       (tester) async {
     await open(tester, _FakeApi()..connected = true);
     expect(_notice, findsNothing);
+    expect(find.text(l10n.integrationsStravaFirstImportReach), findsNothing);
 
     await open(tester, _FakeApi()..readFailure = Exception('offline'));
     expect(_notice, findsNothing);

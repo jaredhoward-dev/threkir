@@ -31,7 +31,7 @@ Paths are relative to the repo root. `functions/` is `apps/backend/supabase/func
 
 Ranked by what it costs a runner bringing years of runs over.
 
-1. **The linked account reaches back a year at most.** Connect walks 90 days, a chosen sync 365. Everything older needs the archive import, and the connect result does not say so. A runner who connects and stops there has three months of history.
+1. **The linked account reaches back a year at most.** Connect walks 90 days, a chosen sync 365. Everything older needs the archive import, and the Strava card says so right after connecting on web and phone (decisions § 3425). A runner who connects and stops there has three months of history.
 2. **A year of runs does not fit Strava's request limits in one go.** Each run costs a request for its track on top of the list pages, against limits the whole deployment shares (see [integrations.md § Rate limits](integrations.md#rate-limits)), and a runner gets 4 syncs an hour (16 on Pro). A throttled sync keeps the runs and owes their tracks, and each later sync asks again, but nothing asks without the runner pressing Sync.
 3. **Nothing arrives without a webhook receiver, and neither is configured in production** ([integrations.md § Webhook](integrations.md#webhook-real-time-sync)). Until one is, a new activity appears only when the runner syncs, and there is no scheduled sync to fall back on.
 4. **A crop on Strava may arrive late or never.** Strava's webhook sends an event for a new title, type or privacy setting, not for a crop, so a crop is seen with the next such event. Imports from before 2028-06-28 follow a deletion but take no edit.

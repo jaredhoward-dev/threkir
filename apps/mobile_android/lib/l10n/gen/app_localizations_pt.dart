@@ -10853,6 +10853,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get integrationsStravaFirstImportReach =>
+      'Ao ligar, só chegam os últimos 90 dias; para corridas mais antigas, sincronize até um ano atrás ou importe a sua exportação do Strava.';
+
+  @override
   String get integrationsStravaConnect => 'Ligar';
 
   @override
@@ -39940,6 +39944,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String integrationsStravaEndedElsewhere(String date) {
     return 'Desde $date não chegam corridas novas aqui porque sua conta do Strava está conectada a outra conta do Threkir; se quiser recebê-las aqui, desconecte-a primeiro lá.';
   }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      'Ao conectar, só chegam os últimos 90 dias; para corridas mais antigas, sincronize até um ano atrás ou importe sua exportação do Strava.';
 
   @override
   String get integrationsStravaConnect => 'Conectar';
