@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import {
 	GUIDES_DIR,
 	ILLUSTRATION_OUTPUT_DIRS,
+	LINKS_OUTPUT_DIRS,
 	LOCALES,
 	OUTPUT_DIRS,
 	REPO_ROOT,
@@ -25,6 +26,7 @@ import {
 	loadTranslations,
 	renderAll,
 	renderJson,
+	renderLinks,
 	staleOutputs,
 } from './gen_help_guides.mjs';
 
@@ -131,12 +133,26 @@ test('renderJson falls back to English per guide: no translation, another locale
 
 test('renderAll writes every locale to both twins and every translated locale to web', () => {
 	const all = renderAll([guide({})], []);
-	assert.equal(all.size, LOCALES.length * 2 + TRANSLATED_LOCALES.length);
+	assert.equal(all.size, LOCALES.length * 3 + TRANSLATED_LOCALES.length);
 	for (const locale of LOCALES) {
 		const name = `guides.${locale}.json`;
 		assert.equal(all.get(join(OUTPUT_DIRS.android, name)), all.get(join(OUTPUT_DIRS.ios, name)), `${name}: twins differ`);
 		assert.equal(all.has(join(OUTPUT_DIRS.web, name)), locale !== SOURCE_LOCALE);
+		const links = `links.${locale}.json`;
+		assert.equal(all.has(join(LINKS_OUTPUT_DIRS.source, links)), locale === SOURCE_LOCALE);
+		assert.equal(all.has(join(LINKS_OUTPUT_DIRS.translated, links)), locale !== SOURCE_LOCALE);
 	}
+});
+
+test('renderLinks carries what a link needs of a guide and none of its text', () => {
+	assert.deepEqual(JSON.parse(renderLinks([guide({ routes: ['/races'] })])), [
+		{ id: 'b', title: 'T', kind: 'how-to', category: 'clubs', routes: ['/races'] },
+	]);
+});
+
+test('a translated locale\'s links are the titles of the guides that read in it', () => {
+	const out = renderLinks([guide({ id: 'a' }), guide({ id: 'b' })], [{ locale: 'de', translation: translation({}) }], 'de');
+	assert.deepEqual(JSON.parse(out), { b: 'Tb' });
 });
 
 test('renderAll copies each illustration, byte for byte, into both twins', () => {

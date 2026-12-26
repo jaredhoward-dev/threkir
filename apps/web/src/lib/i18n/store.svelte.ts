@@ -59,6 +59,14 @@ export function structureLocale(): Locale {
 	return hydratingServerMarkup ? DEFAULT_LOCALE : locale;
 }
 
+/// Whether the page about to render hydrates markup the server wrote. True
+/// from the first load until the root layout mounts, so a route's `load` can
+/// fetch what that markup needs as well as what the reader's locale does. Read
+/// it after `await parent()`: the root layout's load decides it.
+export function hydratesServerMarkup(): boolean {
+	return hydratingServerMarkup;
+}
+
 const reportedMissing = new Set<string>();
 
 // Reactive message lookup. Reading `dict` here makes every call site

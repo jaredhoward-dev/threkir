@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripComments } from '../core/strip_comments';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../i18n/locale';
 import { estimateReadingMinutes } from './guides_index';
-import { READING_MINUTES_ID, learnReadingMinutes, readingMinutesBySlug } from './vite_plugin';
+import { BODIES_ID, READING_MINUTES_ID, learnGuides, readingMinutesBySlug } from './vite_plugin';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const guidesDir = join(here, 'guides');
@@ -25,7 +25,7 @@ test('every guide has the estimate its English source gives', () => {
 });
 
 test('the module the app imports carries numbers and no guide text', () => {
-	const plugin = learnReadingMinutes({ guidesDir });
+	const plugin = learnGuides({ guidesDir });
 	const watched: string[] = [];
 	const context = { addWatchFile: (file: string) => watched.push(file) };
 	const resolveId = plugin.resolveId as unknown as (id: string) => string | null;
@@ -41,7 +41,7 @@ test('the module the app imports carries numbers and no guide text', () => {
 });
 
 test('a guide added while the dev server runs is counted', () => {
-	const plugin = learnReadingMinutes({ guidesDir });
+	const plugin = learnGuides({ guidesDir });
 	const handlers: Record<string, (file: string) => void> = {};
 	const invalidated: unknown[] = [];
 	const module = { id: 'minutes' };
@@ -54,10 +54,38 @@ test('a guide added while the dev server runs is counted', () => {
 	assert.equal(invalidated.length, 0);
 	handlers.add(join(guidesDir, 'new-guide.md'));
 	handlers.unlink(join(guidesDir, 'new-guide.md'));
-	assert.deepEqual(invalidated, [module, module]);
+	assert.equal(invalidated.length, 2 * (2 + SUPPORTED_LOCALES.length));
 });
 
-test('the guide index never imports a guide as raw text', () => {
-	const source = stripComments(readFileSync(join(here, 'guides.ts'), 'utf8'));
-	assert.doesNotMatch(source, /\?raw/);
+const load = (id: string) => {
+	const plugin = learnGuides({ guidesDir });
+	const resolved = (plugin.resolveId as unknown as (id: string) => string | null)(id);
+	return resolved && (plugin.load as unknown as (this: { addWatchFile(): void }, id: string) => string | null).call({ addWatchFile() {} }, resolved);
+};
+
+test('the body table has one lazy import per shipped language and no static one', () => {
+	const code = load(BODIES_ID);
+	assert.ok(code);
+	const locales = [...code.matchAll(/"([^"]+)": \(\) => import\("virtual:learn-guide-bodies\/([^"]+)"\)/g)];
+	assert.deepEqual(locales.map((m) => m[1]).sort(), [...SUPPORTED_LOCALES].sort());
+	for (const [, key, id] of locales) assert.equal(key, id);
+	assert.doesNotMatch(code, /^import /m);
+});
+
+test('a language module holds that language\'s file of every guide and no other file', () => {
+	const slugs = Object.keys(readingMinutesBySlug(guidesDir));
+	for (const locale of SUPPORTED_LOCALES) {
+		const code = load(`${BODIES_ID}/${locale}`);
+		assert.ok(code, locale);
+		const suffix = locale === DEFAULT_LOCALE ? '' : `.${locale}`;
+		assert.deepEqual(
+			[...code.matchAll(/^import g\d+ from "(.+)";$/gm)].map((m) => m[1]).sort(),
+			slugs.map((slug) => join(guidesDir, `${slug}${suffix}.md`)).sort(),
+		);
+		slugs.forEach((slug) => {
+			const n = new RegExp(`"${slug}": g(\\d+),`).exec(code)?.[1];
+			assert.ok(n && code.includes(`import g${n} from ${JSON.stringify(join(guidesDir, `${slug}${suffix}.md`))};`), `${locale}/${slug}`);
+		});
+	}
+	assert.equal(load(`${BODIES_ID}/xx`), null);
 });

@@ -31,10 +31,14 @@ apps/web/src/lib/help/
                     mergeFetchedGuides — pure, no run-time imports
   markup.ts         parseMarkup / plainText / markupProblems / routeHref / sectionId
   catalogue.ts      createHelpIndex(guides, lang) — pure; the enum value lists
+  order.ts          contentsOrder: the order guides are listed in, shared by both indexes
   index.ts          import.meta.glob over guides/ → the English index
   localized.svelte.ts
                     helpIndex() — the index in the app locale; loadHelpGuides
                     fetches a translated locale's JSON once
+  links.ts          createLinkIndex / withFetchedTitles — pure
+  links.en.json     generated: every guide's id, title, kind, category, routes
+  links.svelte.ts   guideLink / guideLinksForRoute — what HelpLink reads
   labels.ts         enum value → catalogue key (category, kind, audience, …)
 apps/web/src/lib/components/help/
   HelpRichText.svelte    renders one marked-up string from tokens (no {@html})
@@ -48,12 +52,18 @@ apps/web/src/routes/help/
   search/+page.svelte    ranked results for ?q=
 scripts/gen_help_guides.mjs        → apps/mobile_{android,ios}/assets/help/guides.<locale>.json
                                      apps/web/static/help-guides/guides.<locale>.json (not en)
+                                     apps/web/src/lib/help/links.en.json
+                                     apps/web/static/help-guides/links.<locale>.json (not en): titles by id
                                      apps/mobile_{android,ios}/assets/help/illustrations/<id>.svg (byte copies)
 scripts/check_help_translations.mjs  the staleness guard (§ Translation)
 scripts/check_help_illustrations.mjs the illustration guard (§ Illustrations)
 ```
 
 `index.ts` only binds the Vite glob to `catalogue.ts`; everything testable lives in the pure module, so the unit suite (raw `tsx`, no Vite) builds the same index from the files on disk.
+
+### Two indexes
+
+A page with a "How this works" link needs a guide's title and routes, not its text, so the link reads a **small index** (`links.svelte.ts`) and only the `/help` pages load the guides (`index.ts`, `localized.svelte.ts`). Both come from the same guide files: `gen_help_guides.mjs` writes `links.en.json` (1.6 KB gzipped, bundled) and one `links.<locale>.json` of titles per translated locale, which the browser fetches only when a list of several guides is on screen; `--check` fails on a stale one, and `links.test.ts` holds every route's guides, titles and order equal to the full index's in every locale. Before the split, the 11 pages with such a link downloaded all the English guides, 47 KB more than they do now, and a reader in another language fetched all of theirs as well (decisions § 3411). `apps/web/src/lib/guide_import_guard.test.ts` follows every route's static imports and fails one outside `/help` that reaches guide text.
 
 ### The contract
 
@@ -170,6 +180,8 @@ Most guides are listed by their own `routes`; one is worth naming because its su
 The guard cannot check a label the operating system draws (`NOT_IN_A_CATALOGUE`), so read those from the platform's own strings, never translate them: Android from AOSP's `PermissionController` and `Settings` modules (`res/values-<locale>/strings.xml`), iOS from the simulator runtime's `CoreLocation.framework` and Settings string files. Spanish takes Spain's label and names the Latin American one beside it where they differ (decisions § 3354).
 
 `apps/web/src/lib/i18n/locale_reach.test.ts` scans the pt-PT and pt-BR translations for the other variant's words and for `tu`, as it does the catalogues and the Learn guides.
+
+`apps/web/src/lib/guide_import_guard.test.ts` (unit job) fails when a page outside `/help` statically imports guide text, directly or through another module (§ Two indexes).
 
 CI also runs `node scripts/gen_help_guides.mjs --check`, `node scripts/check_help_translations.mjs`, `node scripts/check_help_illustrations.mjs` and the three scripts' unit suites in `build-web`, before the install. On mobile, `help_illustration_test.dart` pins the palette to the web contract, compiles every shipped file under flutter_svg and pins the guide screen's labelled render. `markup.test.ts` and `catalogue.test.ts` pin the parser and the index; `tests-e2e/help/help-centre.spec.ts` pins the pages, search, anchors, the account-menu path and the event page's HelpLink.
 

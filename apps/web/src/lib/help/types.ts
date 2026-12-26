@@ -59,3 +59,7 @@ export interface GuideTranslation {
 /// A guide as a reader sees it: the English guide with a translation's words
 /// in place, and `lang` saying which language they are in.
 export type LocalizedGuide = Guide & { lang: string };
+
+/// What a "How this works" link needs of a guide (`links.svelte.ts`): enough
+/// to pick, order and name it, none of its text.
+export type GuideLink = Pick<LocalizedGuide, 'id' | 'lang' | 'title' | 'kind' | 'category' | 'routes'>;
