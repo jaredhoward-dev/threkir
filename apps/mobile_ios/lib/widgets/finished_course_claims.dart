@@ -285,6 +285,7 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
                   t.state,
                   _nameOf(t),
                   formatEffortTime(t.timeSeconds.toDouble()),
+                  counts: t.countsOnBoards,
                 ),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,

@@ -25768,6 +25768,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String courseClaimAddedOffBoard(String course) {
+    return '追加しましたが、$courseのタイムはランキングの対象外です。';
+  }
+
+  @override
   String get courseClaimNotOnBoard => 'ランキング対象外';
 
   @override

@@ -27740,6 +27740,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String courseClaimAddedOffBoard(String course) {
+    return 'Hinzugefügt, aber deine Zeit auf $course zählt nicht für die Bestenliste.';
+  }
+
+  @override
   String get courseClaimNotOnBoard => 'Nicht in der Bestenliste';
 
   @override

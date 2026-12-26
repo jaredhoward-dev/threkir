@@ -27750,6 +27750,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String courseClaimAddedOffBoard(String course) {
+    return 'Adicionado, mas o seu tempo em $course não conta para a classificação.';
+  }
+
+  @override
   String get courseClaimNotOnBoard => 'Fora da classificação';
 
   @override
@@ -56530,6 +56535,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String courseClaimAdded(String course) {
     return '$course: seu tempo está na classificação.';
+  }
+
+  @override
+  String courseClaimAddedOffBoard(String course) {
+    return 'Adicionado, mas seu tempo em $course não conta para a classificação.';
   }
 
   @override

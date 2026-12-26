@@ -7349,6 +7349,7 @@
   "courseClaimAdd": "Zur Bestenliste hinzufügen",
   "courseClaimAdding": "Deine Zeit wird zur Bestenliste hinzugefügt",
   "courseClaimAdded": "{course}: Deine Zeit steht in der Bestenliste.",
+  "courseClaimAddedOffBoard": "Hinzugefügt, aber deine Zeit auf {course} zählt nicht für die Bestenliste.",
   "courseClaimNotOnBoard": "Nicht in der Bestenliste",
   "courseClaimFailed": "Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.",
   "courseClaimRefused": "Diese Zeit kann nicht mehr zur Bestenliste hinzugefügt werden.",

@@ -7349,6 +7349,7 @@
   "courseClaimAdd": "Adicionar à classificação",
   "courseClaimAdding": "Adicionando seu tempo à classificação",
   "courseClaimAdded": "{course}: seu tempo está na classificação.",
+  "courseClaimAddedOffBoard": "Adicionado, mas seu tempo em {course} não conta para a classificação.",
   "courseClaimNotOnBoard": "Fora da classificação",
   "courseClaimFailed": "Não foi possível adicionar seu tempo à classificação. Tente novamente.",
   "courseClaimRefused": "Este tempo não pode mais ser adicionado à classificação.",

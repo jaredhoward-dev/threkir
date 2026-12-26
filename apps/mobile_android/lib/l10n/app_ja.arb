@@ -7349,6 +7349,7 @@
   "courseClaimAdd": "ランキングに追加",
   "courseClaimAdding": "タイムをランキングに追加しています",
   "courseClaimAdded": "{course}：タイムがランキングに載りました。",
+  "courseClaimAddedOffBoard": "追加しましたが、{course}のタイムはランキングの対象外です。",
   "courseClaimNotOnBoard": "ランキング対象外",
   "courseClaimFailed": "タイムをランキングに追加できませんでした。もう一度お試しください。",
   "courseClaimRefused": "このタイムはランキングに追加できなくなりました。",
