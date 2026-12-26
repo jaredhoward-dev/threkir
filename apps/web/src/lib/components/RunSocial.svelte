@@ -56,6 +56,7 @@
 	let comments = $state<RunCommentWithAuthor[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let commentList = $state<HTMLElement>();
 	let kudosBusy = $state(false);
 	let draftBody = $state('');
 	let posting = $state(false);
@@ -76,11 +77,14 @@
 
 	let isOwn = $derived(auth.user?.id === runOwnerId);
 
-	async function load() {
-		// After a post the list and composer stay up while they are read again:
-		// hiding them took away the button that focus is on or was handed to.
-		loading ||= loadError !== null;
-		loadError = null;
+	/// After a post, [keepUp]: the composer and whatever is above it, the
+	/// failure banner included, stay until the read answers. Hiding them took
+	/// away the button that focus is on or was handed to.
+	async function load(keepUp = false) {
+		if (!keepUp) {
+			loading ||= loadError !== null;
+			loadError = null;
+		}
 		try {
 			const [k, c] = await Promise.all([
 				fetchKudosForRunWithError(runId),
@@ -88,17 +92,23 @@
 			]);
 			const failure = k.error ?? c.error;
 			if (failure) {
-				loadError = errorCopy(failure, t, 'RunSocial: loadError');
+				showLoadError(failure);
 				return;
 			}
+			loadError = null;
 			kudos = k.kudos;
 			comments = c.comments;
 			await loadExtras(c.comments);
 		} catch (e) {
-			loadError = errorCopy(e, t, 'RunSocial: loadError');
+			showLoadError(e);
 		} finally {
 			loading = false;
 		}
+	}
+
+	function showLoadError(e: unknown) {
+		void handsFocusOnLeave([commentList], '[data-testid="run-social-error"] button');
+		loadError = errorCopy(e, t, 'RunSocial: loadError');
 	}
 
 	// Reactions, comment likes and mention links are an L4 layer over kudos and
@@ -117,7 +127,7 @@
 		mentionIds = ids;
 	}
 
-	onMount(load);
+	onMount(() => void load());
 
 	const REACTION_LABEL_KEYS: Record<ReactionKey, MessageKey> = {
 		fire: 'runSocial.reactionFire',
@@ -242,7 +252,7 @@
 			await postRunComment({ run_id: runId, body });
 			draftBody = '';
 			closeMentions();
-			await load();
+			await load(true);
 		} catch (e) {
 			showToast(t('runSocial.commentPostFailed', { error: errorCopy(e, t, 'runSocial.commentPostFailed') }), 'error');
 		} finally {
@@ -260,7 +270,7 @@
 			replyBody = '';
 			replyTo = null;
 			closeMentions();
-			await load();
+			await load(true);
 		} catch (e) {
 			showToast(t('runSocial.replyPostFailed', { error: errorCopy(e, t, 'runSocial.replyPostFailed') }), 'error');
 		} finally {
@@ -373,10 +383,10 @@
 					<strong>{t('runs.loadFailed')}</strong>
 					{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 				</div>
-				<button class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="run-social-error"] button', '[data-testid="run-comment-count"]'])}>{t('runs.retry')}</button>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(() => load(), ['[data-testid="run-social-error"] button', '[data-testid="run-comment-count"]'])}>{t('runs.retry')}</button>
 			</div>
 		{:else}
-		<div class="comments">
+		<div class="comments" bind:this={commentList}>
 			{#each topLevel as comment (comment.id)}
 				<article class="comment">
 					<!-- Redundant image link for the same destination as the author-name

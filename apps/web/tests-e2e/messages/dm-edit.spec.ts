@@ -116,7 +116,8 @@ test.describe('/messages — edit a sent message', () => {
 			await s.page.goto(`/messages/${reader.id}`);
 			const fresh = s.page.getByTestId('dm-bubble').filter({ hasText: `fresh ${stamp}` });
 			await expect(fresh).toBeVisible({ timeout: 10_000 });
-			await fresh.getByTestId('dm-edit').click();
+			await fresh.getByTestId('dm-edit').press('Enter');
+			await expect(s.page.getByTestId('dm-edit-input')).toBeFocused();
 			await s.page.getByTestId('dm-edit-input').fill('never saved');
 			await s.page.getByTestId('dm-edit-input').press('Escape');
 			await expect(s.page.getByTestId('dm-edit-form')).toHaveCount(0);

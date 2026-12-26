@@ -158,6 +158,21 @@ test.describe('/login', () => {
 		await expect(page).toHaveURL(/\/login/);
 	});
 
+	// WCAG 2.4.3 (decisions § 3401): each of these buttons is removed by its press.
+	test('switching to the reset form and back puts focus on the email field', async ({ page }) => {
+		await page.goto('/login');
+		await expect(page.locator('button[type="submit"]')).toBeEnabled();
+		const email = page.getByPlaceholder('Email address');
+
+		await page.getByRole('button', { name: 'Forgot your password?' }).press('Enter');
+		await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible();
+		await expect(email).toBeFocused();
+
+		await page.getByRole('button', { name: 'Back to sign in' }).press('Enter');
+		await expect(page.getByPlaceholder('Password')).toBeVisible();
+		await expect(email).toBeFocused();
+	});
+
 	test('forgot password: link → email → reset → sign in with new password', async ({
 		page,
 		context

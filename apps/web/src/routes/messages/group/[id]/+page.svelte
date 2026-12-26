@@ -670,7 +670,7 @@
 									{#if x.unsent_at === null && editingId !== x.id}
 										{#if mine}
 											{#if active && canEditDm(x, me, now)}
-												<button type="button" class="msg-action" onclick={() => startEdit(x)} data-testid="dm-edit">
+												<button type="button" class="msg-action" onclick={handsFocus(() => startEdit(x), '[data-testid="dm-edit-input"]')} data-testid="dm-edit">
 													{tr('messages.edit')}
 												</button>
 											{/if}

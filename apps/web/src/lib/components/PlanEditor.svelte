@@ -1024,7 +1024,7 @@
 						maxlength="600"
 						placeholder={t('planEditor.aiPlaceholder')}
 						aria-describedby="plan-ai-hint"
-						disabled={aiBusy}
+						readonly={aiBusy}
 					></textarea>
 					<button
 						type="button"
@@ -1196,7 +1196,11 @@
 						<input
 							type="checkbox"
 							checked={extraRecovery}
-							disabled={!extraRecoveryLoaded || extraRecoverySaving}
+							disabled={!extraRecoveryLoaded}
+							aria-disabled={extraRecoverySaving}
+							onclick={(e) => {
+								if (extraRecoverySaving) e.preventDefault();
+							}}
 							onchange={onExtraRecoveryToggle}
 							aria-describedby="plan-extra-recovery-hint"
 							data-testid="plan-extra-recovery"

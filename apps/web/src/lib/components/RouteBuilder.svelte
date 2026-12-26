@@ -2767,7 +2767,7 @@
 				<p>
 					{t('runMap.consentPrefix')}<strong>MapTiler</strong>{t('runMap.consentMiddle')}<strong>{t('runMap.loadMap')}</strong>{t('runMap.consentBeforeLink')}<a href="/cookie-notice">{t('runMap.cookieNotice')}</a>{t('runMap.consentSuffix')}
 				</p>
-				<button type="button" class="btn btn-primary" onclick={loadMapNow}>
+				<button type="button" class="btn btn-primary" onclick={handsFocus(loadMapNow, () => searchInput)}>
 					{t('runMap.loadMap')}
 				</button>
 			</div>

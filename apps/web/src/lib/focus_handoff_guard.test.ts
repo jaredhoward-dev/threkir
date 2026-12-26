@@ -29,11 +29,19 @@
 /// sign-in button, unless its press closes the dialog or leaves the page
 /// (`SAVE_LEAVES`). The last rule fails an `aria-disabled` button whose handler
 /// does not refuse the second press, or whose condition it cannot read.
+///
+/// A button that opens a form in its own place (Edit, Rename, Change email) is
+/// removed by its press like a Retry is (decisions § 3401). `openersOf` reads the
+/// markup for one, whatever its label: a press that raises a flag which hides
+/// the button and shows a field. A field is held to the `disabled` rule too: text
+/// is `readonly` for a request, a checkbox or radio that starts one says
+/// `aria-disabled` and cancels the click.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'svelte/compiler';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -156,6 +164,130 @@ export function unrefusedPresses(source: string): string[] {
 		out.push(button.replace(/\s+/g, ' ').slice(0, 140));
 	}
 	return out;
+}
+
+interface Node {
+	type: string;
+	start: number;
+	end: number;
+	[key: string]: unknown;
+}
+
+function childrenOf(node: Node): Node[] {
+	return Object.values(node)
+		.flat()
+		.filter((v): v is Node => typeof (v as Node | null)?.type === 'string');
+}
+
+function visit(node: Node, each: (node: Node, above: Node[]) => void, above: Node[] = []): void {
+	each(node, above);
+	for (const child of childrenOf(node)) visit(child, each, [...above, node]);
+}
+
+const FIELDS = ['input', 'textarea', 'select'];
+
+/// Whether [source] draws a field in the page. A dialog moves focus itself.
+function drawsField(source: string, fieldComponents: ReadonlySet<string>): boolean {
+	if (/<Modal\b|role="dialog"/.test(source)) return false;
+	return [...source.matchAll(/<(\w+)/g)].some(([, tag]) => FIELDS.includes(tag) || fieldComponents.has(tag));
+}
+
+/// Buttons that open an inline form in their own place without handing it
+/// focus: the press raises a flag (`editing = true`, `editingId = m.id`, in
+/// place or in the function it calls) that takes the button's branch away and
+/// brings one with a field.
+export function openersOf(source: string, fieldComponents: ReadonlySet<string> = new Set()): string[] {
+	const ast = parse(source, { modern: true }) as unknown as { fragment: Node; instance: { content: Node } | null };
+	const text = (node: Node) => source.slice(node.start, node.end);
+	const functions = new Map<string, Node>();
+	if (ast.instance) {
+		visit(ast.instance.content, (node) => {
+			if (node.type === 'FunctionDeclaration') functions.set(text(node.id as Node), node.body as Node);
+		});
+	}
+	const named = (node: Node) => (node.type === 'Identifier' || node.type === 'MemberExpression' ? [text(node)] : []);
+	const raisedBy = (node: Node, follow = true): string[] => {
+		const out: string[] = [];
+		visit(node, (n) => {
+			if (n.type === 'AssignmentExpression' && !/^(?:null|false|undefined|''|\[\])$/.test(text(n.right as Node))) {
+				out.push(...named(n.left as Node));
+			}
+			const called = n.type === 'Identifier' && follow ? functions.get(text(n)) : undefined;
+			if (called) out.push(...raisedBy(called, false));
+		});
+		return out;
+	};
+	/// The flags [test] reads, by whether raising one makes it true.
+	const flagsIn = (test: Node) => {
+		const down = new Set<string>();
+		const all = new Set<string>();
+		visit(test, (n) => {
+			for (const name of named(n)) all.add(name);
+			const { operator } = n;
+			if (n.type === 'UnaryExpression' && operator === '!') named(n.argument as Node).forEach((name) => down.add(name));
+			if (n.type === 'BinaryExpression' && /^[!=]==$/.test(String(operator))) {
+				const empty = /^(?:null|undefined|'')$/.test(text(n.right as Node));
+				if ((operator === '===') === empty) named(n.left as Node).forEach((name) => down.add(name));
+			}
+		});
+		return { up: [...all].filter((name) => !down.has(name)), down: [...down] };
+	};
+	const shown: { branch: Node; by: string[] }[] = [];
+	const buttons: { button: Node; press: Node; hiddenBy: string[]; above: Node[] }[] = [];
+	visit(ast.fragment, (node, above) => {
+		if (node.type === 'IfBlock') {
+			const { up, down } = flagsIn(node.test as Node);
+			for (const [branch, by] of [
+				[node.consequent as Node, up],
+				[node.alternate as Node | null, down],
+			] as const) {
+				const nodes = (branch?.nodes ?? []) as Node[];
+				if (branch && drawsField(nodes.map(text).join(''), fieldComponents)) shown.push({ branch, by });
+			}
+		}
+		if (node.type !== 'Component' && !(node.type === 'RegularElement' && node.name === 'button')) return;
+		const press = (node.attributes as Node[]).find((a) => a.type === 'Attribute' && a.name === 'onclick');
+		if (!press) return;
+		const hiddenBy = above.flatMap((block, i) => {
+			if (block.type !== 'IfBlock') return [];
+			const { up, down } = flagsIn(block.test as Node);
+			return above[i + 1] === block.consequent ? down : up;
+		});
+		buttons.push({ button: node, press, hiddenBy, above });
+	});
+	return buttons
+		.filter(({ press, hiddenBy, above }) => {
+			if (/^onclick=\{handsFocus(?:ToNext)?\(/.test(text(press))) return false;
+			const raised = raisedBy(press).filter((flag) => hiddenBy.includes(flag));
+			return shown.some(({ branch, by }) => !above.includes(branch) && raised.some((flag) => by.includes(flag)));
+		})
+		.map(({ button }) => text(button).replace(/\s+/g, ' ').slice(0, 140));
+}
+
+/// The components that draw a field, directly or through another component.
+function componentsWithFields(files: string[]): Set<string> {
+	const sources = files.map((file) => [basename(file, '.svelte'), readFileSync(file, 'utf8')] as const);
+	const found = new Set<string>();
+	for (let size = -1; size !== found.size; ) {
+		size = found.size;
+		for (const [name, source] of sources) if (/^[A-Z]/.test(name) && drawsField(source, found)) found.add(name);
+	}
+	return found;
+}
+
+const FIELD = /<(input|textarea|select)\b(?:=>|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[^>{])*>/g;
+
+/// Fields that set `disabled` for a request, and ones that say `aria-disabled`
+/// without cancelling the click it does not stop.
+export function selfDisablingFields(source: string): string[] {
+	return [...source.matchAll(FIELD)]
+		.map(([field]) => field)
+		.filter((field) => {
+			const disabled = /\sdisabled=\{([^}]*)\}/.exec(field)?.[1];
+			if (disabled !== undefined && ITS_OWN_REQUEST.test(disabled.replace(/\bexisting\b/g, ''))) return true;
+			return /\saria-disabled=/.test(field) && !/\bonclick=[\s\S]*preventDefault\(\)/.test(field);
+		})
+		.map((field) => field.replace(/\s+/g, ' ').slice(0, 140));
 }
 
 const OWN_HANDLER = 'its handler focuses the new Retry after a second failure, else the heading or tab of what loaded';
@@ -291,6 +423,39 @@ const UNMIGRATED: Record<string, number> = {
 	'routes/settings/devices/+page.svelte': 1,
 	'routes/settings/gear/+page.svelte': 1,
 	'routes/settings/privacy/+page.svelte': 1,
+};
+
+/// Openers in files other open pull requests hold. A count may only go down.
+const OPENERS: Record<string, number> = {
+	'lib/components/RouteConditions.svelte': 1,
+	'lib/components/RouteMarkerEditor.svelte': 2,
+	'lib/components/RoutePhotos.svelte': 1,
+	'lib/components/StravaClubsSection.svelte': 1,
+};
+
+const OPENER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
+	'lib/components/FoodLogEditor.svelte': { count: 1, why: 'picking a food focuses its portion field once the food is read' },
+};
+
+/// Fields in files other open pull requests hold. A count may only go down.
+const FIELDS_DISABLING: Record<string, number> = {
+	'lib/components/RoutePhotos.svelte': 1,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 2,
+	'routes/plans/[id]/+page.svelte': 3,
+	'routes/routes/[id]/+page.svelte': 4,
+};
+
+const BUTTON_STARTS_IT = 'a button starts the request, so focus is on the button';
+
+/// Checkboxes, radios and selects, which have no `readonly`, beside a button
+/// that starts the request.
+const FIELD_NEVER_HOLDS: Record<string, { count: number; why: string }> = {
+	'lib/components/CoachPlanEditCard.svelte': { count: 2, why: BUTTON_STARTS_IT },
+	'lib/components/GearBackfillModal.svelte': { count: 2, why: BUTTON_STARTS_IT },
+	'lib/components/PlanChangeRequestCard.svelte': { count: 2, why: BUTTON_STARTS_IT },
+	'lib/components/RunShareImageDialog.svelte': { count: 1, why: BUTTON_STARTS_IT },
+	'routes/coaching/athletes/[id]/+page.svelte': { count: 1, why: BUTTON_STARTS_IT },
+	'routes/settings/integrations/+page.svelte': { count: 1, why: BUTTON_STARTS_IT },
 };
 
 function svelteFiles(dir: string, out: string[] = []): string[] {
@@ -540,4 +705,78 @@ test('an aria-disabled button refuses the press it used to be disabled for', () 
 		if (hits.length > 0) found[relative(SRC, file)] = hits;
 	}
 	assert.deepEqual(found, {});
+});
+
+test('openersOf: a button that puts a form in its own place is found, by its flag or its handler', () => {
+	const form = '<form><input /></form>';
+	const script = '<script>\n\tfunction start(row) {\n\t\teditingId = row.id;\n\t}\n</script>\n';
+	for (const page of [
+		`{#if editing}${form}{:else}<button onclick={() => (editing = true)}>Edit</button>{/if}`,
+		`{#if !editing}<button onclick={() => { error = null; editing = true; }}>Edit</button>{/if}{#if editing}${form}{/if}`,
+		`{#if editingId === m.id}${form}{/if}{#if m.mine && editingId !== m.id}<button onclick={() => start(m)}>Edit</button>{/if}`,
+		`{#if editingId === null}<button onclick={() => start(m)}>Edit</button>{:else}${form}{/if}`,
+		`{#if editing}<NameForm />{:else}<IconButton onclick={() => (editing = true)} />{/if}`,
+	]) {
+		assert.equal(openersOf(script + page, new Set(['NameForm'])).length, 1, page);
+	}
+});
+
+test('openersOf: handsFocus, a button that stays, a closing press or a branch with no field passes', () => {
+	const form = '<form><input /></form>';
+	for (const page of [
+		`{#if editing}${form}{:else}<button onclick={handsFocus(() => (editing = true), 'input')}>Edit</button>{/if}`,
+		`<button onclick={() => (editing = true)}>Edit</button>{#if editing}${form}{/if}`,
+		`{#if editing}${form}<button onclick={() => (editing = false)}>Cancel</button>{/if}`,
+		`{#if open}<p>Text</p>{:else}<button onclick={() => (open = true)}>More</button>{/if}`,
+		`{#if open}<Modal>${form}</Modal>{:else}<button onclick={() => (open = true)}>Edit</button>{/if}`,
+		`{#if loading}<p>Wait</p>{:else if failed}<button onclick={() => (loading = true)}>Go</button>{:else}${form}{/if}`,
+	]) {
+		assert.deepEqual(openersOf(page), [], page);
+	}
+});
+
+test('selfDisablingFields: disabled for a request is found, readonly or a cancelled click is not', () => {
+	assert.equal(selfDisablingFields('<textarea bind:value={x} disabled={busy}></textarea>').length, 1);
+	assert.equal(selfDisablingFields('<input type="checkbox" onchange={(e) => go(e)} disabled={savingId !== null} />').length, 1);
+	assert.equal(selfDisablingFields('<input type="checkbox" aria-disabled={busy} />').length, 1);
+	assert.deepEqual(selfDisablingFields('<textarea bind:value={x} readonly={busy}></textarea>'), []);
+	assert.deepEqual(selfDisablingFields('<input disabled={!healthDataConsent} />'), []);
+	assert.deepEqual(selfDisablingFields('<select disabled={!!existing}>'), []);
+	assert.deepEqual(
+		selfDisablingFields('<input type="checkbox" aria-disabled={busy} onclick={(e) => { if (busy) e.preventDefault(); }} />'),
+		[],
+	);
+});
+
+test('a button that opens a form in its own place hands focus to it', () => {
+	const files = svelteFiles(SRC);
+	const fieldComponents = componentsWithFields(files);
+	assert.ok(fieldComponents.has('GroupPeoplePicker') && !fieldComponents.has('GroupCreateDialog'));
+	const found: Record<string, string[]> = {};
+	for (const file of files) {
+		const hits = openersOf(readFileSync(file, 'utf8'), fieldComponents);
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	assert.deepEqual(
+		countProblems(found, OPENERS, OPENER_MOVES_FOCUS, 'button(s) that open a form and drop focus', 'Wrap the handler: onclick={handsFocus(open, field)}.'),
+		[],
+	);
+});
+
+test('a field keeps focus while a request runs', () => {
+	const found: Record<string, string[]> = {};
+	for (const file of svelteFiles(SRC)) {
+		const hits = selfDisablingFields(readFileSync(file, 'utf8'));
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	assert.deepEqual(
+		countProblems(
+			found,
+			FIELDS_DISABLING,
+			FIELD_NEVER_HOLDS,
+			'field(s) that disable themselves for a request',
+			'Use readonly on a text field; on a checkbox or radio, aria-disabled and an onclick that calls preventDefault().',
+		),
+		[],
+	);
 });

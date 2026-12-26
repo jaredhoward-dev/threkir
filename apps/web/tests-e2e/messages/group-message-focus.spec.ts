@@ -114,7 +114,7 @@ test.describe('/messages/group: focus after a control leaves', () => {
 		}
 	});
 
-	test("an inline edit gives focus back to that message's Edit, saved or cancelled", async ({ browser }) => {
+	test("an inline edit takes focus, then gives it back to that message's Edit, saved or cancelled", async ({ browser }) => {
 		await plant(owner, [`first ${stamp}`, `second ${stamp}`]);
 
 		const o = await openAs(browser, owner);
@@ -128,6 +128,7 @@ test.describe('/messages/group: focus after a control leaves', () => {
 			await expect(second.getByTestId('dm-edit')).toBeFocused();
 
 			await second.getByTestId('dm-edit').press('Enter');
+			await expect(input).toBeFocused();
 			await input.fill(`fixed ${stamp}`);
 			await input.press('Enter');
 			const fixed = o.page.getByTestId('dm-bubble').filter({ hasText: `fixed ${stamp}` });

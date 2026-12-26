@@ -926,7 +926,7 @@
 									<button
 										type="button"
 										class="msg-action"
-										onclick={() => startEdit(m)}
+										onclick={handsFocus(() => startEdit(m), '[data-testid="dm-edit-input"]')}
 										data-testid="dm-edit"
 									>{tr('messages.edit')}</button>
 								{/if}

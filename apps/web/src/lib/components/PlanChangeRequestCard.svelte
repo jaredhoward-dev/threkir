@@ -194,7 +194,7 @@
 				rows="2"
 				maxlength="500"
 				placeholder={m('planChange.notePlaceholder')}
-				disabled={busy}
+				readonly={busy}
 				data-testid="plan-change-note-input"
 			></textarea>
 		</label>

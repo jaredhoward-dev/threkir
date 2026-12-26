@@ -274,7 +274,7 @@
 		maxlength={MAX_PLAN_EDIT_REQUEST_CHARS}
 		placeholder={m('planDetail.aiAdjustPlaceholder')}
 		aria-describedby="ai-adjust-hint"
-		disabled={busy || saving}
+		readonly={busy || saving}
 	></textarea>
 	<div class="actions">
 		<button type="button" class="btn btn-secondary btn-sm" onclick={onclose} disabled={saving}>

@@ -440,7 +440,10 @@
 									<input
 										type="checkbox"
 										checked={rel.sms_opt_in_at !== null}
-										disabled={contactOfBusyId !== null}
+										aria-disabled={contactOfBusyId !== null}
+										onclick={(e) => {
+											if (contactOfBusyId !== null) e.preventDefault();
+										}}
 										onchange={(e) =>
 											handleSmsToggle(
 												rel,

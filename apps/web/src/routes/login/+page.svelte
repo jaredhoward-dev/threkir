@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { browser } from '$app/env';
 	import { goto, replaceState } from '$app/navigation';
@@ -588,7 +589,7 @@
 
 		{#if isReset}
 			<p class="toggle-mode">
-				<button type="button" class="link-btn" onclick={() => { isReset = false; error = ''; info = ''; }}>
+				<button type="button" class="link-btn" onclick={handsFocus(() => { isReset = false; error = ''; info = ''; }, '#login-email')}>
 					{m('login.backToSignIn')}
 				</button>
 			</p>
@@ -601,7 +602,7 @@
 			</p>
 			{#if !isSignUp}
 				<p class="toggle-mode">
-					<button type="button" class="link-btn" onclick={() => { isReset = true; error = ''; password = ''; confirmPassword = ''; }}>
+					<button type="button" class="link-btn" onclick={handsFocus(() => { isReset = true; error = ''; password = ''; confirmPassword = ''; }, '#login-email')}>
 						{m('login.kicker.reset')}
 					</button>
 				</p>

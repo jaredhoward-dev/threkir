@@ -191,10 +191,10 @@
 					type="button"
 					class="btn btn-secondary btn-sm"
 					data-testid="group-rename"
-					onclick={() => {
+					onclick={handsFocus(() => {
 						draftTitle = title;
 						renaming = true;
-					}}
+					}, '[data-testid="group-rename-input"]')}
 				>
 					<span class="material-symbols" aria-hidden="true">edit</span>{tr('groups.rename')}
 				</button>
@@ -205,7 +205,7 @@
 					class="btn btn-secondary btn-sm"
 					data-testid="group-invite-more"
 					disabled={seats === 0}
-					onclick={() => (inviting = true)}
+					onclick={handsFocus(() => (inviting = true), '[data-testid="group-people-picker"]')}
 				>
 					<span class="material-symbols" aria-hidden="true">person_add</span>{tr('groups.inviteMore')}
 				</button>

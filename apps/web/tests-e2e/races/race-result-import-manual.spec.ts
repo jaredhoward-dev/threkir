@@ -81,7 +81,8 @@ test.describe('/runs/[id] — race result import', () => {
 		await expect(prompt).toContainText(raceName);
 
 		// Confirm → a manual listing has no provider pull, so the paste form opens.
-		await page.getByTestId('match-confirm').click();
+		await page.getByTestId('match-confirm').press('Enter');
+		await expect(page.getByTestId('match-bib')).toBeFocused();
 		await page.getByTestId('match-chip').fill('3:21:45');
 		await page.getByTestId('match-place').fill('128');
 		await page.getByTestId('match-save').click();
