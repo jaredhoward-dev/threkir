@@ -606,9 +606,14 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
   stamps when the dialog opens (`fetchRunEffortStamps`) and compares each later
   read with them (`courseStampsChanged`); once they differ and
   `run_park_courses_scored` answers true, it reads the times and the attempts
-  again and the note goes. At the cap it reads them once anyway, which shows
+  again and the note goes. A times read that fails is made again at the next
+  check (decisions § 3381). At the cap it reads them once anyway, which shows
   what a reload would (decisions § 3369). A failed check says nothing either
-  way.
+  way. A pass that read the old type cannot pass for the re-score:
+  `segment-match` hands `record_segment_match` the type its physics check
+  read, a pass whose type the run no longer has is refused and retried, and
+  `run_park_courses_scored` is false while the last pass's type is not the
+  run's (`20280623100000`, decisions § 3381).
 
 The manual, trainer, flagged and unclassified import notes offer no fix: the
 provenance is not the runner's to change.
@@ -783,7 +788,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   view. A no, a failed read and an answer not yet back all leave the run
   waiting: a failed read is unknown, logged, and never "scored" or "not
   scored" (L4). While the line is still pending the page asks again every
-  30 s, at most 20 times, the phone's cadence
+  30 s, at most 20 times and only in a visible tab (a return asks at once,
+  decisions § 3381), the phone's cadence
   (`COURSE_TIME_RECHECK_INTERVAL_MS`, `COURSE_TIME_RECHECK_CAP`; a unit test
   reads the Dart constants and fails when the two drift).
 - **Both reads, on both clients.** No line shows until the times read and the
@@ -795,8 +801,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `RunParkCourseAttempts` reads the server's answer, the times and the
   attempts again every 30 s
   (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
-  when the line is no longer pending and on dispose. An unclaimed time on
-  another course does not stop it (decisions § 3172). When a later read finds
+  when the line is no longer pending and on dispose. In the background it
+  reads nothing, and the return reads at once (decisions § 3381). An
+  unclaimed time on another course does not stop it (decisions § 3172). When a later read finds
   a changed list of times, an unclaimed one included, or an attempt, it tells
   run detail, which has the chips read again,
   so the time appears without reopening the screen. A failed re-read is
@@ -989,9 +996,10 @@ narrow column at 2x text. No new strings. It has two sources, in this order:
    A course the server did not time goes away.
 
 **Add to board** is live from the first moment. Pressed after the effort is
-known, it is run detail's claim, with the same answers: the line leaves and
-the banner says the time is on the board (or the under-review / excluded
-sentence); 55000 and any other failure show in the line in the error colour,
+known, it is run detail's claim, with the same answers: the times are read
+again, the line leaves and the banner says where the time stands (on the
+board, not counted because of the run, or the under-review / excluded
+sentence; `claimedCourseBanner`, decisions § 3381); 55000 and any other failure show in the line in the error colour,
 announced, and the button works again. After P0002 (the time is no longer
 the runner's to add, most often because it was added from run detail) the
 times are read again, as run detail does, and the line becomes that time's
