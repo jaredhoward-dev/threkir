@@ -579,8 +579,13 @@ test('/explore keeps its error sheet until the retried reads answer', () => {
 	// The catalogues and the reads for the area in view each own a flag: with
 	// one shared, a good area read also wiped a catalogue failure.
 	const source = stripComments(read('src/routes/explore/+page.svelte'));
-	assert.match(source, /const failed = \$derived\(cataloguesFailed \|\| viewFailed\);/);
-	assert.doesNotMatch(source, /(cataloguesFailed|viewFailed) = false;/);
+	// A catalogue counts only while its layer is on, so a segments read that
+	// keeps failing does not cover the routes and parks someone is looking at.
+	assert.match(
+		source,
+		/const failed = \$derived\(\s*\(parksFailed && on\.includes\('parks'\)\) \|\| \(segmentsFailed && on\.includes\('segments'\)\) \|\| viewFailed,\s*\);/,
+	);
+	assert.doesNotMatch(source, /(parksFailed|segmentsFailed|viewFailed) = false;/);
 });
 
 test('the messages inbox keeps its error through a poll, and hands a held Retry\'s focus on', () => {
@@ -588,6 +593,7 @@ test('the messages inbox keeps its error through a poll, and hands a held Retry\
 	const poll = loaderBody(`\t${store.slice(store.indexOf('async poll()')).replace('async poll', 'async function poll')}`, 'poll');
 	assert.doesNotMatch(poll, /this\.loadThreads\(\)/, 'a poll must not start the press\'s load, which clears the error first');
 	assert.match(poll, /this\.#apply\(await fetchDmThreads\(\)[^;]*;[^;]*this\.threadsError = false;/);
+	assert.match(store, /catch \{\s*if \(userId === this\.#userId\) this\.threadsError = true;\s*\} finally \{\s*if \(userId === this\.#userId\) this\.threadsLoading = false;/);
 	const layout = stripComments(read('src/routes/messages/+layout.svelte'));
 	assert.match(layout, /\$effect\.pre\(\(\) => \{[\s\S]*?threadsLoading[\s\S]*?closest\('\[data-testid="inbox-threads-error"\]'\)[\s\S]*?landFocus\(retry, /);
 	assert.match(layout, /threadsLoading \? m\('shell\.loading'\) : m\('messages\.emptyThreads'\)/);

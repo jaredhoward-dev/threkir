@@ -206,9 +206,12 @@
 	let heat = $state<{ id: string; lat: number; lng: number }[]>([]);
 	let loading = $state(true);
 	let viewLoading = $state(false);
-	let cataloguesFailed = $state(false);
+	let parksFailed = $state(false);
+	let segmentsFailed = $state(false);
 	let viewFailed = $state(false);
-	const failed = $derived(cataloguesFailed || viewFailed);
+	const failed = $derived(
+		(parksFailed && on.includes('parks')) || (segmentsFailed && on.includes('segments')) || viewFailed,
+	);
 	const parkRoutes = new ParkCourseRouteLookup();
 
 	let view = $state<MapBounds | null>(null);
@@ -231,7 +234,8 @@
 			coursesKnown = true;
 		}
 		if (s.status === 'fulfilled') segments = s.value;
-		cataloguesFailed = p.status === 'rejected' || s.status === 'rejected';
+		parksFailed = p.status === 'rejected';
+		segmentsFailed = s.status === 'rejected';
 		loading = false;
 	}
 
