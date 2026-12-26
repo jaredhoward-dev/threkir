@@ -199,6 +199,40 @@ test.describe('Strava archive import', () => {
 		await expect(list.getByRole('listitem')).toContainText(/Mar 10, 2026|10 Mar 2026/);
 	});
 
+	test('a map Storage says is too large is named apart from the maps to try again', async ({
+		mockRoute
+	}) => {
+		const huge = newStravaId();
+		const archive = await buildStravaArchive(
+			[{ id: huge, startedAt: daysAgo(3), name: 'Ten years', file: `activities/${huge}.tcx` }],
+			{ [`activities/${huge}.tcx`]: stravaTcx(daysAgo(3), { gps: true }) }
+		);
+		await mockRoute(page, '**/storage/v1/object/runs/**', (route) =>
+			route.fulfill({
+				status: 400,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					statusCode: '413',
+					error: 'Payload too large',
+					message: 'The object exceeded the maximum allowed size'
+				})
+			})
+		);
+
+		await page.goto('/settings/integrations');
+		for (const added of ['1 run added', '0 runs added']) {
+			const result = await importArchive(page, archive);
+			await expect(result).toContainText(added);
+			await expect(result.getByTestId('strava-import-too-large-maps')).toContainText(
+				'1 run is here, but its map is too large'
+			);
+			await expect(result.getByTestId('strava-import-missing-maps')).toHaveCount(0);
+			await page.reload();
+		}
+		const [run] = await storedRuns(saga.id);
+		expect(run.track_url).toBeNull();
+	});
+
 	test('a file cut off part-way fails its own activity instead of bringing a short run', async () => {
 		const cut = newStravaId();
 		const whole = newStravaId();

@@ -650,6 +650,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultTooLargeMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão cá, mas os mapas delas são demasiado grandes para serem guardados na sua conta. Escolher novamente o ficheiro não altera isso.',
+      one:
+          '$count corrida está cá, mas o mapa dela é demasiado grande para ser guardado na sua conta. Escolher novamente o ficheiro não altera isso.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultUnreadableMapsShow => 'Ver estas corridas';
 
   @override
@@ -29511,6 +29524,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
           '$count corridas estão aqui sem o mapa, porque os arquivos delas no arquivo do Strava não puderam ser lidos.',
       one:
           '$count corrida está aqui sem o mapa, porque o arquivo dela no arquivo do Strava não pôde ser lido.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultTooLargeMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão aqui, mas os mapas delas são grandes demais para serem salvos na sua conta. Escolher o arquivo de novo não muda isso.',
+      one:
+          '$count corrida está aqui, mas o mapa dela é grande demais para ser salvo na sua conta. Escolher o arquivo de novo não muda isso.',
     );
     return '$_temp0';
   }

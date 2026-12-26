@@ -48,6 +48,9 @@ class _FakeServer extends http.BaseClient {
   /// The status Storage refuses a photo with, if it does.
   String? photoRefusal;
 
+  /// The status Storage refuses a track with, if it does.
+  String? trackRefusal;
+
   /// The run row a track is attached to, and the runs that have none.
   Map<String, dynamic>? trackRow = {'track_url': null};
   List<Map<String, dynamic>> trackless = [];
@@ -112,6 +115,10 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.contains('/storage/')) {
       uploads.add(path);
+      if (trackRefusal case final status?) {
+        return _json({'statusCode': status, 'error': 'x', 'message': 'x'}, 400,
+            request);
+      }
       if (trackStoredAt != null && request.headers['x-upsert'] != 'true') {
         return _json({'statusCode': '409', 'error': 'Duplicate', 'message': 'exists'},
             400, request);
@@ -280,6 +287,19 @@ void main() {
         contains('resolution=merge-duplicates'));
   });
 
+  test('a track Storage says is too large parks its run, and only that answer '
+      'does', () async {
+    fake.trackRefusal = '413';
+    final tooLarge = await api.saveImportedRuns([_run('phone-2', 'strava:2')]);
+    expect(tooLarge.blocked, {'phone-2': RunPushBlockReason.trackTooLarge});
+    expect(tooLarge.retryable, isEmpty);
+    expect(fake.runWrites, isEmpty);
+
+    fake.trackRefusal = '500';
+    await expectLater(api.saveImportedRuns([_run('phone-3', 'strava:3')]),
+        throwsA(isNot(isA<TrackTooLargeException>())));
+  });
+
   group('attachImportedTrack', () {
     final from = Run(
       id: 'archive-id',
@@ -316,6 +336,15 @@ void main() {
       fake.trackRow = null;
       expect(await attach(), TrackAttach.noRun);
       expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('a track Storage says is too large is told apart from one to try '
+        'again', () async {
+      fake.trackRefusal = '413';
+      await expectLater(attach(), throwsA(isA<TrackTooLargeException>()));
+      fake.trackRefusal = '500';
+      await expectLater(attach(), throwsA(isA<StorageException>()));
       expect(fake.runWrites, isEmpty);
     });
 

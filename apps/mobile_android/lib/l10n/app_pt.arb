@@ -124,6 +124,7 @@
   "importResultFilledPhotos": "{count, plural, one{{count} fotografia em falta adicionada} other{{count} fotografias em falta adicionadas}}",
   "importResultMissingPhotos": "{count, plural, one{Faltam fotografias em {count} corrida. Escolha novamente o mesmo ficheiro para as adicionar.} other{Faltam fotografias em {count} corridas. Escolha novamente o mesmo ficheiro para as adicionar.}}",
   "importResultUnreadableMaps": "{count, plural, one{{count} corrida está cá sem o mapa, porque o ficheiro dela na exportação não pôde ser lido.} other{{count} corridas estão cá sem o mapa, porque os ficheiros delas na exportação não puderam ser lidos.}}",
+  "importResultTooLargeMaps": "{count, plural, one{{count} corrida está cá, mas o mapa dela é demasiado grande para ser guardado na sua conta. Escolher novamente o ficheiro não altera isso.} other{{count} corridas estão cá, mas os mapas delas são demasiado grandes para serem guardados na sua conta. Escolher novamente o ficheiro não altera isso.}}",
   "importResultUnreadableMapsShow": "Ver estas corridas",
   "importResultUnreadableMapsMore": "{count, plural, one{Mais {count} não aparece na lista.} other{Mais {count} não aparecem na lista.}}",
   "importResultPrivate": "As corridas importadas só são visíveis para si. Pode partilhar qualquer uma na página dela.",

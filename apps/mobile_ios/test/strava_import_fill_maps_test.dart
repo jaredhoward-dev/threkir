@@ -6,6 +6,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/import_failures.dart';
 import '../lib/imported_run_id.dart';
 import '../lib/local_run_store.dart';
 import '../lib/strava_import_service.dart';
@@ -21,6 +22,7 @@ class _Server extends ApiClient {
   final Map<String, bool> hasMap = {};
   final Map<String, Run> given = {};
   bool uploadsFail = false;
+  bool tooLarge = false;
   bool tracklessUnread = false;
   final Map<String, List<String>> owed = {};
   final Map<String, String> photos = {};
@@ -60,6 +62,10 @@ class _Server extends ApiClient {
     required Run from,
   }) async {
     if (uploadsFail) throw const SocketException('offline');
+    if (tooLarge) {
+      throw TrackTooLargeException(
+          runId: runId, bytes: 2, limitBytes: 1, waypoints: 5);
+    }
     given[runId] = from;
     hasMap[from.externalId!] = true;
     return TrackAttach.stored;
@@ -108,6 +114,12 @@ class _Server extends ApiClient {
     void Function(int saved)? onProgress,
   }) async {
     if (runsFail) throw const SocketException('offline');
+    if (tooLarge) {
+      return RunPushOutcome(blocked: {
+        for (final r in runs)
+          if (r.track.isNotEmpty) r.id: RunPushBlockReason.trackTooLarge,
+      });
+    }
     for (final r in runs) {
       hasMap[r.externalId!] = r.track.isNotEmpty;
       if (r.metadata?[MetadataKeys.importPendingPhotos] case final List p) {
@@ -221,6 +233,47 @@ void main() {
     final again = await import(rows, files);
     expect(again.progress.filledMaps, 1);
     expect(again.missingMaps.isEmpty, isTrue);
+  });
+
+  test('a map too large for the account is never one to try again', () async {
+    server
+      ..hasMap['strava:1'] = false
+      ..tooLarge = true;
+    final rows = [_row(1, file: 'activities/1.fit')];
+    final files = {'activities/1.fit': gpsFit()};
+    for (var pass = 0; pass < 2; pass++) {
+      final service = await import(rows, files);
+      expect(service.tooLargeMaps.items.map((f) => (f.name, f.reason)),
+          [('Run 1', ImportFailureReason.tooLarge)]);
+      expect(service.missingMaps.isEmpty, isTrue);
+      expect(service.progress.filledMaps, 0);
+    }
+
+    StravaImportService.debugUseStateFile(
+        store, File('${dir.path}/strava_import.json'));
+    final reopened = StravaImportService.of(store);
+    await reopened.resume();
+    expect(reopened.tooLargeMaps.total, 1);
+    await reopened.dismiss();
+    expect(reopened.tooLargeMaps.isEmpty, isTrue);
+  });
+
+  test('a new run whose map is too large stays here with it, and is named until '
+      'it is sent without', () async {
+    server.tooLarge = true;
+    final rows = [_row(1, file: 'activities/1.fit')];
+    final files = {'activities/1.fit': gpsFit()};
+    final id = stableRunIdFromExternalId('strava:1');
+    for (final added in [1, 0]) {
+      final service = await import(rows, files);
+      expect(service.progress.added, added);
+      expect(service.toUpload, 0);
+      expect(service.tooLargeMaps.items.single.name, 'Run 1');
+      expect(service.missingMaps.isEmpty, isTrue);
+      expect((await store.runById(id))!.track, hasLength(5));
+    }
+    await store.clearBlocked([id]);
+    expect(StravaImportService.of(store).tooLargeMaps.isEmpty, isTrue);
   });
 
   test('a second pass names again the maps the archive cannot give', () async {

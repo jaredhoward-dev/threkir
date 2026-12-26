@@ -200,6 +200,35 @@ class StravaImportService extends ChangeNotifier {
   ImportFailureLog _missingMaps = newImportFailureLog();
   ImportFailureLog get missingMaps => _missingMaps;
 
+  /// Runs on the account whose map it can never hold.
+  ImportFailureLog _tooLargeMaps = newImportFailureLog();
+
+  /// Runs whose map is larger than the account can hold: those in the last
+  /// pass, and those an import added that wait on this phone for the runner to
+  /// send them without it (decisions § 3388).
+  ImportFailureLog get tooLargeMaps {
+    final log = newImportFailureLog()
+      ..items.addAll(_tooLargeMaps.items)
+      ..truncated = _tooLargeMaps.truncated;
+    for (final s in _store.blockedSummaries) {
+      if (_store.blockedReason(s.id) != RunPushBlockReason.trackTooLarge ||
+          !(s.externalId?.startsWith('strava:') ?? false)) {
+        continue;
+      }
+      if (log.items.length >= kMaxRecordedImportFailures) {
+        log.truncated++;
+        continue;
+      }
+      log.items.add(ImportFailure(
+        name: s.title ?? s.externalId!.substring('strava:'.length),
+        startedAt: s.startedAt.toIso8601String(),
+        reason: ImportFailureReason.tooLarge,
+        detail: '',
+      ));
+    }
+    return log;
+  }
+
   /// Runs saved on this phone that the server does not have yet.
   int get toUpload => _store.queuedImportCount;
 
@@ -240,6 +269,7 @@ class StravaImportService extends ChangeNotifier {
     _failures = newImportFailureLog();
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
+    _tooLargeMaps = newImportFailureLog();
     _extras = [];
     _knownRows = [];
     _tries = 0;
@@ -257,6 +287,7 @@ class StravaImportService extends ChangeNotifier {
     _failures = saved.failures;
     _unreadableMaps = saved.unreadableMaps;
     _missingMaps = saved.missingMaps;
+    _tooLargeMaps = saved.tooLargeMaps;
     _extras = saved.extras;
     _knownRows = saved.knownRows;
     final path = saved.path;
@@ -293,6 +324,7 @@ class StravaImportService extends ChangeNotifier {
     _failures = newImportFailureLog();
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
+    _tooLargeMaps = newImportFailureLog();
     _extras = [];
     _knownRows = [];
     _set(const StravaImportProgress());
@@ -472,7 +504,7 @@ class StravaImportService extends ChangeNotifier {
         }
       } catch (e) {
         recordImportFailure(
-          _missingMaps,
+          e is TrackTooLargeException ? _tooLargeMaps : _missingMaps,
           name: run.metadata?[MetadataKeys.title] as String? ??
               '${run.metadata?[MetadataKeys.stravaId]}',
           startedAt: run.startedAt.toIso8601String(),
@@ -715,6 +747,8 @@ class StravaImportService extends ChangeNotifier {
         'unreadable_maps_truncated': _unreadableMaps.truncated,
         'missing_maps': _failuresJson(_missingMaps),
         'missing_maps_truncated': _missingMaps.truncated,
+        'too_large_maps': _failuresJson(_tooLargeMaps),
+        'too_large_maps_truncated': _tooLargeMaps.truncated,
         'extras': [for (final x in _extras) x.toJson()],
         'known_rows': _knownRows,
       });
@@ -763,6 +797,7 @@ class StravaImportService extends ChangeNotifier {
         ImportFailureLog failures,
         ImportFailureLog unreadableMaps,
         ImportFailureLog missingMaps,
+        ImportFailureLog tooLargeMaps,
         List<StravaRunExtras> extras,
         List<String> knownRows,
       })?> _readState() async {
@@ -788,6 +823,8 @@ class StravaImportService extends ChangeNotifier {
             j['unreadable_maps'], j['unreadable_maps_truncated']),
         missingMaps:
             _failuresFromJson(j['missing_maps'], j['missing_maps_truncated']),
+        tooLargeMaps: _failuresFromJson(
+            j['too_large_maps'], j['too_large_maps_truncated']),
         // A position saved before photos and shoes were attached has none.
         extras: [
           for (final x in (j['extras'] as List? ?? const [])

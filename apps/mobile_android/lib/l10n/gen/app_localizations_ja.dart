@@ -558,6 +558,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultTooLargeMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランは取り込まれていますが、地図が大きすぎてアカウントに保存できません。ファイルをもう一度選んでも変わりません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultUnreadableMapsShow => 'これらのランを表示';
 
   @override

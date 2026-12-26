@@ -12,6 +12,7 @@ import { gzipSync } from 'node:zlib';
 
 import JSZip from 'jszip';
 
+import { TrackTooLargeError } from '../core/run_track_attach';
 import { asImportRefusal } from './import_refusal';
 import {
 	importStravaZip,
@@ -122,7 +123,7 @@ class Account implements StravaArchiveStore {
 		return {
 			id,
 			trackUploaded,
-			trackError: input.track && !trackUploaded ? 'Failed to fetch' : undefined,
+			trackError: (input.track && !trackUploaded ? new Error('Failed to fetch') : undefined) as unknown,
 			heartRateDropped: false,
 		};
 	};
@@ -218,6 +219,34 @@ test('a map that did not upload is reported, and running the archive again fills
 
 	const third = await importStravaZip(file, account);
 	assert.equal(third.filledMaps, 0, 'a run with its map is left alone');
+});
+
+test('a map too large for the account is kept apart from the maps to try again, on every pass', async () => {
+	const account = new Account();
+	const saveRun = account.saveRun;
+	account.saveRun = async (input) => {
+		account.online = false;
+		const saved = await saveRun(input);
+		return saved && { ...saved, trackError: new TrackTooLargeError() };
+	};
+	account.attachTrack = async () => {
+		throw new TrackTooLargeError();
+	};
+	const file = await zipOf({
+		'activities.csv': csv([{ id: '1', file: 'activities/1.geojson' }]),
+		'activities/1.geojson': TRACK,
+	});
+	const first = await importStravaZip(file, account);
+	assert.deepEqual([first.imported, first.failed], [1, 0]);
+	const again = await importStravaZip(file, account);
+	assert.deepEqual([again.imported, again.skipped, again.filledMaps], [0, 1, 0]);
+	for (const out of [first, again]) {
+		assert.deepEqual(
+			out.tooLargeMaps.items.map((f) => [f.name, f.reason]),
+			[['Run 1', 'too_large']],
+		);
+		assert.equal(out.missingMaps.items.length + out.unreadableMaps.items.length, 0);
+	}
 });
 
 test('photos that did not upload are remembered and only they are tried again', async () => {

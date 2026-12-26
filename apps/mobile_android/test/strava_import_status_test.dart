@@ -38,6 +38,7 @@ void main() {
     int filledPhotos = 0,
     int missingPhotos = 0,
     List<Map<String, Object?>> missing = const [],
+    List<Map<String, Object?>> tooLarge = const [],
   }) async {
     final service = (await tester.runAsync(() async {
       final state = File('${dir.path}/strava_import.json')
@@ -64,6 +65,7 @@ void main() {
           'filled_photos': filledPhotos,
           'missing_photos': missingPhotos,
           'missing_maps': missing,
+          'too_large_maps': tooLarge,
           'extras': <Object>[],
         }));
       final store = LocalRunStore();
@@ -149,6 +151,23 @@ void main() {
     expect(find.byKey(const Key('strava-import-missing-maps')), findsOneWidget);
     expect(find.text(l10n.importResultMissingMaps(1)), findsOneWidget);
     expect(find.byKey(line), findsNothing);
+  });
+
+  testWidgets('a map too large for the account is said apart, and named',
+      (tester) async {
+    await pumpResult(tester,
+        tooLarge: [_unreadable('Ten years', '2024-03-17T06:30:00Z')]);
+    final text = tester
+        .widget<Text>(find.byKey(const Key('strava-import-too-large-maps')))
+        .data!;
+    expect(text, l10n.importResultTooLargeMaps(1));
+    expect(text, isNot(contains('Choose the same file again')));
+    expect(find.byKey(const Key('strava-import-missing-maps')), findsNothing);
+    expect(find.byKey(line), findsNothing);
+
+    await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
+    await tester.pumpAndSettle();
+    expect(find.text('Ten years'), findsOneWidget);
   });
 
   testWidgets('photos given to runs owed them, and ones to try again, are said',

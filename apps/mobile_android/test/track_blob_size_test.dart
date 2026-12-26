@@ -94,7 +94,7 @@ void main() {
       from,
       src.indexOf('return path;', src.indexOf('uploadBinary', from)),
     );
-    final guardAt = upload.indexOf('TrackTooLargeException');
+    final guardAt = upload.indexOf('throw tooLarge;');
     final sendAt = upload.indexOf('uploadBinary');
     expect(guardAt, greaterThan(-1),
         reason: 'the size pre-check left _uploadTrack');

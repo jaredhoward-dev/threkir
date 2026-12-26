@@ -20,7 +20,6 @@
 	const leftOut = $derived(STRAVA_LEFT_OUT_KINDS.filter((k) => (result.leftOut[k] ?? 0) > 0));
 	const missingMaps = $derived(logged(result.missingMaps));
 	const missingPhotos = $derived(logged(result.missingPhotos));
-	const unreadableMaps = $derived(logged(result.unreadableMaps));
 
 	function logged(log: ImportFailureLog): number {
 		return log.items.length + log.truncated;
@@ -34,6 +33,28 @@
 		});
 	}
 </script>
+
+{#snippet mapless(log: ImportFailureLog, message: MessageKey, name: string)}
+	{#if logged(log) > 0}
+		<p class="owed" data-testid="strava-import-{name}">{m(message, { count: logged(log) })}</p>
+		<details data-testid="strava-import-{name}-list">
+			<summary>{m('settingsIntegrations.stravaResultUnreadableMapsShow')}</summary>
+			<ul class="items">
+				{#each log.items as run, i (i)}
+					<li>
+						<span class="item-name">{run.name}</span>
+						<span class="note">{run.startedAt ? day(run.startedAt) : m('importFailures.noDate')}</span>
+					</li>
+				{/each}
+			</ul>
+			{#if log.truncated > 0}
+				<p class="note">
+					{m('settingsIntegrations.stravaResultUnreadableMapsMore', { count: log.truncated })}
+				</p>
+			{/if}
+		</details>
+	{/if}
+{/snippet}
 
 <section class="import-result" data-testid="strava-import-result">
 	<h3 role="status">{m('settingsIntegrations.stravaResultTitle')}</h3>
@@ -83,29 +104,8 @@
 			{m('settingsIntegrations.stravaResultMissingMaps', { count: missingMaps })}
 		</p>
 	{/if}
-	{#if unreadableMaps > 0}
-		<p class="owed" data-testid="strava-import-unreadable-maps">
-			{m('settingsIntegrations.stravaResultUnreadableMaps', { count: unreadableMaps })}
-		</p>
-		<details data-testid="strava-import-unreadable-maps-list">
-			<summary>{m('settingsIntegrations.stravaResultUnreadableMapsShow')}</summary>
-			<ul class="items">
-				{#each result.unreadableMaps.items as run, i (i)}
-					<li>
-						<span class="item-name">{run.name}</span>
-						<span class="note">{run.startedAt ? day(run.startedAt) : m('importFailures.noDate')}</span>
-					</li>
-				{/each}
-			</ul>
-			{#if result.unreadableMaps.truncated > 0}
-				<p class="note">
-					{m('settingsIntegrations.stravaResultUnreadableMapsMore', {
-						count: result.unreadableMaps.truncated,
-					})}
-				</p>
-			{/if}
-		</details>
-	{/if}
+	{@render mapless(result.unreadableMaps, 'settingsIntegrations.stravaResultUnreadableMaps', 'unreadable-maps')}
+	{@render mapless(result.tooLargeMaps, 'settingsIntegrations.stravaResultTooLargeMaps', 'too-large-maps')}
 	{#if missingPhotos > 0}
 		<p class="owed">{m('settingsIntegrations.stravaResultMissingPhotos', { count: missingPhotos })}</p>
 	{/if}

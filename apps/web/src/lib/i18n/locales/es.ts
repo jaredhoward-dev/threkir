@@ -2624,6 +2624,7 @@ export const messages = {
 	"settingsIntegrations.stravaResultDates": "Carreras del {from} al {to}",
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, one {# carrera está aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlo.} other {# carreras están aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlos.}}",
 	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, one {# carrera está aquí sin su mapa, porque no se pudo leer su archivo dentro del archivo de Strava.} other {# carreras están aquí sin su mapa, porque no se pudieron leer sus archivos dentro del archivo de Strava.}}",
+	"settingsIntegrations.stravaResultTooLargeMaps": "{count, plural, one {# carrera está aquí, pero su mapa es demasiado grande para guardarlo en tu cuenta. Elegir de nuevo el archivo no lo cambiará.} other {# carreras están aquí, pero sus mapas son demasiado grandes para guardarlos en tu cuenta. Elegir de nuevo el archivo no lo cambiará.}}",
 	"settingsIntegrations.stravaResultUnreadableMapsShow": "Ver estas carreras",
 	"settingsIntegrations.stravaResultUnreadableMapsMore": "{count, plural, one {Hay # más que no aparece en la lista.} other {Hay # más que no aparecen en la lista.}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {A # carrera le faltan fotos. Elige de nuevo el mismo archivo para añadirlas.} other {A # carreras les faltan fotos. Elige de nuevo el mismo archivo para añadirlas.}}",

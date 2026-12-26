@@ -28,7 +28,7 @@ import { isEntityId } from './entity_id';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
-import { attachTrackWhereNone } from './run_track_attach';
+import { attachTrackWhereNone, sendTrack } from './run_track_attach';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
 	keysetAfter,
@@ -2048,7 +2048,8 @@ export function isFoodConsentRequiredError(err: unknown): boolean {
 export interface SavedRun {
 	id: string;
 	trackUploaded: boolean;
-	trackError?: string;
+	/// What was thrown or refused; a `TrackTooLargeError` can never land.
+	trackError?: unknown;
 	heartRateDropped: boolean;
 }
 
@@ -2144,7 +2145,7 @@ export async function saveRun(input: {
 	// Y scalar-only" and interactive callers can show a toast +
 	// retry button instead of silently shipping a GPS-less run.
 	let trackUploaded = false;
-	let trackError: string | undefined;
+	let trackError: unknown;
 	if (input.track && input.track.length >= 2) {
 		const err = await uploadRunTrack(userId, runId, input.track);
 		if (err === null) trackUploaded = true;
@@ -2200,30 +2201,31 @@ export async function saveRun(input: {
 	return { id: runId, trackUploaded, trackError, heartRateDropped };
 }
 
-/// Upload a run's track and link it on the row. Answers the failure's message,
-/// or null.
+/// Upload a run's track and link it on the row. Answers the failure, or null.
 async function uploadRunTrack(
 	userId: string,
 	runId: string,
 	track: Array<{ lat: number; lng: number }>,
-): Promise<string | null> {
+): Promise<unknown> {
 	try {
 		const path = `${userId}/${runId}.json.gz`;
 		const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
-		const { error: upErr } = await supabase.storage
-			.from(BUCKETS.runs)
-			.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
-				contentType: 'application/gzip',
-				upsert: true,
-			});
-		if (upErr) return upErr.message;
+		const upErr = await sendTrack(gzipped, () =>
+			supabase.storage
+				.from(BUCKETS.runs)
+				.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+					contentType: 'application/gzip',
+					upsert: true,
+				}),
+		);
+		if (upErr) return upErr;
 		const { error: linkErr } = await supabase
 			.from(TABLES.runs)
 			.update({ track_url: path })
 			.eq('id', runId);
-		return linkErr ? linkErr.message : null;
+		return linkErr;
 	} catch (e) {
-		return thrownMessage(e);
+		return e;
 	}
 }
 
@@ -2259,10 +2261,12 @@ export async function attachRunTrack(
 			return data.track_url === null ? 'no_map' : 'mapped';
 		},
 		upload: async (replace) => {
-			const { error } = await bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
-				contentType: 'application/gzip',
-				upsert: replace,
-			});
+			const error = await sendTrack(gzipped, () =>
+				bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+					contentType: 'application/gzip',
+					upsert: replace,
+				}),
+			);
 			if (!error) return 'stored';
 			if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
 			throw new Error(error.message);

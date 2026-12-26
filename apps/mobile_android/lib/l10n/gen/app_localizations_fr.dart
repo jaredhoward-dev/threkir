@@ -645,6 +645,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultTooLargeMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont là, mais leurs cartes sont trop volumineuses pour être enregistrées dans votre compte. Choisir à nouveau le fichier n\'y changera rien.',
+      one:
+          '$count course est là, mais sa carte est trop volumineuse pour être enregistrée dans votre compte. Choisir à nouveau le fichier n\'y changera rien.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultUnreadableMapsShow => 'Afficher ces courses';
 
   @override

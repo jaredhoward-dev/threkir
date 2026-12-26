@@ -116,6 +116,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     final photos = p.photos;
     final toUpload = widget.service.toUpload;
     final unreadable = widget.service.unreadableMaps;
+    final tooLarge = widget.service.tooLargeMaps;
     final missing = widget.service.missingMaps.total;
     final lines = <String>[
       if (first != null && last != null)
@@ -181,7 +182,21 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
             ),
           ],
           if (unreadable.isNotEmpty)
-            ..._unreadableMaps(l10n, theme, tag, unreadable),
+            ..._mapless(
+                l10n,
+                theme,
+                tag,
+                unreadable,
+                l10n.importResultUnreadableMaps(unreadable.total),
+                const Key('strava-import-unreadable-maps')),
+          if (tooLarge.isNotEmpty)
+            ..._mapless(
+                l10n,
+                theme,
+                tag,
+                tooLarge,
+                l10n.importResultTooLargeMaps(tooLarge.total),
+                const Key('strava-import-too-large-maps')),
           const SizedBox(height: AppSpace.sm),
           Wrap(
             spacing: AppSpace.sm,
@@ -203,9 +218,10 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
   }
 
   /// The runs are here, so this is not in the failure report: it names the
-  /// ones whose map the archive could not give (decisions § 3239).
-  static List<Widget> _unreadableMaps(AppLocalizations l10n, ThemeData theme,
-      String tag, ImportFailureLog log) {
+  /// ones whose map the archive could not give (decisions § 3239) or the
+  /// account cannot hold (§ 3388).
+  static List<Widget> _mapless(AppLocalizations l10n, ThemeData theme,
+      String tag, ImportFailureLog log, String text, Key key) {
     String day(String? iso) {
       final parsed = iso == null ? null : DateTime.tryParse(iso);
       return parsed == null
@@ -216,8 +232,8 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     return [
       const SizedBox(height: AppSpace.sm),
       Text(
-        l10n.importResultUnreadableMaps(log.total),
-        key: const Key('strava-import-unreadable-maps'),
+        text,
+        key: key,
         style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
       ),
       if (log.items.isNotEmpty)

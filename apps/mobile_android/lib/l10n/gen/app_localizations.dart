@@ -737,6 +737,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}'**
   String importResultUnreadableMaps(int count);
 
+  /// Runs from a Strava archive that are here but whose map is larger than the account can hold; importing the same file again cannot help
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is here, but its map is too large to save to your account. Choosing the file again will not change that.} other{{count} runs are here, but their maps are too large to save to your account. Choosing the file again will not change that.}}'**
+  String importResultTooLargeMaps(int count);
+
   /// Opens the list of runs an import added without their map
   ///
   /// In en, this message translates to:
