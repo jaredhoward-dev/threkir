@@ -10565,7 +10565,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get integrationsStravaGrantBody =>
-      'Strava está desconectado aquí y ya no se sincroniza, pero Strava no confirmó que retirara nuestro acceso. Es posible que Threkir siga apareciendo en tu cuenta de Strava. Para quitarlo, abre strava.com/settings/apps y revoca el acceso de Threkir.';
+      'Strava está desconectado aquí y ya no se sincroniza, pero Strava no confirmó haber retirado nuestro acceso. Es posible que Threkir siga apareciendo en tu cuenta de Strava. Para quitarlo, abre strava.com/settings/apps y revoca el acceso de Threkir.';
 
   @override
   String get integrationsStravaGrantOpen => 'Abrir Strava';

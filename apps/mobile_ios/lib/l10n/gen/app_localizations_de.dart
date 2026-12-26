@@ -10446,7 +10446,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Die Strava-Anmeldung konnte nicht überprüft werden. Versuche erneut, dich zu verbinden.';
+      'Die Strava-Anmeldung konnte nicht überprüft werden. Versuche, Strava erneut zu verbinden.';
 
   @override
   String integrationsStravaConnectFailed(String error) {
