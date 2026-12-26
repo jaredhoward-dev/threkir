@@ -326,10 +326,10 @@ export interface FoodWriteDeps {
   /// logged these rows and nothing new was written; such a row may be one the
   /// runner renamed since, so its name can be held back.
   logFood: (token: string, payload: FoodWritePayload) => Promise<{ logged: ShownFoodRow[]; repeated: boolean }>;
-  updateFoodEntry: (token: string, entryId: string, changes: FoodChanges) => Promise<{ entry: FoodLogRow; previous: FoodLogRow }>;
+  updateFoodEntry: (token: string, entryId: string, changes: FoodChanges) => Promise<{ entry: ShownFoodRow; previous: ShownFoodRow }>;
   /// Resolves to the row as it was; `repeated` when an earlier call within the
   /// day deleted it and this one changed nothing.
-  deleteFoodEntry: (token: string, entryId: string) => Promise<{ deleted: FoodLogRow; repeated: boolean } & Restorable>;
+  deleteFoodEntry: (token: string, entryId: string) => Promise<{ deleted: ShownFoodRow; repeated: boolean } & Restorable>;
 }
 
 export interface TrainingWriteDeps {

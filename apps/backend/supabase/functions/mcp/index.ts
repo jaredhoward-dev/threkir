@@ -29,10 +29,10 @@ import { parseToolFlags } from './tool_flags.ts';
 import { restorableOf } from './trash.ts';
 import { parseConsentPage } from './consent_page.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
-import { foodRow, foodWriteFailure, shownFoodRow } from './food_writes.ts';
+import { foodWriteFailure, shownFoodRow } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
 import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_route_tools.ts';
-import { savedMealLogRow, type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
+import { type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import type { GearAddReply, GearRetireReply, GearRow, GearTagReply } from './gear_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
@@ -542,13 +542,13 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_update_food_entry', { p_id: entryId, changes });
       if (error) throw foodWriteFailure(error);
       const r = data as { entry: unknown; previous: unknown };
-      return { entry: foodRow(r.entry), previous: foodRow(r.previous) };
+      return { entry: shownFoodRow(r.entry), previous: shownFoodRow(r.previous) };
     },
     deleteFoodEntry: async (token, entryId) => {
       const { data, error } = await userClient(token).rpc('mcp_delete_food_entry', { p_id: entryId });
       if (error) throw foodWriteFailure(error);
       return {
-        deleted: foodRow(data),
+        deleted: shownFoodRow(data),
         repeated: (data as { repeated?: unknown } | null)?.repeated === true,
         ...restorableOf(data),
       };
@@ -644,7 +644,7 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_log_saved_meal', { payload });
       if (error) throw foodWriteFailure(error);
       const rows = data ?? [];
-      return { logged: rows.map((r) => savedMealLogRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
+      return { logged: rows.map((r) => shownFoodRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
     },
   },
   // Off unless the `mcp_water_write` feature flag is on (decisions § 3227).
