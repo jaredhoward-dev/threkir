@@ -35,6 +35,16 @@ String importedRunId(String? userId, String externalId) =>
         ? stableRunIdFromExternalId(externalId)
         : restoredCopyId(userId, externalId);
 
+/// The account changed while an import was being read, whose runs carry the
+/// first one's ids. Saved for the second they would take those ids, and the
+/// first could never import them (decisions § 3415).
+class ImportAccountChanged implements Exception {
+  const ImportAccountChanged();
+
+  @override
+  String toString() => 'the account changed during the import';
+}
+
 /// Whether [run] is an import still under the id every account would give it.
 bool hasSharedImportId(Run run) {
   final externalId = run.externalId;

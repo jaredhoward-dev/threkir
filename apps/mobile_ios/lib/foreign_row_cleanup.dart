@@ -69,6 +69,8 @@ ForeignRowPlan planForeignRows({
 /// Runs [planForeignRows] against the device's run and route stores once per
 /// signed-in account, then records that it did.
 ///
+/// Of the runs, only those with nothing left to send are looked at.
+///
 /// An auxiliary effect of the sync cycle: every failure is caught and logged
 /// here, nothing is marked done until both stores reconciled, and a failed
 /// attempt is retried on the next launch rather than on every sync trigger.
@@ -123,31 +125,28 @@ class ForeignRowCleanup {
   // The sync state is snapshotted BEFORE the owned walk: a row synced by then
   // is on the server for the whole walk, so an owned one is in the set. A row
   // that syncs during the walk is not a candidate at all.
+  //
+  // A run or an edit still to be sent is not one either, whoever the server
+  // says holds its id: an activity an older build imported has the same id in
+  // every account, and a coach can read the athlete's row (decisions § 3415).
   Future<void> _reconcileRuns(ApiClient api, String userId) async {
-    final synced = <String>{};
-    final unsynced = <String>{};
-    for (final s in runStore.summaries) {
-      (runStore.isSynced(s.id) ? synced : unsynced).add(s.id);
-    }
-    if (synced.isEmpty && unsynced.isEmpty) return;
+    bool sent(String id) =>
+        runStore.isSynced(id) && runStore.pendingEdit(id) == null;
+    final synced = {
+      for (final s in runStore.summaries)
+        if (sent(s.id)) s.id,
+    };
+    if (synced.isEmpty) return;
     final owned = await api.fetchOwnedRunIds();
-    final owners = unsynced.isEmpty
-        ? const <String, String>{}
-        : await api.fetchRunOwners(unsynced);
     _requireSameSession(api, userId);
     final plan = planForeignRows(
       userId: userId,
       syncedIds: synced,
-      unsyncedIds: unsynced,
+      unsyncedIds: const {},
       ownedIds: owned,
-      serverOwners: owners,
     );
-    // A row whose sync state moved since the snapshot is left for the owner
-    // to deal with: a synced row edited meanwhile is now unsynced work.
-    final drop = {
-      for (final id in plan.drop)
-        if (runStore.isSynced(id) == synced.contains(id)) id,
-    };
+    // Asked again: a row edited since the snapshot is unsent work.
+    final drop = plan.drop.where(sent).toSet();
     if (drop.isEmpty) return;
     debugPrint('ForeignRowCleanup: dropping ${drop.length} foreign runs');
     await runStore.deleteMany(drop);

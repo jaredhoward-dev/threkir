@@ -309,6 +309,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importFileUnreadable => 'このファイルは想定された形式ではありません。';
 
   @override
+  String get importAccountChanged =>
+      'インポート中にログインしているアカウントが変わったため、インポートを中止しました。ここまでに保存したランは最初のアカウントに残ります。残りを追加するには、そのアカウントでログインしてもう一度インポートしてください。';
+
+  @override
   String get importRefusedNotStravaExport =>
       'これはStravaのエクスポートではありません。activities.csvが含まれていません。';
 
@@ -3425,6 +3429,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get historySyncTriesAgain => 'すべてこのスマートフォンに残っています。アプリが自動でもう一度試します。';
+
+  @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'インポートした$count件のランの心拍数をアップロードできませんでした。心拍数はこのスマートフォンに残っています。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying => 'アプリが今もう一度試しています。';
 
   @override
   String historySyncAllDone(int count) {

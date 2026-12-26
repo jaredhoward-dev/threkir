@@ -833,12 +833,13 @@ class _RunsScreenState extends State<RunsScreen>
 
   /// What the parked runs need, each kind in its own sentence: one the server
   /// refused, and one deleted elsewhere with an edit still here.
-  String _parkedMessage(AppLocalizations l10n) {
+  String _parkedMessage(AppLocalizations l10n, {required int heartRate}) {
     final gone = widget.runStore.deletedElsewhereCount;
     final refused = widget.runStore.blockedCount - gone;
     return [
       if (gone > 0) l10n.historyDeletedElsewhere(gone),
       if (refused > 0) l10n.historySyncBlocked(refused),
+      if (heartRate > 0) l10n.historySyncHeartRate(heartRate),
     ].join('\n');
   }
 
@@ -856,14 +857,26 @@ class _RunsScreenState extends State<RunsScreen>
     await widget.runStore.syncDeletes();
     await takeUpImports(api, widget.runStore);
     if (!mounted || _syncing) return;
+    final heartRate = await widget.runStore.retryParkedHeartRate();
+    if (heartRate > 0) {
+      unawaited(drainImportQueue(api, widget.runStore).then<void>((_) {},
+          onError: (Object e) =>
+              debugPrint('RunsScreen heart rate retry failed: $e')));
+    }
+    if (!mounted || _syncing) return;
     final unsynced = widget.runStore.unsyncedRuns;
     final blocked = widget.runStore.blockedCount;
     if (unsynced.isEmpty) {
       // Parked runs are absent from `unsyncedRuns` by design, so with nothing
       // else queued this button would otherwise do nothing and say nothing —
       // and the runner would be left with a badge and no explanation.
-      if (blocked > 0) {
-        showTopBanner(context, _parkedMessage(l10n),
+      if (blocked > 0 || heartRate > 0) {
+        showTopBanner(
+            context,
+            [
+              _parkedMessage(l10n, heartRate: heartRate),
+              if (heartRate > 0) l10n.historySyncHeartRateRetrying,
+            ].join('\n'),
             duration: const Duration(seconds: 6));
       }
       return;
@@ -886,14 +899,16 @@ class _RunsScreenState extends State<RunsScreen>
       await widget.runStore.yieldToStored(stored,
           owner: userId,
           holdsMore: outcome.holdsMore,
-          inTrash: outcome.inTrash);
+          inTrash: outcome.inTrash,
+          readStored: api.getRunsByIds);
+      final settled = stored.keys.where(widget.runStore.isSynced).length;
       parked = stored.keys
           .where((id) => widget.runStore.blockedReason(id) != null)
           .length;
       inTrash = outcome.inTrash
           .where((id) => widget.runStore.blockedReason(id) == null)
           .length;
-      alreadyHere = stored.length - parked - inTrash;
+      alreadyHere = stored.length - parked - inTrash - settled;
       final failed = outcome.failedIds;
       // Same partial-success contract as SyncService — only mark
       // the runs whose track upload succeeded.
@@ -902,7 +917,7 @@ class _RunsScreenState extends State<RunsScreen>
           if (!failed.contains(r.id) && !stored.containsKey(r.id)) r,
       ];
       await widget.runStore.markManySynced(landed);
-      synced = landed.length;
+      synced = landed.length + settled;
       lastError =
           syncProblem(l10n, outcome, parked: outcome.blocked.length + parked);
     } catch (e) {
@@ -913,11 +928,20 @@ class _RunsScreenState extends State<RunsScreen>
     if (!mounted) return;
     setState(() => _syncing = false);
 
+    final heartRateLines = [
+      if (heartRate > 0) ...[
+        l10n.historySyncHeartRate(heartRate),
+        l10n.historySyncHeartRateRetrying,
+      ],
+    ];
     if (lastError != null) {
       showTopBanner(
         context,
-        l10n.historySyncPartial(
-            synced, unsynced.length - alreadyHere - inTrash, lastError),
+        [
+          l10n.historySyncPartial(
+              synced, unsynced.length - alreadyHere - inTrash, lastError),
+          ...heartRateLines,
+        ].join('\n'),
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
         onAction: _syncAll,
@@ -930,6 +954,7 @@ class _RunsScreenState extends State<RunsScreen>
             l10n.historySyncAllDone(synced),
           if (alreadyHere > 0) l10n.importStatusAlreadyHere(alreadyHere),
           if (inTrash > 0) l10n.recentlyDeletedRunsNotAdded(inTrash),
+          ...heartRateLines,
         ].join('\n'),
       );
     }
@@ -1306,6 +1331,7 @@ class _RunsScreenState extends State<RunsScreen>
   List<Widget> _runActions(AppLocalizations l10n) {
     final unsyncedCount = widget.runStore.unsyncedCount;
     final blockedCount = widget.runStore.blockedCount;
+    final heartRateCount = widget.runStore.parkedHeartRateCount;
     return [
         if (!_timelineMode)
         PopupMenuButton<_RunsRange>(
@@ -1361,19 +1387,20 @@ class _RunsScreenState extends State<RunsScreen>
               ),
             ),
           )
-        else if (widget.showSyncActions && blockedCount > 0)
+        else if (widget.showSyncActions && blockedCount + heartRateCount > 0)
           // With nothing queued, a parked run would leave the bar showing the
           // ordinary refresh icon and no sign that a run is stuck. It gets the
           // error colour because it needs a decision, not patience.
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Badge.count(
-              count: blockedCount,
+              count: blockedCount + heartRateCount,
               backgroundColor: Theme.of(context).colorScheme.error,
               child: IconButton(
                 icon: const Icon(Icons.cloud_off),
-                tooltip: widget.runStore.deletedElsewhereCount > 0
-                    ? _parkedMessage(l10n)
+                tooltip: widget.runStore.deletedElsewhereCount > 0 ||
+                        heartRateCount > 0
+                    ? _parkedMessage(l10n, heartRate: heartRateCount)
                     : l10n.historyBlockedTooltip(blockedCount),
                 onPressed: _syncAll,
               ),

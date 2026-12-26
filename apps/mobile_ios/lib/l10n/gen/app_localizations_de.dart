@@ -351,6 +351,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Datei hat nicht das erwartete Format.';
 
   @override
+  String get importAccountChanged =>
+      'Das angemeldete Konto hat sich während des Imports geändert, deshalb wurde er beendet. Die bisher gespeicherten Läufe bleiben beim ersten Konto. Um die restlichen hinzuzufügen, melde dich bei diesem Konto an und importiere noch einmal.';
+
+  @override
   String get importRefusedNotStravaExport =>
       'Das ist kein Strava-Export: Er enthält keine activities.csv.';
 
@@ -3679,6 +3683,23 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get historySyncTriesAgain =>
       'Alles ist noch auf diesem Handy, und die App versucht es von selbst erneut.';
+
+  @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Die Herzfrequenz von $count importierten Läufen konnte nicht hochgeladen werden. Sie ist noch auf diesem Handy.',
+      one:
+          'Die Herzfrequenz von $count importierten Lauf konnte nicht hochgeladen werden. Sie ist noch auf diesem Handy.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying =>
+      'Die App versucht es jetzt noch einmal.';
 
   @override
   String historySyncAllDone(int count) {

@@ -356,6 +356,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Este ficheiro não está no formato esperado.';
 
   @override
+  String get importAccountChanged =>
+      'A conta com sessão iniciada mudou durante a importação, por isso esta parou. As corridas já guardadas ficam na primeira conta. Para adicionar as restantes, inicie sessão nessa conta e importe novamente.';
+
+  @override
   String get importRefusedNotStravaExport =>
       'Isto não é uma exportação do Strava: não contém nenhum activities.csv.';
 
@@ -3682,6 +3686,23 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get historySyncTriesAgain =>
       'Continua tudo neste telemóvel, e a app vai tentar novamente sozinha.';
+
+  @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Não foi possível enviar a frequência cardíaca de $count corridas importadas. Continua neste telemóvel.',
+      one:
+          'Não foi possível enviar a frequência cardíaca de $count corrida importada. Continua neste telemóvel.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying =>
+      'A app está a tentar mais uma vez.';
 
   @override
   String historySyncAllDone(int count) {
@@ -29342,6 +29363,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Este arquivo não está no formato esperado.';
 
   @override
+  String get importAccountChanged =>
+      'A conta conectada mudou durante a importação, por isso ela parou. As corridas já salvas ficam na primeira conta. Para adicionar o restante, entre nessa conta e importe de novo.';
+
+  @override
   String get importRefusedNotStravaExport =>
       'Isto não é uma exportação do Strava: não há nenhum activities.csv dentro dela.';
 
@@ -32669,6 +32694,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get historySyncTriesAgain =>
       'Tudo continua neste celular, e o app vai tentar de novo sozinho.';
+
+  @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Não foi possível enviar a frequência cardíaca de $count corridas importadas. Ela continua neste celular.',
+      one:
+          'Não foi possível enviar a frequência cardíaca de $count corrida importada. Ela continua neste celular.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying =>
+      'O app está tentando mais uma vez.';
 
   @override
   String historySyncAllDone(int count) {
