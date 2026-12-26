@@ -9536,6 +9536,34 @@ class ApiClient {
         .eq('${RunRow.colMetadata}->>strava_track', 'owed');
   }
 
+  /// Whether a Disconnect of the runner's Strava went unconfirmed at Strava and
+  /// they have not been told yet (decisions § 3380). Mirrors web
+  /// `fetchStravaRevokeUnconfirmed`.
+  Future<bool> fetchStravaRevokeUnconfirmed() async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return false;
+    final rows = await _client
+        .from(IntegrationRow.table)
+        .select(IntegrationRow.colId)
+        .eq(IntegrationRow.colUserId, viewerId)
+        .eq(IntegrationRow.colProvider, 'strava')
+        .not(IntegrationRow.colDisconnectedAt, 'is', null)
+        .not(IntegrationRow.colRevokeUnconfirmedAt, 'is', null);
+    return rows.isNotEmpty;
+  }
+
+  /// The runner has seen the notice. Mirrors web
+  /// `clearStravaRevokeUnconfirmed`.
+  Future<void> clearStravaRevokeUnconfirmed() async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return;
+    await _client
+        .from(IntegrationRow.table)
+        .update({IntegrationRow.colRevokeUnconfirmedAt: null})
+        .eq(IntegrationRow.colUserId, viewerId)
+        .eq(IntegrationRow.colProvider, 'strava');
+  }
+
   /// Disconnect the given provider. Mirrors the web `disconnectIntegration`.
   ///
   /// Strava goes through the `strava-import` Edge Function: only it can

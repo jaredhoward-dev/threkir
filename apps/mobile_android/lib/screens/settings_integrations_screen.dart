@@ -141,6 +141,7 @@ class _SettingsIntegrationsScreenState
   void initState() {
     super.initState();
     _refreshIntegrations();
+    _tellStoredStravaRevoke();
     // Synchronous, so the Strava tile never renders and then vanishes.
     _verdicts['strava'] = isStravaConfigured();
     for (final spec in raceImportProviders) {
@@ -404,29 +405,79 @@ class _SettingsIntegrationsScreenState
       await _refreshIntegrations();
     } catch (e) {
       debugPrint('[SettingsIntegrationsScreen] Strava disconnect failed: $e');
-      if (!mounted) return;
-      showTopBanner(
-        context,
-        l10n.integrationsDisconnectFailed(switch (e) {
-          StravaDisconnectUnfinished() =>
-            l10n.integrationsStravaErrDisconnectUnfinished,
-          StravaConnectFailure(:final reason) =>
-            stravaConnectErrorMessage(l10n, reason),
-          _ => friendlyError(l10n, e),
-        }),
-      );
+      final message = l10n.integrationsDisconnectFailed(switch (e) {
+        StravaDisconnectUnfinished() =>
+          l10n.integrationsStravaErrDisconnectUnfinished,
+        StravaConnectFailure(:final reason) =>
+          stravaConnectErrorMessage(l10n, reason),
+        _ => friendlyError(l10n, e),
+      });
+      if (mounted) {
+        showTopBanner(context, message);
+      } else {
+        unawaited(_tellStravaStillConnected(navigator, api, userId, message));
+      }
     } finally {
       if (mounted) setState(() => _stravaBusy = false);
     }
   }
 
+  /// The notices waiting or open, so reopening this screen while one waits out
+  /// a run does not stack a second.
+  static final Set<(ApiClient, String?)> _grantNotices = {};
+
   /// Waits out a run before saying it, so the dialog never covers a recording
   /// the runner started while Strava was still answering (decisions § 3371).
+  /// Closing it clears the stored notice; one the app was killed over stays
+  /// stored for [_tellStoredStravaRevoke].
   Future<void> _tellStravaGrantMayRemain(NavigatorState navigator,
       ApiClient api, String? userId, AppLocalizations l10n) async {
+    if (!_grantNotices.add((api, userId))) return;
+    try {
+      await _runSessionOver();
+      if (!navigator.mounted || api.userId != userId) return;
+      final open = await _showStravaGrantMayRemain(navigator.context, l10n);
+      if (api.userId == userId) unawaited(_clearStoredStravaRevoke(api));
+      if (open && navigator.mounted) {
+        await _openExternal(kStravaAppsUrl, from: navigator.context);
+      }
+    } finally {
+      _grantNotices.remove((api, userId));
+    }
+  }
+
+  Future<void> _clearStoredStravaRevoke(ApiClient api) async {
+    try {
+      await api.clearStravaRevokeUnconfirmed();
+    } catch (e) {
+      debugPrint('settings: unconfirmed Strava revoke not cleared: $e');
+    }
+  }
+
+  /// A Disconnect the app was closed on before Strava answered is told here,
+  /// on the next visit from any device (decisions § 3380).
+  Future<void> _tellStoredStravaRevoke() async {
+    final api = widget.apiClient;
+    final userId = api?.userId;
+    if (api == null || userId == null) return;
+    try {
+      if (!await api.fetchStravaRevokeUnconfirmed()) return;
+    } catch (e) {
+      debugPrint('settings: unconfirmed Strava revoke not read: $e');
+      return;
+    }
+    if (!mounted) return;
+    await _tellStravaGrantMayRemain(Navigator.of(context, rootNavigator: true),
+        api, userId, AppLocalizations.of(context));
+  }
+
+  /// The link is still in place and the tile that says so is off screen, so
+  /// the failure is said wherever the runner is, after any run.
+  Future<void> _tellStravaStillConnected(NavigatorState navigator,
+      ApiClient api, String? userId, String message) async {
     await _runSessionOver();
     if (!navigator.mounted || api.userId != userId) return;
-    await _showStravaGrantMayRemain(navigator.context, l10n);
+    showTopBanner(navigator.context, message);
   }
 
   /// Completes once no part of a run is on screen or owed. The completer puts
@@ -449,7 +500,8 @@ class _SettingsIntegrationsScreenState
   /// the runner to do, and the tile itself leaves on a build with no Strava
   /// keys. [root] is the root navigator's context, so it is still said when the
   /// runner left this screen before Strava answered (decisions § 3356).
-  Future<void> _showStravaGrantMayRemain(
+  /// Resolves whether the runner chose to open Strava.
+  Future<bool> _showStravaGrantMayRemain(
       BuildContext root, AppLocalizations l10n) async {
     final open = await showDialog<bool>(
       context: root,
@@ -469,9 +521,7 @@ class _SettingsIntegrationsScreenState
         ],
       ),
     );
-    if (open == true && root.mounted) {
-      await _openExternal(kStravaAppsUrl, from: root);
-    }
+    return open == true;
   }
 
   Widget _integrationSubtitle(String status, String action) {
