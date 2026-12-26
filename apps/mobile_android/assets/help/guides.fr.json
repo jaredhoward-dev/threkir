@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "Si la localisation est désactivée ou bloquée quand vous lancez une course, l'écran de course vous le signale et son bouton **Réglages** vous mène au bon endroit."
+            "text": "Si la localisation est désactivée ou bloquée, l'écran de course vous le signale avant le départ, et son bouton **Activer la localisation** ou **Ouvrir les réglages** vous mène au bon endroit."
           }
         ]
       },
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Touchez le grand bouton au milieu de la barre du bas. Il porte le nom de votre activité par défaut, par exemple **Course**, et ouvre la page de course.",
-              "Touchez **DÉMARRER**. La première fois, votre téléphone demande l'accès à la localisation : autorisez-le, sinon la course n'enregistre que le temps, sans distance ni carte.",
+              "Touchez **DÉMARRER**. La première fois, votre téléphone demande l'accès à la localisation : autorisez-le. Si vous refusez, aucune course ne démarre. Touchez de nouveau **DÉMARRER** et l'app demande **Démarrer sans GPS ?**, où **Enregistrer le temps seul** lance une course sans carte, distance ni allure.",
               "Un compte à rebours de trois secondes s'écoule pendant que le GPS se prépare, puis le chrono démarre."
             ]
           },

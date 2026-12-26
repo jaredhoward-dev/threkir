@@ -119,7 +119,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'If location is off or blocked when you start a run, the run screen says so and its **Settings** button takes you to the right place.',
+					text: 'If location is off or blocked, the run screen says so before you start, and its **Turn on Location** or **Open settings** button takes you to the right place.',
 				},
 			],
 		},

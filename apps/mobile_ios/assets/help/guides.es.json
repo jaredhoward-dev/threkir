@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "Si la ubicación está desactivada o bloqueada cuando empiezas una carrera, la pantalla de carrera te lo indica y su botón **Ajustes** te lleva al sitio adecuado."
+            "text": "Si la ubicación está desactivada o bloqueada, la pantalla de carrera te lo indica antes de empezar, y su botón **Activar ubicación** o **Abrir ajustes** te lleva al sitio adecuado."
           }
         ]
       },
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Toca el botón grande en el centro de la barra inferior. Lleva el nombre de tu actividad predeterminada, por ejemplo **Carrera**, y abre la página de carrera.",
-              "Toca **INICIAR**. La primera vez, tu móvil pide acceso a la ubicación: permítelo, o la carrera solo grabará el tiempo, sin distancia ni mapa.",
+              "Toca **INICIAR**. La primera vez, tu móvil pide acceso a la ubicación: permítelo. Si lo rechazas, no empieza ninguna carrera. Vuelve a tocar **INICIAR** y la app pregunta **¿Empezar sin GPS?**, donde **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo.",
               "Mientras el GPS se prepara, corre una cuenta atrás de tres segundos, y luego arranca el reloj."
             ]
           },

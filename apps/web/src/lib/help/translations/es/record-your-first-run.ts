@@ -16,7 +16,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Toca el botón grande en el centro de la barra inferior. Lleva el nombre de tu actividad predeterminada, por ejemplo **Carrera**, y abre la página de carrera.',
-						'Toca **INICIAR**. La primera vez, tu móvil pide acceso a la ubicación: permítelo, o la carrera solo grabará el tiempo, sin distancia ni mapa.',
+						'Toca **INICIAR**. La primera vez, tu móvil pide acceso a la ubicación: permítelo. Si lo rechazas, no empieza ninguna carrera. Vuelve a tocar **INICIAR** y la app pregunta **¿Empezar sin GPS?**, donde **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo.',
 						'Mientras el GPS se prepara, corre una cuenta atrás de tres segundos, y luego arranca el reloj.',
 					],
 				},
@@ -100,7 +100,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '30756af0134e4bf1',
 		's0.b0': '6dc07a2b5e601838',
 		's0.b1.i0': '28ea403360a520f1',
-		's0.b1.i1': '68b860679cd99712',
+		's0.b1.i1': 'd9791860e31a3d4f',
 		's0.b1.i2': 'a406181fe0c90b54',
 		's0.b2': 'f776b4b4202d8779',
 		's1.heading': '7c0f775fc550ae67',

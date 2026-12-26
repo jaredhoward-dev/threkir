@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si la ubicación está desactivada o bloqueada cuando empiezas una carrera, la pantalla de carrera te lo indica y su botón **Ajustes** te lleva al sitio adecuado.',
+					text: 'Si la ubicación está desactivada o bloqueada, la pantalla de carrera te lo indica antes de empezar, y su botón **Activar ubicación** o **Abrir ajustes** te lleva al sitio adecuado.',
 				},
 			],
 		},
@@ -167,7 +167,7 @@ export const translation: GuideTranslation = {
 		's4.b3.i0': '29ad09bb32235340',
 		's4.b3.i1': '54f8b50ec24d5250',
 		's4.b3.i2': '4bbab96422f563b9',
-		's4.b4': '20e869463ad7c51c',
+		's4.b4': '75acf02e75eefb79',
 		's5.heading': '11a805eb39c14582',
 		's5.b0.i0': 'e4acbdfc462c84a6',
 		's5.b0.i1': '1a49253f9adf5652',

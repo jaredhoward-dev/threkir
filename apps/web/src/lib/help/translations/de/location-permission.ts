@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Ist der Standort beim Start eines Laufs aus oder blockiert, weist der Laufbildschirm darauf hin, und seine Schaltfläche **Einstellungen** bringt dich an die richtige Stelle.',
+					text: 'Ist der Standort aus oder blockiert, weist der Laufbildschirm schon vor dem Start darauf hin, und seine Schaltfläche **Standort einschalten** oder **Einstellungen öffnen** bringt dich an die richtige Stelle.',
 				},
 			],
 		},
@@ -167,7 +167,7 @@ export const translation: GuideTranslation = {
 		's4.b3.i0': '29ad09bb32235340',
 		's4.b3.i1': '54f8b50ec24d5250',
 		's4.b3.i2': '4bbab96422f563b9',
-		's4.b4': '20e869463ad7c51c',
+		's4.b4': '75acf02e75eefb79',
 		's5.heading': '11a805eb39c14582',
 		's5.b0.i0': 'e4acbdfc462c84a6',
 		's5.b0.i1': '1a49253f9adf5652',

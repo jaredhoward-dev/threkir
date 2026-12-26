@@ -16,7 +16,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Toque no botão grande no meio da barra inferior. Ele tem o nome da sua atividade padrão, por exemplo **Corrida**, e abre a página de corrida.',
-						'Toque em **INICIAR**. Na primeira vez, o celular pede acesso à localização: permita, senão a corrida grava só o tempo, sem distância nem mapa.',
+						'Toque em **INICIAR**. Na primeira vez, o celular pede acesso à localização: permita. Se você recusar, nenhuma corrida começa. Toque de novo em **INICIAR** e o app pergunta **Começar sem GPS?**, em que **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo.',
 						'Uma contagem regressiva de três segundos corre enquanto o GPS se prepara, e então o cronômetro começa.',
 					],
 				},
@@ -100,7 +100,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '30756af0134e4bf1',
 		's0.b0': '6dc07a2b5e601838',
 		's0.b1.i0': '28ea403360a520f1',
-		's0.b1.i1': '68b860679cd99712',
+		's0.b1.i1': 'd9791860e31a3d4f',
 		's0.b1.i2': 'a406181fe0c90b54',
 		's0.b2': 'f776b4b4202d8779',
 		's1.heading': '7c0f775fc550ae67',

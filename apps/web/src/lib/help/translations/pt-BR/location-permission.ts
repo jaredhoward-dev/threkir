@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Se a localização estiver desativada ou bloqueada quando você iniciar uma corrida, a tela de corrida avisa, e o botão **Configurações** dela leva você ao lugar certo.',
+					text: 'Se a localização estiver desativada ou bloqueada, a tela de corrida avisa antes de você começar, e o botão **Ativar localização** ou **Abrir configurações** dela leva você ao lugar certo.',
 				},
 			],
 		},
@@ -167,7 +167,7 @@ export const translation: GuideTranslation = {
 		's4.b3.i0': '29ad09bb32235340',
 		's4.b3.i1': '54f8b50ec24d5250',
 		's4.b3.i2': '4bbab96422f563b9',
-		's4.b4': '20e869463ad7c51c',
+		's4.b4': '75acf02e75eefb79',
 		's5.heading': '11a805eb39c14582',
 		's5.b0.i0': 'e4acbdfc462c84a6',
 		's5.b0.i1': '1a49253f9adf5652',
