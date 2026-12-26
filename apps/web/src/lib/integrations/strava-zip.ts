@@ -28,6 +28,7 @@ import {
 } from './garmin-fit';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
+import { TrackTooLargeError } from '../core/run_track_attach';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
@@ -85,6 +86,9 @@ export interface StravaZipProgress {
 	/// Runs that are here without a map because the archive's own file for
 	/// them cannot be read. Running the archive again changes nothing.
 	unreadableMaps: ImportFailureLog;
+	/// Runs that are here without a map because it is larger than the account
+	/// can hold. Running the archive again changes nothing.
+	tooLargeMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	filledPhotos: number;
@@ -133,7 +137,7 @@ export interface StravaArchiveStore {
 	/// Null when the runner deleted the activity and can still restore it.
 	saveRun(
 		run: StravaRunInput,
-	): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean } | null>;
+	): Promise<{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | null>;
 	/// False when the run has a map by now, or is gone.
 	attachTrack(
 		runId: string,
@@ -163,6 +167,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		missingMaps: newImportFailureLog(),
 		missingPhotos: newImportFailureLog(),
 		unreadableMaps: newImportFailureLog(),
+		tooLargeMaps: newImportFailureLog(),
 		filledMaps: 0,
 		filledPhotos: 0,
 		firstStart: null,
@@ -415,7 +420,7 @@ async function importOne(
 	if (unreadable !== null) {
 		recordImportFailure(progress.unreadableMaps, entry, unreadable);
 	} else if (track && !saved.trackUploaded) {
-		recordImportFailure(progress.missingMaps, entry, new Error(saved.trackError ?? ''));
+		recordMapNotStored(progress, entry, saved.trackError);
 	}
 
 	const shoe = matchStravaShoe(row.gear, shoes);
@@ -427,6 +432,15 @@ async function importOne(
 		}
 	}
 	await uploadPhotos(store, archive, saved.id, photos.kept, entry, progress);
+}
+
+function recordMapNotStored(
+	progress: StravaZipProgress,
+	entry: { name: string; startedAt: string | null },
+	err: unknown,
+): void {
+	const log = err instanceof TrackTooLargeError ? progress.tooLargeMaps : progress.missingMaps;
+	recordImportFailure(log, entry, err);
 }
 
 /// A run already here under its Strava id, given what an earlier import or a
@@ -457,7 +471,7 @@ async function fillGaps(
 				if (attached) progress.filledMaps++;
 			}
 		} catch (err) {
-			recordImportFailure(progress.missingMaps, entry, err);
+			recordMapNotStored(progress, entry, err);
 		}
 	}
 	progress.filledPhotos += await uploadPhotos(

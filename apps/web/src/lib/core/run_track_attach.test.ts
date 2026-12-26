@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { attachTrackWhereNone, type TrackAttachStore } from './run_track_attach';
+import { readFileSync } from 'node:fs';
+
+import {
+	attachTrackWhereNone,
+	RUNS_BUCKET_MAX_BYTES,
+	sendTrack,
+	TrackTooLargeError,
+	type TrackAttachStore,
+} from './run_track_attach';
 
 const NOW = Date.UTC(2026, 11, 26, 12);
 
@@ -74,4 +82,36 @@ test('a run deleted while the file went up leaves none behind', async () => {
 	};
 	assert.equal(await attachTrackWhereNone(run, NOW), false);
 	assert.equal(run.file, null);
+});
+
+test('a track over the bucket limit is never sent, and one at the limit is', async () => {
+	let sent = 0;
+	const send = async () => {
+		sent++;
+		return { error: null };
+	};
+	await assert.rejects(sendTrack(new Uint8Array(RUNS_BUCKET_MAX_BYTES + 1), send), TrackTooLargeError);
+	assert.equal(sent, 0);
+	assert.equal(await sendTrack(new Uint8Array(RUNS_BUCKET_MAX_BYTES), send), null);
+	assert.equal(sent, 1);
+});
+
+test('only a 413 from Storage says the track can never land', async () => {
+	const answer = (statusCode: string) => async () => ({ error: { message: 'refused', statusCode } });
+	await assert.rejects(sendTrack(new Uint8Array(1), answer('413')), TrackTooLargeError);
+	for (const status of ['409', '429', '500']) {
+		assert.deepEqual(await sendTrack(new Uint8Array(1), answer(status)), {
+			message: 'refused',
+			statusCode: status,
+		});
+	}
+});
+
+test('the limit is the one the migration sets on the runs bucket', () => {
+	const sql = readFileSync(
+		new URL('../../../../backend/supabase/migrations/20260620_001_storage_bucket_limits.sql', import.meta.url),
+		'utf8',
+	);
+	const limit = /set file_size_limit = (\d+)[^;]*?where id = 'runs'/.exec(sql);
+	assert.equal(Number(limit?.[1]), RUNS_BUCKET_MAX_BYTES);
 });

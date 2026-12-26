@@ -1,6 +1,30 @@
 /// Giving a run that has no map the track an import found for it. The phone's
 /// `ApiClient.attachImportedTrack` has the same rule.
 
+/// The `runs` bucket's `file_size_limit`, in bytes. The phone's is
+/// `StorageBuckets.runsBucketMaxBytes`.
+export const RUNS_BUCKET_MAX_BYTES = 26214400;
+
+/// A map the bucket will never take: the same points make the same bytes on
+/// every try.
+export class TrackTooLargeError extends Error {
+	constructor() {
+		super('the map is over the maximum allowed size');
+	}
+}
+
+/// Send a gzipped track, and answer Storage's error or null. Throws
+/// `TrackTooLargeError`, before sending anything when the size already says so.
+export async function sendTrack<E>(
+	gzipped: Uint8Array,
+	send: () => Promise<{ error: E | null }>,
+): Promise<E | null> {
+	if (gzipped.byteLength > RUNS_BUCKET_MAX_BYTES) throw new TrackTooLargeError();
+	const { error } = await send();
+	if ((error as { statusCode?: unknown } | null)?.statusCode === '413') throw new TrackTooLargeError();
+	return error;
+}
+
 export interface TrackAttachStore {
 	row(): Promise<'gone' | 'mapped' | 'no_map'>;
 	/// 'taken' when a file is already stored there and `replace` is false.
