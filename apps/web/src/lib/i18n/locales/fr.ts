@@ -2606,6 +2606,8 @@ export const messages = {
 	"settingsIntegrations.stravaErrStateMismatch": "La connexion n'a pas pu être vérifiée. Recommencez depuis les Réglages ; si cela se reproduit, votre navigateur bloque peut-être le stockage pour cet onglet.",
 	"settingsIntegrations.stravaNotConfigured": "Strava n'est pas configuré sur cette version (PUBLIC_STRAVA_CLIENT_ID manquant).",
 	"settingsIntegrations.stravaEnded": "Votre connexion à Strava a pris fin le {date} : les nouvelles courses n'arrivent plus ici. Connectez Strava à nouveau pour les recevoir.",
+	"settingsIntegrations.stravaEndedElsewhere": "Les nouvelles courses n'arrivent plus ici depuis le {date}, car votre compte Strava est connecté à un autre compte Threkir : déconnectez-le d'abord là-bas si vous voulez les recevoir ici.",
+	"settingsIntegrations.stravaFirstImportReach": "La connexion n'a récupéré que vos courses des 90 derniers jours.",
 	"settingsIntegrations.stravaDisconnected": "Strava déconnecté.",
 	"settingsIntegrations.disconnectFailed": "Déconnexion impossible : {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava est toujours connecté ici. Réessayez de le déconnecter.",

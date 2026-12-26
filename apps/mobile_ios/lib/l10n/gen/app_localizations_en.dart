@@ -10737,6 +10737,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'New runs stopped arriving here on $date because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      'Connecting brings in the last 90 days only, so for older runs sync up to a year back or import your Strava export.';
+
+  @override
   String get integrationsStravaConnect => 'Connect';
 
   @override
@@ -28569,6 +28578,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runDetailDeletedElsewhereTooLate =>
       'This run has already been deleted, so it can\'t be kept.';
+
+  @override
+  String get runDetailDeletedOnStrava =>
+      'This run was deleted on Strava, so it can\'t be kept here.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

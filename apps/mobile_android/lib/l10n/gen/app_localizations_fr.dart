@@ -10890,6 +10890,15 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Les nouvelles courses n\'arrivent plus ici depuis le $date, car votre compte Strava est connecté à un autre compte Threkir : déconnectez-le d\'abord là-bas si vous voulez les recevoir ici.';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      'La connexion ne récupère que les 90 derniers jours : pour les courses plus anciennes, synchronisez jusqu\'à un an en arrière ou importez votre export Strava.';
+
+  @override
   String get integrationsStravaConnect => 'Connecter';
 
   @override
@@ -28977,6 +28986,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get runDetailDeletedElsewhereTooLate =>
       'Cette course a déjà été supprimée et ne peut plus être gardée.';
+
+  @override
+  String get runDetailDeletedOnStrava =>
+      'Cette course a été supprimée sur Strava, elle ne peut donc pas être gardée ici.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

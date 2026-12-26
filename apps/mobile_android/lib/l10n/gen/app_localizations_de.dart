@@ -10861,6 +10861,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Seit dem $date kommen hier keine neuen Läufe mehr an, weil dein Strava-Konto mit einem anderen Threkir-Konto verbunden ist; trenne es dort zuerst, wenn du sie hier haben möchtest.';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      'Beim Verbinden kommen nur die letzten 90 Tage dazu; für ältere Läufe kannst du bis zu einem Jahr zurück synchronisieren oder deinen Strava-Export importieren.';
+
+  @override
   String get integrationsStravaConnect => 'Verbinden';
 
   @override
@@ -28901,6 +28910,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get runDetailDeletedElsewhereTooLate =>
       'Dieser Lauf wurde bereits gelöscht und kann nicht mehr behalten werden.';
+
+  @override
+  String get runDetailDeletedOnStrava =>
+      'Dieser Lauf wurde auf Strava gelöscht und kann deshalb hier nicht behalten werden.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

@@ -10000,6 +10000,15 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'お使いの Strava アカウントが別の Threkir アカウントと連携しているため、$dateから新しいランが届いていません。こちらで受け取るには、先にそちらの連携を解除してください。';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      '連携で取り込まれるのは直近90日分だけです。それより前のランは、最長1年前まで同期するか、Strava のエクスポートを読み込んでください。';
+
+  @override
   String get integrationsStravaConnect => '連携する';
 
   @override
@@ -26837,6 +26846,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runDetailDeletedElsewhereTooLate => 'このランはすでに削除されているため、残せません。';
+
+  @override
+  String get runDetailDeletedOnStrava => 'このランは Strava で削除されたため、ここには残せません。';
 
   @override
   String get runDetailDeletedElsewhereBody =>

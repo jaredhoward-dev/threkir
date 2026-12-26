@@ -391,12 +391,17 @@ export async function refreshStravaToken(
 	onKeptRefusal?: () => Promise<void>,
 	rereadWaitsMs: readonly number[] = REFUSED_REREAD_WAITS_MS,
 ): Promise<string | null> {
+	const client = stravaClient();
+	if (!client) {
+		console.error('refreshStravaToken: STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; nothing was sent');
+		return null;
+	}
 	const resp = await fetch('https://www.strava.com/oauth/token', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({
-			client_id: Deno.env.get('STRAVA_CLIENT_ID'),
-			client_secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
+			client_id: client.id,
+			client_secret: client.secret,
 			refresh_token: refreshToken,
 			grant_type: 'refresh_token',
 		}),
@@ -539,15 +544,10 @@ export async function fetchStravaActivityWithGrant(
 	let refreshFailedForNow = false;
 	if (grant.token_expiry && Date.now() + 300_000 > new Date(grant.token_expiry).getTime()) {
 		let grantDead = false;
-		let refreshed: string | null = null;
-		if (stravaClient()) {
-			refreshed = await refreshStravaToken(supabase, userId, grant.refresh_token ?? '', () => {
-				grantDead = true;
-				return Promise.resolve();
-			}, undefined, rereadWaitsMs);
-		} else {
-			console.error('strava: STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; the token was not refreshed');
-		}
+		const refreshed = await refreshStravaToken(supabase, userId, grant.refresh_token ?? '', () => {
+			grantDead = true;
+			return Promise.resolve();
+		}, undefined, rereadWaitsMs);
 		if (refreshed) accessToken = refreshed;
 		else refreshFailedForNow = !grantDead;
 	}

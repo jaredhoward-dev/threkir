@@ -127,7 +127,8 @@ class _SettingsIntegrationsScreenState
 
   /// When a link the runner did not end stopped, until they connect again or
   /// close the notice (decisions § 3397).
-  String? _stravaEndedAt;
+  StravaEnd? _stravaEnd;
+  bool _stravaJustConnected = false;
   late final RaceService _raceService = widget.raceService ?? RaceService();
   late final ConnectedAppsApi? _connectedApps = widget.connectedAppsApi ??
       (ApiClient.isInitialized ? SupabaseConnectedAppsApi() : null);
@@ -175,7 +176,7 @@ class _SettingsIntegrationsScreenState
       if (!mounted) return;
       setState(() {
         _integrations = list;
-        if (_strava() != null) _stravaEndedAt = null;
+        if (_strava() != null) _stravaEnd = null;
       });
     } catch (e) {
       debugPrint('settings: integrations refresh failed: $e');
@@ -197,9 +198,9 @@ class _SettingsIntegrationsScreenState
   Future<void> _readStravaEnd(ApiClient api) async {
     final userId = api.userId;
     try {
-      final at = await api.fetchStravaEnd();
+      final end = await api.fetchStravaEnd();
       if (!mounted || api.userId != userId || _strava() != null) return;
-      setState(() => _stravaEndedAt = at);
+      setState(() => _stravaEnd = end);
     } catch (e) {
       debugPrint('settings: ended Strava link not read: $e');
     }
@@ -207,7 +208,7 @@ class _SettingsIntegrationsScreenState
 
   /// One that fails to save is shown again on the next visit.
   Future<void> _closeStravaEnd(String at) async {
-    setState(() => _stravaEndedAt = null);
+    setState(() => _stravaEnd = null);
     try {
       await widget.apiClient?.dismissStravaEnd(at);
     } catch (e) {
@@ -311,6 +312,7 @@ class _SettingsIntegrationsScreenState
         );
         return;
       }
+      setState(() => _stravaJustConnected = true);
       // Connecting triggers a 90-day backfill, and Strava can throttle it
       // (or the walk can stop early for three other reasons). Saying only
       // "Strava connected" is what stops the runner coming back for the
@@ -361,7 +363,10 @@ class _SettingsIntegrationsScreenState
     final l10n = AppLocalizations.of(context);
     final api = widget.apiClient;
     if (api == null) return;
-    setState(() => _stravaBusy = true);
+    setState(() {
+      _stravaBusy = true;
+      _stravaJustConnected = false;
+    });
     try {
       final res = await api.syncStrava(lookbackDays: lookbackDays);
       if (!mounted) return;
@@ -658,7 +663,7 @@ class _SettingsIntegrationsScreenState
             ? l10n.integrationsStravaWaitingFirstSync
             : l10n.integrationsStravaLastSync(_relTime(last, l10n));
     final resumable = _stravaResumable;
-    final endedAt = connected ? null : _stravaEndedAt;
+    final end = connected ? null : _stravaEnd;
     return ListTile(
       leading: const Icon(Icons.sync, color: Color(0xFFFC4C02)),
       title: infoTipTitle(
@@ -673,12 +678,14 @@ class _SettingsIntegrationsScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (endedAt == null)
+          if (end == null)
             Text(subtitle)
           else ...[
             Text(
-              l10n.integrationsStravaEnded(formatIsoInstantDay(
-                  endedAt, Localizations.localeOf(context).toLanguageTag())),
+              (end.heldElsewhere
+                  ? l10n.integrationsStravaEndedElsewhere
+                  : l10n.integrationsStravaEnded)(formatIsoInstantDay(
+                  end.at, Localizations.localeOf(context).toLanguageTag())),
               key: const ValueKey('strava-ended'),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
@@ -693,12 +700,17 @@ class _SettingsIntegrationsScreenState
                   child: Text(l10n.integrationsStravaConnect),
                 ),
                 TextButton(
-                  onPressed: () => _closeStravaEnd(endedAt),
+                  onPressed: () => _closeStravaEnd(end.at),
                   child: Text(l10n.commonDismiss),
                 ),
               ],
             ),
           ],
+          if (connected && _stravaJustConnected)
+            Text(
+              l10n.integrationsStravaFirstImportReach,
+              key: const ValueKey('strava-first-import-reach'),
+            ),
           if (connected && resumable != null)
             Text(
               resumable

@@ -6203,16 +6203,19 @@ export type Database = {
       run_deletions: {
         Row: {
           deleted_at: string
+          gone_on_strava: boolean
           run_id: string
           user_id: string
         }
         Insert: {
           deleted_at?: string
+          gone_on_strava?: boolean
           run_id: string
           user_id: string
         }
         Update: {
           deleted_at?: string
+          gone_on_strava?: boolean
           run_id?: string
           user_id?: string
         }

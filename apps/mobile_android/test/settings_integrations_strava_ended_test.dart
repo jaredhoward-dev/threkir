@@ -16,6 +16,7 @@ import '../lib/screens/settings_integrations_screen.dart';
 /// connect again or close it (decisions § 3397).
 class _FakeApi extends ApiClient {
   String? endedAt = '2026-12-20T12:00:00.123456+00:00';
+  bool heldElsewhere = false;
   bool connected = false;
   Object? readFailure;
   Object? closeFailure;
@@ -38,10 +39,11 @@ class _FakeApi extends ApiClient {
   Future<bool> fetchStravaRevokeUnconfirmed() async => false;
 
   @override
-  Future<String?> fetchStravaEnd() async {
+  Future<StravaEnd?> fetchStravaEnd() async {
     final f = readFailure;
     if (f != null) throw f;
-    return endedAt;
+    final at = endedAt;
+    return at == null ? null : (at: at, heldElsewhere: heldElsewhere);
   }
 
   @override
@@ -112,6 +114,15 @@ void main() {
     expect(_notice, findsNothing);
   });
 
+  testWidgets('says to disconnect the other account when that one holds it',
+      (tester) async {
+    await open(tester, _FakeApi()..heldElsewhere = true);
+    expect(find.text(l10n.integrationsStravaEndedElsewhere('Dec 20, 2026')),
+        findsOneWidget);
+    expect(find.text(l10n.integrationsStravaConnect), findsOneWidget);
+    expect(find.text(l10n.commonDismiss), findsOneWidget);
+  });
+
   testWidgets('a close that did not save is told again on the next visit',
       (tester) async {
     final api = _FakeApi()..closeFailure = Exception('offline');
@@ -145,6 +156,8 @@ void main() {
     expect(api.codes, ['c1']);
     expect(_notice, findsNothing);
     expect(api.closed, isEmpty);
+    expect(find.text(l10n.integrationsStravaFirstImportReach), findsOneWidget,
+        reason: 'how far back it went, where the result is seen');
     await tester.pump(const Duration(seconds: 7));
   });
 
@@ -152,6 +165,7 @@ void main() {
       (tester) async {
     await open(tester, _FakeApi()..connected = true);
     expect(_notice, findsNothing);
+    expect(find.text(l10n.integrationsStravaFirstImportReach), findsNothing);
 
     await open(tester, _FakeApi()..readFailure = Exception('offline'));
     expect(_notice, findsNothing);
@@ -164,8 +178,10 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await open(tester, _FakeApi());
-    expect(_notice, findsOneWidget);
-    expect(tester.takeException(), isNull);
+    for (final heldElsewhere in [false, true]) {
+      await open(tester, _FakeApi()..heldElsewhere = heldElsewhere);
+      expect(_notice, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 }

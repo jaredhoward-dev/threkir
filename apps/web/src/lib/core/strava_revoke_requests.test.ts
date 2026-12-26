@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { build } from 'esbuild';
+import type { StravaEnd } from '../integrations/strava_disconnect';
 
 const HERE = import.meta.dirname;
 
@@ -25,7 +26,7 @@ const auth: { user: { id: string } | null } = { user: null };
 let api: {
 	fetchStravaRevokeUnconfirmed(): Promise<boolean>;
 	clearStravaRevokeUnconfirmed(): Promise<void>;
-	fetchStravaEnd(): Promise<string | null>;
+	fetchStravaEnd(): Promise<StravaEnd | null>;
 	dismissStravaEnd(at: string): Promise<void>;
 };
 
@@ -149,7 +150,7 @@ const ENDED_AT = '2026-12-20T10:00:00.123456+00:00';
 
 test('a link Strava ended is read from the runner\'s own row, with its date', async () => {
 	answer = () => json(200, [{ disconnected_at: ENDED_AT, disconnected_reason: 'athlete_deauthorized', end_dismissed_for: null }]);
-	assert.equal(await api.fetchStravaEnd(), ENDED_AT);
+	assert.deepEqual(await api.fetchStravaEnd(), { at: ENDED_AT, heldElsewhere: false });
 	assert.deepEqual(asked, [
 		{
 			method: 'GET',

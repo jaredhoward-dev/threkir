@@ -1541,8 +1541,13 @@ class ApiClient {
     if (sent.isEmpty) return outcome;
     final trashed = <String>{};
     final deleted = <String>{};
+    final gone = <String>{};
     try {
-      final all = await trashedRunIds();
+      gone.addAll(await goneOnStravaRunIds([
+        for (final r in sent)
+          if (r.source == RunSource.strava) r.id,
+      ]));
+      final all = {...await trashedRunIds(), ...gone};
       if (all.isEmpty) return outcome;
       trashed.addAll([
         for (final r in sent)
@@ -1579,6 +1584,7 @@ class ApiClient {
     final imports = {
       for (final r in sent)
         if (trashed.contains(r.id) &&
+            !gone.contains(r.id) &&
             runIsImport(r) &&
             !(deleted.contains(r.id) &&
                 r.metadata?[MetadataKeys.editedHere] == true))
@@ -10004,7 +10010,7 @@ class ApiClient {
 
   /// When the runner's Strava link ended without them ending it, if they have
   /// not closed the notice (decisions § 3397). Mirrors web `fetchStravaEnd`.
-  Future<String?> fetchStravaEnd() async {
+  Future<StravaEnd?> fetchStravaEnd() async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) return null;
     final rows = await _client
@@ -11568,6 +11574,23 @@ class ApiClient {
       if (rows.length < page) return out;
       before = rows.last['deleted_at'] as String;
     }
+  }
+
+  /// Which of [ids] were removed because their activity was deleted on Strava.
+  /// The account does not take such a run back (decisions § 3425).
+  Future<Set<String>> goneOnStravaRunIds(Iterable<String> ids) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || ids.isEmpty) return const {};
+    final rows = await readChunked(
+      ids.toSet().toList(),
+      (chunk) async => _client
+          .from(RunDeletionRow.table)
+          .select(RunDeletionRow.colRunId)
+          .eq(RunDeletionRow.colUserId, userId)
+          .eq(RunDeletionRow.colGoneOnStrava, true)
+          .inFilter(RunDeletionRow.colRunId, chunk),
+    );
+    return {for (final row in rows) row[RunDeletionRow.colRunId] as String};
   }
 
   /// Brings [runId] back from Recently deleted. True when it is back, now or

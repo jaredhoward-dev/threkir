@@ -109,6 +109,112 @@ func TestStravaDelete_ARunNotHereYetIsLookedForAgainThenDropped(t *testing.T) {
 	}
 }
 
+// Decisions § 3425: the runs outlive the link they came over.
+func TestStravaDelete_ReachesARunWhoseLinkHasEnded(t *testing.T) {
+	ended := StravaLink{UserID: "user-B", ReadAll: true}
+	for _, c := range []struct {
+		name  string
+		setup func(be *fakeBackend, st *fakeStrava)
+		want  []bool
+		reads int
+	}{
+		{"nobody to ask", func(be *fakeBackend, _ *fakeStrava) {
+			delete(be.integrationByAthlete, 200)
+		}, []bool{false, true}, 0},
+		{"nobody to ask, and a delete may mean hidden", func(be *fakeBackend, _ *fakeStrava) {
+			delete(be.integrationByAthlete, 200)
+			be.endedStravaLinks[0].ReadAll = false
+		}, []bool{false}, 0},
+		{"another account holds the athlete now: gone", func(_ *fakeBackend, st *fakeStrava) {
+			goneActivity(st, true)
+		}, []bool{false, true}, 1},
+		{"another account holds the athlete now: still there", func(*fakeBackend, *fakeStrava) {}, []bool{false}, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Visibility: "everyone"})
+			held := &followedActivity{removal: "removed"}
+			be.stravaFollowed[importedKey{"user-B", 100}] = held
+			be.endedStravaLinks = []StravaLink{ended}
+			c.setup(be, st)
+			old := time.Now().Add(-stravaImportSettles - time.Second)
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, old)); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(held.asked, c.want) {
+				t.Errorf("deletion calls = %v, want %v", held.asked, c.want)
+			}
+			if len(st.activityCalls) != c.reads {
+				t.Errorf("Strava was asked %d times, want %d", len(st.activityCalls), c.reads)
+			}
+		})
+	}
+}
+
+func TestStravaDelete_AnEndedLinkIsServedWhileTheLiveOnesImportMayStillBeSaving(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100})
+	goneActivity(st, true)
+	held := &followedActivity{removal: "removed"}
+	be.stravaFollowed[importedKey{"user-B", 100}] = held
+	be.endedStravaLinks = []StravaLink{{UserID: "user-B", ReadAll: true}}
+	var later *RetryAfterError
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); !errors.As(err, &later) {
+		t.Errorf("err = %v, want a retry for the live link", err)
+	}
+	if want := []bool{false, true}; !reflect.DeepEqual(held.asked, want) {
+		t.Errorf("deletion calls = %v, want %v", held.asked, want)
+	}
+}
+
+func TestStravaDelete_ALinkWhoseGrantIsGoneIsTreatedAsEnded(t *testing.T) {
+	for _, dead := range []bool{true, false} {
+		refusal := error(&HTTPError{StatusCode: 503})
+		if dead {
+			refusal = &HTTPError{StatusCode: 400, Body: `{"errors":[{"resource":"RefreshToken","field":"refresh_token","code":"invalid"}]}`}
+		}
+		be, st := connectedStravaExpired(refusal, StravaActivityResult{Status: StravaFetchNotFound})
+		be.liveReadAll = true
+		held := &followedActivity{removal: "removed"}
+		be.stravaFollowed[followedKey] = held
+		job := stravaDeleteJob(t, time.Now())
+		job.Attempts = 2
+		err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job)
+		want := []bool{false}
+		if dead {
+			want = []bool{false, true}
+		}
+		if (err == nil) != dead || !reflect.DeepEqual(held.asked, want) {
+			t.Errorf("dead = %v: err = %v, calls = %v, want %v", dead, err, held.asked, want)
+		}
+	}
+}
+
+func TestStravaDelete_LinksThatCannotBeReadAreRetried(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100})
+	be.stravaLinksErr = &HTTPError{StatusCode: 503}
+	var later *RetryAfterError
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); !errors.As(err, &later) {
+		t.Errorf("err = %v, want a retry", err)
+	}
+}
+
+func TestStravaLinksOfAthlete_KeepsEndedLinksAndReadsTheirScope(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query(); q.Get("provider") != "eq.strava" || q.Get("external_id") != "eq.42" || q.Has("disconnected_at") {
+			t.Errorf("query = %v", q)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"user_id":"a","disconnected_at":null,"scope":"read,activity:read_all"},` +
+			`{"user_id":"b","disconnected_at":"2026-05-10T12:00:00Z","scope":"read,activity:read"},` +
+			`{"user_id":"c","disconnected_at":"2026-05-10T12:00:00Z","scope":null}]`))
+	}))
+	defer srv.Close()
+	got, err := NewSupabaseClient(srv.URL, "service-key").StravaLinksOfAthlete(context.Background(), 42)
+	want := []StravaLink{{UserID: "a", Live: true, ReadAll: true}, {UserID: "b"}, {UserID: "c"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("links = %+v, %v, want %+v", got, err, want)
+	}
+}
+
 func TestStravaEdit_ARunReadFromTheArchiveIsNeverOffered(t *testing.T) {
 	be, st := connectedStrava(&StravaActivity{ID: 100, Name: "Renamed", Distance: 6000, SportType: "Run", Visibility: "everyone"})
 	be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", IsPublic: true}

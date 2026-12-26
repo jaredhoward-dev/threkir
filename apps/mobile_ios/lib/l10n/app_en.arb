@@ -13944,6 +13944,19 @@
       }
     }
   },
+  "integrationsStravaEndedElsewhere": "New runs stopped arriving here on {date} because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.",
+  "@integrationsStravaEndedElsewhere": {
+    "description": "Notice on the Strava tile when the connection ended because the same Strava account is connected to another Threkir account. A Connect and a Dismiss button follow it",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "integrationsStravaFirstImportReach": "Connecting brings in the last 90 days only, so for older runs sync up to a year back or import your Strava export.",
+  "@integrationsStravaFirstImportReach": {
+    "description": "On the Strava tile right after connecting. Says how far back the first import went and how to get older runs"
+  },
   "integrationsStravaConnect": "Connect",
   "@integrationsStravaConnect": {
     "description": "Button under that notice that starts the Strava sign-in"
@@ -37092,6 +37105,10 @@
   "runDetailDeletedElsewhereTooLate": "This run has already been deleted, so it can't be kept.",
   "@runDetailDeletedElsewhereTooLate": {
     "description": "Banner after Keep this run, when a delete the runner had asked for earlier finished first."
+  },
+  "runDetailDeletedOnStrava": "This run was deleted on Strava, so it can't be kept here.",
+  "@runDetailDeletedOnStrava": {
+    "description": "Banner after Keep this run, when the run was removed from the account because its activity was deleted on Strava."
   },
   "runDetailDeletedElsewhereBody": "This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.",
   "@runDetailDeletedElsewhereBody": {

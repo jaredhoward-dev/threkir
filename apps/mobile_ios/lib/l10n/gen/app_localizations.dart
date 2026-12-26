@@ -16134,6 +16134,18 @@ abstract class AppLocalizations {
   /// **'Your Strava connection ended on {date}, so new runs no longer arrive here. Connect Strava again to get them.'**
   String integrationsStravaEnded(String date);
 
+  /// Notice on the Strava tile when the connection ended because the same Strava account is connected to another Threkir account. A Connect and a Dismiss button follow it
+  ///
+  /// In en, this message translates to:
+  /// **'New runs stopped arriving here on {date} because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.'**
+  String integrationsStravaEndedElsewhere(String date);
+
+  /// On the Strava tile right after connecting. Says how far back the first import went and how to get older runs
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting brings in the last 90 days only, so for older runs sync up to a year back or import your Strava export.'**
+  String get integrationsStravaFirstImportReach;
+
   /// Button under that notice that starts the Strava sign-in
   ///
   /// In en, this message translates to:
@@ -44066,6 +44078,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This run has already been deleted, so it can\'t be kept.'**
   String get runDetailDeletedElsewhereTooLate;
+
+  /// Banner after Keep this run, when the run was removed from the account because its activity was deleted on Strava.
+  ///
+  /// In en, this message translates to:
+  /// **'This run was deleted on Strava, so it can\'t be kept here.'**
+  String get runDetailDeletedOnStrava;
 
   /// Body of that card. Says why the run is still on this phone and what the Keep button does.
   ///

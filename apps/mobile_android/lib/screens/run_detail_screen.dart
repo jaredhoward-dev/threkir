@@ -3649,6 +3649,17 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       final api = widget.apiClient;
       if (api?.userId != null) {
         try {
+          if (run.source == RunSource.strava &&
+              (await api!
+                      .goneOnStravaRunIds([run.id])
+                      .timeout(kBackendLoadTimeout))
+                  .isNotEmpty) {
+            if (mounted) {
+              showTopBanner(context, l10n.runDetailDeletedOnStrava,
+                  duration: const Duration(seconds: 6));
+            }
+            return;
+          }
           await api!.restoreTrashedRun(run.id).timeout(kBackendLoadTimeout);
         } catch (e) {
           debugPrint('restore of ${run.id} before keeping it failed: $e');

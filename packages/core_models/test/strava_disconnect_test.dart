@@ -39,16 +39,18 @@ void main() {
       'invalid_grant',
       'unauthorized'
     ]) {
-      expect(stravaEndToTell(row(reason)), at);
+      expect(stravaEndToTell(row(reason)), (at: at, heldElsewhere: false));
     }
-    for (final reason in ['user_initiated', 'duplicate_athlete', null]) {
+    expect(stravaEndToTell(row('duplicate_athlete')),
+        (at: at, heldElsewhere: true));
+    for (final reason in ['user_initiated', null]) {
       expect(stravaEndToTell(row(reason)), isNull, reason: '$reason');
     }
     expect(stravaEndToTell(row('invalid_grant', closed: at)), isNull);
     expect(
         stravaEndToTell(
             row('invalid_grant', closed: '2026-11-01T00:00:00+00:00')),
-        at,
+        (at: at, heldElsewhere: false),
         reason: 'a later end is told again');
     expect(stravaEndToTell({...row('invalid_grant'), 'disconnected_at': null}),
         isNull,

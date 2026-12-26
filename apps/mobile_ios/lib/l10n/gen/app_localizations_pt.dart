@@ -10862,6 +10862,15 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Desde $date que não chegam aqui corridas novas, porque a sua conta do Strava está ligada a outra conta do Threkir; se as quiser receber aqui, desligue-a primeiro lá.';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      'Ao ligar, só chegam os últimos 90 dias; para corridas mais antigas, sincronize até um ano atrás ou importe a sua exportação do Strava.';
+
+  @override
   String get integrationsStravaConnect => 'Ligar';
 
   @override
@@ -28909,6 +28918,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta corrida já foi eliminada, por isso não pode ser mantida.';
 
   @override
+  String get runDetailDeletedOnStrava =>
+      'Esta corrida foi eliminada no Strava, por isso não pode ser mantida aqui.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.';
 
@@ -39977,6 +39990,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String integrationsStravaEnded(String date) {
     return 'Sua conexão com o Strava terminou em $date, então as corridas novas não chegam mais aqui. Conecte o Strava de novo para recebê-las.';
   }
+
+  @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Desde $date não chegam corridas novas aqui porque sua conta do Strava está conectada a outra conta do Threkir; se quiser recebê-las aqui, desconecte-a primeiro lá.';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      'Ao conectar, só chegam os últimos 90 dias; para corridas mais antigas, sincronize até um ano atrás ou importe sua exportação do Strava.';
 
   @override
   String get integrationsStravaConnect => 'Conectar';
@@ -58016,6 +58038,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runDetailDeletedElsewhereTooLate =>
       'Esta corrida já foi excluída, então não pode ser mantida.';
+
+  @override
+  String get runDetailDeletedOnStrava =>
+      'Esta corrida foi excluída no Strava, então não pode ser mantida aqui.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

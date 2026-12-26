@@ -2622,6 +2622,8 @@ export const en = {
 	"settingsIntegrations.stravaErrStateMismatch": "The sign-in couldn't be verified. Start again from Settings; if it keeps happening, your browser may be blocking storage for this tab.",
 	"settingsIntegrations.stravaNotConfigured": "Strava is not configured on this build (missing PUBLIC_STRAVA_CLIENT_ID).",
 	"settingsIntegrations.stravaEnded": "Your Strava connection ended on {date}, so new runs no longer arrive here. Connect Strava again to get them.",
+	"settingsIntegrations.stravaEndedElsewhere": "New runs stopped arriving here on {date} because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.",
+	"settingsIntegrations.stravaFirstImportReach": "Connecting brought in your runs from the last 90 days only.",
 	"settingsIntegrations.stravaDisconnected": "Strava disconnected.",
 	"settingsIntegrations.disconnectFailed": "Couldn't disconnect: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava is still connected here. Try disconnecting again.",
