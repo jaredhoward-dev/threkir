@@ -845,7 +845,11 @@ in one place, `private.run_chose_global_segment`:
   after. A posted group run carries no link on the run, and this is the
   window the group run's own page lists times by
   ([Group runs on a course](#group-runs-on-a-course-issue-1627-decisions--3023)),
-  so a time that page would list is one that counts.
+  so a time that page would list is one that counts. A group run called off
+  before the time started does not count (`20280628130000`, decisions § 3409):
+  a runner who turned up anyway keeps the time as their own and has Add to
+  board, which is what the phone, whose going list leaves called-off runs out,
+  already says. One called off after the time started still counts.
 
 **What `segment-match` writes.** It still times every uploaded run against
 every course. A time on a course the run chose is written `ok`, as before. A

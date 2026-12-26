@@ -1,6 +1,7 @@
--- Pins the walk in 20280618100000 (decisions § 3367): with no count to use up,
--- private.recurrence_occurrences starts just before p_from instead of at the
--- series' first start, and returns exactly what the full walk returned.
+-- Pins the walk in 20280618100000 (decisions § 3367) and 20280628130000
+-- (§ 3409): private.recurrence_occurrences starts just before p_from instead of
+-- at the series' first start, a count's earlier dates worked out and not
+-- walked, and returns exactly what the full walk returned.
 --
 -- pg_temp.full_walk is the body 20270808000011 shipped, copied unchanged. Both
 -- run over every combination of: zones with and without clock changes, one at
@@ -13,7 +14,7 @@
 
 begin;
 set local statement_timeout = '60s';
-select plan(10);
+select plan(12);
 
 create function pg_temp.full_walk(
   p_starts_at timestamptz,
@@ -124,7 +125,7 @@ select z.zone, s.wall at time zone z.zone as starts_at, f.freq, b.byday, u.until
   cross join (values ('weekly'), ('biweekly'), ('monthly')) f(freq)
   cross join (values (null::text[]), (array['SU']), (array['MO','SA'])) b(byday)
   cross join (values (null::timestamptz), (timestamptz '2024-03-10 07:00+00')) u(until)
-  cross join (values (null::int), (30)) c(cnt)
+  cross join (values (null::int), (30), (125)) c(cnt)
  where f.freq <> 'monthly' or b.byday is null;
 
 create temp table windows on commit drop as
@@ -152,6 +153,17 @@ select ok(
      select freq, zone, count(*) filter (where cardinality(want) > 0 and cnt is null and p_from > starts_at + interval '6 months') as n
        from walked group by freq, zone) x),
   'every zone and frequency has windows six months or more past the start that hold occurrences');
+select ok(
+  (select bool_and(n > 0) from (
+     select freq, zone, count(*) filter (where cardinality(want) > 0 and cnt is not null and p_from > starts_at + interval '6 months') as n
+       from walked group by freq, zone) x),
+  'so does every zone and frequency with a count');
+select ok(
+  (select count(*) > 0 from walked w join walked f using (zone, starts_at, freq, p_from, p_to)
+    where f.byday is not distinct from w.byday and f.until is null and w.until is null
+      and f.cnt is null and w.cnt is not null
+      and cardinality(w.want) between 1 and cardinality(f.want) - 1),
+  'and some counts run out inside a window');
 select ok(
   (select count(*) > 0 from walked where cardinality(want) = 0 and until is not null and p_from > until),
   'windows past the until-date are covered, and empty');
