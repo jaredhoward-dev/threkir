@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { fetchAllParkCourses, fetchParkTicks, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
@@ -157,7 +158,11 @@
 	{:else if loadFailed}
 		<EmptyState icon="error" tone="danger" title={m('parks.loadFailed')} role="alert" data-testid="parks-load-error">
 			{#snippet actions()}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(load, ['[data-testid="parks-load-error"] button', '[data-testid="parks-list"]', '#main-content h1'])}
+				>{m('parks.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if parks.length === 0}
@@ -182,7 +187,7 @@
 		{#if coursesState === 'failed'}
 			<p class="courses-failed" role="status" data-testid="parks-courses-failed">
 				<span>{m('parks.coursesFailed')}</span>
-				<button type="button" class="btn btn-outline btn-sm" onclick={() => void loadCourses()} data-testid="parks-courses-retry">
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadCourses, ['[data-testid="parks-courses-retry"]', '[data-testid="parks-list"]'])} data-testid="parks-courses-retry">
 					{m('parks.retry')}
 				</button>
 			</p>
@@ -193,7 +198,7 @@
 			{#if groups.length === 0}
 				<EmptyState icon="search_off" title={m('parks.noMatch', { query: settledQuery.trim() })} data-testid="parks-no-match">
 					{#snippet actions()}
-						<button type="button" class="btn btn-outline" onclick={clearSearch} data-testid="parks-clear-search">
+						<button type="button" class="btn btn-outline" onclick={handsFocus(clearSearch, '[data-testid="parks-search"]')} data-testid="parks-clear-search">
 							{m('filterBar.clearSearch')}
 						</button>
 					{/snippet}

@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -555,7 +556,11 @@
 	{:else if loadFailed}
 		<EmptyState icon="error" tone="danger" title={m('parks.courseLoadFailed')} role="alert" data-testid="park-course-load-error">
 			{#snippet actions()}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(load, ['[data-testid="park-course-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}
+				>{m('parks.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if !park || !course}
@@ -672,7 +677,7 @@
 							<button
 								type="button"
 								class="btn btn-outline btn-sm"
-								onclick={() => course && void probeBoard(course.segment.id)}
+								onclick={handsFocus(() => course && probeBoard(course.segment.id), ['[data-testid="park-board-error"] button', '#park-board-title'])}
 							>
 								{m('parks.retry')}
 							</button>
@@ -807,7 +812,7 @@
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									onclick={() => course && void refreshBoard(course.segment.id)}
+									onclick={handsFocus(() => course && refreshBoard(course.segment.id), ['[data-testid="park-board-error"] button', '#park-board-title'])}
 								>
 									{m('parks.retry')}
 								</button>
@@ -824,10 +829,10 @@
 									<button
 										type="button"
 										class="btn btn-outline btn-sm"
-										onclick={() => {
+										onclick={handsFocus(() => {
 											genderFilter = null;
 											ageFilter = null;
-										}}
+										}, '#park-board-title')}
 										data-testid="park-board-clear-filters"
 									>
 										{m('segments.clearFilters')}

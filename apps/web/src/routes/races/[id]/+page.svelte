@@ -3,6 +3,7 @@
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { formatDate, formatDuration } from '#lib/format/time.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { racePlanPreset } from '#lib/training/race_plan_preset.ts';
 	import {
 		racePlanChain,
@@ -340,7 +341,11 @@
 	{:else if loadFailed}
 		<div class="state load-error" role="alert" data-testid="race-detail-error">
 			<span>{m('races.detailLoadFailed')}</span>
-			<button type="button" class="btn btn-outline" onclick={() => void load()}>
+			<button
+				type="button"
+				class="btn btn-outline"
+				onclick={handsFocus(load, ['[data-testid="race-detail-error"] button', '#main-content h1', '#main-content .empty-state-title'])}
+			>
 				{m('races.retry')}
 			</button>
 		</div>
@@ -518,7 +523,11 @@
 			{#if runsFailed}
 				<div class="state load-error" role="alert" data-testid="race-detail-runs-error">
 					<span>{m('races.detailRunsFailed')}</span>
-					<button type="button" class="btn btn-outline" onclick={() => race && void loadRuns(race.id)}>
+					<button
+						type="button"
+						class="btn btn-outline"
+						onclick={handsFocus(() => race && loadRuns(race.id), ['[data-testid="race-detail-runs-error"] button', '#race-runs-heading'])}
+					>
 						{m('races.retry')}
 					</button>
 				</div>
