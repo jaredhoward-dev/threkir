@@ -138,6 +138,35 @@ test('unhandedButtons: a label through an alias of m is found, another function 
 	assert.deepEqual(unhandedButtons(`${importing('m')}<button onclick={load}>{t('runs.retry')}</button>`), []);
 });
 
+/// Every `#id` and `[data-testid="x"]` a `handsFocus` or `handsFocusOnLeave`
+/// call names, for the calls that name their targets in place.
+function namedTargets(source: string): string[] {
+	const names: string[] = [];
+	for (const call of source.matchAll(/\bhandsFocus(?:OnLeave)?\(/g)) {
+		let depth = 1;
+		let end = call.index + call[0].length;
+		while (end < source.length && depth > 0) {
+			if (source[end] === '(') depth++;
+			else if (source[end] === ')') depth--;
+			end++;
+		}
+		for (const literal of source.slice(call.index, end).matchAll(/'([^'\n]*)'/g)) {
+			for (const name of literal[1].matchAll(/^#([\w-]+)|\[data-testid="([\w-]+)"\]/g)) names.push(name[1] ?? name[2]);
+		}
+	}
+	return names;
+}
+
+test('every id and test id a focus target names is on some page', () => {
+	const sources = svelteFiles(SRC).map((file) => readFileSync(file, 'utf8'));
+	const targets = new Set(sources.flatMap(namedTargets));
+	assert.ok(targets.size > 50, `only ${targets.size} named targets were read`);
+	const written = new Set(
+		sources.flatMap((s) => [...s.matchAll(/(?:\bid|\b\w*[tT]est-?[iI]d|\b\w+Id)=?[:=]?\s*["'{`]+([\w-]+)/g)].map((m) => m[1])),
+	);
+	assert.deepEqual([...targets].filter((name) => !written.has(name)), []);
+});
+
 export function countProblems(
 	found: Record<string, string[]>,
 	unmigrated: Record<string, number>,

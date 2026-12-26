@@ -252,6 +252,30 @@ void main() {
       expect(find.text('elsewhere'), findsOneWidget);
     });
 
+    testWidgets('shares the address when the page will not open',
+        (tester) async {
+      final shared = <String>[];
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      const share = MethodChannel('dev.fluttercommunity.plus/share');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(launcher, (call) async => false);
+      messenger.setMockMethodCallHandler(share, (call) async {
+        shared.add((call.arguments as Map)['text'] as String);
+        return 'dev.fluttercommunity.plus/share/unavailable';
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(launcher, null);
+        messenger.setMockMethodCallHandler(share, null);
+      });
+
+      final (l10n, api) = await leaveMidDisconnect(tester);
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.integrationsStravaGrantOpen));
+      await tester.pumpAndSettle();
+      expect(shared, [kStravaAppsUrl]);
+    });
+
     testWidgets('says nothing to another account', (tester) async {
       final (_, api) = await leaveMidDisconnect(tester);
       api.user = 'u2';
