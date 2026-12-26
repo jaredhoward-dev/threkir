@@ -10,14 +10,14 @@ import '../mileage_trend.dart';
 import '../preferences.dart';
 
 /// Dashboard "Mileage" card — bar chart of total distance per week,
-/// month, or year over the most-recent 12 buckets. Mirrors the
-/// segmented mileage chart on web's `/dashboard`. Stateful so the
-/// week / month / year toggle persists across rebuilds within the
-/// same dashboard mount.
+/// month, or year over the most-recent 12 periods, an empty one
+/// included. Mirrors the segmented mileage chart on web's
+/// `/dashboard`. Stateful so the week / month / year toggle persists
+/// across rebuilds within the same dashboard mount.
 ///
-/// Self-hides when there are no runs. The bar height encodes
-/// distance relative to the tallest bucket in the window; the
-/// numeric label below each bar honours the user's distance unit.
+/// The bar height encodes distance relative to the tallest bucket in
+/// the window. Each bar is one screen-reader stop naming its period and
+/// distance, because only some bars have room for a printed date.
 class MileageTrendCard extends StatefulWidget {
   final List<Run> runs;
   final DistanceUnit unit;
@@ -257,42 +257,49 @@ class _BarColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     // Bars with zero distance still render a 2 px marker so an off
     // week is visually distinguishable from a missing one.
     final barHeight = period.distanceM <= 0
         ? 2.0
         : (barAreaHeight * fraction).clamp(2.0, barAreaHeight);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Container(
-            height: barHeight,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(4)),
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: l10n.commonLabelValue(period.label,
+          UnitFormat.distance(period.distanceM.toDouble(), unit)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Container(
+              height: barHeight,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(4)),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: labelLane,
-            child: labelled
-                ? OverflowBox(
-                    alignment: labelAlignment,
-                    minWidth: 0,
-                    maxWidth: double.infinity,
-                    child: Text(
-                      period.label,
-                      style: theme.textTheme.labelSmall?.copyWith(color: dim),
-                      maxLines: 1,
-                      softWrap: false,
-                    ),
-                  )
-                : null,
-          ),
-        ],
+            const SizedBox(height: 4),
+            SizedBox(
+              height: labelLane,
+              child: labelled
+                  ? OverflowBox(
+                      alignment: labelAlignment,
+                      minWidth: 0,
+                      maxWidth: double.infinity,
+                      child: Text(
+                        period.label,
+                        style: theme.textTheme.labelSmall?.copyWith(color: dim),
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }

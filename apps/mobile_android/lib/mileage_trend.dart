@@ -11,9 +11,8 @@ import 'l10n/date_format.dart';
 class MileagePeriod {
   final String label;
   final int distanceM;
-  /// Sort key so the renderer can keep buckets chronological. The
-  /// label alone isn't sortable: "Jan '26" sorts lexically before
-  /// "May '25" even though it's later.
+
+  /// Local midnight the period starts on.
   final DateTime startsAt;
 
   const MileagePeriod({
@@ -32,108 +31,62 @@ enum MileageView { weekly, monthly, yearly }
 /// a lonely bar.
 const int _kYearlyMinBuckets = 5;
 
-/// Group a list of runs into [MileagePeriod] buckets matching [view].
-/// Returns the most recent [maxBuckets] buckets in chronological
-/// order. Empty when [runs] is empty.
+/// Group [runs] into one [MileagePeriod] per week, month or year of [view], in
+/// chronological order.
+///
+/// The output is continuous and always ends at the period holding [now]: every
+/// period back to the first run's gets a slot, zero where nothing was run, so
+/// time off reads as a gap and the last bar is the one the card calls "this
+/// week". Only the most recent [maxBuckets] are kept. A run dated after the
+/// current period is dropped; one import with a wrong clock would otherwise
+/// push the real ones out of the window (decisions § 3350, § 3358).
 ///
 /// Weeks start on [weekStartDay] via `weekStartLocal` in `lib/goals.dart`,
 /// the window the Home "This week" tile, the weekly goal and the week
 /// summary all use, so the chart's current-week bucket is the tile's seven
-/// days. Months are keyed by `YYYY-MM` internally; years by `YYYY`.
+/// days.
 List<MileagePeriod> aggregateMileage(
   List<Run> runs, {
   required MileageView view,
   required DateTime now,
   int maxBuckets = 12,
-  /// Minimum number of buckets to return — back-fills empty
-  /// buckets (distanceM=0) going back from `now` when the actual
-  /// data set is sparser. User request: "ensure if there is little
-  /// to no data a minimum of 3 weeks, 3 months, and 3 years are
-  /// shown." Default 0 (no pad) preserves the pure-aggregation
-  /// shape for downstream callers; the dashboard rendering card
-  /// opts in to `minBuckets: 3`.
+
+  /// Pads back past the first run to at least this many slots, so a chart
+  /// with little or no data still has a frame. At 0, no runs means no slots.
   int minBuckets = 0,
-  /// Back-compat for the original "pad yearly to 5" caller; when
-  /// true on the yearly view, pads to `_kYearlyMinBuckets` (5)
-  /// instead of `minBuckets`. Preserves the existing dashboard
-  /// behaviour where the yearly card wanted 5-year context.
+
+  /// Pads the yearly view to [_kYearlyMinBuckets] instead of [minBuckets].
   bool padYearlyToMin = false,
   String localeTag = 'en',
   String weekStartDay = 'monday',
 }) {
-  final groups = <String, _Bucket>{};
+  final current = _startOfBucket(now, view, weekStartDay);
+  final totals = <DateTime, double>{};
+  var first = current;
   for (final r in runs) {
     final start = _startOfBucket(r.startedAt.toLocal(), view, weekStartDay);
-    final key = _keyFor(start, view);
-    final bucket = groups[key];
-    if (bucket == null) {
-      groups[key] = _Bucket(
-        startsAt: start,
-        label: _labelFor(start, view, localeTag),
-        distanceM: r.distanceMetres.round(),
-      );
-    } else {
-      bucket.distanceM += r.distanceMetres.round();
-    }
+    if (start.isAfter(current)) continue;
+    if (start.isBefore(first)) first = start;
+    totals[start] = (totals[start] ?? 0) + r.distanceMetres;
   }
-  final ordered = groups.values.toList()
-    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
-  // Determine the effective minimum: yearly + padYearlyToMin
-  // overrides minBuckets with the legacy 5-year minimum; otherwise
-  // the new `minBuckets` (default 3) applies to every view.
   final effectiveMin = (padYearlyToMin && view == MileageView.yearly)
       ? _kYearlyMinBuckets
       : minBuckets;
 
-  // Back-fill empty buckets going back from `now`. Walks N-1 buckets
-  // into the past from the anchor bucket of `now`, inserting an
-  // empty bucket for any key that's missing. Handles the "no runs"
-  // case (ordered is empty → anchor is the current week/month/year,
-  // we back-fill from there).
-  if (effectiveMin > 0) {
-    // The window always ENDS at the bucket containing `now`, even when nothing
-    // was logged in it. It used to end at the last bucket WITH DATA, so an
-    // idle runner's rightmost bar was a three-week-old total — and the card
-    // labels that bar "this week". Back-fill then walks back from now, which
-    // is what this parameter has always claimed to do.
-    final anchor = _startOfBucket(now, view, weekStartDay);
-    final existingKeys =
-        ordered.map((b) => _keyForDate(b.startsAt, view)).toSet();
-    if (!existingKeys.contains(_keyForDate(anchor, view))) {
-      ordered.add(_Bucket(
-        startsAt: anchor,
-        label: _labelFor(anchor, view, localeTag),
-        distanceM: 0,
-      ));
-      existingKeys.add(_keyForDate(anchor, view));
-    }
-    var cursor = anchor;
-    while (ordered.length < effectiveMin) {
-      cursor = _previousBucketStart(cursor, view);
-      final key = _keyForDate(cursor, view);
-      if (existingKeys.contains(key)) continue;
-      ordered.add(_Bucket(
-        startsAt: cursor,
-        label: _labelFor(cursor, view, localeTag),
-        distanceM: 0,
-      ));
-      existingKeys.add(key);
-    }
-    ordered.sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  final periods = <MileagePeriod>[];
+  for (var start = current;
+      periods.length < maxBuckets &&
+          (periods.length < effectiveMin ||
+              (totals.isNotEmpty && !start.isBefore(first)));
+      start = _previousBucketStart(start, view)) {
+    periods.add(MileagePeriod(
+      label: _labelFor(start, view, localeTag),
+      distanceM: (totals[start] ?? 0).round(),
+      startsAt: start,
+    ));
   }
-
-  final start = ordered.length > maxBuckets
-      ? ordered.length - maxBuckets
-      : 0;
-  return [
-    for (var i = start; i < ordered.length; i++)
-      MileagePeriod(
-        label: ordered[i].label,
-        distanceM: ordered[i].distanceM,
-        startsAt: ordered[i].startsAt,
-      ),
-  ];
+  return periods.reversed.toList();
 }
 
 /// Step back one bucket in the chosen view. Weekly: -7 days from a
@@ -151,44 +104,6 @@ DateTime _previousBucketStart(DateTime d, MileageView view) {
       return DateTime(d.year, d.month - 1);
     case MileageView.yearly:
       return DateTime(d.year - 1);
-  }
-}
-
-/// Key string for back-fill dedupe. Uses the same shape as
-/// `_keyFor(run.startedAt, view)` so the existing-set lookup works.
-String _keyForDate(DateTime d, MileageView view) {
-  switch (view) {
-    case MileageView.weekly:
-      // Already at start-of-bucket; same shape as _keyFor.
-      final iso = d.toIso8601String().substring(0, 10);
-      return iso;
-    case MileageView.monthly:
-      return '${d.year}-${d.month.toString().padLeft(2, '0')}';
-    case MileageView.yearly:
-      return d.year.toString();
-  }
-}
-
-class _Bucket {
-  final DateTime startsAt;
-  final String label;
-  int distanceM;
-  _Bucket({
-    required this.startsAt,
-    required this.label,
-    required this.distanceM,
-  });
-}
-
-/// [start] is a bucket start from [_startOfBucket].
-String _keyFor(DateTime start, MileageView view) {
-  switch (view) {
-    case MileageView.weekly:
-      return 'W${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
-    case MileageView.monthly:
-      return 'M${start.year}-${start.month.toString().padLeft(2, '0')}';
-    case MileageView.yearly:
-      return 'Y${start.year}';
   }
 }
 
