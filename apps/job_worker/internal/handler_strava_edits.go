@@ -2,10 +2,16 @@ package internal
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
+
+	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/schema"
 )
 
 // What an activity's later life on Strava does to the run imported from it
@@ -17,33 +23,66 @@ import (
 // minutes, and the two events can arrive in either order.
 const stravaImportSettles = 15 * time.Minute
 
-// askAboutStravaDeletion is whether a run here came from the deleted activity,
-// so that Strava has to be asked. Nothing found soon after the event is looked
-// for again: an import that read the activity before it went may not have
-// saved its run yet.
-func (w *Worker) askAboutStravaDeletion(ctx context.Context, userID string, p *StravaEventPayload) (bool, error) {
-	outcome, err := w.Backend.RemoveRunDeletedOnStrava(ctx, userID, p.ObjectID, p.EventTime, false)
-	if err != nil {
-		return false, fmt.Errorf("strava_event: deletion lookup: %w", err)
-	}
-	if outcome == "not_followed" && time.Since(time.Unix(p.EventTime, 0)) < stravaImportSettles {
-		return false, &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "no run for the deleted activity yet; looked for again"}
-	}
-	return outcome == "ask_strava", nil
+// StravaLink is one account's link to a Strava athlete, ended ones included:
+// the runs it imported are still here.
+type StravaLink struct {
+	UserID string
+	Live   bool
+	// ReadAll is whether the runner granted `activity:read_all`. Without it
+	// Strava also sends a delete for an activity its owner only hid
+	// (https://developers.strava.com/docs/webhooks/).
+	ReadAll bool
 }
 
-// removeRunDeletedOnStrava acts on an activity Strava would not give us. Only
-// "not found" says it was deleted: a refused token says nothing about it.
-func (w *Worker) removeRunDeletedOnStrava(ctx context.Context, userID string, p *StravaEventPayload, gone bool) error {
-	if !gone {
-		w.Log.Warn("strava_event: deletion not confirmed, the grant was refused; run kept", "activity_id", p.ObjectID)
-		return nil
-	}
-	outcome, err := w.Backend.RemoveRunDeletedOnStrava(ctx, userID, p.ObjectID, p.EventTime, true)
+// askAboutStravaDeletion is the links holding a run that came from the deleted
+// activity, so that Strava has to be asked. An account whose link has ended is
+// among them (decisions § 3425). notHereYet is set when the live link holds
+// none soon after the event: an import that read the activity before it went
+// may not have saved its run yet, so the event has to come again.
+func (w *Worker) askAboutStravaDeletion(ctx context.Context, p *StravaEventPayload) (holders []StravaLink, notHereYet, err error) {
+	links, err := w.Backend.StravaLinksOfAthlete(ctx, p.OwnerID)
 	if err != nil {
-		return fmt.Errorf("strava_event: remove deleted run: %w", err)
+		return nil, nil, fmt.Errorf("strava_event: links of the athlete: %w", err)
 	}
-	w.Log.Info("strava_event: activity deleted on Strava", "activity_id", p.ObjectID, "user_id", userID, "outcome", outcome)
+	for _, link := range links {
+		outcome, err := w.Backend.RemoveRunDeletedOnStrava(ctx, link.UserID, p.ObjectID, p.EventTime, false)
+		if err != nil {
+			return nil, nil, fmt.Errorf("strava_event: deletion lookup: %w", err)
+		}
+		switch {
+		case outcome == "ask_strava":
+			holders = append(holders, link)
+		case outcome == "not_followed" && link.Live && time.Since(time.Unix(p.EventTime, 0)) < stravaImportSettles:
+			notHereYet = &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "no run for the deleted activity yet; looked for again"}
+		}
+	}
+	return holders, notHereYet, nil
+}
+
+// removeRunsWithNobodyToAsk acts on a deletion no grant is left to confirm.
+// The event is taken at its word only where a delete can mean nothing else.
+func (w *Worker) removeRunsWithNobodyToAsk(ctx context.Context, holders []StravaLink, p *StravaEventPayload) error {
+	var sure []StravaLink
+	for _, link := range holders {
+		if link.ReadAll {
+			sure = append(sure, link)
+		} else {
+			w.Log.Warn("strava_event: deletion not confirmed, no grant to ask with; run kept",
+				"activity_id", p.ObjectID, "user_id", link.UserID)
+		}
+	}
+	return w.removeRunsDeletedOnStrava(ctx, sure, p)
+}
+
+func (w *Worker) removeRunsDeletedOnStrava(ctx context.Context, holders []StravaLink, p *StravaEventPayload) error {
+	for _, link := range holders {
+		outcome, err := w.Backend.RemoveRunDeletedOnStrava(ctx, link.UserID, p.ObjectID, p.EventTime, true)
+		if err != nil {
+			return fmt.Errorf("strava_event: remove deleted run: %w", err)
+		}
+		w.Log.Info("strava_event: activity deleted on Strava",
+			"activity_id", p.ObjectID, "user_id", link.UserID, "link_live", link.Live, "outcome", outcome)
+	}
 	return nil
 }
 
@@ -180,4 +219,39 @@ func (c *SupabaseClient) RemoveRunDeletedOnStrava(ctx context.Context, userID st
 		"p_confirmed":   confirmed,
 	}, &outcome)
 	return outcome, err
+}
+
+func (c *SupabaseClient) StravaLinksOfAthlete(ctx context.Context, athleteID int64) ([]StravaLink, error) {
+	q := url.Values{}
+	q.Set("provider", "eq.strava")
+	q.Set("external_id", "eq."+strconv.FormatInt(athleteID, 10))
+	q.Set("select", "user_id,disconnected_at,scope")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		c.BaseURL+"/rest/v1/"+schema.TableIntegrations+"?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	body, err := c.do(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		UserID         string  `json:"user_id"`
+		DisconnectedAt *string `json:"disconnected_at"`
+		Scope          *string `json:"scope"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, err
+	}
+	links := make([]StravaLink, 0, len(rows))
+	for _, row := range rows {
+		link := StravaLink{UserID: row.UserID, Live: row.DisconnectedAt == nil}
+		if row.Scope != nil {
+			for _, scope := range strings.FieldsFunc(*row.Scope, func(r rune) bool { return r == ',' || r == ' ' }) {
+				link.ReadAll = link.ReadAll || scope == "activity:read_all"
+			}
+		}
+		links = append(links, link)
+	}
+	return links, nil
 }

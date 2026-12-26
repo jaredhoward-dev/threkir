@@ -56,6 +56,9 @@ type Backend interface {
 	// Strava webhook ingest path — used by the kind='strava_event'
 	// handler that replaces apps/backend/supabase/functions/strava-webhook.
 	FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error)
+	// StravaLinksOfAthlete is every account linked to the athlete, now or
+	// before, for a deletion: the runs outlive the link.
+	StravaLinksOfAthlete(ctx context.Context, athleteID int64) ([]StravaLink, error)
 	// DisconnectDeauthorizedAthlete acts on the athlete revoking our access:
 	// the database judges each live link and cuts it under one lock. `refused`
 	// is a link whose grant the provider has said is gone, or nil.

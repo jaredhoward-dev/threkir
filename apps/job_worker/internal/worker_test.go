@@ -252,6 +252,9 @@ type fakeBackend struct {
 	jobPayloads          []json.RawMessage
 	findIntegrationErr   error
 	stravaRuns           map[importedKey]*StravaRunRef
+	endedStravaLinks     []StravaLink
+	liveReadAll          bool
+	stravaLinksErr       error
 	stravaFollowed       map[importedKey]*followedActivity
 	isAlreadyImportedErr error
 	// nearIdentities feeds FetchRunIdentitiesNear — the cross-provider
@@ -1114,6 +1117,20 @@ func (f *fakeBackend) FindIntegrationUserByAthlete(_ context.Context, _ string, 
 		return "", err
 	}
 	return f.integrationByAthlete[athleteID], nil
+}
+
+// StravaLinksOfAthlete is the live link, then endedStravaLinks.
+func (f *fakeBackend) StravaLinksOfAthlete(_ context.Context, athleteID int64) ([]StravaLink, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stravaLinksErr != nil {
+		return nil, f.stravaLinksErr
+	}
+	var links []StravaLink
+	if live := f.integrationByAthlete[athleteID]; live != "" {
+		links = append(links, StravaLink{UserID: live, Live: true, ReadAll: f.liveReadAll})
+	}
+	return append(links, f.endedStravaLinks...), nil
 }
 
 // DisconnectDeauthorizedAthlete stub follows the function's rule

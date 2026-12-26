@@ -34,7 +34,8 @@ import (
 //     said (takeStravaEdit, decisions § 3412).
 //   - An activity `delete` for such a run → once Strava answers that the
 //     activity is gone, the run goes to Recently deleted
-//     (handler_strava_edits.go).
+//     (handler_strava_edits.go). A link that has ended counts here too
+//     (decisions § 3425).
 //   - Any other aspect → finish_job(done).
 //   - Integration row missing (user disconnected since the webhook
 //     fired) → finish_job(done). Strava would retry forever on
@@ -166,15 +167,24 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 	if err != nil {
 		return fmt.Errorf("strava_event: integration lookup: %w", err)
 	}
-	if userID == "" {
+	if userID == "" && !deleted {
 		w.Log.Info("strava_event: no integration for athlete; dropping", "owner_id", p.OwnerID)
 		return nil
 	}
 
 	var existing *StravaRunRef
+	var holders []StravaLink
+	var notHereYet error
 	if deleted {
-		if ask, err := w.askAboutStravaDeletion(ctx, userID, p); !ask {
+		holders, notHereYet, err = w.askAboutStravaDeletion(ctx, p)
+		if err != nil {
 			return err
+		}
+		if len(holders) == 0 {
+			return notHereYet
+		}
+		if userID == "" {
+			return w.removeRunsWithNobodyToAsk(ctx, holders, p)
 		}
 	} else if existing, err = w.Backend.FindStravaRun(ctx, userID, p.ObjectID); err != nil {
 		return fmt.Errorf("strava_event: dedupe check: %w", err)
@@ -217,6 +227,9 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		// the disconnect, or Vault returned nothing. Either way we
 		// can't act on this event — ack as done so Strava stops
 		// retrying.
+		if deleted {
+			return errors.Join(w.removeRunsWithNobodyToAsk(ctx, holders, p), notHereYet)
+		}
 		w.Log.Info("strava_event: no access token in vault; dropping", "user_id", userID)
 		return nil
 	}
@@ -251,6 +264,8 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 				refreshFailedForNow = readErr
 				if newer != "" {
 					accessToken = newer
+				} else if deleted && readErr == nil {
+					return errors.Join(w.removeRunsWithNobodyToAsk(ctx, holders, p), notHereYet)
 				}
 			}
 			w.Log.Warn("strava_event: proactive refresh failed; trying with old token",
@@ -298,7 +313,11 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 			return refreshFailedForNow
 		}
 		if deleted {
-			return w.removeRunDeletedOnStrava(ctx, userID, p, result.Gone)
+			if !result.Gone {
+				w.Log.Warn("strava_event: deletion not confirmed, the grant was refused; run kept", "activity_id", p.ObjectID)
+				return nil
+			}
+			return errors.Join(w.removeRunsDeletedOnStrava(ctx, holders, p), notHereYet)
 		}
 		if updated {
 			w.Log.Warn("strava_event: updated activity unreadable; run left as it is",
