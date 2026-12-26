@@ -16,9 +16,10 @@
 --   4. The order guard. An order written while the event is being moved waits
 --      for the move; a buyer has one open checkout, or one live paid order,
 --      per date.
---   5. A monthly series with no timezone moves by occurrence, not by adding
---      the start's delta: Jan 15 to Feb 15 is 31 days, and Feb 15 plus 31 days
---      is no date of the series, so the edit was refused.
+--   5. A series with no timezone moves by occurrence, not by adding the
+--      start's delta. A monthly one from Jan 15 to Feb 15 moves 31 days, and
+--      Feb 15 plus 31 days is no date of it, so the edit was refused; a weekly
+--      one on Saturdays whose start moves to a Sunday is still on Saturdays.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- Two ADD COLUMNs, nullable with no default: ACCESS EXCLUSIVE for a catalogue
@@ -202,17 +203,21 @@ begin
 end;
 $$;
 
--- Where each upcoming key of a monthly series with no timezone goes when its
--- start moves. Such a series is expanded in each reader's zone, so a key can
--- sit an hour (a clock change) or up to three days (a month-end clamp on the
--- other side of midnight) from the UTC-clock date: it is matched to the nearest
--- one, moved to the occurrence the same rule as a series with a timezone picks
--- (private.move_rescheduled_event_rows), and keeps its offset where the new
--- series allows that instant.
-create function private.legacy_monthly_moves(
-  p_old_start timestamptz, p_old_until timestamptz, p_old_count int,
-  p_new_start timestamptz, p_new_until timestamptz, p_new_count int,
-  p_keys timestamptz[], p_now timestamptz
+-- Where each upcoming key of a repeating series with no timezone goes when the
+-- series is edited. Such a series is expanded in each reader's zone, so what its
+-- weekdays and month days mean depends on that zone. It is expanded here in the
+-- fixed-offset zone that explains most of the keys (a fixed offset keeps the UTC
+-- time of day and only moves the local date), and each key is matched to the
+-- nearest old date: an hour off is a clock change, and up to three days a
+-- month-end clamp on the other side of midnight. Old dates pair with new ones by
+-- index, shifted as private.move_rescheduled_event_rows shifts a series with a
+-- timezone, and a key keeps its offset where the new series has that instant.
+--
+-- private.is_event_occurrence has the last word on every target, because the
+-- order and RSVP triggers ask it too: a key with no date to go to is not
+-- returned, so its rows stay where they are.
+create function private.legacy_series_moves(
+  p_old public.events, p_new public.events, p_keys timestamptz[], p_now timestamptz
 )
 returns table (from_at timestamptz, to_at timestamptz)
 language plpgsql
@@ -221,18 +226,35 @@ set search_path = ''
 as $$
 declare
   v_max   timestamptz := (select max(k) from unnest(p_keys) k);
+  v_delta interval := p_new.starts_at - p_old.starts_at;
+  v_near  numeric := 3600 + 86400 * case when p_old.recurrence_freq = 'monthly' then 3 else 1 end;
+  v_zone  text;
   v_old   timestamptz[];
   v_new   timestamptz[];
   v_shift int;
 begin
+  select z.name into v_zone
+    from unnest(array['UTC', 'Etc/GMT+5', 'Etc/GMT+8', 'Etc/GMT+12', 'Etc/GMT-10', 'Etc/GMT-14'])
+         with ordinality as z(name, pref)
+   order by (select count(*) from unnest(p_keys) key
+              where exists (
+                select 1 from private.recurrence_occurrences(
+                  p_old.starts_at, p_old.recurrence_freq, p_old.recurrence_byday,
+                  p_old.recurrence_until, p_old.recurrence_count, z.name,
+                  '-infinity', v_max + interval '1 day') o(at)
+                 where abs(extract(epoch from o.at - key)) <= 3600)) desc,
+            z.pref
+   limit 1;
+
   v_old := array(select private.recurrence_occurrences(
-    p_old_start, 'monthly', null, p_old_until, p_old_count, 'UTC',
+    p_old.starts_at, p_old.recurrence_freq, p_old.recurrence_byday,
+    p_old.recurrence_until, p_old.recurrence_count, v_zone,
     '-infinity', v_max + interval '4 days'));
   v_new := array(select private.recurrence_occurrences(
-    p_new_start, 'monthly', null, p_new_until, p_new_count, 'UTC',
+    p_new.starts_at, p_new.recurrence_freq, p_new.recurrence_byday,
+    p_new.recurrence_until, p_new.recurrence_count, v_zone,
     '-infinity',
-    greatest(v_max, p_new_start)
-      + greatest(p_new_start - p_old_start, p_old_start - p_new_start) + interval '400 days'));
+    greatest(v_max, p_new.starts_at) + greatest(v_delta, -v_delta) + interval '400 days'));
 
   select c.k into v_shift
     from (values
@@ -252,36 +274,38 @@ begin
    limit 1;
 
   return query
-  select key,
-         case when moved.at >= date_trunc('second', p_new_start)
-               and (p_new_until is null or moved.at <= p_new_until)
-               and private.legacy_monthly_is_occurrence(p_new_start, p_new_count, moved.at)
-              then moved.at else v_new[n.i + v_shift] end
-    from unnest(p_keys) key
-    cross join lateral (
+  select k.key, t.at
+    from unnest(p_keys) k(key)
+    left join lateral (
       select o.at, o.i from unnest(v_old) with ordinality as o(at, i)
-       order by abs(extract(epoch from o.at - key)) limit 1) n
-    cross join lateral (select v_new[n.i + v_shift] + (key - n.at) as at) moved
-   where abs(extract(epoch from n.at - key)) <= 3 * 86400 + 3600
-     and n.i + v_shift between 1 and cardinality(v_new)
-  union all
-  -- A key on no date of the series follows the start, as a stray one does
-  -- everywhere else.
-  select key, key + (p_new_start - p_old_start)
-    from unnest(p_keys) key
-   where p_old_until is not distinct from p_new_until
-     and p_old_count is not distinct from p_new_count
-     and not exists (
-     select 1 from unnest(v_old) o
-      where abs(extract(epoch from o - key)) <= 3 * 86400 + 3600);
+       where abs(extract(epoch from o.at - k.key)) <= v_near
+       order by abs(extract(epoch from o.at - k.key)) limit 1) n on true
+    cross join lateral (
+      select c.at
+        from (values
+          (v_new[n.i + v_shift] + (k.key - n.at), 1),
+          (v_new[n.i + v_shift], 2),
+          -- A key on no date of the series follows the start, as a stray one
+          -- does everywhere else.
+          (case when n.i is null
+                 and p_old.recurrence_freq  is not distinct from p_new.recurrence_freq
+                 and p_old.recurrence_byday is not distinct from p_new.recurrence_byday
+                 and p_old.recurrence_until is not distinct from p_new.recurrence_until
+                 and p_old.recurrence_count is not distinct from p_new.recurrence_count
+                then k.key + v_delta end, 3)
+        ) as c(at, pref)
+       where c.at is not null
+         and private.is_event_occurrence(p_new.id, c.at, false)
+       order by c.pref
+       limit 1) t;
 end;
 $$;
 
-revoke execute on function private.legacy_monthly_moves(
-  timestamptz, timestamptz, int, timestamptz, timestamptz, int, timestamptz[], timestamptz)
+revoke execute on function private.legacy_series_moves(
+  public.events, public.events, timestamptz[], timestamptz)
   from public, anon, authenticated;
 
--- Body from 20271111000001 with the monthly series of no timezone split out.
+-- Body from 20271111000001 with a repeating series of no timezone split out.
 create or replace function private.move_rescheduled_event_rows()
 returns trigger
 language plpgsql
@@ -325,14 +349,10 @@ begin
     return null;
   end if;
 
-  if old.recurrence_freq = 'monthly' and new.recurrence_freq = 'monthly'
-     and old.timezone is null and new.timezone is null then
+  if old.recurrence_freq is not null and old.timezone is null and new.timezone is null then
     select coalesce(array_agg(m.from_at), '{}'), coalesce(array_agg(m.to_at), '{}')
       into v_from, v_to
-      from private.legacy_monthly_moves(
-             old.starts_at, old.recurrence_until, old.recurrence_count,
-             new.starts_at, new.recurrence_until, new.recurrence_count,
-             v_keys, v_now) m
+      from private.legacy_series_moves(old, new, v_keys, v_now) m
      where m.from_at <> m.to_at;
   else
     if old.recurrence_freq is null then

@@ -5,14 +5,14 @@
 -- buyer, its money still with the host); a seat another live order paid for is
 -- not taken over; one open checkout or one live paid order per buyer and date;
 -- an order marked refund_owed_at is on the sweep's worklist and off every
--- seat, and no client can mark one; the webhook lease column; and a monthly
+-- seat, and no client can mark one; the webhook lease column; and a
 -- series with no timezone moving by occurrence. The two-connection races the
 -- locks close cannot be written in one transaction: decisions § 3406 lists the
 -- probes that ran them.
 
 begin;
 
-select plan(29);
+select plan(36);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab46a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -47,15 +47,20 @@ insert into instructor_payout_accounts (user_id, stripe_connect_account_id, char
 values (pg_temp.person(1), 'acct_payseat', true, true, true);
 insert into clubs (id, owner_id, name, slug, is_public)
 values ('ab46c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Payseat', 'payseat-club', true);
-insert into events (id, club_id, author_id, host_user_id, title, starts_at, timezone, recurrence_freq)
+insert into events (id, club_id, author_id, host_user_id, title, starts_at, timezone, recurrence_freq, recurrence_byday, recurrence_count)
 select pg_temp.ev(v.n), 'ab46c000-0000-0000-0000-000000000001', pg_temp.person(1), pg_temp.person(1),
-       'Event ' || v.n, v.at::timestamptz, v.tz, v.freq
+       'Event ' || v.n, v.at::timestamptz, v.tz, v.freq, v.byday::text[], v.n_times
   from (values
-    (1, '2031-03-01 10:00+00', 'UTC', 'weekly'),
-    (2, '2031-01-15 10:00+00', null,  'monthly'),
-    (3, '2031-01-31 02:00+00', null,  'monthly'),
-    (4, '2031-01-30 10:00+00', null,  'monthly'),
-    (5, '2031-01-15 10:00+00', null,  'monthly')) as v(n, at, tz, freq);
+    (1, '2031-03-01 10:00+00', 'UTC', 'weekly', null, null::int),
+    (2, '2031-01-15 10:00+00', null,  'monthly', null, null),
+    (3, '2031-01-31 02:00+00', null,  'monthly', null, null),
+    (4, '2031-01-30 10:00+00', null,  'monthly', null, null),
+    (5, '2031-01-15 10:00+00', null,  'monthly', null, null),
+    (6, '2031-03-01 10:00+00', null,  'weekly',   '{SA}', null),
+    (7, '2031-03-02 01:00+00', null,  'weekly',   '{SA}', null),
+    (8, '2031-03-01 10:00+00', null,  'biweekly', null, null),
+    (9, '2031-03-01 10:00+00', null,  'weekly',   null, 3),
+    (10, '2031-03-01 10:00+00', null, 'weekly',   null, null)) as v(n, at, tz, freq, byday, n_times);
 insert into event_pricing (event_id, price_cents, currency, modality)
 values (pg_temp.ev(1), 2000, 'usd', 'in_person');
 
@@ -160,6 +165,36 @@ update events set starts_at = '2031-01-16 11:00+00' where id = pg_temp.ev(5);
 select is(pg_temp.keys(5), '2031-02-16 11:00, 2031-04-16 11:00', 'a day and an hour later moves every order with it');
 update events set recurrence_count = 6 where id = pg_temp.ev(5);
 select is(pg_temp.keys(5), '2031-02-16 11:00, 2031-04-16 11:00', 'an edit that moves no date moves no order');
+
+-- ── A weekly one ───────────────────────────────────────────────────────────
+
+select lives_ok(format($$
+  insert into event_orders (id, event_id, instance_start, buyer_user_id, host_user_id, amount_cents, status)
+  select ('ab46d000-0000-0000-0000-' || lpad(v.n::text, 12, '0'))::uuid, ('ab46e000-0000-0000-0000-' || lpad(v.ev::text, 12, '0'))::uuid,
+         v.at::timestamptz, %L, %L, 2000, 'paid'
+    from (values (61, 6, '2031-03-01 10:00+00'), (62, 6, '2031-03-15 10:00+00'),
+                 (71, 7, '2031-03-02 01:00+00'), (72, 7, '2031-03-09 01:00+00'),
+                 (81, 8, '2031-03-01 10:00+00'), (82, 8, '2031-03-29 10:00+00'),
+                 (91, 9, '2031-03-08 10:00+00'), (92, 9, '2031-03-15 10:00+00'),
+                 (101, 10, '2031-03-08 10:00+00'), (102, 10, '2031-04-05 09:00+00')) v(n, ev, at) $$,
+  pg_temp.person(2), pg_temp.person(1)), 'fixture: orders on five weekly series');
+
+update events set starts_at = '2031-03-02 10:00+00' where id = pg_temp.ev(6);
+select is(pg_temp.keys(6), '2031-03-08 10:00, 2031-03-22 10:00',
+  'a Saturday series whose start moves to a Sunday puts its orders on its Saturdays, in order');
+update events set starts_at = '2031-03-02 02:00+00' where id = pg_temp.ev(7);
+select is(pg_temp.keys(7), '2031-03-02 02:00, 2031-03-09 02:00',
+  'a Saturday evening west of UTC is Sunday there, and moves an hour with it');
+update events set starts_at = '2031-03-08 10:00+00' where id = pg_temp.ev(8);
+select is(pg_temp.keys(8), '2031-03-08 10:00, 2031-04-05 10:00', 'a biweekly series keeps its fortnights');
+update events set recurrence_count = 2 where id = pg_temp.ev(9);
+select is(pg_temp.keys(9), '2031-03-08 10:00, 2031-03-15 10:00',
+  'an order past the new count has nowhere to go: it is kept, on its date');
+update events set starts_at = '2031-03-02 12:00+00' where id = pg_temp.ev(10);
+select is(pg_temp.keys(10), '2031-03-09 12:00, 2031-04-06 11:00',
+  'with no weekdays named the day follows the start, and a clock change keeps its hour');
+select is((select count(*)::int from event_orders where event_id in (select pg_temp.ev(n) from generate_series(6, 10) n)),
+  10, 'and no order is lost');
 
 select * from finish();
 rollback;
