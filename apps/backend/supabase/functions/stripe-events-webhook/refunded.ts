@@ -10,6 +10,7 @@ import {
   refundScopeOfCharge,
   STRIPE_EVENT,
 } from './lib.ts';
+import { settleUnmatchedRefund } from './unmatched.ts';
 
 /// Paid-event refund coupling (P2). A charge.refunded for a paid event order
 /// (resolved by payment intent): CAS the order paid->refunded, stamp
@@ -29,6 +30,12 @@ export async function handleOrderRefunded(
   }
   const found = await findOrder(service, paymentIntent, charge.metadata.order_id ?? null);
   if (found instanceof Response) return found;
+  if (found === null) {
+    // A payment on the unmatched list, or a refund of something else: 200, so
+    // Stripe stops retrying.
+    return await settleUnmatchedRefund(service, charge) ??
+      Response.json({ ok: true, skipped: 'no_order_for_charge' });
+  }
   const { order, recorded } = found;
   // Stripe emits charge.refunded for a PARTIAL refund too. A partial refund
   // keeps the registration: the buyer is still going, so the seat must not be
@@ -88,7 +95,8 @@ interface RefundedOrder {
   stripe_payment_intent_id: string | null;
 }
 
-/// The order a charge paid for, or the response that ends the delivery. By the
+/// The order a charge paid for, null when its order is gone or keeps another
+/// payment, or the response that ends the delivery. By the
 /// payment on the order first. An order with none has not had its completion
 /// delivered yet (Stripe does not order its events), and is found by the id
 /// checkout put on the payment (decisions § 3406).
@@ -96,7 +104,7 @@ async function findOrder(
   service: DbClient,
   paymentIntent: string,
   orderId: string | null,
-): Promise<Response | { order: RefundedOrder; recorded: boolean }> {
+): Promise<Response | { order: RefundedOrder; recorded: boolean } | null> {
   const orders = () => service.from('event_orders').select('id, status, stripe_payment_intent_id');
   const failed = (code: string | undefined) => {
     console.error('order refund read failed (code):', code ?? 'unknown');
@@ -109,15 +117,12 @@ async function findOrder(
   if (paidErr) return failed(paidErr.code);
   if (paid) return { order: paid, recorded: true };
 
-  // 200 so Stripe stops retrying: a refund of something else, or of a payment
-  // whose order is gone or keeps another payment.
-  const none = () => Response.json({ ok: true, skipped: 'no_order_for_charge' });
-  if (orderId === null) return none();
+  if (orderId === null) return null;
   const { data: named, error: namedErr } = await orders().eq('id', orderId).maybeSingle();
   if (namedErr) return failed(namedErr.code);
-  if (!named) return none();
+  if (!named) return null;
   const kept = named.stripe_payment_intent_id;
-  if (kept !== null && kept !== paymentIntent) return none();
+  if (kept !== null && kept !== paymentIntent) return null;
   return { order: named, recorded: kept !== null };
 }
 
@@ -126,7 +131,16 @@ async function findOrder(
 /// and promotes the waitlist. A failure is a 500, and the retry comes back
 /// through the `refunded` branch above.
 async function releaseSeat(service: DbClient, orderId: string): Promise<Response> {
-  const { error } = await service.from('event_attendees').delete().eq('order_id', orderId);
+  // A waitlisted row is a place in the queue, not the seat the order paid for:
+  // it stays, without the order (decisions § 3422).
+  const kept = await service
+    .from('event_attendees')
+    .update({ order_id: null })
+    .eq('order_id', orderId)
+    .eq('status', 'waitlisted');
+  const { error } = kept.error
+    ? kept
+    : await service.from('event_attendees').delete().eq('order_id', orderId);
   if (error) {
     console.error('seat release after refund failed (code):', error?.code ?? 'unknown', 'order:', orderId);
     return Response.json({ ok: false, error: 'seat_release_failed' }, { status: 500 });

@@ -15,11 +15,13 @@ import {
   refundScopeOfCharge,
   STRIPE_EVENT,
 } from './lib.ts';
+import { type RefundDeps, returnUnmatchedPayment, takenElsewhere } from './unmatched.ts';
 
 export async function handleDonationCompleted(
   service: DbClient,
   session: CheckoutSession,
   eventType: string,
+  refunds: RefundDeps,
 ): Promise<Response> {
   if (!isPaymentSettled(session.paymentStatus)) {
     // A delayed-notification method: the Session completed, the money has not
@@ -32,6 +34,9 @@ export async function handleDonationCompleted(
     );
     return Response.json({ ok: true, skipped: 'payment_not_settled' });
   }
+
+  const elsewhere = takenElsewhere(session.metadata, refunds.environment);
+  if (elsewhere) return elsewhere;
 
   const donationId = donationIdFromSession(session);
   if (!donationId) {
@@ -49,8 +54,20 @@ export async function handleDonationCompleted(
     return Response.json({ ok: false, error: 'donation_read_failed' }, { status: 500 });
   }
   if (!donation) {
-    console.error('donation checkout.session.completed for unknown donation');
-    return Response.json({ ok: true, skipped: 'unknown_donation' });
+    // The page's owner erased their account while the donor was paying, and the
+    // donation went with it. There is no charity page left to credit, so the
+    // donor gets the money back.
+    if (session.paymentIntentId === null) {
+      console.error('donation checkout.session.completed for unknown donation, no payment');
+      return Response.json({ ok: true, skipped: 'unknown_donation' });
+    }
+    return await returnUnmatchedPayment(
+      service,
+      session,
+      { paymentIntent: session.paymentIntentId, subject: donationId },
+      refunds,
+      'unknown_donation',
+    );
   }
 
   if (donationStatusTransition(donation.status, eventType) === null) {

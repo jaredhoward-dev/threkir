@@ -499,12 +499,14 @@ const REFUND = await Deno.readTextFile(new URL('../events-cancel/refund.ts', imp
 
 Deno.test('the confirm arm is handed the real key and the tier\'s one refund transport', () => {
   assert(
-    /handleCompleted\(service, session, event\.type, \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: stripeRestRefunds,\s*\}\)/
-      .test(SRC),
+    /const refunds: RefundDeps = \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: stripeRestRefunds,\s*environment,\s*\};/
+      .test(SRC) &&
+      SRC.includes('handleCompleted(service, session, event.type, refunds)') &&
+      SRC.includes('handleDonationCompleted(service, session, event.type, refunds)'),
     'index.ts no longer passes STRIPE_SECRET_KEY and stripeRestRefunds to handleCompleted',
   );
   assert(
-    COMPLETED.includes('refundOrder(refunds.transport(stripeSecretKey), service, order)'),
+    COMPLETED.includes('refundOrder(refunds.transport(stripeSecretKey), service, order, reason.reason)'),
     'the cancelled-occurrence refund must go through refundOrder, not a call of its own',
   );
   assert(!COMPLETED.includes('Deno.env'), 'completed.ts reads no environment; index.ts injects it');

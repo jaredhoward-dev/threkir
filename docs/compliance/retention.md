@@ -164,13 +164,14 @@ fails it — it updates and inserts jobs, and deletes nothing),
 `close-stalled-exports` (which marks a data export nobody has touched failed
 and tells its owner — it deletes nothing),
 `mcp-tool-failures-alert` (which fails its run when connector calls fail),
+`payment-problems-alert` (which fails its run while a payment needs a person),
 `export-retention-overrun-alert`, `deleted-items-overdue-alert` (which
 fails its run when Recently deleted, or a change a connected app asked
 for, holds anything past 29 days, or a purged run's files outlast it by a day),
 `expire-event-waitlist-offers` (which
 removes a lapsed paid-waitlist offer so the seat can be offered on — a state
 change on a live registration, not a retention window),
-`event-refund-sweep` (which refunds orders still owed after a host cancel —
+`event-refund-sweep` (which refunds payments still owed back —
 it moves money and stamps orders, and deletes nothing),
 `race-listings-sweep` (which pulls public RunSignUp races into the race
 calendar — it inserts and updates listings, and deletes nothing),

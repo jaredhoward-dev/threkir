@@ -131,7 +131,7 @@ Deno.test('every refund in the tier goes through ONE refundOrder over ONE transp
       .test(SRC),
   );
   assert(
-    /refundOrder\(refunds\.transport\(stripeSecretKey\), service, order\)/
+    /refundOrder\(refunds\.transport\(stripeSecretKey\), service, order, reason\.reason\)/
       .test(files['stripe-events-webhook/completed.ts']) &&
       /transport: stripeRestRefunds,/.test(files['stripe-events-webhook/index.ts']),
     'the webhook no longer refunds a cancelled occurrence through refundOrder over the one transport',

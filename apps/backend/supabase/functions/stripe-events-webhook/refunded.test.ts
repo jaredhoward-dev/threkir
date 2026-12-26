@@ -49,6 +49,7 @@ async function run(status: string, c: Charge, script: { cas?: unknown; releaseEr
     status: res.status,
     body: await res.json(),
     released: calls.filter(([t, v]) => t === 'event_attendees' && v === 'delete').map(([, , ops]) => ops),
+    kept: calls.filter(([t, v]) => t === 'event_attendees' && v === 'update').map(([, , ops]) => ops),
     writes: calls.filter(([t, v]) => t === 'event_orders' && v === 'update').length,
   };
 }
@@ -57,6 +58,7 @@ Deno.test('a full refund releases the seat this order bought, whatever date it i
   const r = await run('paid', charge());
   assertEquals(r.status, 200);
   assertEquals(r.released, [[['order_id', 'o1']]]);
+  assertEquals(r.kept, [[['order_id', 'o1'], ['status', 'waitlisted']]], 'a place in the queue is not the seat');
 });
 
 Deno.test('a release that fails is a 500, and the retry of the refunded order releases it', async () => {
@@ -94,10 +96,12 @@ async function early(order: { status: string; stripe_payment_intent_id: string |
       let where: unknown[] = [];
       const b: Record<string, unknown> = {
         select: () => b,
-        update: (v: Record<string, unknown>) => (updates.push(v), b),
+        in: () => b,
+        update: (v: Record<string, unknown>) => (table === 'event_orders' && updates.push(v), b),
         delete: () => (released.push([table]), b),
         eq: (...a: unknown[]) => (where = where.length ? where : a, b),
         maybeSingle: () => {
+          if (table === 'unmatched_payments') return Promise.resolve({ data: null, error: null });
           if (updates.length) return Promise.resolve({ data: { id: 'o1' }, error: null });
           reads.push(where);
           return Promise.resolve({ data: where[0] === 'id' && order ? { id: 'o1', ...order } : null, error: null });

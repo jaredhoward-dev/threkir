@@ -96,6 +96,7 @@ Deno.test('buildCheckoutSessionParams — destination charge + fee + expires + m
       instance_start: '2026-06-11T18:00:00Z',
       buyer_user_id: 'b1',
       order_id: 'o1',
+      env: 'p.supabase.co',
     },
     expiresAtUnix: 1_700_000_900,
   });
