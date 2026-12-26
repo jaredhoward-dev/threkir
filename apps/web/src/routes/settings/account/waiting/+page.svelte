@@ -26,6 +26,7 @@
 		type Wording,
 	} from '#lib/settings/change_requests.ts';
 	import { fetchChangeRows, isWaitingOff, sendAnswer, sendUndo } from '#lib/settings/change_requests_api.ts';
+	import { isRunInUse } from '#lib/settings/recently_deleted.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 
 	type Press = 'approve' | 'refuse' | 'undo';
@@ -104,9 +105,11 @@
 		return r.app ? m(says[0], { app: r.app }) : m(says[1]);
 	}
 
-	/// Being offline has a remedy of its own; any other failure says that the
-	/// answer is not known to have arrived.
+	/// Being offline has a remedy of its own, and a run the database will not
+	/// delete says why (decisions § 3407); any other failure says that the answer
+	/// is not known to have arrived.
 	function failure(e: unknown, press: Press): string {
+		if (isRunInUse(e)) return m('recentlyDeleted.runInUse');
 		const copy = errorCopy(e, m, 'waiting for you');
 		if (errorCopyKey(e) === 'errorCopy.offline') return copy;
 		return m(press === 'undo' ? 'waiting.undoFailed' : 'waiting.answerFailed');

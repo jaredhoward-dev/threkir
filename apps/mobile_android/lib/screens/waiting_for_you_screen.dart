@@ -21,6 +21,7 @@ import '../changed_items.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
+import '../run_deletion.dart' show runDeleteInUse;
 import '../server_refresh.dart';
 import '../widgets/error_state.dart';
 import '../widgets/top_banner.dart';
@@ -194,9 +195,11 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
       if (e is ChangeRequestsOff) maybeSent = false;
       failed = _offline(e)
           ? l10n.authErrorOffline
-          : press == _Press.undo
-              ? l10n.waitingUndoFailed
-              : l10n.waitingAnswerFailed;
+          : runDeleteInUse(e)
+              ? l10n.recentlyDeletedRunInUse
+              : press == _Press.undo
+                  ? l10n.waitingUndoFailed
+                  : l10n.waitingAnswerFailed;
     }
 
     // A lost reply can hide an answer that did arrive, so the phone's copy is
