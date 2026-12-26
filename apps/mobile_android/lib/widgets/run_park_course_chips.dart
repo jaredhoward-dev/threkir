@@ -310,7 +310,8 @@ class CourseClaimLine extends StatelessWidget {
   final bool showAdd;
 
   /// The button under the sentence at full width, for a narrow centred
-  /// column at large text; beside it otherwise.
+  /// column at large text. Otherwise beside it where both fit on one line,
+  /// and under it where they do not: the label is long in most languages.
   final bool stacked;
   final String? error;
   final Key? errorKey;
@@ -345,11 +346,10 @@ class CourseClaimLine extends StatelessWidget {
         if (stacked)
           line
         else
-          Row(
-            children: [
-              Expanded(child: line),
-              if (showAdd) ...[const SizedBox(width: 8), add],
-            ],
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [line, if (showAdd) add],
           ),
         Text(
           l10n.courseClaimNotOnBoard,
