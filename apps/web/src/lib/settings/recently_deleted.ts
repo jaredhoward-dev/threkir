@@ -27,6 +27,8 @@ export interface DeletedItemRow {
 	item_date: string | null;
 	deleted_at: string;
 	expires_at: string;
+	/// Missing from a database older than this build.
+	gone_on_strava?: boolean;
 }
 
 export interface DeletedItem {
@@ -38,6 +40,9 @@ export interface DeletedItem {
 	itemDate: string | null;
 	deletedAt: string;
 	expiresAt: string;
+	/// The activity was deleted on Strava, so the run is erased at `expiresAt`
+	/// even when it is restored (decisions § 3412).
+	goneOnStrava: boolean;
 }
 
 /// Null for a kind added to the database since this build, which has no name
@@ -53,6 +58,7 @@ export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
 		itemDate: row.item_date,
 		deletedAt: row.deleted_at,
 		expiresAt: row.expires_at,
+		goneOnStrava: row.gone_on_strava === true,
 	};
 }
 

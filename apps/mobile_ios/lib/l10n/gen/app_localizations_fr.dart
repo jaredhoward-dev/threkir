@@ -6557,7 +6557,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours';
+      'Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours, même si vous la restaurez';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9855,6 +9855,10 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Cette course a été supprimée sur Strava. Elle sera donc effacée définitivement sous 2 jours, même si vous la restaurez.';
 
   @override
   String get recentlyDeletedRestore => 'Restaurer';

@@ -8307,7 +8307,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days",
+  "profileNotifStravaRunRemoved": "You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -12599,6 +12599,10 @@
         "type": "int"
       }
     }
+  },
+  "recentlyDeletedGoneOnStrava": "It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.",
+  "@recentlyDeletedGoneOnStrava": {
+    "description": "Recently deleted: on a run the runner deleted on Strava, and beside the result of restoring it; restoring does not keep it"
   },
   "recentlyDeletedRestore": "Restore",
   "@recentlyDeletedRestore": {

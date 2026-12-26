@@ -1664,7 +1664,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "Stravaでランを削除したため、ここからも削除されました。2日以内に完全に消去されます",
+  "profileNotifStravaRunRemoved": "Stravaでランを削除したため、ここからも削除されました。復元しても、2日以内に完全に消去されます",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -2530,6 +2530,7 @@
   "recentlyDeletedKindRun": "ラン",
   "recentlyDeletedOn": "{date} に削除",
   "recentlyDeletedDaysLeft": "{days, plural, =0{残り1日未満} other{残り{days}日}}",
+  "recentlyDeletedGoneOnStrava": "Stravaで削除されたため、復元しても2日以内に完全に消去されます。",
   "recentlyDeletedRestore": "元に戻す",
   "recentlyDeletedRestoring": "元に戻しています…",
   "recentlyDeletedRestoreLabel": "{name} を元に戻す",

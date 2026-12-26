@@ -1664,7 +1664,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht",
+  "profileNotifStravaRunRemoved": "Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -2530,6 +2530,7 @@
   "recentlyDeletedKindRun": "Lauf",
   "recentlyDeletedOn": "Gelöscht am {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Weniger als ein Tag übrig} one{Noch {days} Tag} other{Noch {days} Tage}}",
+  "recentlyDeletedGoneOnStrava": "Der Lauf wurde auf Strava gelöscht. Er wird deshalb innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst.",
   "recentlyDeletedRestore": "Wiederherstellen",
   "recentlyDeletedRestoring": "Wird wiederhergestellt…",
   "recentlyDeletedRestoreLabel": "{name} wiederherstellen",
