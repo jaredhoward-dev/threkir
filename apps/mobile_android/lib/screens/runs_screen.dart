@@ -880,7 +880,7 @@ class _RunsScreenState extends State<RunsScreen>
       if (outcome.blocked.isNotEmpty) {
         await widget.runStore.markBlocked(outcome.blocked);
       }
-      await widget.runStore.noteRefused(outcome.refused);
+      await widget.runStore.noteRefused(outcome.refused, sent: unsynced);
       final stored = outcome.alreadyStored;
       await widget.runStore.yieldToStored(stored,
           owner: userId,

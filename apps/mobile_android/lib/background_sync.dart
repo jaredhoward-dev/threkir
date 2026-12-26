@@ -173,7 +173,7 @@ Future<void> runBackgroundSyncCycle(
       // which is the right default, but a blocked one re-sends bytes the bucket
       // has already refused (decisions § 1070).
       if (outcome.blocked.isNotEmpty) await store.markBlocked(outcome.blocked);
-      await store.noteRefused(outcome.refused);
+      await store.noteRefused(outcome.refused, sent: unsynced);
       final stored = outcome.alreadyStored;
       await store.yieldToStored(stored,
           owner: userId,

@@ -440,7 +440,7 @@ class SyncService with WidgetsBindingObserver {
           if (outcome.blocked.isNotEmpty) {
             await runStore.markBlocked(outcome.blocked);
           }
-          await runStore.noteRefused(outcome.refused);
+          await runStore.noteRefused(outcome.refused, sent: unsynced);
           // The account has these from another source. Its copy is the one to
           // keep, unless the one here holds more; then the runner is asked.
           final stored = outcome.alreadyStored;

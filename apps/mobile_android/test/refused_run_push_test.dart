@@ -16,6 +16,7 @@ class _Server extends ApiClient {
   String reason = '23514 runs_distance_m_check';
   final List<Set<String>> batches = [];
   final Set<String> landed = {};
+  Future<void> Function()? during;
 
   @override
   String? get userId => 'user-a';
@@ -29,6 +30,7 @@ class _Server extends ApiClient {
   }) async {
     final ids = {for (final r in runs) r.id};
     batches.add(ids);
+    await during?.call();
     landed.addAll(ids.difference(bad));
     final refused = ids.intersection(bad);
     return RunPushOutcome(
@@ -135,6 +137,41 @@ void main() {
     expect(runs.unsyncedCount, 0);
     final sidecar = File('${dir.path}/blocked_runs.json');
     expect(sidecar.existsSync(), isFalse, reason: 'landing forgets the refusal');
+  });
+
+  test('asking by hand again and again does not push the next try back',
+      () async {
+    await sync.debugTrySync('foreground');
+    for (var i = 0; i < 6; i++) {
+      now = now.add(const Duration(seconds: 10));
+      await sync.debugTrySync('manual');
+    }
+    final before = server.batches.length;
+    now = now.add(const Duration(hours: 1));
+
+    await sync.debugTrySync('foreground');
+
+    expect(server.batches, hasLength(before + 1));
+  });
+
+  test('one edited while it was being refused goes up at the next sync',
+      () async {
+    server.during = () async {
+      server.during = null;
+      await runs.update(Run(
+        id: 'bad',
+        startedAt: DateTime.utc(2026, 12, 1, 8),
+        duration: const Duration(minutes: 20),
+        distanceMetres: 4000,
+        source: RunSource.app,
+      ));
+    };
+    await sync.debugTrySync('foreground');
+    server.bad.clear();
+
+    await sync.debugTrySync('foreground');
+
+    expect(server.landed, contains('bad'));
   });
 
   test('refused runs are offered last', () async {

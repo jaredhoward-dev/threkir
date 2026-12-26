@@ -332,14 +332,28 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Record which runs a push had refused over their own row, by reason. The
   /// same reason again doubles the wait, from an hour up to a day. Any local
-  /// change to a run, or its landing, forgets it: that is a different row.
-  Future<void> noteRefused(Map<String, String> reasons) =>
-      _serialised(() => _noteRefused(reasons));
+  /// change to a run, or its landing, forgets it: that is a different row, so
+  /// one changed while [sent] was on its way is not held either.
+  Future<void> noteRefused(Map<String, String> reasons,
+          {required Iterable<Run> sent}) =>
+      _serialised(() => _noteRefused(reasons, sent));
 
-  Future<void> _noteRefused(Map<String, String> reasons) async {
+  Future<void> _noteRefused(
+      Map<String, String> reasons, Iterable<Run> sent) async {
     if (reasons.isEmpty) return;
+    final now = clock();
+    final pushed = {for (final r in sent) r.id: r};
+    final changed = {
+      for (final r in _runs)
+        if (pushed[r.id] case final p? when !identical(p, r)) r.id,
+    };
     reasons.forEach((id, reason) {
-      _refused[id] = RunRefusal.after(_refused[id], reason, clock());
+      if (changed.contains(id)) return;
+      // An automatic push never sends a run that is still waiting, so this is
+      // the runner asking again. That must not push the automatic try back.
+      final last = _refused[id];
+      if (last != null && last.reason == reason && last.holdsAt(now)) return;
+      _refused[id] = RunRefusal.after(last, reason, now);
       _clearedBlocked.remove(id);
     });
     await _persistBlockedRuns();
