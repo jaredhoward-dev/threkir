@@ -7,7 +7,7 @@ import 'package:api_client/api_client.dart';
 import 'package:connectivity_plus/connectivity_plus.dart' show ConnectivityResult;
 import 'package:core_models/core_models.dart';
 import 'package:core_models/core_models.dart' as cm show Route;
-import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -1245,6 +1245,39 @@ void main() {
         '1 runner this month',
       );
       expect(find.byKey(const ValueKey('park-course-month-runners-k5')), findsNothing);
+      await _unmount(tester);
+    });
+
+    testWidgets('on a dark card over a light map each strip has the map ground '
+        'for its edge', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(_host(Theme(
+        data: ThemeData.dark(),
+        child: ParkScreen(
+          api: _ParksApi(courses: [
+            _course(id: 'k5', name: '5K', distanceM: 5000),
+            _course(id: 'k10', name: '10K', distanceM: 10000),
+          ]),
+          listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+        ),
+      )));
+      await _settle(tester);
+      List<BoxDecoration> edged() => [
+            for (final box in tester.widgetList<DecoratedBox>(find.descendant(
+              of: find.byType(ParkScreen),
+              matching: find.byType(DecoratedBox),
+            )))
+              if (box.decoration case final BoxDecoration d
+                  when listEquals(
+                      d.boxShadow, courseSwatchEdge(darkBasemap: false)))
+                d,
+          ];
+      expect(edged().map((d) => d.color), [
+        for (var i = 0; i < 2; i++) parkCourseLineColour(i, darkBasemap: false),
+      ]);
+      await tester.tap(find.text('5K'));
+      await _settle(tester);
+      expect(edged(), isNotEmpty, reason: 'the picked card keeps the edge');
       await _unmount(tester);
     });
 

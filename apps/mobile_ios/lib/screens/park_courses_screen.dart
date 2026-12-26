@@ -1406,6 +1406,9 @@ class _CourseColourStrip extends StatelessWidget {
         decoration: BoxDecoration(
           color: colour,
           borderRadius: BorderRadius.circular(AppRadius.xs),
+          boxShadow: courseSwatchEdge(
+            darkBasemap: currentBasemapIsDark(context),
+          ),
         ),
       );
 }

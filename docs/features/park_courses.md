@@ -2071,7 +2071,10 @@ platforms:
   `basemap_contrast.test.ts` and `live_run_map_tile_url_test.dart`,
   decisions § 3343) and each distinct start marked. On web the map is about two fifths of the screen and
   the rest follows under it: "N courses", the hint, and roomy cards: a strip
-  in the course's line colour, the **whole** name (wraps, never clamped),
+  in the course's line colour with a 2 px edge in the map's ground colour
+  (`courseSwatchEdge` on both platforms, also under each mark in the map key,
+  so both read when the theme and the map style disagree; decisions § 3418),
+  the **whole** name (wraps, never clamped),
   distance · climb · surface (unit-aware), laps / shape / difficulty / status
   chips, this season's fastest time and this month's runners (with their
   failure lines and the park's one "No times here yet this season" line as
