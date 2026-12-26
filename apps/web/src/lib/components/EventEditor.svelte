@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount, untrack } from 'svelte';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { formatISO } from '#lib/training/training.ts';

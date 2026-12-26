@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { routeDisplayDistanceM } from '#lib/routes/official_distance.ts';
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
