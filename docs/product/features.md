@@ -36,6 +36,8 @@ Supported formats:
 
 A GPX's `<wpt>` points come in as course markers on the route ([route_markers.md § Import](../features/route_markers.md#import)).
 
+A GPX, TCX or KML (alone or inside a KMZ) that was cut off part-way is refused, not imported as a shorter route. One that is whole but has a raw `&` in a name, a namespace prefix it never declares, or NUL padding after its end is read on every platform ([decisions § 3392](../architecture/decisions.md)).
+
 On receipt, the file is parsed into a `Route` object (name, waypoint list, total distance, elevation gain). The route is displayed on the map with a summary card showing distance and elevation. The user can rename it before saving.
 
 Routes are stored locally in JSON files (mobile Android via `path_provider` + `dart:convert`) and synced to Supabase in the background.
