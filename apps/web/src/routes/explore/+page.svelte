@@ -998,9 +998,8 @@
 	{sheet}
 	{listOpen}
 	onlist={(open) => go({ list: open }, open)}
-	onretry={() => {
-		void loadCatalogues();
-		if (view) void loadView(view, read);
+	onretry={async () => {
+		await Promise.all([loadCatalogues(), view ? loadView(view, read) : undefined]);
 	}}
 	resetLabel={m('explore.resetLayers')}
 	onresetlayers={() => go({ layers: [...DEFAULT_LAYERS] })}
@@ -1008,7 +1007,7 @@
 	onzoom={(delta) => mapRef?.zoomBy(delta)}
 	{locating}
 	note={locateNote ?? mineNote}
-	noteAction={!locateNote && mineNote && mineState === 'failed' ? { label: m('mapBrowse.retry'), run: () => void loadMine() } : null}
+	noteAction={!locateNote && mineNote && mineState === 'failed' ? { label: m('mapBrowse.retry'), run: loadMine } : null}
 	ondismissnote={() => {
 		if (locateNote) locateNote = null;
 		else mineNoteShown = false;

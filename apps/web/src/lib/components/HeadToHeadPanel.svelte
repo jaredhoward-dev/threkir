@@ -10,6 +10,7 @@
 	import { headToHeadName, type HeadToHeadKind, type HeadToHeadRow } from '#lib/social/head_to_head.ts';
 	import { headToHeadPreviewKey, paintHeadToHead } from '#lib/share/head_to_head_canvas.ts';
 	import { canvasToPng, loadShareFonts } from '#lib/share/run_sticker_canvas.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		kind: HeadToHeadKind;
@@ -137,7 +138,7 @@
 	{#if failed}
 		<div class="state" role="alert" data-testid="head-to-head-error">
 			<p>{m('headToHead.loadFailed')}</p>
-			<button type="button" class="btn btn-outline btn-sm" onclick={() => void load()}>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="head-to-head-error"] button', '[data-testid="head-to-head-friend"][aria-checked="true"]', '[data-testid="head-to-head-empty"]'])}>
 				{m('headToHead.retry')}
 			</button>
 		</div>

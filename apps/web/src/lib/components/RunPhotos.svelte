@@ -16,6 +16,7 @@
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import OverlayIconButton from './OverlayIconButton.svelte';
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		runId: string;
@@ -153,7 +154,7 @@
 <section class={wrapperClass}>
 <div class="photos">
 	<header class="hd">
-		<h3>
+		<h3 data-testid="run-photos-heading">
 			<span class="material-symbols">photo_library</span>
 			{m('runPhotos.heading')}
 			{#if photos.length > 0}<span class="muted">({photos.length})</span>{/if}
@@ -209,7 +210,11 @@
 				<strong>{m('runs.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline btn-sm" onclick={load}>{m('runs.retry')}</button>
+			<button
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(load, ['[data-testid="run-photos-retry"]', '[data-testid="run-photos-heading"]', '[data-testid="run-share-meta"]', '#main-content h1'])}
+				data-testid="run-photos-retry"
+			>{m('runs.retry')}</button>
 		</div>
 	{:else if photos.length === 0 && !canManage}
 		<p class="muted">{m('runPhotos.noPhotos')}</p>

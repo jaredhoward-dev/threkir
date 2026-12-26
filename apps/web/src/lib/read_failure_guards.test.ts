@@ -338,7 +338,7 @@ test('FundraiserSection tells a non-owner the campaign read failed', () => {
 	);
 	assert.match(
 		source,
-		/onclick=\{\(\) => void load\(\)\}/,
+		/onclick=\{handsFocus\(load, /,
 		'the retry must re-run the load, matching /fundraisers/[id]',
 	);
 	// The owner CTA must survive: hiding it on a blip is the regression the
@@ -504,7 +504,7 @@ test('the following feed\'s badge highlights keep a failed read apart from no ba
 	assert.match(retry![0], /badgeAwardsFailed = false;[\s\S]*topUpBadgeAwards\(\)/, 'a retry clears the failure and reads again');
 	assert.match(
 		source,
-		/\{#if badgeAwardsFailed && showHighlights\}[\s\S]*?onclick=\{retryBadgeAwards\}/,
+		/\{#if badgeAwardsFailed && showHighlights\}[\s\S]*?onclick=\{handsFocus\(retryBadgeAwards, /,
 		'the failure line must offer a retry',
 	);
 });

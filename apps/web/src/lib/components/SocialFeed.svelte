@@ -35,6 +35,7 @@
 		type FeedRow,
 	} from '#lib/social/feed_highlights.ts';
 	import { ACTIVITY_TYPE_ICONS, activityTypeKey } from '#lib/runs/activity_type.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// `all` and `lift` are not `activity_type` values — they are feed scopes, so
 	// they keep their own keys. The four real activity values resolve through the
@@ -48,6 +49,9 @@
 		})),
 		{ value: 'lift', labelKey: 'socialFeed.activityLift', icon: 'fitness_center' },
 	];
+
+	/// The filter in force stands above every state of the feed.
+	const ACTIVE_FILTER = '.activity-group [aria-pressed="true"]';
 
 	let entries = $state<ActivityFeedEntry[]>([]);
 	let engagement = $state<
@@ -121,9 +125,9 @@
 		}
 	}
 
-	function retryBadgeAwards() {
+	function retryBadgeAwards(): Promise<void> {
 		badgeAwardsFailed = false;
-		topUpBadgeAwards();
+		return topUpBadgeAwards();
 	}
 
 	function badgeLabel(b: BadgeAwardFeedEntry): string {
@@ -295,7 +299,7 @@
 	{#if badgeAwardsFailed && showHighlights}
 		<p class="badge-strip-error" role="status" data-testid="feed-badges-error">
 			<span>{m('badges.feedLoadFailed')}</span>
-			<button type="button" class="btn btn-outline btn-sm" onclick={retryBadgeAwards}>{m('runs.retry')}</button>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(retryBadgeAwards, ['[data-testid="feed-badges-error"] button', ACTIVE_FILTER])}>{m('runs.retry')}</button>
 		</p>
 	{/if}
 
@@ -341,7 +345,7 @@
 					<button
 						class="btn btn-primary"
 						type="button"
-						onclick={() => (activityFilter = 'all')}
+						onclick={handsFocus(() => (activityFilter = 'all'), ACTIVE_FILTER)}
 					>
 						{m('socialFeed.clearFilters')}
 					</button>

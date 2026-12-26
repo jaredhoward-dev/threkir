@@ -29,6 +29,7 @@
 	} from '#lib/training/plan_app_change.ts';
 	import { fmtHms, parseISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		planId: string;
@@ -182,7 +183,7 @@
 {#if failed}
 	<p class="load-failed" role="alert" data-testid="plan-app-changes-load-failed">
 		{m('planAppChange.loadFailed')}
-		<button type="button" class="btn btn-secondary btn-sm" onclick={() => void load(planId)}>
+		<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => load(planId), ['[data-testid="plan-app-changes-load-failed"] button', '[data-testid="plan-app-changes"] h2', '#main-content h1'])}>
 			{m('planChange.retry')}
 		</button>
 	</p>

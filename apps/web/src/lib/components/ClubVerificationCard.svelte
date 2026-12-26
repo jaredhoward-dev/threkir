@@ -24,6 +24,7 @@
 		readVerificationState,
 	} from '#lib/social/club_verification.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		club: {
@@ -203,9 +204,9 @@
 	{#if loading}
 		<p class="muted">…</p>
 	{:else if loadError}
-		<p class="error" role="alert">
+		<p class="error" role="alert" data-testid="club-verification-load-error">
 			{m('clubVerification.loadFailed')}
-			<button class="btn-secondary btn-sm" type="button" onclick={load}>{m('clubVerification.retry')}</button>
+			<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(load, ['[data-testid="club-verification-load-error"] button', '#club-verification-title'])}>{m('clubVerification.retry')}</button>
 		</p>
 	{:else if club.is_verified}
 		<p data-testid="club-verification-verified">

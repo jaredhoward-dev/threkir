@@ -63,9 +63,18 @@ test.describe('/settings/body — load failure fails closed', () => {
 		await expect(page.getByTestId('save-demographics')).toHaveCount(0);
 		await expect(page.getByTestId('activity-level')).toHaveCount(0);
 
+		// A retry that fails again puts focus on the new Retry; one that works
+		// puts it on the page's heading (decisions § 3355).
+		const retry = page.getByTestId('prefs-load-retry');
+		const failedAgain = page.waitForResponse('**/rest/v1/rpc/get_my_profile**');
+		await retry.click();
+		await failedAgain;
+		await expect(retry).toBeFocused({ timeout: 10_000 });
+
 		await page.unroute('**/rest/v1/rpc/get_my_profile**');
-		await page.getByTestId('prefs-load-retry').click();
+		await retry.click();
 		await expect(banner).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.locator('.prefs-page h1')).toBeFocused();
 		await expect(page.getByTestId('save-demographics')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('activity-level')).toBeVisible();
 	});

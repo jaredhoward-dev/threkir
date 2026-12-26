@@ -12,6 +12,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { planChangeIds, planChangeLines, type PlanChangeLines } from '#lib/training/plan_change.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		scope: { planId: string } | { partnerId: string };
@@ -20,6 +21,15 @@
 	let { scope, onchanged }: Props = $props();
 
 	const DECIDED_SHOWN = 3;
+
+	// With nothing to show the list is gone: a DM thread then has the other
+	// person's name at its head, a plan page its heading.
+	const AFTER_LOAD = [
+		'[data-testid="plan-change-load-failed"] button',
+		'[data-testid="plan-change-request"]',
+		'.conv-head .who',
+		'#main-content h1',
+	];
 
 	let items = $state<{ request: PlanChangeRequest; lines: PlanChangeLines }[]>([]);
 	let failed = $state(false);
@@ -68,7 +78,7 @@
 {#if failed}
 	<p class="load-failed" role="alert" data-testid="plan-change-load-failed">
 		{m('planChange.loadFailed')}
-		<button type="button" class="btn btn-secondary btn-sm" onclick={() => void load(scopeKey)}>
+		<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => load(scopeKey), AFTER_LOAD)}>
 			{m('planChange.retry')}
 		</button>
 	</p>
