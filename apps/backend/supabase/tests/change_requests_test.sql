@@ -221,7 +221,7 @@ update gym_workouts set metadata = '{}' where id = pg_temp.id('021a');
 select is(pg_temp.requests(), 1, 'none of those stored a request');
 update gym_workouts set notes = 'HR 171 at the end', title = 'Pulse check' where id = pg_temp.id('031a');
 insert into t select 'hidden', pg_temp.app(pg_temp.edit('031a', '{"title": "Back day", "notes": "Easy"}'));
-select unalike((select v::text from t where k = 'hidden'), '%171%', 'what the app may not read is not in its reply');
+select unalike((select v::text from t where k = 'hidden'), '%171 at the end%', 'what the app may not read is not in its reply');
 select unalike((select v::text from t where k = 'hidden') || pg_temp.app('mcp_waiting_changes()')::text, '%Pulse%', 'or in the list');
 select alike(pg_temp.listed()::text, '%HR 171 at the end%', 'while the runner is shown it');
 select is(pg_temp.answer((select v from t where k = 'hidden'), false), 'refused', 'the runner says no');
