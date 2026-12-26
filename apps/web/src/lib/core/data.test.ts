@@ -2573,11 +2573,3 @@ test('a photo file is taken back only once its row is known not to be there (dec
 		assert.doesNotMatch(body, /\.remove\(/, `${name} must not remove the file itself`);
 	}
 });
-
-test('erasing a run takes every file named after it, linked or not (decisions § 3403)', () => {
-	const body = stripComments(read('src/lib/core/data.ts')).match(/async function eraseRun\([\s\S]*?\n\}/)?.[0];
-	assert.ok(body, 'Could not locate eraseRun in data.ts');
-	for (const file of ['json.gz', 'hr.json.gz', 'matched.json.gz']) {
-		assert.ok(body.includes('`${run.user_id}/${id}.' + file + '`'), `eraseRun leaves ${file}`);
-	}
-});

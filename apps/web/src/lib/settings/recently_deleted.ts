@@ -167,6 +167,26 @@ export async function runDelete(choice: DeleteChoice, steps: DeleteSteps): Promi
 	throw new Error('move_to_trash: unexpected answer');
 }
 
+/// No version of a run has this stamp, so a run that was not there when it was
+/// asked for is not deleted when it has come back since.
+export const NO_VERSION = '1970-01-01T00:00:00Z';
+
+/// Sends a delete of a run as the version just read, so one that arrives after
+/// the run was kept and uploaded again does nothing (decisions § 3408). The
+/// server answers `changed` then. A job can move the stamp in between, so it is
+/// read again, three times at most.
+export async function atRunVersion(
+	read: () => Promise<{ updated_at: string | null } | null>,
+	send: (updatedAt: string | undefined) => Promise<unknown>,
+): Promise<unknown> {
+	for (let tries = 0; tries < 3; tries++) {
+		const row = await read();
+		const answer = await send(row ? (row.updated_at ?? undefined) : NO_VERSION);
+		if (answer !== 'changed') return answer;
+	}
+	throw new Error('run delete: the run kept changing');
+}
+
 /// SQLSTATE 55006: this run cannot be deleted now, because it is still being
 /// recorded or a payment must always find it.
 export const RUN_IN_USE = '55006';

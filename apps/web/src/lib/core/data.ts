@@ -330,7 +330,7 @@ import {
 	FEED_FOLLOWEE_CHUNK
 } from '../social/feed_merge';
 import { deleteRunsBounded } from './bulk_delete';
-import { deleteItem } from '../settings/recently_deleted_api';
+import { deleteItem, eraseRunRow } from '../settings/recently_deleted_api';
 import {
 	bulkDeleteOutcome,
 	RUN_IN_USE,
@@ -1516,9 +1516,8 @@ export async function fetchPublicRunAttribution(
 	};
 }
 
-/// Deletes a run, to the trash when it takes runs (decisions § 3237). The
-/// trash keeps the run's files, so they are removed only with the permanent
-/// delete.
+/// Deletes a run, to the trash when it takes runs (decisions § 3237). Its files
+/// are the server's to erase, once the row has gone for good (decisions § 3408).
 export async function deleteRun(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
 	markListsStale('runs', 'history', 'routes');
 	return deleteItem('run', id, choice, () => eraseRun(id));
@@ -1535,84 +1534,16 @@ async function refuseIfDonatedTo(runId: string): Promise<void> {
 
 async function eraseRun(id: string): Promise<void> {
 	await refuseIfDonatedTo(id);
-	// Best-effort sweep of attached Storage objects before the row delete:
-	//   - the gzipped track file in the `runs` bucket
-	//   - every photo blob in the `run-photos` bucket
-	// The DB cascade deletes the `run_photos` rows when the run is gone,
-	// but the bytes orphan in Storage and continue paying for storage
-	// indefinitely. (Visibility is closed by the Storage SELECT policy
-	// since the row-cascade kills the join target — but unreachable
-	// orphan bytes still occupy the bucket.) Audit/storage Medium fix.
-	const { data: run } = await supabase
-		.from(TABLES.runs)
-		.select('user_id')
-		.eq('id', id)
-		.single();
-	// All from the run's id, the only paths its row can name: a file that went
-	// up and was never linked goes too (decisions § 3403). The GPS track, the indoor HR series, and the job_worker's map-matched
-	// track and smoothed-position sidecar (whose rows cascade away without
-	// their bytes; removing a path that is not there is a no-op) are removed
-	// alongside the row so the bucket doesn't accumulate orphans.
-	const orphanPaths = run
-		? [
-				`${run.user_id}/${id}.json.gz`,
-				`${run.user_id}/${id}.hr.json.gz`,
-				smoothedSidecarPath(run.user_id, id),
-				`${run.user_id}/${id}.matched.json.gz`,
-			]
-		: [];
-	if (orphanPaths.length > 0) {
-		try {
-			await supabase.storage.from(BUCKETS.runs).remove(orphanPaths);
-		} catch (e) {
-			// Don't log the storage path — it embeds the user's auth
-			// UUID and would land in Sentry breadcrumbs. The Sentry
-			// hook redacts known signed-URL patterns but the row's
-			// storage path doesn't match those. The run id is
-			// sufficient to triangulate from server logs.
-			console.warn('eraseRun: storage removal failed (orphaned file)', { run_id: id, error: e });
-		}
-	}
-	const { data: photos } = await supabase
-		.from(TABLES.run_photos)
-		.select('storage_path, thumb_512_path')
-		.eq('run_id', id);
-	if (photos && photos.length > 0) {
-		// Sweep both the original upload AND the worker-generated 512-wide
-		// thumbnail. Until the audit/storage pass landed, `deleteRun` only
-		// removed `storage_path`; the row cascade-deleted (so the Storage
-		// SELECT policy hides the bytes via the run_photos join) but the
-		// thumbnail blob persisted in the bucket indefinitely, paying for
-		// storage cost and leaving a latent privacy footprint. Both paths
-		// are best-effort — the row delete is more important than the
-		// file cleanup.
-		const paths = photos
-			.flatMap((p: { storage_path: string | null; thumb_512_path: string | null }) => [
-				p.storage_path,
-				p.thumb_512_path,
-			])
-			.filter((p: string | null): p is string => !!p);
-		if (paths.length > 0) {
-			try {
-				await supabase.storage.from(BUCKETS.run_photos).remove(paths);
-			} catch (e) {
-				console.warn('eraseRun: photo storage removal failed (orphaned files)', { run_id: id, count: paths.length, error: e });
-			}
-		}
-	}
-	const { error } = await supabase.from(TABLES.runs).delete().eq('id', id);
-	if (error) throw dbError(error);
+	await eraseRunRow(id);
 }
 
 /// Delete a batch of runs, each as `deleteRun` does. One call per run, because
-/// `move_to_trash` takes one and a permanent delete needs each run's
-/// `track_url` to clean up Storage. A permanent delete is
-/// up to five sequential REST + Storage round-trips, so the ids are
-/// processed in bounded `DELETE_RUNS_CONCURRENCY`-sized waves rather than
-/// all at once — a full-page selection otherwise fires hundreds of
-/// simultaneous requests. The wave orchestration lives in the pure
-/// `deleteRunsBounded` so it is unit-testable without this Supabase-backed
-/// module. Individual failures don't stop the rest.
+/// `move_to_trash` and `delete_run_for_good` take one. Each is several REST
+/// round-trips, so the ids are processed in bounded
+/// `DELETE_RUNS_CONCURRENCY`-sized waves rather than all at once: a full-page
+/// selection otherwise fires hundreds of simultaneous requests. The wave
+/// orchestration lives in the pure `deleteRunsBounded` so it is unit-testable
+/// without this Supabase-backed module. Individual failures don't stop the rest.
 export async function deleteRuns(ids: string[], choice: DeleteChoice): Promise<BulkDeleteOutcome> {
 	return bulkDeleteOutcome(ids, await deleteRunsBounded(ids, (id) => deleteRun(id, choice)), choice);
 }
