@@ -101,21 +101,26 @@ Future<void> wipeMapPositions() async {
   }
 }
 
-/// Forget what was kept beside routes with no owner named: the race plans
-/// (goal and start time) and the ids a watch run may be linked to. Each goes
+/// Forget what was kept beside routes with no owner named: the ids a watch
+/// run may be linked to, and the race plans (goal and start time). Each goes
 /// on its own, so one failing leaves the other. The parameters are test seams.
+///
+/// The ids go first and nothing is awaited before them: the signed-out
+/// listener has just re-pushed the routes still visible to the watch, and
+/// that push records its ids when the watch side answers. A clear queued
+/// behind the plans could land after it and unlink the routes on the wrist.
 Future<void> wipeRouteLeftovers({
-  Future<void> Function() roadbookPlans = forgetRoadbookPlans,
   Future<void> Function() watchSentRoutes = WatchSentRoutes.clear,
+  Future<void> Function() roadbookPlans = forgetRoadbookPlans,
 }) async {
-  try {
-    await roadbookPlans();
-  } catch (e) {
-    debugPrint('Race plan wipe on signedOut failed: $e');
-  }
   try {
     await watchSentRoutes();
   } catch (e) {
     debugPrint('Watch sent-route wipe on signedOut failed: $e');
+  }
+  try {
+    await roadbookPlans();
+  } catch (e) {
+    debugPrint('Race plan wipe on signedOut failed: $e');
   }
 }

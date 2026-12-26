@@ -26,43 +26,56 @@ class WatchSentRoutes {
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
+  static Future<void> _last = Future<void>.value();
+
+  /// Runs [body] after every call made before it. [record] reads the list and
+  /// then writes it, so a [clear] landing between the two would be undone;
+  /// and a sign-out's [clear] must land before the re-push it is followed by
+  /// records what the watch now holds.
+  static Future<T> _inOrder<T>(Future<T> Function() body) {
+    final run = _last.then((_) => body());
+    _last = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
   /// Remembers [ids] as sent. Never throws: a failed write costs a later run
   /// its link, not the push that called this.
-  static Future<void> record(Iterable<String> ids) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final fresh = [
-        for (final id in ids)
-          if (_uuid.hasMatch(id)) id.toLowerCase(),
-      ];
-      if (fresh.isEmpty) return;
-      final kept = <String>{...fresh, ...await _read(prefs)};
-      await prefs.setString(
-        prefsKey,
-        jsonEncode(kept.take(maxIds).toList()),
-      );
-    } catch (e) {
-      debugPrint('Watch sent-route ids not recorded: $e');
-    }
-  }
+  static Future<void> record(Iterable<String> ids) => _inOrder(() async {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final fresh = [
+            for (final id in ids)
+              if (_uuid.hasMatch(id)) id.toLowerCase(),
+          ];
+          if (fresh.isEmpty) return;
+          final kept = <String>{...fresh, ...await _read(prefs)};
+          await prefs.setString(
+            prefsKey,
+            jsonEncode(kept.take(maxIds).toList()),
+          );
+        } catch (e) {
+          debugPrint('Watch sent-route ids not recorded: $e');
+        }
+      });
 
   /// The ids sent so far, empty when none or when the list cannot be read.
   /// An unreadable list is replaced by the next [record].
-  static Future<Set<String>> load() async {
-    try {
-      return (await _read(await SharedPreferences.getInstance())).toSet();
-    } catch (e) {
-      debugPrint('Watch sent-route ids not read: $e');
-      return const {};
-    }
-  }
+  static Future<Set<String>> load() => _inOrder(() async {
+        try {
+          return (await _read(await SharedPreferences.getInstance())).toSet();
+        } catch (e) {
+          debugPrint('Watch sent-route ids not read: $e');
+          return const <String>{};
+        }
+      });
 
   /// Forgets every id, so a run the watch delivers under the next account is
-  /// not linked to a route the departing one sent. Throws when the write
-  /// fails: the sign-out wipe that calls it reports that.
-  static Future<void> clear() async {
-    await (await SharedPreferences.getInstance()).remove(prefsKey);
-  }
+  /// not linked to a route the departing one sent. Takes its place in line
+  /// the moment it is called. Throws when the write fails: the wipe that
+  /// calls it reports that.
+  static Future<void> clear() => _inOrder(() async {
+        await (await SharedPreferences.getInstance()).remove(prefsKey);
+      });
 
   static Future<List<String>> _read(SharedPreferences prefs) async {
     final raw = prefs.getString(prefsKey);

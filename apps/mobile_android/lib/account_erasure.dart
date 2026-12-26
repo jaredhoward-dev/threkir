@@ -21,6 +21,7 @@ import 'strava_import_service.dart';
 import 'today_widget.dart';
 import 'watch_ingest_queue.dart';
 import 'watch_park_courses.dart';
+import 'watch_sent_routes.dart';
 import 'water_days.dart';
 
 /// Removes a deleted account from this phone (decisions § 3177).
@@ -264,6 +265,7 @@ Map<String, Future<void> Function(String userId)> settingsErasureSteps({
       'active plan': (_) => clearActivePlanCache(),
       'home-screen widget': (_) => TodayWidgetBridge().clear(),
       'watch park courses': (_) => WatchParkCourses().clear(),
+      'watch sent routes': (_) => WatchSentRoutes.clear(),
     };
 
 /// Remove [userId] from the preferences: every key that names the account or
