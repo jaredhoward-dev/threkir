@@ -190,6 +190,25 @@ test('into another account while the first still exists, the rows land as copies
 	assert.equal(db.runs.get(run(1))!.user_id, ALICE, 'the original is untouched');
 });
 
+test('a run a CSV brought back first takes its map from the backup', async () => {
+	for (const uid of [ALICE, BEN]) {
+		const db = new Database();
+		const copy = await restoredCopyId(uid, run(1));
+		db.runs.set(copy, {
+			id: copy,
+			user_id: uid,
+			external_id: 'csv:2026-06-01T06:00:00Z-1000-600',
+			started_at: '2026-06-01T06:00:00Z',
+			distance_m: 1000
+		});
+		const result = await restoreInto(db, uid, await backupOf());
+		assert.deepEqual(result.warnings, []);
+		assert.equal(result.runsImported, 3);
+		assert.equal(db.owned(db.runs, uid).length, 3);
+		assert.equal(db.runs.get(copy)!.track_url, `${uid}/${copy}.json.gz`);
+	}
+});
+
 test('restoring the same file twice adds nothing the second time', async () => {
 	const db = new Database();
 	const file = await backupOf();

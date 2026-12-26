@@ -587,9 +587,11 @@ class _ImportScreenState extends State<ImportScreen> {
 
     try {
       final content = await File(path).readAsString();
-      final parsed = CsvRunImporter.parse(content);
-      final fresh = parsed.runsNotIn(await _runsAlreadyHere());
-      final skipped = parsed.runs.length - fresh.length;
+      final parsed =
+          CsvRunImporter.parse(content, userId: widget.apiClient?.userId);
+      final missing = parsed.runsNotIn(await _runsAlreadyHere());
+      final skipped = parsed.runs.length - missing.length;
+      final (runs: fresh, :inTrash) = await _csvRunsToAdd(parsed, missing);
       await _saveImportedRuns(
         fresh,
         label: 'CSV',
@@ -600,6 +602,10 @@ class _ImportScreenState extends State<ImportScreen> {
         setState(() => _status =
             '$_status\n${l10n.importStatusAlreadyHere(skipped)}');
       }
+      if (inTrash > 0 && mounted) {
+        setState(() => _status =
+            '$_status\n${l10n.recentlyDeletedRunsNotAdded(inTrash)}');
+      }
     } catch (e) {
       debugPrint('[ImportScreen] CSV import failed: $e');
       if (!mounted) return;
@@ -609,6 +615,36 @@ class _ImportScreenState extends State<ImportScreen> {
         _status = l10n.importCsvFailed(importErrorText(l10n, e));
       });
     }
+  }
+
+  /// [missing] less the runs in Recently deleted, and without the links to
+  /// events this account cannot see. Each check stands alone: when the account
+  /// cannot be read the runs still come in, and the upload drops a link the
+  /// database refuses.
+  Future<({List<Run> runs, int inTrash})> _csvRunsToAdd(
+      CsvImportResult parsed, List<Run> missing) async {
+    final api = widget.apiClient;
+    if (api == null || api.userId == null || missing.isEmpty) {
+      return (runs: missing, inTrash: 0);
+    }
+    var runs = missing;
+    try {
+      final trashed = parsed.idsInTrash(missing, await api.trashedRunIds());
+      runs = [for (final r in missing) if (!trashed.contains(r.id)) r];
+    } catch (e) {
+      debugPrint('[ImportScreen] deleted runs not read: $e');
+    }
+    final inTrash = missing.length - runs.length;
+    final events = linkedEventIds(runs);
+    if (events.isNotEmpty) {
+      try {
+        runs = withoutUnseenEvents(
+            runs, await api.fetchExistingEventIds(events.toList()));
+      } catch (e) {
+        debugPrint('[ImportScreen] events not read: $e');
+      }
+    }
+    return (runs: runs, inTrash: inTrash);
   }
 
   /// Every run the account already has. The phone can be behind the account, so

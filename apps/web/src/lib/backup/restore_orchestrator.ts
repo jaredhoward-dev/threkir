@@ -322,8 +322,14 @@ export async function restoreOrchestrate(
 	const foreign = owner !== null && owner !== userId;
 	result.copied = foreign;
 	const owned = hasRows(parsed) ? await backend.fetchOwned() : NOTHING_OWNED;
-	const idFor = async (original: string, held: ReadonlySet<string>): Promise<string> =>
-		foreign && !held.has(original) ? restoredCopyId(userId, original) : original;
+	// A copy already here is written onto whichever account the file is from: the
+	// phone's CSV import saves a run of this account under its copy's id too
+	// (decisions § 3378).
+	const idFor = async (original: string, held: ReadonlySet<string>): Promise<string> => {
+		if (held.has(original)) return original;
+		const copy = await restoredCopyId(userId, original);
+		return foreign || held.has(copy) ? copy : original;
+	};
 
 	// Profile + settings first — later rows may reference preferences.
 	if (parsed.profile) {

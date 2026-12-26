@@ -4,7 +4,8 @@ import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:archive/archive.dart';
-import 'package:core_models/core_models.dart' show Run, RunSource;
+import 'package:core_models/core_models.dart'
+    show MetadataKeys, Run, RunPushOutcome, RunSource;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
@@ -13,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/health_connect_importer.dart';
 import '../lib/import_failures.dart';
+import '../lib/imported_run_id.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_run_store.dart';
 import '../lib/screens/import_screen.dart';
@@ -106,6 +108,57 @@ class _Account extends ApiClient {
       required String runId,
       required Uint8List gzippedBytes}) async {}
 }
+
+/// An account a CSV of runs is imported into. Its own runs can be read only
+/// while [readable].
+class _CsvAccount extends ApiClient {
+  _CsvAccount({
+    this.readable = true,
+    this.trashed = const {},
+    this.events = const {},
+  });
+  final bool readable;
+  final Set<String> trashed;
+  final Set<String> events;
+  final List<Run> pushed = [];
+
+  T _read<T>(T value) =>
+      readable ? value : throw const SocketException('offline');
+
+  @override
+  String? get userId => 'ben';
+  @override
+  Future<bool> fetchHealthDataConsented() async => _read(true);
+  @override
+  Future<Set<String>> fetchOwnedRunIds() async => _read(const {});
+  @override
+  Future<Set<String>> trashedRunIds() async => _read(trashed);
+  @override
+  Future<Set<String>> fetchExistingEventIds(List<String> ids) async =>
+      _read(ids.toSet().intersection(events));
+  @override
+  Future<RunPushOutcome> saveImportedRuns(List<Run> runs,
+      {void Function(int saved)? onProgress}) async {
+    _read(null);
+    pushed.addAll(runs);
+    return const RunPushOutcome();
+  }
+}
+
+String _fileRunId(int n) => '22222222-2222-4222-8222-00000000000$n';
+const _seenEvent = '11111111-1111-4111-8111-00000000000a';
+const _unseenEvent = '11111111-1111-4111-8111-00000000000b';
+const _listing = '11111111-1111-4111-8111-00000000000c';
+
+/// The server's `runs.csv`, cut to the columns these cases turn on.
+File _serverCsv() => _write(
+    'runs.csv',
+    utf8.encode('id,started_at,distance_m,duration_s,source,event_id,'
+        'race_listing_id,external_id\n'
+        '${_fileRunId(1)},2026-04-09T07:30:00Z,5000,1800,app,$_seenEvent,'
+        '$_listing,\n'
+        '${_fileRunId(2)},2026-04-10T07:30:00Z,10000,3600,app,$_unseenEvent,,\n'
+        '${_fileRunId(3)},2026-04-11T07:30:00Z,8000,2900,app,,,\n'));
 
 Uint8List _backupZip({Map<String, dynamic>? manifest, bool heartRate = false}) {
   final archive = Archive();
@@ -458,6 +511,46 @@ void main() {
           describe: 'the CSV import to report the run it skipped');
 
       expect(store.summaryRuns, hasLength(2));
+    });
+
+    testWidgets('another account\'s runs come in under ids of their own',
+        (tester) async {
+      final store = await _makeStore();
+      final api = _CsvAccount(
+          trashed: {_fileRunId(3)}, events: const {_seenEvent});
+      await _pump(tester, store, _serverCsv(), api: api);
+
+      await _tapUntil(tester, _csvButton,
+          until: () => tester
+              .any(find.textContaining(l10n.recentlyDeletedRunsNotAdded(1))),
+          describe: 'the CSV import to name the run in Recently deleted');
+
+      expect(api.pushed.map((r) => r.id), [
+        restoredCopyId('ben', _fileRunId(1)),
+        restoredCopyId('ben', _fileRunId(2)),
+      ]);
+      expect(api.pushed[0].metadata![MetadataKeys.eventId], _seenEvent);
+      expect(api.pushed[0].metadata![MetadataKeys.raceListingId], _listing);
+      expect(api.pushed[1].metadata, isNot(contains(MetadataKeys.eventId)));
+      expect(store.summaryRuns, hasLength(2));
+    });
+
+    testWidgets('with the account out of reach, no copy takes a server run\'s '
+        'id', (tester) async {
+      final store = await _makeStore();
+      await _pump(tester, store, _serverCsv(),
+          api: _CsvAccount(readable: false));
+
+      await _tapUntil(tester, _csvButton,
+          until: () => tester
+              .any(find.text(l10n.importStatusCloudPushDeferred(3))),
+          describe: 'the CSV import to say the upload waits');
+
+      final ids = store.summaryRuns.map((r) => r.id).toSet();
+      expect(ids, {
+        for (final n in [1, 2, 3]) restoredCopyId('ben', _fileRunId(n)),
+      });
+      expect(store.unsyncedRuns, hasLength(3));
     });
 
     testWidgets('a header missing required columns is reported',

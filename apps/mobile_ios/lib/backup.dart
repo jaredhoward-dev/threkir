@@ -838,10 +838,14 @@ class BackupService {
         food.isNotEmpty;
     final owned =
         hasRows ? await apiNonNull.fetchOwnedRows() : const OwnedRows();
-    String idFor(String original, Set<String> held) =>
-        foreign && !held.contains(original)
-            ? restoredCopyId(uid, original)
-            : original;
+    // A copy already here is written onto whichever account the file is from:
+    // the CSV import saves a run of this account under its copy's id too
+    // (decisions § 3378).
+    String idFor(String original, Set<String> held) {
+      if (held.contains(original)) return original;
+      final copy = restoredCopyId(uid, original);
+      return foreign || held.contains(copy) ? copy : original;
+    }
 
     // Routes before runs: a run names the route it followed, and the database
     // refuses a run whose route is not there yet.
@@ -1403,6 +1407,12 @@ class BackupService {
                     : <String, dynamic>{};
                 m['activity_type'] ??= 'run';
                 m[cm.MetadataKeys.restoredAt] = restoredAt;
+                for (final link in const [
+                  cm.MetadataKeys.eventId,
+                  cm.MetadataKeys.raceListingId,
+                ]) {
+                  if (r[link] is String) m[link] = r[link];
+                }
                 return m;
               }(),
               createdAt: cm.parseIsoStrictValue(r['created_at']),

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/backup.dart';
+import '../lib/csv_run_importer.dart';
 import '../lib/imported_run_id.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/restore_warning.dart';
@@ -251,6 +252,25 @@ void main() {
     expect(db.owned(db.gym, _ben), hasLength(1));
     expect(db.owned(db.food, _ben), hasLength(1));
     expect(db.runs[_run(1)]!['user_id'], _alice);
+  });
+
+  test('a run a CSV brought back first takes its map from the backup', () async {
+    for (final uid in [_alice, _ben]) {
+      final db = _Database();
+      final copy = CsvRunImporter.parse(
+              'id,started_at,distance_m,duration_s\n'
+              '${_run(1)},2026-06-01T06:00:00Z,1000,600\n',
+              userId: uid)
+          .runs
+          .single;
+      db.runs[copy.id] =
+          cm.runRowFromRun(copy, userId: uid).toJson()..remove('route_id');
+      final res = await into(db, uid);
+      expect(res.warnings, isEmpty);
+      expect(res.runsImported, 3);
+      expect(db.owned(db.runs, uid), hasLength(3));
+      expect(db.runs[copy.id]!['track_url'], '$uid/${copy.id}.json.gz');
+    }
   });
 
   test('restoring the same file twice adds nothing the second time', () async {
