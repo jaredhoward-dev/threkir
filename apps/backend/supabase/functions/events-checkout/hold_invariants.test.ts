@@ -183,6 +183,7 @@ Deno.test('buildCheckoutSessionParams — the exact key set, so a stray param ca
   ]);
   assertEquals(Object.keys(params.payment_intent_data).sort(), [
     'application_fee_amount',
+    'metadata',
     'transfer_data',
   ]);
   // `on_behalf_of` is deliberately absent: it makes the host the merchant of
@@ -191,6 +192,7 @@ Deno.test('buildCheckoutSessionParams — the exact key set, so a stray param ca
   // should be a decision, not a diff nobody reads.
   assert(!('on_behalf_of' in params.payment_intent_data));
   assertEquals(params.mode, 'payment');
+  assertEquals(params.payment_intent_data.metadata, params.metadata, 'a refund finds the order by the charge');
   assertEquals(params.payment_intent_data.transfer_data.destination, 'acct_1');
   assertEquals(params.line_items[0].price_data.unit_amount, 5000);
   assertEquals(params.line_items[0].quantity, 1);

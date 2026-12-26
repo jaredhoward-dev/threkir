@@ -230,6 +230,7 @@ Deno.test('buildDonationSessionParams — the exact key set, and no expiry', () 
   assertEquals(params.payment_intent_data.application_fee_amount, 0);
   assertEquals(params.payment_intent_data.transfer_data.destination, 'acct_1');
   assertEquals(params.metadata.kind, 'donation');
+  assertEquals(params.payment_intent_data.metadata, params.metadata);
 });
 
 Deno.test('buildDonationSessionParams — a resumed donation rebuilds byte-identical params', () => {

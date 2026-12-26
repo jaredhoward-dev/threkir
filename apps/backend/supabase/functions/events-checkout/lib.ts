@@ -249,6 +249,10 @@ export function buildCheckoutSessionParams(args: BuildCheckoutSessionArgs) {
     payment_intent_data: {
       application_fee_amount: args.applicationFeeCents,
       transfer_data: { destination: args.hostAccountId },
+      // Stripe copies these onto the charge. A refund made in its dashboard can
+      // be delivered before the completion that ties the payment to the order,
+      // and this is then the only way to find it (decisions § 3406).
+      metadata: args.metadata,
     },
     success_url: args.successUrl,
     cancel_url: args.cancelUrl,
