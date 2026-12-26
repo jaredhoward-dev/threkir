@@ -3,6 +3,7 @@ import CoreMotion
 import DeviceCheck
 import Flutter
 import UIKit
+import UserNotifications
 import workmanager_apple
 
 @main
@@ -106,7 +107,34 @@ import workmanager_apple
       BarometerBridge.shared.attach(binaryMessenger: messenger)
       RunHapticsBridge.shared.attach(binaryMessenger: messenger)
       AppAttestBridge.shared.attach(binaryMessenger: messenger)
+      DeliveredNotificationsBridge.shared.attach(binaryMessenger: messenger)
     }
+  }
+}
+
+/// Empties Notification Centre at sign-out: a message's text stays there for
+/// the next person otherwise. Dart side: `clearDeliveredNotifications` over
+/// `run_app/delivered_notifications`. Kept in this file so it needs no new
+/// entry in the Xcode project.
+final class DeliveredNotificationsBridge {
+  static let shared = DeliveredNotificationsBridge()
+
+  private var channel: FlutterMethodChannel?
+
+  func attach(binaryMessenger: FlutterBinaryMessenger) {
+    let delivered = FlutterMethodChannel(
+      name: "run_app/delivered_notifications",
+      binaryMessenger: binaryMessenger
+    )
+    delivered.setMethodCallHandler { call, result in
+      guard call.method == "clear" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+      result(nil)
+    }
+    channel = delivered
   }
 }
 

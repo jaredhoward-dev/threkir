@@ -25,6 +25,7 @@ class MainActivity : FlutterFragmentActivity() {
         WearParkCoursesBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         HomeWidgetBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         RunNotificationBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        DeliveredNotificationsBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         BatterySettingsBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         CalendarBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         ScreenBrightnessBridge(this, flutterEngine.dartExecutor.binaryMessenger)
