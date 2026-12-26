@@ -1900,6 +1900,7 @@ create table integrations (
   disconnected_at          timestamptz,              -- NULL = live; stamped on a revoked grant or a disconnect (20261004_001)
   disconnected_reason      text,                     -- invalid_grant | unauthorized (no longer written, decisions § 3357) | user_initiated | athlete_deauthorized | duplicate_athlete
   refresh_refused_at       timestamptz,              -- last refused refresh the sweep kept the link for; it skips the link for a day. NULL once tokens are stored (20280617100000, decisions § 3366)
+  revoke_unconfirmed_at    timestamptz,              -- a disconnect whose revoke the provider did not confirm, not yet told to the runner; stamped by `strava-import`, cleared by the runner closing the notice or by a connect (20280622100000, decisions § 3380)
   unique (user_id, provider)
 );
 

@@ -62,6 +62,7 @@ export async function storeStravaLink(
 		sync_cursor: null,
 		disconnected_at: null,
 		disconnected_reason: null,
+		revoke_unconfirmed_at: null,
 	}).eq('user_id', userId)
 		.eq('provider', 'strava')
 		.not('access_token_secret_id', 'is', null)
