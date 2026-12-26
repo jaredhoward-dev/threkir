@@ -1701,6 +1701,12 @@ Deno.test({
       assertEquals(grants.status, 200, 'the grant list');
       const listed: Array<{ client: { id: string } }> = await grants.json();
       assert(listed.some((g) => g.client.id === id), 'the approved client is on the grant list the page reads');
+      const appName = await fetch(`${BASE}/rest/v1/rpc/connector_request_app_name`, {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ p_authorization_id: authorizationId }),
+      });
+      assertEquals([appName.status, await appName.json()], [200, name], 'the database names the app the answer left out');
       // Allowing it again records the page through the request Auth approved by itself.
       await recordConsentPage(morgan, authorizationId, 3);
     });

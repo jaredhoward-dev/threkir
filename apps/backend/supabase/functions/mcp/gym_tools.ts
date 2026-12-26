@@ -58,7 +58,7 @@ export type GymRoutineRow = {
   notes: string | null;
   notes_withheld: boolean;
   exercise_count: number;
-  made_by_claude: boolean;
+  made_by_connected_app: boolean;
   is_public_template: boolean;
   updated_at: string;
   exercises: unknown[];
@@ -218,7 +218,7 @@ export function registerGymTools(server: McpServer, deps: GymReadDeps, now: () =
         notes: r.notes,
         ...(r.notes_withheld ? { notes_withheld: true } : {}),
         exercise_count: r.exercise_count,
-        made_by_connected_app: r.made_by_claude,
+        made_by_connected_app: r.made_by_connected_app,
         shared_publicly: r.is_public_template,
         updated_at: r.updated_at,
         exercises: r.exercises,

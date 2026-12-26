@@ -47,11 +47,6 @@ const ASSISTANT_ALLOWED: ReadonlyArray<{ file: string; line: RegExp; why: string
     line: /^const DEFAULT_ALLOWED_ORIGINS = \['https:\/\/claude\.ai', 'https:\/\/claude\.com'\];$/,
     why: 'browser origins the server accepts are real host names, and no assistant reads them',
   },
-  {
-    file: 'gym_tools.ts',
-    line: /^(made_by_claude: boolean;|made_by_connected_app: r\.made_by_claude,)$/,
-    why: 'the column public.mcp_gym_routines returns; the tool serves it as made_by_connected_app',
-  },
 ];
 
 const HERE = new URL('./', import.meta.url);

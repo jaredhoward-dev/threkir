@@ -5,7 +5,7 @@
 --      with their sets, leaves out follow-along sessions and in-flight
 --      drafts, withholds a note that names heart rate, and never metadata.
 --   2. mcp_gym_routines answers the caller's personal routines with exercises
---      and sets, marks the ones Claude made, and leaves out club routines.
+--      and sets, marks the ones a connected app made, and leaves out club routines.
 --   3. Both answer nothing without a live session.
 --   4. A create stores loads in kg from either unit, in their own fields; a
 --      repeated request_id returns the first routine and spends nothing; the
@@ -20,7 +20,7 @@
 --   9. The flag is in mcp_tool_flags(); anon and authenticated cannot call
 --      the functions.
 begin;
-select plan(46);
+select plan(47);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -94,7 +94,7 @@ select ok(not ('metadata' = any ((select p.proargnames from pg_proc p
 select is((select count(*)::integer from mcp_gym_routines()), 1, 'only the caller''s own routines');
 select is((select exercises -> 0 -> 'sets' -> 0 ->> 'weight_kg' from mcp_gym_routines()), '100.00',
   'with exercises and planned sets');
-select ok((select not made_by_claude from mcp_gym_routines()), 'a routine the runner made is not marked as Claude''s');
+select ok((select not made_by_connected_app from mcp_gym_routines()), 'a routine the runner made is not marked as a connected app''s');
 
 -- ── 4. Create ──
 select lives_ok($$ insert into ids select 'lb', id from mcp_create_gym_routine('{
@@ -128,8 +128,10 @@ select is((select max(s.target_weight_kg) from gym_routine_sets s
              join gym_routine_exercises e on e.id = s.routine_exercise_id
             where e.routine_id = (select v from ids where k = 'kg')), 100.50::numeric(7,2), 'kg is stored as given');
 set local role mcp_connector;
-select ok((select made_by_claude from mcp_gym_routines() where id = (select v from ids where k = 'lb')),
-  'a routine Claude made is marked');
+select ok((select made_by_connected_app from mcp_gym_routines() where id = (select v from ids where k = 'lb')),
+  'a routine a connected app made is marked');
+select is((select count(*)::integer from mcp_gym_routines() where made_by_claude is distinct from made_by_connected_app), 0,
+  'and the old column says the same for the function still deployed');
 select is((select id from mcp_create_gym_routine('{
   "request_id": "pgtap-gym-0002", "title": "Strength B", "unit": "kg",
   "exercises": [{"name": "Deadlift", "sets": [{"reps": 3, "load": 100.5}, {"reps": 3, "percent_1rm": 85}]}]}')),

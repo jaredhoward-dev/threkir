@@ -232,7 +232,7 @@ test.describe('OAuth consent and connected apps', () => {
 		await ctx.close();
 	});
 
-	test('with several connected apps a repeat request names none, survives no reload, and stops once an app is removed', async ({
+	test('with several connected apps a repeat request names the one asking, survives no reload, and stops once an app is removed', async ({
 		browser,
 		mockRoute,
 	}) => {
@@ -255,14 +255,19 @@ test.describe('OAuth consent and connected apps', () => {
 		expect(visits).toHaveLength(2);
 
 		await open(first);
-		await expect(page.getByTestId('oauth-consent-unknown-app')).toContainText('connector.example');
-		await expect(page.getByRole('heading', { level: 1 })).not.toContainText('tool');
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('First tool');
+		await expect(page.getByTestId('oauth-consent-host')).toContainText('connector.example');
+		await expect(page.getByTestId('oauth-consent-unknown-app')).toHaveCount(0);
 		await page.reload();
 		await expect(page.getByTestId('oauth-consent-error')).toHaveAttribute('data-failure', 'answered');
 		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
 
+		await mockRoute(page, '**/rest/v1/rpc/connector_request_app_name*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+		);
 		await open(first);
-		await expect(page.getByTestId('oauth-consent-unknown-app')).toBeVisible();
+		await expect(page.getByTestId('oauth-consent-unknown-app')).toContainText('connector.example');
+		await expect(page.getByRole('heading', { level: 1 })).not.toContainText('tool');
 		const settings = await ctx.newPage();
 		await settings.goto('/settings/integrations');
 		const rows = settings.getByTestId('connected-app-row');
