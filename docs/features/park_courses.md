@@ -1991,8 +1991,10 @@ platforms:
 - **A park = map first.** The park's name once (the bar repeats it only after
   the heading scrolls away), region and agency, then a map with every course
   in its own colour (the categorical `--kind-*` / `ChartPalette.kinds` marks
-  keyed on the basemap, `parkCourseLineColour` on both platforms) and each
-  distinct start marked. On web the map is about two fifths of the screen and
+  keyed on the basemap, `parkCourseLineColour` on both platforms; all six
+  clear 3:1 on land, water and the no-key ground of their basemap, pinned in
+  `basemap_contrast.test.ts` and `live_run_map_tile_url_test.dart`,
+  decisions § 3343) and each distinct start marked. On web the map is about two fifths of the screen and
   the rest follows under it: "N courses", the hint, and roomy cards: a strip
   in the course's line colour, the **whole** name (wraps, never clamped),
   distance · climb · surface (unit-aware), laps / shape / difficulty / status
