@@ -473,11 +473,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   /// a second draft would hide the first (decisions § 3377). Mirrors web's
   /// `/gym/session/[routineId]`.
   Future<void> _startSession(StoredRoutine r) async {
-    final offer = gymDraftOffer(
-      widget.gymStore.workouts,
-      routineById: (_) => r,
-      routineId: r.id,
-    );
+    final offer = _unfinishedSession(r);
     if (offer != null && offer.outdated) {
       if (await _confirmKeepOutdated(offer.draft) && mounted) {
         await _keepDrafts([offer.draft]);
@@ -496,6 +492,20 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       ),
     );
     if (saved != null && mounted) Navigator.pop(context);
+  }
+
+  // L4 auxiliary read: a malformed draft must not leave Start doing nothing.
+  GymDraftOffer? _unfinishedSession(StoredRoutine r) {
+    try {
+      return gymDraftOffer(
+        widget.gymStore.workouts,
+        routineById: (_) => r,
+        routineId: r.id,
+      );
+    } catch (e) {
+      debugPrint('routine_detail_screen: draft scan failed: $e');
+      return null;
+    }
   }
 
   Future<bool> _confirmKeepOutdated(StoredGymWorkout draft) async {
