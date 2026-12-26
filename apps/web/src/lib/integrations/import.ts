@@ -229,13 +229,27 @@ function parseWholeXml(text: string, format: 'GPX' | 'TCX'): Document {
 }
 
 function readToItsEnd(doc: Document, source: string, format: 'GPX' | 'TCX'): boolean {
-	const text = source.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, '');
 	const root = format === 'GPX' ? 'gpx' : 'TrainingCenterDatabase';
 	const parts = format === 'GPX' ? ['trkpt', 'rtept', 'wpt'] : ['Trackpoint', 'Lap'];
 	if (doc.documentElement?.localName !== root) return false;
-	if (!new RegExp(`</(?:[\\w.-]+:)?${root}\\s*>[\\s\\0]*$`).test(text)) return false;
-	const written = text.match(new RegExp(`<(?:[\\w.-]+:)?(?:${parts.join('|')})[\\s/>]`, 'g')) ?? [];
-	return doc.querySelectorAll(parts.join()).length === written.length;
+	const prefix = '(?:[\\w.-]+:)?';
+	// Comments and CDATA are matched whole, so a tag written inside one is not counted;
+	// one never closed runs to the end, which keeps the scan linear.
+	const tokens = new RegExp(
+		`<!--[\\s\\S]*?(?:-->|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|$)|</${prefix}${root}\\s*>|<${prefix}(?:${parts.join('|')})[\\s/>]`,
+		'g'
+	);
+	const blank = (from: number, to?: number) => /^[\s\0]*$/.test(source.slice(from, to));
+	let written = 0;
+	let closedAt = -1;
+	for (const { 0: token, index } of source.matchAll(tokens)) {
+		const end = index + token.length;
+		if (token.startsWith('</')) closedAt = end;
+		else if (!token.startsWith('<!')) written++;
+		else if (closedAt >= 0 && blank(closedAt, index)) closedAt = end;
+	}
+	if (closedAt < 0 || !blank(closedAt)) return false;
+	return doc.querySelectorAll(parts.join()).length === written;
 }
 
 // --- TCX ---

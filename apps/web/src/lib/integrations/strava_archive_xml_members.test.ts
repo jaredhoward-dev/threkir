@@ -392,6 +392,15 @@ test('a whole GPX with an undeclared prefix is still read where the browser read
 		assert.equal(route.waypoints.length, points);
 		const commented = `${whole.replace('<trkpt', '<!-- <trkpt lat="1" lon="1"/> --><trkpt')}\n<!-- exported -->`;
 		assert.equal((await parseRouteFile(new File([commented], 'run.gpx')))[0].waypoints.length, points);
+		const quoted = whole.replace('<trkpt', '<![CDATA[<trkpt </gpx>]]><trkpt');
+		assert.equal((await parseRouteFile(new File([quoted], 'run.gpx')))[0].waypoints.length, points);
+		for (const end of ['<!-- </gpx> -->', '</gpx> left over', '</gpx><!-- a --> left over <!-- b -->']) {
+			await assert.rejects(
+				parseRouteFile(new File([whole.replace(/<\/gpx>\s*$/, end)], 'run.gpx')),
+				(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
+				end,
+			);
+		}
 		await assert.rejects(
 			parseRouteFile(new File([whole.replace('<trkpt', '<trkpt lat="1" lon="1"/><trkpt')], 'run.gpx')),
 			(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
