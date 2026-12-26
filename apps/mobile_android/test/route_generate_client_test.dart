@@ -141,6 +141,20 @@ void main() {
         isFalse);
   });
 
+  test('only a 403 that says pro_required is the not-Pro refusal', () {
+    final refusal = jsonEncode({'error': 'pro_required', 'upgrade': true});
+    expect(isProRequiredRefusal(403, refusal), isTrue);
+    for (final status in [200, 401, 422, 429, 500, 501]) {
+      expect(isProRequiredRefusal(status, refusal), isFalse,
+          reason: '$status');
+    }
+    expect(isProRequiredRefusal(403, jsonEncode({'error': 'forbidden'})),
+        isFalse);
+    expect(isProRequiredRefusal(403, jsonEncode({'upgrade': true})), isFalse);
+    expect(isProRequiredRefusal(403, '[]'), isFalse);
+    expect(isProRequiredRefusal(403, '<html>403</html>'), isFalse);
+  });
+
   test('every reply the builder cannot use is null', () {
     final ok = jsonEncode({'coordinates': _square, 'distanceM': 5000});
     for (final status in [400, 401, 403, 429, 500, 501, 502]) {

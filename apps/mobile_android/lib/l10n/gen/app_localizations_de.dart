@@ -4732,7 +4732,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Zieldistanz — wir bauen eine radiale Schleife um die aktuelle Kartenmitte.';
+      'Zieldistanz. Die Runde beginnt und endet in der Kartenmitte.';
 
   @override
   String get routeBuilderCancel => 'Abbrechen';
@@ -28637,6 +28637,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'Hier folgt keine Runde deiner Straßenpräferenz, auch diese nicht.';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      'Schleifen auf dem echten Straßennetz sind ein Pro-Vorteil — diese wurde mit dem eingebauten Generator erstellt.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

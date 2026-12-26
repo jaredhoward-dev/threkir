@@ -120,6 +120,7 @@ void main() {
     RouteGenerateFn generate, {
     Future<String> Function(Uri url) osrm = _stubOsrm,
     ThemeData? theme,
+    Future<bool> Function()? routeGenAvailable,
   }) async {
     asked.clear();
     final store = LocalRouteStore();
@@ -140,6 +141,7 @@ void main() {
             osrmFetcher: osrm,
             elevationFetcher: _stubElev,
             snapAvailableOverride: true,
+            routeGenAvailableFn: routeGenAvailable ?? () async => false,
             routeGenerateFn: ({
               required start,
               required targetDistanceM,
@@ -304,6 +306,92 @@ void main() {
     expect(asked, [null]);
     expect(notice, findsNothing);
     expect(find.textContaining('street preference'), findsNothing);
+  });
+
+  group('a refusal because the runner is not Pro', () {
+    const upsell = 'Loops traced on the real street network are a Pro perk — '
+        'this one used the built-in generator.';
+    const unused = 'Your street preference could not be used. This loop was '
+        'built on your phone without it.';
+    final link = find.byKey(const ValueKey('pro-upsell-link'));
+
+    Future<RouteGenerateReply> refuse({
+      required LatLng start,
+      required double targetDistanceM,
+      LoopPreference? preference,
+    }) =>
+        Future.error(const RouteGenerateProRequired());
+
+    testWidgets('builds the loop on the phone and says so beside a Pro link',
+        (tester) async {
+      await pumpBuilder(tester, refuse, routeGenAvailable: () async => true);
+      await generate(tester, preference: 'quiet');
+      await advanceUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the on-device loop and the Pro notice');
+
+      expect(asked, [LoopPreference.quiet]);
+      expect(draftPoints(tester), greaterThanOrEqualTo(2));
+      expect(find.descendant(of: notice, matching: find.text(upsell)),
+          findsOneWidget);
+      expect(find.descendant(of: notice, matching: link), findsOneWidget);
+      expect(find.descendant(of: notice, matching: find.text('See Pro')),
+          findsOneWidget);
+      expect(find.text(unused), findsOneWidget);
+      expect(find.descendant(of: notice, matching: find.text(unused)),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 20));
+    });
+
+    testWidgets('with no preference names Pro and no preference',
+        (tester) async {
+      await pumpBuilder(tester, refuse, routeGenAvailable: () async => true);
+      await generate(tester);
+      await advanceUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the on-device loop and the Pro notice');
+
+      expect(find.text(upsell), findsOneWidget);
+      expect(link, findsOneWidget);
+      expect(find.textContaining('street preference'), findsNothing);
+    });
+
+    testWidgets('sells nothing on a deploy that does not advertise the perk',
+        (tester) async {
+      await pumpBuilder(tester, refuse);
+      await generate(tester, preference: 'quiet');
+      await advanceUntil(tester, () => find.text(unused).evaluate().isNotEmpty,
+          describe: 'the on-device loop and its banner');
+
+      expect(notice, findsNothing);
+      expect(link, findsNothing);
+      await tester.pump(kTopBannerMaxDuration + const Duration(seconds: 1));
+    });
+
+    testWidgets('sells nothing when the perk cannot be read', (tester) async {
+      await pumpBuilder(tester, refuse,
+          routeGenAvailable: () => Future.error(StateError('manifest')));
+      await generate(tester);
+      await advanceUntil(tester, () => draft.evaluate().isNotEmpty,
+          describe: 'the on-device loop');
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(notice, findsNothing);
+      expect(link, findsNothing);
+    });
+
+    testWidgets('a map tap withdraws the Pro notice', (tester) async {
+      await pumpBuilder(tester, refuse, routeGenAvailable: () async => true);
+      await generate(tester);
+      await advanceUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the Pro notice');
+
+      final map = tester.getRect(find.byType(FlutterMap));
+      await tester.tapAt(map.center.translate(-60, 0));
+      await tester.pump(kDoubleTapTimeout);
+      await advanceUntil(tester, () => notice.evaluate().isEmpty,
+          describe: 'the notice withdrawn by the edit');
+      await tester.pump(const Duration(seconds: 20));
+      expect(notice, findsNothing);
+    });
   });
 
   const padded = 'This loop runs out and back along dead-end streets to make '

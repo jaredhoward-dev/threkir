@@ -4732,7 +4732,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Distância alvo — criaremos um circuito radial em torno do centro atual do mapa.';
+      'Distância alvo. O circuito começa e termina no centro do mapa.';
 
   @override
   String get routeBuilderCancel => 'Cancelar';
@@ -28648,6 +28648,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhum circuito aqui segue a sua preferência de ruas, e este também não.';
 
   @override
+  String get routeBuilderLoopProUpsell =>
+      'Circuitos traçados na rede de ruas real são uma vantagem Pro — este usou o gerador integrado.';
+
+  @override
   String get routeBuilderLoopStrictStartNotQuiet =>
       'Não há nenhuma rua tranquila neste início, por isso este circuito pode seguir por vias movimentadas.';
 
@@ -33467,7 +33471,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Distância alvo — criaremos um circuito radial em torno do centro atual do mapa.';
+      'Distância alvo. O circuito começa e termina no centro do mapa.';
 
   @override
   String get routeBuilderCancel => 'Cancelar';
@@ -57361,6 +57365,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'Nenhum circuito aqui segue sua preferência de ruas, e este também não.';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      'Circuitos traçados na rede de ruas real são uma vantagem Pro — este usou o gerador integrado.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

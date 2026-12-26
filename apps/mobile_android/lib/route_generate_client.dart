@@ -177,6 +177,26 @@ StrictFallbackReason? _reason(Object? raw) => switch (raw) {
       _ => StrictFallbackReason.unavailable,
     };
 
+/// The endpoint's 403 `pro_required`: the engines are live and the caller is
+/// not Pro. The builder still falls back to its own loop; this only lets it
+/// say why (decisions § 3341).
+class RouteGenerateProRequired implements Exception {
+  const RouteGenerateProRequired();
+
+  @override
+  String toString() => 'route_generate_pro_required';
+}
+
+bool isProRequiredRefusal(int status, String body) {
+  if (status != 403) return false;
+  try {
+    final json = jsonDecode(body);
+    return json is Map && json['error'] == 'pro_required';
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Read the endpoint's answer. Null means "nothing here the builder can use":
 /// any status but 200 and 422, a body that is not the documented shape, or a
 /// 422 that says nothing about a strict ask.
@@ -220,9 +240,10 @@ RouteGenerateReply? parseRouteGenerateReply(
 }
 
 /// Ask the server for a loop. Throws on every failure, so the caller has one
-/// place to fall back from: signed out, a request error, the timeout, or a
-/// reply [parseRouteGenerateReply] cannot use (which covers not-Pro, rate
-/// limits and an unconfigured or unreachable engine).
+/// place to fall back from: signed out, a request error, the timeout,
+/// [RouteGenerateProRequired] for a caller who is not Pro, or a reply
+/// [parseRouteGenerateReply] cannot use (which covers rate limits and an
+/// unconfigured or unreachable engine).
 Future<RouteGenerateReply> requestGeneratedLoop({
   required LatLng start,
   required double targetDistanceM,
@@ -247,6 +268,9 @@ Future<RouteGenerateReply> requestGeneratedLoop({
       return (res.statusCode, await res.transform(utf8.decoder).join());
     }()
         .timeout(kRouteGenerateTimeout);
+    if (isProRequiredRefusal(status, raw)) {
+      throw const RouteGenerateProRequired();
+    }
     final reply = parseRouteGenerateReply(status, raw, asked: preference);
     if (reply == null) throw StateError('route_generate_failed_$status');
     return reply;
