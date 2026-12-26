@@ -734,6 +734,9 @@ func TestStreamExportPersonalDataTables_IntegrationsSelectIncludesDisconnectColu
 	if !strings.Contains(integrationsURL, "disconnected_reason") {
 		t.Errorf("integrations select must include disconnected_reason. Got: %q", integrationsURL)
 	}
+	if !strings.Contains(integrationsURL, "revoke_unconfirmed_at") {
+		t.Errorf("integrations select must include revoke_unconfirmed_at, as backup_spec.ts does. Got: %q", integrationsURL)
+	}
 	// 20271216170001 deleted every UltraSignup identity; both name columns are
 	// NULL everywhere and are dropped by a later migration, which would 400 an
 	// export that still selected them.
