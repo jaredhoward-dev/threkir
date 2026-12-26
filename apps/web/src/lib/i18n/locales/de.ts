@@ -5087,6 +5087,7 @@ export const messages = {
 	"stravaClubs.errAlreadyLinked": "Dieser Strava-Club ist bereits mit einem anderen Club auf Threkir verknüpft.",
 	"stravaClubs.errNotClubAdmin": "Nur Inhaber oder Admins des Threkir-Clubs können ihn verknüpfen.",
 	"stravaClubs.errReconnect": "Verbinde Strava in den Einstellungen neu und versuche es dann erneut.",
+	"stravaClubs.errRateLimited": "Strava begrenzt gerade die Anfragen. Versuche es in etwa 15 Minuten noch einmal.",
 	"stravaClubs.errGeneric": "Der Club konnte nicht verknüpft werden. Versuche es erneut.",
 	"stravaClubs.errUnlink": "Die Verknüpfung konnte nicht gelöst werden. Versuche es erneut.",
 	"socialFeed.activityTypeGroup": "Aktivitätstyp",

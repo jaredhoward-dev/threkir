@@ -10353,6 +10353,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Strava no longer accepts this connection. Disconnect Strava, then connect it again.';
 
   @override
+  String get integrationsStravaErrUnavailable =>
+      'Strava couldn\'t be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.';
+
+  @override
   String get integrationsStravaConnected => 'Strava connected.';
 
   @override
@@ -21443,6 +21447,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stravaClubsErrReconnect =>
       'Reconnect Strava in Settings, then try again.';
+
+  @override
+  String get stravaClubsErrRateLimited =>
+      'Strava is limiting requests right now. Try again in about 15 minutes.';
 
   @override
   String get stravaClubsErrGeneric => 'Couldn\'t link the club. Try again.';

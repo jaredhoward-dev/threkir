@@ -5103,6 +5103,7 @@ export const en = {
 	"stravaClubs.errAlreadyLinked": "This Strava club is already linked to another club on Threkir.",
 	"stravaClubs.errNotClubAdmin": "Only an owner or admin of the Threkir club can link it.",
 	"stravaClubs.errReconnect": "Reconnect Strava in Settings, then try again.",
+	"stravaClubs.errRateLimited": "Strava is limiting requests right now. Try again in about 15 minutes.",
 	"stravaClubs.errGeneric": "Couldn't link the club. Try again.",
 	"stravaClubs.errUnlink": "Couldn't unlink the club. Try again.",
 	"socialFeed.activityTypeGroup": "Activity type",

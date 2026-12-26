@@ -136,7 +136,8 @@ bool isStravaLookbackReachable(int days) =>
 /// Why a `strava-import` call failed, in the terms the Settings screen words
 /// differently. The function answers a stable code (`connect` from
 /// `strava-import/connect_errors.ts`; `sync` adds `refresh_failed`, Strava
-/// refusing the stored grant, which only connecting again repairs) and a
+/// refusing the stored grant, which only connecting again repairs, and
+/// `strava_unavailable`, Strava not answering for now, which waiting does) and a
 /// client never renders it: an unknown or absent code is
 /// [StravaConnectError.generic], which the screen reads through
 /// `friendlyError` so a dropped connection still says "you're offline". TS
@@ -148,6 +149,7 @@ enum StravaConnectError {
   codeRejected,
   signedOut,
   reconnect,
+  unavailable,
   generic,
 }
 
@@ -167,6 +169,8 @@ StravaConnectError stravaConnectError(String? code) {
       return StravaConnectError.signedOut;
     case 'refresh_failed':
       return StravaConnectError.reconnect;
+    case 'strava_unavailable':
+      return StravaConnectError.unavailable;
     default:
       return StravaConnectError.generic;
   }

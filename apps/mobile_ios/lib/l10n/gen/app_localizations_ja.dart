@@ -9657,6 +9657,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'Strava がこの連携を受け付けなくなりました。接続を解除してから、もう一度連携してください。';
 
   @override
+  String get integrationsStravaErrUnavailable =>
+      '現在 Strava に接続できませんでした。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。';
+
+  @override
   String get integrationsStravaConnected => 'Stravaを接続しました。';
 
   @override
@@ -20113,6 +20117,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get stravaClubsErrReconnect => '設定で Strava を再接続してから、もう一度お試しください。';
+
+  @override
+  String get stravaClubsErrRateLimited =>
+      '現在 Strava がリクエストを制限しています。約15分後にもう一度お試しください。';
 
   @override
   String get stravaClubsErrGeneric => 'クラブをリンクできませんでした。もう一度お試しください。';

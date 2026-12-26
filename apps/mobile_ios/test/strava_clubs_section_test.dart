@@ -8,6 +8,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/clubs_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/strava_clubs_section.dart';
 import '../lib/widgets/undo_bar.dart';
 import 'worst_case_layout.dart';
 
@@ -293,6 +294,56 @@ void main() {
     expect(_inRow(_stravaClubId, find.text(l.stravaClubsSetUp)),
         findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
+  });
+
+  for (final (reason, sentence) in [
+    (
+      StravaClubLinkError.unavailable,
+      (AppLocalizations l) => l.integrationsStravaErrUnavailable
+    ),
+    (
+      StravaClubLinkError.rateLimited,
+      (AppLocalizations l) => l.stravaClubsErrRateLimited
+    ),
+  ]) {
+    testWidgets(
+        'a link Strava could not answer (${reason.name}) says Strava is the '
+        'part that failed', (tester) async {
+      final l = await _l10n();
+      final api = _FakeApi(_connected([_stravaClub()]))..refuseLink = reason;
+      await _pump(tester, api);
+
+      await tester
+          .tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(sentence(l)), findsOneWidget);
+      expect(find.text(l.stravaClubsErrGeneric), findsNothing);
+      expect(_inRow(_stravaClubId, find.text(l.stravaClubsSetUp)),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 9));
+    });
+  }
+
+  test('every locale words an outage and a throttle apart from a refused link',
+      () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      final down =
+          stravaClubLinkErrorMessage(l, StravaClubLinkError.unavailable);
+      final busy =
+          stravaClubLinkErrorMessage(l, StravaClubLinkError.rateLimited);
+      for (final text in [down, busy]) {
+        expect(text, contains('Strava'), reason: '$locale');
+        expect(text, isNot(l.stravaClubsErrGeneric), reason: '$locale');
+        expect(text, isNot(l.stravaClubsErrReconnect), reason: '$locale');
+      }
+      expect(down, isNot(busy), reason: '$locale');
+    }
   });
 
   testWidgets('a link that fails without a reason says so, not "linked"',

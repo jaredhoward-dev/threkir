@@ -115,6 +115,8 @@ void main() {
       (403, 'not_club_admin', StravaClubLinkError.notClubAdmin),
       (401, 'refresh_failed', StravaClubLinkError.reconnect),
       (400, 'strava_not_connected', StravaClubLinkError.reconnect),
+      (502, 'strava_unavailable', StravaClubLinkError.unavailable),
+      (503, 'strava_rate_limited', StravaClubLinkError.rateLimited),
       (500, 'link_failed', StravaClubLinkError.generic),
     ]) {
       test('a $status $code refusal names ${reason.name}', () async {

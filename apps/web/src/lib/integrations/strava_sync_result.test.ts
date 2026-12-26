@@ -223,6 +223,11 @@ test('a grant Strava refuses asks the runner to connect again', () => {
 	assert.equal(stravaConnectError('strava_not_connected'), 'generic');
 });
 
+test('Strava not answering during a sync is a reason of its own, and not a reconnect', () => {
+	assert.equal(stravaConnectError('strava_unavailable'), 'unavailable');
+	assert.equal(stravaConnectError('strava_rate_limited'), 'generic');
+});
+
 test('every code the connect action answers is either worded or deliberately generic', () => {
 	// The function's list is the contract (`connect_errors.ts`). A code added
 	// there falls to `generic` here until someone decides it deserves words,

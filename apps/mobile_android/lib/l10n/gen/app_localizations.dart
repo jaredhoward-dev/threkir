@@ -15738,6 +15738,12 @@ abstract class AppLocalizations {
   /// **'Strava no longer accepts this connection. Disconnect Strava, then connect it again.'**
   String get integrationsStravaErrReconnect;
 
+  /// Reason after 'Strava sync failed:', and the banner when linking a Strava club fails, when Strava could not be reached for now; the connection is fine and waiting repairs it
+  ///
+  /// In en, this message translates to:
+  /// **'Strava couldn\'t be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.'**
+  String get integrationsStravaErrUnavailable;
+
   /// Banner shown after Strava connects successfully
   ///
   /// In en, this message translates to:
@@ -33556,6 +33562,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reconnect Strava in Settings, then try again.'**
   String get stravaClubsErrReconnect;
+
+  /// Link not made: Strava is limiting the app's requests for now; waiting repairs it
+  ///
+  /// In en, this message translates to:
+  /// **'Strava is limiting requests right now. Try again in about 15 minutes.'**
+  String get stravaClubsErrRateLimited;
 
   /// Link failed for another reason
   ///

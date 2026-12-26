@@ -122,7 +122,8 @@ export function isStravaLookbackReachable(days: number): boolean {
 /// Why a `strava-import` call failed, in the terms the Settings card words
 /// differently. The function answers a stable code (`connect` from
 /// `strava-import/connect_errors.ts`; `sync` adds `refresh_failed`, Strava
-/// refusing the stored grant, which only connecting again repairs) and a
+/// refusing the stored grant, which only connecting again repairs, and
+/// `strava_unavailable`, Strava not answering for now, which waiting does) and a
 /// client never renders it: an unknown or absent code is `generic`, which
 /// each surface reads through its own error classifier so a dropped
 /// connection still says "you're offline".
@@ -133,6 +134,7 @@ export type StravaConnectError =
 	| 'code_rejected'
 	| 'signed_out'
 	| 'reconnect'
+	| 'unavailable'
 	| 'generic';
 
 export function stravaConnectError(code: string | null | undefined): StravaConnectError {
@@ -151,6 +153,8 @@ export function stravaConnectError(code: string | null | undefined): StravaConne
 			return 'signed_out';
 		case 'refresh_failed':
 			return 'reconnect';
+		case 'strava_unavailable':
+			return 'unavailable';
 		default:
 			return 'generic';
 	}
