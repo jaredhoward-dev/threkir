@@ -4255,6 +4255,7 @@ export const messages = {
 	"recap.parkCourseCount": "{n, plural, other {#コース}}",
 	"recap.trophies": "トロフィー",
 	"recap.earnedInYear": "{year}年に{n}個獲得",
+	"recap.earnedInMonth": "{period}に{n}個獲得",
 	"recap.badgeLabel_dist2000": "{distance}",
 	"recap.badgeDetail_dist2000": "壮大な1年を走り抜けました",
 	"recap.badgeLabel_dist1000": "{distance}クラブ",

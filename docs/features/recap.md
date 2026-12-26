@@ -35,7 +35,11 @@ byte-behaviour-identical; registered in the root `CLAUDE.md` parity list,
   `monthly` 12-bucket strip is carried through (the month card hides it in the
   UI).
 - `computeRecapBadges(...)` → the earned-only trophy grid: one badge per
-  category, highest tier reached wins.
+  category, highest tier reached wins. The line beside the heading counts them
+  and names the period, the month on a month recap and the year on a year one
+  ("7 earned in March 2026"), on the page, its share page and the video:
+  `recapEarnedLine` in `lib/share/recap_card_text.ts` (decisions § 3383). The
+  phone draws no trophy grid.
 - `RecapExtras { photoCount, personalRecordCount, parkCourseCount, parkCount }`.
   The park pair comes from the period's park course efforts through
   `recapParkSummary` (`park_courses` pair, decisions § 2405); the recap shows a

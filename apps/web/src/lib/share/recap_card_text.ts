@@ -11,6 +11,7 @@ import { formatHoursMinutes } from '../format/time';
 import { formatInteger } from '../format/number';
 import { formatElevationIn } from '../format/elevation';
 import { formatThresholdDistance } from '../format/short_distance';
+import { monthYearLabel } from '../format/calendar';
 
 export type RecapTranslate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -64,6 +65,18 @@ const RECAP_BADGE_TEXT: Record<
 	early: { label: 'recap.badgeLabel_early', detail: 'recap.badgeDetail_early', param: 'time' },
 	night: { label: 'recap.badgeLabel_night', detail: 'recap.badgeDetail_night', param: 'time' },
 };
+
+/// How many trophies, and over what: the year, or the month on a month's recap.
+export function recapEarnedLine(
+	recap: Pick<YearInRunningRecap, 'badges' | 'year' | 'month'>,
+	t: RecapTranslate,
+	locale?: string,
+): string {
+	const n = recap.badges.length;
+	return recap.month == null
+		? t('recap.earnedInYear', { n, year: recap.year })
+		: t('recap.earnedInMonth', { n, period: monthYearLabel(recap.year, recap.month, locale) });
+}
 
 export function recapBadgeText(
 	b: RecapBadge,
