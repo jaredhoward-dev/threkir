@@ -784,6 +784,16 @@ and install from there.
   Migration `20280430100000` adds `change_requests`, which the worker's data
   export reads, and the functions both screens call. On an older database the
   screens stay hidden.
+- **Park and course group runs and the alerts activity page need `backend@*`
+  before `web@*` and the phone builds**
+  ([decisions § 3339](../architecture/decisions.md),
+  [§ 3344](../architecture/decisions.md)). Web and phone list a park's and a
+  course's group runs through `park_course_group_runs` (migration
+  `20280614100000`); on an older database the list fails to load. The web
+  parser for `/admin/park-alerts/activity` requires `close_enabled` and
+  `would_close` (migration `20280615100000`) and shows its load error without
+  them. The connector's `list_food_log` needs `mcp_list_food_log` (migration
+  `20280613100000`), which ships in the same backend release as the function.
 - **Plan copies and the park alerts page need `backend@*` before `web@*` and
   the phone builds** ([decisions § 3207](../architecture/decisions.md),
   [§ 3210](../architecture/decisions.md)). Web and phone write
