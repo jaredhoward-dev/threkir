@@ -1824,6 +1824,7 @@ export type Database = {
           instance_start: string
           paid_at: string | null
           platform_fee_cents: number
+          refund_attempt: number
           refund_initiated_at: string | null
           refund_owed_at: string | null
           refunded_at: string | null
@@ -1843,6 +1844,7 @@ export type Database = {
           instance_start: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
           refund_owed_at?: string | null
           refunded_at?: string | null
@@ -1862,6 +1864,7 @@ export type Database = {
           instance_start?: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
           refund_owed_at?: string | null
           refunded_at?: string | null
