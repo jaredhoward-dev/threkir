@@ -52,6 +52,11 @@ class _Database {
     table[row['id'] as String] = {...?held, ...row};
   }
 
+  /// No restore sends a file no run names, not even for a moment: it could be
+  /// cut off there (decisions § 3403).
+  void sentFor(String runId) =>
+      expect(runs.keys, contains(runId), reason: 'a file before its run');
+
   List<_Row> owned(Map<String, _Row> table, String uid) =>
       [for (final r in table.values) if (r['user_id'] == uid) r];
 }
@@ -107,17 +112,20 @@ class _Account extends ApiClient {
   Future<void> uploadTrackBytes(
           {required String userId,
           required String runId,
-          required Uint8List gzippedBytes}) async =>
-      db.files.add('$userId/$runId.json.gz');
+          required Uint8List gzippedBytes}) async {
+    db.sentFor(runId);
+    db.files.add('$userId/$runId.json.gz');
+  }
+
   @override
   Future<void> uploadHrSeriesBytes(
           {required String userId,
           required String runId,
-          required Uint8List gzippedBytes}) async =>
-      db.files.add('$userId/$runId.hr.json.gz');
-  @override
-  Future<void> removeRunFiles(List<String> paths) async =>
-      db.files.removeAll(paths);
+          required Uint8List gzippedBytes}) async {
+    db.sentFor(runId);
+    db.files.add('$userId/$runId.hr.json.gz');
+  }
+
   @override
   Future<void> upsertRouteRowRaw(_Row row) async => db.put(db.routes, row, uid);
   @override

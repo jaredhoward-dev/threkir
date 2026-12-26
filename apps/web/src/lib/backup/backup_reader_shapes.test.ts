@@ -70,7 +70,6 @@ function recordingBackend() {
 		},
 		async uploadTrack() {},
 		async uploadHeartRate() {},
-		async removeRunFiles() {},
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),

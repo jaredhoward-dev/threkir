@@ -181,8 +181,22 @@ class _CapturingOnlineApi extends ApiClient {
   @override
   Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async {
     if (inTheTrash.contains(row['id'])) return false;
+    if (refused.contains(row['id'])) {
+      throw const FormatException('check violation');
+    }
     upsertedRuns.add(Map<String, dynamic>.from(row));
     return true;
+  }
+
+  final Set<String> refused = {};
+  final Map<String, Map<String, String>> linked = {};
+  bool linkFails = false;
+
+  @override
+  Future<Set<String>?> fillRunRow(String id, Map<String, String> fill) async {
+    if (linkFails) throw const FormatException('offline');
+    linked[id] = fill;
+    return fill.keys.toSet();
   }
 }
 
@@ -249,8 +263,54 @@ void main() {
       expect(result.runsImported, 1);
       // Sidecar re-homed to the signed-in user's bucket under the kept id.
       expect(api.hrUploads, [(uid, 'run-1')]);
-      // The upserted row carries the NEW canonical path, NOT the stale one.
-      expect(api.upsertedRuns.single['hr_series_url'], '$uid/run-1.hr.json.gz');
+      // The run is linked to the NEW canonical path, NOT the stale one, once
+      // the file is there.
+      expect(api.upsertedRuns.single.containsKey('hr_series_url'), isFalse);
+      expect(api.linked, {
+        'run-1': {'hr_series_url': '$uid/run-1.hr.json.gz'},
+      });
+    });
+
+    for (final (what, refused) in [('skips', false), ('refuses', true)]) {
+      test('no file is sent for a run the account $what', () async {
+        final api = _CapturingOnlineApi(uid);
+        (refused ? api.refused : api.inTheTrash).add('run-1');
+        const fix = [
+          {'lat': 1.0, 'lng': 2.0},
+        ];
+        await zipFile.writeAsBytes(buildBackupZip(
+          runs: [runRow(id: 'run-1'), runRow(id: 'run-2')],
+          tracksByRunId: const {'run-1': fix, 'run-2': fix},
+          hrByRunId: const {
+            'run-1': [
+              {'bpm': 140},
+            ],
+          },
+        ));
+        final result = await BackupService(api: api).restore(zipFile: zipFile);
+        expect(api.trackUploads, [(uid, 'run-2')]);
+        expect(api.hrUploads, isEmpty);
+        expect(result.runsImported, 1);
+        expect(result.tracksUploaded, 1);
+        expect(result.warnings, hasLength(refused ? 1 : 0));
+      });
+    }
+
+    test('a file that could not be linked is a warning, not an uploaded track',
+        () async {
+      final api = _CapturingOnlineApi(uid)..linkFails = true;
+      await zipFile.writeAsBytes(buildBackupZip(
+        runs: [runRow(id: 'run-1')],
+        tracksByRunId: const {
+          'run-1': [
+            {'lat': 1.0, 'lng': 2.0},
+          ],
+        },
+      ));
+      final result = await BackupService(api: api).restore(zipFile: zipFile);
+      expect(result.runsImported, 1);
+      expect(result.tracksUploaded, 0);
+      expect(result.warnings.single.kind, RestoreWarningKind.track);
     });
 
     test('clears a stale hr_series_url to null when no sidecar file is present',
@@ -317,7 +377,7 @@ void main() {
       final row = api.upsertedRuns.single;
       final newId = row['id'] as String;
       expect(newId, isNot('orig-1'));
-      expect(row['hr_series_url'], '$uid/$newId.hr.json.gz');
+      expect(api.linked[newId], {'hr_series_url': '$uid/$newId.hr.json.gz'});
       expect(api.hrUploads, [(uid, newId)]);
     });
   });
@@ -1639,8 +1699,7 @@ void main() {
       final api = _CapturingOnlineApi('user-1');
       await BackupService(api: api).restore(zipFile: out);
       expect(api.hrUploads, [('user-1', 'belt-1')]);
-      expect(
-          api.upsertedRuns.single['hr_series_url'], 'user-1/belt-1.hr.json.gz');
+      expect(api.linked['belt-1'], {'hr_series_url': 'user-1/belt-1.hr.json.gz'});
     });
 
     test('comes back through a signed-out restore, and waits again', () async {
@@ -2055,7 +2114,7 @@ void main() {
       await BackupService(api: api).restore(zipFile: zipFile);
 
       expect(api.trackUploads, [(uid, 'run-1')]);
-      expect(api.upsertedRuns.single['track_url'], '$uid/run-1.json.gz');
+      expect(api.linked['run-1'], {'track_url': '$uid/run-1.json.gz'});
     });
   });
 

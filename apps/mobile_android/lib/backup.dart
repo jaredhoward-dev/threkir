@@ -955,46 +955,46 @@ class BackupService {
             ? owned.filledByRunId[newId] ?? const <String>{}
             : const <String>{};
 
-        final warningsBefore = result.warnings.length;
-        // Upload track from archive.
         String? trackUrl;
-        final trackFile = _member(archive, 'tracks/$origId.json.gz');
-        if (trackFile != null && !has.contains(cm.RunRow.colTrackUrl)) {
-          try {
-            final trackBytes = Uint8List.fromList(trackFile.content as List<int>);
-            await apiNonNull.uploadTrackBytes(
-              userId: uid,
-              runId: newId,
-              gzippedBytes: trackBytes,
-            );
-            trackUrl = '$uid/$newId.json.gz';
-            result.tracksUploaded++;
-          } catch (e) {
-            result.warn(
-                RestoreWarning(RestoreWarningKind.track, itemId: origId, error: e));
-          }
-        }
-
-        // Re-home the HR sidecar (indoor/treadmill runs, decisions §116).
-        // The archived value is the OLD owner/run path, which the
-        // runs_hr_series_url_path_shape CHECK would reject for the new
-        // uid/newId, so it never survives as-is.
         String? hrSeriesUrl;
-        final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
-        if (hrFile != null &&
-            consented &&
-            !has.contains(cm.RunRow.colHrSeriesUrl)) {
-          try {
-            final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
-            await apiNonNull.uploadHrSeriesBytes(
-              userId: uid,
-              runId: newId,
-              gzippedBytes: hrBytes,
-            );
-            hrSeriesUrl = '$uid/$newId.hr.json.gz';
-          } catch (e) {
-            result.warn(RestoreWarning(RestoreWarningKind.heartRate,
-                itemId: origId, error: e));
+        Future<void> sendFiles() async {
+          final trackFile = _member(archive, 'tracks/$origId.json.gz');
+          if (trackFile != null && !has.contains(cm.RunRow.colTrackUrl)) {
+            try {
+              final trackBytes = Uint8List.fromList(trackFile.content as List<int>);
+              await apiNonNull.uploadTrackBytes(
+                userId: uid,
+                runId: newId,
+                gzippedBytes: trackBytes,
+              );
+              trackUrl = '$uid/$newId.json.gz';
+              result.tracksUploaded++;
+            } catch (e) {
+              result.warn(
+                  RestoreWarning(RestoreWarningKind.track, itemId: origId, error: e));
+            }
+          }
+
+          // Re-home the HR sidecar (indoor/treadmill runs, decisions §116).
+          // The archived value is the OLD owner/run path, which the
+          // runs_hr_series_url_path_shape CHECK would reject for the new
+          // uid/newId, so it never survives as-is.
+          final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
+          if (hrFile != null &&
+              consented &&
+              !has.contains(cm.RunRow.colHrSeriesUrl)) {
+            try {
+              final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
+              await apiNonNull.uploadHrSeriesBytes(
+                userId: uid,
+                runId: newId,
+                gzippedBytes: hrBytes,
+              );
+              hrSeriesUrl = '$uid/$newId.hr.json.gz';
+            } catch (e) {
+              result.warn(RestoreWarning(RestoreWarningKind.heartRate,
+                  itemId: origId, error: e));
+            }
           }
         }
 
@@ -1011,6 +1011,7 @@ class BackupService {
                 : null);
 
         if (filling) {
+          await sendFiles();
           final offered = <String, Object?>{
             cm.RunRow.colTrackUrl: trackUrl,
             cm.RunRow.colHrSeriesUrl: hrSeriesUrl,
@@ -1044,15 +1045,13 @@ class BackupService {
         r['id'] = newId;
         r['user_id'] = uid;
         r['event_id'] = eventId;
-        // A blob the archive does not carry leaves the column OUT of the
-        // payload rather than nulling it. PostgREST's upsert only SETs the
-        // columns it is handed, so an existing row keeps the path it already
-        // has; writing null instead orphaned the Storage object and cost a
-        // run its trace on a restore of a track-short archive into the very
-        // account it was taken from. A fresh insert still lands with the
-        // column null, which is the truthful value there.
-        _setOrDrop(r, 'track_url', trackUrl);
-        _setOrDrop(r, 'hr_series_url', hrSeriesUrl);
+        // The row goes first and its files after it, so a run the account
+        // skips or refuses, or a restore cut off, leaves no file that no run
+        // names (decisions § 3403). A storage path is therefore left OUT here
+        // rather than nulled: PostgREST's upsert only SETs the columns it is
+        // handed, so a run already held keeps its own path.
+        r.remove(cm.RunRow.colTrackUrl);
+        r.remove(cm.RunRow.colHrSeriesUrl);
         if (ownRoute != null || foreign) {
           _setOrDrop(r, 'route_id', ownRoute);
         }
@@ -1081,30 +1080,42 @@ class BackupService {
         final known = keepKnownColumns(r, kRunRestoreColumns);
         droppedRunColumns.addAll(known.dropped);
 
+        var saved = false;
         try {
-          if (await apiNonNull.upsertRunRowRaw(known.row)) {
+          saved = await apiNonNull.upsertRunRowRaw(known.row);
+          if (saved) {
             result.runsImported++;
           } else {
             result.runsInTrash++;
-            // Storage refuses a trashed run's files, which is no problem to
-            // report.
-            result.warnings.length = warningsBefore;
-            if (trackUrl != null) result.tracksUploaded--;
-            // Found by its external id, so these went up under an id that no
-            // run or deleted run has, and nothing else would ever erase them.
-            final orphans = [?trackUrl, ?hrSeriesUrl];
-            if (!here && orphans.isNotEmpty) {
-              try {
-                await apiNonNull.removeRunFiles(orphans);
-              } catch (e) {
-                result.warn(RestoreWarning(RestoreWarningKind.track,
-                    itemId: origId, error: e));
-              }
-            }
           }
         } catch (e) {
           result.warn(
               RestoreWarning(RestoreWarningKind.run, itemId: origId, error: e));
+        }
+        if (saved) {
+          await sendFiles();
+          final named = owned.filledByRunId[newId] ?? const <String>{};
+          final links = {
+            if (trackUrl case final url?
+                when !named.contains(cm.RunRow.colTrackUrl))
+              cm.RunRow.colTrackUrl: url,
+            if (hrSeriesUrl case final url?
+                when !named.contains(cm.RunRow.colHrSeriesUrl))
+              cm.RunRow.colHrSeriesUrl: url,
+          };
+          try {
+            if (links.isNotEmpty &&
+                await apiNonNull.fillRunRow(newId, links) == null) {
+              throw StateError('the run is gone');
+            }
+          } catch (e) {
+            final track = links.containsKey(cm.RunRow.colTrackUrl);
+            if (track) result.tracksUploaded--;
+            result.warn(RestoreWarning(
+                track ? RestoreWarningKind.track : RestoreWarningKind.heartRate,
+                itemId: origId,
+                error: e));
+          }
         }
         i++;
       }

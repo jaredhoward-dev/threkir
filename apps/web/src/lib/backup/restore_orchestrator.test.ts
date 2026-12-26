@@ -92,9 +92,6 @@ function makeFakeBackend(): FakeBackend {
 		async uploadHeartRate(path, bytes) {
 			calls.push({ method: 'uploadHeartRate', arg: { path, byteLength: bytes.length } });
 		},
-		async removeRunFiles(paths) {
-			calls.push({ method: 'removeRunFiles', arg: paths });
-		},
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
@@ -379,7 +376,7 @@ test('upsertSettings error becomes a warning, runs still process', async () => {
 
 // ─────────────────── runs + tracks ───────────────────
 
-test('happy-path single run with track uploads then upserts', async () => {
+test('happy-path single run with track: the row, then its file, then the link', async () => {
 	const backend = makeFakeBackend();
 	const trackBytes = new Uint8Array([1, 2, 3, 4]);
 	const result = await restoreOrchestrate(
@@ -400,11 +397,12 @@ test('happy-path single run with track uploads then upserts', async () => {
 	assert.equal(result.tracksUploaded, 1);
 	assert.equal(result.warnings.length, 0);
 
-	// uploadTrack fired BEFORE upsertRun (track URL must exist before the row).
+	assert.deepEqual(
+		backend.calls.map((c) => c.method).filter((m) => /Run$|Track$/.test(m)),
+		['upsertRun', 'uploadTrack', 'fillRun']
+	);
 	const uploadIdx = backend.calls.findIndex((c) => c.method === 'uploadTrack');
 	const upsertIdx = backend.calls.findIndex((c) => c.method === 'upsertRun');
-	assert.ok(uploadIdx >= 0 && upsertIdx >= 0);
-	assert.ok(uploadIdx < upsertIdx, 'uploadTrack must precede upsertRun');
 
 	// The track was uploaded to the user-prefixed path.
 	const uploadCall = backend.calls[uploadIdx];
@@ -412,12 +410,15 @@ test('happy-path single run with track uploads then upserts', async () => {
 	assert.equal(uploadArg.path, 'uid/run-1.json.gz');
 	assert.equal(uploadArg.byteLength, 4);
 
-	// The upserted run row carries track_url + the activity_type column default.
 	const runRow = backend.calls[upsertIdx].arg as Record<string, unknown>;
 	assert.equal(runRow.id, 'run-1');
 	assert.equal(runRow.user_id, 'uid');
-	assert.equal(runRow.track_url, 'uid/run-1.json.gz');
+	assert.equal('track_url' in runRow, false);
 	assert.equal(runRow.activity_type, 'run');
+	assert.deepEqual(backend.calls.find((c) => c.method === 'fillRun')!.arg, {
+		id: 'run-1',
+		fill: { track_url: 'uid/run-1.json.gz' }
+	});
 });
 
 // A track-short archive restored into the account it came from used to
@@ -474,7 +475,10 @@ test('an archived hr_series_url is never written back', async () => {
 	const row = backend.calls.find((c) => c.method === 'upsertRun')!
 		.arg as Record<string, unknown>;
 	assert.equal('hr_series_url' in row, false);
-	assert.equal(row.track_url, 'uid/run-1.json.gz');
+	assert.deepEqual(backend.calls.find((c) => c.method === 'fillRun')!.arg, {
+		id: 'run-1',
+		fill: { track_url: 'uid/run-1.json.gz' }
+	});
 });
 
 // ─────────────────── archive completeness ───────────────────
@@ -625,21 +629,50 @@ test('a run in Recently deleted is left alone, not counted as restored or as a p
 	);
 });
 
-test('files sent for a run skipped by its external id are taken back', async () => {
-	const backend = makeFakeBackend();
-	backend.skipped.add('r-other-id');
-	const result = await restoreOrchestrate(
-		makeParsedBackup({
+for (const outcome of ['skipped', 'refused'] as const) {
+	test(`no file is sent for a run the account ${outcome}`, async () => {
+		const backend = makeFakeBackend();
+		if (outcome === 'skipped') backend.skipped.add('r-other-id');
+		else {
+			backend.upsertRunSelectiveFailure = (row) =>
+				row.id === 'r-other-id' ? new Error('check violation') : null;
+		}
+		const parsed = makeParsedBackup({
 			runs: [{ id: 'r-other-id', external_id: 'strava:3' }, { id: 'r-1' }],
 			tracks: { 'r-other-id': new Uint8Array([1]), 'r-1': new Uint8Array([1]) }
-		}),
+		});
+		const result = await restoreOrchestrate(
+			{ ...parsed, getHrBytes: async () => new Uint8Array([1]) },
+			'uid',
+			backend
+		);
+		assert.deepEqual([result.runsImported, result.tracksUploaded], [1, 1]);
+		assert.equal(result.runsInTrash, outcome === 'skipped' ? 1 : 0);
+		assert.deepEqual(
+			backend.calls
+				.filter((c) => c.method.startsWith('upload'))
+				.map((c) => (c.arg as { path: string }).path),
+			['uid/r-1.json.gz', 'uid/r-1.hr.json.gz']
+		);
+	});
+}
+
+test('a file that could not be linked is a warning, not an uploaded track', async () => {
+	const backend = makeFakeBackend();
+	const result = await restoreOrchestrate(
+		makeParsedBackup({ runs: [{ id: 'r-1' }], tracks: { 'r-1': new Uint8Array([1]) } }),
 		'uid',
-		backend
+		{
+			...backend,
+			fillRun: async () => {
+				throw new Error('offline');
+			}
+		}
 	);
-	assert.deepEqual([result.runsInTrash, result.tracksUploaded, result.warnings], [1, 1, []]);
+	assert.deepEqual([result.runsImported, result.tracksUploaded], [1, 0]);
 	assert.deepEqual(
-		backend.calls.filter((c) => c.method === 'removeRunFiles').map((c) => c.arg),
-		[['uid/r-other-id.json.gz']]
+		result.warnings.map((w) => [w.kind, w.itemId]),
+		[['track', 'r-1']]
 	);
 });
 
