@@ -44,6 +44,7 @@ import '../widgets/top_banner.dart';
 import 'parkrun_barcode_screen.dart';
 import 'plan_calendar_feed_screen.dart';
 import 'races_screen.dart';
+import 'run_screen.dart' show runSessionBusy;
 import 'watch_live_screen.dart';
 import '../screen_names.dart';
 
@@ -387,10 +388,8 @@ class _SettingsIntegrationsScreenState
     setState(() => _stravaBusy = true);
     try {
       final outcome = await api.disconnectIntegration('strava');
-      if (outcome == DisconnectOutcome.grantMayRemain &&
-          navigator.mounted &&
-          api.userId == userId) {
-        unawaited(_showStravaGrantMayRemain(navigator.context, l10n));
+      if (outcome == DisconnectOutcome.grantMayRemain) {
+        unawaited(_tellStravaGrantMayRemain(navigator, api, userId, l10n));
       }
       if (!mounted) return;
       // Dropped here, not left to the re-read: that one swallows its failure,
@@ -418,6 +417,31 @@ class _SettingsIntegrationsScreenState
       );
     } finally {
       if (mounted) setState(() => _stravaBusy = false);
+    }
+  }
+
+  /// Waits out a run before saying it, so the dialog never covers a recording
+  /// the runner started while Strava was still answering (decisions § 3371).
+  Future<void> _tellStravaGrantMayRemain(NavigatorState navigator,
+      ApiClient api, String? userId, AppLocalizations l10n) async {
+    await _runSessionOver();
+    if (!navigator.mounted || api.userId != userId) return;
+    await _showStravaGrantMayRemain(navigator.context, l10n);
+  }
+
+  /// Completes once no part of a run is on screen or owed. The completer puts
+  /// whatever follows outside the recorder's own notification, which can fire
+  /// inside its `setState`.
+  Future<void> _runSessionOver() async {
+    while (runSessionBusy.value) {
+      final over = Completer<void>();
+      void onChange() {
+        if (!runSessionBusy.value && !over.isCompleted) over.complete();
+      }
+
+      runSessionBusy.addListener(onChange);
+      await over.future;
+      runSessionBusy.removeListener(onChange);
     }
   }
 
@@ -512,6 +536,7 @@ class _SettingsIntegrationsScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.integrationsStravaLookbackTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
