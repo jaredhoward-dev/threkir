@@ -108,6 +108,33 @@ Deno.test('only a refused refresh token ends a link; any other 4xx is reported a
 	}
 });
 
+Deno.test('a padded credential reaches a refresh as it reaches the code exchange: trimmed', async () => {
+	const sent: Array<Record<string, unknown>> = [];
+	await withStrava({ id: ' 1\n', secret: '\tfake-secret \n' }, (_url, init) => {
+		sent.push(JSON.parse(String(init?.body)));
+		return new Response('', { status: 503 });
+	}, async () => {
+		await refreshStravaToken(UNTOUCHED, 'u', 'rt');
+	});
+	assertEquals(sent.map((b) => [b.client_id, b.client_secret]), [['1', 'fake-secret']]);
+});
+
+Deno.test('only stravaClient reads the two credentials from the environment', async () => {
+	const root = new URL('../', import.meta.url);
+	const readers: string[] = [];
+	const walk = async (dir: URL) => {
+		for await (const entry of Deno.readDir(dir)) {
+			const at = new URL(entry.name + (entry.isDirectory ? '/' : ''), dir);
+			if (entry.isDirectory) await walk(at);
+			else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
+				if (/(?:env\.get|env)\(\s*['"]STRAVA_CLIENT_(?:ID|SECRET)/.test(await Deno.readTextFile(at))) readers.push(entry.name);
+			}
+		}
+	};
+	await walk(root);
+	assertEquals(readers, ['strava_client.ts']);
+});
+
 const BLANK: Array<{ id?: string; secret?: string }> = [{}, { id: '1' }, { secret: 'fake' }, { id: ' ', secret: 'fake' }];
 const EXPIRED = { access_token: 'old', refresh_token: 'r', token_expiry: '2020-01-01T00:00:00Z' };
 
