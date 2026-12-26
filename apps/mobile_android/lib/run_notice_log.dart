@@ -12,7 +12,8 @@ enum RunNotice {
   /// It was not added to the account, because it is in Recently deleted.
   leftOut,
 
-  /// The same for a run of a Strava archive, which the import's card says.
+  /// The same for a run of a Strava archive, which the import's card says while
+  /// it is up.
   leftOutOfStrava,
 }
 

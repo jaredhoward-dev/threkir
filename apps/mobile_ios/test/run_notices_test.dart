@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -11,6 +12,7 @@ import '../lib/local_run_store.dart';
 import '../lib/run_notice_log.dart';
 import '../lib/run_notices.dart';
 import '../lib/store_notices.dart';
+import '../lib/strava_import_service.dart';
 import '../lib/sync_service.dart';
 import '../lib/widgets/top_banner.dart';
 
@@ -110,6 +112,37 @@ void main() {
         find.text(l10n.recentlyDeletedNotDeleted(l10n.recentlyDeletedKindRun)),
         findsOneWidget);
     expect(store.noticesOf(RunNotice.back, _me), isEmpty);
+  });
+
+  testWidgets('runs left out of a Strava import are said here only once its '
+      'card is closed', (tester) async {
+    await start(tester, []);
+    final state = File('${dir.path}/strava_import.json');
+    StravaImportService.debugUseStateFile(store, state);
+    state.writeAsStringSync(jsonEncode({
+      'v': 1,
+      'owner': _me,
+      'phase': 'done',
+      'tries': 0,
+      'rows': 2,
+      'next_row': 2,
+      'added': 2,
+      'already_here': 0,
+      'left_out': <String, int>{},
+      'photos': 0,
+      'heart_rate_dropped': 0,
+      'failures': <Object>[],
+      'failures_truncated': 0,
+    }));
+    store.addNotice(RunNotice.leftOutOfStrava, ['a', 'b'], _me);
+    await say(tester);
+    expect(find.text(l10n.recentlyDeletedRunsNotAdded(2)), findsNothing);
+    expect(store.noticesOf(RunNotice.leftOutOfStrava, _me), {'a', 'b'});
+
+    state.deleteSync();
+    await say(tester);
+    expect(find.text(l10n.recentlyDeletedRunsNotAdded(2)), findsOneWidget);
+    expect(store.noticesOf(RunNotice.leftOutOfStrava, _me), isEmpty);
   });
 
   testWidgets('another account is told nothing, and the notice waits',

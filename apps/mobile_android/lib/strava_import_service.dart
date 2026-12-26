@@ -240,6 +240,11 @@ class StravaImportService extends ChangeNotifier {
       .noticesOf(RunNotice.leftOutOfStrava, _store.currentUserIdProvider?.call())
       .length;
 
+  /// Whether the import's card is there to say what became of it: not once it
+  /// was closed, though its runs may still be going up.
+  Future<bool> hasCard() async =>
+      _progress.phase != StravaImportPhase.idle || await _readState() != null;
+
   void _forgetInTrash() {
     final owner = _store.currentUserIdProvider?.call();
     if (owner == null) return;
