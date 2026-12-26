@@ -82,15 +82,10 @@ function storeFailed(step: string, error: { code?: string } | null): 'store_fail
 }
 
 /// Best effort: tokens left on a row that is not live are used by nobody and
-/// replaced by the next connect. A row that is still live keeps its tokens.
+/// replaced by the next connect. The call judges the row under its lock, so one
+/// that is live, or that another tab has just connected, keeps its tokens.
 async function dropParkedTokens(admin: DbClient, userId: string): Promise<void> {
-	const { data: row, error } = await admin.from('integrations')
-		.select('disconnected_at')
-		.eq('user_id', userId)
-		.eq('provider', 'strava')
-		.maybeSingle();
-	if (error || !row?.disconnected_at) return;
-	const { error: dropErr } = await admin.rpc('delete_user_provider_secrets', {
+	const { error: dropErr } = await admin.rpc('drop_parked_integration_tokens', {
 		p_user_id: userId,
 		p_provider: 'strava',
 	});

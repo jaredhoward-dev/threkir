@@ -101,8 +101,14 @@ class FakeDb {
 				if (name === 'get_integration_tokens') {
 					return { data: [{ access_token: own?.tokens ?? null }], error: null };
 				}
-				if (name === 'delete_user_provider_secrets') {
-					return { data: 0, error: db.#commit('drop', () => void (own!.tokens = null)) };
+				if (name === 'drop_parked_integration_tokens') {
+					return {
+						data: true,
+						error: db.#commit('drop', () => {
+							const parked = db.own();
+							if (parked && parked.disconnected_at !== null) parked.tokens = null;
+						}),
+					};
 				}
 				assertEquals(name, 'set_integration_tokens');
 				return {
@@ -200,6 +206,18 @@ Deno.test('a disconnect that drops the new tokens before the last write leaves t
 		} as unknown as DbClient;
 		assertEquals(await connect(db, '7', client), 'store_failed', label);
 		assertEquals([db.own()!.tokens, db.own()!.disconnected_at !== null], [null, true], label);
+	}
+});
+
+Deno.test('a connect another tab finishes before a refused one cleans up keeps its tokens', async () => {
+	for (const [label, rows] of starts) {
+		const db = new FakeDb(rows());
+		db.fail.live = DOWN;
+		db.before.drop = () => {
+			Object.assign(db.own()!, { external_id: '8', tokens: '8', disconnected_at: null });
+		};
+		assertEquals(await connect(db), 'store_failed', label);
+		assertEquals([db.own()!.external_id, db.own()!.tokens, db.own()!.disconnected_at], ['8', '8', null], label);
 	}
 });
 

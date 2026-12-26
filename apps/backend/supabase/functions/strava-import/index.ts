@@ -9,6 +9,8 @@ import { stravaClient } from '../_shared/strava_client.ts';
 import {
 	deauthorizeStravaToken,
 	disconnectStravaLocally,
+	readStravaLinkSeen,
+	stravaLinkAfterRefresh,
 	liveStravaAthleteHolders,
 	ownStravaGrantRevocable,
 	tokenlessDeauthOutcome,
@@ -186,23 +188,19 @@ async function handleDisconnect(
 	_userScopedSupabase: DbClient,
 	userId: string,
 ): Promise<Response> {
-	// `delete_user_provider_secrets` is GRANTed to service_role only
-	// (migration 20261005_001) — the user-scoped client would 42501
-	// on the RPC. The user-scoped client gated the caller's identity
-	// at the EF entrypoint; from here on we run as service-role on
-	// `userId`. The other writes here (vault read via DEFINER RPC,
-	// integrations UPDATE on the user's own row) are reachable from
-	// either, so consolidating on one client keeps the path uniform.
+	// `disconnect_integration` is GRANTed to service_role only: a runner
+	// calling it directly would drop our tokens with the grant still live at
+	// Strava. The user-scoped client gated the caller's identity at the EF
+	// entrypoint; from here on we run as service-role on `userId`.
 	const supabase = createClient<Database>(
 		Deno.env.get('SUPABASE_URL')!,
 		secretKey(),
 	);
 
-	const { data: tokenRows } = await supabase.rpc('get_integration_tokens', {
-		p_user_id: userId,
-		p_provider: 'strava',
-	});
-	const tokenRow = tokenRows?.[0];
+	// Read before anything is asked of Strava: only this link is ended, never
+	// one another tab connects meanwhile (decisions § 3397).
+	let link = await readStravaLinkSeen(supabase, userId);
+	if (!link) return Response.json({ error: 'stamp_failed' }, { status: 500 });
 
 	// Decided before the refresh below, so a shared grant is not refreshed
 	// for a revoke that will not happen (see the deauthorize step).
@@ -213,17 +211,12 @@ async function handleDisconnect(
 	// record `'failed'` while the upstream connection persists.
 	// Refresh first; swallow failures so the deauth attempt still
 	// runs with whatever token we have.
-	let accessToken = (tokenRow?.access_token ?? '') as string;
-	if (grant === 'revoke' && tokenRow?.refresh_token && tokenRow.token_expiry) {
-		const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
+	if (grant === 'revoke' && link.refreshToken && link.tokenExpiry) {
+		const expiryMs = new Date(link.tokenExpiry).getTime();
 		if (Date.now() + 60_000 > expiryMs) {
 			try {
-				const fresh = await refreshStravaToken(
-					supabase,
-					userId,
-					tokenRow.refresh_token as string,
-				);
-				if (fresh) accessToken = fresh;
+				const fresh = await refreshStravaToken(supabase, userId, link.refreshToken);
+				if (fresh) link = await stravaLinkAfterRefresh(supabase, userId, link, fresh);
 			} catch (_) {
 				/* fall through with stale token — best-effort */
 			}
@@ -243,14 +236,14 @@ async function handleDisconnect(
 	// that is not also theirs); 'failed' when the holder lookup failed,
 	// because the grant may then still be live and nobody revoked it.
 	const stravaDeauthOutcome: StravaDeauthOutcome = grant === 'revoke'
-		? accessToken
-			? await deauthorizeStravaToken(accessToken)
+		? link.accessToken
+			? await deauthorizeStravaToken(link.accessToken)
 			: await tokenlessDeauthOutcome(supabase, userId)
 		: grant === 'shared'
 		? 'skipped'
 		: 'failed';
 
-	const result = await disconnectStravaLocally(supabase, userId, 'user_initiated', stravaDeauthOutcome);
+	const result = await disconnectStravaLocally(supabase, userId, link.updatedAt, stravaDeauthOutcome);
 	if (result !== 'ok') {
 		return Response.json({ error: result }, { status: 500 });
 	}

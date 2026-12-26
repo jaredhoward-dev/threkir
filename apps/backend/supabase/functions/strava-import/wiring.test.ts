@@ -204,9 +204,9 @@ Deno.test('the previous grant is read before Vault is overwritten and revoked on
 });
 
 Deno.test('Disconnect revokes through the shared deauthorize helper', () => {
-	assert(SRC.includes("grant === 'revoke'\n\t\t? accessToken\n\t\t\t? await deauthorizeStravaToken(accessToken)\n\t\t\t: await tokenlessDeauthOutcome(supabase, userId)"),
+	assert(SRC.includes("grant === 'revoke'\n\t\t? link.accessToken\n\t\t\t? await deauthorizeStravaToken(link.accessToken)\n\t\t\t: await tokenlessDeauthOutcome(supabase, userId)"),
 		'with no stored token the live link decides whether the grant may remain');
-	assert(SRC.indexOf('tokenlessDeauthOutcome(supabase, userId)') < SRC.indexOf("disconnectStravaLocally(supabase, userId, 'user_initiated', stravaDeauthOutcome)"),
+	assert(SRC.indexOf('tokenlessDeauthOutcome(supabase, userId)') < SRC.indexOf("disconnectStravaLocally(supabase, userId, link.updatedAt, stravaDeauthOutcome)"),
 		'the live link is read before the row is stamped disconnected');
 	assert(!SRC.includes("fetch('https://www.strava.com/oauth/deauthorize'"),
 		'the deauthorize call lives in _shared/strava_disconnect.ts only');
@@ -217,13 +217,15 @@ Deno.test('Disconnect revokes the grant only when no other live link holds the a
 	const end = SRC.indexOf('async function handleConnect(');
 	assert(start !== -1 && end > start);
 	const h = SRC.slice(start, end);
+	const seen = h.indexOf('readStravaLinkSeen(supabase, userId)');
+	assert(seen !== -1 && seen < h.indexOf('refreshStravaToken('), 'the link to end is read before Strava is asked anything');
 	const check = h.indexOf('ownStravaGrantRevocable(supabase, userId)');
 	const refresh = h.indexOf('refreshStravaToken(');
-	const revoke = h.indexOf('deauthorizeStravaToken(accessToken)');
-	const local = h.indexOf("disconnectStravaLocally(supabase, userId, 'user_initiated', stravaDeauthOutcome)");
+	const revoke = h.indexOf('deauthorizeStravaToken(link.accessToken)');
+	const local = h.indexOf("disconnectStravaLocally(supabase, userId, link.updatedAt, stravaDeauthOutcome)");
 	assert(check !== -1 && refresh !== -1 && revoke !== -1 && local !== -1);
 	assert(check < refresh, 'the holder check runs before the refresh, so a shared grant is not refreshed');
-	assert(h.includes("grant === 'revoke' && tokenRow?.refresh_token"), 'the refresh runs only for a revoke');
+	assert(h.includes("grant === 'revoke' && link.refreshToken"), 'the refresh runs only for a revoke');
 	assert(revoke < local, 'the local disconnect still runs after the (possibly skipped) revoke');
 	assert(!/if \(grant[^)]*\)\s*\{?\s*return/.test(h), 'a shared or unknown grant must not skip the local disconnect');
 	assert(h.includes(": grant === 'shared'\n\t\t? 'skipped'\n\t\t: 'failed';"),

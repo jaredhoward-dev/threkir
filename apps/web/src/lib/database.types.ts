@@ -3188,6 +3188,7 @@ export type Database = {
           created_at: string | null
           disconnected_at: string | null
           disconnected_reason: string | null
+          end_dismissed_for: string | null
           external_first_name: string | null
           external_id: string | null
           external_last_name: string | null
@@ -3208,6 +3209,7 @@ export type Database = {
           created_at?: string | null
           disconnected_at?: string | null
           disconnected_reason?: string | null
+          end_dismissed_for?: string | null
           external_first_name?: string | null
           external_id?: string | null
           external_last_name?: string | null
@@ -3228,6 +3230,7 @@ export type Database = {
           created_at?: string | null
           disconnected_at?: string | null
           disconnected_reason?: string | null
+          end_dismissed_for?: string | null
           external_first_name?: string | null
           external_id?: string | null
           external_last_name?: string | null
@@ -9250,6 +9253,15 @@ export type Database = {
           user_id: string
         }[]
       }
+      disconnect_integration: {
+        Args: {
+          p_provider: string
+          p_revoke: string
+          p_seen_updated_at: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       discoverable_routes_in_bbox: {
         Args: {
           p_dist_max?: number[]
@@ -9315,6 +9327,10 @@ export type Database = {
           title: string
           unread: number
         }[]
+      }
+      drop_parked_integration_tokens: {
+        Args: { p_provider: string; p_user_id: string }
+        Returns: boolean
       }
       duplicate_plan_week: {
         Args: { p_plan_id: string; p_week_index: number }
