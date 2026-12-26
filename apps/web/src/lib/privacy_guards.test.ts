@@ -41,21 +41,17 @@ test('every RunTrackPreview on /u/[id] threads runId + ownerUserId', () => {
 	// Reason: the EF non-owner clip path needs the run id (server
 	// resolves track_url + clips inline). Without the prop,
 	// RunTrackPreview can't reach the EF and renders a placeholder
-	// instead of the clipped polyline. The activity feed lives as
-	// the Feed tab AND the Runs tab on /u/[id]; both surfaces render
-	// other users' runs and both must clip. The earlier "any one
-	// mount has the prop" form of this test let the Runs tab silently
-	// regress (audit/privacy-zones, May 2026). Iterate every mount.
+	// instead of the clipped polyline. The Runs tab renders other users'
+	// runs. An earlier "any one mount has the prop" form of this test let
+	// it silently regress (audit/privacy-zones, May 2026). Iterate every
+	// mount.
 	const source = read('src/routes/u/[id]/+page.svelte');
 	const mounts = [
 		...source.matchAll(/<RunTrackPreview\b[^/>]*\/?>/gs),
 	];
 	assert.ok(
-		mounts.length >= 2,
-		'expected at least two RunTrackPreview mounts on /u/[id] ' +
-			'(Feed tab + Runs tab); got ' +
-			mounts.length +
-			' — refactor probably collapsed them.',
+		mounts.length >= 1,
+		'expected a RunTrackPreview mount on the /u/[id] Runs tab — has it stopped rendering track thumbnails?',
 	);
 	for (const m of mounts) {
 		const tag = m[0];
