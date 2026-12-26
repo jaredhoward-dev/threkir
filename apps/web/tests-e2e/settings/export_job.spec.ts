@@ -201,6 +201,7 @@ test.describe('/settings/account/data — every state of the screen', () => {
 
 		await page.getByTestId('export-job-retry').click();
 		await expect(state).toHaveAttribute('data-state', 'gettingReady');
+		await expect(state).toBeFocused();
 		expect(asked).toEqual([{ format: 'backup', fresh: true }]);
 	});
 

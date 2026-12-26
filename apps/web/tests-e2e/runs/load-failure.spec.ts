@@ -151,4 +151,36 @@ test.describe('/runs — load failure', () => {
 		await expect(loadMore).toHaveCount(0);
 		await expect(cards.nth(before)).toBeFocused();
 	});
+
+	test('a second press while Load more is loading asks for nothing', async ({ page, mockRoute }) => {
+		await page.goto('/runs');
+		await switchRunsToAllTime(page);
+		const loadMore = page.getByTestId('runs-load-more');
+		await expect(loadMore).toBeVisible({ timeout: 15_000 });
+
+		let asked = 0;
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, '**/rest/v1/runs**', async (route) => {
+			const url = new URL(route.request().url());
+			const isPageTwo = (url.searchParams.get('or') ?? '').startsWith('(started_at.lt.');
+			if (route.request().method() === 'GET' && isPageTwo) {
+				asked += 1;
+				await held;
+			}
+			await route.fallback();
+		});
+
+		const cards = page.getByTestId('runs-grid-view').locator('.run-card');
+		const before = await cards.count();
+		await loadMore.press('Enter');
+		await expect(loadMore).toHaveAttribute('aria-disabled', 'true');
+		await expect.poll(() => asked).toBe(1);
+		await loadMore.press('Enter');
+		await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+		release();
+
+		await expect.poll(() => cards.count(), { timeout: 15_000 }).toBeGreaterThan(before);
+		expect(asked).toBe(1);
+	});
 });
