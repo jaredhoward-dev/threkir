@@ -680,6 +680,24 @@
       }
     }
   },
+  "importResultFilledPhotos": "{count, plural, one{1 missing photo added} other{{count} missing photos added}}",
+  "@importResultFilledPhotos": {
+    "description": "Photos a Strava archive import added to runs that were already here and still owed them",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultMissingPhotos": "{count, plural, one{1 run is missing photos. Choose the same file again to add them.} other{{count} runs are missing photos. Choose the same file again to add them.}}",
+  "@importResultMissingPhotos": {
+    "description": "Runs with photos in the Strava archive that could not be saved this time; importing the same file again retries them",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResultUnreadableMaps": "{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}",
   "@importResultUnreadableMaps": {
     "description": "Runs a Strava archive import added without a map because their own file in the archive would not unpack",

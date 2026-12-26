@@ -608,6 +608,30 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultFilledPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos manquantes ajoutées',
+      one: '$count photo manquante ajoutée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Il manque des photos à $count courses. Choisissez à nouveau le même fichier pour les ajouter.',
+      one:
+          'Il manque des photos à $count course. Choisissez à nouveau le même fichier pour les ajouter.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

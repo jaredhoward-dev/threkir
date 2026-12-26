@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -8,10 +9,12 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/imported_run_id.dart';
 import '../lib/local_run_store.dart';
 import '../lib/strava_import_service.dart';
+import '../lib/strava_photo_id.dart';
 import 'strava_archive_helper.dart';
 
 /// Choosing a Strava archive again gives the runs already here without a map
-/// the one the archive has, as web's `fillGaps` does (decisions § 3373).
+/// the one the archive has, and the photos they are still owed, as web's
+/// `fillGaps` does (decisions § 3373).
 
 class _Server extends ApiClient {
   /// Every run the account holds, and whether it has a map.
@@ -19,6 +22,9 @@ class _Server extends ApiClient {
   final Map<String, Run> given = {};
   bool uploadsFail = false;
   bool tracklessUnread = false;
+  final Map<String, List<String>> owed = {};
+  final Map<String, String> photos = {};
+  bool photosFail = false;
 
   static String idOf(String externalId) => 'server-$externalId';
 
@@ -58,6 +64,30 @@ class _Server extends ApiClient {
     hasMap[from.externalId!] = true;
     return TrackAttach.stored;
   }
+
+  @override
+  Future<Map<String, ({String id, List<String> photos})>> fetchRunsOwedPhotos(
+          String prefix) async =>
+      {
+        for (final e in owed.entries)
+          if (e.value.isNotEmpty) e.key: (id: idOf(e.key), photos: e.value),
+      };
+
+  @override
+  Future<void> addImportedRunPhoto({
+    required String runId,
+    required String photoId,
+    required Uint8List bytes,
+    required String contentType,
+    required String extension,
+  }) async {
+    if (photosFail) throw const SocketException('offline');
+    photos[photoId] = runId;
+  }
+
+  @override
+  Future<void> setImportPendingPhotos(String runId, List<String> paths) async =>
+      owed[runId.replaceFirst('server-', '')] = paths;
 
   @override
   Future<List<Run>> getRunsByIds(Iterable<String> ids) async => [
@@ -191,6 +221,33 @@ void main() {
     expect(service.missingMaps.isEmpty, isTrue);
     expect(service.progress.alreadyHere, 4);
     expect(server.given, isEmpty);
+  });
+
+  test('a run still owed photos gets them, and keeps the list of the rest',
+      () async {
+    server.hasMap.addAll({'strava:1': true, 'strava:2': true});
+    server.owed.addAll({
+      'strava:1': ['media/a.jpg', 'media/gone.jpg'],
+      'strava:9': ['media/a.jpg'],
+    });
+    final jpeg = [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0x01, 0x02, 0xFF, 0xD9];
+    server.photosFail = true;
+    final first = await import([_row(1), _row(2)], {'media/a.jpg': jpeg});
+    expect(first.progress.filledPhotos, 0);
+    expect(first.progress.missingPhotos, 1);
+    expect(server.owed['strava:1'], hasLength(2));
+
+    server.photosFail = false;
+    final service = await import([_row(1), _row(2)], {'media/a.jpg': jpeg});
+    expect(service.progress.filledPhotos, 1);
+    expect(service.progress.missingPhotos, 1);
+    expect(service.progress.photos, 0);
+    expect(server.photos,
+        {stravaPhotoId('server-strava:1', 'media/a.jpg'): 'server-strava:1'});
+    expect(server.owed, {
+      'strava:1': ['media/gone.jpg'],
+      'strava:9': ['media/a.jpg'],
+    }, reason: 'a run this archive has no row for is not touched');
   });
 
   test('a run whose copy on this phone holds a track is left alone', () async {

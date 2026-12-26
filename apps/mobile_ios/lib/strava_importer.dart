@@ -55,19 +55,25 @@ class StravaRunExtras {
   /// Archive paths of the photos to upload, relative to `activities.csv`.
   final List<String> photos;
 
+  /// The run was here before this import, which only brings the photos an
+  /// earlier one could not.
+  final bool owed;
+
   const StravaRunExtras({
     required this.runId,
     required this.gear,
     required this.photos,
+    this.owed = false,
   });
 
   Map<String, Object?> toJson() =>
-      {'run_id': runId, 'gear': gear, 'photos': photos};
+      {'run_id': runId, 'gear': gear, 'photos': photos, 'owed': owed};
 
   static StravaRunExtras fromJson(Map<String, dynamic> j) => StravaRunExtras(
         runId: j['run_id'] as String,
         gear: j['gear'] as String,
         photos: (j['photos'] as List).cast<String>(),
+        owed: j['owed'] as bool? ?? false,
       );
 }
 
@@ -145,6 +151,9 @@ class StravaArchiveBatch {
   /// from it are for that run; the rest of it is the runner's by now.
   final List<Run> mapsFound;
 
+  /// External ids of the rows whose activity was already here.
+  final List<String> knownRows;
+
   /// The first row not yet read, where a later [StravaArchive.open] can start.
   final int nextRow;
 
@@ -158,6 +167,7 @@ class StravaArchiveBatch {
     required this.failures,
     this.unreadableMaps = const [],
     this.mapsFound = const [],
+    this.knownRows = const [],
     required this.nextRow,
   });
 }
@@ -403,6 +413,7 @@ class StravaArchiveReader {
     final failures = newImportFailureLog();
     final unreadableMaps = newImportFailureLog();
     final mapsFound = <Run>[];
+    final knownRows = <String>[];
     var alreadyHere = 0;
     var photos = 0;
     var points = 0;
@@ -420,6 +431,7 @@ class StravaArchiveReader {
       final externalId = 'strava:${row.id}';
       if (_known.contains(externalId)) {
         alreadyHere++;
+        knownRows.add(externalId);
         if (_withoutMap.remove(externalId)) {
           final found =
               _mapFor(row, externalId, kind.activityType!, unreadableMaps);
@@ -444,8 +456,13 @@ class StravaArchiveReader {
           continue;
         }
         final (:file, :unreadable) = _parseTrack(row.filename);
+        final present = [
+          for (final p in stravaMediaPaths(row.media))
+            if (_members.containsKey('$_prefix$p')) p,
+        ];
+        final kept = present.take(kMaxStravaPhotosPerActivity).toList();
         final run =
-            _runFrom(row, file, startedAt, externalId, kind.activityType!);
+            _runFrom(row, file, startedAt, externalId, kind.activityType!, kept);
         runs.add(run);
         points += run.track.length;
         final series = file?.heartRate ?? const <HeartRateSample>[];
@@ -453,11 +470,6 @@ class StravaArchiveReader {
           heartRate[run.id] = _encodeHeartRate(series);
           points += series.length;
         }
-        final present = [
-          for (final p in stravaMediaPaths(row.media))
-            if (_members.containsKey('$_prefix$p')) p,
-        ];
-        final kept = present.take(kMaxStravaPhotosPerActivity).toList();
         photos += _photoCount(row.media) - kept.length;
         if (kept.isNotEmpty || row.gear.trim().isNotEmpty) {
           extras.add(
@@ -493,6 +505,7 @@ class StravaArchiveReader {
       failures: failures.items,
       unreadableMaps: unreadableMaps.items,
       mapsFound: mapsFound,
+      knownRows: knownRows,
       nextRow: _nextRow,
     );
   }
@@ -509,7 +522,8 @@ class StravaArchiveReader {
       error = parsed.unreadable;
       if (error == null) {
         final run =
-            _runFrom(row, parsed.file, startedAt, externalId, activityType);
+            _runFrom(row, parsed.file, startedAt, externalId, activityType,
+                const []);
         return run.track.length < 2 ? null : run;
       }
     } catch (e) {
@@ -532,7 +546,7 @@ class StravaArchiveReader {
       .length;
 
   Run _runFrom(StravaExportRow row, _ActivityFile? file, DateTime startedAt,
-      String externalId, String activityType) {
+      String externalId, String activityType, List<String> photos) {
     final points = file?.route.waypoints ?? const <Waypoint>[];
     final stream = file?.distancesMetres;
     // The file's own distance stream, when clean, is what the watch measured
@@ -587,6 +601,9 @@ class StravaArchiveReader {
           MetadataKeys.stravaId: row.id,
           MetadataKeys.importedFrom: 'strava',
           MetadataKeys.stravaActivityType: row.type,
+          // Written with the run and cleared once they are up, so an import
+          // that is cut off leaves the run saying which photos it is owed.
+          if (photos.isNotEmpty) MetadataKeys.importPendingPhotos: photos,
           MetadataKeys.importedAt: DateTime.now().toUtc().toIso8601String(),
           if (stravaActivityIndoor(
               sport: row.type, fileIndoor: file?.indoor))

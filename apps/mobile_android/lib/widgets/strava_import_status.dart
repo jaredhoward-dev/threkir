@@ -123,8 +123,11 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
             formatDateMed(last.toLocal(), tag)),
       if (p.alreadyHere > 0) l10n.importResultAlreadyHere(p.alreadyHere),
       if (p.filledMaps > 0) l10n.importResultFilledMaps(p.filledMaps),
+      if (p.filledPhotos > 0) l10n.importResultFilledPhotos(p.filledPhotos),
       if (p.leftOutTotal > 0) l10n.importResultLeftOut(_kinds(l10n, p.leftOut)),
       if (photos > 0) l10n.importResultPhotos(photos),
+      if (p.missingPhotos > 0)
+        l10n.importResultMissingPhotos(p.missingPhotos),
       if (toUpload > 0) l10n.importResultToUpload(toUpload),
       if (p.added > 0) l10n.importResultPrivate,
     ];

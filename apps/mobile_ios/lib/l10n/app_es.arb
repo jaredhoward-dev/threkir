@@ -121,6 +121,8 @@
   "importResultToUpload": "{count, plural, one{1 carrera está en este teléfono y falta subirla. Se sube sola cuando tengas la sesión iniciada y conexión.} other{{count} carreras están en este teléfono y falta subirlas. Se suben solas cuando tengas la sesión iniciada y conexión.}}",
   "importResultFilledMaps": "{count, plural, one{Mapa añadido a 1 carrera a la que le faltaba} other{Mapas añadidos a {count} carreras a las que les faltaba}}",
   "importResultMissingMaps": "{count, plural, one{1 carrera está aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlo.} other{{count} carreras están aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlos.}}",
+  "importResultFilledPhotos": "{count, plural, one{1 foto que faltaba añadida} other{{count} fotos que faltaban añadidas}}",
+  "importResultMissingPhotos": "{count, plural, one{A 1 carrera le faltan fotos. Elige de nuevo el mismo archivo para añadirlas.} other{A {count} carreras les faltan fotos. Elige de nuevo el mismo archivo para añadirlas.}}",
   "importResultUnreadableMaps": "{count, plural, one{1 carrera está aquí sin su mapa, porque no se pudo leer su archivo dentro del archivo de Strava.} other{{count} carreras están aquí sin su mapa, porque no se pudieron leer sus archivos dentro del archivo de Strava.}}",
   "importResultUnreadableMapsShow": "Ver estas carreras",
   "importResultUnreadableMapsMore": "{count, plural, one{Hay 1 más que no aparece en la lista.} other{Hay {count} más que no aparecen en la lista.}}",

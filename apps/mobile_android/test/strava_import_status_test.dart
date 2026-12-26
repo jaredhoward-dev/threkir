@@ -35,6 +35,8 @@ void main() {
     List<Map<String, Object?>> unreadable = const [],
     int truncated = 0,
     int filled = 0,
+    int filledPhotos = 0,
+    int missingPhotos = 0,
     List<Map<String, Object?>> missing = const [],
   }) async {
     final service = (await tester.runAsync(() async {
@@ -59,6 +61,8 @@ void main() {
           'unreadable_maps': unreadable,
           'unreadable_maps_truncated': truncated,
           'filled_maps': filled,
+          'filled_photos': filledPhotos,
+          'missing_photos': missingPhotos,
           'missing_maps': missing,
           'extras': <Object>[],
         }));
@@ -145,6 +149,13 @@ void main() {
     expect(find.byKey(const Key('strava-import-missing-maps')), findsOneWidget);
     expect(find.text(l10n.importResultMissingMaps(1)), findsOneWidget);
     expect(find.byKey(line), findsNothing);
+  });
+
+  testWidgets('photos given to runs owed them, and ones to try again, are said',
+      (tester) async {
+    await pumpResult(tester, filledPhotos: 3, missingPhotos: 1);
+    expect(find.text(l10n.importResultFilledPhotos(3)), findsOneWidget);
+    expect(find.text(l10n.importResultMissingPhotos(1)), findsOneWidget);
   });
 
   testWidgets('a result with every map read says nothing about maps',
