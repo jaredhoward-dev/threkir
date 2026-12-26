@@ -81,7 +81,7 @@
 		try {
 			loaded ??= await loadConsentRequest(supabase, authorizationId, () =>
 				supabase
-					.rpc('connector_request_app_name', { p_authorization_id: authorizationId })
+					.rpc('connector_request_app_name', { p_authorization_id: authorizationId }, { get: true })
 					.abortSignal(AbortSignal.timeout(5_000)),
 			);
 			const request = loaded;
