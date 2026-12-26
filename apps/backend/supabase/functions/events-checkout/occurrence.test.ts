@@ -8,7 +8,7 @@
 
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { gateOccurrence } from './occurrence.ts';
+import { gateBlock, gateOccurrence } from './occurrence.ts';
 
 type Result = { data?: unknown; error?: { code: string } | null };
 
@@ -108,5 +108,38 @@ Deno.test('an occurrence past the series end is instance_cancelled', async () =>
   assertEquals(
     await gateOccurrence(db.client, 'event-1', INSTANCE, INSTANCE),
     null,
+  );
+});
+
+Deno.test('an unblocked buyer passes, and the database is asked about this buyer and date', async () => {
+  const db = fakeDb({ exists: { data: false } });
+  assertEquals(await gateBlock(db.client, 'event-1', INSTANCE, 'buyer-1'), null);
+  assertEquals(db.rpcCalls, [[
+    'event_checkout_refused_by_block',
+    { p_event_id: 'event-1', p_instance: INSTANCE, p_buyer_id: 'buyer-1' },
+  ]]);
+});
+
+Deno.test('a blocked buyer is told the event is not there, never that they are blocked', async () => {
+  const db = fakeDb({ exists: { data: true } });
+  assertEquals(
+    await gateBlock(db.client, 'event-1', INSTANCE, 'buyer-1'),
+    { status: 404, error: 'event_not_found' },
+  );
+});
+
+Deno.test('a null or failed block check refuses the sale', async () => {
+  assertEquals(
+    await gateBlock(fakeDb({ exists: { data: null } }).client, 'event-1', INSTANCE, 'buyer-1'),
+    { status: 404, error: 'event_not_found' },
+  );
+  assertEquals(
+    await gateBlock(
+      fakeDb({ exists: { data: null, error: { code: '57014' } } }).client,
+      'event-1',
+      INSTANCE,
+      'buyer-1',
+    ),
+    { status: 500, error: 'checkout_failed' },
   );
 });

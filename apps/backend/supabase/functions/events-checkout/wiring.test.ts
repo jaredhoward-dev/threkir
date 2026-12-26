@@ -135,3 +135,23 @@ Deno.test('the occurrence gate runs on the request instant before pricing, any h
     'a refusal from the gate must end the request',
   );
 });
+
+Deno.test('the block gate asks about the signed-in caller, before any service-role read or any charge', () => {
+  const call = SRC.match(/await gateBlock\(([^)]*)\)/);
+  assert(call, 'events-checkout no longer asks whether a block refuses this buyer');
+  assert(
+    call[1].replace(/\s+/g, ' ').trim() === 'service, eventId, instanceStart, user.id',
+    `the gate must grade the caller and the requested date, got: ${call[1]}`,
+  );
+  const at = SRC.indexOf('await gateBlock(');
+  for (const later of ["select('host_user_id", 'await gateOccurrence(', 'checkout.sessions.create(']) {
+    const idx = SRC.indexOf(later);
+    assert(idx !== -1, `${later} is gone from the handler`);
+    assert(at < idx, `the block gate must run before ${later}`);
+  }
+  assert(
+    /if \(blocked\) \{\s*return Response\.json\(\{ error: blocked\.error \}, \{ status: blocked\.status \}\);/
+      .test(SRC),
+    'a refusal from the gate must end the request',
+  );
+});
