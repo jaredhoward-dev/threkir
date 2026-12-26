@@ -15,6 +15,7 @@
 		deleteEvent,
 		fetchClubNames,
 		fetchEventById,
+		fetchEventClubRef,
 		fetchEventMeetPoint,
 		isOccurrenceCalledOff,
 		rsvpEvent,
@@ -122,8 +123,12 @@
 					showToast(m(event.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'), 'error');
 				}
 			}
-			const fresh = await fetchEventById(event.id);
+			const fresh = await fetchEventById(eventId);
 			if (fresh) event = fresh;
+			// A blocked runner's RSVP is what kept the run readable (decisions
+			// § 3367). fetchEventById answers a failed read with null too, so the
+			// page goes only when a read that throws on failure finds no run.
+			else if ((await fetchEventClubRef(eventId).catch(() => undefined)) === null) event = null;
 		} catch (e) {
 			rsvpError = errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
 		} finally {
@@ -245,7 +250,7 @@
 						class:btn-secondary={going}
 						aria-pressed={going}
 						disabled={rsvpBusy}
-						onclick={toggleGoing}
+						onclick={handsFocus(toggleGoing, '[data-testid="group-run-page"] .empty-state-title')}
 						data-testid="group-run-going"
 					>
 						<span class="material-symbols" aria-hidden="true">{going ? 'check_circle' : 'directions_run'}</span>

@@ -236,7 +236,14 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
         }
       }
       final fresh = await widget.social.fetchEventById(e.row.id);
-      if (mounted && fresh != null) setState(() => _event = fresh);
+      if (mounted) {
+        setState(() {
+          // A blocked runner's RSVP is what kept the run readable (decisions
+          // § 3367), so dropping out can end the page.
+          _event = fresh;
+          if (fresh == null) _phase = _Phase.missing;
+        });
+      }
     } catch (err) {
       debugPrint('GroupRunScreen rsvp failed: $err');
       // A reload that fails after the called-off banner must not replace it.

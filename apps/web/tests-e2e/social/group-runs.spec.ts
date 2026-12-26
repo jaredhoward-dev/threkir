@@ -290,6 +290,30 @@ test.describe.serial('posting a group run without a club', () => {
 		}
 	});
 
+	test('a block ends the run\'s page for the stranger once they are not going', async ({ browser }) => {
+		const admin = getAdminClient();
+		const { error } = await admin.from('user_blocks').insert({ blocker_id: host.id, blocked_id: stranger.id });
+		expect(error).toBeNull();
+		const ctx = await contextFor(browser, stranger);
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/events/${eventId}`);
+			const going = page.getByTestId('group-run-going');
+			await expect(going).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+			await expect(page.getByTestId('event-meet-point')).toBeVisible();
+
+			await going.click();
+			await expect(page.getByRole('heading', { name: 'Event not found' })).toBeVisible({ timeout: 15_000 });
+			await expect(going).toHaveCount(0);
+
+			await page.reload();
+			await expect(page.getByTestId('event-not-found')).toBeVisible({ timeout: 15_000 });
+		} finally {
+			await ctx.close();
+			await admin.from('user_blocks').delete().eq('blocker_id', host.id).eq('blocked_id', stranger.id);
+		}
+	});
+
 	test('the admin hides the run from the reports queue and it leaves Near you', async ({ browser }) => {
 		const admin = getAdminClient();
 		const { data, error } = await admin
