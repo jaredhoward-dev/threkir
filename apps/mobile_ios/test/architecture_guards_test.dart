@@ -1866,6 +1866,70 @@ void main() {
             'deadlocks RunsScreen widget tests under flutter_test).',
       );
     });
+
+    test('every sidecar file name is refused as a route id and skipped as a '
+        'route file', () {
+      // Reason: a route's file is `<id>.json` beside the sidecars, so a
+      // sidecar the id check does not know can be replaced by a route saved
+      // under its name, and one _loadAll does not skip is read as a route.
+      final source = File('lib/local_route_store.dart').readAsStringSync();
+      final names = RegExp(r'static const (_\w*Filename)\b')
+          .allMatches(source)
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(names.length, greaterThanOrEqualTo(7),
+          reason: 'the sidecar constants were not found');
+      final refused = RegExp(r'_sidecarFilenames = \{([^}]*)\}')
+          .firstMatch(source)
+          ?.group(1);
+      expect(refused, isNotNull, reason: '_sidecarFilenames was not found');
+      final loadAll = _extractMethodBody(
+        source,
+        r'Future<void> _loadAll\(\)\s*async\s*\{',
+      );
+      for (final name in names) {
+        expect(RegExp('\\b$name\\b').hasMatch(refused!), isTrue,
+            reason: '$name must be in _sidecarFilenames, or an id can name '
+                'that file');
+        expect(loadAll, contains('endsWith($name)'),
+            reason: '$name must be left out of the route files _loadAll '
+                'reads');
+      }
+    });
+
+    test('a route file path is built only in _routeFile', () {
+      // Reason: an id comes from imported files, backups, server rows and
+      // share hand-offs; a path built from one anywhere else skips the check
+      // that keeps it inside the store's folder (§ 3335).
+      final source = File('lib/local_route_store.dart').readAsStringSync();
+      final built = RegExp(
+              r'''File\(\s*['"]\$\{[^}]*\}/\$(?:\{([^}]*)\}|(\w+))''')
+          .allMatches(source)
+          .toList();
+      expect(built.length, greaterThanOrEqualTo(8),
+          reason: 'the pattern no longer finds the sidecar paths, so it '
+              'would not find a route path either');
+      final fromAnId = [
+        for (final m in built)
+          if (!RegExp(r'^_\w+Filename$').hasMatch(m.group(1) ?? m.group(2)!))
+            m,
+      ];
+      final helper = RegExp(r'static File\? _routeFile\([^;]*;')
+          .firstMatch(source);
+      expect(helper, isNotNull, reason: '_routeFile was not found');
+      expect(
+        [
+          for (final m in fromAnId)
+            if (m.start < helper!.start || m.start > helper.end)
+              source.substring(0, m.start).split('\n').length,
+        ],
+        isEmpty,
+        reason: 'these lines build a file path from an id outside '
+            '_routeFile; go through _routeFile or _routeFileToWrite',
+      );
+      expect(fromAnId, hasLength(1),
+          reason: '_routeFile builds exactly one path');
+    });
   });
 
   group('heavy parsers run in compute() isolates', () {

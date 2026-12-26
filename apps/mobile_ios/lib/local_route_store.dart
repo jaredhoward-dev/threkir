@@ -76,6 +76,39 @@ class LocalRouteStore extends ChangeNotifier {
   /// regardless of cloud success.
   final Set<String> _syncedIds = {};
   static const _syncedIdsFilename = 'synced_route_ids.json';
+
+  static const _sidecarFilenames = {
+    _syncedIdsFilename,
+    _pendingEditsFilename,
+    _choiceKnownFilename,
+    _pendingMarkersFilename,
+    _offlinePinnedIdsFilename,
+    _ownerTagsFilename,
+    _pendingRemoteDeletesFilename,
+  };
+
+  /// Whether a file named after [id] is one file of its own inside the store's
+  /// folder: not empty, not `.` or `..`, no `/`, `\` or control character, and
+  /// not one of the sidecars. An id arrives from imported files, backups,
+  /// server rows and share hand-offs, so every file name goes through
+  /// [_routeFile].
+  static bool _namesOneFile(String id) =>
+      id.isNotEmpty &&
+      id != '.' &&
+      id != '..' &&
+      !id.contains('/') &&
+      !id.contains('\\') &&
+      !id.codeUnits.any((c) => c < 0x20 || c == 0x7f) &&
+      !_sidecarFilenames.contains('$id.json');
+
+  /// The file [id]'s route is kept in, or null when the id is refused.
+  static File? _routeFile(Directory dir, String id) =>
+      _namesOneFile(id) ? File('${dir.path}/$id.json') : null;
+
+  static File _routeFileToWrite(Directory dir, String id) =>
+      _routeFile(dir, id) ??
+      (throw FormatException('route id cannot name a file', id));
+
   File get _syncedIdsFile => File('${_dir!.path}/$_syncedIdsFilename');
 
   /// Ids this process has deliberately dropped from [_syncedIds] (or
@@ -300,7 +333,7 @@ class LocalRouteStore extends ChangeNotifier {
     if (_isShared(route)) {
       final private = _privateCopy(route);
       await writeJsonAtomic(
-          File('${_dir!.path}/$routeId.json'), _routeRecord(private));
+          _routeFileToWrite(_dir!, routeId), _routeRecord(private));
       _replaceInMemory(private);
     }
     await _noteChoiceKnown([routeId]);
@@ -454,7 +487,7 @@ class LocalRouteStore extends ChangeNotifier {
       if (!isLegacyRouteId(oldId)) continue;
       final id = canonicalRouteId(oldId);
       try {
-        final copy = File('${dir.path}/$id.json');
+        final copy = _routeFileToWrite(dir, id);
         if (!copy.existsSync()) {
           final data =
               jsonDecode(await file.readAsString()) as Map<String, dynamic>;
@@ -543,8 +576,8 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> saveImported(Route route, List<PendingRouteMarker> markers) =>
       _serialised(() async {
         final kept = _withCanonicalId(route);
+        _routeFileToWrite(await _ensureDir(), kept.id);
         if (markers.isNotEmpty) {
-          await _ensureDir();
           _pendingMarkers[kept.id] = List.unmodifiable(markers);
           _pendingMarkersCleared.remove(kept.id);
           await _persistPendingMarkers();
@@ -582,7 +615,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> _save(Route given, bool markSynced) async {
     final route = given.asSaved;
     final dir = await _ensureDir();
-    final file = File('${dir.path}/${route.id}.json');
+    final file = _routeFileToWrite(dir, route.id);
     await writeJsonAtomic(file, _routeRecord(route));
     _routes.removeWhere((r) => r.id == route.id);
     _routes.insert(0, route);
@@ -633,7 +666,7 @@ class LocalRouteStore extends ChangeNotifier {
     final edited = _routes[at]
         .copyWith(isPublic: isPublic, isStarred: isStarred, tags: tags);
     await writeJsonAtomic(
-        File('${dir.path}/$routeId.json'), _routeRecord(edited));
+        _routeFileToWrite(dir, routeId), _routeRecord(edited));
     _replaceInMemory(edited);
     if (isPublic != null) await _noteChoiceKnown([routeId]);
     final keys = {
@@ -723,8 +756,14 @@ class LocalRouteStore extends ChangeNotifier {
     // copy with the edited columns laid back on top, as runs do (decisions
     // § 2147), so a star waiting to sync does not stop everything else the
     // web changed. The non-markSynced path is a local save and is unaffected.
+    final storable = routes.where((r) => _namesOneFile(r.id)).toList();
+    if (storable.length < routes.length) {
+      debugPrint('local_route_store: skipped '
+          '${routes.length - storable.length} route(s) whose id cannot name '
+          'a file');
+    }
     final list = [
-      for (final r in routes)
+      for (final r in storable)
         if (!markSynced)
           r.asSaved
         else if (!_neverPushed(r.id))
@@ -732,10 +771,8 @@ class LocalRouteStore extends ChangeNotifier {
     ];
     if (list.isEmpty) return;
     final dir = await _ensureDir();
-    await Future.wait(list.map((route) {
-      final file = File('${dir.path}/${route.id}.json');
-      return writeJsonAtomic(file, _routeRecord(route));
-    }));
+    await Future.wait(list.map((route) =>
+        writeJsonAtomic(_routeFileToWrite(dir, route.id), _routeRecord(route))));
     for (final route in list) {
       _routes.removeWhere((r) => r.id == route.id);
       _routes.insert(0, route);
@@ -836,7 +873,7 @@ class LocalRouteStore extends ChangeNotifier {
     await _persistPendingEdits();
     final merged = _withPendingEdit(server);
     await writeJsonAtomic(
-        File('${_dir!.path}/$id.json'), _routeRecord(merged));
+        _routeFileToWrite(_dir!, id), _routeRecord(merged));
     _replaceInMemory(merged);
     await _markManyRoutesSynced([id]);
     notifyListeners();
@@ -882,7 +919,7 @@ class LocalRouteStore extends ChangeNotifier {
     );
     try {
       await writeJsonAtomic(
-          File('${_dir!.path}/$routeId.json'), _routeRecord(stamped));
+          _routeFileToWrite(_dir!, routeId), _routeRecord(stamped));
       _replaceInMemory(stamped);
     } catch (e) {
       debugPrint('local_route_store: could not stamp $routeId: $e');
@@ -990,7 +1027,7 @@ class LocalRouteStore extends ChangeNotifier {
 
   Future<void> _deleteRouteFile(Directory dir, String routeId) async {
     for (final file in [
-      File('${dir.path}/$routeId.json'),
+      ?_routeFile(dir, routeId),
       ?_unmigratedFiles.remove(routeId),
     ]) {
       if (file.existsSync()) await file.delete();
@@ -1271,7 +1308,8 @@ class LocalRouteStore extends ChangeNotifier {
         .toList();
     files.addAll([
       for (final e in _unmigratedFiles.entries)
-        if (e.value.existsSync() && !File('${dir.path}/${e.key}.json').existsSync())
+        if (e.value.existsSync() &&
+            !(_routeFile(dir, e.key)?.existsSync() ?? false))
           e.value,
     ]);
 
@@ -1309,6 +1347,11 @@ class LocalRouteStore extends ChangeNotifier {
             'local_route_store: ${file.path} has _v=$version (> $kLocalStoreSchemaVersion); reading known fields only');
       }
       final id = data['id'];
+      if (id is String && !_namesOneFile(canonicalRouteId(id))) {
+        debugPrint('local_route_store: ${file.path} holds an id that cannot '
+            'name a file; not loaded');
+        return null;
+      }
       return Route.fromJson(
           id is String ? {...data, 'id': canonicalRouteId(id)} : data);
     } catch (e) {
@@ -1456,7 +1499,7 @@ class LocalRouteStore extends ChangeNotifier {
         // view; the route FILE is the process-independent liveness test.
         if (!pruneMissing ||
             known.contains(id) ||
-            File('${dir.path}/$id.json').existsSync()) {
+            (_routeFile(dir, id)?.existsSync() ?? false)) {
           merged.add(id);
         }
       }
@@ -1607,7 +1650,8 @@ class LocalRouteStore extends ChangeNotifier {
       }
       final known = _routes.map((r) => r.id).toSet();
       merged.removeWhere((id, _) =>
-          !known.contains(id) && !File('${dir.path}/$id.json').existsSync());
+          !known.contains(id) &&
+          !(_routeFile(dir, id)?.existsSync() ?? false));
       try {
         await writeJsonAtomic(_ownerTagsFile, {
           kLocalStoreVersionKey: kLocalStoreSchemaVersion,
