@@ -17,7 +17,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -1599,15 +1598,6 @@ var orderByTable = map[string]string{
 	schema.TableDeletedItems:             "user_id,item_kind,item_id",
 }
 
-// exportJobsFilter is the PostgREST filter for the jobs that are a user's:
-// those whose payload names the user, and the queued bulk jobs whose payload
-// names a run and whose runner is in jobs.owner (migration 20280324100000,
-// set again on a re-queue by 20280326100000). The same pair delete-account's
-// drain matches. uid is already query-escaped.
-func exportJobsFilter(uid string) string {
-	return "or=(payload->>user_id.eq." + uid + ",owner.eq." + uid + ")"
-}
-
 func orderForExportTable(table string) string {
 	if o, ok := orderByTable[table]; ok {
 		return o
@@ -3110,59 +3100,30 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		comp.note(strings.TrimSuffix(s.name, ".json"), written, total, complete)
 	}
 
-	// jobs summary — GDPR Art 15(1) right-to-know, audit/data-export-
-	// completeness May 2026 Medium. The `jobs` table holds the user's
-	// UUID inside payload jsonb (`payload->>user_id`). Disclosing the
-	// raw payload would leak internal retry state + worker timing
-	// details; the audit's preferred shape is a count-by-kind summary.
-	//
-	// A queued bulk job names a run, not a user, and carries the runner
-	// in jobs.owner, so exportJobsFilter matches either.
-	//
-	// Fetch the kind column only via PostgREST jsonb path filter, then
-	// group + count in Go. The counts are a reduction, so the walk keeps
-	// one integer per kind however many jobs the subject has run.
-	// Failure to fetch is tolerated as with every other table — the rest
-	// of the export still ships.
+	// jobs summary: GDPR Art 15(1) right-to-know, audit/data-export-
+	// completeness May 2026 Medium. A count by kind, because the raw payload
+	// would leak internal retry state. The database finds the subject's jobs
+	// (decisions § 3423): a job may name only a run or a photo's owner. A
+	// failed read is tolerated as with every other section.
 	{
-		jq := url.Values{}
-		jq.Set("select", "kind")
-		jq.Set("order", orderForExportTable(schema.TableJobs))
-		u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + jq.Encode() +
-			"&" + exportJobsFilter(uid)
-		type jobKindRow struct {
-			Kind string `json:"kind"`
-		}
-		counts := map[string]int{}
-		_, complete, err := walkExportPages(ctx, c, u, func(page []jobKindRow) error {
-			for _, r := range page {
-				counts[r.Kind]++
+		u := c.BaseURL + "/rest/v1/rpc/" + jobsSummaryRPC +
+			"?p_user_id=" + uid + "&order=kind"
+		written := 0
+		total, complete, err := walkExportPages(ctx, c, u, func(page []map[string]interface{}) error {
+			if err := emit(jobsSummaryEntry, page); err != nil {
+				return err
 			}
+			written += len(page)
 			return nil
 		})
 		if err != nil {
+			var ee *emitError
+			if errors.As(err, &ee) {
+				return comp, ee.err
+			}
 			complete = false
 		}
-		kinds := make([]string, 0, len(counts))
-		for kind := range counts {
-			kinds = append(kinds, kind)
-		}
-		sort.Strings(kinds)
-		summary := make([]map[string]interface{}, 0, len(kinds))
-		for _, kind := range kinds {
-			summary = append(summary, map[string]interface{}{
-				"kind":  kind,
-				"count": counts[kind],
-			})
-		}
-		if len(summary) > 0 {
-			if err := emit("jobs_summary.json", summary); err != nil {
-				return comp, err
-			}
-		}
-		// One entry per kind, not one per job — but the aggregate is
-		// only trustworthy if every job row was scanned.
-		comp.note("jobs_summary", len(summary), len(summary), complete)
+		comp.note(strings.TrimSuffix(jobsSummaryEntry, ".json"), written, total, complete)
 	}
 
 	// Two-step fetch for run_gear: PostgREST's `in.()` filter takes
@@ -3255,6 +3216,8 @@ const (
 	heldStravaActivitiesEntry = "held_strava_activities.json"
 	connectedAppsRPC          = "export_connected_apps"
 	connectedAppsEntry        = "connected_apps.json"
+	jobsSummaryRPC            = "export_job_counts"
+	jobsSummaryEntry          = "jobs_summary.json"
 )
 
 // DownloadRawTrackBytes pulls the **gzipped** bytes from Storage

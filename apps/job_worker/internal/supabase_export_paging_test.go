@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -444,5 +445,50 @@ func TestStreamExportPersonalDataTables_CarriesConnectedApps(t *testing.T) {
 		if o != "id" {
 			t.Errorf("order=%q; want the consent's key", o)
 		}
+	}
+}
+
+// A job may name only a run or a photo's owner, so the database counts them and
+// both export paths read the same function (decisions § 3423). The read of
+// `jobs` itself, by user_id, missed those.
+func TestStreamExportPersonalDataTables_CarriesTheJobsSummary(t *testing.T) {
+	jobs := &clampedTable{table: "rpc/" + jobsSummaryRPC, total: 4, failFromOffset: -1}
+	client := clampedServer(t, jobs)
+
+	out, comp, err := collectExportTables(client, context.Background(), "user-A")
+	if err != nil {
+		t.Fatalf("StreamExportPersonalDataTables: %v", err)
+	}
+	if got := len(out[jobsSummaryEntry]); got != 4 {
+		t.Fatalf("jobs summary=%d; want all 4 kinds", got)
+	}
+	if jobsSummaryEntry != "jobs_summary.json" || jobsSummaryRPC != "export_job_counts" {
+		t.Errorf("entry/RPC drifted from the Edge Function's jobsSummarySpec")
+	}
+	if comp.Totals["jobs_summary"] != 4 {
+		t.Errorf("manifest count=%d; want 4", comp.Totals["jobs_summary"])
+	}
+	for _, o := range jobs.orders {
+		if o != "kind" {
+			t.Errorf("order=%q; want the summary's key", o)
+		}
+	}
+}
+
+// A database without the function yet (the worker released first) costs the
+// summary, not the export, and the manifest says so.
+func TestStreamExportPersonalDataTables_JobsSummaryUnreadableIsSaid(t *testing.T) {
+	jobs := &clampedTable{table: "rpc/" + jobsSummaryRPC, total: 4, failFromOffset: 0}
+	client := clampedServer(t, jobs)
+
+	out, comp, err := collectExportTables(client, context.Background(), "user-A")
+	if err != nil {
+		t.Fatalf("an unreadable summary must not fail the export: %v", err)
+	}
+	if len(out[jobsSummaryEntry]) != 0 {
+		t.Errorf("rows=%v; want none", out[jobsSummaryEntry])
+	}
+	if !slices.Contains(comp.Incomplete, "jobs_summary") {
+		t.Errorf("incomplete=%v; the unread summary must be named", comp.Incomplete)
 	}
 }
