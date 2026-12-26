@@ -5,7 +5,8 @@
 //
 // `strava.ts` imports `$app/env/public` and supabase-js, so it cannot
 // be executed under `tsx --test`; the grading it delegates to is pinned in
-// `strava_sync_result.test.ts`. What no test could see is the thing that
+// `strava_sync_result.test.ts`, and the OAuth callback it binds in
+// `strava_oauth_callback.test.ts`. What no test could see is the thing that
 // was actually wrong before decisions § 766: both call sites CAST the
 // function's body (`data as StravaSyncResult`), so every response —
 // throttled, truncated by an upstream error, stopped at the 20-page cap —
@@ -24,21 +25,33 @@ import {
 } from './strava_sync_result';
 
 const CLIENT = 'src/lib/integrations/strava.ts';
+const CALLBACK = 'src/lib/integrations/strava_oauth_callback.ts';
 const PAGE = 'src/routes/settings/integrations/+page.svelte';
 
 function read(path: string): string {
 	return readFileSync(resolve(path), 'utf-8');
 }
 
+function exportedBody(source: string, name: string): string {
+	const at = source.indexOf(`export async function ${name}(`);
+	assert.notEqual(at, -1, `${name} not found`);
+	const next = source.indexOf('\nexport ', at + 1);
+	return source.slice(at, next === -1 ? undefined : next);
+}
+
 test('every strava-import response is graded, never cast', () => {
 	const source = read(CLIENT);
 	const invocations = [...source.matchAll(/functions\.invoke\('strava-import'/g)];
 	assert.equal(invocations.length, 2, 'expected the connect + sync call sites');
-	assert.equal(
-		[...source.matchAll(/parseStravaSyncResult\(/g)].length,
-		2,
-		'both call sites must grade their body through parseStravaSyncResult',
+	// The sync site grades here; the connect site's body is graded by
+	// `completeStravaCallback`, which is unit-tested.
+	assert.match(
+		exportedBody(source, 'syncStrava'),
+		/return parseStravaSyncResult\(data\);/,
+		'syncStrava must grade its body through parseStravaSyncResult',
 	);
+	assert.match(read(CALLBACK), /return parseStravaSyncResult\(data\);/);
+	assert.doesNotMatch(read(CALLBACK), /as\s+StravaSyncResult/);
 	assert.doesNotMatch(
 		source,
 		/as\s+StravaSyncResult/,
@@ -64,29 +77,30 @@ test("the sync default is the shared constant, not a second literal of it", () =
 	);
 });
 
-test('the OAuth callback refuses before it spends the code', () => {
-	// RFC 6749 § 10.12. The state has to be consumed and compared BEFORE
-	// the code reaches the Edge Function — a check after the exchange has
-	// already linked the victim's session to the attacker's Strava account.
+test('the browser callback is the tested one, bound and nothing more', () => {
+	// The state check and the exchange are `completeStravaCallback`, which
+	// `strava_oauth_callback.test.ts` runs. This file cannot be run, so what
+	// is pinned here is that it adds no second path to the function: the
+	// connect invoke exists once, inside the binding, and sends the body the
+	// tested function built.
 	const source = read(CLIENT);
 	const body = source.slice(
 		source.indexOf('export async function completeStravaOAuth'),
 		source.indexOf('export async function syncStrava'),
 	);
 	assert.ok(body.length > 0, 'completeStravaOAuth not found — did it move?');
-
-	const consumed = body.indexOf('consumeStravaOAuthState()');
-	const refused = body.search(/if\s*\(!expected\s*\|\|\s*expected\s*!==\s*state\)/);
-	const exchanged = body.indexOf("functions.invoke('strava-import'");
-	assert.notEqual(consumed, -1, 'the stashed state must be consumed');
-	assert.notEqual(refused, -1, 'a missing or mismatched state must be refused');
-	assert.notEqual(exchanged, -1, 'the exchange must still happen');
-	assert.ok(consumed < refused, 'the state must be read before it is compared');
-	assert.ok(refused < exchanged, 'the refusal must precede the code exchange');
+	assert.match(body, /return completeStravaCallback\(searchParams, origin, \{/);
+	assert.match(body, /consumeState: \(\) => consumeOAuthState\(sessionStore\(\)\)/);
 	assert.match(
-		body.slice(refused, exchanged),
-		/throw new Error/,
-		'a mismatch must throw rather than fall through',
+		body,
+		/connect: \(body\) => \{\s*markListsStale\([^)]*\);\s*return supabase\.functions\.invoke\('strava-import', \{ body \}\);/,
+		'the connect binding must send the body completeStravaCallback built, unchanged',
+	);
+	assert.doesNotMatch(source, /action: 'connect'/, 'the connect body is built in strava_oauth_callback.ts only');
+	assert.match(
+		read(PAGE),
+		/if \(isStravaOAuthCallback\(params\)\) \{/,
+		'the page must hand a denied callback (error, no code) to completeStravaOAuth too',
 	);
 });
 

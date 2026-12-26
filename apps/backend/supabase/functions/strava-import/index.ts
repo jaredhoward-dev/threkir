@@ -4,7 +4,7 @@ import { checkRateLimit, checkRateLimitTiered } from '../_shared/rate_limit.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
-import { type StravaTokens, refreshStravaToken } from '../_shared/strava.ts';
+import { refreshStravaToken } from '../_shared/strava.ts';
 import {
 	deauthorizeStravaToken,
 	disconnectStravaLocally,
@@ -16,6 +16,7 @@ import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { isExactRedirectAllowed, parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
 import { backfill } from './backfill.ts';
 import { connectRefusal } from './connect_errors.ts';
+import { exchangeStravaCode } from './connect_exchange.ts';
 import { readLiveStravaTokens, storeStravaLink } from './connect_store.ts';
 import { accessTokenForSync } from './sync_token.ts';
 import {
@@ -306,27 +307,20 @@ async function handleConnect(
 		return connectRefusal('invalid_redirect_uri', 400);
 	}
 
-	const tokenResponse = await fetch('https://www.strava.com/oauth/token', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			client_id: Deno.env.get('STRAVA_CLIENT_ID'),
-			client_secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
-			code,
-			grant_type: 'authorization_code',
-		}),
+	const exchange = await exchangeStravaCode(code, {
+		id: Deno.env.get('STRAVA_CLIENT_ID'),
+		secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
 	});
-
-	if (!tokenResponse.ok) {
-		// Don't log Strava's response body — it can echo our client_id
-		// and partial code state, both of which are credential-adjacent
-		// and shouldn't sit in function logs. The status alone is
-		// enough to debug a real exchange failure.
-		console.error('strava-import: token exchange failed', { status: tokenResponse.status });
+	if (!exchange.ok) {
+		// The reason and the status are enough to debug a real exchange
+		// failure; Strava's body is never read into a log.
+		console.error('strava-import: token exchange failed', {
+			reason: exchange.reason,
+			status: exchange.reason === 'refused' ? exchange.status : undefined,
+		});
 		return connectRefusal('strava_token_exchange_failed', 502);
 	}
-
-	const tokens = (await tokenResponse.json()) as StravaTokens;
+	const tokens = exchange.tokens;
 
 	// Authoritative scope check, against Strava's response — not the
 	// client-claimed `scope` field (which a MITM on the redirect can

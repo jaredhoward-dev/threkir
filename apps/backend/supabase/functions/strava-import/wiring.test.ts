@@ -283,3 +283,22 @@ Deno.test('the sync reads tokens of a live link only', () => {
 	assert(start >= 0 && body.includes('readLiveStravaTokens('));
 	assert(!body.includes('get_integration_tokens'));
 });
+
+Deno.test('the connect exchanges its code through the tested exchange, after the redirect check', () => {
+	// `connect_exchange.test.ts` covers what Strava may answer. Here: the
+	// handler has no second, unchecked call to the token endpoint, a failed
+	// exchange is the coded refusal, and the code is not spent on a redirect
+	// the allow-list refused.
+	const start = SRC.indexOf('async function handleConnect(');
+	const body = SRC.slice(start, SRC.indexOf('\n}\n', start));
+	const exchanged = body.indexOf('await exchangeStravaCode(code, {');
+	assert(start >= 0 && exchanged >= 0, 'handleConnect must call exchangeStravaCode with the validated code');
+	assert(!/fetch\([^)]*oauth\/token/.test(SRC), 'index.ts must not call the token endpoint itself');
+	assert(
+		/if \(!exchange\.ok\) \{[\s\S]*?return connectRefusal\('strava_token_exchange_failed', 502\);\s*\}\s*const tokens = exchange\.tokens;/
+			.test(body),
+		'a failed exchange must answer strava_token_exchange_failed before the tokens are read',
+	);
+	const refused = body.indexOf("return connectRefusal('invalid_redirect_uri', 400);");
+	assert(refused >= 0 && refused < exchanged, 'the redirect allow-list must refuse before the exchange');
+});
