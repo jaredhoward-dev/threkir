@@ -352,6 +352,7 @@ insert into server_only (fn, keeps_service_role) values
   ('refresh_route_run_count', false),
   ('register_app_attest_key', true),
   ('remove_run_deleted_on_strava', true),
+  ('report_strava_deletion', true),
   ('review_run_signal_quality', true),
   ('revoke_unmet_distance_achievements', false),
   ('route_coverage_run_source', true),

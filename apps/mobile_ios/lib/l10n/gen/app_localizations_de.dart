@@ -6547,7 +6547,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht';
+      'Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9831,6 +9831,10 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Der Lauf wurde auf Strava gelöscht. Er wird deshalb innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst.';
 
   @override
   String get recentlyDeletedRestore => 'Wiederherstellen';

@@ -134,6 +134,19 @@ export async function handleStravaActivityEvent(
 	event: StravaActivityEvent,
 	capture: CaptureFailure,
 ): Promise<Response> {
+	if (event.aspect_type === 'delete') {
+		// Kept apart from the job until a worker takes the deletion up: one older
+		// than this function ends the job having done nothing (decisions § 3412).
+		const { error } = await supabase.rpc('report_strava_deletion', {
+			p_athlete_id: event.owner_id,
+			p_activity_id: event.object_id,
+			p_event_time: event.event_time,
+		});
+		if (error) {
+			console.error('strava-webhook: deletion not recorded (code):', error.code ?? 'unknown');
+			return Response.json({ error: 'record_failed' }, { status: 500 });
+		}
+	}
 	const jobId = await queueStravaEvent(supabase, event, JOB_HOLD_MS);
 	if (jobId === null) {
 		// No delivery of this event has been acknowledged, so Strava still has it.

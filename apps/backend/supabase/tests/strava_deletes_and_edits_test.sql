@@ -9,8 +9,11 @@
 --      about two days, tells the runner once, and erases it then, restored or
 --      not. A run whose fundraiser took money stays.
 --   4. With a switch off it is remembered, and acted on once it is on.
+--   5. A run restored from Recently deleted is followed, without taking the
+--      runner's own title for Strava's.
+--   6. A deletion no worker has taken up is queued again.
 begin;
-select plan(48);
+select plan(65);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5f000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -96,6 +99,32 @@ select private.sweep_strava_deletions();
 select is_empty($$ select 1 from runs where id = pg_temp.u('1') union all select 1 from deleted_items where item_id = pg_temp.u('1') $$,
   'and erases it after, restored or not');
 
+insert into runs (id, user_id, started_at, duration_s, distance_m, source, external_id, activity_type, is_public, metadata)
+select pg_temp.u(n::text), pg_temp.u('a1'), '2028-06-01T07:00:00Z', 1500, 5000, 'strava', 'strava:' || n, 'run', true,
+       '{"title": "Evening Run", "imported_at": "2028-06-01T08:00:00Z", "import_provenance": "recorded"}'
+  from generate_series(9, 10) n;
+select pg_temp.become(pg_temp.u('a1'));
+select move_to_trash('run', pg_temp.u('9'));
+select is((select gone_on_strava from list_deleted_items() where item_id = pg_temp.u('9')), false, 'a run deleted here is not said to be gone on Strava');
+select pg_temp.become(null);
+select is(remove_run_deleted_on_strava(pg_temp.u('a1'), 9, now(), true), 'already_deleted', 'a run already in Recently deleted stays there');
+select is((select content #>> '{runs,0,is_public}' from deleted_items where item_id = pg_temp.u('9')), 'false', 'to come back to the runner alone');
+select pg_temp.become(pg_temp.u('a1'));
+select is((select gone_on_strava from list_deleted_items() where item_id = pg_temp.u('9')), true, 'and Recently deleted can say a restore does not keep it');
+
+-- ── Restored with nothing held about it, as before 20280628140200 ──
+select move_to_trash('run', pg_temp.u('10'));
+select pg_temp.become(null);
+update deleted_items set content = jsonb_set(content, '{runs,0,metadata,title}', '"Mine"') where item_id = pg_temp.u('10');
+delete from private.followed_strava_activities where activity_id = 10 and user_id = pg_temp.u('a1');
+select pg_temp.become(pg_temp.u('a1'));
+select isnt(restore_deleted_item('run', pg_temp.u('10')), null, 'a run nothing is held about can be restored');
+select pg_temp.become(null);
+select results_eq($$ select name, activity_type, distance_m from private.followed_strava_activities where activity_id = 10 and user_id = pg_temp.u('a1') $$,
+  $$ values (null::text, null::text, null::numeric) $$, 'and is followed with nothing taken for Strava''s own');
+select is(pg_temp.edit(10, 'Theirs'), 'done', 'so an edit on Strava is not an error');
+select is((select metadata ->> 'title' from runs where id = pg_temp.u('10')), 'Mine', 'and the title the runner gave it stays');
+
 select remove_run_deleted_on_strava(pg_temp.u('a1'), 4, now() - interval '5 days', true);
 select ok((select erase_after > now() + interval '11 hours' from private.followed_strava_activities where activity_id = 4 and user_id = pg_temp.u('a1')),
   'an event that came days late still leaves half a day');
@@ -118,6 +147,31 @@ update private.feature_flags set enabled = true where name = 'strava_deletes';
 select private.sweep_strava_deletions();
 select is_empty($$ select 1 from runs where id = pg_temp.u('6') $$, 'until it is on');
 
+-- ── 6. A deletion no worker has taken up ──
+insert into integrations (user_id, provider, external_id) values (pg_temp.u('a1'), 'strava', '777');
+create function pg_temp.queued() returns integer language sql as
+$$ select count(*)::integer from jobs where kind = 'strava_event' and payload ->> 'owner_id' = '777' and payload ->> 'aspect_type' = 'delete' and status = 'queued' $$;
+select report_strava_deletion(778, 2, 1800000000);
+select is_empty($$ select 1 from private.reported_strava_deletions where athlete_id = 778 $$, 'a deletion for nobody linked here leaves nothing');
+select report_strava_deletion(777, 2, 1800000000);
+select report_strava_deletion(777, 2, 1800000000);
+select private.sweep_strava_deletions();
+select is(pg_temp.queued(), 0, 'a fresh report is left to the job the webhook queued');
+update private.reported_strava_deletions set reported_at = now() - interval '2 hours' where athlete_id = 777;
+select private.sweep_strava_deletions();
+select private.sweep_strava_deletions();
+select is(pg_temp.queued(), 1, 'one nobody took up is queued again, once at a time');
+select is((select (payload ->> 'object_id')::bigint from jobs where kind = 'strava_event' and payload ->> 'owner_id' = '777'), 2::bigint, 'for the same activity');
+update jobs set status = 'done' where kind = 'strava_event' and payload ->> 'owner_id' = '777';
+select private.sweep_strava_deletions();
+select is(pg_temp.queued(), 1, 'and again when a worker that knows nothing of deletions ended it');
+select is(remove_run_deleted_on_strava(pg_temp.u('a1'), 2, now(), false), 'ask_strava', 'a worker that takes it up');
+select is_empty($$ select 1 from private.reported_strava_deletions where athlete_id = 777 $$, 'ends the report');
+select report_strava_deletion(777, 2, 1800000000);
+update private.reported_strava_deletions set reported_at = now() - interval '31 days' where athlete_id = 777;
+select private.sweep_strava_deletions();
+select is_empty($$ select 1 from private.reported_strava_deletions where athlete_id = 777 $$, 'and none is held past 30 days');
+
 -- ── What is held goes with the run ──
 delete from runs where id = pg_temp.u('3');
 select private.forget_gone_strava_activities();
@@ -128,6 +182,7 @@ select has_index('private', 'followed_strava_activities', 'followed_strava_activ
 select pg_temp.become(pg_temp.u('a1'));
 set local role authenticated;
 select throws_ok($$ select remove_run_deleted_on_strava(pg_temp.u('a1'), 2, now(), true) $$, '42501', null, 'a runner cannot call it');
+select throws_ok($$ select report_strava_deletion(777, 2, 1800000000) $$, '42501', null, 'nor report a deletion');
 reset role;
 
 select * from finish();

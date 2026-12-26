@@ -9718,7 +9718,7 @@ abstract class AppLocalizations {
   /// Notification line for a run moved to Recently deleted because its activity was deleted on Strava
   ///
   /// In en, this message translates to:
-  /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days'**
+  /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it'**
   String get profileNotifStravaRunRemoved;
 
   /// Notification text for a refund the bank reversed, on an event order or a donation
@@ -14717,6 +14717,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{days, plural, =0{Less than a day left} one{{days} day left} other{{days} days left}}'**
   String recentlyDeletedDaysLeft(int days);
+
+  /// Recently deleted: on a run the runner deleted on Strava, and beside the result of restoring it; restoring does not keep it
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.'**
+  String get recentlyDeletedGoneOnStrava;
 
   /// Recently deleted: button that puts an item back
   ///

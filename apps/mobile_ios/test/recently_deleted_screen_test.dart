@@ -18,6 +18,7 @@ DeletedItem _item(
   DeletedItemKind kind,
   String? name, {
   Duration left = const Duration(days: 28),
+  bool goneOnStrava = false,
 }) =>
     DeletedItem(
       kind: kind,
@@ -26,6 +27,7 @@ DeletedItem _item(
       itemDate: null,
       deletedAt: _now.add(left).subtract(const Duration(days: 28)),
       expiresAt: _now.add(left),
+      goneOnStrava: goneOnStrava,
     );
 
 final _four = [
@@ -301,6 +303,23 @@ void main() {
     expect(api.calls.last, 'restore gym_routine:r');
     expect(find.text('Nothing here'), findsOneWidget);
     await _settleBanner(tester);
+  });
+
+  testWidgets('a run deleted on Strava is not promised to stay once restored',
+      (tester) async {
+    const note = 'It was deleted on Strava, so it is erased for good within '
+        '2 days, even if you restore it.';
+    final api = _FakeApi([
+      _item('x', DeletedItemKind.run, 'Tempo',
+          left: const Duration(hours: 40), goneOnStrava: true),
+      _four[1],
+    ]);
+    await _pump(tester, api);
+    expect(find.text(note), findsOneWidget);
+    await _tap(tester, _restore('run:x'));
+    expect(find.text('Tempo is restored. $note'), findsOneWidget);
+    await _settleBanner(tester);
+    expect(find.text(note), findsNothing);
   });
 
   testWidgets('a conflict keeps the item and says why on it', (tester) async {

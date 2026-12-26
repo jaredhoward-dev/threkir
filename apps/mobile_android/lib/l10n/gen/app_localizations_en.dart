@@ -6471,7 +6471,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days';
+      'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9718,6 +9718,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.';
 
   @override
   String get recentlyDeletedRestore => 'Restore';

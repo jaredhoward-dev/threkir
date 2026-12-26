@@ -59,6 +59,11 @@ test('a blank name reads as no name', () => {
 	assert.deepEqual(items.map((i) => i.name), [null, null, 'Oats']);
 });
 
+test('a run gone on Strava is marked, and a row from an older database is not', () => {
+	const { items } = deletedItemsPage([row({ item_kind: 'run', gone_on_strava: true }), row()], 20);
+	assert.deepEqual(items.map((i) => i.goneOnStrava), [true, false]);
+});
+
 test('a kind this build does not know is left out, and the page after it can still be read', () => {
 	const page = deletedItemsPage([row(), row({ item_kind: 'route', deleted_at: '2026-12-01T10:00:00.5+00:00' })], 2);
 	assert.deepEqual(page.items.map((i) => i.kind), ['food']);

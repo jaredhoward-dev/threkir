@@ -6003,7 +6003,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'Stravaでランを削除したため、ここからも削除されました。2日以内に完全に消去されます';
+      'Stravaでランを削除したため、ここからも削除されました。復元しても、2日以内に完全に消去されます';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9053,6 +9053,10 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Stravaで削除されたため、復元しても2日以内に完全に消去されます。';
 
   @override
   String get recentlyDeletedRestore => '元に戻す';

@@ -16,6 +16,11 @@
 --      deleted and tells the runner. Strava's API Policy § 6.3 gives 48 hours
 --      to stop showing it, so it does not get the usual 28 days.
 --   4. An hourly sweep erases it when that time is up, restored or not.
+--   5. The strava-webhook Edge Function writes each deletion to
+--      private.reported_strava_deletions before it queues the job. A worker
+--      older than remove_run_deleted_on_strava ends such a job having done
+--      nothing, so the report stays until a worker makes that call, and the
+--      sweep queues the job again while it does.
 --
 -- `strava_deletes` in private.feature_flags starts off (absent), and a run also
 -- needs both Recently deleted switches, or its removal could not be undone. A
@@ -26,7 +31,7 @@
 -- lock, this table, then the run. It is the order put_in_trash and a run save
 -- take them in.
 --
--- Locks (docs/backend/migration_locks.md): one new table, empty. Functions and
+-- Locks (docs/backend/migration_locks.md): two new tables, empty. Functions and
 -- cron rows otherwise.
 
 create table private.followed_strava_activities (
@@ -55,8 +60,23 @@ revoke all on private.followed_strava_activities from public, anon, authenticate
 comment on table private.followed_strava_activities is
   'What Strava last said about each run its link imported, to tell a field edited here from one edited there, and when the activity was deleted there. The server''s own; erased with the run (decisions § 3412).';
 
--- A restore puts back the same import, whose name the runner may have changed
--- since, so only a new import replaces what is held.
+create table private.reported_strava_deletions (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  activity_id bigint not null,
+  athlete_id bigint not null,
+  event_time bigint not null,
+  reported_at timestamptz not null default now(),
+  primary key (user_id, activity_id)
+);
+alter table private.reported_strava_deletions enable row level security;
+revoke all on private.reported_strava_deletions from public, anon, authenticated, service_role;
+
+comment on table private.reported_strava_deletions is
+  'Deletions Strava told us of that no worker has taken up yet; 30 days at most (decisions § 3412).';
+
+-- A restore puts back a run the runner may have changed since, so its values
+-- are not what Strava said: they replace nothing held, and with nothing held
+-- the fields stay empty.
 create or replace function private.follow_strava_activity()
 returns trigger
 language plpgsql
@@ -64,6 +84,12 @@ security definer
 set search_path = ''
 as $$
 begin
+  if current_setting('threkir.restoring_run', true) = 'on' then
+    insert into private.followed_strava_activities (user_id, activity_id, imported_at)
+    values (new.user_id, substring(new.external_id from '^strava:([0-9]{1,18})$')::bigint, new.metadata ->> 'imported_at')
+    on conflict (user_id, activity_id) do nothing;
+    return null;
+  end if;
   insert into private.followed_strava_activities as a
     (user_id, activity_id, imported_at, name, activity_type, started_at, distance_m, duration_s)
   values (new.user_id, substring(new.external_id from '^strava:([0-9]{1,18})$')::bigint,
@@ -284,11 +310,14 @@ begin
     end;
     -- Nobody else may see it if it is restored for the time that is left.
     perform public.narrow_trashed_strava_run(p_user_id, v_run_id, false, false, 'only_me');
-  elsif not exists (
-    select 1 from public.deleted_items d
-     where d.user_id = p_user_id and d.item_kind = 'run' and d.links ->> 'external_id' = 'strava:' || p_activity_id) then
-    delete from private.followed_strava_activities a where a.user_id = p_user_id and a.activity_id = p_activity_id;
-    return 'not_here';
+  else
+    perform public.narrow_trashed_strava_run(p_user_id, d.item_id, false, false, 'only_me')
+       from public.deleted_items d
+      where d.user_id = p_user_id and d.item_kind = 'run' and d.links ->> 'external_id' = 'strava:' || p_activity_id;
+    if not found then
+      delete from private.followed_strava_activities a where a.user_id = p_user_id and a.activity_id = p_activity_id;
+      return 'not_here';
+    end if;
   end if;
 
   update private.followed_strava_activities a
@@ -331,6 +360,8 @@ as $$
 declare
   v_row private.followed_strava_activities;
 begin
+  -- Whoever calls this knows deletions, and its own job is retried from here on.
+  delete from private.reported_strava_deletions d where d.user_id = p_user_id and d.activity_id = p_activity_id;
   v_row := private.lock_followed_strava_activity(p_user_id, p_activity_id);
   if v_row.user_id is null then
     return 'not_followed';
@@ -353,6 +384,52 @@ $$;
 
 revoke execute on function public.remove_run_deleted_on_strava(uuid, bigint, timestamptz, boolean) from public, anon, authenticated;
 grant execute on function public.remove_run_deleted_on_strava(uuid, bigint, timestamptz, boolean) to service_role;
+
+-- The Edge Function's record of a deletion, one row per runner the athlete is
+-- linked to. None linked: nothing here may be read or removed for the athlete.
+create or replace function public.report_strava_deletion(p_athlete_id bigint, p_activity_id bigint, p_event_time bigint)
+returns void
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  insert into private.reported_strava_deletions (user_id, activity_id, athlete_id, event_time)
+  select distinct i.user_id, p_activity_id, p_athlete_id, p_event_time
+    from public.integrations i
+   where i.provider = 'strava' and i.external_id = p_athlete_id::text and i.disconnected_at is null
+  on conflict (user_id, activity_id) do nothing;
+$$;
+
+revoke execute on function public.report_strava_deletion(bigint, bigint, bigint) from public, anon, authenticated;
+grant execute on function public.report_strava_deletion(bigint, bigint, bigint) to service_role;
+
+-- An hour is long past the job the Edge Function queued for the report, and
+-- 12 attempts is what that job has (STRAVA_EVENT_MAX_ATTEMPTS).
+create or replace function private.requeue_reported_strava_deletions()
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  delete from private.reported_strava_deletions d where d.reported_at < now() - interval '30 days';
+  insert into public.jobs (kind, payload, max_attempts)
+  select distinct on (d.athlete_id, d.activity_id) 'strava_event', jsonb_build_object(
+           'object_type', 'activity', 'object_id', d.activity_id, 'aspect_type', 'delete',
+           'owner_id', d.athlete_id, 'event_time', d.event_time), 12
+    from private.reported_strava_deletions d
+   where d.reported_at < now() - interval '1 hour'
+     and not exists (
+       select 1 from public.jobs j
+        where j.kind = 'strava_event' and j.status in ('queued', 'running')
+          and j.payload ->> 'aspect_type' = 'delete' and j.payload ->> 'object_id' = d.activity_id::text)
+   order by d.athlete_id, d.activity_id, d.event_time;
+end;
+$$;
+
+revoke execute on function private.requeue_reported_strava_deletions() from public, anon, authenticated, service_role;
 
 -- The run and its files for good. One restored meanwhile goes through the trash
 -- again, which gathers its files and refuses a run whose fundraiser has taken
@@ -403,6 +480,11 @@ declare
   v_row private.followed_strava_activities;
   v_count integer := 0;
 begin
+  begin
+    perform private.requeue_reported_strava_deletions();
+  exception when others then
+    raise warning 'sweep_strava_deletions: reports not queued again: % (%)', sqlerrm, sqlstate;
+  end;
   for v_due in
     select a.user_id, a.activity_id from private.followed_strava_activities a
      where a.deleted_on_strava_at is not null and a.kept_at is null
@@ -460,15 +542,18 @@ select cron.schedule('sweep-strava-deletions', '23 * * * *', $$select private.sw
 select cron.schedule('forget-gone-strava-activities', '41 5 * * *', $$select private.forget_gone_strava_activities()$$);
 
 -- From 20280422110000_deleted_items.sql, showing the earlier end a run deleted
--- on Strava has.
-create or replace function public.list_deleted_items(p_before timestamptz default null, p_limit integer default 100)
+-- on Strava has, and that restoring it does not keep it. Dropped first because
+-- its return columns change.
+drop function public.list_deleted_items(timestamptz, integer);
+create function public.list_deleted_items(p_before timestamptz default null, p_limit integer default 100)
 returns table (
   item_kind text,
   item_id uuid,
   name text,
   item_date timestamptz,
   deleted_at timestamptz,
-  expires_at timestamptz
+  expires_at timestamptz,
+  gone_on_strava boolean
 )
 language plpgsql
 stable
@@ -481,11 +566,11 @@ begin
   perform private.require_recently_deleted();
   return query
   select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at,
-         least(d.deleted_at + private.deleted_item_lifetime(), (
-           select a.erase_after from private.followed_strava_activities a
-            where a.user_id = v_uid and d.item_kind = 'run'
-              and d.links ->> 'external_id' = 'strava:' || a.activity_id))
+         least(d.deleted_at + private.deleted_item_lifetime(), s.erase_after), s.erase_after is not null
     from public.deleted_items d
+    left join private.followed_strava_activities s
+      on s.user_id = v_uid and d.item_kind = 'run' and s.kept_at is null
+     and d.links ->> 'external_id' = 'strava:' || s.activity_id
    where d.user_id = v_uid
      and d.deleted_at > now() - private.deleted_item_lifetime()
      and (p_before is null or d.deleted_at < p_before)
@@ -493,3 +578,6 @@ begin
    limit least(greatest(coalesce(p_limit, 100), 1), 200);
 end;
 $$;
+
+revoke execute on function public.list_deleted_items(timestamptz, integer) from public, anon;
+grant execute on function public.list_deleted_items(timestamptz, integer) to authenticated;
