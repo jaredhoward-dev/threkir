@@ -30,7 +30,8 @@ class StoredFood implements SyncEntry {
   /// of the row is what this device last read, and may be older than the
   /// server's. Null on an edit kept before this was recorded, which still
   /// pushes the whole row. On a pending create, what was changed after the
-  /// create was first sent (decisions § 3396).
+  /// create was first sent, and empty when it was only changed before
+  /// (decisions § 3396).
   final Set<String>? edited;
   @override
   final SyncState syncState;
@@ -328,12 +329,26 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
             },
           StoredFood(syncState: SyncState.pendingCreate, :final edited)
               when !isOnlyHere(id) =>
-            {...?edited, ...values.keys, ...clearing},
+            {
+              // Edited by an app version that did not record which columns.
+              ...edited ??
+                  (_editedSinceMade(existing)
+                      ? existing.row.keys
+                      : const <String>{}),
+              ...values.keys,
+              ...clearing,
+            },
+          StoredFood(syncState: SyncState.pendingCreate) => const {},
           _ => null,
         },
         lastModifiedAt: now,
       );
     });
+  }
+
+  static bool _editedSinceMade(StoredFood entry) {
+    final made = parseServerTimestamp(entry.row['created_at']);
+    return made == null || !entry.lastModifiedAt.isAtSameMomentAs(made);
   }
 
   /// Delete an entry. An entry that was never sent (pendingCreate)
@@ -472,7 +487,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     // Still the version first made here: an edit kept by an app version that
     // did not record it.
     final asMade = parseServerTimestamp(stored.row['created_at']);
-    if (stored.edited != null ||
+    if ((stored.edited?.isNotEmpty ?? false) ||
         (asMade != null && version.isAtSameMomentAs(asMade))) {
       return pushUpdate(api, stored);
     }

@@ -485,6 +485,40 @@ void main() {
       expect(server.foods[id]!['calories'], 250);
     });
 
+    test('an edit after the app update carries the one made before it',
+        () async {
+      final held = store.rowsById[id]!;
+      await store.persist(StoredFood(
+        row: {...held.row, 'calories': 250.0},
+        syncState: SyncState.pendingCreate,
+        lastModifiedAt: held.lastModifiedAt.add(const Duration(seconds: 1)),
+      ));
+      await store.updateLocal(id, itemName: 'Porridge');
+      await store.syncWithServer(server);
+      expect(server.foods[id]!['item_name'], 'Porridge');
+      expect(server.foods[id]!['calories'], 250);
+    });
+
+    test('an edit from before the first send is not sent over a newer one',
+        () async {
+      id = (await store.createLocal(
+        startedAt: DateTime.utc(2026, 6, 2),
+        itemName: 'Rice',
+        proteinG: 5,
+      ))
+          .id;
+      await store.updateLocal(id, calories: 200);
+      server.loseAnswer = true;
+      await store.syncWithServer(server);
+      server.loseAnswer = false;
+      editElsewhere();
+      await store.updateLocal(id, itemName: 'Brown rice');
+      await store.syncWithServer(server);
+      expect(server.foods[id]!['item_name'], 'Brown rice');
+      expect(server.foods[id]!['calories'], 200);
+      expect(server.foods[id]!['protein_g'], 25);
+    });
+
     test('a restored backup sends its unsent edit and nothing older', () async {
       await store.syncWithServer(server);
       final asSent = store.rowsById[id]!.toJson();
