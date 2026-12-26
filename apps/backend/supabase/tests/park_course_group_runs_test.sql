@@ -1,5 +1,6 @@
--- Pins 20280614100000: park_course_group_runs, the read behind the group runs
--- a park page and a course page list (decisions § 3339,
+-- Pins 20280614100000 and 20280616100000: park_course_group_runs, the read
+-- behind the group runs a park page and a course page list (decisions § 3339
+-- and § 3365,
 -- docs/features/park_courses.md § Group runs on a course).
 --
 --   * a posted run is not returned to a runner its host blocked, nor to a
@@ -14,6 +15,11 @@
 --   * the candidates are what can still be ahead: a one-off already run and a
 --     series past its until-date are not returned, and another course's run
 --     is not;
+--   * order and cut are by the next occurrence: a one-off tomorrow comes
+--     before 100 series that started years ago, a called-off next occurrence
+--     moves its series back, and a series with no occurrence left (count used
+--     up, or every remaining one called off) is not returned; a series with no
+--     timezone is never dropped, and one that has ended comes last;
 --   * the function is SECURITY INVOKER and capped at 100 rows, the bound the
 --     clients' follow-up in-filter leans on.
 --
@@ -21,7 +27,7 @@
 -- the other suites.
 
 begin;
-select plan(21);
+select plan(30);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at) values
   ('9c6a0000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'host@pcgr.local', '', now(), now()),
@@ -163,7 +169,7 @@ select is(
 select is(
   (select count(*)::int from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000001']::uuid[])
     where id = '9c6a2222-0000-0000-0000-000000000005'),
-  0, 'another course''s run is not returned for this course');
+  0, 'another course''s run is left out of this course''s list');
 select is(
   (select array_agg(park_course_id order by park_course_id)
      from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000001',
@@ -226,6 +232,119 @@ select is(
 select is(
   (select count(*)::int from park_course_group_runs(null)),
   0, 'no course ids returns no rows');
+reset role;
+
+-- ── Ordered by, and cut on, the next occurrence ──────────────────────────────
+--
+-- All on the ridge loop, which so far has one one-off in 4 days. No series
+-- starts a multiple of 7 days from now, so none has an occurrence at this very
+-- second. The comment on each row is its next occurrence.
+
+set local timezone to 'UTC';
+update private.feature_flags set enabled = true where name = 'clubless_group_runs';
+
+insert into events (id, club_id, author_id, title, category, starts_at, timezone, is_public,
+                    recurrence_freq, recurrence_count, park_course_id)
+select v.id::uuid, '9c6a1111-0000-0000-0000-000000000001', '9c6a0000-0000-0000-0000-000000000001',
+       v.title, 'run', date_trunc('second', now()) + v.start_in, v.timezone, true,
+       v.freq, v.occurrences, '9c6a5555-0000-0000-0000-000000000002'
+  from (values
+    ('9c6a2222-0000-0000-0000-000000000011', 'Count used up', interval '-15 days', 'UTC', 'weekly', 3),             -- none
+    ('9c6a2222-0000-0000-0000-000000000012', 'One left of its count', interval '-15 days', 'UTC', 'weekly', 4),     -- 6 days
+    ('9c6a2222-0000-0000-0000-000000000013', 'Started years ago', interval '-2095 days', 'UTC', 'weekly', null),    -- 5 days
+    ('9c6a2222-0000-0000-0000-000000000014', 'Next one called off', interval '-6 days', 'UTC', 'weekly', null),     -- 8 days
+    ('9c6a2222-0000-0000-0000-000000000015', 'Last one called off', interval '-15 days', 'UTC', 'weekly', 4),       -- none
+    ('9c6a2222-0000-0000-0000-000000000016', 'One-off called off', interval '2 days', 'UTC', null, null),           -- none
+    ('9c6a2222-0000-0000-0000-000000000017', 'No timezone', interval '-4 days', null, 'weekly', null),              -- 3 days
+    ('9c6a2222-0000-0000-0000-000000000018', 'No timezone, count used up', interval '-29 days', null, 'weekly', 2)  -- none
+  ) as v(id, title, start_in, timezone, freq, occurrences);
+
+insert into event_exceptions (event_id, instance_start, cancelled_by)
+select e.id, e.starts_at + v.after_start, '9c6a0000-0000-0000-0000-000000000001'
+  from (values
+    ('9c6a2222-0000-0000-0000-000000000014', interval '7 days'),
+    ('9c6a2222-0000-0000-0000-000000000015', interval '21 days'),
+    ('9c6a2222-0000-0000-0000-000000000016', interval '0 days')
+  ) as v(id, after_start)
+  join events e on e.id = v.id::uuid;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"9c6a0000-0000-0000-0000-000000000004","role":"authenticated"}';
+select is(
+  (select count(*)::int from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[])
+    where id = '9c6a2222-0000-0000-0000-000000000011'),
+  0, 'a series that has used up its recurrence_count is left out');
+select is(
+  (select count(*)::int from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[])
+    where id = '9c6a2222-0000-0000-0000-000000000015'),
+  0, 'a series whose only remaining occurrence is called off is left out');
+select is(
+  (select count(*)::int from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[])
+    where id = '9c6a2222-0000-0000-0000-000000000016'),
+  0, 'a one-off that is called off is left out');
+select is(
+  (select array_agg(r.id order by r.n)
+     from (select id, row_number() over () as n from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[])) r),
+  array[
+    '9c6a2222-0000-0000-0000-000000000017',
+    '9c6a2222-0000-0000-0000-000000000005',
+    '9c6a2222-0000-0000-0000-000000000013',
+    '9c6a2222-0000-0000-0000-000000000012',
+    '9c6a2222-0000-0000-0000-000000000014',
+    '9c6a2222-0000-0000-0000-000000000018'
+  ]::uuid[],
+  'runs come back by next occurrence, not first start: a called-off one moves its series back, and an ended series with no timezone comes last');
+reset role;
+
+-- A hundred series that started years ago, each next on in 3 days, then a club
+-- one-off tomorrow and a posted run in 12 hours.
+insert into events (club_id, author_id, title, category, starts_at, timezone, is_public,
+                    recurrence_freq, park_course_id)
+select '9c6a1111-0000-0000-0000-000000000001', '9c6a0000-0000-0000-0000-000000000001',
+       'Old series ' || n, 'run', date_trunc('second', now()) - interval '2097 days', 'UTC', true,
+       'weekly', '9c6a5555-0000-0000-0000-000000000002'
+  from generate_series(1, 100) n;
+
+insert into events (id, club_id, author_id, title, category, starts_at, timezone, is_public,
+                    meet_label, meet_lat, meet_lng, park_course_id)
+values
+  ('9c6a2222-0000-0000-0000-000000000021', '9c6a1111-0000-0000-0000-000000000001', '9c6a0000-0000-0000-0000-000000000001',
+   'Ridge one-off tomorrow', 'run', now() + interval '1 day', 'UTC', true, null, null, null,
+   '9c6a5555-0000-0000-0000-000000000002'),
+  ('9c6a2222-0000-0000-0000-000000000022', (select club_id from events where id = (select id from pcgr where k = 'run')),
+   '9c6a0000-0000-0000-0000-000000000001',
+   'Ridge posted run', 'run', now() + interval '12 hours', 'UTC', true, 'Ridge car park', -63.00, -130.00,
+   '9c6a5555-0000-0000-0000-000000000002');
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"9c6a0000-0000-0000-0000-000000000004","role":"authenticated"}';
+select is(
+  (select array_agg(r.id order by r.n)
+     from (select id, row_number() over () as n from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[])) r
+    where r.n <= 2),
+  array['9c6a2222-0000-0000-0000-000000000022', '9c6a2222-0000-0000-0000-000000000021']::uuid[],
+  'new one-offs come before 100 series that started years ago');
+select is(
+  (select count(*)::int from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[])),
+  100, 'a crowded course returns 100 rows');
+select is(
+  (select count(*)::int from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[])
+    where id = '9c6a2222-0000-0000-0000-000000000005'),
+  0, 'the runs the cap leaves out are the ones furthest ahead');
+reset role;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"9c6a0000-0000-0000-0000-000000000002","role":"authenticated"}';
+select is(
+  (select id from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[]) limit 1),
+  '9c6a2222-0000-0000-0000-000000000021'::uuid, 'on a crowded course, a runner the host blocked gets the club one-off first, not the posted run');
+reset role;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"9c6a0000-0000-0000-0000-000000000003","role":"authenticated"}';
+select is(
+  (select id from park_course_group_runs(array['9c6a5555-0000-0000-0000-000000000002']::uuid[]) limit 1),
+  '9c6a2222-0000-0000-0000-000000000021'::uuid, 'on a crowded course, a runner who blocked the host gets the club one-off first, not the posted run');
 reset role;
 
 select * from finish();

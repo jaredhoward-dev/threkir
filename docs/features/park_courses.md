@@ -1610,9 +1610,12 @@ course from the run* below).
     select of § 3028). It is SECURITY INVOKER, so which events a reader gets
     is still the `events` and `clubs` policies' answer: a signed-out reader
     gets public events of public clubs that are not hidden, a member also
-    their club's members-only events. It returns the candidates for up to
-    100 courses, a one-off not yet started or a series not past its
-    until-date, soonest start first, at most 100; a series is one row at its
+    their club's members-only events. It returns, for up to 100 courses, the
+    runs with an occurrence left that is not called off, soonest next
+    occurrence first, at most 100, so a series that has ended takes no place
+    and a new one-off is not behind old series (migration `20280616100000`,
+    decisions § 3365). A series with no timezone is placed by its UTC
+    expansion, and comes last if that has ended. A series is one row at its
     next occurrence not called off (`nextLiveInstance` over
     `event_exceptions`, read by the client), as the club Events tab picks
     it. A one-off that has started is dropped.
