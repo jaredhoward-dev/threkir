@@ -11,7 +11,7 @@
 --      edits and a save of a live one still work. Nor is one whose delete came
 --      before its first save, for an hour.
 begin;
-select plan(50);
+select plan(51);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5d000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -49,6 +49,8 @@ insert into run_photos (id, run_id, owner_id, storage_path, thumb_512_path) valu
   (pg_temp.u('32'), pg_temp.u('10'), pg_temp.u('a1'), '', null),
   (pg_temp.u('33'), pg_temp.u('11'), pg_temp.u('a1'), pg_temp.f('a1', '33', '.jpg'), null);
 
+insert into private.held_strava_activities (run_id, user_id, kind, run) values (pg_temp.u('19'), pg_temp.u('a1'), 'ride', '{}');
+
 create temporary table files (bucket text, name text, age interval, why text);
 insert into files values
   ('runs', pg_temp.f('a1', '1', '.json.gz'), '31 days', 'stray'),
@@ -59,6 +61,7 @@ insert into files values
   ('run-photos', pg_temp.f('a1', '2', '_512.webp'), '31 days', 'stray'),
   ('runs', pg_temp.f('a1', '10', '.json.gz'), '60 days', 'a live run'),
   ('runs', pg_temp.f('a1', '11', '.json.gz'), '60 days', 'a run in the trash'),
+  ('runs', pg_temp.f('a1', '19', '.json.gz'), '60 days', 'an activity put aside'),
   ('runs', pg_temp.f('a1', '12', '.json.gz'), '29 days', 'written lately'),
   ('runs', pg_temp.f('a1', '13', '.json.gz'), '60 days', 'one of its files written lately'),
   ('runs', pg_temp.f('a1', '13', '.hr.json.gz'), '1 day', 'one of its files written lately'),
@@ -102,6 +105,8 @@ select is((select known from private.run_file_ids('runs', pg_temp.f('a1', '1', '
 
 -- Each reason to leave a run, on its own.
 savepoint reasons;
+delete from private.held_strava_activities;
+select ok(exists (select 1 from private.stray_run_files() where file_id = pg_temp.u('19')), 'an activity no longer put aside does not hold its map');
 delete from data_export_jobs where user_id = pg_temp.u('b2');
 select ok(exists (select 1 from private.stray_run_files() where file_id = pg_temp.u('17')), 'an export that has ended no longer holds them');
 delete from jobs;

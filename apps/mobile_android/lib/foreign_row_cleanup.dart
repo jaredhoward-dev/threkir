@@ -129,9 +129,13 @@ class ForeignRowCleanup {
   // A run or an edit still to be sent is not one either, whoever the server
   // says holds its id: an activity an older build imported has the same id in
   // every account, and a coach can read the athlete's row (decisions § 3415).
+  // Nor is one whose heart rate waits here: this is the only copy of it.
   Future<void> _reconcileRuns(ApiClient api, String userId) async {
+    var heartRate = runStore.waitingHeartRateIds;
     bool sent(String id) =>
-        runStore.isSynced(id) && runStore.pendingEdit(id) == null;
+        runStore.isSynced(id) &&
+        runStore.pendingEdit(id) == null &&
+        !heartRate.contains(id);
     final synced = {
       for (final s in runStore.summaries)
         if (sent(s.id)) s.id,
@@ -146,6 +150,7 @@ class ForeignRowCleanup {
       ownedIds: owned,
     );
     // Asked again: a row edited since the snapshot is unsent work.
+    heartRate = runStore.waitingHeartRateIds;
     final drop = plan.drop.where(sent).toSet();
     if (drop.isEmpty) return;
     debugPrint('ForeignRowCleanup: dropping ${drop.length} foreign runs');

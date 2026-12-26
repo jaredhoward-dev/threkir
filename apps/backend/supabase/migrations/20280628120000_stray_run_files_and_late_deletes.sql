@@ -111,6 +111,8 @@ as $$
        when 'runs' then
          not exists (select 1 from public.runs r where r.id = g.file_id)
          and not exists (select 1 from public.deleted_items d where d.item_kind = 'run' and d.item_id = g.file_id)
+         -- Put aside, not deleted: private.restore_held_strava_activities needs its map.
+         and not exists (select 1 from private.held_strava_activities h where h.run_id = g.file_id)
        else
          -- By id too: the phone makes the row first and names its file last.
          not exists (select 1 from public.run_photos p where p.id = g.file_id)
