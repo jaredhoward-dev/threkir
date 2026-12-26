@@ -3454,7 +3454,7 @@ export const messages = {
 	"courseClaim.add": "Adicionar à classificação",
 	"courseClaim.addAria": "Adicionar à classificação: {course}",
 	"courseClaim.privateNote": "Este tempo só é visível para si. Adicione-o para que apareça na classificação do percurso.",
-	"courseClaim.closed": "Este percurso está fechado neste momento, por isso a sua classificação não aceita tempos novos. O seu tempo fica nesta corrida.",
+	"courseClaim.closed": "Este percurso está fechado neste momento, por isso a classificação do percurso não aceita tempos novos. O seu tempo fica nesta corrida.",
 	"courseClaim.gone": "Não é possível adicionar este tempo a partir daqui. Pode já estar na classificação: recarregue a página para verificar.",
 	"courseClaim.failed": "Não foi possível adicionar o seu tempo à classificação. Verifique a ligação e tente de novo.",
 	"courseClaim.addedOnBoard": "Adicionado. O seu tempo em {course} está na classificação.",

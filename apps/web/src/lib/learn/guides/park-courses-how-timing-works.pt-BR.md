@@ -33,7 +33,7 @@ Isso também protege a trilha. Cortar zigue-zagues causa erosão, e os parques t
 
 Cada classificação tem uma temporada: o ano civil *no fuso horário do próprio parque*. As classificações recomeçam à meia-noite de 1º de janeiro onde o parque fica, seja qual for o fuso do seu celular. Uma corrida que começa às 22:00 de 31 de dezembro em um parque da Virgínia conta para aquele ano.
 
-Uma nova temporada a cada janeiro dá a todos uma nova chance de se classificar, e a classificação de todos os tempos guarda os recordes.
+Uma nova temporada a cada janeiro dá a todos uma nova chance de conquistar uma posição, e a classificação de todos os tempos guarda os recordes.
 
 ## Uma classificação nova todo mês
 

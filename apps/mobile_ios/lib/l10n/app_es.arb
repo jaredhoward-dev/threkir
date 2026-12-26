@@ -806,7 +806,7 @@
   "runNoDistanceTitle": "No se registró distancia",
   "runNoDistanceBody": "Esta carrera no obtuvo señal GPS ni distancia por pasos. ¿Guardarla solo con el tiempo o descartarla?",
   "runNoDistanceSaveTimeOnly": "Guardar solo el tiempo",
-  "runBackgroundLocationPaused": "El seguimiento se pausó mientras no estabas: el tiempo siguió corriendo y no se perdió nada, pero la distancia fuera de pantalla no se contó. Para seguir en segundo plano, elige «Permitir siempre» (o «Permitir todo el tiempo») en Ubicación.",
+  "runBackgroundLocationPaused": "El seguimiento se pausó mientras no estabas: el tiempo siguió corriendo y no se perdió nada, pero la distancia fuera de pantalla no se contó. Para registrar en segundo plano, elige «Permitir siempre» (o «Permitir todo el tiempo») en Ubicación.",
   "runPreciseLocationOff": "La ubicación exacta está desactivada — el mapa y la distancia GPS de esta carrera faltarán o serán muy imprecisos, pero el tiempo se sigue registrando. Activa la ubicación exacta en Ajustes para una traza precisa.",
   "runGpsSensorFailed": "Grabando sin GPS — no se pudo iniciar el sensor.",
   "runWorkoutAbandonedBand": "Entrenamiento abandonado · corriendo libre",

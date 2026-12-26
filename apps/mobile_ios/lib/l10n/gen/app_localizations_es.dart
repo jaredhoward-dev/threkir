@@ -3125,7 +3125,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'El seguimiento se pausó mientras no estabas: el tiempo siguió corriendo y no se perdió nada, pero la distancia fuera de pantalla no se contó. Para seguir en segundo plano, elige «Permitir siempre» (o «Permitir todo el tiempo») en Ubicación.';
+      'El seguimiento se pausó mientras no estabas: el tiempo siguió corriendo y no se perdió nada, pero la distancia fuera de pantalla no se contó. Para registrar en segundo plano, elige «Permitir siempre» (o «Permitir todo el tiempo») en Ubicación.';
 
   @override
   String get runPreciseLocationOff =>

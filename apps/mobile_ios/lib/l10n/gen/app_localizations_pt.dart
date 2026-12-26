@@ -41582,7 +41582,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get runSegEffortsRankUnknown => 'Classificação indisponível';
+  String get runSegEffortsRankUnknown => 'Posição indisponível';
 
   @override
   String get runSegEffortsStateExcluded => 'Excluído';
