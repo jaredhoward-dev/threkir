@@ -104,6 +104,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   bool _attemptsRead = false;
   Timer? _recheckTimer;
   int _rechecks = 0;
+  bool _recheckReading = false;
   final _opening = SingleFlight();
   final Set<String> _appealed = {};
   bool _changingActivity = false;
@@ -119,10 +120,13 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onHide: () {
+        _recheckTimer?.cancel();
+        _recheckTimer = null;
         _rescoreTimer?.cancel();
         _rescoreTimer = null;
       },
       onShow: () {
+        if (_recheckOwed && _recheckTimer == null) unawaited(_recheck());
         if (!_rescorePending || _rescoreTimer != null) return;
         _startRescoreTimer();
         unawaited(_checkRescore());
@@ -188,15 +192,26 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
         attempts: _attempts.length,
       );
 
+  bool get _inBackground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused;
+  }
+
+  bool get _recheckOwed =>
+      !_recheckReading &&
+      _rechecks < kCourseTimeRecheckCap &&
+      _courseTimeStatus == CourseTimeStatus.pending;
+
   /// One read later while the line says pending: never more than
-  /// [kCourseTimeRecheckCap], none once it stops being pending, none after
-  /// dispose. L4: a failure here only ends the rechecks.
+  /// [kCourseTimeRecheckCap], none once it stops being pending, none in the
+  /// background (the return reads at once), none after dispose. L4: a failure
+  /// here only ends the rechecks.
   void _scheduleRecheck() {
     try {
       _recheckTimer?.cancel();
       _recheckTimer = null;
-      if (_rechecks >= kCourseTimeRecheckCap) return;
-      if (_courseTimeStatus != CourseTimeStatus.pending) return;
+      if (_inBackground || !_recheckOwed) return;
       _recheckTimer = Timer(widget.recheckInterval, _recheck);
     } catch (e) {
       debugPrint('run course time recheck not scheduled: $e');
@@ -212,6 +227,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     _recheckTimer = null;
     if (!mounted) return;
     _rechecks++;
+    _recheckReading = true;
     final before = _timesShown;
     try {
       await _readAll();
@@ -221,6 +237,8 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
       }
     } catch (e) {
       debugPrint('run course time recheck failed: $e');
+    } finally {
+      _recheckReading = false;
     }
     if (mounted) _scheduleRecheck();
   }
@@ -246,11 +264,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     if (_rescoreWatched) return;
     _rescoreWatched = true;
     _rescoreChecks = 0;
-    final state = WidgetsBinding.instance.lifecycleState;
-    if (state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused) {
-      return;
-    }
+    if (_inBackground) return;
     _startRescoreTimer();
   }
 
@@ -273,7 +287,8 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   }
 
   /// Reads the times again once the re-score has written them, or at
-  /// [kCourseTimeRecheckCap], when they show what reopening the run would.
+  /// [kCourseTimeRecheckCap], when they show what reopening the run would. A
+  /// times read that fails before the cap leaves the next check to try again.
   Future<void> _checkRescore() async {
     if (_rescoreReading || !_rescorePending) return;
     _rescoreReading = true;
@@ -289,33 +304,38 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
                 .timeout(kCourseScoredReadTimeout) ||
             done;
       }
+      if (!done || !mounted || !_rescoreWatched) return;
+      final (_, landed) = await (_load(), _loadTimes()).wait;
+      if (!mounted) return;
+      if (!landed && _rescoreChecks < kCourseTimeRecheckCap) return;
+      _rescoreTimer?.cancel();
+      _rescoreTimer = null;
+      _rescoreChecks = kCourseTimeRecheckCap;
+      widget.onCourseTimeLanded?.call();
     } catch (e) {
       debugPrint('run course re-score check failed: $e');
     } finally {
       _rescoreReading = false;
     }
-    if (!done || !mounted || !_rescoreWatched) return;
-    _rescoreTimer?.cancel();
-    _rescoreTimer = null;
-    _rescoreChecks = kCourseTimeRecheckCap;
-    await Future.wait([_load(), _loadTimes()]);
-    if (mounted) widget.onCourseTimeLanded?.call();
   }
 
-  Future<void> _loadTimes() async {
-    if (widget.api.userId == null) return;
+  /// True when the read landed.
+  Future<bool> _loadTimes() async {
+    if (widget.api.userId == null) return false;
     try {
       final rows = await widget.api
           .fetchRunParkCourseTimes(widget.runId)
           .timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _times = [for (final r in rows) RunParkCourseTime.fromRow(r)];
         _timesRead = true;
       });
       _syncRescoreWatch();
+      return true;
     } catch (e) {
       debugPrint('run park course attempts: times read failed: $e');
+      return false;
     }
   }
 

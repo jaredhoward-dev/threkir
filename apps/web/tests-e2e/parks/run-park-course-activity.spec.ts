@@ -150,6 +150,44 @@ test.describe('run detail park course activity fix', () => {
 		await expect(page.getByTestId('run-park-course-chip')).toContainText(courseName);
 	});
 
+	test('a times read that fails after the re-score is made again at the next check', async ({ page, mockRoute }) => {
+		let stampReads = 0;
+		await mockRoute(page, '**/rest/v1/global_segment_efforts?select=id%2Cserver_matched_at*', async (route) => {
+			await route.fallback();
+			stampReads++;
+		});
+		await mockRoute(page, '**/rest/v1/rpc/run_park_courses_scored*', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: 'true' }),
+		);
+		let failNext = false;
+		await mockRoute(page, '**/rest/v1/rpc/run_park_course_times*', (route) => {
+			if (!failNext) return route.fallback();
+			failNext = false;
+			return route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"boom"}' });
+		});
+		await page.clock.install();
+		await page.goto(`/runs/${runId}`);
+		const note = page.getByTestId('run-park-course-standing-note');
+		await note.getByTestId('run-park-course-activity').click({ timeout: 20_000 });
+		await expect.poll(() => stampReads).toBe(1);
+		await page.getByTestId('park-course-activity-submit').click();
+		await expect(note).toContainText('Your course times are being checked again');
+
+		const { error } = await getAdminClient()
+			.from('global_segment_efforts')
+			.update({ server_matched_at: new Date().toISOString() })
+			.eq('run_id', runId!);
+		if (error) throw error;
+		failNext = true;
+		await page.clock.fastForward(30_000);
+		await expect(page.getByTestId('run-park-courses-error')).toBeVisible({ timeout: 20_000 });
+		await expect(note).toContainText('Your course times are being checked again');
+
+		await page.clock.fastForward(30_000);
+		await expect(note).toHaveCount(0, { timeout: 20_000 });
+		await expect(page.getByTestId('run-park-course-chip')).toContainText(courseName);
+	});
+
 	test('closing the dialog without saving gives focus back to its button', async ({ page }) => {
 		await page.goto(`/runs/${runId}`);
 		const change = page.getByTestId('run-park-course-activity');
