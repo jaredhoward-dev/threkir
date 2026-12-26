@@ -1900,7 +1900,7 @@ void main() {
     test('a route file path is built only in _routeFile', () {
       // Reason: an id comes from imported files, backups, server rows and
       // share hand-offs; a path built from one anywhere else skips the check
-      // that keeps it inside the store's folder (§ 3330).
+      // that keeps it inside the store's folder (§ 3335).
       final source = File('lib/local_route_store.dart').readAsStringSync();
       final built = RegExp(
               r'''File\(\s*['"]\$\{[^}]*\}/\$(?:\{([^}]*)\}|(\w+))''')

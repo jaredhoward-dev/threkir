@@ -800,7 +800,7 @@ straight from a `string` into their unions ([§ 1364](decisions.md)).
 
 ## Local stores — a file named after an id goes through one check
 
-A store that names a file after an id builds that name through one helper, and the helper refuses an id that cannot name one file in the store's own folder: empty, `.`, `..`, one holding `/`, `\` or a control character, or the name of one of the store's own sidecar files (decisions § 3330). `LocalRouteStore` does this in `_routeFile`; `LocalRunStore` is owed (followups), and the other per-id stores have not been checked.
+A store that names a file after an id builds that name through one helper, and the helper refuses an id that cannot name one file in the store's own folder: empty, `.`, `..`, one holding `/`, `\` or a control character, or the name of one of the store's own sidecar files (decisions § 3335). `LocalRouteStore` does this in `_routeFile`; `LocalRunStore` is owed (followups), and the other per-id stores have not been checked.
 
 ## Local stores — a directory transition is serialised, not just atomic
 

@@ -306,7 +306,7 @@ refuses such an id itself, whoever hands it one, along with an empty id, `.`,
 keeps for itself: a single save throws and writes nothing, and a batch from
 the server skips that row and keeps the rest. An id the restore's own check
 lets through and the store refuses is reported as a route that failed to
-restore ([decisions § 3330](../architecture/decisions.md)). The run store does
+restore ([decisions § 3335](../architecture/decisions.md)). The run store does
 not check yet (followups).
 
 ## `routes.json`, `goals.json`, `profile.json`

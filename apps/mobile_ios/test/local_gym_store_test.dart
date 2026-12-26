@@ -1368,7 +1368,7 @@ void main() {
     }
 
     test('known gap: a store that has only pushed its own workouts reads '
-        'complete until a restart (followups, decisions § 3329)', () async {
+        'complete until a restart (followups, decisions § 3334)', () async {
       await store.createLocal(
           title: 'Offline', startedAt: DateTime.utc(2026, 6, 1));
       final loaded = await restarted();
