@@ -376,9 +376,13 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   StoredRoutine asSynced(StoredRoutine entry) =>
       entry._copy(syncState: SyncState.synced, baseModifiedAt: null);
 
+  /// Keeps the version an edit was made on: the account may still hold the
+  /// routine, and a create alone would leave it there and drop the edit.
   @override
-  StoredRoutine asPendingCreate(StoredRoutine entry) =>
-      entry._copy(syncState: SyncState.pendingCreate, baseModifiedAt: null);
+  StoredRoutine asPendingCreate(StoredRoutine entry) => entry._copy(
+        syncState: SyncState.pendingCreate,
+        baseModifiedAt: entry.baseModifiedAt,
+      );
 
   /// Live routines (excludes tombstones), most-recently-modified first —
   /// the library order, matching web `fetchGymRoutines`.
@@ -677,6 +681,9 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     );
   }
 
+  /// A create sent before may have landed with its answer lost. With no edit
+  /// here since, the routine is left as the account has it, and this copy takes
+  /// that version (decisions § 3391).
   @override
   Future<void> pushCreate(ApiClient api, StoredRoutine stored) async {
     // An edit since the create was first sent. If that create landed, writing
@@ -685,12 +692,19 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         await _save(api, stored) != GymRoutineSaveStatus.gone) {
       return;
     }
-    await api.createGymRoutine(
+    final landed = await api.createGymRoutine(
       id: stored.id,
       title: stored.title,
       notes: stored.notes,
       lastModifiedAt: stored.lastModifiedAt,
       exercises: _exercisesToInput(stored.exercises),
+    );
+    if (landed.lastModifiedAt.isAtSameMomentAs(stored.lastModifiedAt)) return;
+    final latest = await api.fetchGymRoutineDetail(stored.id);
+    if (latest == null) return;
+    await changeRow(
+      stored.id,
+      (existing) => identical(existing, stored) ? _fromServer(latest) : null,
     );
   }
 
