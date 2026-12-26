@@ -87,6 +87,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   /// The author, or a routine built on this phone that has none yet.
   bool _isMine = false;
   bool _resolving = false;
+  bool _askingForDraft = false;
   List<ClubView> _adminClubs = const [];
   String _publishingTo = '';
   bool _publishBusy = false;
@@ -465,7 +466,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           : FloatingActionButton.extended(
               heroTag: 'routine_start_session',
               onPressed: () => _startFlight.openOnce(() => _startSession(r)),
-              icon: const Icon(Icons.play_arrow),
+              icon: _askingForDraft
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.play_arrow),
               label: Text(l10n.gymSessionStart),
             ),
     );
@@ -475,6 +482,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   /// a second draft would hide the first (decisions § 3377). Mirrors web's
   /// `/gym/session/[routineId]`.
   Future<void> _startSession(StoredRoutine r) async {
+    await _askForUnfinished(r);
+    if (!mounted) return;
     final offer = _unfinishedSession(r);
     if (offer != null && offer.outdated) {
       if (await _confirmKeepOutdated(offer.draft) && mounted) {
@@ -494,6 +503,34 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       ),
     );
     if (saved != null && mounted) Navigator.pop(context);
+  }
+
+  /// One started or finished on another device since the last refresh is not
+  /// in the phone's store. Waits [kUnfinishedSessionWait] at most, and not at
+  /// all when this phone holds an unfinished session it has yet to send. An
+  /// answer after that is dropped (decisions § 3390).
+  Future<void> _askForUnfinished(StoredRoutine r) async {
+    final api = widget.api;
+    final reader = api?.userId;
+    if (api == null || reader == null) return;
+    final held = _unfinishedSession(r);
+    if (held != null && held.draft.syncState != GymSyncState.synced) return;
+    var waiting = true;
+    setState(() => _askingForDraft = true);
+    try {
+      await refreshOpenGymDraft(
+        api,
+        widget.gymStore,
+        routineId: r.id,
+        offer: () => _unfinishedSession(r),
+        mayWrite: () => waiting && api.userId == reader,
+      ).timeout(kUnfinishedSessionWait);
+    } catch (e) {
+      debugPrint('routine_detail_screen: asking for a draft failed: $e');
+    } finally {
+      waiting = false;
+      if (mounted) setState(() => _askingForDraft = false);
+    }
   }
 
   // L4 auxiliary read: a malformed draft must not leave Start doing nothing.

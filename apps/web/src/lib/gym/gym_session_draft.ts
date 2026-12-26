@@ -360,3 +360,50 @@ export function serialWrites(
 		return turn;
 	};
 }
+
+export interface SessionRow<F> {
+	readonly id: string;
+	/// A create was sent, whether or not it was answered.
+	sent(): boolean;
+	/// The row is known to be stored.
+	stored(): boolean;
+	save(fields: F): Promise<void>;
+}
+
+/// The one row a session saves to, under an id chosen before the first save.
+/// A create that stalls past its turn can still reach the server after the
+/// tab has gone; under the same id it is refused as a duplicate instead of
+/// becoming a second row (decisions § 3390).
+///
+/// `create` answers an id that is taken with the row already there, unchanged
+/// (`createGymWorkout`), so once an earlier create has gone out the fields are
+/// written again as an update.
+export function sessionRow<F>(
+	draftId: string | null,
+	writes: {
+		create: (id: string, fields: F) => Promise<unknown>;
+		update: (id: string, fields: F) => Promise<unknown>;
+	},
+): SessionRow<F> {
+	const id = draftId ?? crypto.randomUUID();
+	let stored = draftId !== null;
+	let sent = stored;
+	return {
+		id,
+		sent: () => sent,
+		stored: () => stored,
+		async save(fields) {
+			if (!stored) {
+				const mayExist = sent;
+				sent = true;
+				await writes.create(id, fields);
+				if (!mayExist) {
+					stored = true;
+					return;
+				}
+			}
+			await writes.update(id, fields);
+			stored = true;
+		},
+	};
+}

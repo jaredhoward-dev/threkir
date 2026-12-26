@@ -10,6 +10,7 @@
 /// resumed only when [gymDraftFitsSteps] finds nothing would move.
 library;
 
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' show MetadataKeys;
 import 'package:run_recorder/run_recorder.dart' show GymRunnerStep;
 
@@ -17,6 +18,7 @@ import 'gym_prs.dart';
 import 'gym_routine.dart';
 import 'local_gym_store.dart';
 import 'local_routine_store.dart' show RoutineSyncState, StoredRoutine;
+import 'offline_sync_store.dart' show SyncState, storedClockOrEpoch;
 
 /// Does a `gym_workouts` row's metadata bag carry an in-flight guided session?
 ///
@@ -213,6 +215,46 @@ GymDraftOffer? gymDraftOffer(
     return (draft: w, routine: routine, outdated: !fits);
   }
   return null;
+}
+
+/// Bring [store] up to the server on [routineId]'s unfinished session, so that
+/// [offer] reads one started, carried on, finished or deleted elsewhere. Work
+/// this phone has not sent stays as it is, and so does a copy newer than the
+/// one the server answered with. Nothing is written once [mayWrite] says no.
+/// A failed read throws.
+Future<void> refreshOpenGymDraft(
+  ApiClient api,
+  LocalGymStore store, {
+  required String routineId,
+  required GymDraftOffer? Function() offer,
+  required bool Function() mayWrite,
+}) async {
+  final checked = <String>{};
+  final open = await api.fetchGymSessionDraft(routineId);
+  if (!mayWrite()) return;
+  if (open != null) {
+    final found = StoredGymWorkout(
+      row: open.workout,
+      sets: open.sets,
+      syncState: SyncState.synced,
+      lastModifiedAt: storedClockOrEpoch(open.workout['last_modified_at']),
+    );
+    checked.add(found.id);
+    final held = store.byId(found.id);
+    if (held == null || !held.lastModifiedAt.isAfter(found.lastModifiedAt)) {
+      await store.installRestored(found);
+    }
+  }
+  // One this phone still holds as unfinished, which the server did not name.
+  for (var held = offer();
+      held != null &&
+          held.draft.syncState == SyncState.synced &&
+          checked.add(held.draft.id);
+      held = offer()) {
+    final there =
+        await store.pullOne(api, held.draft.id, mayWrite: mayWrite);
+    if (there == null) return;
+  }
 }
 
 /// A stored routine as the ordered per-set steps a session runs.

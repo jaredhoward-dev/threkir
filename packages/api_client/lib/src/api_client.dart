@@ -10371,6 +10371,32 @@ class ApiClient {
     );
   }
 
+  /// The signed-in user's newest unfinished guided session of [routineId],
+  /// with its sets, in one request. Mirrors web `fetchGymSessionDraft`: the key
+  /// filter also matches a marker that is not an object, so the caller judges
+  /// the row. A failed read throws.
+  Future<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})?>
+      fetchGymSessionDraft(String routineId) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return null;
+    final rows = await _client
+        .from(GymWorkoutRow.table)
+        .select('*, ${GymSetRow.table}(*)')
+        .eq(GymWorkoutRow.colUserId, uid)
+        .eq('${GymWorkoutRow.colMetadata}->>${MetadataKeys.routineId}',
+            routineId)
+        .not('${GymWorkoutRow.colMetadata}->${MetadataKeys.gymSessionDraft}',
+            'is', null)
+        .order(GymWorkoutRow.colStartedAt, ascending: false)
+        .order(GymSetRow.colSetIndex,
+            ascending: true, referencedTable: GymSetRow.table)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    final workout = Map<String, dynamic>.of(rows.first);
+    final sets = workout.remove(GymSetRow.table) as List;
+    return (workout: workout, sets: sets.cast<Map<String, dynamic>>());
+  }
+
   /// The exercise catalogue visible to the signed-in user: every seeded
   /// global (author_id null) plus their own custom entries (RLS scopes the
   /// read). Migration 20270222_001. Returns the rows ordered by name so the

@@ -286,4 +286,52 @@ test.describe('/gym/session — draft and resume', () => {
 			await cleanup(r);
 		}
 	});
+
+	test('a first save that reaches the server after the tab closed adds no second workout', async ({
+		page,
+		request,
+		mockRoute,
+	}) => {
+		// The first autosave comes on the 10 s tick and holds its turn for 15 s.
+		test.setTimeout(90_000);
+		const r = await seedRoutine(Date.now());
+		let stalled: { url: string; headers: Record<string, string>; body: string } | null = null;
+		try {
+			await mockRoute(page, '**/rest/v1/gym_workouts*', async (route) => {
+				const sent = route.request();
+				if (sent.method() !== 'POST' || stalled) return route.continue();
+				// Never answered: this is the request still out when the tab goes.
+				stalled = { url: sent.url(), headers: await sent.allHeaders(), body: sent.postData() ?? '' };
+			});
+			await startSession(page, r.id);
+			await page.getByTestId('gym-step-complete').click();
+			await expect.poll(() => stalled !== null, { timeout: 20_000 }).toBe(true);
+
+			await page.getByTestId('gym-step-complete').click();
+			await page.getByTestId('gym-step-complete').click();
+			await page.getByTestId('gym-session-finish-save').click();
+			await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 30_000 });
+			await page.close();
+
+			const { url, headers, body } = stalled!;
+			const late = await request.post(url, {
+				headers: {
+					apikey: headers['apikey'],
+					authorization: headers['authorization'],
+					prefer: headers['prefer'],
+					'content-type': 'application/json',
+				},
+				data: body,
+			});
+			expect(late.status()).toBe(409);
+
+			const rows = await draftRows(r.title);
+			expect(rows).toHaveLength(1);
+			const kept = rows[0].metadata as Record<string, unknown>;
+			expect(kept.gym_session_draft).toBeUndefined();
+			expect(kept.gym_adherence).toBe('completed');
+		} finally {
+			await cleanup(r);
+		}
+	});
 });
