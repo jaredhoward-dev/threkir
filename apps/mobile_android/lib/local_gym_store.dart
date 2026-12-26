@@ -194,9 +194,6 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// nothing says they are the whole history.
   bool _olderUnread = false;
 
-  /// The mark as last read or written, so an unchanged one is not rewritten.
-  String? _olderMarkOnDisk;
-
   // Not `.json`: the store reads every such file here as a workout, and prunes
   // the ones it does not hold.
   static const _olderMarkFilename = 'older_history.mark';
@@ -226,7 +223,6 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     _olderWipes = wipes;
     _olderBound = null;
     _olderUnread = false;
-    _olderMarkOnDisk = null;
     _forgetOlder();
   }
 
@@ -240,18 +236,24 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       _olderBound != null ||
       ((_olderUnread || rowsById.length >= kGymFetchLimit) && _holdsSent);
 
+  /// The mark is read in the same turn of the write chain as the rows, so a
+  /// refresh queued ahead of this cannot leave its rows beside the mark from
+  /// before it.
   @override
-  Future<void> loadAll() async {
-    _dropDepartedOlder();
-    _readOlderMark();
-    await super.loadAll();
-    if (!_holdsSent) _olderUnread = false;
+  Future<void> loadAll() {
+    final d = dir;
+    if (d == null) return super.loadAll();
+    return serialiseStoreWrite(d.path, () async {
+      _dropDepartedOlder();
+      _readOlderMark();
+      await super.loadAll();
+      if (!_holdsSent) _olderUnread = false;
+    });
   }
 
   void _readOlderMark() {
     _olderBound = null;
     _olderUnread = true;
-    _olderMarkOnDisk = null;
     final d = dir;
     if (d == null) return;
     final file = File('${d.path}/$_olderMarkFilename');
@@ -265,31 +267,52 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (stored != null && bound == null) return;
       _olderBound = bound;
       _olderUnread = false;
-      _olderMarkOnDisk = raw;
     } catch (e) {
       debugPrint('$debugLabel: unreadable older-history mark: $e');
     }
   }
 
-  Future<void> _saveOlderMark() {
-    final mark = <String, dynamic>{
+  /// Queue the mark as it stands now. Never throws, and never waits before
+  /// queueing: refreshes that overlap must land in the order they were called.
+  ///
+  /// [afterRows] is for the mark that says the rows just queued are the whole
+  /// history, which is false of the disk if one of them was not written. Then,
+  /// and when the mark itself cannot be written, the file is removed: a missing
+  /// mark reads as possibly partial, a stale one could say everything is here.
+  Future<void> _saveOlderMark({bool afterRows = false}) {
+    final encoded = jsonEncode(<String, dynamic>{
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       _olderBoundKey: _olderBound?.toIso8601String(),
-    };
-    final encoded = jsonEncode(mark);
-    if (encoded == _olderMarkOnDisk) return Future.value();
+    });
     final file = File('${dir!.path}/$_olderMarkFilename');
     final wipesBefore = wipes;
     return serialiseStoreWrite(dir!.path, () async {
       // Signed out while this waited: the mark is the departed account's.
       if (wipesBefore != wipes) return;
+      if (afterRows && !lastRewriteLanded) {
+        debugPrint('$debugLabel: a workout was not written, so the history is '
+            'not marked complete');
+        _removeOlderMark(file);
+        return;
+      }
       try {
-        await writeJsonAtomic(file, mark);
-        _olderMarkOnDisk = encoded;
+        // Read here, not before queueing: writes ahead of this one, from this
+        // store or another over the same files, may change it.
+        if (file.existsSync() && file.readAsStringSync() == encoded) return;
+        await writeStringAtomic(file, encoded);
       } catch (e) {
         debugPrint('$debugLabel: older-history mark write failed: $e');
+        _removeOlderMark(file);
       }
     });
+  }
+
+  void _removeOlderMark(File file) {
+    try {
+      if (file.existsSync()) file.deleteSync();
+    } catch (e) {
+      debugPrint('$debugLabel: older-history mark not removed: $e');
+    }
   }
 
   /// Sets of workouts the store does not hold; empty when there are none, or
@@ -504,7 +527,10 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// copies, so this is a local repair: sync state and modification clock are
   /// kept, and nothing is queued for upload.
   Future<void> stripSessionCheckins() async {
+    final wipesAtEntry = wipes;
     for (final w in rowsById.values.toList()) {
+      // Signed out between two writes: the rest are the departed account's.
+      if (wipesAtEntry != wipes) return;
       final metadata = w.row['metadata'];
       if (metadata is! Map ||
           !metadata.containsKey(MetadataKeys.sessionCheckin)) {
@@ -564,7 +590,6 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     int? fetchLimit,
   }) async {
     requireInitialised('replaceFromServer');
-    final wipesAtEntry = wipes;
     Future<void>? marked;
     final fullPage = fetchLimit != null && serverWorkouts.length >= fetchLimit;
     final everything = windowStart == null && windowEnd == null && !fullPage;
@@ -587,6 +612,10 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         // writes the mark ahead of the rows.
         marked = _saveOlderMark();
       }
+    } else if (everything) {
+      _dropDepartedOlder();
+      _olderBound = null;
+      _olderUnread = false;
     }
     final preserved = <String, StoredGymWorkout>{};
     final syncedLocal = <String, StoredGymWorkout>{};
@@ -630,15 +659,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       }
     }
     rowsById.addAll(preserved);
-    await rewriteAll();
+    final rewritten = rewriteAll();
+    // "This is everything" goes down only behind the rows it is true of, and
+    // is queued with them: after an await, a full page that arrived meanwhile
+    // would be overwritten by this older answer.
+    if (everything) marked = _saveOlderMark(afterRows: true);
+    await rewritten;
     await marked;
-    // Signed out meanwhile: the answer was the departed account's.
-    if (everything && wipesAtEntry == wipes) {
-      _dropDepartedOlder();
-      _olderBound = null;
-      _olderUnread = false;
-      await _saveOlderMark();
-    }
     notifyListeners();
   }
 

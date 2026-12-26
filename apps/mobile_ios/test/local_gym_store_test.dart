@@ -362,6 +362,37 @@ void main() {
     expect(store.workouts, hasLength(2));
   });
 
+  test('stripping check-ins stops at a wipe instead of writing the next row back',
+      () async {
+    final checkedIn = [
+      for (final id in ['a', 'b'])
+        (
+          workout: {
+            ..._serverWorkout(id).workout,
+            'metadata': {
+              'session_checkin': {'label': 'Back?', 'score': 6},
+            },
+          },
+          sets: const <Map<String, dynamic>>[],
+        ),
+    ];
+    await store.replaceFromServer(checkedIn);
+
+    final strip = store.stripSessionCheckins();
+    final wipe = store.clear();
+    await Future.wait([strip, wipe]);
+    await store.debugWritesSettled();
+
+    expect(store.rowsById, isEmpty);
+    expect(
+      [
+        for (final f in dir.listSync().whereType<File>())
+          if (!f.path.endsWith('index.json')) f.path,
+      ],
+      isEmpty,
+    );
+  });
+
   group('workouts cache (revision-keyed)', () {
     test('repeated reads with no mutation return the identical cached list',
         () async {
@@ -1328,6 +1359,86 @@ void main() {
       await store.replaceFromServer(_page(3), fetchLimit: kGymFetchLimit);
       expect(store.olderSetsMissing, isFalse);
       expect((await restarted()).olderSetsMissing, isFalse);
+    });
+
+    // A page of three is full here, so the store stays far below the hundred
+    // rows that would answer for the mark.
+    Future<void> fullPage(LocalGymStore s) =>
+        s.replaceFromServer(_page(3), fetchLimit: 3);
+    Future<void> shortPage(LocalGymStore s) =>
+        s.replaceFromServer(_page(2), fetchLimit: 3);
+
+    for (final onDisk in ['no mark', 'the same bound']) {
+      test('a short page overtaken by a full one leaves the full one\'s '
+          'answer, over $onDisk on disk', () async {
+        if (onDisk == 'the same bound') await fullPage(store);
+        await Future.wait([shortPage(store), fullPage(store)]);
+
+        expect(store.rowsById, hasLength(3));
+        expect(store.olderSetsMissing, isTrue);
+        expect((await restarted()).olderSetsMissing, isTrue);
+      });
+    }
+
+    test('a full page overtaken by a short one leaves the short one\'s answer',
+        () async {
+      await Future.wait([fullPage(store), shortPage(store)]);
+
+      expect(store.rowsById, hasLength(2));
+      expect(store.olderSetsMissing, isFalse);
+      expect((await restarted()).olderSetsMissing, isFalse);
+    });
+
+    test('a bound that cannot be written takes the old "everything" with it',
+        () async {
+      await shortPage(store);
+      expect(mark().readAsStringSync(), contains('null'));
+      // Every temp name the next atomic write would try is taken, so the
+      // mark's write fails; the rows behind it use other names.
+      final claimed = await debugClaimAtomicTemp(mark());
+      final next = int.parse(claimed.path.split('.').reversed.elementAt(1)) + 1;
+      for (var n = next; n < next + 64; n++) {
+        File('${mark().path}.$n.tmp').createSync();
+      }
+
+      await fullPage(store);
+
+      expect(mark().existsSync(), isFalse);
+      expect(store.olderSetsMissing, isTrue);
+      final reloaded = await restarted();
+      expect(reloaded.rowsById, hasLength(3));
+      expect(reloaded.olderSetsMissing, isTrue);
+    });
+
+    test('a short page with a workout that was not written is not marked '
+        'complete', () async {
+      await shortPage(store);
+      Directory('${dir.path}/bad.json').createSync();
+
+      await store.replaceFromServer(
+        [_serverWorkout('w0'), _serverWorkout('bad')],
+        fetchLimit: 3,
+      );
+
+      expect(mark().existsSync(), isFalse);
+      final reloaded = await restarted();
+      expect(reloaded.byId('bad'), isNull);
+      expect(reloaded.olderSetsMissing, isTrue);
+    });
+
+    test('a store opened behind a queued full page reads that page\'s mark',
+        () async {
+      await shortPage(store);
+      final held = Completer<void>();
+      final holding = serialiseStoreWrite(dir.path, () => held.future);
+      final refresh = fullPage(store);
+      final other = LocalGymStore();
+      final opened = other.init(overrideDirectory: dir);
+      held.complete();
+      await Future.wait([holding, refresh, opened]);
+
+      expect(other.rowsById, hasLength(3));
+      expect(other.olderSetsMissing, isTrue);
     });
 
     for (final (name, damage) in <(String, void Function(File))>[
