@@ -63,7 +63,7 @@ export const guide: Guide = {
 					items: [
 						'Your own session plans: create, edit and delete them.',
 						'Your food log, if you have given health-data consent: add meals, and change or delete meals it added in the last 30 days.',
-						'Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise. It can also draft a whole new plan, which starts only when you start it yourself in the app.',
+						'Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise. It can remove a run it logged if you have not changed it since. It can also draft a whole new plan, which starts only when you start it yourself in the app.',
 						'Your weekly distance goal and your other run goals, only after you say yes: set, change or remove them. Each change can be undone.',
 						'Your gym routines: create new ones, and delete the ones it created.',
 						'Only once Threkir switches it on: log a gym workout or follow-along session you tell it about, and remove one it logged if you have not changed it since.',

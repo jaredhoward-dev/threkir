@@ -547,6 +547,7 @@ test('the screen names the training writes: a run the runner reports, and change
 	assert.match(line, /once Threkir switches it on/);
 	assert.match(line, /log a run you tell it you did/);
 	assert.match(line, /no GPS or heart rate/);
+	assert.match(line, /remove a run it logged if you haven't changed it since/);
 	assert.match(line, /move, edit, add or skip them/);
 	assert.match(line, /can be undone/);
 	assert.match(line, /goes to your coach first/);
@@ -625,7 +626,7 @@ test('the lines the page shows are the ones its version stands for', () => {
 	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot, ...levels].map((k) => `${k}=${en[k]}`);
 	assert.deepEqual(
 		[CONSENT_PAGE_VERSION, createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)],
-		[3, '4ef9becdfa84ed32'],
+		[4, '8286a067ea2ff295'],
 		'What the page lists changed. If a web release has shown the old lines, raise CONSENT_PAGE_VERSION and private.mcp_newest_consent_page() together, and give anything newly listed that version in private.mcp_first_page_listing(). Then update the digest.',
 	);
 });

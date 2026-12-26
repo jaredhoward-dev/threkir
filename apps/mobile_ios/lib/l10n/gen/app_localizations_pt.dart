@@ -28307,7 +28307,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Só quando o Threkir o ativar: o seu treino, onde pode registar uma corrida que lhe disser que fez (sem GPS nem frequência cardíaca) e alterar os seus treinos planeados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo completo, que só começa quando o iniciar na app. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo e, num plano do seu treinador, as alterações vão primeiro para o seu treinador, salvo se decidir o contrário. Uma corrida registada pela app fica com a sua visibilidade predefinida para novas corridas: se for pública, qualquer pessoa a pode ver e os seus seguidores são notificados.';
+      'Só quando o Threkir o ativar: o seu treino, onde pode registar uma corrida que lhe disser que fez (sem GPS nem frequência cardíaca) e alterar os seus treinos planeados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo completo, que só começa quando o iniciar na app. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo e, num plano do seu treinador, as alterações vão primeiro para o seu treinador, salvo se decidir o contrário. A app pode remover uma corrida que ela própria registou se não a tiver alterado desde então. Uma corrida registada pela app fica com a sua visibilidade predefinida para novas corridas: se for pública, qualquer pessoa a pode ver e os seus seguidores são notificados.';
 
   @override
   String get connectedAppsChangeGoals =>
@@ -57151,7 +57151,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e alterar seus treinos planejados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app. Uma alteração pode ser desfeita até o treino ser concluído ou alterado de novo e, se o plano for do seu treinador, ela vai primeiro para o seu treinador, a menos que você decida o contrário. Uma corrida registrada por ele fica com sua visibilidade padrão para novas corridas: se for pública, qualquer pessoa pode vê-la e seus seguidores são notificados.';
+      'Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e alterar seus treinos planejados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app. Uma alteração pode ser desfeita até o treino ser concluído ou alterado de novo e, se o plano for do seu treinador, ela vai primeiro para o seu treinador, a menos que você decida o contrário. O app pode remover uma corrida que ele próprio registrou se você não a tiver alterado desde então. Uma corrida registrada por ele fica com sua visibilidade padrão para novas corridas: se for pública, qualquer pessoa pode vê-la e seus seguidores são notificados.';
 
   @override
   String get connectedAppsChangeGoals =>

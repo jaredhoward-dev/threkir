@@ -27973,7 +27973,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.';
+      'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. It can remove a run it logged if you haven\'t changed it since. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.';
 
   @override
   String get connectedAppsChangeGoals =>

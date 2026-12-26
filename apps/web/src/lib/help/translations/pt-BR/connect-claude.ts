@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Seus próprios planos de sessão: criar, editar e excluir.',
 						'Seu registro alimentar, se você tiver dado o consentimento de dados de saúde: adicionar refeições, e alterar ou excluir refeições que ele adicionou nos últimos 30 dias.',
-						'Seu treino: registrar uma corrida que você contar a ele, e mover, editar, adicionar ou ignorar treinos planejados. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo, e uma alteração em um plano do seu treinador vai primeiro para o seu treinador, a menos que você escolha outra coisa. Ele também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app.',
+						'Seu treino: registrar uma corrida que você contar a ele, e mover, editar, adicionar ou ignorar treinos planejados. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo, e uma alteração em um plano do seu treinador vai primeiro para o seu treinador, a menos que você escolha outra coisa. Ele pode remover uma corrida que ele próprio registrou se você não a tiver alterado desde então. Ele também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app.',
 						'Sua meta de distância semanal e suas outras metas de corrida, só depois que você disser sim: definir, alterar ou remover. Toda alteração pode ser desfeita.',
 						'Suas rotinas de academia: criar novas e excluir as que ele criou.',
 						'Só quando o Threkir ativar: registrar um treino de academia ou uma sessão guiada que você contar a ele, e remover o que ele registrou se você não tiver alterado desde então.',
@@ -147,7 +147,7 @@ export const translation: GuideTranslation = {
 		's2.b0': '93ec7ebd022f6e0e',
 		's2.b1.i0': '516994425ad515d4',
 		's2.b1.i1': 'fad78ac9ccfa371b',
-		's2.b1.i2': 'f6086a82db2c864f',
+		's2.b1.i2': '0f351b994abbfcb6',
 		's2.b1.i3': '44fab601485f352c',
 		's2.b1.i4': '1655523eb54383bb',
 		's2.b1.i5': '7780e86679692e75',
