@@ -106,6 +106,7 @@ guards (`l10n_parity_test.dart`, `messages_parity.test.ts`).
 | gym | **Academia** | |
 | nutrition | Nutrição | |
 | log (verb) | Registrar | `navLog` |
+| saved meal (a meal kept to log again) | **refeição salva** — « Refeições salvas », « Nome da refeição », « Refeição salva. » | settled 2026-12-26 (decisions § 3374), both surfaces; never « modelo (de refeição) » (`cross_platform_terms.test.ts`) |
 | record (GPS / an activity), recording | **Gravar** / **gravação** — "Gravando", "Gravação e voz", "Começar uma gravação", "corrida gravada", "distância gravada", "grave com uma cinta" | settled 2026-11-12; never *registrar* / *registro* for recording. *Registrar* / *registro* stay for logging (manual entry, diary, gym and food log), records on file (consent, DNF / DNS, weigh-ins, payment records, a DNS record) and a race finish being recorded |
 | streak | Sequência | |
 | goal | Meta / Metas | "Objetivo" occasionally on web |
@@ -143,7 +144,7 @@ guards (`l10n_parity_test.dart`, `messages_parity.test.ts`).
 | self-timed (race) | **de tempo próprio** ("corrida de tempo próprio", "Janela de tempo próprio") | settled 2026-11-10; never "com cronometragem própria" / "cronometrada por cada um" |
 | GO (the start signal) | **GO** — the button on the web and in the phone app, "GO do organizador", "GO agendado"; prose "dar o GO", "o GO", "após o GO", "aguardando o GO" | settled 2026-11-10; never "JÁ" / "Disparar o Go". *Largada* stays for the start line and the time fields ("linha de largada", "Horário da largada", "Largada às {when}") |
 | age grade (the score against the best for your age and sex) | **índice por idade**; an age-graded result is a **resultado com índice por idade** | settled 2026-11-13 (#1374 round 2026-11-13b), both surfaces; never « Grau por idade », « classificação por idade » (*classificação* is a leaderboard) or « resultados ajustados por idade ». « calibração por idade » stays only where the English says *age calibration* (`onboarding.dobNote`) |
-| age band (the board filter and the consent statement) | **faixa etária** (already one term, the race's age group too) | checked 2026-11-13 |
+| age band (the board filter and the consent statement) | **faixa etária** (already one term, the race's age group and place too: « Classificação por faixa etária ») | checked 2026-11-13 |
 | name search (the profile search that « Exibir-me na busca por nome » controls, and that keeps under-18 accounts out) | **busca por nome** everywhere, the DOB notes included | settled 2026-11-13 (#1374 round 2026-11-13b), both surfaces; never « busca (pública) de pessoas » for it |
 | search (a search field, button or label, and the noun) | **Buscar** / **busca** — « Buscar corridas por nome… », « Buscar nos guias », « Buscar », « Buscar na ajuda », « Limpar busca » | settled 2026-11-13 (#1374 round 2026-11-13b), both surfaces; never « Pesquisar » / « pesquisa » for an app search (the help centre's five strings and its guide moved) |
 | a place (what the place search finds; the "Near a place…" control) | **lugar** — « Perto de um lugar… », « Buscar um lugar… », « Defina um lugar » | settled 2026-11-13 (#1374 round 2026-11-13b), both surfaces; **local** stays for a venue or location field (« Local », « horário local ») |

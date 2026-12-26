@@ -835,8 +835,7 @@
 			onchange: (day, view) => {
 				if (waterUserId === userId) waterByDay[day] = view;
 			},
-			onlost: (e) =>
-				showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error'),
+			onlost: () => showToast(m('nutrition.waterSaveFailed'), 'error'),
 		});
 		water = opened;
 		return opened;

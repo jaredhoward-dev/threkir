@@ -1188,7 +1188,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > pair (owner-scoped RLS; items mirror the `food_log` row shape) is the
 > nutrition twin of gym `gym_routines`. `/nutrition` gains a **"Save as meal"**
 > action in each meal's menu (on web it promotes that one meal's logged
-> entries into a named template via `templateFromEntries`) + a **self-hiding Meal-templates section** (mirrors the
+> entries into a named template via `templateFromEntries`) + a **self-hiding Saved meals section** (the
+> app says "saved meal" for a template everywhere, decisions § 3374) (mirrors the
 > gym Routines section) that logs the whole meal with one tap
 > (`entriesFromTemplate` → `food_log` rows, slot resolving log-time choice →
 > item → template default) or deletes it behind `ConfirmDialog`. The
@@ -1290,7 +1291,7 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > replaces the computed target on every day it governs (never a second
 > target beside it), so the day view keeps one set of rings and gains one
 > panel, the adherence verdict, only on a governed day. The Plans section
-> sits with Meal templates and Recipes and self-hides at zero plans; before
+> sits with Saved meals and Recipes and self-hides at zero plans; before
 > one exists the only entries are Save as plan on the rings card and, for a
 > user without body metrics, a blank plan beside the Settings link. Full
 > design + phasing: [nutrition_programming.md](nutrition_programming.md).

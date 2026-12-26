@@ -94,6 +94,7 @@ other{{count} …}}`; web: `{n, plural, one {# …} other {# …}}`.
 | gym | Gym | `nav.gym`, `gymTitle` |
 | nutrition | Ernährung | |
 | log (verb) | Erfassen | `navLog` |
+| saved meal (a meal kept to log again) | **gespeicherte Mahlzeit** — « Gespeicherte Mahlzeiten », « Name der Mahlzeit », « Mahlzeit gespeichert. » | settled 2026-12-26 (decisions § 3374), both surfaces; never « Mahlzeitvorlage » / « Vorlage » (`cross_platform_terms.test.ts`) |
 | streak | Serie | "Beste Serie" |
 | goal | Ziel / Ziele | |
 | coach | Coach; AI Coach = **KI-Coach**. Inflected per Duden: genitive **des Coachs** ("die Antwort des Coachs", "Antwort des KI-Coachs"), plural **die Coachs** ("Meine Coachs") | `nav.coach`; settled 2026-11-13 (#1374 round 3.8), never "des Coaches" / "Coaches" |

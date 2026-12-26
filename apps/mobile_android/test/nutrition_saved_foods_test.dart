@@ -329,7 +329,7 @@ void main() {
       final saving = saveEntriesAsMeal(screen,
           templates: templates, entries: const [_oats, _coffee]);
       await tester.pumpAndSettle();
-      expect(find.text('Save as a meal template'), findsOneWidget);
+      expect(find.text('Save as a meal'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '  Usual ');
       await tester.tap(find.text('Save meal'));
       expect(await settle(tester, saving), isTrue);
@@ -444,7 +444,7 @@ void main() {
           () => saveEntriesAsMeal(screen,
               templates: fullTemplates, entries: const [_oats]),
           'Save meal',
-          'save the template'
+          'save the meal'
         ),
         (
           () => saveEntriesAsRecipe(screen,

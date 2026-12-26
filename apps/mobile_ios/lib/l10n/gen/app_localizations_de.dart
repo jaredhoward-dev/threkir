@@ -3127,7 +3127,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'Die Aufzeichnung pausierte, während du weg warst — die Zeit lief weiter und nichts ging verloren, aber die Distanz außerhalb des Bildschirms wurde nicht gezählt. Stelle den Standort auf „Immer zulassen“, um im Hintergrund aufzuzeichnen.';
+      'Die Distanz im Hintergrund wurde nicht gezählt, die Zeit schon. Stelle den Standort auf „Immer zulassen“.';
 
   @override
   String get runPreciseLocationOff =>
@@ -10160,7 +10160,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit.';
+      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit. Beim Importieren kommen Datum, Distanz, Zeit, Titel, Art und Anstieg jedes Laufs zurück, aber keine Karten.';
 
   @override
   String get dataDownloadDownload => 'Herunterladen';
@@ -15978,10 +15978,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionCancel => 'Abbrechen';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Als Mahlzeitvorlage speichern';
+  String get nutritionSaveAsMealTitle => 'Als Mahlzeit speichern';
 
   @override
-  String get nutritionTemplateName => 'Vorlagenname';
+  String get nutritionTemplateName => 'Name der Mahlzeit';
 
   @override
   String get nutritionTemplateNamePlaceholder => 'z. B. Frühstück vor dem Lauf';
@@ -15990,16 +15990,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionSaveTemplate => 'Mahlzeit speichern';
 
   @override
-  String get nutritionTemplateSaved => 'Mahlzeitvorlage gespeichert.';
+  String get nutritionTemplateSaved => 'Mahlzeit gespeichert.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Vorlage konnte nicht gespeichert werden: $error';
+    return 'Mahlzeit konnte nicht gespeichert werden: $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'Vorlage konnte nicht gelöscht werden: $error';
+    return 'Gespeicherte Mahlzeit konnte nicht gelöscht werden: $error';
   }
 
   @override
@@ -16017,7 +16017,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionDeleteTemplate => 'Löschen';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'Diese Mahlzeitvorlage löschen?';
+  String get nutritionDeleteTemplateTitle =>
+      'Diese gespeicherte Mahlzeit löschen?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {

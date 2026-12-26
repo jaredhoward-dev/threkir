@@ -3125,7 +3125,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'El seguimiento se pausó mientras no estabas: el tiempo siguió corriendo y no se perdió nada, pero la distancia fuera de pantalla no se contó. Para registrar en segundo plano, elige «Permitir siempre» (o «Permitir todo el tiempo») en Ubicación.';
+      'La distancia fuera de pantalla no se contó, pero el tiempo sí. En Ubicación, elige «Permitir siempre» (o «Permitir todo el tiempo»).';
 
   @override
   String get runPreciseLocationOff =>
@@ -10141,7 +10141,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Un archivo de hoja de cálculo, en tus unidades y tu hora local.';
+      'Un archivo de hoja de cálculo, en tus unidades y tu hora local. Al importarlo recuperas la fecha, la distancia, el tiempo, el título, el tipo y el desnivel de cada carrera, pero no los mapas.';
 
   @override
   String get dataDownloadDownload => 'Descargar';
@@ -15967,10 +15967,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nutritionCancel => 'Cancelar';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Guardar como plantilla de comida';
+  String get nutritionSaveAsMealTitle => 'Guardar como comida';
 
   @override
-  String get nutritionTemplateName => 'Nombre de la plantilla';
+  String get nutritionTemplateName => 'Nombre de la comida';
 
   @override
   String get nutritionTemplateNamePlaceholder =>
@@ -15980,16 +15980,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nutritionSaveTemplate => 'Guardar comida';
 
   @override
-  String get nutritionTemplateSaved => 'Plantilla de comida guardada.';
+  String get nutritionTemplateSaved => 'Comida guardada.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'No se pudo guardar la plantilla: $error';
+    return 'No se pudo guardar la comida: $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'No se pudo eliminar la plantilla: $error';
+    return 'No se pudo eliminar la comida guardada: $error';
   }
 
   @override
@@ -16007,8 +16007,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nutritionDeleteTemplate => 'Eliminar';
 
   @override
-  String get nutritionDeleteTemplateTitle =>
-      '¿Eliminar esta plantilla de comida?';
+  String get nutritionDeleteTemplateTitle => '¿Eliminar esta comida guardada?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {

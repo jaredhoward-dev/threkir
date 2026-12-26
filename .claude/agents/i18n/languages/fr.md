@@ -120,6 +120,8 @@ are guards: `l10n_parity_test.dart` and `messages_parity.test.ts`.
 | gym | **Muscu** | `nav.gym`, `gymTitle` |
 | nutrition | Nutrition | |
 | log (verb) | Ajouter (mobile `navLog`) / Enregistrer | "Enregistrer" also means *save* — prefer "Ajouter" where *log* sits beside *save* |
+| saved meal (a meal kept to log again) | **repas enregistré** — « Repas enregistrés », « Nom du repas », « Supprimer ce repas enregistré ? »; logging one is « ajouter au journal », because *enregistrer* already means *save* | settled 2026-12-26 (decisions § 3374), both surfaces; never « modèle (de repas) » (`cross_platform_terms.test.ts`) |
+| not on the board (a course time its runner has not added) | **Pas au classement** | settled 2026-12-26 (decisions § 3374), both surfaces; never « Hors classement » for this state, which reads as not eligible when the runner can still add the time |
 | streak | Série | |
 | log a session (action) | **Enregistrer une séance** (de musculation) — the action label on both surfaces | 2026-11-12: never "Noter" |
 | tap / press / long-press | **Touchez** (tap: "Touchez Réessayer", "Touchez la carte", "Touchez pour modifier" — *toucher* is transitive, no « sur ») · **Appuyez sur** only where the English says *press* (a button on the web, a key, a watch's physical button: "appuyez sur GO sur la ligne", "Appuyez sur Annuler pour le restaurer") · long-press **appuyez longuement** / « un appui long » | settled 2026-11-12: 25 mobile / 7 web strings and one help guide moved from « Appuyez sur » to « Touchez » where the English says *tap*; the help guides already said « touchez » (55) |

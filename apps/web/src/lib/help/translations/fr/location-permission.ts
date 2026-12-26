@@ -39,7 +39,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si vous passez cette étape, la course s\'enregistre normalement tant que l\'app est à l\'écran. Écran éteint ou dans une autre app, Android peut cesser d\'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n\'est perdu, mais la distance parcourue pendant ce temps n\'est pas comptée. Dans ce cas, un message commençant par **Le suivi a été mis en pause pendant votre absence** s\'affiche à votre retour, avec un bouton **Réglages**.',
+					text: 'Si vous passez cette étape, la course s\'enregistre normalement tant que l\'app est à l\'écran. Écran éteint ou dans une autre app, Android peut cesser d\'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n\'est perdu, mais la distance parcourue pendant ce temps n\'est pas comptée. Dans ce cas, un message commençant par **La distance hors écran n\'a pas été comptée, mais le temps, si** s\'affiche à votre retour, avec un bouton **Réglages**.',
 				},
 				{
 					type: 'note',
@@ -146,7 +146,7 @@ export const translation: GuideTranslation = {
 		's1.b1.i0': '74eca884f8eb053b',
 		's1.b1.i1': '7610ed0394f050aa',
 		's1.b1.i2': 'cd926bc8428f270d',
-		's1.b2': 'f2cf69b07c8c645a',
+		's1.b2': 'd1b145047037e00b',
 		's1.b3': 'f535b840cbcf1b61',
 		's1.b4.i0': '4817bd426d21e0e7',
 		's1.b4.i1': 'd35c46ecb6f1579e',

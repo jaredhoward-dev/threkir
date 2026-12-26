@@ -2930,7 +2930,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'アプリを離れている間、位置情報の記録が一時停止しました — タイムは計測を続け、記録済みのデータは失われていませんが、画面外で進んだ距離は加算されていません。バックグラウンドでも記録するには、位置情報を「常に許可」に設定してください。';
+      '画面外で進んだ距離は加算されていませんが、タイムは計測しています。位置情報を「常に許可」に設定してください。';
 
   @override
   String get runPreciseLocationOff =>
@@ -9062,7 +9062,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingAsksEditRemoved => '連携を解除したアプリがこれを変更しようとしています。';
+  String get waitingAsksEditRemoved => '接続を解除したアプリがこれを変更しようとしています。';
 
   @override
   String waitingAsksDelete(String app) {
@@ -9070,7 +9070,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingAsksDeleteRemoved => '連携を解除したアプリがこれを削除しようとしています。';
+  String get waitingAsksDeleteRemoved => '接続を解除したアプリがこれを削除しようとしています。';
 
   @override
   String waitingChangedBy(String app) {
@@ -9078,7 +9078,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingChangedByRemoved => '連携を解除したアプリが変更';
+  String get waitingChangedByRemoved => '接続を解除したアプリが変更';
 
   @override
   String waitingDeletedBy(String app) {
@@ -9086,7 +9086,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingDeletedByRemoved => '連携を解除したアプリが削除';
+  String get waitingDeletedByRemoved => '接続を解除したアプリが削除';
 
   @override
   String get waitingNow => '現在';
@@ -9374,7 +9374,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dataDownloadList => 'ランの一覧';
 
   @override
-  String get dataDownloadListHint => '表計算ファイル。あなたの単位と現地時刻で書かれます。';
+  String get dataDownloadListHint =>
+      '表計算ファイル。あなたの単位と現地時刻で書かれます。インポートすると、各ランの日付、距離、時間、タイトル、種類、獲得標高は戻りますが、地図は戻りません。';
 
   @override
   String get dataDownloadDownload => 'ダウンロード';
@@ -14777,10 +14778,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionCancel => 'キャンセル';
 
   @override
-  String get nutritionSaveAsMealTitle => '食事テンプレートとして保存';
+  String get nutritionSaveAsMealTitle => '食事として保存';
 
   @override
-  String get nutritionTemplateName => 'テンプレート名';
+  String get nutritionTemplateName => '食事名';
 
   @override
   String get nutritionTemplateNamePlaceholder => '例：ランニング前の朝食';
@@ -14789,16 +14790,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionSaveTemplate => '食事を保存';
 
   @override
-  String get nutritionTemplateSaved => '食事テンプレートを保存しました。';
+  String get nutritionTemplateSaved => '食事を保存しました。';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'テンプレートを保存できませんでした：$error';
+    return '食事を保存できませんでした：$error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'テンプレートを削除できませんでした：$error';
+    return '保存した食事を削除できませんでした：$error';
   }
 
   @override
@@ -14810,7 +14811,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionDeleteTemplate => '削除';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'この食事テンプレートを削除しますか？';
+  String get nutritionDeleteTemplateTitle => '保存したこの食事を削除しますか？';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
@@ -16812,7 +16813,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesDivisionAwardPlace => '表彰部門の順位';
 
   @override
-  String get racesAgeGroup => '年代';
+  String get racesAgeGroup => '年代別';
 
   @override
   String get racesBib => 'ゼッケン';
@@ -25768,7 +25769,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get courseClaimNotOnBoard => 'ランキング対象外';
+  String get courseClaimNotOnBoard => 'ランキング未掲載';
 
   @override
   String get courseClaimFailed => 'タイムをランキングに追加できませんでした。もう一度お試しください。';

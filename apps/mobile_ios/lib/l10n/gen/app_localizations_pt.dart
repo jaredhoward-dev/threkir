@@ -3133,7 +3133,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'A gravação da localização foi pausada enquanto esteve fora — o tempo continuou a contar e nada se perdeu, mas a distância percorrida fora do ecrã não foi contabilizada. Defina a Localização como “Permitir sempre” para continuar a gravar em segundo plano.';
+      'A distância fora do ecrã não foi contada, mas o tempo sim. Defina a Localização como “Permitir sempre”.';
 
   @override
   String get runPreciseLocationOff =>
@@ -10155,7 +10155,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Um ficheiro de folha de cálculo, nas suas unidades e na sua hora local.';
+      'Um ficheiro de folha de cálculo, nas suas unidades e na sua hora local. Ao importá-lo, recupera a data, a distância, o tempo, o título, o tipo e a subida de cada corrida, mas não os mapas.';
 
   @override
   String get dataDownloadDownload => 'Transferir';
@@ -12805,7 +12805,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runSegEffortsNoRoute =>
-      'Os segmentos são associados por rota — vincule esta corrida a uma rota guardada para competir nos rankings dela.';
+      'Os segmentos são associados por rota — vincule esta corrida a uma rota guardada para competir nas classificações dela.';
 
   @override
   String get runSegEffortsEmpty => 'Nenhum esforço de segmento nesta corrida.';
@@ -12893,7 +12893,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get segmentsPanelLeaderboardError =>
-      'Não foi possível carregar o ranking';
+      'Não foi possível carregar a classificação';
 
   @override
   String get segmentsPanelNameLabel => 'Nome';
@@ -15992,10 +15992,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionCancel => 'Cancelar';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Guardar como modelo de refeição';
+  String get nutritionSaveAsMealTitle => 'Guardar como refeição';
 
   @override
-  String get nutritionTemplateName => 'Nome do modelo';
+  String get nutritionTemplateName => 'Nome da refeição';
 
   @override
   String get nutritionTemplateNamePlaceholder =>
@@ -16005,16 +16005,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionSaveTemplate => 'Guardar refeição';
 
   @override
-  String get nutritionTemplateSaved => 'Modelo de refeição guardado.';
+  String get nutritionTemplateSaved => 'Refeição guardada.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Não foi possível guardar o modelo: $error';
+    return 'Não foi possível guardar a refeição: $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'Não foi possível eliminar o modelo: $error';
+    return 'Não foi possível eliminar a refeição guardada: $error';
   }
 
   @override
@@ -16033,12 +16033,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionDeleteTemplate => 'Eliminar';
 
   @override
-  String get nutritionDeleteTemplateTitle =>
-      'Eliminar este modelo de refeição?';
+  String get nutritionDeleteTemplateTitle => 'Eliminar esta refeição guardada?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
-    return '$name será removido. As refeições já registadas a partir dele permanecem no seu diário.';
+    return '$name será removida. As refeições já registadas a partir dela permanecem no seu diário.';
   }
 
   @override
@@ -17260,7 +17259,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get challengesEnded => 'Encerrado';
 
   @override
-  String get challengesLeaderboard => 'Ranking';
+  String get challengesLeaderboard => 'Classificação';
 
   @override
   String get challengeInviteTitle => 'Convite para desafio';
@@ -17359,7 +17358,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get challengeInviteShareBody =>
-      'Os desafios públicos também têm uma página de partilha que mostra o ranking sem iniciar sessão.';
+      'Os desafios públicos também têm uma página de partilha que mostra a classificação sem iniciar sessão.';
 
   @override
   String get challengeInviteSharePage => 'Partilhar a página do desafio';
@@ -17552,7 +17551,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get challengesDeleteConfirm =>
-      'Isto remove o desafio e o ranking para todos. Não pode ser anulado.';
+      'Isto remove o desafio e a classificação para todos. Não pode ser anulado.';
 
   @override
   String get challengesNotFound => 'Este desafio não está disponível.';
@@ -18151,13 +18150,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get racesOverallPlace => 'Classificação geral';
 
   @override
-  String get racesAgeGroupPlace => 'Classificação por escalão';
+  String get racesAgeGroupPlace => 'Classificação por faixa etária';
 
   @override
   String get racesDivisionAwardPlace => 'Classificação na categoria de prémio';
 
   @override
-  String get racesAgeGroup => 'Escalão etário';
+  String get racesAgeGroup => 'Faixa etária';
 
   @override
   String get racesBib => 'Dorsal';
@@ -19984,7 +19983,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get segmentCatalogueIntro =>
-      'Subidas, pontes e voltas de parque selecionadas no mundo todo. Corra um deles e o seu tempo entra no ranking automaticamente.';
+      'Subidas, pontes e voltas de parque selecionadas no mundo todo. Corra um deles e o seu tempo entra na classificação automaticamente.';
 
   @override
   String get segmentCatalogueSearchLabel => 'Pesquisar';
@@ -31936,7 +31935,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runBackgroundLocationPaused =>
-      'O rastreamento pausou enquanto você esteve fora — o tempo continuou correndo e nada foi perdido, mas a distância percorrida fora da tela não foi contada. Defina a Localização como “Permitir o tempo todo” para continuar rastreando em segundo plano.';
+      'A distância fora da tela não contou, mas o tempo sim. Em Localização, escolha “Permitir o tempo todo”.';
 
   @override
   String get runPreciseLocationOff =>
@@ -38951,7 +38950,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get dataDownloadListHint =>
-      'Um arquivo de planilha, nas suas unidades e no seu horário local.';
+      'Um arquivo de planilha, nas suas unidades e no seu horário local. Ao importá-lo, você recupera a data, a distância, o tempo, o título, o tipo e a subida de cada corrida, mas não os mapas.';
 
   @override
   String get dataDownloadDownload => 'Baixar';
@@ -44784,10 +44783,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionCancel => 'Cancelar';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Salvar como modelo de refeição';
+  String get nutritionSaveAsMealTitle => 'Salvar como refeição';
 
   @override
-  String get nutritionTemplateName => 'Nome do modelo';
+  String get nutritionTemplateName => 'Nome da refeição';
 
   @override
   String get nutritionTemplateNamePlaceholder =>
@@ -44797,16 +44796,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionSaveTemplate => 'Salvar refeição';
 
   @override
-  String get nutritionTemplateSaved => 'Modelo de refeição salvo.';
+  String get nutritionTemplateSaved => 'Refeição salva.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Não foi possível salvar o modelo: $error';
+    return 'Não foi possível salvar a refeição: $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'Não foi possível excluir o modelo: $error';
+    return 'Não foi possível excluir a refeição salva: $error';
   }
 
   @override
@@ -44825,11 +44824,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionDeleteTemplate => 'Excluir';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'Excluir este modelo de refeição?';
+  String get nutritionDeleteTemplateTitle => 'Excluir esta refeição salva?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
-    return '$name será removido. As refeições já registradas a partir dele permanecem no seu diário.';
+    return '$name será removida. As refeições já registradas a partir dela permanecem no seu diário.';
   }
 
   @override
@@ -46938,14 +46937,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get racesOverallPlace => 'Classificação geral';
 
   @override
-  String get racesAgeGroupPlace => 'Classificação por categoria';
+  String get racesAgeGroupPlace => 'Classificação por faixa etária';
 
   @override
   String get racesDivisionAwardPlace =>
       'Classificação na categoria de premiação';
 
   @override
-  String get racesAgeGroup => 'Categoria de idade';
+  String get racesAgeGroup => 'Faixa etária';
 
   @override
   String get racesBib => 'Número de peito';
