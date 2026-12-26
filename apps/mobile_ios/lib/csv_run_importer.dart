@@ -258,6 +258,8 @@ class CsvRunImporter {
           );
         }
 
+        // Kept until the run is uploaded: the account is asked about this id
+        // too, and a run read signed out gets the account's own id from it.
         final exportedId =
             sourceRunIdIdx != null && sourceRunIdIdx < cells.length
                 ? cells[sourceRunIdIdx].trim()
@@ -265,6 +267,8 @@ class CsvRunImporter {
         final runId = idByExternalId.putIfAbsent(
             externalId, () => _runId(userId, exportedId, externalId));
         if (exportedId.isNotEmpty) exportedIds[runId] = exportedId;
+        metadata[MetadataKeys.exportedRunId] =
+            exportedId.isEmpty ? externalId : exportedId;
 
         String? routeId;
         if (routeIdx != null && routeIdx < cells.length) {
@@ -305,7 +309,8 @@ class CsvRunImporter {
   /// run of this account the phone could not see, which this copy without a map
   /// must not stand in for. Signed in, it is the id a backup of the same
   /// account would give the run here, so a CSV and then a backup land on one
-  /// run and the backup brings the map (decisions § 3378).
+  /// run and the backup brings the map. A run read signed out gets that id when
+  /// an account takes it up (`LocalRunStore.adoptImports`, decisions § 3378).
   static String _runId(String? userId, String exportedId, String externalId) =>
       userId == null
           ? stableRunIdFromExternalId(externalId)

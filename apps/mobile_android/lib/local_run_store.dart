@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'deleted_items.dart' show DeletePromise;
+import 'imported_run_id.dart';
 import 'legacy_route_id.dart';
 import 'run_delete_log.dart';
 import 'run_upload_signal.dart';
@@ -614,6 +615,47 @@ class LocalRunStore extends ChangeNotifier {
     notifyListeners();
     return stamped;
   }
+
+  /// Give the runs a file brought in while signed out the ids [userId]'s
+  /// account has for them, before any goes up. The id one was saved under is
+  /// the same for every account, and the database takes it only once
+  /// (decisions § 3378).
+  ///
+  /// Saved under the new id before the old one goes, so a stop in between
+  /// leaves both, and the upload finds the second by its external id.
+  Future<void> adoptImports(String userId) => _serialised(() async {
+        final deleting = pendingRemoteDeletesForUser(userId);
+        for (final run in unsyncedRuns) {
+          final exported = run.metadata?[MetadataKeys.exportedRunId];
+          final owner = run.metadata?[MetadataKeys.createdByUserId];
+          if (exported is! String ||
+              (owner is String && owner.isNotEmpty) ||
+              deleting.contains(run.id)) {
+            continue;
+          }
+          final id = restoredCopyId(userId, exported);
+          if (id == run.id || hasRun(id)) continue;
+          try {
+            await _save(_withCreatedByUserId(_withId(run, id), userId));
+            await _deleteMany([run.id]);
+          } catch (e) {
+            debugPrint('Failed to take up the import ${run.id}: $e');
+          }
+        }
+      });
+
+  static Run _withId(Run run, String id) => Run(
+        id: id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: run.metadata,
+        createdAt: run.createdAt,
+      );
 
   /// Whether a run with this id exists anywhere in the local history — the
   /// full-index test, unlike [contains], which only sees the resident window.

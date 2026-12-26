@@ -1420,7 +1420,7 @@ class ApiClient {
   /// whose own push was put off. One the account holds as another row is not
   /// sent and is reported in [RunPushOutcome.alreadyStored]. When the
   /// comparison cannot be made the imports are retryable, named in
-  /// [RunPushOutcome.uncompared], and the rest still go. A recorded run is never compared (decisions § 3211).
+  /// [RunPushOutcome.uncompared], and the rest, if any, still go. A recorded run is never compared (decisions § 3211).
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -1434,7 +1434,6 @@ class ApiClient {
       try {
         check = await _checkImports(imports);
       } catch (e) {
-        if (imports.length == runs.length) rethrow;
         debugPrint('saveRunsBatch: ${imports.length} imports wait, the '
             'account could not be read: $e');
         waiting.addAll(imports.map((r) => r.id));
@@ -1443,7 +1442,11 @@ class ApiClient {
     final send = [
       for (final r in runs)
         if (!waiting.contains(r.id) && !check.storedAs.containsKey(r.id))
-          check.neverRestored.contains(r.id) ? _withoutRestoredAt(r) : r,
+          _withoutKeys(r, {
+            if (check.neverRestored.contains(r.id)) MetadataKeys.restoredAt,
+            if (check.unseenEvents.contains(r.metadata?[MetadataKeys.eventId]))
+              MetadataKeys.eventId,
+          }),
     ];
     RunPushOutcome outcome;
     try {
@@ -1466,6 +1469,7 @@ class ApiClient {
           uncompared: waiting,
           alreadyStored: check.storedAs,
           holdsMore: check.holdsMore,
+          inTrash: check.inTrash,
         ));
   }
 
@@ -1527,7 +1531,7 @@ class ApiClient {
         for (final id in imports) id: id,
       },
       holdsMore: outcome.holdsMore,
-      inTrash: imports,
+      inTrash: {...outcome.inTrash, ...imports},
     );
   }
 
@@ -1560,9 +1564,17 @@ class ApiClient {
 
   /// What the account already holds of [imports]. One held under its own id is
   /// an ordinary update and is not compared, however near another run it is.
-  Future<_ImportCheck> _checkImports(List<Run> imports) async {
+  Future<_ImportCheck> _checkImports(List<Run> all) async {
+    var imports = all;
     final userId = _signedInUserId();
     const restoredAt = MetadataKeys.restoredAt;
+    final exported = await _checkExportedIds(userId, imports);
+    imports = [
+      for (final r in imports)
+        if (!exported.stored.containsKey(r.id) &&
+            !exported.inTrash.contains(r.id))
+          r,
+    ];
     final own = await readChunked<Map<String, dynamic>>(
       [for (final r in imports) r.id],
       (chunk) async => _client
@@ -1585,10 +1597,21 @@ class ApiClient {
     final stored = {
       for (final r in fresh) r.id: ?byExternalId[r.externalId],
       ...near,
+      ...exported.stored,
     };
     return _ImportCheck(
-      storedAs: {for (final e in stored.entries) e.key: e.value.id},
-      holdsMore: _holdingMore(imports, stored),
+      storedAs: {
+        for (final e in stored.entries) e.key: e.value.id,
+        for (final id in exported.inTrash) id: id,
+      },
+      holdsMore: _holdingMore(all, {
+        for (final e in stored.entries)
+          if (e.value.id != e.key) e.key: e.value,
+      }),
+      inTrash: exported.inTrash,
+      unseenEvents: await _unseenEvents([
+        for (final r in imports) if (!stored.containsKey(r.id)) r,
+      ]),
       neverRestored: {
         for (final r in imports)
           if (held.containsKey(r.id) &&
@@ -1599,7 +1622,76 @@ class ApiClient {
     );
   }
 
-  static Run _withoutRestoredAt(Run run) => Run(
+  static final _uuid = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false);
+
+  /// What the account has of [runs] under the id their file gave them
+  /// ([MetadataKeys.exportedRunId]), or already under their own. Neither is
+  /// written over: a copy read from a file has no map and may be older. Its id
+  /// here is not the deleted run's, so only this can tell a deleted run is
+  /// coming back (decisions § 3378).
+  ///
+  /// One held under its own id and edited here is left to the ordinary update.
+  /// Parked instead, it would offer to delete this copy, and with it the
+  /// account's run, which has the same id.
+  Future<({Map<String, _StoredRun> stored, Set<String> inTrash})>
+      _checkExportedIds(String userId, List<Run> runs) async {
+    final exported = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.exportedRunId] case final String id
+            when _uuid.hasMatch(id))
+          r.id: id.toLowerCase(),
+    };
+    if (exported.isEmpty) {
+      return (stored: const <String, _StoredRun>{}, inTrash: const <String>{});
+    }
+    final trashed = await trashedRunIds();
+    final rows = {
+      for (final row in await readChunked<Map<String, dynamic>>(
+        {...exported.keys, ...exported.values}.toList(),
+        (chunk) async => _client
+            .from(RunRow.table)
+            .select(_storedRunColumns)
+            .eq(RunRow.colUserId, userId)
+            .inFilter(RunRow.colId, chunk),
+      ))
+        row[RunRow.colId] as String: _storedRunFrom(row),
+    };
+    final edited = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.editedHere] == true) r.id,
+    };
+    final stored = <String, _StoredRun>{};
+    final inTrash = <String>{};
+    for (final MapEntry(key: id, value: original) in exported.entries) {
+      if (rows[id] case final own?) {
+        if (!edited.contains(id)) stored[id] = own;
+      } else if (trashed.contains(id) || trashed.contains(original)) {
+        inTrash.add(id);
+      } else if (rows[original] case final first?) {
+        stored[id] = first;
+      }
+    }
+    return (stored: stored, inTrash: inTrash);
+  }
+
+  /// The events [runs] are linked to that this account cannot see. A file read
+  /// without the account could not ask.
+  Future<Set<String>> _unseenEvents(List<Run> runs) async {
+    final linked = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.eventId] case final String id
+            when _uuid.hasMatch(id))
+          id,
+    };
+    if (linked.isEmpty) return linked;
+    return linked.difference(await fetchExistingEventIds(linked.toList()));
+  }
+
+  static Run _withoutKeys(Run run, Set<String> keys) => keys.isEmpty
+      ? run
+      : Run(
         id: run.id,
         startedAt: run.startedAt,
         duration: run.duration,
@@ -1608,7 +1700,7 @@ class ApiClient {
         routeId: run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...?run.metadata}..remove(MetadataKeys.restoredAt),
+        metadata: {...?run.metadata}..removeWhere((k, _) => keys.contains(k)),
         createdAt: run.createdAt,
       );
 
@@ -1696,17 +1788,34 @@ class ApiClient {
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
+    final exported = await _checkExportedIds(userId, runs);
     final storedAs = await _storedExternalIds(userId, runs);
-    final fresh = [for (final r in runs) if (storedAs[r.externalId] == null) r];
+    final fresh = [
+      for (final r in runs)
+        if (storedAs[r.externalId] == null &&
+            !exported.stored.containsKey(r.id) &&
+            !exported.inTrash.contains(r.id))
+          r,
+    ];
     final near = await _storedEffortsOf(userId, fresh);
     final stored = {
       for (final r in runs)
         if (storedAs[r.externalId] case final row? when row.id != r.id)
           r.id: row,
       ...near,
+      for (final e in exported.stored.entries)
+        if (e.value.id != e.key) e.key: e.value,
     };
+    final unseen = await _unseenEvents(fresh);
     // One with our own id is a push whose answer was lost: it has landed.
-    final send = [for (final r in fresh) if (near[r.id] == null) r];
+    final send = [
+      for (final r in fresh)
+        if (near[r.id] == null)
+          _withoutKeys(r, {
+            if (unseen.contains(r.metadata?[MetadataKeys.eventId]))
+              MetadataKeys.eventId,
+          }),
+    ];
     final outcome =
         await _saveRuns(send, insertOnly: true, onProgress: onProgress);
     return _noteTrashed(
@@ -1715,8 +1824,12 @@ class ApiClient {
           retryable: outcome.retryable,
           blocked: outcome.blocked,
           refused: outcome.refused,
-          alreadyStored: {for (final e in stored.entries) e.key: e.value.id},
+          alreadyStored: {
+            for (final e in stored.entries) e.key: e.value.id,
+            for (final id in exported.inTrash) id: id,
+          },
           holdsMore: _holdingMore(runs, stored),
+          inTrash: exported.inTrash,
         ));
   }
 
@@ -3353,6 +3466,30 @@ class ApiClient {
     }
   }
 
+  /// Set only [fill], some of [kRunFillColumns], on a run already held. A link
+  /// that is gone is left out. Returns what was set, or null when the run is
+  /// no longer there.
+  Future<Set<String>?> fillRunRow(String id, Map<String, String> fill) async {
+    final userId = _signedInUserId();
+    var next = fill;
+    while (next.isNotEmpty) {
+      try {
+        final saved = await _client
+            .from(RunRow.table)
+            .update(next)
+            .eq(RunRow.colId, id)
+            .eq(RunRow.colUserId, userId)
+            .select(RunRow.colId);
+        return saved.isEmpty ? null : next.keys.toSet();
+      } on PostgrestException catch (e) {
+        final link = deadRunLink(e);
+        if (link == null || !next.containsKey(link)) rethrow;
+        next = {...next}..remove(link);
+      }
+    }
+    return const {};
+  }
+
   /// The link column of `runs` a foreign-key refusal names, or null. Twin of
   /// web `deadRunLink` in `lib/backup/restore_orchestrator.ts`.
   static String? deadRunLink(PostgrestException e) => e.code == '23503'
@@ -3446,6 +3583,7 @@ class ApiClient {
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colExternalId}, '
               '${RunRow.colStartedAt}, ${RunRow.colDistanceM}, '
+              '${kRunFillColumns.join(', ')}, '
               '${MetadataKeys.restoredAt}:'
               '${RunRow.colMetadata}->>${MetadataKeys.restoredAt}')
           .eq(RunRow.colUserId, userId),
@@ -3477,6 +3615,13 @@ class ApiClient {
         for (final r in runs)
           if (r[MetadataKeys.restoredAt] case final String at)
             r[RunRow.colId] as String: at,
+      },
+      filledByRunId: {
+        for (final r in runs)
+          r[RunRow.colId] as String: {
+            for (final key in kRunFillColumns)
+              if (_present(r[key])) key,
+          },
       },
       routeIds: await idsOf(RouteRow.table),
       gymWorkoutIds: await idsOf(GymWorkoutRow.table),
@@ -13779,6 +13924,17 @@ class PlanAssignOverlapException implements Exception {
   String toString() => 'PlanAssignOverlapException: $message';
 }
 
+/// What a restore may add to a copy the account already has, and only where
+/// the copy has none. Nothing here is a value the runner types. Twin of web
+/// `RUN_FILL_COLUMNS`.
+const List<String> kRunFillColumns = [
+  RunRow.colTrackUrl,
+  RunRow.colHrSeriesUrl,
+  RunRow.colRouteId,
+  RunRow.colEventId,
+  RunRow.colRaceListingId,
+];
+
 /// The rows an account already has ([ApiClient.fetchOwnedRows]).
 class OwnedRows {
   const OwnedRows({
@@ -13786,6 +13942,7 @@ class OwnedRows {
     this.runIdByExternalId = const {},
     this.runEfforts = const [],
     this.restoredAtByRunId = const {},
+    this.filledByRunId = const {},
     this.routeIds = const {},
     this.gymWorkoutIds = const {},
     this.foodIds = const {},
@@ -13802,6 +13959,9 @@ class OwnedRows {
 
   /// When a backup brought each run back, for the runs one did.
   final Map<String, String> restoredAtByRunId;
+
+  /// Which of [kRunFillColumns] each run has a value in.
+  final Map<String, Set<String>> filledByRunId;
   final Set<String> routeIds;
   final Set<String> gymWorkoutIds;
   final Set<String> foodIds;
@@ -14033,6 +14193,8 @@ class _ImportCheck {
     this.storedAs = const {},
     this.holdsMore = const {},
     this.neverRestored = const {},
+    this.inTrash = const {},
+    this.unseenEvents = const {},
   });
 
   /// Runs the account holds as another row: the id here to the id there.
@@ -14044,6 +14206,12 @@ class _ImportCheck {
   /// Runs restored on this phone that the account had all along, so the stamp
   /// that says a backup brought them back is not theirs to carry.
   final Set<String> neverRestored;
+
+  /// The members of [storedAs] the runner deleted and can still restore.
+  final Set<String> inTrash;
+
+  /// Events the runs name and the account cannot see.
+  final Set<String> unseenEvents;
 }
 
 class _RefusalProbe {

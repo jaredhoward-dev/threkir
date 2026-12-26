@@ -838,14 +838,10 @@ class BackupService {
         food.isNotEmpty;
     final owned =
         hasRows ? await apiNonNull.fetchOwnedRows() : const OwnedRows();
-    // A copy already here is written onto whichever account the file is from:
-    // the CSV import saves a run of this account under its copy's id too
-    // (decisions § 3378).
-    String idFor(String original, Set<String> held) {
-      if (held.contains(original)) return original;
-      final copy = restoredCopyId(uid, original);
-      return foreign || held.contains(copy) ? copy : original;
-    }
+    String idFor(String original, Set<String> held) =>
+        foreign && !held.contains(original)
+            ? restoredCopyId(uid, original)
+            : original;
 
     // Routes before runs: a run names the route it followed, and the database
     // refuses a run whose route is not there yet.
@@ -910,6 +906,17 @@ class BackupService {
         debugPrint('[restore] deleted runs not read: '
             '${loggableMessage('$e')}');
       }
+      // The CSV import saves a run of this very account under its copy's id
+      // (decisions § 3378), so a copy that is here or in Recently deleted is
+      // the run, whichever account the file is from.
+      String runIdFor(String original) {
+        if (owned.runIds.contains(original)) return original;
+        final copy = restoredCopyId(uid, original);
+        return foreign || owned.runIds.contains(copy) || trashed.contains(copy)
+            ? copy
+            : original;
+      }
+
       final restoredAt = DateTime.now().toUtc().toIso8601String();
       for (final entry in runs) {
         onProgress?.call(RestoreProgress.runs(i, runs.length));
@@ -927,7 +934,7 @@ class BackupService {
           i++;
           continue;
         }
-        final newId = idFor(origId, owned.runIds);
+        final newId = runIdFor(origId);
         if (trashed.contains(newId)) {
           result.runsInTrash++;
           i++;
@@ -942,11 +949,19 @@ class BackupService {
           continue;
         }
 
+        // The copy may have been edited since, so it only gains what it lacks.
+        // A file it has is not sent either: it would replace the one in
+        // Storage.
+        final filling = here && newId != origId;
+        final has = filling
+            ? owned.filledByRunId[newId] ?? const <String>{}
+            : const <String>{};
+
         final warningsBefore = result.warnings.length;
         // Upload track from archive.
         String? trackUrl;
         final trackFile = _member(archive, 'tracks/$origId.json.gz');
-        if (trackFile != null) {
+        if (trackFile != null && !has.contains(cm.RunRow.colTrackUrl)) {
           try {
             final trackBytes = Uint8List.fromList(trackFile.content as List<int>);
             await apiNonNull.uploadTrackBytes(
@@ -968,7 +983,9 @@ class BackupService {
         // uid/newId, so it never survives as-is.
         String? hrSeriesUrl;
         final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
-        if (hrFile != null && consented) {
+        if (hrFile != null &&
+            consented &&
+            !has.contains(cm.RunRow.colHrSeriesUrl)) {
           try {
             final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
             await apiNonNull.uploadHrSeriesBytes(
@@ -985,6 +1002,38 @@ class BackupService {
 
         final ev = r['event_id'];
         final eventId = (ev is String && validEventIds.contains(ev)) ? ev : null;
+        final copiedRoute = routeIds[r['route_id']];
+
+        if (filling) {
+          final offered = <String, Object?>{
+            cm.RunRow.colTrackUrl: trackUrl,
+            cm.RunRow.colHrSeriesUrl: hrSeriesUrl,
+            cm.RunRow.colRouteId: copiedRoute ?? r['route_id'],
+            cm.RunRow.colEventId: eventId,
+            cm.RunRow.colRaceListingId: r['race_listing_id'],
+          };
+          try {
+            final filled = await apiNonNull.fillRunRow(newId, {
+              for (final key in kRunFillColumns)
+                if (offered[key] case final String value
+                    when value.isNotEmpty && !has.contains(key))
+                  key: value,
+            });
+            if (filled == null) {
+              result.runsInTrash++;
+              if (trackUrl != null) result.tracksUploaded--;
+            } else if (filled.isEmpty) {
+              result.runsAlreadyHere++;
+            } else {
+              result.runsImported++;
+            }
+          } catch (e) {
+            result.warn(RestoreWarning(RestoreWarningKind.run,
+                itemId: origId, error: e));
+          }
+          i++;
+          continue;
+        }
 
         r['id'] = newId;
         r['user_id'] = uid;
@@ -998,7 +1047,6 @@ class BackupService {
         // column null, which is the truthful value there.
         _setOrDrop(r, 'track_url', trackUrl);
         _setOrDrop(r, 'hr_series_url', hrSeriesUrl);
-        final copiedRoute = routeIds[r['route_id']];
         if (copiedRoute != null) r['route_id'] = copiedRoute;
 
         if (here) {
