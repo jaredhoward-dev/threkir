@@ -16,7 +16,7 @@ import 'package:run_recorder/run_recorder.dart' show GymRunnerStep;
 import 'gym_prs.dart';
 import 'gym_routine.dart';
 import 'local_gym_store.dart';
-import 'local_routine_store.dart' show StoredRoutine;
+import 'local_routine_store.dart' show RoutineSyncState, StoredRoutine;
 
 /// Does a `gym_workouts` row's metadata bag carry an in-flight guided session?
 ///
@@ -166,6 +166,53 @@ bool gymRoutineChangedSince(Object? routineModifiedAt, Object? sessionStartedAt)
       sessionStartedAt is String ? DateTime.tryParse(sessionStartedAt) : null;
   if (modified == null || started == null) return true;
   return modified.isAfter(started);
+}
+
+/// An unfinished session and what resuming it needs. `outdated` when the
+/// routine no longer lines up with the sets already logged.
+typedef GymDraftOffer = ({
+  StoredGymWorkout draft,
+  StoredRoutine routine,
+  bool outdated,
+});
+
+/// The newest unfinished session in [workouts] (newest first), of [routineId]
+/// alone when given. One that carries its own steps resumes whatever happened
+/// to the routine. One saved by an older app needs the routine to replay onto,
+/// and is passed over when [routineById] no longer has it.
+GymDraftOffer? gymDraftOffer(
+  List<StoredGymWorkout> workouts, {
+  required StoredRoutine? Function(String id) routineById,
+  String? routineId,
+}) {
+  for (final w in workouts) {
+    final meta = w.row['metadata'];
+    if (!hasGymSessionDraft(meta)) continue;
+    final rid = (meta as Map)[MetadataKeys.routineId];
+    if (rid is! String || (routineId != null && rid != routineId)) continue;
+    final routine = routineById(rid);
+    if (gymDraftSteps(meta) != null) {
+      return (
+        draft: w,
+        routine: StoredRoutine(
+          row: {'id': rid, 'title': w.workout.title ?? routine?.title},
+          exercises: routine?.exercises ?? const [],
+          syncState: RoutineSyncState.synced,
+        ),
+        outdated: false,
+      );
+    }
+    if (routine == null) continue;
+    final fits = gymDraftFitsSteps(
+      meta,
+      loggedSets: w.sets,
+      stepKeys: [for (final s in storedRoutineSteps(routine)) s.exerciseKey],
+      changedSinceStart: gymRoutineChangedSince(
+          routine.row['last_modified_at'], w.row['started_at']),
+    );
+    return (draft: w, routine: routine, outdated: !fits);
+  }
+  return null;
 }
 
 /// A stored routine as the ordered per-set steps a session runs.
