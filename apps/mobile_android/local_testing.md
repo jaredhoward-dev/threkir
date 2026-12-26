@@ -495,8 +495,7 @@ zoom level further out. Tests: `test/course_line_geometry_test.dart`,
 
 A few items remain out of scope for now:
 
-- **Strava live OAuth** — the ZIP import path is shipped; the OAuth flow that auto-syncs new activities still routes through the web app per [decisions.md § 41](../../docs/architecture/decisions.md#41-oauth-tokens-are-stored-in-supabase-vault-not-as-plaintext-columns).
-- **Garmin live OAuth** — same shape as Strava: ZIP import works, live OAuth still web-only.
+- **Garmin live OAuth** — ZIP import works; there is no live connection.
 - **Live race spectator** — see roadmap, the recording side ships but the active spectator screen on mobile is web-only today.
 
 ---

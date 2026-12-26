@@ -1506,7 +1506,7 @@ course from the run* below).
   event rows and next-event card and the Run tab's upcoming-event card say
   "Runs <course>" as text (the upcoming card's read embeds the course in
   the RSVP join). The park and course screens list the next five group
-  runs on the phone too (`ParkCourseGroupRuns` over
+  runs, then Show N more, on the phone too (`ParkCourseGroupRuns` over
   `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
   the pure part is the `course_group_runs` parity pair). The event screen
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
@@ -1633,13 +1633,6 @@ course from the run* below).
     phone `course_group_runs_test.dart` and
     `social_service_course_group_runs_test.dart`;
     `tests-e2e/parks/park-course-group-runs.spec.ts`.
-
-Still to build: the course picker in the phone event editor and in the
-posting form, the course on the Near you row, the Discover event search and
-the Explore Events layer (each needs its server read to carry the course),
-the event surfaces and the list on the phone's park and course screens, and
-the phone pre-selecting the course when a runner starts recording from the
-event.
 
 ## Where courses are surfaced
 
