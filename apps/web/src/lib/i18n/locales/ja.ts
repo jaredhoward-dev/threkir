@@ -6192,6 +6192,7 @@ export const messages = {
 	"runGearChips.saving": "保存中…",
 	"runGearChips.save": "保存",
 	"runMap.regionLabel": "ランマップ",
+	"runMap.pickerLabel": "地点を選ぶ地図",
 	"runMap.stop": "停止",
 	"runMap.replay": "リプレイ",
 	"runMap.paceColours": "ペースで色分け",

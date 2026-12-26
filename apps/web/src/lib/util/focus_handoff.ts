@@ -53,10 +53,11 @@ export function landFocus(
 	control: Pick<Node, 'isConnected'> | null,
 	target: Pick<HTMLElement, 'tagName' | 'hasAttribute' | 'setAttribute' | 'focus'> | null,
 	doc: FocusDocument,
+	options?: FocusOptions,
 ): boolean {
 	if (!target || !focusWasDropped(control, doc)) return false;
 	if (!isNativelyFocusable(target)) target.setAttribute('tabindex', '-1');
-	target.focus();
+	target.focus(options);
 	return true;
 }
 
@@ -114,7 +115,7 @@ function placeOf(control: HTMLElement | null): Place {
 	};
 }
 
-function landFrom(place: Place, target: FocusTarget): void {
+function landFrom(place: Place, target: FocusTarget, options?: FocusOptions): void {
 	if (!focusWasDropped(place.control, document)) return;
 	const named = resolveFocusTarget(target, document);
 	const stays = named && (named.tagName !== 'H1' || isSeen(named));
@@ -125,7 +126,7 @@ function landFrom(place: Place, target: FocusTarget): void {
 		stays || !place.from || !root
 			? null
 			: nearestHeading(place.from, root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'), isSeen);
-	landFocus(place.control, near ?? named, document);
+	landFocus(place.control, near ?? named, document, options);
 }
 
 /// Hands focus on when a section goes away by itself while it holds focus (a
@@ -170,16 +171,27 @@ export function handsFocusBack(): (target?: FocusTarget) => void {
 /// Retry lands on what the load brought), lets the page re-render, then
 /// hands focus to [target] if the pressed control went away: with none named,
 /// the page's heading, or the one nearest the control when that is out of sight.
-export function handsFocus(action: () => unknown, target: FocusTarget = '#main-content h1'): (event: Event) => Promise<void> {
+export function handsFocus(
+	action: () => unknown,
+	target: FocusTarget = '#main-content h1',
+	options?: FocusOptions,
+): (event: Event) => Promise<void> {
 	return async (event) => {
 		const place = placeOf(event.currentTarget instanceof HTMLElement ? event.currentTarget : null);
 		try {
 			await action();
 		} finally {
 			await tick();
-			landFrom(place, target);
+			landFrom(place, target, options);
 		}
 	};
+}
+
+/// `handsFocus` for "Load map": focus goes to the map that takes the button's
+/// place, without scrolling. The map stands where the button was pressed, and
+/// one taller than the window would otherwise move the page (decisions § 3413).
+export function handsFocusToMap(load: () => unknown, map: FocusTarget): (event: Event) => Promise<void> {
+	return handsFocus(load, map, { preventScroll: true });
 }
 
 /// `handsFocus` for a button that removes its own row (or chip) from a list
