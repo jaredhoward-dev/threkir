@@ -3786,7 +3786,7 @@ Pins migration `20280423100200` (decisions § 3212): with the switch missing or 
 
 Pins migrations `20280501090000` to `20280501100400` (decisions § 3224). A run with a row in every kept table goes in the trash and comes back with every row, record, plan tick, badge, challenge total, route count and shoe identical, and with no notice, email or rescore. Every column that points at a run and every insert or delete trigger on `runs` is read from the catalogue and must be named. Also both switches, the refusals, the conflict, a plan tick changed or taken meanwhile, ends that have gone, a deleted commenter, the skipped re-import, the closed files, their erasure after a purge or delete for good, and consent withdrawn or given meanwhile. The worker's list of trashed runs is capped, and its pages hold each of 1,203 runs once.
 
-### `apps/mobile_android/test/gym_older_history_test.dart` — 22 tests
+### `apps/mobile_android/test/gym_older_history_test.dart` — 25 tests
 
 The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out, when the workout is deleted (here, elsewhere, through another store, or during the read) and on a pull to refresh; records and an exercise's figures wait for that read and are hidden with a Retry when it fails; and an older session is fetched before it opens, or says why not.
 
