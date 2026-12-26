@@ -37,11 +37,12 @@ export function sessionPhaseLabel(t: Translate, word: SessionPhaseWord): string 
 }
 
 /// "Repeat 2 of 3" for a movement done more than once, else ''. A rest between
-/// two repeats carries the repeat it follows.
-export function sessionRepeatLine(t: Translate, step: Step): string {
-	return step.repeatCount > 1
-		? t('session.run.repeat', { repeat: step.repeat, total: step.repeatCount })
-		: '';
+/// two repeats says "Then Repeat 2 of 3", the one coming: that is what somebody
+/// resting gets ready for, and the one just done is over (decisions § 3375).
+export function sessionRepeatLine(t: Translate, step: Step, next: Step | null): string {
+	if (step.repeatCount <= 1) return '';
+	const line = (s: Step) => t('session.run.repeat', { repeat: s.repeat, total: s.repeatCount });
+	return step.kind === 'rest' && next ? t('session.run.then', { step: line(next) }) : line(step);
 }
 
 /// What the player's status region says, once per change. The countdowns
@@ -49,12 +50,17 @@ export function sessionRepeatLine(t: Translate, step: Step): string {
 /// for a tap and focus never moves, so each hold and rest is said too, with
 /// its repeat; a movement done once starts on Start and stays as quiet as it
 /// was (decisions § 736).
-export function sessionPhaseStatus(t: Translate, step: Step | null, phase: PacingPhase | null): string {
+export function sessionPhaseStatus(
+	t: Translate,
+	step: Step | null,
+	next: Step | null,
+	phase: PacingPhase | null,
+): string {
 	if (!step || phase === null) return '';
 	const counting = phase === 'lead_in' || phase === 'switching';
 	if (!counting && !(phase === 'running' && step.repeatCount > 1)) return '';
 	return formatList(
-		[sessionPhaseLabel(t, sessionPhaseWord(step, phase, false)), sessionRepeatLine(t, step)].filter(Boolean),
+		[sessionPhaseLabel(t, sessionPhaseWord(step, phase, false)), sessionRepeatLine(t, step, next)].filter(Boolean),
 		'plain',
 	);
 }

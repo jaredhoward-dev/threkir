@@ -373,6 +373,39 @@ void main() {
     expect(player.spoken, _curlUpLines(null));
   });
 
+  testWidgets('voice off: a screen reader hears each phase with its repeat',
+      (tester) async {
+    await prefs.setAudioCues(false);
+    final player = _Player(tester, gym);
+    await player.open(items: _curlUp(null));
+    await player.seconds(_curlUpSeconds);
+    expect(tester.takeAnnouncements().map((a) => a.message), [
+      'Get ready, Repeat 1 of 2',
+      'Hold, Repeat 1 of 2',
+      'Rest, Then Repeat 2 of 2',
+      'Hold, Repeat 2 of 2',
+    ]);
+  });
+
+  testWidgets('voice off: a movement done once is announced on its countdowns',
+      (tester) async {
+    await prefs.setAudioCues(false);
+    final player = _Player(tester, gym);
+    await player.open();
+    await player.seconds(_planSeconds - 1);
+    expect(tester.takeAnnouncements().map((a) => a.message),
+        ['Get ready', 'Switch sides', 'Get ready']);
+  });
+
+  testWidgets('voice on: the screen reader is left out, not talked over',
+      (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: _curlUp(null));
+    await player.seconds(_curlUpSeconds);
+    expect(tester.takeAnnouncements(), isEmpty);
+    expect(player.spoken, contains('Hold. Repeat 2 of 2. 5 seconds'));
+  });
+
   testWidgets('a cue that names times and sides changes neither', (tester) async {
     const cue = 'Hold 30 seconds, rest 10, 3 times, then switch sides';
     final player = _Player(tester, gym);

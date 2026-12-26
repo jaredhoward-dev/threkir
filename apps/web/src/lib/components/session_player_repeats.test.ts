@@ -181,9 +181,19 @@ test('the phase is said in words, with the repeat beside it', () => {
 	assert.equal(sessionPhaseWord(second, 'running', true), 'paused');
 	assert.equal(sessionPhaseWord({ ...second, kind: 'flow' }, 'running', false), 'go');
 
-	assert.equal(sessionRepeatLine(t, second), 'session.run.repeat(repeat=2,total=3)');
-	assert.equal(sessionRepeatLine(t, rest), 'session.run.repeat(repeat=1,total=3)');
-	assert.equal(sessionRepeatLine(t, once), '');
+	assert.equal(sessionRepeatLine(t, second, null), 'session.run.repeat(repeat=2,total=3)');
+	assert.equal(sessionRepeatLine(t, once, null), '');
+});
+
+test('a rest between repeats names the repeat coming next, whichever way the sides go', () => {
+	for (const sideOrder of ['alternate', 'halfway'] as const) {
+		const { steps } = expandSessionSteps(plan(sideOrder, 10));
+		const said = steps.flatMap((s, i) => (s.kind === 'rest' ? [sessionRepeatLine(t, s, steps[i + 1])] : []));
+		const each = [2, 3].map((n) => `session.run.then(step=session.run.repeat(repeat=${n},total=3))`);
+		assert.deepEqual(said, sideOrder === 'alternate' ? each : [...each, ...each], sideOrder);
+	}
+	const { steps } = expandSessionSteps(plan('alternate', 10));
+	assert.equal(sessionRepeatLine(t, { kind: 'rest', repeat: 1, repeatCount: 1 }, steps[0]), '', 'a rest of its own');
 });
 
 test('a screen reader hears each hold, rest and switch of a repeating movement with its repeat', () => {
@@ -194,17 +204,17 @@ test('a screen reader hears each hold, rest and switch of a repeating movement w
 	assert.ok(second && rest);
 	const repeat = 'session.run.repeat(repeat=2,total=3)';
 
-	assert.equal(sessionPhaseStatus(t, second, 'running'), `session.run.hold, ${repeat}`);
-	assert.equal(sessionPhaseStatus(t, second, 'switching'), `session.run.switchSides, ${repeat}`);
-	assert.equal(sessionPhaseStatus(t, second, 'lead_in'), `session.run.getReady, ${repeat}`);
+	assert.equal(sessionPhaseStatus(t, second, null, 'running'), `session.run.hold, ${repeat}`);
+	assert.equal(sessionPhaseStatus(t, second, null, 'switching'), `session.run.switchSides, ${repeat}`);
+	assert.equal(sessionPhaseStatus(t, second, null, 'lead_in'), `session.run.getReady, ${repeat}`);
 	assert.equal(
-		sessionPhaseStatus(t, rest, 'running'),
-		'session.rest, session.run.repeat(repeat=1,total=3)'
+		sessionPhaseStatus(t, rest, second, 'running'),
+		`session.rest, session.run.then(step=${repeat})`
 	);
-	assert.equal(sessionPhaseStatus(t, second, 'waiting'), '');
+	assert.equal(sessionPhaseStatus(t, second, null, 'waiting'), '');
 
-	assert.equal(sessionPhaseStatus(t, once, 'lead_in'), 'session.run.getReady');
-	assert.equal(sessionPhaseStatus(t, once, 'running'), '', 'a movement done once stays quiet');
-	assert.equal(sessionPhaseStatus(t, null, 'done'), '');
-	assert.equal(sessionPhaseStatus(t, once, null), '');
+	assert.equal(sessionPhaseStatus(t, once, null, 'lead_in'), 'session.run.getReady');
+	assert.equal(sessionPhaseStatus(t, once, null, 'running'), '', 'a movement done once stays quiet');
+	assert.equal(sessionPhaseStatus(t, null, null, 'done'), '');
+	assert.equal(sessionPhaseStatus(t, once, null, null), '');
 });

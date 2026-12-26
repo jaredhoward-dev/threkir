@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../a11y_announce.dart';
 import '../audio_cues.dart';
 import '../event_gym_template.dart';
 import '../exercise_demonstration.dart';
@@ -20,6 +21,7 @@ import '../session_change.dart';
 import '../session_checkin.dart';
 import '../session_outline.dart';
 import '../session_pacing.dart';
+import '../session_phase_line.dart';
 import '../session_resume.dart';
 import '../session_resume_store.dart';
 import '../session_step_label.dart';
@@ -1002,6 +1004,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   bool _held = false;
   int? _checkinScore;
   int _announcedIndex = -1;
+  String _lastStatus = '';
   PacingPhase? _lastPhase;
   SessionMoment? _lastMoment;
   int? _lastCountdownSpoken;
@@ -1186,6 +1189,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final remaining =
         pacingRemainingS(s, _pacingSteps, sessionRunnerClock(), _config);
     _speak(s, step, shown, remaining);
+    _announceStatus(step, shown);
 
     _band.value = SessionBandState(
       step: step,
@@ -1421,6 +1425,18 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       }));
     } catch (e) {
       debugPrint('session runner step cue failed: $e');
+    }
+  }
+
+  // Only with the voice off: it says the same phase and repeat aloud, and the
+  // two would talk over each other.
+  void _announceStatus(SessionStep step, PacingPhase shown) {
+    final status = sessionPhaseStatus(AppLocalizations.of(context), step,
+        _stepAt(_pacing.index + 1), shown);
+    if (status == _lastStatus) return;
+    _lastStatus = status;
+    if (status.isNotEmpty && !_voiceOn) {
+      announceForAccessibility(context, status);
     }
   }
 
@@ -1851,7 +1867,7 @@ class _SessionExecutionBand extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant)),
               if (step.repeatCount > 1)
-                line(l10n.sessionRunRepeat(step.repeat, step.repeatCount),
+                line(sessionRepeatLine(l10n, step, next),
                     key: const Key('session-repeat-count'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant)),
