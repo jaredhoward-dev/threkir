@@ -210,7 +210,7 @@ select throws_ok(
   format($$ insert into event_attendees (event_id, user_id, status, instance_start, order_id)
             values (%L, %L, 'going', '2031-06-14 09:00:00+00', 'ab3adddd-0000-0000-0000-000000000001') $$,
          pg_temp.ev(7), pg_temp.person(3)),
-  'P0001', 'event_occurrence_not_found', 'a seat bought for a date the event has since dropped is not given to anyone else');
+  '23514', 'event_order_backs_no_seat_here', 'a seat bought for a date the event has since dropped is not given to anyone else');
 select lives_ok(
   format($$ insert into event_attendees (event_id, user_id, status, instance_start, order_id)
             values (%L, %L, 'going', '2031-06-14 09:00:00+00', 'ab3adddd-0000-0000-0000-000000000001') $$,

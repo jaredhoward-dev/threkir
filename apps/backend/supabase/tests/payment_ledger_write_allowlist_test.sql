@@ -108,6 +108,7 @@ insert into event_order_probe (col, assignment) values
   ('created_at',                 $$ created_at = '2020-01-01 00:00+00' $$),
   ('paid_at',                    $$ paid_at = '2020-01-01 00:00+00' $$),
   ('refunded_at',                $$ refunded_at = now() $$),
+  ('refund_owed_at',             $$ refund_owed_at = now() $$),
   ('reserved_until',             $$ reserved_until = now() $$);
 
 -- (2) Coverage. The defect was an enumeration that went stale, so the probe

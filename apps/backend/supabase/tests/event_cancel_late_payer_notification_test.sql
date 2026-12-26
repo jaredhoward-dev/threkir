@@ -53,8 +53,9 @@ values
   ('dddd7729-0000-0000-0000-000000000003', 'cccc7729-0000-0000-0000-000000000001', '2026-07-01 18:00+00',
    'aaaa7729-0000-0000-0000-000000000004', 'aaaa7729-0000-0000-0000-000000000001', 2200, 55, 'paid', now(), null),
   -- still on Stripe's page when the cancel lands: two late orders, one buyer
+  -- (the first hold had lapsed, or the second could not have opened)
   ('dddd7729-0000-0000-0000-000000000004', 'cccc7729-0000-0000-0000-000000000001', '2026-07-01 18:00+00',
-   'aaaa7729-0000-0000-0000-000000000005', 'aaaa7729-0000-0000-0000-000000000001', 2200, 55, 'pending', null, now() + interval '10 minutes'),
+   'aaaa7729-0000-0000-0000-000000000005', 'aaaa7729-0000-0000-0000-000000000001', 2200, 55, 'pending', null, now() - interval '1 minute'),
   ('dddd7729-0000-0000-0000-000000000005', 'cccc7729-0000-0000-0000-000000000001', '2026-07-01 18:00+00',
    'aaaa7729-0000-0000-0000-000000000005', 'aaaa7729-0000-0000-0000-000000000001', 2200, 55, 'pending', null, now() + interval '10 minutes'),
   -- the waitlister, mid-checkout
