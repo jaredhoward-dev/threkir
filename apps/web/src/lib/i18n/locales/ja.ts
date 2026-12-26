@@ -7464,7 +7464,7 @@ export const messages = {
 	"session.run.title": "フォローアロング",
 	"session.run.start": "セッションを開始",
 	"session.run.round": "ラウンド {round} / {total}",
-	"session.run.repeat": "セット {repeat} / {total}",
+	"session.run.repeat": "{total}セット中{repeat}セット目",
 	"session.run.step": "{name}",
 	"session.run.done": "動作を完了",
 	"session.run.endRest": "休憩を終了",

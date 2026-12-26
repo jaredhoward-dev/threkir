@@ -3603,9 +3603,9 @@ class AppLocalizationsFr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count courses importées n\'ont pas été téléversées, car l\'application n\'a pas pu vérifier si elles sont déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
+          '$count courses importées n\'ont pas été téléversées, car l\'app n\'a pas pu vérifier si elles sont déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
       one:
-          '$count course importée n\'a pas été téléversée, car l\'application n\'a pas pu vérifier si elle est déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
+          '$count course importée n\'a pas été téléversée, car l\'app n\'a pas pu vérifier si elle est déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
     );
     return '$_temp0';
   }

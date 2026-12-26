@@ -15243,7 +15243,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String sessionRunRepeat(int repeat, int total) {
-    return 'セット $repeat / $total';
+    return '$totalセット中$repeatセット目';
   }
 
   @override
