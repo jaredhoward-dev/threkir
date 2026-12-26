@@ -129,6 +129,7 @@
 	// column, so nothing here re-asserts it.
 	let showWithdrawConfirm = $state(false);
 	function requestSaveDemographics() {
+		if (savingDemographics) return;
 		if (!healthDataConsent && healthDataConsentAt != null) {
 			showWithdrawConfirm = true;
 			return;
@@ -345,7 +346,8 @@
 				class="btn btn-primary btn-save"
 				type="button"
 				onclick={requestSaveDemographics}
-				disabled={savingDemographics || weightOutOfRange || heightOutOfRange}
+				disabled={weightOutOfRange || heightOutOfRange}
+				aria-disabled={savingDemographics}
 				aria-describedby="demographics-save-hint"
 				data-testid="save-demographics"
 			>

@@ -401,8 +401,8 @@
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						onclick={sendToCoach}
-						disabled={saving}
+						onclick={handsFocus(sendToCoach)}
+						aria-disabled={saving}
 						aria-busy={saving}
 						data-testid="coach-plan-edit-send"
 					>

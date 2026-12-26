@@ -119,8 +119,8 @@
 					</p>
 					<button
 						class="btn btn-secondary"
-						onclick={saveUnfinishedAsIs}
-						disabled={savingDraft}
+						onclick={handsFocus(saveUnfinishedAsIs)}
+						aria-disabled={savingDraft}
 						data-testid="routine-edit-save-as-is"
 					>
 						{t('gym.draft.saveAsIs')}

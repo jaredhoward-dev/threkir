@@ -71,7 +71,7 @@
 		MIN_CYCLE_LENGTH_DAYS,
 		MAX_CYCLE_LENGTH_DAYS,
 	} from '#lib/training/cycle_plan.ts';
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
 	let displayName = $state(auth.user?.display_name ?? '');
 	// Public @handle (issue #465). Claimed / edited through the set_my_handle
@@ -201,13 +201,17 @@
 		}
 		pendingOldEmail = current;
 		pendingEmail = target;
+		closeEmailForm();
+	}
+
+	function closeEmailForm() {
+		void handsFocusOnLeave([document.activeElement], '[data-testid="change-email"]');
 		emailEditing = false;
 		newEmail = '';
 	}
 
 	function cancelEmailChange() {
-		emailEditing = false;
-		newEmail = '';
+		closeEmailForm();
 		emailChangeError = null;
 	}
 
@@ -481,6 +485,7 @@
 	// birth, which made the erasure the one thing the save did not say.
 	let showWithdrawConfirm = $state(false);
 	function requestSave() {
+		if (saving) return;
 		if (!healthDataConsent && healthDataConsentAt != null) {
 			showWithdrawConfirm = true;
 			return;
@@ -1141,7 +1146,7 @@
 					{/if}
 				</div>
 			{/if}
-			<button class="btn btn-primary btn-save" onclick={requestSave} disabled={saving || maxHrOutOfRange || restingHrOutOfRange || parkrunNumberInvalid}>
+			<button class="btn btn-primary btn-save" onclick={requestSave} disabled={maxHrOutOfRange || restingHrOutOfRange || parkrunNumberInvalid} aria-disabled={saving}>
 				{saving ? m('settingsAccount.saving') : saved ? m('settingsAccount.savedDone') : m('settingsAccount.saveProfile')}
 			</button>
 		</fieldset>

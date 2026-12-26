@@ -190,8 +190,8 @@
 				<button
 					type="button"
 					class="btn btn-secondary"
-					onclick={saveDraftAsIs}
-					disabled={draftBusy}
+					onclick={handsFocus(saveDraftAsIs)}
+					aria-disabled={draftBusy}
 					data-testid="gym-draft-save-as-is"
 				>
 					{t('gym.draft.saveAsIs')}

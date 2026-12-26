@@ -3,7 +3,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { formatRelativeTime } from '#lib/format/time.ts';
 	import { currentLocale, m as t } from '#lib/i18n/store.svelte.ts';
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
@@ -254,6 +254,7 @@
 		posting = true;
 		try {
 			await postRunComment({ run_id: runId, body, parent_comment_id: parentId });
+			void handsFocusOnLeave([document.activeElement], `[data-reply="${parentId}"]`);
 			replyBody = '';
 			replyTo = null;
 			closeMentions();
@@ -420,7 +421,7 @@
 						<p>{@render body(comment.body)}</p>
 						{@render likeButton(comment)}
 						{#if auth.loggedIn}
-							<button class="link-btn" type="button" onclick={() => (replyTo = replyTo === comment.id ? null : comment.id)}>
+							<button class="link-btn" type="button" data-reply={comment.id} onclick={() => (replyTo = replyTo === comment.id ? null : comment.id)}>
 								{t('runSocial.reply')}
 							</button>
 						{/if}

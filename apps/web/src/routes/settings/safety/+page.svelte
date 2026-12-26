@@ -111,6 +111,7 @@
 	}
 
 	async function handleAdd() {
+		if (adding) return;
 		const value = email.trim();
 		if (!emailRe.test(value)) {
 			showToast(m('safety.invalidEmail'), 'error');
@@ -273,7 +274,7 @@
 					data-testid="safety-phone-input"
 				/>
 			</label>
-			<button type="submit" class="btn-primary" disabled={adding} data-testid="safety-add-button">
+			<button type="submit" class="btn-primary" aria-disabled={adding} data-testid="safety-add-button">
 				{#if adding}
 					<span class="material-symbols spin" aria-hidden="true">progress_activity</span>
 					{m('safety.adding')}

@@ -387,3 +387,17 @@ test('handsFocusBack: only a lost opener moves focus, and never on another page'
 		assert.equal(page.activeElement?.id, 'add');
 	});
 });
+
+test('handsFocusOnLeave: a form that closes on save hands on the field Enter was pressed in', async () => {
+	await onRealPage('<main id="main-content"><form><input id="field"></form><button id="edit">Edit</button><a id="away" href="/x">x</a></main>', async (page) => {
+		const save = async (held: string) => {
+			page.getElementById(held)?.focus();
+			const moved = handsFocusOnLeave([page.activeElement], '#edit');
+			page.querySelector('form')?.remove();
+			await moved;
+			return page.activeElement?.id;
+		};
+		assert.equal(await save('field'), 'edit');
+		assert.equal(await save('away'), 'away', 'focus the person moved elsewhere stays');
+	});
+});

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	// A group's members and what its owner and admins can do to them (issue
 	// #1365 slice 2, group_messages.md § 2). Removal and handing over ownership
 	// cannot be taken back from here, so each is confirmed; a role change is one
@@ -96,9 +96,19 @@
 		}
 	}
 
+	function closeRename() {
+		void handsFocusOnLeave([document.activeElement], '[data-testid="group-rename"]');
+		renaming = false;
+	}
+
+	function closeInvite() {
+		void handsFocusOnLeave([document.activeElement], ['[data-testid="group-invite-more"]:not(:disabled)', '[data-testid="group-rename"]']);
+		inviting = false;
+	}
+
 	async function sendInvites() {
 		const ids = invitees;
-		if (ids.length === 0) return;
+		if (busy || ids.length === 0) return;
 		const ok = await run(
 			async () => {
 				await inviteToGroup(conversationId, ids);
@@ -107,7 +117,7 @@
 			'groups.actionFailed',
 		);
 		if (ok) {
-			inviting = false;
+			closeInvite();
 			invitees = [];
 		}
 	}
@@ -115,9 +125,9 @@
 	async function saveTitle(e: SubmitEvent) {
 		e.preventDefault();
 		const next = normalizeGroupTitle(draftTitle);
-		if (next === null) return;
+		if (next === null || busy) return;
 		const ok = await run(() => renameGroup(conversationId, next), tr('groups.renamedToast'), 'groups.actionFailed');
-		if (ok) renaming = false;
+		if (ok) closeRename();
 	}
 
 	async function setRole(x: GroupMember, role: 'admin' | 'member') {
@@ -164,10 +174,10 @@
 						aria-describedby={draftInvalid ? 'group-rename-error' : undefined}
 						data-testid="group-rename-input"
 					/>
-					<button type="submit" class="btn btn-primary btn-sm" disabled={busy || draftInvalid} data-testid="group-rename-save">
+					<button type="submit" class="btn btn-primary btn-sm" disabled={draftInvalid} aria-disabled={busy} data-testid="group-rename-save">
 						{tr('groups.renameSave')}
 					</button>
-					<button type="button" class="btn btn-secondary btn-sm" onclick={() => (renaming = false)}>
+					<button type="button" class="btn btn-secondary btn-sm" onclick={closeRename}>
 						{tr('profile.cancel')}
 					</button>
 					{#if draftInvalid}
@@ -205,13 +215,14 @@
 			<div class="inviting" data-testid="group-invite-panel">
 				<GroupPeoplePicker bind:selected={invitees} exclude={inGroup} max={seats} disabled={busy} />
 				<div class="row-actions">
-					<button type="button" class="btn btn-secondary btn-sm" onclick={() => (inviting = false)}>
+					<button type="button" class="btn btn-secondary btn-sm" onclick={closeInvite}>
 						{tr('profile.cancel')}
 					</button>
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						disabled={busy || invitees.length === 0}
+						disabled={invitees.length === 0}
+						aria-disabled={busy}
 						data-testid="group-invite-send"
 						onclick={() => void sendInvites()}
 					>
@@ -377,7 +388,8 @@
 	.link-action.danger {
 		color: var(--color-danger-text);
 	}
-	.link-action:disabled {
+	.link-action:disabled,
+	.link-action[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 	}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
@@ -690,6 +690,7 @@
 	}
 
 	function cancelEdit() {
+		void handsFocusOnLeave([document.activeElement], [`[data-message-id="${editingId}"] [data-testid="dm-edit"]`, '.composer textarea']);
 		editingId = null;
 		editDraft = '';
 		editError = null;
