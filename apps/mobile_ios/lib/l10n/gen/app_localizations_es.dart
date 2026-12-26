@@ -610,8 +610,8 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count fotos que faltaban añadidas',
-      one: '1 foto que faltaba añadida',
+      other: 'Añadidas $count fotos que faltaban',
+      one: 'Añadida 1 foto que faltaba',
     );
     return '$_temp0';
   }

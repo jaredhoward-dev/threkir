@@ -2628,7 +2628,7 @@ export const messages = {
 	"settingsIntegrations.stravaResultUnreadableMapsMore": "{count, plural, one {Hay # más que no aparece en la lista.} other {Hay # más que no aparecen en la lista.}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {A # carrera le faltan fotos. Elige de nuevo el mismo archivo para añadirlas.} other {A # carreras les faltan fotos. Elige de nuevo el mismo archivo para añadirlas.}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, one {Mapa añadido a # carrera a la que le faltaba} other {Mapas añadidos a # carreras a las que les faltaba}}",
-	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# foto que faltaba añadida} other {# fotos que faltaban añadidas}}",
+	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {Añadida # foto que faltaba} other {Añadidas # fotos que faltaban}}",
 	"settingsIntegrations.stravaResultPrivate": "Las carreras importadas son privadas. Puedes cambiarlo en cada carrera.",
 	"settingsIntegrations.stravaResultViewRuns": "Ver tus carreras",
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, one {# foto no importada} other {# fotos no importadas}} (límite de 10 por actividad).",

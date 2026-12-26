@@ -14762,7 +14762,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gymWorkoutOpenFailed =>
-      'Impossible d’ouvrir cette séance. Vérifiez votre connexion et réessayez.';
+      'Impossible d\'ouvrir cette séance. Vérifiez votre connexion et réessayez.';
 
   @override
   String get gymWorkoutGone => 'Cette séance a été supprimée.';

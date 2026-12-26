@@ -2473,7 +2473,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get privacyPrivateSubtitle =>
-      'Só pode ver as suas corridas. Pode partilhar qualquer corrida depois.';
+      'As suas corridas só são visíveis para si. Pode partilhar qualquer corrida depois.';
 
   @override
   String get privacyFollowersTitle => 'Seguidores';
@@ -20034,7 +20034,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get segmentCatalogueIntro =>
-      'Subidas, pontes e voltas de parque selecionadas no mundo todo. Corra um deles e o seu tempo entra na classificação automaticamente.';
+      'Subidas, pontes e voltas de parque selecionadas em todo o mundo. Corra uma delas e o seu tempo entra na classificação automaticamente.';
 
   @override
   String get segmentCatalogueSearchLabel => 'Pesquisar';
@@ -29480,8 +29480,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count fotos que faltavam adicionadas',
-      one: '$count foto que faltava adicionada',
+      other: '$count fotos faltantes adicionadas',
+      one: '$count foto faltante adicionada',
     );
     return '$_temp0';
   }

@@ -766,7 +766,7 @@ export const messages = {
 	"onboarding.step5Title": "Quem pode ver as suas corridas?",
 	"onboarding.step5Hint": "Define a predefinição para cada nova corrida. Pode substituí-la por corrida antes de partilhar, ou alterar a predefinição em Definições.",
 	"onboarding.privacyPrivate": "Privado",
-	"onboarding.privacyPrivateDesc": "Só. Nada em nenhum feed, página de partilha ou classificação.",
+	"onboarding.privacyPrivateDesc": "Só para si. Nada em nenhum feed, página de partilha ou classificação.",
 	"onboarding.privacyFollowers": "Seguidores",
 	"onboarding.privacyFollowersDesc": "Quem segue vê novas corridas no feed. Os links de partilha continuam a funcionar para qualquer pessoa.",
 	"onboarding.privacyPublic": "Público",
