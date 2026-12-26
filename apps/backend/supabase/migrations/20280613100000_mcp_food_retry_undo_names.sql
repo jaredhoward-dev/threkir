@@ -256,7 +256,10 @@ grant execute on function public.mcp_log_food(jsonb) to mcp_connector, service_r
 
 -- The rows list_food_log reads, newest first, as private.mcp_food_row shapes
 -- them. SECURITY INVOKER on purpose: the caller's food_log policies (flag,
--- consent, page, session) decide what it sees.
+-- consent, page, session) decide what it sees. The owner is read from the
+-- request's claims, not auth.uid(): mcp_connector has no USAGE on schema auth,
+-- and a function body resolves that name as its caller on every call (a policy
+-- resolves it once, when it is created).
 create function public.mcp_list_food_log(p_from timestamptz, p_to timestamptz, p_limit integer)
 returns setof jsonb
 language sql
@@ -280,7 +283,7 @@ as $$
            'is_estimate', f.is_estimate,
            'logged_by_connector', f.logged_by_connector)
     from public.food_log f
-   where f.user_id = (select auth.uid())
+   where f.user_id = (select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid)
      and f.started_at >= p_from and f.started_at < p_to
    order by f.started_at desc, f.id desc
    limit least(greatest(coalesce(p_limit, 0), 0), 1000);

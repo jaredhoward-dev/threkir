@@ -151,7 +151,7 @@ select is((select array(select r ->> 'id' from jsonb_array_elements(v) with ordi
   'the caller''s own entries inside the window, newest first, and nobody else''s');
 select is((select array[v #> '{0,item_name}', v #> '{1,item_name}'] from said where k = 'list'),
   array['null'::jsonb, '"Banana"'::jsonb], 'a name that mentions heart rate is held back, the others are not');
-select is((select array(select jsonb_object_keys(v -> 0) as key order by key collate "C") from said where k = 'list'),
+select is((select array(select k.key from jsonb_object_keys(v -> 0) as k(key) order by k.key collate "C") from said where k = 'list'),
   array['calories', 'carbs_g', 'cholesterol_mg', 'fat_g', 'fiber_g', 'id', 'is_estimate', 'item_name', 'logged_by_connector',
         'meal_slot', 'protein_g', 'saturated_fat_g', 'sodium_mg', 'started_at', 'sugar_g'],
   'a row carries the columns list_food_log shows and no external_id, user_id or product');
