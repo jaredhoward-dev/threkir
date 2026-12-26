@@ -26818,6 +26818,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderLoopPreferenceQuietStrict => '静かな通りのみ';
 
   @override
+  String get routeBuilderAllowStreetLabel => '交通量のやや多い通りを許可';
+
+  @override
+  String get routeBuilderAllowStreetHint => 'ループが通ってもよい交通量のやや多い通りを3つまで指定できます。';
+
+  @override
+  String get routeBuilderAllowStreetField => '通りの名前';
+
+  @override
+  String get routeBuilderAllowStreetAdd => '許可';
+
+  @override
+  String routeBuilderAllowStreetRemove(String street) {
+    return '$streetの許可を取り消す';
+  }
+
+  @override
   String get routeBuilderLoopPreferenceNotApplied =>
       '道の希望を反映できませんでした。このループは希望なしでスマートフォン上で作成しました。';
 
@@ -26882,12 +26899,71 @@ class AppLocalizationsJa extends AppLocalizations {
       '地図上に信号機、一時停止の標識、横断歩道のいずれもなし';
 
   @override
-  String routeBuilderLoopShorterOffer(String distance) {
-    return 'ここからは、静かな通りだけを通る$distanceのループがあります。';
+  String routeBuilderLoopLengthMissed(String target, String distance) {
+    return 'この付近の道路では$targetのループを作れないため、このループは$distanceです。';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => '静かなループを使う';
+  String routeBuilderLoopTryLonger(String distance) {
+    return 'もっと長いループを試す（$distance）';
+  }
+
+  @override
+  String get routeBuilderLoopKeep => 'このループのままにする';
+
+  @override
+  String get routeBuilderLoopMoveMap =>
+      'スタートしたい場所が中央に来るまで地図を動かしてから、新しいループを作成してください。';
+
+  @override
+  String routeBuilderLoopDeadEnds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'このループは行き止まりの通り$count本を奥まで走って戻ります。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routeBuilderLoopRunTwice(String distance) {
+    return '同じ通りを2回走る区間が$distanceあります。';
+  }
+
+  @override
+  String routeBuilderLoopAllowedUsed(String streets) {
+    return '許可した通りを通ります：$streets';
+  }
+
+  @override
+  String routeBuilderLoopAllowedNotFound(String streets) {
+    return 'このスタート地点の近くに見つかりませんでした：$streets';
+  }
+
+  @override
+  String get routeBuilderLoopAllowedUnreported => '許可した通りを考慮できませんでした。';
+
+  @override
+  String get routeBuilderLoopAllowedNotNeeded =>
+      'このループでは、許可した通りを使う必要がありませんでした。';
+
+  @override
+  String routeBuilderLoopQuietReach(String distance) {
+    return 'このスタート地点からは約$distanceの静かな通りに行けます。';
+  }
+
+  @override
+  String routeBuilderLoopQuietReachAtLeast(String distance) {
+    return 'このスタート地点からは少なくとも$distanceの静かな通りに行けます。';
+  }
+
+  @override
+  String get routeBuilderLoopTryOtherStart => '別のスタート地点を試す';
+
+  @override
+  String routeBuilderLoopUseShorter(String distance) {
+    return '静かなループを使う（$distance）';
+  }
 
   @override
   String get routeBuilderLoopPadded => 'このループは距離を補うため、行き止まりの通りを往復します。';

@@ -28955,6 +28955,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routeBuilderLoopPreferenceQuietStrict => 'Rues calmes uniquement';
 
   @override
+  String get routeBuilderAllowStreetLabel =>
+      'Autoriser une rue plus fréquentée';
+
+  @override
+  String get routeBuilderAllowStreetHint =>
+      'Indiquez jusqu\'à trois rues plus fréquentées que la boucle peut emprunter.';
+
+  @override
+  String get routeBuilderAllowStreetField => 'Nom de la rue';
+
+  @override
+  String get routeBuilderAllowStreetAdd => 'Autoriser';
+
+  @override
+  String routeBuilderAllowStreetRemove(String street) {
+    return 'Ne plus autoriser $street';
+  }
+
+  @override
   String get routeBuilderLoopPreferenceNotApplied =>
       'Votre préférence de rues n\'a pas pu être prise en compte. Cette boucle a été créée sur votre téléphone sans elle.';
 
@@ -29020,12 +29039,73 @@ class AppLocalizationsFr extends AppLocalizations {
       'ni feu, ni panneau stop, ni passage marqué sur la carte';
 
   @override
-  String routeBuilderLoopShorterOffer(String distance) {
-    return 'Une boucle de $distance qui reste sur des rues calmes est disponible à partir d\'ici.';
+  String routeBuilderLoopLengthMissed(String target, String distance) {
+    return 'Les rues d\'ici ne permettent pas une boucle de $target, celle-ci fait donc $distance.';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => 'Utiliser la boucle calme';
+  String routeBuilderLoopTryLonger(String distance) {
+    return 'Essayer une boucle plus longue ($distance)';
+  }
+
+  @override
+  String get routeBuilderLoopKeep => 'Garder cette boucle';
+
+  @override
+  String get routeBuilderLoopMoveMap =>
+      'Déplacez la carte jusqu\'à ce que son centre soit là où vous voulez partir, puis créez une nouvelle boucle.';
+
+  @override
+  String routeBuilderLoopDeadEnds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cette boucle va jusqu\'au bout de $count impasses et revient.',
+      one: 'Cette boucle va jusqu\'au bout d\'une impasse et revient.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routeBuilderLoopRunTwice(String distance) {
+    return 'Vous parcourez $distance de rues deux fois.';
+  }
+
+  @override
+  String routeBuilderLoopAllowedUsed(String streets) {
+    return 'Emprunte des rues que vous avez autorisées : $streets';
+  }
+
+  @override
+  String routeBuilderLoopAllowedNotFound(String streets) {
+    return 'Sans résultat près de ce départ : $streets';
+  }
+
+  @override
+  String get routeBuilderLoopAllowedUnreported =>
+      'Les rues que vous avez autorisées n\'ont pas pu être prises en compte.';
+
+  @override
+  String get routeBuilderLoopAllowedNotNeeded =>
+      'Cette boucle n\'a pas eu besoin des rues que vous avez autorisées.';
+
+  @override
+  String routeBuilderLoopQuietReach(String distance) {
+    return 'Environ $distance de rues calmes sont accessibles depuis ce départ.';
+  }
+
+  @override
+  String routeBuilderLoopQuietReachAtLeast(String distance) {
+    return 'Au moins $distance de rues calmes sont accessibles depuis ce départ.';
+  }
+
+  @override
+  String get routeBuilderLoopTryOtherStart => 'Essayer un autre départ';
+
+  @override
+  String routeBuilderLoopUseShorter(String distance) {
+    return 'Utiliser la boucle calme ($distance)';
+  }
 
   @override
   String get routeBuilderLoopPadded =>

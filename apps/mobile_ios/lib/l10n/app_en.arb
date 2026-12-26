@@ -37067,6 +37067,31 @@
   "@routeBuilderLoopPreferenceQuietStrict": {
     "description": "Generate-loop street preference: never run along a busy road"
   },
+  "routeBuilderAllowStreetLabel": "Allow a busier street",
+  "@routeBuilderAllowStreetLabel": {
+    "description": "Heading of the generate-loop dialog field that names a busier street a quiet-streets loop may run along"
+  },
+  "routeBuilderAllowStreetHint": "Name up to three busier streets the loop may run along.",
+  "@routeBuilderAllowStreetHint": {
+    "description": "Sentence under the allow-a-busier-street heading in the generate-loop dialog"
+  },
+  "routeBuilderAllowStreetField": "Street name",
+  "@routeBuilderAllowStreetField": {
+    "description": "Label of the text field for a street name in the generate-loop dialog"
+  },
+  "routeBuilderAllowStreetAdd": "Allow",
+  "@routeBuilderAllowStreetAdd": {
+    "description": "Tooltip of the button that adds the typed street to the streets a quiet-streets loop may run along"
+  },
+  "routeBuilderAllowStreetRemove": "Stop allowing {street}",
+  "@routeBuilderAllowStreetRemove": {
+    "description": "Tooltip of the button that takes a street back off the allowed list; street is the name the runner typed",
+    "placeholders": {
+      "street": {
+        "type": "String"
+      }
+    }
+  },
   "routeBuilderLoopPreferenceNotApplied": "Your street preference could not be used. This loop was built on your phone without it.",
   "@routeBuilderLoopPreferenceNotApplied": {
     "description": "Banner when the loop was built on the phone because the server could not be reached, so the chosen street preference was ignored"
@@ -37140,18 +37165,109 @@
   "@routeBuilderLoopCrossingNoneMapped": {
     "description": "What helps a runner cross a busy road: nothing is on the map, which does not mean nothing is there"
   },
-  "routeBuilderLoopShorterOffer": "A loop of {distance} that stays on quiet streets is available from here.",
-  "@routeBuilderLoopShorterOffer": {
-    "description": "Route builder notice offering a shorter loop that stays on quiet streets; distance is already formatted with its unit",
+  "routeBuilderLoopLengthMissed": "No {target} loop fits the streets here, so this one is {distance}.",
+  "@routeBuilderLoopLengthMissed": {
+    "description": "Route builder notice when the loop on the map is not close to the length asked for; both are already formatted with their unit",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopTryLonger": "Try a longer loop ({distance})",
+  "@routeBuilderLoopTryLonger": {
+    "description": "Button on the route builder notice: make the longest good loop found near this start instead; distance is already formatted with its unit",
     "placeholders": {
       "distance": {
         "type": "String"
       }
     }
   },
-  "routeBuilderLoopUseShorter": "Use the quiet loop",
+  "routeBuilderLoopKeep": "Keep this loop",
+  "@routeBuilderLoopKeep": {
+    "description": "Tooltip of the close button on the route builder notice: keep the loop on the map and put the other choices away"
+  },
+  "routeBuilderLoopMoveMap": "Move the map until its centre is where you want to start, then make a new loop.",
+  "@routeBuilderLoopMoveMap": {
+    "description": "Route builder notice after Try a different start; a Generate loop button follows it"
+  },
+  "routeBuilderLoopDeadEnds": "{count, plural, =1{This loop runs to the end of 1 dead-end street and back.} other{This loop runs to the end of {count} dead-end streets and back.}}",
+  "@routeBuilderLoopDeadEnds": {
+    "description": "Route builder notice on a quiet-streets loop: how many dead-end streets it runs to the end of and back",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routeBuilderLoopRunTwice": "You run {distance} of street twice.",
+  "@routeBuilderLoopRunTwice": {
+    "description": "Route builder notice on a quiet-streets loop: the length of street the runner covers a second time; distance is already formatted with its unit",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopAllowedUsed": "Runs along streets you allowed: {streets}",
+  "@routeBuilderLoopAllowedUsed": {
+    "description": "Route builder notice on a quiet-streets loop: the allowed streets it runs along, already joined as a list",
+    "placeholders": {
+      "streets": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopAllowedNotFound": "Not found near this start: {streets}",
+  "@routeBuilderLoopAllowedNotFound": {
+    "description": "Route builder notice: the allowed streets the map does not have near the start, already joined as a list",
+    "placeholders": {
+      "streets": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopAllowedUnreported": "The streets you allowed could not be taken into account.",
+  "@routeBuilderLoopAllowedUnreported": {
+    "description": "Route builder notice: the server ignored the streets the runner allowed"
+  },
+  "routeBuilderLoopAllowedNotNeeded": "This loop did not need the streets you allowed.",
+  "@routeBuilderLoopAllowedNotNeeded": {
+    "description": "Route builder notice: the quiet-streets loop runs along none of the allowed streets"
+  },
+  "routeBuilderLoopQuietReach": "About {distance} of quiet streets can be reached from this start.",
+  "@routeBuilderLoopQuietReach": {
+    "description": "Route builder notice when no quiet-streets loop was made: how much quiet street the start reaches; distance is already formatted with its unit",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopQuietReachAtLeast": "At least {distance} of quiet streets can be reached from this start.",
+  "@routeBuilderLoopQuietReachAtLeast": {
+    "description": "As routeBuilderLoopQuietReach, when the measurement stopped early and the real figure may be higher",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "routeBuilderLoopTryOtherStart": "Try a different start",
+  "@routeBuilderLoopTryOtherStart": {
+    "description": "Button on the route builder notice: make the loop from another start"
+  },
+  "routeBuilderLoopUseShorter": "Use the quiet loop ({distance})",
   "@routeBuilderLoopUseShorter": {
-    "description": "Button that replaces the loop on the map with the shorter quiet-streets loop on offer"
+    "description": "Button that replaces the loop on the map with the shorter quiet-streets loop on offer; distance is already formatted with its unit",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
   },
   "routeBuilderLoopPadded": "This loop runs out and back along dead-end streets to make up the distance.",
   "@routeBuilderLoopPadded": {
