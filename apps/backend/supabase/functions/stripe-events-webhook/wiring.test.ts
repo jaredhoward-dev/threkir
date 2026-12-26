@@ -12,21 +12,21 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
 const LIB = await Deno.readTextFile(new URL('./lib.ts', import.meta.url));
 const COMPLETED = await Deno.readTextFile(new URL('./completed.ts', import.meta.url));
+const REFUNDED = await Deno.readTextFile(new URL('./refunded.ts', import.meta.url));
 
 function donationRefundHandler(): string {
   const start = SRC.indexOf('async function handleDonationRefunded');
   assert(start !== -1, 'handleDonationRefunded is gone — has the donation refund arm moved?');
-  const end = SRC.indexOf('async function handleOrderRefunded', start);
+  const end = SRC.indexOf('async function handleDonationRefundReversed', start);
   assert(end > start, 'could not find the end of handleDonationRefunded');
   return SRC.slice(start, end);
 }
 
 function refundHandler(): string {
-  const start = SRC.indexOf('async function handleOrderRefunded');
+  assert(/\?\? await handleOrderRefunded\(service, charge\)/.test(SRC), 'index.ts no longer dispatches the order refund');
+  const start = REFUNDED.indexOf('export async function handleOrderRefunded');
   assert(start !== -1, 'handleOrderRefunded is gone — has the refund arm moved?');
-  const end = SRC.indexOf('async function handleDonationRefundReversed', start);
-  assert(end > start, 'could not find the end of handleOrderRefunded');
-  return SRC.slice(start, end);
+  return REFUNDED.slice(start);
 }
 
 function reversalHandlers(): string {
@@ -247,7 +247,7 @@ Deno.test('every ledger read fails loudly instead of reading as "no such row"', 
   // is the authoritative guard — so a failed read degrades to the slow path,
   // not to a wrong answer.
   const EXEMPT = ['event'];
-  const dropped = [...(SRC + COMPLETED).matchAll(/const \{ data: (\w+) \} = await/g)].map((m) => m[1]);
+  const dropped = [...(SRC + COMPLETED + REFUNDED).matchAll(/const \{ data: (\w+) \} = await/g)].map((m) => m[1]);
   assertEquals(
     dropped.filter((name) => !EXEMPT.includes(name)),
     [],

@@ -498,8 +498,9 @@ export type OrderStatus =
 /// waiting on an async outcome, and a paid->failed arm would owe a seat
 /// release this table cannot perform.
 ///
-/// Only `pending` (the unpaid states) and `paid` (the refund) transition;
-/// every terminal state (refunded / canceled / failed) is immovable. The
+/// `pending` (the unpaid states) and `paid` (the refund) transition, and
+/// `canceled` / `failed` move only when a settled payment proves them wrong
+/// (decisions § 3406). The
 /// paid->refunded arm is the P2 automated-refund coupling: the
 /// events-cancel EF initiates the Stripe refund, and this webhook — still
 /// the sole, idempotent status writer — flips the order on charge.refunded
@@ -536,6 +537,16 @@ export function orderStatusTransition(
     if (eventType === STRIPE_EVENT.checkoutExpired) return 'canceled';
     if (eventType === STRIPE_EVENT.checkoutAsyncFailed) return 'failed';
     return null;
+  }
+  // The money arrived after the order was given up: the buyer paid a session we
+  // failed to expire, or its expiry was delivered first (Stripe does not order
+  // its events). It is paid whatever we thought, so it goes on to a seat or a
+  // refund. The caller has already checked that the payment settled.
+  if (
+    (currentStatus === 'canceled' || currentStatus === 'failed') &&
+    (eventType === STRIPE_EVENT.checkoutCompleted || eventType === STRIPE_EVENT.checkoutAsyncPaid)
+  ) {
+    return 'paid';
   }
   if (currentStatus === 'paid' && eventType === STRIPE_EVENT.chargeRefunded) {
     return refund === 'partial' ? 'partially_refunded' : 'refunded';
@@ -595,9 +606,6 @@ export function refundScopeOfCharge(charge: Charge): RefundScope {
   return refunded < amount ? 'partial' : 'full';
 }
 
-/// Is this Checkout Session a donation (vs a paid-event seat)? The
-/// donations-checkout EF stamps metadata.kind='donation'; events-checkout does
-/// not set `kind`. One webhook, one secret — the branch is keyed on this.
 /// Whether [session] is one its order has already replaced. An event moved
 /// while the buyer was paying gets a new session for the new date and the old
 /// one is expired (events-checkout/moved_session.ts); that expiry says nothing
@@ -606,6 +614,9 @@ export function isReplacedSession(session: CheckoutSession, orderSessionId: stri
   return session.id !== null && orderSessionId !== null && session.id !== orderSessionId;
 }
 
+/// Is this Checkout Session a donation (vs a paid-event seat)? The
+/// donations-checkout EF stamps metadata.kind='donation'; events-checkout does
+/// not set `kind`. One webhook, one secret — the branch is keyed on this.
 export function isDonationSession(session: CheckoutSession): boolean {
   return session.metadata.kind === 'donation';
 }

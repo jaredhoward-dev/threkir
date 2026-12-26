@@ -1825,6 +1825,7 @@ export type Database = {
           paid_at: string | null
           platform_fee_cents: number
           refund_initiated_at: string | null
+          refund_owed_at: string | null
           refunded_at: string | null
           reserved_until: string | null
           status: string
@@ -1843,6 +1844,7 @@ export type Database = {
           paid_at?: string | null
           platform_fee_cents?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           status?: string
@@ -1861,6 +1863,7 @@ export type Database = {
           paid_at?: string | null
           platform_fee_cents?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           status?: string
@@ -7838,16 +7841,19 @@ export type Database = {
       webhook_events: {
         Row: {
           event_id: string
+          processing_until: string | null
           provider: string
           received_at: string
         }
         Insert: {
           event_id: string
+          processing_until?: string | null
           provider: string
           received_at?: string
         }
         Update: {
           event_id?: string
+          processing_until?: string | null
           provider?: string
           received_at?: string
         }

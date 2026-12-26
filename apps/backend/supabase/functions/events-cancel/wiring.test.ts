@@ -110,7 +110,12 @@ Deno.test('every refund in the tier goes through ONE refundOrder over ONE transp
   assertEquals([...new Set(count(/\/v1\/refunds/g))], ['events-cancel/refund.ts']);
   assertEquals(count(/api\.stripe\.com\/v1\/refunds/g), ['events-cancel/refund.ts']);
   assertEquals(count(/\): CreateRefund \{/g), ['events-cancel/refund.ts'], 'refund.ts holds the only CreateRefund');
-  assertEquals(count(/buildRefundParams\(paymentIntent\)/g), ['events-cancel/refund.ts']);
+  // Twice, both here: an order's refund, and the refund of a second payment on
+  // one order, which has a key of its own (decisions § 3406).
+  assertEquals(count(/buildRefundParams\(paymentIntent\)/g), ['events-cancel/refund.ts', 'events-cancel/refund.ts']);
+  assertEquals(count(/createRefund\(buildRefundParams\(paymentIntent\), secondPaymentRefundKey\(orderId, paymentIntent\)\)/g), [
+    'events-cancel/refund.ts',
+  ]);
   const helper = REFUND.indexOf('export async function refundOrder(');
   const call = REFUND.indexOf('createRefund(buildRefundParams(');
   const next = REFUND.indexOf('\nexport ', helper + 1);
@@ -177,13 +182,25 @@ Deno.test('occurrence cancel: authority, then the Stripe gate, then the cancel, 
 
 Deno.test('occurrence cancel selects exactly the statuses the DB guard refuses a client cancel over', () => {
   assert(
-    /\.in\('status', \[\.\.\.OCCURRENCE_CANCEL_STATUSES\]\)/.test(occurrenceBody()),
+    /\.in\('status', \[\.\.\.OCCURRENCE_CANCEL_STATUSES\]\)/.test(fnBody('planOccurrenceOrders')),
     'the occurrence order read must use OCCURRENCE_CANCEL_STATUSES',
   );
   const sqlList = GUARD_SQL.match(/o\.status in \(([^)]*)\)/);
   assert(sqlList, 'guard_paid_occurrence_cancel no longer filters on o.status');
   const sqlStatuses = [...sqlList[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
   assertEquals(sqlStatuses, [...OCCURRENCE_CANCEL_STATUSES].sort());
+});
+
+Deno.test('occurrence cancel reads the orders again once the date is off, before it refunds', () => {
+  // An order paid between the first read and the exception was seated by a
+  // webhook that saw no exception, and only this read finds it (decisions § 3406).
+  const body = occurrenceBody();
+  const read = 'await planOccurrenceOrders(service, eventId, instanceStart)';
+  const first = body.indexOf(read);
+  const again = body.lastIndexOf(read);
+  assert(first !== -1 && first < body.indexOf(".from('event_exceptions')"));
+  assert(again > body.indexOf(".from('event_exceptions')") && again < body.indexOf('await settleOrders('));
+  assert(body.slice(again).startsWith(`${read} ?? planned;`), 'a failed second read must keep the first plan');
 });
 
 Deno.test('an occurrence cancel with a failed refund is reported, not swallowed', () => {

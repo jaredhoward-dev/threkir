@@ -144,6 +144,12 @@ export function refundIdempotencyKey(orderId: string): string {
   return `event-order-refund:${orderId}`;
 }
 
+/// A second payment on one order is another charge and another refund, so its
+/// payment intent joins the key.
+export function secondPaymentRefundKey(orderId: string, paymentIntent: string): string {
+  return `event-order-refund:${orderId}:${paymentIntent}`;
+}
+
 /// What the cancel EF was asked to do. `self` is the buyer cancelling their own
 /// registration (the original behaviour, and the default when the field is
 /// absent); `occurrence` is an organiser calling off one occurrence (a one-off
