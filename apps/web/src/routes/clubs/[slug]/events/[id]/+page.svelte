@@ -4994,6 +4994,7 @@
 	.run-option:hover { border-color: var(--color-primary); }
 	.picker-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.4rem;
 		margin-top: var(--space-md);
 	}

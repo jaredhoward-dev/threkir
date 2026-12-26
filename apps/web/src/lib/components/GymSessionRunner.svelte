@@ -513,6 +513,7 @@
 	}
 	.finish-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 	}
 	.leave-message {

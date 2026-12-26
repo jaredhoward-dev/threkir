@@ -1959,6 +1959,7 @@
 
 	.details-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-xs);
 		justify-content: flex-end;
 	}

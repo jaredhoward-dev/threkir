@@ -374,6 +374,7 @@
 	}
 	.form-actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0.5rem;
 		margin-top: var(--space-md);
