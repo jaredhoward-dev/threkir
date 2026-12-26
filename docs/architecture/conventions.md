@@ -798,6 +798,10 @@ straight from a `string` into their unions ([§ 1364](decisions.md)).
   reader will index into, or an absent line under a type promising one, is the
   failure [§ 1229](decisions.md) exists to prevent.
 
+## Local stores — a file named after an id goes through one check
+
+A store that names a file after an id builds that name through one helper, and the helper refuses an id that cannot name one file in the store's own folder: empty, `.`, `..`, one holding `/`, `\` or a control character, or the name of one of the store's own sidecar files (decisions § 3330). `LocalRouteStore` does this in `_routeFile`; `LocalRunStore` is owed (followups), and the other per-id stores have not been checked.
+
 ## Local stores — a directory transition is serialised, not just atomic
 
 `writeStringAtomic` gives each in-flight write its own `.tmp` sibling and renames
