@@ -293,6 +293,23 @@ Deno.test('the same 22 m/s on a ride is under the ride ceiling and recorded', as
     run: { data: { activity_type: 'cycle' }, error: null },
   });
   assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 1 });
+  const rec = fake.calls.find((c) => c.name === 'record_segment_match')!.args;
+  assertEquals(rec.p_activity_type, 'cycle', 'the write is told the type the physics check read');
+});
+
+Deno.test('a pass that timed nothing read no activity type and names none (decisions § 3381)', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: { data: [], error: null },
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 0 });
+  const rec = fake.calls.find((c) => c.name === 'record_segment_match')!.args;
+  assertEquals(rec.p_activity_type, undefined);
 });
 
 Deno.test('one mocked fix inside the effort refuses it, and the write removes any effort stored for it (#1455)', async () => {

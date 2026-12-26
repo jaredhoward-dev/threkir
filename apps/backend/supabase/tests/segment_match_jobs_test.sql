@@ -306,11 +306,11 @@ select throws_ok(
 reset role;
 
 select ok(
-  not has_function_privilege('authenticated', 'public.record_segment_match(uuid, text, double precision, double precision, double precision, double precision, uuid[], jsonb)', 'execute')
+  not has_function_privilege('authenticated', 'public.record_segment_match(uuid, text, double precision, double precision, double precision, double precision, uuid[], jsonb, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.segment_match_run_source(uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.segment_backfill_runs(uuid, uuid, integer)', 'execute')
   and not has_function_privilege('anon', 'public.enqueue_segment_backfill(uuid, uuid)', 'execute')
-  and has_function_privilege('service_role', 'public.record_segment_match(uuid, text, double precision, double precision, double precision, double precision, uuid[], jsonb)', 'execute'),
+  and has_function_privilege('service_role', 'public.record_segment_match(uuid, text, double precision, double precision, double precision, double precision, uuid[], jsonb, text)', 'execute'),
   'the processor RPCs are service-role only and the backfill start is closed to anon');
 
 select * from finish();

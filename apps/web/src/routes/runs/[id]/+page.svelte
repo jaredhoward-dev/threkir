@@ -1221,7 +1221,8 @@
 	});
 	/// The run note says the times are being checked again: look for the
 	/// re-score on the same cadence, and read the times again once it has
-	/// written them, or at the cap, when they show what a reload would.
+	/// written them, or at the cap, when they show what a reload would. The
+	/// chips make that read: until it lands, the next check asks for it again.
 	const courseRescoreRunId = $derived(
 		run && parkCourseAttemptsRunId && parkCourseTimesRechecking(parkCourseTimes, run.metadata, run.activity_type)
 			? run.id
@@ -1243,8 +1244,13 @@
 		let checks = 0;
 		let reading = false;
 		let stopped = false;
+		let askedFrom: typeof parkCourseTimesRead | undefined;
 		const check = async () => {
 			if (reading || stopped) return;
+			if (askedFrom !== undefined && parkCourseTimesRead !== askedFrom) {
+				stop();
+				return;
+			}
 			reading = true;
 			let done = ++checks >= COURSE_TIME_RECHECK_CAP;
 			try {
@@ -1257,7 +1263,8 @@
 			}
 			reading = false;
 			if (!done || stopped) return;
-			stop();
+			if (checks >= COURSE_TIME_RECHECK_CAP) stop();
+			askedFrom = parkCourseTimesRead;
 			parkCourseRefresh++;
 		};
 		const stopPoll = startVisiblePoll(() => void check(), COURSE_TIME_RECHECK_INTERVAL_MS);
@@ -1272,11 +1279,11 @@
 		const runId = courseRecheckRunId;
 		if (!runId) return;
 		let checks = 0;
-		const timer = setInterval(() => {
-			if (++checks >= COURSE_TIME_RECHECK_CAP) clearInterval(timer);
+		const stop = startVisiblePoll(() => {
+			if (++checks >= COURSE_TIME_RECHECK_CAP) stop();
 			void readCourseServerScored(runId);
 		}, COURSE_TIME_RECHECK_INTERVAL_MS);
-		return () => clearInterval(timer);
+		return stop;
 	});
 	let shareCourse = $state<{
 		name: string;

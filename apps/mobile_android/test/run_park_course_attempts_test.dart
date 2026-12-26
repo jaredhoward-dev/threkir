@@ -144,6 +144,7 @@ class _RescoreApi extends _FakeApi {
   List<Map<String, dynamic>>? served;
   bool scored = true;
   bool stampsFail = false;
+  int timesFailures = 0;
   int stampReads = 0;
   int timeReads = 0;
 
@@ -164,6 +165,10 @@ class _RescoreApi extends _FakeApi {
     String runId,
   ) async {
     timeReads++;
+    if (timesFailures > 0) {
+      timesFailures--;
+      throw Exception('offline');
+    }
     return served ?? times;
   }
 }
@@ -832,6 +837,41 @@ void main() {
       final stampReads = api.stampReads;
       await _checks(tester, 3);
       expect(api.stampReads, stampReads);
+    });
+
+    testWidgets('a times read that fails after the re-score is tried again', (
+      tester,
+    ) async {
+      final api = _RescoreApi();
+      var landed = 0;
+      await _changeToRun(tester, api, onLanded: () => landed++);
+      final reads = api.timeReads;
+      api
+        ..rescore()
+        ..timesFailures = 1;
+      await _checks(tester, 1);
+      expect(api.timeReads, reads + 1);
+      expect(find.textContaining('This can take a few minutes'), findsOneWidget);
+      expect(landed, 0);
+
+      await _checks(tester, 1);
+      expect(api.timeReads, reads + 2);
+      expect(find.textContaining('This can take a few minutes'), findsNothing);
+      expect(landed, 1);
+      final stampReads = api.stampReads;
+      await _checks(tester, 3);
+      expect(api.stampReads, stampReads);
+    });
+
+    testWidgets('times reads that keep failing end at the cap', (tester) async {
+      final api = _RescoreApi();
+      await _changeToRun(tester, api);
+      final reads = api.timeReads;
+      api
+        ..rescore()
+        ..timesFailures = 99;
+      await _checks(tester, kCourseTimeRecheckCap + 3);
+      expect(api.timeReads - reads, kCourseTimeRecheckCap);
     });
 
     testWidgets('at the cap the times are read once more and the checks end', (

@@ -128,6 +128,34 @@ test.describe('run detail course time line', () => {
 			expect(asked).toBe(2);
 		});
 
+		test('a pending run is not asked about while the tab is hidden, and is once on return', async ({
+			page,
+			mockRoute,
+		}) => {
+			await seed({ course_timing: 'finished' });
+			let asked = 0;
+			await mockRoute(page, SCORED_RPC, (route) => {
+				asked++;
+				return route.fulfill({ status: 200, contentType: 'application/json', body: 'false' });
+			});
+			const setVisibility = (state: DocumentVisibilityState) =>
+				page.evaluate((value) => {
+					Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+					document.dispatchEvent(new Event('visibilitychange'));
+				}, state);
+			await page.clock.install();
+			await page.goto(`/runs/${runId}`);
+			const line = page.getByTestId('run-course-time-line');
+			await expect(line).toHaveAttribute('data-status', 'pending', { timeout: 20_000 });
+			await expect.poll(() => asked).toBe(1);
+
+			await setVisibility('hidden');
+			await page.clock.runFor(120_000);
+			await setVisibility('visible');
+			await expect.poll(() => asked).toBe(2);
+			await expect(line).toHaveAttribute('data-status', 'pending');
+		});
+
 		test('a run that ended over 24 hours ago no longer says its time is on the way', async ({ page }) => {
 			await seed({ course_timing: 'finished' }, 25);
 			await page.goto(`/runs/${runId}`);

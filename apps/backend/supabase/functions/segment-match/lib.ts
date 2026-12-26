@@ -546,7 +546,8 @@ export async function scoreRun(
   // The physics check (issue #1455) reads the run's activity: a ride is held
   // to its own ceiling and not to the on-foot world bests. Read only when
   // there is an effort to check, and fail closed: without it nothing is
-  // written and the job retries.
+  // written and the job retries. The write refuses a type the owner has
+  // changed since (decisions § 3381).
   let activityType: string | null = null;
   if (results.some((r) => r !== null)) {
     const { data: run, error: runErr } = await client
@@ -597,6 +598,7 @@ export async function scoreRun(
     p_max_lng: extent.maxLng,
     p_candidates: ids,
     p_efforts: efforts,
+    p_activity_type: activityType ?? undefined,
   });
   if (recErr) throw new Error(`effort write failed (${recErr.code ?? 'unknown'})`);
   if (status === 'stale') return none('stale');
