@@ -14,7 +14,6 @@ import {
   daySummaryText,
   EXTENDED_NUTRIENTS,
   type FoodLogEntry,
-  FOOD_NAME_WITHHELD_NOTE,
   type FoodLogRow,
   MEAL_SLOTS,
   type MealSlot,
