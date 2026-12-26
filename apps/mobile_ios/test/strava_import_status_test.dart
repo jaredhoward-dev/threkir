@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -25,6 +26,7 @@ Map<String, Object?> _unreadable(String name, String? startedAt) => {
 void main() {
   final l10n = AppLocalizationsEn();
   late Directory dir;
+  late LocalRunStore store;
 
   setUpAll(initializeDateFormatting);
   setUp(() => dir = Directory.systemTemp.createTempSync('strava_status_'));
@@ -37,6 +39,7 @@ void main() {
     int filled = 0,
     int filledPhotos = 0,
     int missingPhotos = 0,
+    List<String> photosHeld = const [],
     List<Map<String, Object?>> missing = const [],
     List<Map<String, Object?>> tooLarge = const [],
   }) async {
@@ -64,11 +67,12 @@ void main() {
           'filled_maps': filled,
           'filled_photos': filledPhotos,
           'missing_photos': missingPhotos,
+          'photos_held': photosHeld,
           'missing_maps': missing,
           'too_large_maps': tooLarge,
           'extras': <Object>[],
         }));
-      final store = LocalRunStore();
+      store = LocalRunStore();
       await store.init(overrideDirectory: Directory('${dir.path}/runs'));
       StravaImportService.debugUseStateFile(store, state);
       final service = StravaImportService.of(store);
@@ -91,6 +95,35 @@ void main() {
   }
 
   const line = Key('strava-import-unreadable-maps');
+
+  testWidgets('a run whose map holds its photos back says what to do first',
+      (tester) async {
+    await pumpResult(tester, photosHeld: ['big']);
+    final held = l10n.importResultPhotosHeld(1, l10n.runDetailBlockedDropTrack);
+    expect(held, contains('Upload without the trace'));
+    expect(find.text(held), findsNothing, reason: 'no such run is here');
+
+    await tester.runAsync(() async {
+      await store.save(Run(
+        id: 'big',
+        startedAt: DateTime.utc(2024, 3, 1),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 5000,
+        track: const [],
+        source: RunSource.strava,
+        externalId: 'strava:1',
+      ));
+      await store.markBlocked({'big': RunPushBlockReason.trackTooLarge});
+    });
+    await tester.pump();
+    expect(find.text(held), findsOneWidget);
+    expect(find.text(l10n.importResultMissingPhotos(1)), findsNothing);
+
+    await tester.runAsync(() => store.clearBlocked(['big']));
+    await tester.pump();
+    expect(find.text(held), findsNothing);
+    expect(find.text(l10n.importResultMissingPhotos(1)), findsOneWidget);
+  });
 
   testWidgets('two runs kept without their map are counted and named',
       (tester) async {

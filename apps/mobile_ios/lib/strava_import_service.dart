@@ -61,8 +61,8 @@ class StravaImportProgress {
   /// Photos added to runs that were already here and still owed them.
   final int filledPhotos;
 
-  /// Runs that are here with photos still in the archive. Choosing the same
-  /// file again tries just those again.
+  /// Runs that are here with photos still in the archive, less those held by
+  /// their map: [StravaImportService.missingPhotos] is the count to show.
   final int missingPhotos;
 
   /// Runs kept without heart rate, for want of health-data consent.
@@ -211,7 +211,7 @@ class StravaImportService extends ChangeNotifier {
       ..items.addAll(_tooLargeMaps.items)
       ..truncated = _tooLargeMaps.truncated;
     for (final s in _store.blockedSummaries) {
-      if (_store.blockedReason(s.id) != RunPushBlockReason.trackTooLarge ||
+      if (!_waitsOnMap(s.id) ||
           !(s.externalId?.startsWith('strava:') ?? false)) {
         continue;
       }
@@ -228,6 +228,28 @@ class StravaImportService extends ChangeNotifier {
     }
     return log;
   }
+
+  /// What the result is drawn from: a run sent without its map leaves
+  /// [tooLargeMaps] and [photosHeldByMap] with no import running.
+  late final Listenable resultChanges = Listenable.merge([this, _store]);
+
+  /// Runs with photos in the archive that waited on this phone for their map
+  /// when the photos were sent.
+  List<String> _photosHeld = [];
+
+  /// How many of them still wait. Choosing the file again brings their photos
+  /// only once the runner has sent the run without its map.
+  int get photosHeldByMap => _photosHeld.where(_waitsOnMap).length;
+
+  /// Runs here with photos the same file, chosen again, can still give.
+  int get missingPhotos {
+    final here = {for (final s in _store.summaries) s.id};
+    return _progress.missingPhotos +
+        _photosHeld.where((id) => here.contains(id) && !_waitsOnMap(id)).length;
+  }
+
+  bool _waitsOnMap(String runId) =>
+      _store.blockedReason(runId) == RunPushBlockReason.trackTooLarge;
 
   /// Runs saved on this phone that the server does not have yet.
   int get toUpload => _store.queuedImportCount;
@@ -270,6 +292,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
+    _photosHeld = [];
     _extras = [];
     _knownRows = [];
     _tries = 0;
@@ -288,6 +311,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = saved.unreadableMaps;
     _missingMaps = saved.missingMaps;
     _tooLargeMaps = saved.tooLargeMaps;
+    _photosHeld = saved.photosHeld;
     _extras = saved.extras;
     _knownRows = saved.knownRows;
     final path = saved.path;
@@ -325,6 +349,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
+    _photosHeld = [];
     _extras = [];
     _knownRows = [];
     _set(const StravaImportProgress());
@@ -552,7 +577,8 @@ class StravaImportService extends ChangeNotifier {
       final owed = onServer[row];
       final id = owed?.id ?? stableRunIdFromExternalId(row);
       var photos = owed?.photos ?? const <String>[];
-      if (owed == null && _store.isQueuedImport(id)) {
+      if (owed == null &&
+          (_store.isQueuedImport(id) || _waitsOnMap(id))) {
         final local = (await _store.runById(id))
             ?.metadata?[MetadataKeys.importPendingPhotos];
         if (local is List) photos = local.whereType<String>().toList();
@@ -605,9 +631,7 @@ class StravaImportService extends ChangeNotifier {
       ];
       var filled = 0;
       var lost = 0;
-      var missing = chunk
-          .where((x) => !landed.contains(x) && x.photos.isNotEmpty)
-          .length;
+      var missing = _missed(chunk.where((x) => !landed.contains(x)));
       final byShoe = <String, List<String>>{};
       for (final x in landed) {
         final shoe = matchStravaShoe(x.gear, shoes);
@@ -667,9 +691,24 @@ class StravaImportService extends ChangeNotifier {
   }
 
   void _missRest() {
-    final missing = _extras.where((x) => x.photos.isNotEmpty).length;
+    final missing = _missed(_extras);
     _extras = [];
     _set(_progress.withPhotos(missing: missing));
+  }
+
+  /// How many of [waiting] are owed photos, less those their map holds here,
+  /// which are kept apart.
+  int _missed(Iterable<StravaRunExtras> waiting) {
+    var missing = 0;
+    for (final x in waiting) {
+      if (x.photos.isEmpty) continue;
+      if (_waitsOnMap(x.runId)) {
+        _photosHeld.add(x.runId);
+      } else {
+        missing++;
+      }
+    }
+    return missing;
   }
 
   Future<void> _recordOwed(
@@ -749,6 +788,7 @@ class StravaImportService extends ChangeNotifier {
         'missing_maps_truncated': _missingMaps.truncated,
         'too_large_maps': _failuresJson(_tooLargeMaps),
         'too_large_maps_truncated': _tooLargeMaps.truncated,
+        'photos_held': _photosHeld,
         'extras': [for (final x in _extras) x.toJson()],
         'known_rows': _knownRows,
       });
@@ -798,6 +838,7 @@ class StravaImportService extends ChangeNotifier {
         ImportFailureLog unreadableMaps,
         ImportFailureLog missingMaps,
         ImportFailureLog tooLargeMaps,
+        List<String> photosHeld,
         List<StravaRunExtras> extras,
         List<String> knownRows,
       })?> _readState() async {
@@ -825,6 +866,7 @@ class StravaImportService extends ChangeNotifier {
             _failuresFromJson(j['missing_maps'], j['missing_maps_truncated']),
         tooLargeMaps: _failuresFromJson(
             j['too_large_maps'], j['too_large_maps_truncated']),
+        photosHeld: [...(j['photos_held'] as List? ?? const []).cast<String>()],
         // A position saved before photos and shoes were attached has none.
         extras: [
           for (final x in (j['extras'] as List? ?? const [])

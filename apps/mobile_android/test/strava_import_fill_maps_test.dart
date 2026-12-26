@@ -353,6 +353,48 @@ void main() {
     expect(server.owed['strava:1'], isEmpty);
   });
 
+  test('photos of a run held here by its map wait for the runner to send it '
+      'without, and the next pass brings them', () async {
+    const row = FullStravaRow(
+      id: '1',
+      date: 'Mar 1, 2024, 6:30:00 AM',
+      name: 'Run 1',
+      file: 'activities/1.fit',
+      metres: 5000,
+      media: 'media/a.jpg',
+    );
+    final files = {'activities/1.fit': gpsFit(), 'media/a.jpg': jpeg};
+    final id = stableRunIdFromExternalId('strava:1');
+    server.tooLarge = true;
+    late StravaImportService service;
+    for (var pass = 0; pass < 2; pass++) {
+      service = await import([row], files);
+      expect(service.photosHeldByMap, 1, reason: 'pass $pass');
+      expect(service.missingPhotos, 0, reason: 'pass $pass');
+    }
+
+    StravaImportService.debugUseStateFile(
+        store, File('${dir.path}/strava_import.json'));
+    final reopened = StravaImportService.of(store);
+    await reopened.resume();
+    expect(reopened.photosHeldByMap, 1);
+
+    await store.dropTrack(id);
+    expect(reopened.photosHeldByMap, 0);
+    expect(reopened.missingPhotos, 1,
+        reason: 'choosing the file again is now what is left to do');
+
+    server.tooLarge = false;
+    await server.saveImportedRuns([(await store.runById(id))!]);
+    server.tooLarge = true;
+    await store.markSynced(id);
+    final sent = await import([row], files);
+    expect(sent.photosHeldByMap, 0);
+    expect(sent.missingPhotos, 0);
+    expect(sent.progress.filledPhotos, 1);
+    expect(server.photos, hasLength(1));
+  });
+
   test('a photo that can never be stored is given up, and said once', () async {
     server.hasMap['strava:1'] = true;
     server.owed['strava:1'] = ['media/a.jpg'];

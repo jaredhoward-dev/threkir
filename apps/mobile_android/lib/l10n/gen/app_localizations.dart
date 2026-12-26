@@ -731,6 +731,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is missing photos. Choose the same file again to add them.} other{{count} runs are missing photos. Choose the same file again to add them.}}'**
   String importResultMissingPhotos(int count);
 
+  /// New runs from a Strava archive that wait on the phone because their map is too large, and have photos in the archive. The photos can only be added after the runner opens the run and uploads it without its map
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run has photos that are waiting, because its map is too large to save to your account. Open the run and tap “{action}”. Then choose the same file again to add its photos.} other{{count} runs have photos that are waiting, because their maps are too large to save to your account. Open each run and tap “{action}”. Then choose the same file again to add their photos.}}'**
+  String importResultPhotosHeld(int count, String action);
+
   /// Runs a Strava archive import added without a map because their own file in the archive would not unpack
   ///
   /// In en, this message translates to:
