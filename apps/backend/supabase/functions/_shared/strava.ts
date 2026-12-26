@@ -372,6 +372,10 @@ export type StravaRefreshFailureReason = 'invalid_grant';
 /// failure (caller decides whether that's fatal — for `sync` it isn't,
 /// the stale token may still work).
 ///
+/// `onKeptRefusal` is invoked for any other refusal, so the sweep can back the
+/// link off. Another refresh may have replaced `refreshToken` meanwhile, so a
+/// callback that writes must check the link still holds it (decisions § 3366).
+///
 /// `onPermanentFailure` is invoked only when Strava's refusal names the
 /// refresh token (a dead grant), so a caller can wire a side effect: the cron
 /// sweep stamps `disconnected_at` so the row isn't retried forever. A 4xx about
@@ -379,10 +383,6 @@ export type StravaRefreshFailureReason = 'invalid_grant';
 /// the link (decisions § 3357). A 5xx, a throttle (429) or a timeout
 /// (408, 425) is transient and says nothing about the grant: no callback, the
 /// caller retries next tick. Mirrors the Go worker's isRetryableUpstreamStatus.
-///
-/// `onKeptRefusal` is invoked for that other 4xx, so the sweep can back the
-/// link off. Another refresh may have replaced `refreshToken` meanwhile, so a
-/// callback that writes must check the link still holds it (decisions § 3366).
 export async function refreshStravaToken(
 	supabase: DbClient,
 	userId: string,
