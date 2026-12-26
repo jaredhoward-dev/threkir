@@ -480,7 +480,3 @@ test('every park course line clears the floor on every ground it is drawn on (de
 	}
 	assert.equal(graded, 24, 'six lines on three light grounds and one dark');
 });
-
-test('the sixth course line it replaced did not clear water', () => {
-	assert.ok(contrast('#7E7B8B', LIGHT_BASEMAP_WATER_SAMPLE) < MAP_OVERLAY_FLOOR);
-});

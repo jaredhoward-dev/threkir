@@ -4259,6 +4259,14 @@
 			color-mix(in srgb, var(--color-primary) 35%, transparent) 4px 8px
 		);
 	}
+	.bar-col.partial:hover .bar,
+	.bar-col.partial.inspected .bar {
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-primary-hover) 0 4px,
+			color-mix(in srgb, var(--color-primary-hover) 35%, transparent) 4px 8px
+		);
+	}
 	.chart-note {
 		margin: var(--space-sm) 0 0;
 		font-size: var(--font-size-section-label);
