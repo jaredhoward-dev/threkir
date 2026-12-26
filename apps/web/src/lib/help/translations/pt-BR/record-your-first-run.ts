@@ -41,7 +41,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Ficar parado em um cruzamento sem pausar não faz mal. Depois da corrida, o tempo **Em movimento** deixa de fora os trechos em que você estava parado, e o seu ritmo é calculado a partir do tempo em movimento.',
+					text: 'Parar em um cruzamento sem pausar não faz mal. Depois da corrida, o tempo **Em movimento** deixa de fora os trechos em que você não se moveu, e o seu ritmo é calculado a partir do tempo em movimento.',
 				},
 				{
 					type: 'steps',
@@ -77,7 +77,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Quando você para, a corrida é salva primeiro no seu celular e depois enviada para a sua conta. O resumo mostra **Sincronizada** quando ela está segura na nuvem, ou **Salva offline.** se você não estiver conectado à sua conta. Uma corrida que não pôde ser enviada fica no celular e é enviada de novo mais tarde.',
+					text: 'Quando você encerra a gravação, a corrida é salva primeiro no seu celular e depois enviada para a sua conta. O resumo mostra **Sincronizada** quando ela está segura na nuvem, ou **Salva offline.** se você tiver saído da sua conta. Uma corrida que não pôde ser enviada fica no celular e é enviada de novo mais tarde.',
 				},
 				{
 					type: 'list',

@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Dans la demande, laissez **Précise** sélectionné et touchez **Lorsque vous utilisez l\'appli**.',
+						'Dans la demande, laissez **Exacte** sélectionné et touchez **Lorsque vous utilisez l\'appli**.',
 						'Sur l\'écran de course, touchez la ligne d\'avertissement, qui indique par exemple **1 élément limite cette course**. Sous **Autoriser la localisation en permanence**, touchez **Ouvrir les réglages**.',
 						'Sous **Autorisations**, touchez **Position**, choisissez **Toujours autoriser**, puis revenez dans l\'app.',
 					],

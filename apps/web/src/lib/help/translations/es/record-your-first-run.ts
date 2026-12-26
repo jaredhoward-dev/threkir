@@ -23,7 +23,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'En Android, elige **Permitir todo el tiempo** para la ubicación. Si solo das acceso mientras la app está abierta, puede que no se cuente la distancia que recorres con la pantalla apagada, aunque el reloj sigue corriendo. Consulta [[guide:location-permission|qué opción de ubicación elegir]].',
+					text: 'En Android, elige **Permitir siempre** (en algunos móviles, «Permitir todo el tiempo») para la ubicación. Si solo das acceso mientras la app está abierta, puede que no se cuente la distancia que recorres con la pantalla apagada, aunque el reloj sigue corriendo. Consulta [[guide:location-permission|qué opción de ubicación elegir]].',
 				},
 				{
 					type: 'illustration',
@@ -77,13 +77,13 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Cuando te detienes, la carrera se guarda primero en tu móvil y luego se sube a tu cuenta. El resumen muestra **Sincronizada** cuando ya está a salvo en la nube, o **Guardada sin conexión.** si no has iniciado sesión. Una carrera que no se pudo subir se queda en el móvil y se reintenta más tarde.',
+					text: 'Cuando detienes la grabación, la carrera se guarda primero en tu móvil y luego se sube a tu cuenta. El resumen muestra **Sincronizada** cuando ya está a salvo en la nube, o **Guardada sin conexión.** si no has iniciado sesión. Una carrera que no se pudo subir se queda en el móvil y se reintenta más tarde.',
 				},
 				{
 					type: 'list',
 					items: [
 						'Distancia, tiempo total, tiempo en movimiento y ritmo.',
-						'Tu recorrido GPS, que dibuja el mapa y los parciales.',
+						'Tu traza GPS, que dibuja el mapa y los parciales.',
 						'El desnivel, los pasos y la frecuencia cardíaca si emparejaste una banda de frecuencia cardíaca.',
 					],
 				},

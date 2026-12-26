@@ -3823,7 +3823,7 @@
           {
             "type": "steps",
             "items": [
-              "Dans la demande, laissez **Précise** sélectionné et touchez **Lorsque vous utilisez l'appli**.",
+              "Dans la demande, laissez **Exacte** sélectionné et touchez **Lorsque vous utilisez l'appli**.",
               "Sur l'écran de course, touchez la ligne d'avertissement, qui indique par exemple **1 élément limite cette course**. Sous **Autoriser la localisation en permanence**, touchez **Ouvrir les réglages**.",
               "Sous **Autorisations**, touchez **Position**, choisissez **Toujours autoriser**, puis revenez dans l'app."
             ]
@@ -4478,7 +4478,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "À l'arrêt, la course est d'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n'a pas pu être envoyée reste sur le téléphone et l'envoi est réessayé plus tard."
+            "text": "Quand vous arrêtez l'enregistrement, la course est d'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n'a pas pu être envoyée reste sur le téléphone et l'envoi est réessayé plus tard."
           },
           {
             "type": "list",
