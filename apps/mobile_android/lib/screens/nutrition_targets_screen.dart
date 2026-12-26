@@ -369,11 +369,15 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
         // label when the two do not share a line (2x text, 320 dp).
         SectionHeader(
           label: l10n.nutritionTargetsTotal,
-          trailing: Text(
-            '${t.calories} kcal',
-            style: theme.textTheme.titleLarge
-                ?.copyWith(color: theme.colorScheme.primary),
-          ),
+          // Without the day's workouts the total is unknown, and a figure
+          // here is the one a runner eats to.
+          trailing: _workoutsMissing
+              ? null
+              : Text(
+                  '${t.calories} kcal',
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(color: theme.colorScheme.primary),
+                ),
         ),
         const SizedBox(height: 4),
         _row(theme,
