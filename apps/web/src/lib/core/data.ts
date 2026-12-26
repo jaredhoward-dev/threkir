@@ -15271,10 +15271,13 @@ export async function deleteGymWorkout(
 	choice: DeleteChoice = 'unasked',
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
-	return deleteItem('gym_workout', id, choice, async () => {
-		const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
-		if (error) throw dbError(error);
-	});
+	return deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id));
+}
+
+/// Takes the row out of the history and leaves any copy in Recently deleted.
+export async function removeLiveGymWorkout(id: string): Promise<void> {
+	const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
+	if (error) throw dbError(error);
 }
 
 // --- Gym routines (gym_programming.md slice P1) ---

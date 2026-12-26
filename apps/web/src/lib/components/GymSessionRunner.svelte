@@ -6,6 +6,7 @@
 	import {
 		createGymWorkout,
 		deleteGymWorkout,
+		removeLiveGymWorkout,
 		updateGymWorkout,
 		type GymSetInput,
 	} from '#lib/core/data.ts';
@@ -86,6 +87,7 @@
 	let finishedWrite: SessionFields | null = null;
 	/// Discarded with no copy in Recently deleted to keep.
 	let discardedForGood = false;
+	let discardedToTrash = false;
 
 	// Resuming continues from the last durable save rather than billing the time
 	// the tab was gone, matching resumeSession's elapsed semantics on the run side.
@@ -255,11 +257,14 @@
 		const sets = buildSets();
 		if (sets.length === 0 && !row.stored()) return true;
 		const metadata = draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString());
+		const creating = !row.sent();
+		let created = false;
 		try {
 			try {
 				await row.save({ duration_s: durationS(), metadata, sets });
+				created = creating;
 			} finally {
-				if (turn.overtaken()) void settleLateSave();
+				if (turn.overtaken()) void settleLateSave(created);
 			}
 			return true;
 		} catch (e) {
@@ -277,12 +282,15 @@
 
 	// A draft save that was passed while stalled can reach the server after
 	// the Finish or the Discard that went ahead of it. The Finish is written
-	// once more behind it; a session that was discarded goes again.
-	function settleLateSave(): Promise<void> {
+	// once more behind it; a session that was discarded goes again. One the
+	// runner can restore keeps that copy, and only a row this save created is
+	// taken out: a late update may have reached the session they restored.
+	function settleLateSave(created: boolean): Promise<void> {
 		return inTurn(async () => {
 			try {
 				if (finishedWrite) await row.save(finishedWrite);
 				else if (discardedForGood) await deleteGymWorkout(row.id, 'for_good');
+				else if (discardedToTrash && created) await removeLiveGymWorkout(row.id);
 			} catch (e) {
 				console.error('gym session late save could not be put right', e);
 			}
@@ -351,13 +359,16 @@
 		await inTurn(async () => {
 			if (!row.sent() || loggedAlready) return;
 			try {
-				if ((await deleteGymWorkout(row.id)) === 'trashed') toastMovedToTrash('gym_workout', routine.title);
-				else discardedForGood = true;
+				if ((await deleteGymWorkout(row.id)) === 'trashed') {
+					discardedToTrash = true;
+					toastMovedToTrash('gym_workout', routine.title);
+				} else discardedForGood = true;
 			} catch (e) {
 				console.error('gym session draft discard failed', e);
-				// A first save that was never answered may have stored nothing.
-				if (row.stored()) showToast(t('gym.deleteFailed'), 'error');
-				else discardedForGood = true;
+				// A first save that was never answered may have stored the session,
+				// so this is said even though there may be nothing to delete.
+				showToast(t('gym.deleteFailed'), 'error');
+				if (!row.stored()) discardedForGood = true;
 			}
 		});
 		await departTo(target);

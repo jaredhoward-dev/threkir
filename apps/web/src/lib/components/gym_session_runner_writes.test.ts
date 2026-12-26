@@ -25,8 +25,8 @@ function body(name: string): string {
 }
 
 test('a row is created, updated or deleted only inside a turn', () => {
-	const calls = [...src.matchAll(/await (?:row\.save|deleteGymWorkout)\(|inTurn\(\(\) => row\.save\(/g)];
-	assert.equal(calls.length, 5, 'a new writer must take a turn too: add it here');
+	const calls = [...src.matchAll(/await (?:row\.save|deleteGymWorkout|removeLiveGymWorkout)\(|inTurn\(\(\) => row\.save\(/g)];
+	assert.equal(calls.length, 6, 'a new writer must take a turn too: add it here');
 	for (const name of ['durableSave', 'discardSession', 'finish', 'settleLateSave']) {
 		assert.ok(body(name).includes('inTurn('), `${name} writes outside the queue`);
 	}
@@ -53,15 +53,19 @@ test('an autosave that waited its turn checks again whether the session is over'
 });
 
 test('a draft save that was passed while stalled undoes what it wrote late', () => {
-	assert.match(body('writeDraft'), /finally \{\s*if \(turn\.overtaken\(\)\) void settleLateSave\(\);/);
+	assert.match(body('writeDraft'), /finally \{\s*if \(turn\.overtaken\(\)\) void settleLateSave\(created\);/);
 	assert.ok(body('finish').includes('finishedWrite = fields'), 'the finish is kept to write again');
 	const settle = body('settleLateSave');
 	assert.ok(settle.includes('if (finishedWrite) await row.save(finishedWrite);'));
 	assert.ok(settle.includes("else if (discardedForGood) await deleteGymWorkout(row.id, 'for_good');"));
 	assert.match(
 		body('discardSession'),
-		/=== 'trashed'\) toastMovedToTrash\([^)]*\);\s*else discardedForGood = true;/,
+		/=== 'trashed'\) \{\s*discardedToTrash = true;\s*toastMovedToTrash\([^)]*\);\s*\} else discardedForGood = true;/,
 		'a copy the runner was told they can restore is not erased',
+	);
+	assert.ok(
+		settle.includes('else if (discardedToTrash && created) await removeLiveGymWorkout(row.id);'),
+		'a first save that lands after the discard is taken out, and nothing else is',
 	);
 });
 
