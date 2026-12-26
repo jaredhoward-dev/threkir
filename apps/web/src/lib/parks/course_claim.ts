@@ -63,6 +63,21 @@ export function withClaimOutcome<T extends Pick<RunParkCourseTime, 'effort_id' |
 }
 
 /**
+ * What is said once Add to board went through (WCAG 4.1.3: the line turns
+ * into a chip and nothing else tells a screen reader). It reads the time as
+ * the reload left it, because "on the board" is true only of a time that is
+ * `ok` and that the run-level rule lets count; a held time and one a private
+ * run keeps off the boards each get their own sentence.
+ */
+export function courseClaimAnnouncementKey(
+	time: Pick<RunParkCourseTime, 'state' | 'counts_on_boards'> | undefined,
+): MessageKey {
+	if (time?.state === 'under_review') return 'courseClaim.addedUnderReview';
+	if (time?.state === 'ok' && time.counts_on_boards) return 'courseClaim.addedOnBoard';
+	return 'courseClaim.addedOffBoard';
+}
+
+/**
  * The line a refused claim shows under the time. `55000` is a closed course,
  * whose board is frozen; `P0002` is a time that is not the caller's or is no
  * longer waiting (claimed in another tab, or re-scored away). Everything else
