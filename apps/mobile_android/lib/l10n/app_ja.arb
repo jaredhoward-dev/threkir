@@ -2735,7 +2735,7 @@
   "integrationsStravaWaitUnknown": "しばらく",
   "integrationsSyncResultWithFailed": "同期しました。新規{imported}件、既存{skipped}件、失敗{failed}件。",
   "integrationsStravaConnectedPartial": "Strava を連携しましたが、最初のインポートが途中で停止しました。{imported}件をインポート、{skipped}件は既に存在します — もう一度同期して完了させてください。",
-  "integrationsStravaConnectedPartialRateLimited": "Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。{imported}件をインポート、{skipped}件は既に存在します。しばらく後にもう一度同期してください。",
+  "integrationsStravaConnectedPartialRateLimited": "Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。{imported}件をインポート、{skipped}件は既に存在します。{wait}後にもう一度同期してください。",
   "integrationsSyncFailed": "同期に失敗しました：{error}",
   "integrationsStravaDisconnectTitle": "Stravaの接続を解除しますか？",
   "integrationsStravaDisconnectBody": "今後のアクティビティは自動同期されなくなります。すでにインポートされたランは履歴に残ります。",

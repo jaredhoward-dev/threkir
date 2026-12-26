@@ -10542,8 +10542,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   ) {
-    return 'Strava ligado, mas o Strava está a limitar os pedidos, pelo que a primeira importação parou antes do fim. $imported importadas, $skipped já presentes. Sincronize novamente dentro de algum tempo.';
+    return 'Strava ligado, mas o Strava está a limitar os pedidos, pelo que a primeira importação parou antes do fim. $imported importadas, $skipped já presentes. Sincronize novamente dentro de $wait.';
   }
 
   @override
@@ -39333,8 +39334,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   ) {
-    return 'Strava conectado, mas o Strava está limitando as solicitações, então a primeira importação parou antes do fim. $imported importadas, $skipped já presentes. Sincronize de novo daqui a algum tempo.';
+    return 'Strava conectado, mas o Strava está limitando as solicitações, então a primeira importação parou antes do fim. $imported importadas, $skipped já presentes. Sincronize de novo daqui a $wait.';
   }
 
   @override

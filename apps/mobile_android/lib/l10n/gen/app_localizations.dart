@@ -15809,10 +15809,11 @@ abstract class AppLocalizations {
   /// Banner shown when Strava throttled the first import after connecting
   ///
   /// In en, this message translates to:
-  /// **'Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in a while.'**
+  /// **'Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in {wait}.'**
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   );
 
   /// Banner shown when a Strava sync fails

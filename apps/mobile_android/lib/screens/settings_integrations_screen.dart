@@ -288,6 +288,7 @@ class _SettingsIntegrationsScreenState
                 ? l10n.integrationsStravaConnectedPartialRateLimited(
                     res.imported,
                     res.skipped,
+                    stravaWaitText(l10n, res.retryAfterS),
                   )
                 : l10n.integrationsStravaConnectedPartial(
                     res.imported,

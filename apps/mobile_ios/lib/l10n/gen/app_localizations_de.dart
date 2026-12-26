@@ -10542,8 +10542,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   ) {
-    return 'Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. $imported importiert, $skipped bereits vorhanden. In einer Weile erneut synchronisieren.';
+    return 'Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. $imported importiert, $skipped bereits vorhanden. In $wait erneut synchronisieren.';
   }
 
   @override

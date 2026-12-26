@@ -17,6 +17,7 @@ import '../lib/screens/settings_integrations_screen.dart';
 /// platform channel; the screen and the callback parser are real.
 class _FakeApi extends ApiClient {
   Object? failure;
+  Map<String, Object?> answer = {'complete': true};
   final List<String> codes = [];
 
   @override
@@ -37,7 +38,7 @@ class _FakeApi extends ApiClient {
     codes.add(code);
     final f = failure;
     if (f != null) throw f;
-    return stravaSyncResultFromResponse({'complete': true});
+    return stravaSyncResultFromResponse(answer);
   }
 }
 
@@ -167,6 +168,26 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('strava_token_exchange_failed'), findsNothing);
+    await clearBanner(tester);
+  });
+
+  testWidgets('a first import Strava throttled names the wait it gave',
+      (tester) async {
+    api.answer = {
+      'imported': 3,
+      'skipped': 1,
+      'rate_limited': true,
+      'retry_after_s': 420,
+      'complete': false,
+    };
+    await pumpScreen(tester);
+    await connect(tester, (s) => 'threkir://strava-callback?code=c&state=$s');
+
+    expect(
+      find.text(l10n.integrationsStravaConnectedPartialRateLimited(
+          3, 1, 'about 7 minutes')),
+      findsOneWidget,
+    );
     await clearBanner(tester);
   });
 }

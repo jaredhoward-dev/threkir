@@ -2735,7 +2735,7 @@
   "integrationsStravaWaitUnknown": "un rato",
   "integrationsSyncResultWithFailed": "Sincronizado. {imported} nuevas, {skipped} ya presentes, {failed} fallidas.",
   "integrationsStravaConnectedPartial": "Strava conectado, pero la primera importación se detuvo antes de tiempo. {imported} importadas, {skipped} ya presentes: vuelve a sincronizar para terminar.",
-  "integrationsStravaConnectedPartialRateLimited": "Strava conectado, pero Strava está limitando las solicitudes, así que la primera importación se detuvo antes de tiempo. {imported} importadas, {skipped} ya presentes. Vuelve a sincronizar en un rato.",
+  "integrationsStravaConnectedPartialRateLimited": "Strava conectado, pero Strava está limitando las solicitudes, así que la primera importación se detuvo antes de tiempo. {imported} importadas, {skipped} ya presentes. Vuelve a sincronizar en {wait}.",
   "integrationsSyncFailed": "Error de sincronización: {error}",
   "integrationsStravaDisconnectTitle": "¿Desconectar Strava?",
   "integrationsStravaDisconnectBody": "Las actividades futuras dejarán de sincronizarse automáticamente. Las carreras ya importadas permanecen en tu historial.",

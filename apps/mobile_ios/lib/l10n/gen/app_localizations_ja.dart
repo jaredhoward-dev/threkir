@@ -9715,8 +9715,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   ) {
-    return 'Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。$imported件をインポート、$skipped件は既に存在します。しばらく後にもう一度同期してください。';
+    return 'Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。$imported件をインポート、$skipped件は既に存在します。$wait後にもう一度同期してください。';
   }
 
   @override

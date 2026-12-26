@@ -13608,7 +13608,7 @@
       }
     }
   },
-  "integrationsStravaConnectedPartialRateLimited": "Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in a while.",
+  "integrationsStravaConnectedPartialRateLimited": "Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in {wait}.",
   "@integrationsStravaConnectedPartialRateLimited": {
     "description": "Banner shown when Strava throttled the first import after connecting",
     "placeholders": {
@@ -13617,6 +13617,9 @@
       },
       "skipped": {
         "type": "int"
+      },
+      "wait": {
+        "type": "String"
       }
     }
   },

@@ -2735,7 +2735,7 @@
   "integrationsStravaWaitUnknown": "einer Weile",
   "integrationsSyncResultWithFailed": "Synchronisiert. {imported} neu, {skipped} bereits vorhanden, {failed} fehlgeschlagen.",
   "integrationsStravaConnectedPartial": "Strava verbunden, der erste Import wurde jedoch vorzeitig beendet. {imported} importiert, {skipped} bereits vorhanden – erneut synchronisieren, um ihn zu vervollständigen.",
-  "integrationsStravaConnectedPartialRateLimited": "Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. {imported} importiert, {skipped} bereits vorhanden. In einer Weile erneut synchronisieren.",
+  "integrationsStravaConnectedPartialRateLimited": "Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. {imported} importiert, {skipped} bereits vorhanden. In {wait} erneut synchronisieren.",
   "integrationsSyncFailed": "Synchronisierung fehlgeschlagen: {error}",
   "integrationsStravaDisconnectTitle": "Strava trennen?",
   "integrationsStravaDisconnectBody": "Künftige Aktivitäten werden nicht mehr automatisch synchronisiert. Bereits importierte Läufe bleiben in deiner Historie.",

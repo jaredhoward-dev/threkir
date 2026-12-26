@@ -16,6 +16,9 @@ void main() {
             reason: '$locale');
         expect(l.integrationsSyncPartialRateLimited(0, 0, wait), contains(wait),
             reason: '$locale');
+        expect(l.integrationsStravaConnectedPartialRateLimited(0, 0, wait),
+            contains(wait),
+            reason: '$locale');
       }
     }
   });
@@ -27,7 +30,7 @@ void main() {
       for (final line in [
         l.stravaClubsErrRateLimited(wait),
         l.integrationsSyncPartialRateLimited(0, 0, wait),
-        l.integrationsStravaConnectedPartialRateLimited(0, 0),
+        l.integrationsStravaConnectedPartialRateLimited(0, 0, wait),
       ]) {
         expect(line, contains(wait), reason: '$locale');
         expect(line, isNot(matches(RegExp('[1-9]'))), reason: '$locale');
