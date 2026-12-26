@@ -192,10 +192,12 @@ class StravaArchive {
   final int rowCount;
 
   /// Opens [zipFile] at [startRow]. Rows whose external id is in [knownIds],
-  /// or that match one of [efforts], are counted and their track is not read,
-  /// unless the external id is in [withoutMap]: a run here with no map.
+  /// or that match one of [efforts], are counted and their track is not read.
   ///
   /// Throws [ImportRefused] when it is not a Strava archive.
+  ///
+  /// A known row in [withoutMap] is a run here with no map: its file is read
+  /// for one ([StravaArchiveBatch.mapsFound]).
   static Future<StravaArchive> open(
     File zipFile, {
     int startRow = 0,
@@ -304,9 +306,9 @@ class StravaArchiveReader {
     Set<String> withoutMap = const {},
     List<RunEffort> efforts = const [],
   })  : _known = {...knownIds},
-        _withoutMap = {...withoutMap},
         _efforts = KnownEfforts(efforts),
         _nextRow = startRow {
+    _withoutMap.addAll(withoutMap);
     final input = InputFileStream(path);
     final archive = ZipDecoder().decodeStream(input);
     final list = _findActivityList(archive);
@@ -346,7 +348,7 @@ class StravaArchiveReader {
   static const _maxBatchPoints = 60000;
 
   final Set<String> _known;
-  final Set<String> _withoutMap;
+  final _withoutMap = <String>{};
   final KnownEfforts _efforts;
   final _members = <String, ArchiveFile>{};
   late final String _prefix;
