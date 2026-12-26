@@ -320,6 +320,23 @@ void main() {
           reason: 'sharing the path is what interleaved the two writes');
     });
 
+    test('a missing directory is refused at the first name, not the last',
+        () async {
+      final before = suffixOf(await debugClaimAtomicTemp(
+          File('${dir.path}/row.json')));
+
+      await expectLater(
+        writeStringAtomic(File('${dir.path}/no-such-dir/row.json'), 'x'),
+        throwsA(isA<PathNotFoundException>()),
+      );
+
+      final after = suffixOf(await debugClaimAtomicTemp(
+          File('${dir.path}/row.json')));
+      expect(after - before, 2,
+          reason: 'each retry is another trip through the event loop, and a '
+              'widget test pays a pumped frame for every one');
+    });
+
     test('a directory that cannot be written reports the filesystem error',
         () async {
       final missing = File('${dir.path}/no-such-dir/row.json');
