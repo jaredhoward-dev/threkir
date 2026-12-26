@@ -41,7 +41,8 @@ export function repairXml(source: string): string {
 			continue;
 		}
 		if (!token.startsWith('<')) {
-			if (depth !== 0) out.push(token.replace(RAW_AMPERSAND, '&amp;'));
+			if (depth === 0) out.push(token.trim() === '' ? token : '');
+			else out.push(token.replace(RAW_AMPERSAND, '&amp;'));
 			continue;
 		}
 		if (token.startsWith('</')) {

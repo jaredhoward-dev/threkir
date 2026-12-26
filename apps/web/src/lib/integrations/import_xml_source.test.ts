@@ -31,10 +31,13 @@ test('a raw ampersand becomes a written one, in text and in an attribute', () =>
 	assert.equal(repairXml('<a b="1 & 2">x & y &nbsp; AT&T &#; &amp;</a>'), '<a b="1 &amp; 2">x &amp; y &amp;nbsp; AT&amp;T &amp;#; &amp;</a>');
 });
 
-test('NUL bytes go only from the space after the root element', () => {
-	assert.equal(repairXml('<a>x\0y</a>\n\0\0<!-- \0 -->\0'), '<a>x\0y</a>\n<!-- \0 -->');
+test('text outside the root element goes, and nothing inside it does', () => {
+	assert.equal(repairXml('<a>x\0y</a>\n\0\0<!-- \0 -->\0'), '<a>x\0y</a><!-- \0 -->');
+	assert.equal(repairXml('<a/> left & over > <!-- kept --> more'), '<a/><!-- kept -->');
+	assert.equal(repairXml('left over\n<?xml version="1.0"?>\nand more\n<a>x</a>\n'), '<?xml version="1.0"?><a>x</a>\n');
 	assert.equal(repairXml('<a><b/>\0\0'), '<a><b/>\0\0');
-	assert.equal(repairXml('<a/>\0left over'), '<a/>\0left over');
+	assert.equal(repairXml('<a>x</a> left over <a>y</a>'), '<a>x</a><a>y</a>', 'a second document is not hidden');
+	assert.equal(repairXml('no element at all'), '');
 });
 
 test('a prefix the root does not declare is declared there, once', () => {
