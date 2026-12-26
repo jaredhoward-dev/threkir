@@ -1,0 +1,104 @@
+{
+	"_comment": "Whether a Strava activity is one already held from Strava, uploaded a second time (a watch and a phone): the same start and distance, and under way at the same moment (decisions § 3315). Replayed by the linked account's sync (`isOtherStravaUpload` in `_shared/strava.ts`) and the worker (`IsOtherStravaUpload` in `cross_provider.go`). Web's archive import (`isOtherUpload`) and the phone's (`KnownEfforts.addFromSameSource`) apply the same rule and pin it in their own tests. `start_s` is seconds from any fixed instant; `duration_s` is the duration the run is stored with, 0 when it has none. Every distance here is above zero.",
+	"cases": [
+		{
+			"name": "a watch and a phone uploaded one run",
+			"candidate": {"start_s": 20, "distance_m": 5040, "duration_s": 1790},
+			"held": [{"start_s": 0, "distance_m": 5000, "duration_s": 1800}],
+			"other_upload": true
+		},
+		{
+			"name": "the next repeat of a track session, after a rest",
+			"candidate": {"start_s": 150, "distance_m": 400, "duration_s": 90},
+			"held": [{"start_s": 0, "distance_m": 400, "duration_s": 90}],
+			"other_upload": false
+		},
+		{
+			"name": "a repeat that starts the second the one before it ends",
+			"candidate": {"start_s": 90, "distance_m": 400, "duration_s": 90},
+			"held": [{"start_s": 0, "distance_m": 400, "duration_s": 90}],
+			"other_upload": false
+		},
+		{
+			"name": "a start one second before the held run ends",
+			"candidate": {"start_s": 89, "distance_m": 400, "duration_s": 90},
+			"held": [{"start_s": 0, "distance_m": 400, "duration_s": 90}],
+			"other_upload": true
+		},
+		{
+			"name": "the candidate started first and was still going",
+			"candidate": {"start_s": -30, "distance_m": 400, "duration_s": 90},
+			"held": [{"start_s": 0, "distance_m": 400, "duration_s": 90}],
+			"other_upload": true
+		},
+		{
+			"name": "the candidate started first and ended as the held run began",
+			"candidate": {"start_s": -90, "distance_m": 400, "duration_s": 90},
+			"held": [{"start_s": 0, "distance_m": 400, "duration_s": 90}],
+			"other_upload": false
+		},
+		{
+			"name": "the candidate started first and has no duration",
+			"candidate": {"start_s": -30, "distance_m": 400, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 400, "duration_s": 90}],
+			"other_upload": false
+		},
+		{
+			"name": "the held run has no duration and the candidate starts after it",
+			"candidate": {"start_s": 20, "distance_m": 400, "duration_s": 90},
+			"held": [{"start_s": 0, "distance_m": 400, "duration_s": 0}],
+			"other_upload": false
+		},
+		{
+			"name": "the same start, the held run has a duration and the candidate none",
+			"candidate": {"start_s": 0, "distance_m": 5000, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 5000, "duration_s": 1800}],
+			"other_upload": true
+		},
+		{
+			"name": "the same start, the held run has no duration",
+			"candidate": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
+			"held": [{"start_s": 0, "distance_m": 5000, "duration_s": 0}],
+			"other_upload": false
+		},
+		{
+			"name": "under way together, the distances more than 5 % apart",
+			"candidate": {"start_s": 20, "distance_m": 9499, "duration_s": 3000},
+			"held": [{"start_s": 0, "distance_m": 10000, "duration_s": 3000}],
+			"other_upload": false
+		},
+		{
+			"name": "under way together, the distances exactly 5 % apart",
+			"candidate": {"start_s": 20, "distance_m": 9500, "duration_s": 3000},
+			"held": [{"start_s": 0, "distance_m": 10000, "duration_s": 3000}],
+			"other_upload": true
+		},
+		{
+			"name": "under way together, the starts exactly 180 s apart",
+			"candidate": {"start_s": 180, "distance_m": 10000, "duration_s": 3000},
+			"held": [{"start_s": 0, "distance_m": 10000, "duration_s": 3000}],
+			"other_upload": true
+		},
+		{
+			"name": "under way together, the starts 181 s apart",
+			"candidate": {"start_s": 181, "distance_m": 10000, "duration_s": 3000},
+			"held": [{"start_s": 0, "distance_m": 10000, "duration_s": 3000}],
+			"other_upload": false
+		},
+		{
+			"name": "the second of two held runs is the copy",
+			"candidate": {"start_s": 310, "distance_m": 400, "duration_s": 90},
+			"held": [
+				{"start_s": 0, "distance_m": 400, "duration_s": 90},
+				{"start_s": 300, "distance_m": 400, "duration_s": 90}
+			],
+			"other_upload": true
+		},
+		{
+			"name": "nothing held",
+			"candidate": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
+			"held": [],
+			"other_upload": false
+		}
+	]
+}

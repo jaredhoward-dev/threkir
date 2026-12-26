@@ -302,4 +302,60 @@ test.describe('/sessions/[id] - exercise demonstration', () => {
 		await expect(name).toHaveText('Push-up');
 		await expect(demo).toHaveAttribute('data-demo', 'push-up');
 	});
+
+	async function openPlan(page: Page, plan: { id: string; title: string }) {
+		const gateRead = page.waitForResponse(
+			(r) => r.url().includes('/rest/v1/rpc/exercise_demos_enabled'),
+			{ timeout: 15_000 }
+		);
+		await page.goto(`/sessions/${plan.id}`);
+		await expect(page.getByRole('heading', { name: plan.title })).toBeVisible({ timeout: 10_000 });
+		await gateRead;
+	}
+
+	test('the plan page, gate on: a named movement opens its figure and text, and no other does', async ({
+		page,
+		mockRoute
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await mockRoute(page, GATE, (route) => route.fulfill(json('true')));
+		await openPlan(page, await seedPlan('Plank', 'Plank with a twist nobody wrote up'));
+
+		const link = page.getByTestId('exercise-demo-link');
+		await expect(link).toHaveCount(1, { timeout: 10_000 });
+		await expect(link).toHaveAccessibleName(`How to do it: ${howto('plank').title}`);
+		await expect(page.getByTestId('exercise-demo')).toHaveCount(0);
+
+		await link.click();
+		const dialog = page.getByTestId('exercise-demo-dialog');
+		await expect(dialog).toBeVisible();
+		const demo = dialog.getByTestId('exercise-demo');
+		await expect(demo).toHaveAttribute('data-demo', 'plank');
+		await expect(demo).toHaveAttribute('data-moving', 'false');
+		await expect(demo.getByRole('img')).toHaveAttribute('aria-label', howto('plank').figure_label);
+		await expect(demo.getByText('Set up', { exact: true })).toBeVisible();
+		await expect(demo.getByTestId('exercise-demo-unchecked')).toBeVisible();
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(page.getByTestId('exercise-demo')).toHaveCount(0);
+		await expect(link).toBeVisible();
+	});
+
+	test('the plan page, gate off: no way to a how-to and no library download', async ({
+		page,
+		mockRoute
+	}) => {
+		const library = watchLibrary(page);
+		await setStorageOnLoad(page, { local: { [GATE_KEY]: '1' } });
+		await mockRoute(page, GATE, (route) => route.fulfill(json('false')));
+		await openPlan(page, await seedPlan('Plank'));
+
+		await expect.poll(() => storedGate(page)).toBeNull();
+		await twoFrames(page);
+
+		await expect(page.getByTestId('exercise-demo-link')).toHaveCount(0);
+		await expect(page.getByTestId('exercise-demo')).toHaveCount(0);
+		expect(await library()).toEqual([]);
+	});
 });

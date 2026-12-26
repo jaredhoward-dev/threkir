@@ -740,7 +740,9 @@ export async function beginLiveBroadcast(opts: {
 		},
 		{ ignoreDuplicates: true }
 	);
-	await client.auth.signOut();
+	// Local scope: the default ends every session the user has, the saved
+	// sign-in the rest of the shard's specs load included.
+	await client.auth.signOut({ scope: 'local' });
 	if (error) {
 		throw new Error(`simulate.beginLiveBroadcast failed: ${error.message}`);
 	}

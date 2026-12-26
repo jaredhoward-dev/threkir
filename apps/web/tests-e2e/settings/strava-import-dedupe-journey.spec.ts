@@ -135,8 +135,10 @@ async function buildStravaZip(opts: {
 		'Activity ID,Activity Date,Activity Name,Activity Type,Filename,Distance,Moving Time,Elevation Gain';
 	const lines = [header];
 	opts.rows.forEach((r, i) => {
-		// Stagger each row a minute apart so started_at values are distinct.
-		const when = new Date(opts.baseDate.getTime() - i * 60_000);
+		// Each row starts an hour before the one above it. Every row is 5 km in
+		// 1500 s, so rows closer together than that were under way at the same
+		// moment and are read as one activity uploaded twice (decisions § 3315).
+		const when = new Date(opts.baseDate.getTime() - i * 3_600_000);
 		lines.push(
 			`${r.stravaId},"${stravaActivityDate(when)}","${r.name}",${r.type},${r.filename},5.00,1500,42`
 		);

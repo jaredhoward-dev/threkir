@@ -11,7 +11,7 @@
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { clubRoleLabel, joinPolicyLabel, routeSurfaceLabel, rsvpStatusLabel } from '#lib/i18n/enum_labels.svelte.ts';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, tick } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { handleTablistKeydown } from '#lib/util/tablist.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -52,6 +52,7 @@
 		regenerateInviteToken,
 		joinClub,
 		leaveClub,
+		fetchMyClubs,
 		createClubPost,
 		deleteClubPost,
 		deleteClub,
@@ -70,6 +71,11 @@
 	import ClubEditor from '#lib/components/ClubEditor.svelte';
 	import ClubAvatar from '#lib/components/ClubAvatar.svelte';
 	import ClubLogoControl from '#lib/components/ClubLogoControl.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ClubLogoBusy } from '#lib/social/club_logo.ts';
+	import { canManageClubEvents, clubActionItems } from '#lib/social/club_actions.ts';
+	import { disputeClubsFor } from '#lib/social/organiser_dispute.ts';
+	import { organiserClubsOf, type OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
@@ -189,9 +195,82 @@
 	let isAdmin = $derived(
 		club?.viewer_role === 'owner' || club?.viewer_role === 'admin'
 	);
+
+	let logoControl = $state<ReturnType<typeof ClubLogoControl> | null>(null);
+	let heroActionsEl = $state<HTMLElement | null>(null);
+
+	// A public share link only for a club anon can read: /share/club/[slug]
+	// renders nothing for a private or moderation-hidden club, so handing
+	// that link out would only send people to a dead end.
+	let canShareClub = $derived(!!club && club.is_public && !club.shadow_hidden);
+	let logoBusy = $state<ClubLogoBusy>(null);
+	let disputeAction = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let myOrganiserClubs = $state<OrganiserClubCandidate[]>([]);
+	let offersDispute = $derived(!!club && !isAdmin && auth.loggedIn && !!club.is_public);
+
+	// Auxiliary: a failed read leaves the row out, never breaks the page.
+	$effect(() => {
+		if (!offersDispute) return;
+		let live = true;
+		fetchMyClubs()
+			.then((rows) => {
+				if (live) myOrganiserClubs = organiserClubsOf(rows);
+			})
+			.catch((e) => console.error('club page: organiser club read failed', e));
+		return () => {
+			live = false;
+		};
+	});
+
+	// The page's actions in one menu, in the phone's order (decisions § 2994).
+	const clubActions = $derived(
+		club
+			? clubActionItems(
+					{
+						role: club.viewer_role ?? null,
+						signedIn: auth.loggedIn,
+						canShare: !!canShareClub,
+						isPublic: !!club.is_public,
+						hasLogo: !!club.avatar_url,
+						canDispute: disputeClubsFor(myOrganiserClubs, club.id).length > 0,
+						leaving: joinBusy,
+						logoBusy,
+					},
+					tr,
+					{
+						edit: () => (showEditModal = true),
+						pickLogo: () => logoControl?.pick(),
+						removeLogo: () => logoControl?.askRemove(),
+						share: shareClub,
+						report: () => (showReportDialog = true),
+						dispute: () => disputeAction?.open(),
+						leave,
+					},
+				)
+			: [],
+	);
+
+	// A change that redraws the header (the first logo, leaving the club) can
+	// unmount whatever held the focus; it goes back to the header's menu, or
+	// to its first button when the menu is gone.
+	async function restoreActionFocus() {
+		await tick();
+		if (document.activeElement && document.activeElement !== document.body) return;
+		const actions = heroActionsEl;
+		(
+			actions?.querySelector<HTMLElement>('[data-testid="club-actions-trigger"]') ??
+			actions?.querySelector<HTMLElement>('button:not([disabled]), a[href]')
+		)?.focus();
+	}
+
+	async function onLogoChange(url: string | null) {
+		if (!club) return;
+		club = { ...club, avatar_url: url };
+		await restoreActionFocus();
+	}
 	// event_organiser is a delegated role that can manage events without full
 	// admin rights — the DB RLS (is_event_organiser) already permits it.
-	let canManageEvents = $derived(isAdmin || club?.viewer_role === 'event_organiser');
+	let canManageEvents = $derived(canManageClubEvents(club?.viewer_role ?? null));
 	let isMember = $derived(club?.viewer_role != null);
 
 	// A member with no display name is shown as their runnerHandle rather than
@@ -677,6 +756,7 @@
 		try {
 			await leaveClub(club.id);
 			await load();
+			await restoreActionFocus();
 		} catch (e: unknown) {
 			error = errorCopy(e, tr, 'clubHome.failedToLeave', 'clubHome.failedToLeave');
 		} finally {
@@ -747,10 +827,6 @@
 		}
 	}
 
-	// A public share link only for a club anon can read: /share/club/[slug]
-	// renders nothing for a private or moderation-hidden club, so handing
-	// that link out would only send people to a dead end.
-	let canShareClub = $derived(!!club && club.is_public && !club.shadow_hidden);
 	let inviteBusy = $state(false);
 
 	function inviteUrl(token: string): string {
@@ -1027,11 +1103,10 @@
 				<ClubAvatar {club} size="4.5rem" font="2rem" />
 				{#if isAdmin}
 					<ClubLogoControl
+						bind:this={logoControl}
 						clubId={club.id}
-						hasLogo={!!club.avatar_url}
-						onchange={(url) => {
-							if (club) club = { ...club, avatar_url: url };
-						}}
+						onchange={onLogoChange}
+						onbusy={(busy) => (logoBusy = busy)}
 					/>
 				{/if}
 			</div>
@@ -1113,7 +1188,7 @@
 					</p>
 				{/if}
 			</div>
-			<div class="hero-actions">
+			<div class="hero-actions" bind:this={heroActionsEl}>
 				{#if !club.viewer_role && club.viewer_status === 'pending'}
 					<button class="btn-secondary" disabled>{tr('clubHome.requestPending')}</button>
 				{:else if !club.viewer_role && club.join_policy === 'invite'}
@@ -1140,10 +1215,6 @@
 							{tr('clubHome.joinClub')}
 						{/if}
 					</button>
-				{:else if club.viewer_role !== 'owner'}
-					<button class="btn-secondary" onclick={leave} disabled={joinBusy}>
-						{joinBusy ? tr('clubHome.leaving') : tr('clubHome.leave')}
-					</button>
 				{/if}
 				{#if canManageEvents}
 					<button class="btn-primary" type="button" onclick={() => (showEventModal = true)}>
@@ -1151,35 +1222,25 @@
 						{tr('clubHome.newEvent')}
 					</button>
 				{/if}
-				{#if isAdmin}
-					<button class="btn-secondary" type="button" onclick={() => (showEditModal = true)}>
-						<span class="material-symbols" aria-hidden="true">edit</span>
-						{tr('clubHome.editClub')}
-					</button>
+				{#if clubActions.length > 0}
+					<ActionMenu
+						items={clubActions}
+						label={tr('clubHome.clubActions')}
+						icon="more_horiz"
+						buttonClass="btn-secondary"
+						menuOnly={auth.loggedIn}
+						testid="club-actions"
+					/>
 				{/if}
-				{#if canShareClub}
-					<button class="btn-secondary" type="button" onclick={shareClub} data-testid="club-share">
-						<span class="material-symbols" aria-hidden="true">share</span>
-						{tr('clubHome.shareClub')}
-					</button>
-				{/if}
-				{#if !isAdmin && auth.loggedIn}
-					<button
-						class="btn-secondary btn-icon-only"
-						type="button"
-						onclick={() => (showReportDialog = true)}
-						aria-label={tr('clubHome.reportClub')}
-						title={tr('clubHome.reportClub')}
-					>
-						<span class="material-symbols" aria-hidden="true">flag</span>
-					</button>
-				{/if}
-				{#if !isAdmin && auth.loggedIn && club.is_public}
+				{#if offersDispute}
 					<OrganiserDisputeAction
+						bind:this={disputeAction}
 						targetKind="club"
 						targetId={club.id}
 						targetLabel={club.name}
 						targetClubId={club.id}
+						organiserClubs={myOrganiserClubs}
+						menuRow
 					/>
 				{/if}
 			</div>
@@ -2197,6 +2258,17 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		align-items: stretch;
+	}
+	/* The menu's buttons line up with the column's own, and its trigger fills
+	   the column like them. */
+	.hero-actions :global(.action-buttons) {
+		display: contents;
+	}
+	.hero-actions :global(.action-menu) {
+		display: flex;
+	}
+	.hero-actions :global(.action-menu-trigger) {
+		flex: 1;
 	}
 
 	.badge {

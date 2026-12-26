@@ -33,6 +33,35 @@ void main() {
     expect(find.widgetWithText(TextButton, 'Again'), findsOneWidget);
   });
 
+  testWidgets('a screen reader is told the message in both forms',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      ErrorState(message: 'Could not load', retryLabel: 'Again', onRetry: () {}),
+    );
+    expect(
+      tester.getSemantics(find.text('Could not load')),
+      isSemantics(label: 'Could not load', isLiveRegion: true),
+    );
+    await _pump(
+      tester,
+      ListView(children: [
+        ErrorState.inline(
+            message: 'Section failed', retryLabel: 'Again', onRetry: () {}),
+      ]),
+    );
+    expect(
+      tester.getSemantics(find.text('Section failed')),
+      isSemantics(label: 'Section failed', isLiveRegion: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Again')),
+      isNot(isSemantics(isLiveRegion: true)),
+    );
+    handle.dispose();
+  });
+
   testWidgets('the full form scrolls instead of overflowing a short viewport',
       (tester) async {
     await _pump(

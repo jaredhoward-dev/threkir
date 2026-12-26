@@ -816,6 +816,132 @@ busy road, or stops at a busy road's kerb is never used),
 same. More strict asks come back unserved with `largestQuietLoop`, which both
 already show.
 
+### Via-point search — SPIKE, measured, not served (2026-12-25, sidecar)
+
+The "Spike: port the via-point search and spur padding" line of issue #1646,
+[decisions § 3329](../architecture/decisions.md),
+`SearchViaPointSpike` in `internal/graph/viapoint.go`. **Nothing the service
+serves calls it**: `/cycle` and `SearchCycle` are unchanged. Synthetic towns
+only, no map extract.
+
+**What it is.** The issue's hand-built method on the sidecar's graph: route
+start → random junctions → start over quiet streets only, where a street
+already run costs `1 + 3 × uses`, leaving a via point by the street the run
+arrived on costs ×6, and stepping onto a busy road's node adds 1,500 m. Keep
+the tries that hold every strict rule; prefer one between the ask and 40 m
+over; score by run-once share less 0.01 a dead-end turn.
+
+**What was ported from where, and what could not be.**
+
+| Piece | Source | In the spike |
+|---|---|---|
+| Via-point search | the issue's description only. There is no TypeScript via-point search: `apps/web/src/lib/routes/generate/` holds the sidecar client, the GraphHopper fallback and the selection. The scripts the method came from are not in this repo and were not read | written from the description; its costs, the 40 m window, the crossing cap and the score are the issue's numbers |
+| Number of via points | the issue says only "grows with distance" | the spike's own: 1 to `2 + target / 4 km`, at most 6 |
+| Spur padding, strict form | already Go in the sidecar (`padLoops`, § 3180 and § 3286) | reused as it is, so up to 12 dead ends to within the 15% band, not the method's "1 to 3 spurs to within 50 m of a base 150 to 1,200 m short" |
+| A try that turns round mid-street | the method discards it | the turn is cut off (`trimUTurns`) and the try judged at its new length, as the served search does |
+| Where via points are drawn | the method: anywhere on the quiet component | quiet streets no farther from the start than half the longest loop the band allows |
+| Several seeds | the method ran several | one seed an ask |
+| Routing calls | none needed: every leg is a Dijkstra on the sidecar's graph. No OSRM, no network | nothing stubbed |
+| Allowed streets | the method's allow-list | it travels whatever `strictQuiet` allows on the graph it is given; not exercised with an allowed street |
+
+No constant was copied from the TypeScript, so the spike adds no TS↔Go pair to
+register.
+
+**The comparison.** `TestViaPointAgainstTheFarPointSearch`, run with
+`-spike.asks=90 -spike.tries=N`: for each kind of town, 90 strict asks (30 each
+of 3, 5 and 10 km) put to both searches. The far-point row is `SearchCycle`
+with `quiet_strict`, served only when `Applied` is strict, its own padding
+included. Every loop either search serves is checked against the graph for
+every strict rule.
+
+The towns are **synthetic**, as the repo holds no street-graph fixture of real
+streets: a 28 × 28 jittered lattice, a share of its streets missing and a share
+of its rows and columns busy. Dense grid: 120 m blocks, 3% missing, 8% busy.
+Medium suburb: 150 m, 25% missing, 15% busy. Loop-poor: 150 m, 45% missing, 10%
+busy. A start whose quiet network is shorter than the ask is drawn again, so the
+table says nothing about how often a start has no chance.
+
+| Town | Search | Served, of 90 | Served by this search alone | Run once | Run once, asks both served | Crossings | Dead-end turns | Distance off | 0 to 40 m over |
+|---|---|---|---|---|---|---|---|---|---|
+| Dense grid | far-point (served today) | 65 | 0 | 0.979 | 0.979 | 1.54 | 0.05 | 8.86% | 2 |
+| Dense grid | via-point, 200 tries | 75 | 10 | 0.981 | 0.979 | 1.17 | 0.05 | 3.61% | 44 |
+| Dense grid | via-point, 2,000 tries | 81 | 16 | 0.985 | 0.990 | 1.38 | 0.01 | 2.04% | 64 |
+| Medium suburb | far-point (served today) | 79 | 0 | 0.865 | 0.865 | 1.52 | 0.73 | 7.24% | 6 |
+| Medium suburb | via-point, 200 tries | 83 | 4 | 0.835 | 0.840 | 1.54 | 0.92 | 2.15% | 41 |
+| Medium suburb | via-point, 2,000 tries | 84 | 5 | 0.892 | 0.902 | 1.48 | 0.60 | 1.06% | 58 |
+| Loop-poor | far-point (served today) | 61 | 1 | 0.745 | 0.749 | 1.21 | 0.62 | 6.42% | 6 |
+| Loop-poor | via-point, 200 tries | 79 | 19 | 0.676 | 0.722 | 1.16 | 0.75 | 2.61% | 38 |
+| Loop-poor | via-point, 2,000 tries | 81 | 21 | 0.687 | 0.743 | 1.16 | 0.46 | 2.73% | 49 |
+
+How each figure is computed: **served** is asks answered with a loop keeping
+every strict rule within 15% of the ask. **Run once** is the mean
+`runOnceShare` (metres run once over metres run) over the asks that search
+served; the next column is the same mean over only the asks both served, which
+is the fair one, as the extra asks a search serves are the hard ones.
+**Crossings** and **dead-end turns** are means a served loop. **Distance off**
+is the mean of `|distance − ask| / ask` over served loops. **0 to 40 m over**
+counts served loops in the issue's window.
+
+**Latency.** `BenchmarkSpikeSearch`, 27 runs over 9 asks of each kind (3 each
+of 3, 5 and 10 km), Go 1.27.5, Apple M3 Pro (12 cores), the via-point search single-threaded, while
+other builds were running on the machine (load average about 17), so read them
+as relative:
+
+| Town | far-point | via-point, 200 tries | via-point, 2,000 tries |
+|---|---|---|---|
+| Dense grid | 7.4 ms | 18.7 ms | 185 ms |
+| Medium suburb | 5.6 ms | 19.3 ms | 135 ms |
+| Loop-poor | 11.3 ms | 6.2 ms | 49.6 ms |
+
+The worst single ask in the comparison run was 425 ms (via-point, 2,000 tries,
+medium suburb) against 84 ms for the far-point search (loop-poor). **Not
+measured:** anything on a real extract. A town here is 784 nodes; the quiet
+streets within 5.75 km of a real suburban start are many times that, every try
+runs its legs over all of them, and the figures above do not say what that
+costs.
+
+**What it shows.**
+
+- It serves asks the far-point search does not: 16, 5 and 21 more of 90 at
+  2,000 tries, and 10, 4 and 19 at 200. The far-point search served one ask the
+  via-point search did not at 2,000 tries (loop-poor).
+- It lands much nearer the length asked for: about 1 to 4% off against 6 to 9%,
+  and 38 to 64 of 90 loops in the 40 m window against 2 to 6.
+- Run-once share on the asks both serve is level on the dense grid, and at 200
+  tries lower on the suburb (0.840 against 0.865) and the loop-poor town (0.722
+  against 0.749); at 2,000 tries it is higher on the suburb and still slightly
+  lower on the loop-poor town. The spike takes a loop in the 40 m window ahead
+  of a cleaner one farther off, which is the method's rule and the cost of it.
+- Crossings are no worse, and the cap of 2 held on every loop.
+
+**Recommendation: adopt in part.** Add it to `searchStrict` as a second
+generator, not a replacement: the far-point search first, as now, then the
+via-point search with a few hundred tries, both sets of candidates judged by
+one function. The far-point search is the cheaper and sometimes the cleaner of
+the two; the via-point search is what finds the loop when the first has none,
+and what gets the length right. A production version would need:
+
+- **One scoring function** for both generators (the issue's design asks for
+  it), with the weight between "on the length asked" and "run once" chosen by
+  the owner: the table shows the two pull apart on loop-poor starts.
+- **A measurement on a real extract** before it is switched on, for latency and
+  memory at 10 km and a half marathon, and a try count and time budget set from
+  it. The search already stops on a cancelled context.
+- **Nothing new on the wire.** A via-point loop is reported by the same
+  `StrictReport`; the spike's `on_target` / `padded` / `in_band` label is for
+  the comparison only.
+- **Deploy, extract, DEM:** no change. It reads the graph the service already
+  holds, and neither search uses elevation.
+- **ODbL:** unchanged by this. A loop from either search is the same kind of
+  result from the same data; whether stored routes are a Produced Work is
+  still the open legal line of issue #1646, not settled here.
+
+Tests: `TestViaPointFindsAKnownLoop` (the 1,200 m ring, on target),
+`TestViaPointPadsAShortLoopToTheTarget` (ring plus a 200 m dead end to within
+50 m of 1,600 m), `TestViaPointPaddedLoopsTurnOnlyAtStreetEnds`,
+`TestViaPointFindsNothingOnADeadEndStreet`, `TestViaPointIsRepeatable`, and the
+comparison itself at a small size on every run.
+
 ### Strict quiet mode, allowed streets — BUILT (2026-12-23, sidecar)
 
 The worked example behind the mode needed one connector: a collector street,

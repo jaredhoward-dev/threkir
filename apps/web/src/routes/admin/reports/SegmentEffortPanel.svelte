@@ -27,6 +27,7 @@
 		EFFORT_REASON_MAX,
 		EFFORT_STATE_LABELS,
 		effortActions,
+		effortNoDecisionNote,
 		effortReasonValid,
 		trimEffortReason,
 		type EffortAction,
@@ -152,8 +153,9 @@
 				<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
 			{/if}
 		</p>
-		{#if effort.state === 'unclaimed'}
-			<p class="muted" data-testid="admin-effort-unclaimed">{t('courseClaim.adminNote')}</p>
+		{@const noDecisionNote = effortNoDecisionNote(effort.state)}
+		{#if noDecisionNote}
+			<p class="muted" data-testid={`admin-effort-${effort.state}`}>{t(noDecisionNote)}</p>
 		{:else}
 			{#if appeal}
 				<div class="appeal" data-testid="admin-effort-appeal">

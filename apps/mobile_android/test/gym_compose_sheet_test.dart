@@ -9,11 +9,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show PageHeading, TextLane;
 
+import '../lib/exercise_demo_gate.dart';
 import '../lib/gym_compose_draft.dart';
 import '../lib/offline_store_wipe.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/widgets/gym_compose_sheet.dart';
+import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
 
@@ -123,6 +125,37 @@ Widget _opener(LocalGymStore store, {String? existingId}) => MaterialApp(
     );
 
 void main() {
+  testWidgets('a typed exercise with a drawing gets the way to its how-to, '
+      'only behind the gate', (tester) async {
+    final f = await _store('howto_');
+    try {
+      await tester.pumpWidget(_opener(f.store));
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.enterText(find.byType(TextField).at(1), 'Squat');
+      await tester.pump();
+      expect(exerciseHowToEntry, findsNothing);
+
+      exerciseDemosOnFor(['Squat']);
+      await tester.pump();
+      expect(exerciseHowToEntry, findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).at(1), 'Squat thrust');
+      await tester.pump();
+      expect(exerciseHowToEntry, findsNothing);
+
+      await tester.enterText(find.byType(TextField).at(1), 'squat');
+      await tester.pump();
+      expect(exerciseHowToEntry, findsOneWidget);
+      exerciseDemosGateValue.value = false;
+      await tester.pump();
+      expect(exerciseHowToEntry, findsNothing);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('empty save shows the validation error and writes nothing',
       (tester) async {
     final f = await _store('validate_');

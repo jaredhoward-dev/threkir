@@ -720,7 +720,7 @@
           {
             "type": "list",
             "items": [
-              "Para mudar depois o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web e selecione **Editar clube**.",
+              "Para mudar depois o nome, a descrição, a visibilidade, a política de adesão ou os links, abra o clube na web, abra **Ações do clube** e selecione **Editar clube**.",
               "Para adicionar a sua primeira corrida em grupo, selecione **Novo evento** na web ou toque em **Criar evento** na aba **Eventos** do app para celular.",
               "Para trazer pessoas, veja [[guide:invite-members-and-roles|Convidar membros e atribuir funções]]."
             ]
@@ -792,7 +792,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A forma de entrar depende da política de adesão do clube, que você escolheu ao criá-lo e pode mudar com **Editar clube** na web."
+            "text": "A forma de entrar depende da política de adesão do clube, que você escolheu ao criá-lo e pode mudar na web com **Editar clube**, em **Ações do clube**."
           },
           {
             "type": "list",
@@ -831,7 +831,7 @@
           },
           {
             "type": "p",
-            "text": "Um clube público também tem um botão **Compartilhar clube** que qualquer pessoa pode usar. Ele compartilha a página pública do clube, que mostra do que se trata sem deixar ninguém entrar, então as pessoas continuam entrando do jeito de sempre. Clubes privados não têm página pública, então compartilhe o link de convite."
+            "text": "Um clube público também tem **Compartilhar clube**, que qualquer pessoa pode usar; com a sessão iniciada, fica em **Ações do clube**. Ele compartilha a página pública do clube, que mostra do que se trata sem deixar ninguém entrar, então as pessoas continuam entrando do jeito de sempre. Clubes privados não têm página pública, então compartilhe o link de convite."
           }
         ]
       },

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { effective, effectivePreferredUnit, knownEffective, type LoadedSettings } from './settings_overlay';
+import { effective, effectivePreferredUnit, knownEffective, shellSettings, type LoadedSettings } from './settings_overlay';
 
 const empty: LoadedSettings = { universal: {}, device: {} };
 
@@ -126,5 +126,33 @@ test('knownEffective — a known bag reads like effective, and a device value is
 	assert.deepEqual(
 		knownEffective({ universal: {}, device: { privacy_zones: zones }, universalUnknown: true }, 'privacy_zones'),
 		zones,
+	);
+});
+
+test('shellSettings: the app-wide signals take the bag, then this browser, then the profile column', () => {
+	assert.deepEqual(shellSettings({ universal: {}, device: {} }, 'mi'), {
+		distanceUnit: 'mi',
+		weightUnit: 'lbs',
+		mapStyle: undefined,
+		undoWindowS: undefined,
+	});
+	// A setting an app asked for is written to the universal bag, and wins over
+	// the column the page last read.
+	const approved: LoadedSettings = {
+		universal: { preferred_unit: 'km', weight_unit: 'lbs', map_style: 'dark', undo_window_s: 20 },
+		device: {},
+	};
+	assert.deepEqual(shellSettings(approved, 'mi'), {
+		distanceUnit: 'km',
+		weightUnit: 'lbs',
+		mapStyle: 'dark',
+		undoWindowS: 20,
+	});
+	// Undone back to no stored weight unit, it follows the distance unit again.
+	assert.equal(shellSettings({ universal: { preferred_unit: 'km' }, device: {} }, 'mi').weightUnit, 'kg');
+	// This browser's own override still decides.
+	assert.equal(
+		shellSettings({ universal: { preferred_unit: 'km' }, device: { preferred_unit: 'mi' } }, 'km').distanceUnit,
+		'mi',
 	);
 });

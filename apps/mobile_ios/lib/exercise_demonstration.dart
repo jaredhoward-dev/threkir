@@ -37,18 +37,74 @@ class ExerciseDemonstration extends StatelessWidget {
         ),
         TextButton(
           key: const Key('exercise-demo-how-to'),
-          onPressed: () => showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
-            builder: (_) => SheetScaffold(
-              title: Text(demo.howTo.title),
-              body: ExerciseHowToText(howTo: demo.howTo),
-            ),
-          ),
+          onPressed: () => showExerciseHowTo(context, demo),
           child: Text(l10n.exerciseDemoHowTo, textAlign: TextAlign.center),
         ),
       ],
+    );
+  }
+}
+
+/// Opens the how-to text for [demo] in a bottom sheet. [withFigure] puts the
+/// figure above the text, for a surface that does not draw one itself.
+Future<void> showExerciseHowTo(
+  BuildContext context,
+  ExerciseDemo demo, {
+  bool withFigure = false,
+}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SheetScaffold(
+        title: Text(demo.howTo.title),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (withFigure)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 176),
+                  child: ExerciseDemoFigure(
+                    movement: demo.movement,
+                    label: demo.howTo.figureLabel,
+                  ),
+                ),
+              ),
+            ExerciseHowToText(howTo: demo.howTo),
+          ],
+        ),
+      ),
+    );
+
+/// The way to a movement's figure and how-to text from a place that lists or
+/// names movements (a picker row, a routine's exercises, the gym session
+/// runner). Nothing at all while the gate is off, the bundle is unread, or
+/// [name] matches no entry; no figure is drawn until it is pressed.
+class ExerciseHowToEntry extends StatelessWidget {
+  const ExerciseHowToEntry({super.key, required this.name});
+
+  /// The movement's free-text name.
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable:
+          Listenable.merge([exerciseDemosGateValue, exerciseDemoBundleValue]),
+      builder: (context, _) {
+        final demo = exerciseDemoFor(name);
+        if (demo == null) return const SizedBox.shrink();
+        return IconButton(
+          key: const Key('exercise-how-to-entry'),
+          tooltip: AppLocalizations.of(context).exerciseDemoHowTo,
+          icon: const Icon(Icons.accessibility_new),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () => showExerciseHowTo(context, demo, withFigure: true),
+        );
+      },
     );
   }
 }

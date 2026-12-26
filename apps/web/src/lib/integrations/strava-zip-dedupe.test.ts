@@ -12,6 +12,7 @@ const row = (over: Partial<StoredRunRow>): StoredRunRow => ({
 	source: 'strava',
 	started_at: '2026-04-15T13:00:00+00:00',
 	distance_m: 5000,
+	duration_s: 1800,
 	external_id: null,
 	track_url: null,
 	metadata: null,

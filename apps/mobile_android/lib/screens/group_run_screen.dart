@@ -340,6 +340,20 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
     final meetPoint = _meetPoint;
     final muted = theme.textTheme.bodySmall
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    // Run this course is the page's filled button while it shows, so I'm
+    // going, which then answers the next occurrence, is outlined beside it.
+    final courseRunOffered = switch (e.parkCourse) {
+      final course? =>
+        eventCourseClosure(course) == null &&
+            eventCourseRunOffered(
+              nextLive: e.confirmedNextStart,
+              goingNext: going,
+              started: _startedOccurrence,
+              goingStarted: _goingStarted,
+              now: DateTime.now(),
+            ),
+      null => false,
+    };
     return DetailPage(
       title: e.row.title,
       moreTooltip: l10n.commonMore,
@@ -421,7 +435,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                       key: const ValueKey('group-run-going'),
                       label: l10n.groupRunImGoing,
                       icon: going ? Icons.check_circle : Icons.directions_run,
-                      outlined: going,
+                      outlined: going || courseRunOffered,
                       busy: _rsvpBusy,
                       onPressed: () => _toggleGoing(e),
                     )
@@ -438,13 +452,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                 course: course,
                 ownDistanceM: e.row.distanceM,
                 onOpen: () => _open.openOnce(() => _openParkCourse(course)),
-                onRun: eventCourseRunOffered(
-                  nextLive: e.confirmedNextStart,
-                  goingNext: going,
-                  started: _startedOccurrence,
-                  goingStarted: _goingStarted,
-                  now: DateTime.now(),
-                )
+                onRun: courseRunOffered
                     ? () => loadEventParkCourseIntoRecorder(
                           context,
                           api: _client,

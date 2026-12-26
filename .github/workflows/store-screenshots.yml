@@ -926,9 +926,9 @@ jobs:
         env:
           IOS_RESULT: ${{ needs.capture-ios.outputs.screens || needs.capture-ios.result }}
           WATCHOS_RESULT: ${{ needs.capture-watchos.result }}
-        run: |
-          echo "::error::The iOS capture ($IOS_RESULT) or the watchOS capture ($WATCHOS_RESULT) did not succeed, so store-screenshots-panels holds the Play set only. The App Store set comes from the iOS simulator and nowhere else (guideline 2.3.10); see the 'Capture on the iOS simulator' and 'Capture on the watchOS simulator' jobs."
-          exit 1
+        # Always fails, printing its own ::error::, which tells a watch job
+        # GitHub never started apart from a capture that failed.
+        run: bash assets/store/appstore_set_missing.sh
 
   preview:
     needs: [capture, capture-ios, renderer-tests]

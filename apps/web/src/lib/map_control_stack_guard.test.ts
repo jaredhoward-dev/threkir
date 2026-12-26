@@ -29,6 +29,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve } from 'node:path';
 import { stripComments } from '#lib/core/strip_comments.ts';
 
+/** Characters replaced by spaces, newlines kept. */
+const blank = (text: string) => text.replace(/[^\n]/g, ' ');
+
 const SRC = resolve(new URL('.', import.meta.url).pathname, '..');
 const STACK = 'lib/components/MapControlStack.svelte';
 
@@ -74,7 +77,7 @@ const NO_SHEET: Record<string, string> = {
 /// Maps that keep MapLibre's own control group, each with the reason.
 const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 	'lib/components/RunMap.svelte':
-		"a run's or a route's read-only track, whose compass stays; a park course's map (courseJump) takes the stack instead, pinned below",
+		"a run's or a route's read-only track, whose compass stays; a park course's or a catalogue segment's map (courseJump) takes the stack instead, pinned below",
 	'lib/components/parks/ParksMap.svelte':
 		'the Explore canvas, which adds the control only when rendered outside MapBrowsePage (no memory key)',
 };
@@ -167,14 +170,17 @@ const MAP_PAGES: Record<string, MapPage> = {
 		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
 	},
 	'routes/races/[id]/+page.svelte': { hosts: ['lib/components/CoursePreview3D.svelte'], unmeasured: PREVIEW_DIALOG },
-	'routes/segments/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/segments/[id]/+page.svelte': {
+		hosts: ['lib/components/RunMap.svelte'],
+		seat: { spec: 'routes/segment-catalogue-browse.spec.ts', stack: 'run-map-controls' },
+	},
 	'routes/share/course/[region]/[park]/[course]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
 	'routes/share/run/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
 	'routes/u/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
 };
 
 /// RunMap pages that give it `courseJump`, which puts it on the stack.
-const COURSE_MAP_PAGES = ['routes/parks/[region]/[park]/[course]/+page.svelte'];
+const COURSE_MAP_PAGES = ['routes/parks/[region]/[park]/[course]/+page.svelte', 'routes/segments/[id]/+page.svelte'];
 
 type Owed = { rule: number; still: RegExp; why: string };
 
@@ -572,6 +578,20 @@ test('every map a page hosts is on the stack or keeps MapLibre\'s group for a li
 	}
 });
 
+test('a course map page has Where I am on the stack and says a refused location on the page', () => {
+	for (const path of COURSE_MAP_PAGES) {
+		const source = byPath.get(path) ?? '';
+		const tag = /<RunMap\b[^>]*\{courseJump\}[^>]*>/.exec(source)?.[0] ?? '';
+		assert.match(tag, /\swhereIAm(?=[\s/>])/, `${path}: its course map has no Where I am on the stack (rule 3)`);
+		assert.match(tag, /\sbind:locateNote(?=[\s/>])/, `${path}: nothing reads the map's refused or failed location`);
+		assert.match(
+			source,
+			/\{#if locateNote\}\s*<p\b[^>]*\brole="status"[^>]*>\s*\{locateNote\}\s*<\/p>/,
+			`${path}: the refused or failed location is not said on the page as a status note`,
+		);
+	}
+});
+
 type SpecUnit = { kind: 'test' | 'helper' | 'other'; name: string; text: string };
 
 /// A spec cut into its tests and its helper functions, comments dropped. A
@@ -772,12 +792,54 @@ test('a share page and the 3D preview each show one filled button (rule 6)', () 
 		assert.doesNotMatch(card[0], /btn-primary/, `${path}: the sign-up card is filled beside the filled action under the title`);
 	}
 	assert.match(byPath.get('routes/share/course/[region]/[park]/[course]/+page.svelte') ?? '', /class="btn btn-primary" href=\{appHref\}/);
+	const ends = (byPath.get('routes/share/course/[region]/[park]/[course]/+page.svelte') ?? '').match(/<CourseEndsBlock[\s\S]*?\/>/);
+	assert.ok(ends, 'the shared course page has no Getting there block to read');
+	assert.doesNotMatch(ends[0], /^\s*primary\b/m, 'Get directions is outlined on the shared course page, where See the boards is the filled button');
 	assert.match(byPath.get('routes/share/route/[id]/+page.svelte') ?? '', /class="btn btn-primary btn-sm" href="\/login\?signup=1"/);
 	const preview = byPath.get('lib/components/CoursePreview3D.svelte');
 	assert.ok(preview);
 	const controls = preview.slice(preview.indexOf('<div class="preview-controls">'), preview.indexOf('<style'));
 	assert.equal(controls.match(/btn-primary/g)?.length, 1, 'the preview controls fill Play alone');
 	assert.match(controls, /class="btn btn-primary preview-play"/);
+});
+
+test("a shared run fills one button: Watch live while it is being run, else the sign-up card's (rule 6)", () => {
+	const source = byPath.get('routes/share/run/[id]/+page.svelte');
+	const view = byPath.get('lib/components/RunShareView.svelte');
+	assert.ok(source && view);
+	const shown = source.slice(source.indexOf('{#if hasRun}'), source.indexOf('<div class="notfound-card">'));
+	assert.equal(shown.match(/btn-primary/g)?.length, 1, 'the shared run page fills Watch live alone above its sign-up card');
+	assert.match(shown, /\{#if live\}[\s\S]*class="btn btn-primary" href="\/live\/\{data\.id\}"/);
+	assert.match(shown, /<RunShareView[^>]*\bhideAnonCta\b/, "the page's own sign-up card stands in for the view's, which is filled");
+	const card = source.match(/<section class="signup-cta"[\s\S]*?<\/section>/);
+	assert.ok(card, 'the shared run page has no sign-up card to read');
+	assert.match(card[0], /class="btn"\s+class:btn-primary=\{!live\}\s+class:btn-outline=\{live\}/, 'the sign-up card is filled only when Watch live is not on the page');
+	assert.equal(view.match(/btn-primary/g)?.length, 1, 'RunShareView fills its signed-out sign-up button alone');
+});
+
+test('the live event page keeps its map card to the map and the stack, and fills Load map alone (rules 3 to 6)', () => {
+	const source = byPath.get('routes/live/event/[id]/[instance]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('<div class="page">'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
+	const card = markup.match(/<div class="map-card">[\s\S]*?<MapControlStack[\s\S]*?\/>\s*<\/div>/);
+	assert.ok(card, 'the live event page no longer has the map card this test reads');
+	assert.doesNotMatch(card[0], /<(button|a|p|span|section|aside)\b/, 'the map card holds the map and the round stack alone (rule 3)');
+	assert.equal(markup.match(/btn-primary/g)?.length, 1, 'one filled button: Load map, which is on the page only before the map is (rule 6)');
+	assert.match(markup, /class="btn btn-primary" onclick=\{loadMapNow\}/);
+	assert.equal(markup.match(/<button\b/g)?.length, 2, 'the page has Retry and Load map and no actions of its own; a new action goes in an ActionMenu in the hero (rule 5)');
+	assert.doesNotMatch(markup, /<a\b[^>]*class="btn/, 'a link drawn as a button is a page action; it goes in an ActionMenu in the hero (rule 5)');
+});
+
+test("the route builder's panel fills Save Route alone, with two export buttons beside it (rules 5 and 6)", () => {
+	const source = byPath.get('routes/routes/new/+page.svelte');
+	assert.ok(source);
+	const pane = source.slice(source.indexOf('<aside class="sidebar">'), source.indexOf('</aside>'));
+	assert.equal(pane.match(/btn-primary/g)?.length, 1, 'the form column fills Save Route alone');
+	const row = pane.match(/<div class="primary-actions">[\s\S]*?<\/div>/);
+	assert.ok(row, 'the builder no longer has the action row this test reads');
+	assert.match(row[0], /class="btn btn-primary"[\s\S]*onclick=\{openSaveModal\}/);
+	const others = (row[0].match(/<button\b/g)?.length ?? 0) - 1;
+	assert.ok(others <= 2, `${others} buttons beside Save Route; three or more occasional actions are one ActionMenu (conventions.md § Web page header actions)`);
 });
 
 test("a race page's action row fills one button: the season plan, else the plan, else Import result (rule 6)", () => {
@@ -790,6 +852,116 @@ test("a race page's action row fills one button: the season plan, else the plan,
 	assert.equal(row.match(/btn-primary/g)?.length, 3, 'and two more only when nothing before them is');
 	assert.match(row, /class="btn \{chainHref \? 'btn-outline' : 'btn-primary'\}"[^>]*data-testid="race-detail-train"/);
 	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
+});
+
+test("a race page's own site, results and Share are its header's ActionMenu, never buttons in the row (rule 5)", () => {
+	const source = byPath.get('routes/races/[id]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('<style'));
+	const header = markup.slice(markup.indexOf('<header class="race-header">'), markup.indexOf('</header>'));
+	assert.match(
+		header,
+		/<h1 data-testid="race-detail-name">[\s\S]{0,120}?<ActionMenu items=\{pageActions\}[^>]*testid="race-actions"/,
+		'the page actions sit beside the title, in the one ActionMenu',
+	);
+	for (const id of ['race-detail-register', 'race-detail-results', 'race-detail-share']) {
+		assert.ok(!markup.includes(id), `${id} is drawn in the markup again; it is a pageActions item`);
+		assert.ok(source.includes(`testid: '${id}'`), `${id} is no longer a pageActions item`);
+	}
+	assert.equal(markup.match(/<ActionMenu\b/g)?.length, 1);
+});
+
+test("a race page fills nothing outside its action row: an organiser's Post and Approve are outlined (rule 6)", () => {
+	const source = byPath.get('routes/races/[id]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('<style'));
+	const start = markup.indexOf('<div class="actions">');
+	const rest = markup.slice(0, start) + markup.slice(markup.indexOf('</div>', start));
+	assert.ok(start > 0);
+	assert.doesNotMatch(rest, /btn-primary/, 'a second filled button on the race page, outside its action row');
+
+	const alerts = byPath.get('lib/components/CourseAlerts.svelte');
+	assert.ok(alerts && markup.includes('<CourseAlerts'));
+	assert.doesNotMatch(alerts, /btn-primary/, 'CourseAlerts fills a button on a page that already fills one');
+	assert.match(alerts, /class="btn btn-outline"\s+disabled=\{[^}]*\}\s+data-testid="course-alert-post"/);
+
+	const tools = byPath.get('lib/components/RaceCourseTools.svelte');
+	assert.ok(tools && markup.includes('<RaceCourseTools'));
+	const onPage = tools.slice(tools.indexOf('</script>'), tools.indexOf('<Modal'));
+	assert.ok(onPage.includes('race-course-approve'), 'RaceCourseTools no longer draws Approve before its dialogs');
+	assert.match(
+		onPage,
+		/class="btn \{placement === 'queue' \? 'btn-primary' : 'btn-outline'\} btn-sm"[\s\S]{0,120}?data-testid="race-course-approve"/,
+		'Approve is filled in the review queue and outlined on a race page',
+	);
+	assert.equal(onPage.match(/btn-primary/g)?.length, 1, 'RaceCourseTools fills a second button before its dialogs');
+	assert.match(tools, /placement = 'page'/, 'the default placement must be the one that fills nothing');
+	const tag = (text: string) => text.match(/<RaceCourseTools\b[\s\S]*?\/>/)?.[0] ?? '';
+	assert.doesNotMatch(tag(markup), /\bplacement\b/, 'the race page asks for a filled Approve beside its own filled button');
+});
+
+test("the course suggestions queue fills each row's Approve and nothing else (rule 6)", () => {
+	const source = byPath.get('routes/races/course-suggestions/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('<style'));
+	const tag = markup.match(/<RaceCourseTools\b[\s\S]*?\/>/)?.[0] ?? '';
+	assert.match(tag, /\bplacement="queue"/, 'the queue draws Approve outlined, so it looks like Reject and nothing is filled');
+	assert.doesNotMatch(markup, /btn-primary/, 'the queue page fills a button of its own beside Approve');
+});
+
+const DISPUTE_IN_MENU = [
+	'routes/races/[id]/+page.svelte',
+	'routes/plans/library/[id]/+page.svelte',
+	'routes/challenges/[id]/+page.svelte',
+	'routes/gym/routines/library/[id]/+page.svelte',
+];
+// The club page and the route page build the row with their other page
+// actions (`clubActionItems`, the route page's own list), so they are held
+// to the menu row alone.
+const DISPUTE_IN_CLUB_MENU = ['routes/clubs/[slug]/+page.svelte', 'routes/routes/[id]/+page.svelte'];
+const DISPUTE_AS_BUTTON: string[] = [];
+
+test('Report as your organisation is a row of the page menu, never a button on the page (rule 5)', () => {
+	const hosts = files.filter(([, source]) => source.includes('<OrganiserDisputeAction')).map(([path]) => path);
+	assert.deepEqual([...hosts].sort(), [...DISPUTE_IN_MENU, ...DISPUTE_IN_CLUB_MENU, ...DISPUTE_AS_BUTTON].sort());
+	for (const path of DISPUTE_IN_CLUB_MENU) {
+		const tag = (byPath.get(path) ?? '').match(/<OrganiserDisputeAction\b[^>]*>/)?.[0] ?? '';
+		assert.match(tag, /\bmenuRow\b/, `${path}: the dispute draws its own button`);
+	}
+	for (const path of DISPUTE_IN_MENU) {
+		const source = byPath.get(path) ?? '';
+		const tag = source.match(/<OrganiserDisputeAction\b[^>]*>/)?.[0] ?? '';
+		assert.match(tag, /\bmenuRow\b/, `${path}: the dispute draws its own button`);
+		assert.match(tag, /bind:this=\{dispute\}[\s\S]*bind:available=\{disputeAvailable\}/, path);
+		assert.match(
+			source,
+			/organiserDisputeMenuItems\(disputeAvailable, \w+, \(\) => dispute\?\.open\(\)\)/,
+			`${path}: the dispute is not a pageActions row`,
+		);
+		assert.match(source, /<ActionMenu\s+items=\{pageActions\}/, `${path}: no ActionMenu holds the page actions`);
+	}
+});
+
+test('the dispute withdraws its menu row when it goes away or its target changes', () => {
+	const source = byPath.get('lib/components/OrganiserDisputeAction.svelte');
+	assert.ok(source);
+	const writers = source.match(/\$effect\(\(\) => \{(?:(?!\$effect)[\s\S])*?\bavailable = [\s\S]*?\n\t\}\);/g) ?? [];
+	assert.equal(writers.length, 1, 'one effect owns `available`');
+	const effect = writers[0];
+	assert.match(effect, /void targetKind;\s+void targetId;\s+available = clubs\.length > 0;/, 'the answer follows the target');
+	assert.match(
+		effect,
+		/return \(\) => \{\s+available = false;\s+\};/,
+		'a destroyed or retargeted dispute leaves its row on the page menu',
+	);
+	assert.doesNotMatch(effect.replace(/\bavailable = /g, ''), /\bavailable\b/, 'the effect reads what it writes, so it loops');
+});
+
+test("a segment page fills no button: its retries and Compare are outlined (rule 6)", () => {
+	const source = byPath.get('routes/segments/[id]/+page.svelte');
+	assert.ok(source);
+	assert.doesNotMatch(source, /btn-primary/);
+	assert.match(source, /class="btn btn-outline btn-sm h2h-open"/);
 });
 
 test("the route page's heading is one filled button, Drive and one menu: its page actions are ActionMenu rows (rules 5 and 6)", () => {
@@ -806,7 +978,7 @@ test("the route page's heading is one filled button, Drive and one menu: its pag
 		['<CoursePreviewButton', '<DriveCourseButton', '<ActionMenu', '<OrganiserDisputeAction'],
 		'the preview, Drive, the menu, and the dispute dialog the menu opens',
 	);
-	assert.match(row, /<OrganiserDisputeAction[\s\S]*?trigger=\{false\}/, 'the dispute action draws no button of its own here');
+	assert.match(row, /<OrganiserDisputeAction[\s\S]*?\bmenuRow\b/, 'the dispute action draws no button of its own here');
 	assert.match(
 		source,
 		/\.actions > :global\(\.action-menu\) \{\s*margin-inline-start: auto;/,
@@ -830,6 +1002,124 @@ test("the route page's heading is one filled button, Drive and one menu: its pag
 	}
 	assert.match(menu, /id: 'delete',[^}]*onSelect: \(\) => void openDeleteConfirm\(\)/, 'Delete still goes through its confirm');
 	assert.match(source, /data-testid="route-delete-confirm-dialog"/);
+});
+
+/// The components a page draws in `markup` that fill a button in the page
+/// itself, before any dialog of their own. A count of `btn-primary` in the
+/// page's source misses every one of them.
+function inPageFills(source: string, markup: string, atLeast: number): string[] {
+	const drawn = new Set(markup.match(/<[A-Z]\w+/g)?.map((tag) => tag.slice(1)));
+	const imports = [...source.matchAll(/import (\w+) from '#lib\/(components\/[\w/]+\.svelte)'/g)].filter(([, name]) => drawn.has(name));
+	assert.ok(imports.length >= atLeast, 'the page no longer imports its components the way this reads them');
+	const fills: string[] = [];
+	for (const [, name, file] of imports) {
+		const child = byPath.get(`lib/${file}`);
+		assert.ok(child, `${name} is drawn by the page but ${file} is missing`);
+		const body = child.slice(child.indexOf('</script>'), child.includes('<style') ? child.lastIndexOf('<style') : undefined);
+		const before = body.split(/<(?:Modal|ConfirmDialog|dialog)\b/)[0];
+		if (!/Dialog$/.test(name) && /btn-primary/.test(before)) fills.push(`lib/${file}`);
+	}
+	return fills.sort();
+}
+
+/// A component the route page draws in the page itself that still fills a
+/// button, and who answers for it. Everything else it imports fills nothing.
+const ROUTE_PAGE_FILLS: Record<string, string> = {
+	'lib/components/CoursePreviewButton.svelte': "the page's one filled button, through `primary`, which the page turns off while a form of its own is open",
+	'lib/components/RunMap.svelte':
+		'Load map on the tile consent card, drawn in place of the map for a reader who has not accepted map tiles; whether it or the preview is that reader\'s primary is an owner choice not yet made',
+};
+
+test("the route page fills one button whichever forms are open: the preview, else the details Save, else the review Submit (rule 6)", () => {
+	const path = 'routes/routes/[id]/+page.svelte';
+	const source = byPath.get(path);
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('<SplitPane'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
+	assert.ok(markup.startsWith('<SplitPane'), 'the route page no longer draws its loaded state in the SplitPane this test reads');
+
+	assert.match(markup, /<CoursePreviewButton\s[^<]*?primary=\{!editingDetails && !showReviewForm\}/);
+	const fills = markup.match(/<(?:button|a)\b[^>]*btn-primary[^>]*>/g) ?? [];
+	assert.equal(fills.length, 2, 'the loaded route page fills a button besides the details Save and the review Submit');
+	const details = markup.slice(markup.indexOf('{#if editingDetails}'), markup.indexOf('{:else if route.description}'));
+	assert.equal(details.match(/btn-primary/g)?.length, 1, 'the details editor fills its Save alone');
+	assert.match(details, /<button type="submit" class="btn btn-primary btn-sm" disabled=\{detailsSaving\}>/);
+	assert.match(
+		markup,
+		/class="btn \{editingDetails \? 'btn-secondary' : 'btn-primary'\} btn-sm"[^>]*data-testid="route-review-submit"/,
+		'with both forms open the details Save is the filled button and the review Submit steps down',
+	);
+
+	const seen = inPageFills(source, markup, 15);
+	assert.deepEqual(seen, Object.keys(ROUTE_PAGE_FILLS).sort(), 'a component the route page draws fills a button of its own (make its submit tonal, btn-secondary, as SegmentsPanel\'s is), or ROUTE_PAGE_FILLS names one that no longer does');
+
+	for (const [file, submit] of [
+		['lib/components/SegmentsPanel.svelte', /<button class="btn btn-secondary btn-sm" type="submit"/],
+		['lib/components/RouteMarkerEditor.svelte', /<button type="submit" class="btn btn-secondary btn-sm" disabled=\{saving\}>/],
+		['lib/components/RoutePhotos.svelte', /<button class="btn btn-secondary btn-sm" type="button" onclick=\{uploadPending\}/],
+		['lib/components/RouteConditions.svelte', /<button type="submit" class="btn btn-secondary btn-sm" disabled=\{submitting\}>/],
+	] as const) {
+		assert.match(byPath.get(file) ?? '', submit, `${file}: the composer's submit is tonal, a step above its outlined Cancel`);
+	}
+});
+
+test("the event page fills one button: the race director's next control around the start, else the paid Register, else a class's Log as workout (rule 6)", () => {
+	const source = byPath.get('routes/clubs/[slug]/events/[id]/+page.svelte');
+	assert.ok(source);
+	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
+	const from = all.indexOf('</EmptyState>');
+	const to = all.indexOf('\n<Modal');
+	assert.ok(from > 0 && to > from, 'the event page no longer has the loaded branch and the dialogs after it that this test reads');
+	const markup = all.slice(from, to);
+
+	const yields = "class=\"btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta\"";
+	assert.equal(markup.split(yields).length - 1, 3, 'sign in to register, Claim and Register each give the fill to the race control');
+	assert.match(markup, /class="btn \{racePrimary === 'arm' \? 'btn-primary' : 'btn-secondary'\} btn-sm"[^<]*?data-testid="race-arm"/, 'Arm race is filled around the start and tonal days ahead');
+	assert.match(markup, /class="btn \{racePrimary === 'go' \? 'btn-primary' : 'btn-outline'\} btn-sm race-go"[^<]*?data-testid="race-go"/);
+	assert.match(markup, /class="btn \{registerFills \? 'btn-outline' : 'btn-primary'\}"\s+data-testid="log-as-workout"/);
+	assert.equal(markup.match(/btn-primary/g)?.length, 6, 'a button on the event page is filled outright, or a seventh can be');
+	assert.doesNotMatch(markup, /class="btn btn-danger"[^>]*btn-primary/);
+	assert.match(markup, /class="btn btn-danger" onclick=\{\(\) => handleEnd\('finished'\)\}/, 'End race is never the filled button');
+
+	assert.match(source, /racePrimary = \$derived\(\s*raceDirectorPrimary\(\{/);
+	assert.match(source, /registerFills = \$derived\(\s*!isPast &&\s*!!pricing &&\s*activeException === null &&\s*registerButtonDrawn\(/);
+	assert.match(markup, /\{:else if !isPast && pricing\}\s*<div class="register-box"/, 'registerFills no longer says when the register box is drawn');
+
+	for (const [testid, cls] of [
+		['occurrence-refunds-retry', 'btn btn-outline btn-sm'],
+		['event-post-submit', 'btn btn-secondary'],
+		['open-board', 'btn btn-outline btn-sm'],
+		['event-submit-my-time', 'btn btn-outline btn-sm'],
+		['edit-result-save', 'btn btn-secondary btn-sm'],
+		['import-results-confirm', 'btn btn-secondary btn-sm'],
+	]) {
+		const tag = markup.match(new RegExp(`<(?:button|a)\\b[^<]*?data-testid="${testid}"`))?.[0];
+		assert.ok(tag?.includes(`class="${cls}"`), `${testid} is ${cls.includes('outline') ? 'outlined' : 'tonal'}: it is never the reason someone opened the event`);
+	}
+
+	assert.deepEqual(inPageFills(source, markup, 8), [], 'a component the event page draws fills a button beside the page\'s own');
+	for (const [path, text] of byPath) {
+		if (!path.endsWith('.svelte') || path.startsWith('routes/runs/')) continue;
+		assert.doesNotMatch(
+			text,
+			/btn-primary-sm/,
+			`${path}: btn-primary-sm was the event page's own filled class and is styled nowhere else; use btn-secondary or btn-outline with btn-sm, or btn-primary on the page's one filled button`,
+		);
+	}
+});
+
+test("a posted group run fills one button: I'm going until it is answered, else sign in to go (rule 6)", () => {
+	const source = byPath.get('routes/events/[id]/GroupRunView.svelte');
+	assert.ok(source);
+	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style'));
+	const markup = all.slice(all.indexOf('</EmptyState>'), all.indexOf('<ReportDialog'));
+	assert.ok(markup.length > 0, 'the group run page no longer has the loaded branch this test reads');
+	assert.equal(markup.match(/btn-primary/g)?.length, 2);
+	assert.match(
+		markup,
+		/\{#if myId\}\s*<button[^>]*class:btn-primary=\{!going\}\s+class:btn-secondary=\{going\}[\s\S]*?\{:else\}\s*<a class="btn btn-primary"[^>]*data-testid="group-run-sign-in"/,
+		'the answer is filled until it is given, and a signed-out reader has the sign-in in its place',
+	);
+	assert.deepEqual(inPageFills(source, markup, 3), []);
 });
 
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {

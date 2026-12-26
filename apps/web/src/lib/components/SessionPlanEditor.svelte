@@ -11,6 +11,8 @@
 	import type { SessionPlanWithItems } from '#lib/types.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import {
 		expandSessionSteps,
 		MAX_SESSION_REPEATS,
@@ -41,6 +43,7 @@
 
 	let { existing = null, clubId = null, oncreated, onupdated, oncancel }: Props = $props();
 	const uid = $props.id();
+	const demos = exerciseDemoLibrary();
 
 	/// `key` names a row while the form is open, so a row that moves keeps its
 	/// focus and its open panel. It is never saved.
@@ -723,6 +726,7 @@
 									aria-describedby="{uid}-parts-hint"
 								/>
 							</label>
+							<ExerciseDemoLink library={demos.current} name={item.movement_name} />
 							<div class="field">
 								<span class="field-label" id="{uid}-kind-label">{t('session.kind')}</span>
 								<div
@@ -1100,6 +1104,9 @@
 		padding: var(--space-md);
 		border-top: 1px solid var(--color-primary);
 		background: var(--color-primary-light);
+	}
+	.panel :global(.demo-link) {
+		align-self: flex-start;
 	}
 	.panel-foot {
 		display: flex;

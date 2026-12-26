@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppInsets, AppTheme, MapControlSeat;
+import 'package:ui_kit/ui_kit.dart' show AppInsets, AppTheme, MapControlSeat, MapRoundButton;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -249,6 +249,14 @@ void main() {
         'one filled button with the conditions composer open', (tester) async {
       await _pumpLoaded(tester, _OwnerApi(), theme: AppTheme.light);
       expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(
+          controlsOnMapBesidesTheStack(tester, find.byType(LiveRunMap)), isEmpty,
+          reason: 'only the round stack stands on the map');
+      expect(
+          find.descendant(
+              of: find.byType(LiveRunMap),
+              matching: find.byType(MapRoundButton)),
+          findsWidgets);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(filledPrimaries(tester).map((b) => b.key),
           [const Key('public-route-start-run')]);

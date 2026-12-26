@@ -39,6 +39,7 @@ import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/widgets/race_stop_sheet.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'pre_run_dialogs.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart';
@@ -869,6 +870,46 @@ void main() {
               reason: 'a tap on $key lands on something else');
         }
       });
+
+    recordingWidgetTest('while a run records nothing is filled, the map '
+        'carries only its round stack, and every other control is in the '
+        'stats panel (issue #1631 rules 5 and 6)', (tester) async {
+      await pumpRunScreen(tester);
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      tester.takeException();
+
+      final map = find.byType(LiveRunMap);
+      final panel = find.byType(CollapsiblePanel);
+      expect(find.byKey(const ValueKey('live-run-map-zoom-out')), findsOneWidget);
+      expect(filledPrimaries(tester), isEmpty);
+      expect(controlsOnMapBesidesTheStack(tester, map), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(AppBar), findsNothing);
+      final controls = find.byWidgetPredicate(
+          (w) => w is ButtonStyleButton || w is IconButton || w is RawChip);
+      for (final e in controls.evaluate()) {
+        final own = find.byWidget(e.widget);
+        expect(
+          find.descendant(of: map, matching: own).evaluate().isNotEmpty ||
+              find.descendant(of: panel, matching: own).evaluate().isNotEmpty,
+          isTrue,
+          reason: '${e.widget.runtimeType} is neither the map\'s stack nor '
+              'in the stats panel',
+        );
+      }
+    });
     }
 
     for (final (screen, bar) in const [
@@ -3466,6 +3507,33 @@ void main() {
       await gps.dispose();
     });
 
+    recordingWidgetTest('the treadmill toggle over the stats panel is a '
+        'switch: no button in its card and nothing filled (issue #1631 rules '
+        '4 and 6)', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await reachRecording(tester);
+      final toggle = find.byType(SwitchListTile);
+      expect(toggle, findsOneWidget);
+      expect(find.text('Treadmill mode'), findsOneWidget);
+      expect(
+        find.descendant(
+            of: toggle, matching: find.byWidgetPredicate(labelledButton)),
+        findsNothing,
+      );
+      expect(filledPrimaries(tester), isEmpty);
+      expect(
+          controlsOnMapBesidesTheStack(tester, find.byType(LiveRunMap)), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+      await gps.dispose();
+    });
+
     cm.Run beltPartial() => cm.Run(
           id: 'resume-belt-1',
           startedAt: DateTime(2026, 4, 10, 9, 0, 0),
@@ -4585,6 +4653,34 @@ void main() {
       await unmount(tester);
     });
 
+    // Whether a filled button may ride in a card over the map is the owner's
+    // open choice (issue #1631 rule 3); this pins what the card is today.
+    recordingWidgetTest('the Not finished? card has one button, Resume, and '
+        'it is the page\'s one filled button (issue #1631 rules 4 and 6)',
+        (tester) async {
+      final social = _UndoableRaceSocial();
+      await pumpLined(tester, social, _SpokenCues());
+      await runEast(tester, 0, 96);
+      await pumpUntil(tester, () => social.submitted.isNotEmpty,
+          describe: 'the line finish to be filed');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final card = find.byKey(const ValueKey('race-undo'));
+      expect(
+        find.descendant(
+            of: card, matching: find.byWidgetPredicate(labelledButton)),
+        findsOneWidget,
+      );
+      final filled = filledPrimaries(tester);
+      expect(filled, hasLength(1));
+      expect(filled.single.key, const ValueKey('race-undo-resume'));
+      expect(
+          controlsOnMapBesidesTheStack(tester, find.byType(LiveRunMap)), isEmpty,
+          reason: 'the card is the page\'s, stood over the panel, not the '
+              'map\'s own');
+      await unmount(tester);
+    });
+
     recordingWidgetTest('the map control stack returns to rest when the card over '
         'the stats panel goes', (tester) async {
       final social = _UndoableRaceSocial();
@@ -4799,6 +4895,44 @@ void main() {
       expect(prompter.moment, ReviewMoment.milestone);
       expect(prompter.requests, 1);
       expect(runIdleShowing.value, isTrue);
+      await unmount(tester);
+    });
+
+    recordingWidgetTest('the finished run: Done is the one filled button, '
+        'above a 3-button navigation bar, and no button is over the map '
+        '(issue #1631 rules 1, 2, 5 and 6)', (tester) async {
+      const screen = Size(400, 800);
+      const bar = FakeViewPadding(top: 24, bottom: 48);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = screen;
+      tester.view.viewPadding = bar;
+      tester.view.padding = bar;
+      addTearDown(tester.view.reset);
+      await finishRun(tester, api: null, prompter: _SpyReviewPrompter());
+      await pumpUntil(tester, () => find.text('Done').evaluate().isNotEmpty,
+          describe: 'the summary Done');
+      tester.takeException();
+
+      final done = find.widgetWithText(FilledButton, 'Done');
+      final filled = filledPrimaries(tester);
+      expect(filled, hasLength(1));
+      expect(filled.single, same(tester.widget(done)));
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final map = find.byType(LiveRunMap);
+      expect(controlsOnMapBesidesTheStack(tester, map), isEmpty);
+      expect(pageControlsOver(tester, map), isEmpty);
+
+      final pane = find.descendant(
+          of: find.byType(FinishedSummary),
+          matching: find.byType(SingleChildScrollView));
+      expect(tester.getRect(pane).bottom,
+          lessThanOrEqualTo(screen.height - bar.bottom));
+      await tester.ensureVisible(done);
+      await tester.pump();
+      expect(tester.getRect(done).bottom,
+          lessThanOrEqualTo(screen.height - bar.bottom));
+      expect(done.hitTestable(), findsOneWidget);
       await unmount(tester);
     });
 

@@ -329,6 +329,52 @@ void main() {
     });
   });
 
+  group('lookupPlace', () {
+    test('a place with no features is no match', () async {
+      final out = await lookupPlace('Zzzzzz',
+          apiKey: 'k', fetcher: _StubFetcher(jsonEncode({'features': []})).call);
+      expect(out.status, PlaceLookupStatus.noMatch);
+      expect(out.place, isNull);
+    });
+
+    test('a failed request is unavailable, not no match', () async {
+      final out = await lookupPlace('Richmond',
+          apiKey: 'k',
+          fetcher: (_) async => throw const SocketException('offline'));
+      expect(out.status, PlaceLookupStatus.unavailable);
+    });
+
+    test('an answer that is not a place list is unavailable', () async {
+      final out = await lookupPlace('Richmond',
+          apiKey: 'k',
+          fetcher: _StubFetcher(jsonEncode({'message': 'rate limited'})).call);
+      expect(out.status, PlaceLookupStatus.unavailable);
+    });
+
+    test('no key is unavailable and asks nothing', () async {
+      final out = await lookupPlace('Richmond',
+          apiKey: '',
+          fetcher: (_) async => fail('fetcher must not be called'));
+      expect(out.status, PlaceLookupStatus.unavailable);
+    });
+
+    test('a found place carries its centre', () async {
+      final out = await lookupPlace('Richmond',
+          apiKey: 'k',
+          fetcher: _StubFetcher(jsonEncode({
+            'features': [
+              {
+                'place_name': 'Richmond, Virginia',
+                'center': [-77.43, 37.54],
+              },
+            ],
+          })).call);
+      expect(out.status, PlaceLookupStatus.found);
+      expect(out.place!.lng, -77.43);
+      expect(out.place!.lat, 37.54);
+    });
+  });
+
   group('geocodePlace', () {
     test('returns null when query is too short', () async {
       final out = await geocodePlace(

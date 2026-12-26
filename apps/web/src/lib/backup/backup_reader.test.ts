@@ -11,12 +11,21 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 
 import {
+	GPX_DOWNLOAD_FORMAT,
+	backupRoot,
+	isBackupFromAnotherAccount,
+	isManifestlessGpxDownload,
+	gpxCreatorIn,
+	GPX_PROBE_HEAD_BYTES,
+	GPX_PROBE_MAX_MEMBER_BYTES,
 	parseBackupArchive,
 	stripServerManagedProfileFields,
 	coalesceRunActivity,
 	extractEventIds
 } from './backup_reader';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './backup_writer';
+import { AppError } from '../core/app_error';
+import { openZip } from '../core/zip_archive';
 
 interface ArchiveSpec {
 	manifest?: object | null;
@@ -25,10 +34,16 @@ interface ArchiveSpec {
 	profile?: { profile?: object | null; settings_prefs?: object } | null;
 	tracks?: Record<string, Uint8Array>;
 	manifestSkipped?: boolean;
+	/** Every member's name as the zip writes it; the default leaves it alone. */
+	named?: (name: string) => string;
+	extra?: Record<string, string>;
 }
 
 async function buildArchive(spec: ArchiveSpec = {}): Promise<Uint8Array> {
-	const zip = new JSZip();
+	const real = new JSZip();
+	const named = spec.named ?? ((name: string) => name);
+	const zip = { file: (name: string, data: string | Uint8Array) => real.file(named(name), data) };
+	for (const [name, data] of Object.entries(spec.extra ?? {})) real.file(name, data);
 	if (!spec.manifestSkipped) {
 		zip.file(
 			'manifest.json',
@@ -56,21 +71,181 @@ async function buildArchive(spec: ArchiveSpec = {}): Promise<Uint8Array> {
 	// even when the write side accepts `{ type: 'blob' }`. The
 	// parser's parameter is widened to accept Uint8Array for
 	// exactly this reason (see backup_reader.ts).
-	return zip.generateAsync({ type: 'uint8array' });
+	return real.generateAsync({ type: 'uint8array' });
 }
 
 // ─────────────────────── parseBackupArchive ───────────────────────
 
-test('parseBackupArchive: throws when manifest.json is missing', async () => {
+function refusedAs(key: string) {
+	return (e: unknown) => e instanceof AppError && e.key === key && e.params === undefined;
+}
+
+test('parseBackupArchive: a zip with no manifest is refused as not a backup', async () => {
 	const blob = await buildArchive({ manifestSkipped: true, runs: [] });
-	await assert.rejects(() => parseBackupArchive(blob), /missing manifest/);
+	await assert.rejects(() => parseBackupArchive(blob), refusedAs('settingsAccount.restoreNotBackup'));
 });
 
-test('parseBackupArchive: throws on wrong format', async () => {
-	const blob = await buildArchive({
-		manifest: { format: 'something-else', version: 1 }
+test('parseBackupArchive: a manifest naming another format, or holding no object, is refused as not a backup', async () => {
+	for (const manifest of [JSON.stringify({ format: 'something-else', version: 1 }), '[]', 'not json {']) {
+		const blob = await buildArchive({ manifestSkipped: true, extra: { 'manifest.json': manifest } });
+		await assert.rejects(
+			() => parseBackupArchive(blob),
+			refusedAs('settingsAccount.restoreNotBackup'),
+			`not refused as not a backup: ${manifest}`
+		);
+	}
+});
+
+test('parseBackupArchive: a file that is not a zip is refused as not a zip', async () => {
+	const text = (body: string) => new TextEncoder().encode(body);
+	for (const [label, bytes] of [
+		['a GPX file', text('<?xml version="1.0"?><gpx version="1.1" creator="Threkir"></gpx>')],
+		['a CSV file', text('Date,Distance\n2026-06-01,5.0\n')],
+		['a photo', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0])],
+		['an empty file', new Uint8Array(0)]
+	] as const) {
+		await assert.rejects(
+			() => parseBackupArchive(bytes),
+			refusedAs('settingsAccount.restoreNotZip'),
+			`${label} was not refused as not a zip`
+		);
+		assert.equal(await isBackupFromAnotherAccount(bytes, 'owner').catch(() => false), false);
+	}
+});
+
+const RUN_ID = '0b6f1c1e-5a53-4a52-9d0b-3f1d7c9a2e11';
+
+function gpxBy(creator: string): string {
+	return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="${creator}" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk><trkseg><trkpt lat="38.03" lon="-78.48"><time>2026-06-01T06:00:00Z</time></trkpt></trkseg></trk>\n</gpx>\n`;
+}
+
+for (const [label, named] of [
+	['at the root', (n: string) => n],
+	['one folder down', (n: string) => `run-export/${n}`],
+	['written with backslashes', (n: string) => `run-export\\${n.replaceAll('/', '\\')}`]
+] as const) {
+	test(`parseBackupArchive: a GPX-only download from before it had a manifest, ${label}, is named`, async () => {
+		const blob = await buildArchive({
+			manifestSkipped: true,
+			extra: { [named('runs.json')]: '[]', [named(`runs/${RUN_ID}.gpx`)]: gpxBy('Runonward') }
+		});
+		await assert.rejects(() => parseBackupArchive(blob), refusedAs('settingsAccount.restoreGpxOnly'));
 	});
-	await assert.rejects(() => parseBackupArchive(blob), /Unexpected format/);
+}
+
+test('isManifestlessGpxDownload: the member name and the creator must both be this app\'s', async () => {
+	const is = async (members: Record<string, string>) =>
+		isManifestlessGpxDownload(await openZip(await buildArchive({ manifestSkipped: true, extra: members })));
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: gpxBy('Runonward') }), true);
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: gpxBy('Threkir') }), true);
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: gpxBy('Garmin Connect') }), false);
+	assert.equal(await is({ [`runs/${RUN_ID}.gpx`]: '<gpx><metadata><name>creator="Threkir"</name></metadata></gpx>' }), false);
+	assert.equal(await is({ 'activities/12345678901.gpx': gpxBy('Threkir') }), false, 'a file uploaded to Strava from this app');
+	assert.equal(await is({ 'DI_CONNECT/DI-Connect-Fitness/activity_1.gpx': gpxBy('Runonward') }), false);
+	assert.equal(await is({ [`a/b/runs/${RUN_ID}.gpx`]: gpxBy('Runonward') }), false);
+	assert.equal(await is({ 'runs/morning.gpx': gpxBy('Runonward') }), false);
+	assert.equal(await is({ 'runs.json': '[]' }), false);
+});
+
+test('isManifestlessGpxDownload: a member declared over the bound is not opened and is not recognised', async () => {
+	const path = `runs/${RUN_ID}.gpx`;
+	const probe = async (size: number) => {
+		const asked: number[] = [];
+		const answer = await isManifestlessGpxDownload({
+			paths: [path],
+			size: () => size,
+			head: async (_p, maxBytes) => {
+				asked.push(maxBytes);
+				return new TextEncoder().encode(gpxBy('Threkir'));
+			}
+		});
+		return { answer, asked };
+	};
+	assert.deepEqual(await probe(GPX_PROBE_MAX_MEMBER_BYTES), { answer: true, asked: [GPX_PROBE_HEAD_BYTES] });
+	assert.deepEqual(await probe(GPX_PROBE_MAX_MEMBER_BYTES + 1), { answer: false, asked: [] });
+});
+
+test('isManifestlessGpxDownload: reads the head of a large member, and a zip over the bound is refused as before', async () => {
+	const padded = gpxBy('Threkir') + ' '.repeat(2 * 1024 * 1024);
+	const zip = await openZip(await buildArchive({ manifestSkipped: true, extra: { [`runs/${RUN_ID}.gpx`]: padded } }));
+	const head = await zip.head(`runs/${RUN_ID}.gpx`, GPX_PROBE_HEAD_BYTES);
+	assert.equal(head?.length, GPX_PROBE_HEAD_BYTES);
+	assert.equal(await zip.head('runs/none.gpx', GPX_PROBE_HEAD_BYTES), null);
+	assert.equal(await isManifestlessGpxDownload(zip), true);
+
+	const over = gpxBy('Threkir') + ' '.repeat(GPX_PROBE_MAX_MEMBER_BYTES);
+	const blob = await buildArchive({ manifestSkipped: true, extra: { [`runs/${RUN_ID}.gpx`]: over } });
+	assert.equal(await isManifestlessGpxDownload(await openZip(blob)), false);
+	await assert.rejects(() => parseBackupArchive(blob), refusedAs('settingsAccount.restoreNotBackup'));
+});
+
+test('gpxCreatorIn: many unclosed <gpx are one pass, and only the first root element is read', () => {
+	const started = performance.now();
+	assert.equal(gpxCreatorIn('<gpx '.repeat(400_000)), null);
+	assert.ok(performance.now() - started < 2000, 'a linear scan');
+	assert.equal(gpxCreatorIn('<gpx '.repeat(100) + 'creator="Threkir">'), 'Threkir');
+	assert.equal(gpxCreatorIn('<gpx version="1.1"><gpx creator="Threkir">'), null);
+	assert.equal(gpxCreatorIn('<gpxx creator="Threkir">'), null);
+	assert.equal(gpxCreatorIn('<?xml version="1.0"?>\n<gpx version="1.1" creator="Runonward">'), 'Runonward');
+	assert.equal(gpxCreatorIn(''), null);
+});
+
+test('parseBackupArchive: a GPX-only download is named, not called an unexpected format', async () => {
+	const blob = await buildArchive({ manifest: { format: GPX_DOWNLOAD_FORMAT, version: 1 } });
+	await assert.rejects(
+		() => parseBackupArchive(blob),
+		(e: unknown) => e instanceof AppError && e.key === 'settingsAccount.restoreGpxOnly'
+	);
+});
+
+const FULL: ArchiveSpec = {
+	manifest: { format: BACKUP_FORMAT, version: BACKUP_VERSION, exported_by_user_id: 'owner' },
+	runs: [{ id: 'r-1' }],
+	routes: [{ id: 'rt-1' }],
+	profile: { profile: { display_name: 'A' }, settings_prefs: { unit: 'km' } },
+	tracks: { 'r-1': new Uint8Array([1, 2, 3]) }
+};
+
+for (const [label, named] of [
+	['inside one folder', (n: string) => `my-backup/${n}`],
+	['inside one folder, written with backslashes', (n: string) => `my-backup\\${n.replaceAll('/', '\\')}`],
+	['at the root, written with backslashes', (n: string) => n.replaceAll('/', '\\')]
+] as const) {
+	test(`parseBackupArchive: a backup ${label} is read whole`, async () => {
+		const blob = await buildArchive({
+			...FULL,
+			named,
+			extra: { '__MACOSX/my-backup/manifest.json': 'not json' }
+		});
+		const parsed = await parseBackupArchive(blob);
+		assert.deepEqual(parsed.runs, [{ id: 'r-1' }]);
+		assert.deepEqual(parsed.routes, [{ id: 'rt-1' }]);
+		assert.deepEqual(parsed.profile, { display_name: 'A' });
+		assert.deepEqual(parsed.settingsPrefs, { unit: 'km' });
+		assert.deepEqual(await parsed.getTrackBytes('r-1'), new Uint8Array([1, 2, 3]));
+		assert.equal(await isBackupFromAnotherAccount(blob, 'someone-else'), true);
+		assert.equal(await isBackupFromAnotherAccount(blob, 'owner'), false);
+	});
+}
+
+test('backupRoot: the root, one folder down, and nothing else', () => {
+	assert.equal(backupRoot(['manifest.json', 'a/manifest.json']), '');
+	assert.equal(backupRoot(['a/manifest.json', '__MACOSX/a/manifest.json', 'a/runs.json']), 'a/');
+	assert.equal(backupRoot(['a/manifest.json', 'b/manifest.json']), null);
+	assert.equal(backupRoot(['a/b/manifest.json']), null);
+	assert.equal(backupRoot(['runs.json']), null);
+});
+
+test('parseBackupArchive: two folders each holding a manifest are refused as having none', async () => {
+	const blob = await buildArchive({
+		...FULL,
+		named: (n) => `a/${n}`,
+		extra: { 'b/manifest.json': JSON.stringify(FULL.manifest) }
+	});
+	await assert.rejects(
+		() => parseBackupArchive(blob),
+		(e: unknown) => e instanceof AppError && e.key === 'settingsAccount.restoreNotBackup'
+	);
 });
 
 test('parseBackupArchive: throws when version is newer than supported', async () => {

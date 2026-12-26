@@ -1416,6 +1416,7 @@
 		);
 		const safeName = title.replace(/[^a-z0-9\-_. ]/gi, '_').replace(/\s+/g, '_');
 		downloadFile(gpx, `${safeName}.gpx`, 'application/gpx+xml');
+		showToast(m('runDetail.downloadGpxNote'), 'info', 8000);
 	}
 
 	// The activity lives on the real `runs.activity_type` column (20261207_001).

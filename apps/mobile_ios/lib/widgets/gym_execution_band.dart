@@ -4,6 +4,7 @@ import 'package:run_recorder/run_recorder.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../gym_prs.dart';
+import '../exercise_demonstration.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
@@ -175,6 +176,7 @@ class _Band extends StatelessWidget {
                           ],
                         ),
                       ),
+                      ExerciseHowToEntry(name: step.exerciseName),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Column(

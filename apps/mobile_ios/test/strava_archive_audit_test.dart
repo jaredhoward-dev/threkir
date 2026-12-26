@@ -219,6 +219,122 @@ void main() {
     expect(r.runs.single.externalId, 'strava:${_id(2)}');
   });
 
+  group('the same start and distance twice in one archive', () {
+    FullStravaRow at(int n, String time, {double metres = 400, int elapsedS = 90}) =>
+        FullStravaRow(
+          id: _id(n),
+          date: 'Mar 1, 2024, $time AM',
+          name: 'Activity $n',
+          type: 'Run',
+          file: '',
+          metres: metres,
+          elapsedS: elapsedS,
+          movingS: elapsedS,
+        );
+    File zipOf(List<FullStravaRow> rows) =>
+        writeStravaZip('${dir.path}/strava.zip', {
+          'activities.csv': utf8.encode(fullStravaCsv(rows)),
+        });
+
+    test('repeats of a track session, one after another, are all added',
+        () async {
+      final r = await readWholeArchive(zipOf([
+        at(1, '6:30:00'),
+        at(2, '6:32:30'),
+        at(3, '6:35:00'),
+      ]));
+      expect(r.runs.map((x) => x.metadata!['strava_id']),
+          [_id(1), _id(2), _id(3)]);
+      expect(r.alreadyHere, 0);
+    });
+
+    test('one run uploaded by a watch and by a phone is added once',
+        () async {
+      final r = await readWholeArchive(zipOf([
+        at(1, '6:30:00', metres: 5000, elapsedS: 1900),
+        at(2, '6:30:20', metres: 5050, elapsedS: 1880),
+      ]));
+      expect(r.runs.map((x) => x.metadata!['strava_id']), [_id(1)]);
+      expect(r.alreadyHere, 1);
+    });
+
+    test('one run uploaded twice with no time in either row is added once, '
+        'by the time its file spans', () async {
+      const halfHour = '''<?xml version="1.0"?>
+<gpx version="1.1" creator="test"><trk><trkseg>
+  <trkpt lat="47.37" lon="8.54"><ele>400</ele><time>2024-03-01T06:30:00Z</time></trkpt>
+  <trkpt lat="47.371" lon="8.541"><ele>405</ele><time>2024-03-01T07:00:00Z</time></trkpt>
+</trkseg></trk></gpx>''';
+      FullStravaRow untimed(int n, String time, {String file = ''}) =>
+          FullStravaRow(
+            id: _id(n),
+            date: 'Mar 1, 2024, $time AM',
+            name: 'Activity $n',
+            file: file,
+            elapsedS: 0,
+            movingS: 0,
+          );
+      final r = await readWholeArchive(
+          writeStravaZip('${dir.path}/strava.zip', {
+        'activities.csv': utf8.encode(fullStravaCsv([
+          untimed(1, '6:30:00', file: 'activities/1.gpx'),
+          untimed(2, '6:30:00', file: 'activities/2.gpx'),
+        ])),
+        'activities/1.gpx': utf8.encode(halfHour),
+        'activities/2.gpx': utf8.encode(halfHour),
+      }));
+      expect(r.runs.map((x) => (x.externalId, x.duration.inSeconds)),
+          [('strava:${_id(1)}', 1800)]);
+      expect(r.alreadyHere, 1);
+
+      // With no file there is no span: neither lasted any time, so both are
+      // kept.
+      final bare = await readWholeArchive(
+          writeStravaZip('${dir.path}/bare.zip', {
+        'activities.csv': utf8.encode(fullStravaCsv([
+          untimed(3, '8:30:00'),
+          untimed(4, '8:30:00'),
+        ])),
+      }));
+      expect(bare.runs.map((x) => x.duration.inSeconds), [0, 0]);
+      expect(bare.alreadyHere, 0);
+    });
+
+    test('a repeat is added when the one before it is already here from '
+        'Strava, and the other upload of a run already here is not',
+        () async {
+      final r = await readWholeArchive(
+        zipOf([
+          at(2, '6:32:30'),
+          at(4, '7:00:20', metres: 5050, elapsedS: 1880),
+        ]),
+        stravaEfforts: [
+          (
+            startedAt: DateTime.utc(2024, 3, 1, 6, 30),
+            distanceMetres: 400,
+            duration: const Duration(seconds: 90),
+          ),
+          (
+            startedAt: DateTime.utc(2024, 3, 1, 7),
+            distanceMetres: 5000,
+            duration: const Duration(seconds: 1900),
+          ),
+        ],
+      );
+      expect(r.runs.map((x) => x.metadata!['strava_id']), [_id(2)]);
+      expect(r.alreadyHere, 1);
+    });
+
+    test('a run already here from another provider needs only the same '
+        'start and distance', () async {
+      final r = await readWholeArchive(zipOf([at(2, '6:32:30')]), efforts: [
+        (startedAt: DateTime.utc(2024, 3, 1, 6, 30), distanceMetres: 400),
+      ]);
+      expect(r.runs, isEmpty);
+      expect(r.alreadyHere, 1);
+    });
+  });
+
   test('the whole archive a second time adds nothing and fails the same rows',
       () async {
     final first = await readWholeArchive(english(),

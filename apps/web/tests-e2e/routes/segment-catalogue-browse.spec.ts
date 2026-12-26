@@ -1,7 +1,10 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { expectStackSeat } from '../fixtures/map-seat';
 
 /**
  * Famous-segment catalogue BROWSE journey — the discovery half of the
@@ -33,6 +36,50 @@ function line(baseLat: number, lng: number, lengthM: number) {
 		{ lat: baseLat, lng },
 		{ lat: baseLat + lengthM / M_PER_DEG_LAT, lng }
 	];
+}
+
+/// The browser's geolocation, replaced by one the test answers, as in
+/// parks/park-course-where-i-am.spec.ts.
+async function answerGeolocation(page: Page, answer: { lat: number; lng: number } | 'refused') {
+	await page.addInitScript((given) => {
+		Object.defineProperty(navigator, 'geolocation', {
+			configurable: true,
+			value: {
+				getCurrentPosition(ok: PositionCallback, fail?: PositionErrorCallback) {
+					if (given === 'refused') {
+						fail?.({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'refused' } as GeolocationPositionError);
+						return;
+					}
+					ok({
+						coords: { latitude: given.lat, longitude: given.lng, accuracy: 10 },
+						timestamp: Date.now()
+					} as GeolocationPosition);
+				},
+				watchPosition() {
+					return 0;
+				},
+				clearWatch() {}
+			}
+		});
+	}, answer);
+}
+
+async function plantSegment(name: string, baseLat: number, lng: number) {
+	const { data, error } = await getAdminClient()
+		.from('global_segments')
+		.insert({
+			name,
+			waypoints: line(baseLat, lng, 800),
+			distance_m: 800,
+			elevation_m: 10,
+			surface: 'road',
+			region: 'Seat, AU',
+			country_code: 'AU'
+		})
+		.select('id')
+		.single();
+	if (error) throw error;
+	return (data as { id: string }).id;
 }
 
 test.describe('famous-segment catalogue browse', () => {
@@ -165,6 +212,97 @@ test.describe('famous-segment catalogue browse', () => {
 					// that already failed above.
 				}
 			}
+		}
+	});
+
+	test("a segment's map takes the shared control stack at its seat, with no MapLibre zoom group or compass", async ({ page }) => {
+		const admin = getAdminClient();
+		const name = `Seat ${Date.now().toString(36)}`;
+		const { data, error } = await admin
+			.from('global_segments')
+			.insert({
+				name,
+				waypoints: line(-37.53, 144.53, 800),
+				distance_m: 800,
+				elevation_m: 10,
+				surface: 'road',
+				region: 'Seat, AU',
+				country_code: 'AU'
+			})
+			.select('id')
+			.single();
+		if (error) throw error;
+		const id = (data as { id: string }).id;
+		try {
+			await page.goto(`/segments/${id}`);
+			await expect(page.locator('h1', { hasText: name })).toBeVisible({ timeout: 15_000 });
+			const map = page.getByTestId('segment-map');
+			await expect(map.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
+			await expectStackSeat(map.getByTestId('run-map-controls'));
+			await expect(map.locator('.maplibregl-ctrl-compass')).toHaveCount(0);
+			await expect(map.locator('.maplibregl-ctrl-zoom-in')).toHaveCount(0);
+		} finally {
+			await admin.from('global_segments').delete().eq('id', id);
+		}
+	});
+
+	test("Show my location marks the reader's place on a segment's map and sends it nowhere", async ({ page }) => {
+		const lat = -37.54;
+		const lng = 144.54;
+		const here = { lat: -37.5373, lng: 144.5412 };
+		const name = `Locate ${Date.now().toString(36)}`;
+		const id = await plantSegment(name, lat, lng);
+		const carried: string[] = [];
+		const place = ['37.537', '144.541'];
+		page.on('request', (request) => {
+			const sent = `${request.url()} ${request.postData() ?? ''}`;
+			if (place.some((n) => sent.includes(n))) carried.push(request.url());
+		});
+		try {
+			await answerGeolocation(page, here);
+			await page.goto(`/segments/${id}`);
+			await expect(page.locator('h1', { hasText: name })).toBeVisible({ timeout: 15_000 });
+			const map = page.getByTestId('segment-map');
+			await expect(map.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
+			await expect(map.getByTestId('map-reader-place')).toHaveCount(0);
+			const locate = map.getByTestId('run-map-locate');
+			await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
+			carried.length = 0;
+
+			await locate.click();
+			await expect(map.getByTestId('map-reader-place')).toBeVisible({ timeout: 10_000 });
+			await expect(map.locator('.run-map')).toHaveAttribute('data-map-target', 'me', { timeout: 10_000 });
+			await expect(locate).toHaveAttribute('aria-busy', 'false');
+			await expect(locate).toBeEnabled();
+			await expect(page.getByTestId('segment-locate-note')).toHaveCount(0);
+			await expectStackSeat(map.getByTestId('run-map-controls'));
+
+			await map.getByRole('button', { name: 'Show the whole route' }).click();
+			await expect(map.locator('.run-map')).toHaveAttribute('data-map-target', 'course', { timeout: 10_000 });
+			await expect(map.getByTestId('map-reader-place')).toBeVisible();
+			expect(carried, "a request carried the reader's place").toEqual([]);
+		} finally {
+			await getAdminClient().from('global_segments').delete().eq('id', id);
+		}
+	});
+
+	test('a refused location is a note under the segment map, and no dot', async ({ page }) => {
+		const name = `Refused ${Date.now().toString(36)}`;
+		const id = await plantSegment(name, -37.55, 144.55);
+		try {
+			await answerGeolocation(page, 'refused');
+			await page.goto(`/segments/${id}`);
+			await expect(page.locator('h1', { hasText: name })).toBeVisible({ timeout: 15_000 });
+			const map = page.getByTestId('segment-map');
+			const locate = map.getByTestId('run-map-locate');
+			await locate.click({ timeout: 15_000 });
+			const note = page.getByTestId('segment-locate-note');
+			await expect(note).toContainText('Location is blocked for this site');
+			await expect(note).toHaveAttribute('role', 'status');
+			await expect(map.getByTestId('map-reader-place')).toHaveCount(0);
+			await expect(locate).toBeEnabled();
+		} finally {
+			await getAdminClient().from('global_segments').delete().eq('id', id);
 		}
 	});
 });

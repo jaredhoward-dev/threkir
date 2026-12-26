@@ -25,8 +25,9 @@ for everyone.** No drawing or text has been checked by someone qualified. The
 | Cases both halves must agree on | `fixtures/exercise_demo_cases.json` (poses and drawings, and the value of each ease along a span), written from `pose.ts` by `pnpm gen:exercise-demo-cases`; `pose.test.ts` fails when the committed file is not what the module computes |
 | Matching and loading (web) | `apps/web/src/lib/exercise_demos/match.ts`, `load.ts` (the gate read and a lazy import of `library.ts`, so nothing is downloaded while the gate is off) |
 | Figure and how-to text (web) | `apps/web/src/lib/components/ExerciseDemo.svelte` |
+| The way to it from a list or a form (web) | `apps/web/src/lib/components/ExerciseDemoLink.svelte`, fed by `exercise_demos/use_library.svelte.ts` |
 | Bundle, matching and gate (phone) | `apps/mobile_android/lib/exercise_demos.dart`, `exercise_demo_gate.dart` |
-| Figure and how-to sheet (phone) | `apps/mobile_android/lib/exercise_demonstration.dart` |
+| Figure, how-to sheet and the way to it from a list or a form (phone) | `apps/mobile_android/lib/exercise_demonstration.dart` (`ExerciseHowToEntry`) |
 | The copy the phone bundles | `apps/mobile_android/assets/exercise_demos/exercise_demos.json` (and the iOS twin): every pose and how-to file in one, written by `pnpm gen:exercise-demos` |
 | Checker and size budget | `scripts/check_exercise_demos.mjs` |
 | Contact sheet for authoring | `scripts/exercise_demos/preview.mjs` |
@@ -233,12 +234,57 @@ gate off, the player is laid out as it was before.
 - A file that cannot be read or drawn counts as no match. A failure while
   drawing is caught and logged, and the player carries on without the figure.
 
+## Where a movement is picked
+
+Outside the session player a movement gets one small way to its how-to, and
+no figure is drawn until it is used, so nothing animates in a list.
+
+- **Web:** a "How to do it" text button (`ExerciseDemoLink`) opens a dialog
+  titled with the movement, holding the same figure with its text already
+  open. A screen reader hears "How to do it: Squats".
+- **Phone:** a 48 dp icon button with the "How to do it" tooltip
+  (`ExerciseHowToEntry`) opens the session player's bottom sheet with the
+  figure above the text. It is an icon because the words do not fit beside a
+  name on a 320 dp row at 2x text.
+- **Nothing is shown** while the gate is off, the library has not arrived, or
+  the name matches no drawing: no button, no gap. The name is matched the way
+  the player matches it, so a field shows the button once what is typed is
+  exactly a name a how-to lists.
+- Web reads the library once per surface (`exerciseDemoLibrary()`), through
+  the same gated loader the player uses, so with the gate off these surfaces
+  download nothing either. The phone listens to the gate and the bundle the
+  home screen already read.
+
+| Surface | Web | Phone |
+|---|---|---|
+| Session player | figure in the demonstration slot | the same |
+| Session plan page, each movement | `routes/sessions/[id]` | `session_detail_screen.dart` |
+| Session plan editor, the open movement | `SessionPlanEditor.svelte` | no editor on the phone |
+| Gym session runner, the current exercise | `GymExecutionBand.svelte` (library handed down by `GymSessionRunner`) | `gym_execution_band.dart` |
+| Exercise catalogue picker, each row | `ExerciseCataloguePicker.svelte` | `exercise_catalogue_picker.dart` |
+| Workout logging form, each exercise | `GymEditor.svelte` | `gym_compose_sheet.dart` (also the phone's routine editor) |
+| Routine editor, each exercise | `RoutineEditor.svelte` | the compose sheet above |
+| Your routine's page | `routes/gym/routines/[id]` | `routine_detail_screen.dart` |
+| Official and public routine preview | `routes/gym/routines/library/[id]` | `routine_public_library_screen.dart` |
+
+Not offered, on purpose: a logged workout's page, one exercise's history, the
+records page and the dashboard (records of what was done, not a place a
+movement is picked or followed), the review at the end of a gym session, and
+the public share page for a session (no signed-in user, so no gate).
+
+In both themes the strokes are theme colours and each clears 3:1 against what
+is behind the figure (`contrast_guard.test.ts` on web; the phone measures the
+sheet and the player's page in `exercise_how_to_entry_test.dart`, at 320 dp
+and at 1x and 2x text).
+
 ## With no connection on web
 
 The phone bundles the library, so nothing here applies to it.
 
 What holds on web:
 
+- **A surface that lists movements asks for the whole library when it
+  opens**, as the player does, and only with the gate on.
 - **The player asks for the whole library when it opens.** With the gate on
   for the signed-in user, `SessionRunner` requests the one chunk that holds
   every pose and how-to file as it mounts, before any step needs it. Once it
@@ -299,7 +345,8 @@ limits of the 21, for whoever checks the form:
 On #1692: the form check by a qualified person, the three official routine
 movements with no file yet (Bulgarian Split Squat, Hip Thrust and Romanian
 Deadlift, which need a bench or a load), the rest of the catalogue,
-equipment (barbell, cable, machine), translation of the how-to text, the
-figure wherever a movement is picked outside the session player, and a first
+equipment (barbell, cable, machine), translation of the how-to text, the way
+to the how-to from a class event's page (web lists the attached routine's
+exercises there), and a first
 look at the figures moving in a browser and on a phone (none has been seen
 outside the contact sheets).

@@ -1531,6 +1531,160 @@ void main() {
       expect(store.summaryRuns.single.id, 'r-idx');
     });
 
+    group('has-track bit', () {
+      final track = [
+        Waypoint(lat: 51.5, lng: -0.1),
+        Waypoint(lat: 51.501, lng: -0.1),
+      ];
+      Map<String, dynamic> readIndex() =>
+          jsonDecode(File('${tempDir.path}/index.json').readAsStringSync())
+              as Map<String, dynamic>;
+      void rewriteIndex(void Function(Map<String, dynamic> row) edit) {
+        final data = readIndex();
+        for (final row in data['summaries'] as List) {
+          edit(row as Map<String, dynamic>);
+        }
+        File('${tempDir.path}/index.json').writeAsStringSync(jsonEncode(data));
+      }
+
+      Future<LocalRunStore> seeded() async {
+        final store = LocalRunStore();
+        await store.init(overrideDirectory: tempDir);
+        await store.save(makeRun(id: 'mapped', track: track));
+        await store.save(makeRun(id: 'bare'));
+        return store;
+      }
+
+      test('a save records whether the run has a track, and only the runs '
+          'without one are returned', () async {
+        final store = await seeded();
+        expect({for (final s in store.summaries) s.id: s.hasTrack},
+            {'mapped': true, 'bare': false});
+        expect({
+          for (final s in (await store.debugReadIndex())!) s.id: s.hasTrack,
+        }, {
+          'mapped': true,
+          'bare': false,
+        });
+        final out = await store.tracklessRuns(['mapped', 'bare', 'absent']);
+        expect([for (final r in out) r.id], ['bare']);
+      });
+
+      test('a run the index knows has a track is not opened', () async {
+        await seeded();
+        // Only the index says 'bare' has a track, so leaving it out shows the
+        // answer came from the index and not from the run's file.
+        rewriteIndex((row) => row['has_track'] = true);
+        final reloaded = LocalRunStore();
+        await reloaded.init(overrideDirectory: tempDir);
+        expect(await reloaded.tracklessRuns(['mapped', 'bare']), isEmpty);
+      });
+
+      test('an index written before the bit was carried reads as unknown, '
+          'opens the runs as before, and then knows', () async {
+        await seeded();
+        rewriteIndex((row) => row.remove('has_track'));
+        final reloaded = LocalRunStore();
+        await reloaded.init(overrideDirectory: tempDir);
+        expect([for (final s in reloaded.summaries) s.hasTrack], [null, null]);
+
+        final out = await reloaded.tracklessRuns(['mapped', 'bare']);
+        expect([for (final r in out) r.id], ['bare']);
+        expect({for (final s in reloaded.summaries) s.id: s.hasTrack},
+            {'mapped': true, 'bare': false});
+        expect({
+          for (final row in readIndex()['summaries'] as List)
+            (row as Map)['id']: row['has_track'],
+        }, {
+          'mapped': true,
+          'bare': false,
+        });
+      });
+
+      Map<Object?, Object?> claimed() => {
+            for (final row in readIndex()['summaries'] as List)
+              (row as Map)['id']: row['has_track'],
+          };
+
+      for (final (path, write) in <(String, Future<void> Function(LocalRunStore))>[
+        ('dropTrack', (s) => s.dropTrack('mapped')),
+        ('update', (s) => s.update(makeRun(id: 'mapped'))),
+        ('save', (s) => s.save(makeRun(id: 'mapped'))),
+      ]) {
+        test('a kill after $path wrote a run without its track, before the '
+            'index, leaves no track claimed', () async {
+          final store = await seeded();
+          expect(claimed(), {'mapped': true, 'bare': false});
+          store.debugAfterRunFileWrite = () => throw StateError('killed');
+          await expectLater(write(store), throwsStateError);
+          expect(claimed()['mapped'], isNot(true));
+
+          final reloaded = LocalRunStore();
+          await reloaded.init(overrideDirectory: tempDir);
+          final out = await reloaded.tracklessRuns(['mapped', 'bare']);
+          expect([for (final r in out) r.id], ['mapped', 'bare']);
+        });
+      }
+
+      test('a run is not written without its track when the index cannot '
+          'first be made to stop claiming one', () async {
+        final store = await seeded();
+        // Take every temporary name the index's next write would try.
+        final index = File('${tempDir.path}/index.json');
+        final claimed = await debugClaimAtomicTemp(index);
+        final next = int.parse(claimed.path.split('.').reversed.elementAt(1));
+        final taken = [
+          claimed,
+          for (var n = next + 1; n <= next + 64; n++)
+            File('${index.path}.$n.tmp')..createSync(),
+        ];
+        await expectLater(
+            store.dropTrack('mapped'), throwsA(isA<FileSystemException>()));
+        for (final f in taken) {
+          f.deleteSync();
+        }
+
+        final reloaded = LocalRunStore();
+        await reloaded.init(overrideDirectory: tempDir);
+        expect((await reloaded.runById('mapped'))!.track, hasLength(2));
+        expect(await reloaded.tracklessRuns(['mapped']), isEmpty);
+      });
+
+      test('every run file is written through the one call that takes the '
+          'claim back first', () {
+        final source = File('lib/local_run_store.dart').readAsStringSync();
+        final writes = RegExp(
+          r"write(?:Json|String)Atomic\(\s*(?:file\b|File\('\$\{_dir\.path\}/\$)",
+        ).allMatches(source).toList();
+        expect(writes, hasLength(7));
+        for (final w in writes) {
+          final before = source.substring(0, w.start).split('\n');
+          final near = before.skip(before.length - 12).join('\n');
+          expect(near, contains('_writeRunFiles('),
+              reason: 'line ${before.length} writes a run file directly');
+        }
+      });
+
+      test('a write that keeps the track leaves the index saying so', () async {
+        final store = await seeded();
+        store.debugAfterRunFileWrite = () => throw StateError('killed');
+        await expectLater(
+            store.update(makeRun(id: 'mapped', distance: 5100, track: track)),
+            throwsStateError);
+        expect(claimed(), {'mapped': true, 'bare': false});
+      });
+
+      test('a value that is not a yes or no reads as unknown, never as a '
+          'track', () async {
+        await seeded();
+        rewriteIndex((row) => row['has_track'] = 'yes');
+        final reloaded = LocalRunStore();
+        await reloaded.init(overrideDirectory: tempDir);
+        final out = await reloaded.tracklessRuns(['mapped', 'bare']);
+        expect([for (final r in out) r.id], ['bare']);
+      });
+    });
+
     test('an index written before titles were carried is rebuilt once, and '
         'then every run\'s title is in the summaries', () async {
       final store = LocalRunStore();

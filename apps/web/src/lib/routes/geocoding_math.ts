@@ -151,7 +151,7 @@ export async function searchPlacesWithKey(
 	const trimmed = query.trim();
 	// Too short to search is not a failure — it is an empty result the
 	// caller renders as nothing at all.
-	if (trimmed.length < 2) return { status: 'ok', results: [] };
+	if (trimmed.length < MIN_PLACE_QUERY_LENGTH) return { status: 'ok', results: [] };
 	if (maptilerKey.length > 0) {
 		return searchViaMapTiler(maptilerKey, trimmed, limit, signal, bias);
 	}
@@ -203,6 +203,26 @@ async function searchViaMapTiler(
 	return { status: 'ok', results: out };
 }
 
+/// The shortest query either dispatcher sends to a provider.
+export const MIN_PLACE_QUERY_LENGTH = 2;
+
+/// What one place lookup came to. A bare `GeocodedPlace | null` gave a
+/// provider that was down, rate-limited or unreachable the same answer as a
+/// place that does not exist, so every caller told a runner on a flaky
+/// connection that their town could not be found. `searchPlacesWithKey`
+/// already separates the two; this is the same shape for the single-hit path.
+///
+/// `ok` with a null `place` is the provider answering that nothing matches.
+/// `too_short` is a query no provider was asked about: a caller shows nothing
+/// for it. `aborted` is the caller superseding its own request.
+export type PlaceLookupOutcome =
+	| { status: 'ok'; place: GeocodedPlace | null }
+	| { status: 'too_short' }
+	| { status: 'unavailable' }
+	| { status: 'aborted' };
+
+const NO_MATCH: PlaceLookupOutcome = { status: 'ok', place: null };
+
 /// Env-free counterpart to `geocodePlace` in `geocoding.ts`.
 /// Takes the MapTiler key as a parameter so node:test can drive it
 /// without setting up Vite + `$app/env/public`. See
@@ -212,9 +232,9 @@ export async function geocodePlaceWithKey(
 	query: string,
 	signal?: AbortSignal,
 	bias?: PlaceBias,
-): Promise<GeocodedPlace | null> {
+): Promise<PlaceLookupOutcome> {
 	const trimmed = query.trim();
-	if (trimmed.length < 2) return null;
+	if (trimmed.length < MIN_PLACE_QUERY_LENGTH) return { status: 'too_short' };
 	if (maptilerKey.length > 0) {
 		return geocodeViaMapTiler(maptilerKey, trimmed, signal, bias);
 	}
@@ -226,15 +246,15 @@ async function geocodeViaMapTiler(
 	trimmed: string,
 	signal?: AbortSignal,
 	bias?: PlaceBias,
-): Promise<GeocodedPlace | null> {
+): Promise<PlaceLookupOutcome> {
 	const url = `https://api.maptiler.com/geocoding/${encodeURIComponent(trimmed)}.json?key=${key}&limit=1${mapTilerBiasQuery(bias)}`;
 	let res: Response;
 	try {
 		res = await fetch(url, { signal });
-	} catch (_) {
-		return null;
+	} catch (e) {
+		return abortedOutcome(e, signal) ? { status: 'aborted' } : { status: 'unavailable' };
 	}
-	if (!res.ok) return null;
+	if (!res.ok) return { status: 'unavailable' };
 	let body: {
 		features?: Array<{
 			place_name?: string;
@@ -243,20 +263,23 @@ async function geocodeViaMapTiler(
 			bbox?: [number, number, number, number];
 			place_type?: string[];
 		}>;
-	};
+	} | null;
 	try {
-		// A 200 carrying a truncated or non-JSON body is a failed geocode, and
-		// this function's contract is to return null on one — not to throw out
-		// of a call site whose only handling is the null branch.
+		// A 200 carrying a truncated or non-JSON body is a failed lookup, not
+		// an answer that nothing matches.
 		body = await res.json();
-	} catch (_) {
-		return null;
+	} catch (e) {
+		return abortedOutcome(e, signal) ? { status: 'aborted' } : { status: 'unavailable' };
 	}
-	const top = body.features?.[0];
+	// Only a feature list is an answer: an error object, or `null`, in its
+	// place is the provider refusing the request.
+	const features = body?.features;
+	if (!Array.isArray(features)) return { status: 'unavailable' };
+	const top = features[0];
 	const raw = top?.center;
-	if (!Array.isArray(raw)) return null;
+	if (!Array.isArray(raw)) return NO_MATCH;
 	const [lng, lat] = raw;
-	if (!isUsableLongitude(lng) || !isUsableLatitude(lat)) return null;
+	if (!isUsableLongitude(lng) || !isUsableLatitude(lat)) return NO_MATCH;
 	const center = { lng, lat };
 	const placeType = top?.place_type?.[0] ?? null;
 	// A bbox with one unusable corner yields a NaN radius, and NaN compares
@@ -273,10 +296,8 @@ async function geocodeViaMapTiler(
 		isUsableLatitude(bbox[3]);
 	const radiusM = usableBbox ? bboxRadius(bbox, center) : 5000;
 	return {
-		name: top?.place_name ?? top?.text ?? trimmed,
-		center,
-		radiusM,
-		placeType,
+		status: 'ok',
+		place: { name: top?.place_name ?? top?.text ?? trimmed, center, radiusM, placeType },
 	};
 }
 
@@ -284,7 +305,7 @@ async function geocodeViaNominatim(
 	trimmed: string,
 	signal?: AbortSignal,
 	bias?: PlaceBias,
-): Promise<GeocodedPlace | null> {
+): Promise<PlaceLookupOutcome> {
 	const params = new URLSearchParams({
 		q: trimmed,
 		format: 'json',
@@ -302,10 +323,10 @@ async function geocodeViaNominatim(
 				? { 'Accept-Language': navigator.language }
 				: undefined,
 		});
-	} catch (_) {
-		return null;
+	} catch (e) {
+		return abortedOutcome(e, signal) ? { status: 'aborted' } : { status: 'unavailable' };
 	}
-	if (!res.ok) return null;
+	if (!res.ok) return { status: 'unavailable' };
 	let body: Array<{
 		display_name?: string;
 		lat?: string;
@@ -315,20 +336,18 @@ async function geocodeViaNominatim(
 		class?: string;
 	}>;
 	try {
-		// A 200 carrying a truncated or non-JSON body is a failed geocode, and
-		// this function's contract is to return null on one — not to throw out
-		// of a call site whose only handling is the null branch. The MapTiler
-		// branch forty lines up carries the same guard (§ 1066); this one did
-		// not, which is what § 1087's search of the class found.
 		body = await res.json();
-	} catch (_) {
-		return null;
+	} catch (e) {
+		return abortedOutcome(e, signal) ? { status: 'aborted' } : { status: 'unavailable' };
 	}
+	// An error object in place of the result list is the provider refusing
+	// the request (rate limit, blocked client), not an empty answer.
+	if (!Array.isArray(body)) return { status: 'unavailable' };
 	const top = body[0];
-	if (!top?.lat || !top.lon) return null;
+	if (!top?.lat || !top.lon) return NO_MATCH;
 	const lat = parseFloat(top.lat);
 	const lng = parseFloat(top.lon);
-	if (!isUsableLatitude(lat) || !isUsableLongitude(lng)) return null;
+	if (!isUsableLatitude(lat) || !isUsableLongitude(lng)) return NO_MATCH;
 	const center = { lng, lat };
 	let radiusM = 5000;
 	if (top.boundingbox && top.boundingbox.length === 4) {
@@ -343,13 +362,16 @@ async function geocodeViaNominatim(
 		}
 	}
 	return {
-		name: top.display_name ?? trimmed,
-		center,
-		radiusM,
-		placeType:
-			top.class === 'boundary' && top.type === 'administrative'
-				? 'region'
-				: null,
+		status: 'ok',
+		place: {
+			name: top.display_name ?? trimmed,
+			center,
+			radiusM,
+			placeType:
+				top.class === 'boundary' && top.type === 'administrative'
+					? 'region'
+					: null,
+		},
 	};
 }
 

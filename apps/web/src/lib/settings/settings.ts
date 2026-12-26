@@ -1,6 +1,6 @@
 import { supabase } from '../core/supabase';
 import { dbError } from '../core/supabase_error';
-import { localStore } from '../core/browser_storage';
+import { deviceIdentity, deviceIsSaved, getDeviceId } from './device_identity';
 import {
 	effective,
 	effectivePreferredUnit,
@@ -42,45 +42,30 @@ import type { JsonObject } from '../types';
 /// keep working unchanged.
 
 export { effective, effectivePreferredUnit, knownEffective };
+export { deviceIsSaved, getDeviceId };
 export type { LoadedSettings, PrefsBag };
 
-const DEVICE_ID_KEY = 'run_app.device_id';
+/// Module-level cache. `localStorage` when this browser keeps its device
+/// id, in-memory when it does not (SSR / prerender, a private window,
+/// blocked site data), so a page without storage still reads back what it
+/// just saved. Chosen on first use, not at import. Exposed for tests via
+/// `__setCacheForTests`.
+const savedCache: PrefsCache = new LocalStoragePrefsCache();
+const pageCache: PrefsCache = new InMemoryPrefsCache();
+let cacheOverride: PrefsCache | null = null;
 
-/// Module-level cache. `localStorage` on the client, in-memory on the
-/// server (SSR / prerender). Exposed for tests via `__setCacheForTests`.
-let cache: PrefsCache =
-	localStore() === null ? new InMemoryPrefsCache() : new LocalStoragePrefsCache();
+function activeCache(): PrefsCache {
+	return cacheOverride ?? (deviceIsSaved() ? savedCache : pageCache);
+}
 
 /** @internal — test seam */
 export function __setCacheForTests(next: PrefsCache): void {
-	cache = next;
+	cacheOverride = next;
 }
 
 /** @internal — test seam */
 export function __resetCacheForTests(): void {
-	cache = localStore() === null ? new InMemoryPrefsCache() : new LocalStoragePrefsCache();
-}
-
-/// Stable per-browser device identifier. Minted once and cached in
-/// `localStorage` so a return visit in the same browser keeps the same
-/// per-device preferences. Clearing site data resets it.
-export function getDeviceId(): string {
-	const store = localStore();
-	if (store === null) {
-		// SSR / prerender, or site data blocked — a throwaway so imports
-		// don't crash. Blocked, every visit is a new device, which is what
-		// the visitor asked for by blocking the storage that remembers one.
-		return 'ssr-placeholder';
-	}
-	try {
-		const existing = store.getItem(DEVICE_ID_KEY);
-		if (existing) return existing;
-		const minted = crypto.randomUUID();
-		store.setItem(DEVICE_ID_KEY, minted);
-		return minted;
-	} catch {
-		return 'ssr-placeholder';
-	}
+	cacheOverride = null;
 }
 
 /// Drop every cached entry for [userId]. Wired into the auth store's
@@ -88,7 +73,9 @@ export function getDeviceId(): string {
 /// browser can't read the previous user's bag.
 export function dropUserCache(userId: string): void {
 	dropEpochs.bump(userId);
-	cache.dropUser(userId);
+	savedCache.dropUser(userId);
+	pageCache.dropUser(userId);
+	cacheOverride?.dropUser(userId);
 }
 
 const dropEpochs = new DropEpochs();
@@ -98,7 +85,7 @@ const dropEpochs = new DropEpochs();
 /// push still in flight at sign-out cannot put the bag back.
 function cacheFor(userId: string): PrefsCache {
 	const taken = dropEpochs.current(userId);
-	return fenceWrites(cache, () => dropEpochs.current(userId) === taken);
+	return fenceWrites(activeCache(), () => dropEpochs.current(userId) === taken);
 }
 
 /// Synchronous cache peek. Returns the cached bags (or empty bags if
@@ -111,9 +98,9 @@ function cacheFor(userId: string): PrefsCache {
 /// the caller's fallback. The trailing `loadSettings(...)` call
 /// reconciles with the server.
 export function peekCachedSettings(userId: string): LoadedSettings {
-	const deviceId = getDeviceId();
+	const cache = activeCache();
 	const cachedU = cache.readUniversal(userId);
-	const cachedD = cache.readDevice(userId, deviceId);
+	const cachedD = cache.readDevice(userId, getDeviceId());
 	return {
 		universal: cachedU !== null ? { ...cachedU } : {},
 		device: cachedD !== null ? { ...cachedD } : {},
@@ -121,7 +108,7 @@ export function peekCachedSettings(userId: string): LoadedSettings {
 }
 
 export async function loadSettings(userId: string): Promise<LoadedSettings> {
-	const deviceId = getDeviceId();
+	const { id: deviceId, saved: deviceSaved } = deviceIdentity();
 	const cache = cacheFor(userId);
 
 	// Always attempt the server fetch so external mutations (mobile
@@ -135,12 +122,16 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 	try {
 		const [universalRes, deviceRes] = await Promise.all([
 			supabase.from('user_settings').select('prefs').eq('user_id', userId).maybeSingle(),
-			supabase
-				.from('user_device_settings')
-				.select('prefs')
-				.eq('user_id', userId)
-				.eq('device_id', deviceId)
-				.maybeSingle(),
+			// A browser that cannot keep its device id has no row to read
+			// and gets none written: its overrides live in this page only.
+			deviceSaved
+				? supabase
+						.from('user_device_settings')
+						.select('prefs')
+						.eq('user_id', userId)
+						.eq('device_id', deviceId)
+						.maybeSingle()
+				: null,
 		]);
 
 		// Distinguish "row absent" (data: null, error: null) from
@@ -151,8 +142,8 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 		// transient 5xx would look identical to "first sign-in,
 		// auto-provision empty row", and the cache would be
 		// overwritten with `{}` on every offline reload.
-		if (universalRes.error || deviceRes.error) {
-			throw dbError(universalRes.error ?? deviceRes.error);
+		if (universalRes.error || deviceRes?.error) {
+			throw dbError(universalRes.error ?? deviceRes?.error);
 		}
 
 		// Auto-provision empty rows on first access so later UPDATEs
@@ -172,7 +163,7 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 			// the 0-row update hole open. Throwing routes to the cache path.
 			if (provRes.error) throw dbError(provRes.error);
 		}
-		if (!deviceRes.data) {
+		if (deviceRes && !deviceRes.data) {
 			const provRes = await supabase.from('user_device_settings').upsert(
 				{
 					user_id: userId,
@@ -187,7 +178,9 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 		}
 
 		const universal: PrefsBag = (universalRes.data?.prefs as PrefsBag | null) ?? {};
-		const device: PrefsBag = (deviceRes.data?.prefs as PrefsBag | null) ?? {};
+		const device: PrefsBag = deviceRes
+			? ((deviceRes.data?.prefs as PrefsBag | null) ?? {})
+			: (cache.readDevice(userId, deviceId) ?? {});
 
 		cache.writeUniversal(userId, universal);
 		cache.writeDevice(userId, deviceId, device);
@@ -295,6 +288,8 @@ async function pushDevice(
 	deviceId: string,
 	changes: PrefsBag,
 ): Promise<void> {
+	// The RPC upserts, so sending would create the row this browser must not have.
+	if (!deviceIsSaved()) return;
 	// Same atomic merge as pushUniversal; the insert arm needs platform
 	// (NOT NULL) + label, matching the auto-provision row.
 	const res = await supabase.rpc('merge_my_device_settings', {

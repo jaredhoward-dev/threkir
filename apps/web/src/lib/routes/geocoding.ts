@@ -14,6 +14,7 @@ import {
 export type {
 	GeocodedPlace,
 	PlaceBias,
+	PlaceLookupOutcome,
 	PlaceSearchOutcome,
 	PlaceSearchResult,
 } from './geocoding_math';
@@ -62,9 +63,10 @@ export function searchPlaces(
 }
 
 /// Geocodes a free-text place query to a single best-fit centroid +
-/// radius. Returns null when the query is too short, no provider
-/// yields a hit, or the request fails. Callers should treat null as
-/// "fall back to the text-only search path" — never as an error.
+/// radius. Never throws: the `PlaceLookupOutcome` says whether the
+/// provider found the place, found nothing, was never asked (query too
+/// short) or could not be reached, and a caller that shows a message
+/// must not word the last one as the place not existing.
 ///
 /// Thin env-binding wrapper around `geocodePlaceWithKey`.
 export function geocodePlace(query: string, signal?: AbortSignal, bias?: PlaceBias) {

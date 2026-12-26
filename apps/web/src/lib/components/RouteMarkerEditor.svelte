@@ -832,10 +832,10 @@
 			{/if}
 
 			<div class="marker-form-actions">
-				<button type="button" class="btn btn-secondary btn-sm" onclick={closeForm}>
+				<button type="button" class="btn btn-outline btn-sm" onclick={closeForm}>
 					{m('routeMarker.cancel')}
 				</button>
-				<button type="submit" class="btn btn-primary btn-sm" disabled={saving}>
+				<button type="submit" class="btn btn-secondary btn-sm" disabled={saving}>
 					{saving ? m('routeMarker.saving') : m('routeMarker.save')}
 				</button>
 			</div>

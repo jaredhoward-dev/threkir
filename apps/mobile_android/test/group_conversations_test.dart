@@ -513,6 +513,52 @@ void main() {
     });
   });
 
+  // A joined emoji is one glyph on screen and several code points to the
+  // server, so the field cannot leave the limit to what the screen shows.
+  const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+
+  group('new group: a title too long for the server', () {
+    testWidgets(
+        'nine joined emoji are 63 code points: Create is off and the field '
+        'says why', (tester) async {
+      final api = _FakeApi()
+        ..followers = [_person('p-1', 'Ada'), _person('p-2', 'Grace')];
+      await tester.pumpWidget(_app(GroupCreateScreen(api: api)));
+      await pumpUntil(
+          tester, () => _shows(find.byKey(const ValueKey('group-person-p-1'))),
+          describe: 'the follow graph');
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      final input = find.byKey(const ValueKey('group-title-input'));
+      final submit = find.byKey(const ValueKey('group-create-submit'));
+      FilledButton button() => tester.widget<FilledButton>(submit);
+
+      await tester.tap(find.byKey(const ValueKey('group-person-p-1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('group-person-p-2')));
+      await tester.pump();
+      expect(find.text('2 of 31 selected'), findsOneWidget);
+      expect(find.text(l10n.groupsTitleInvalid), findsNothing,
+          reason: 'an untouched title is not an error');
+
+      await tester.enterText(input, family * 9);
+      await tester.pump();
+      expect(tester.widget<TextField>(input).controller!.text, family * 9,
+          reason: 'the field does not cut the title short');
+      expect(find.text(l10n.groupsTitleInvalid), findsOneWidget);
+      expect(button().onPressed, isNull);
+
+      await tester.enterText(input, family * 8);
+      await tester.pump();
+      expect(find.text(l10n.groupsTitleInvalid), findsNothing);
+      expect(button().onPressed, isNotNull);
+
+      await tester.enterText(input, 'x' * 61);
+      await tester.pump();
+      expect(find.text(l10n.groupsTitleInvalid), findsOneWidget);
+      expect(button().onPressed, isNull);
+    });
+  });
+
   group('new group: leaving', () {
     Future<void> open(WidgetTester tester, _FakeApi api) async {
       await tester.pumpWidget(_app(Builder(
@@ -1094,6 +1140,38 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('group-rename-save')));
       await _flush(tester);
       expect(api.calls.contains('rename:Hill reps'), isTrue);
+      await _drainBanner(tester);
+    });
+
+    testWidgets(
+        'rename says why Save is off for a title too long for the server',
+        (tester) async {
+      final api = _FakeApi();
+      await pumpSheet(tester, api);
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      await tester.tap(find.byKey(const ValueKey('group-rename')));
+      await tester.pump();
+      final input = find.byKey(const ValueKey('group-rename-input'));
+      final save = find.byKey(const ValueKey('group-rename-save'));
+      FilledButton button() => tester.widget<FilledButton>(save);
+      expect(find.text(l10n.groupsTitleInvalid), findsNothing);
+
+      await tester.enterText(input, family * 9);
+      await tester.pump();
+      expect(find.text(l10n.groupsTitleInvalid), findsOneWidget);
+      expect(button().onPressed, isNull);
+
+      await tester.enterText(input, '   ');
+      await tester.pump();
+      expect(find.text(l10n.groupsTitleInvalid), findsOneWidget);
+      expect(button().onPressed, isNull);
+
+      await tester.enterText(input, family * 8);
+      await tester.pump();
+      expect(find.text(l10n.groupsTitleInvalid), findsNothing);
+      await tester.tap(save);
+      await _flush(tester);
+      expect(api.calls.contains('rename:${family * 8}'), isTrue);
       await _drainBanner(tester);
     });
   });

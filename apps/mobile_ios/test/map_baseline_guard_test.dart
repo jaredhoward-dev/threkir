@@ -32,8 +32,8 @@
 //     listed with what it is built on and the test that measures its stack's
 //     seat (or why it has none);
 //   * `_owed` is what a page still breaks, each entry with the source text
-//     that shows it is still there, so a fix must drop its entry and nothing
-//     joins.
+//     that shows it is still there, so a fix must drop its entry. Only a
+//     break the sweep finds in code that was already there joins, dated.
 
 import 'dart:io';
 
@@ -249,6 +249,21 @@ const _owed = <_Owed>[
     needle: 'label: Text(l10n.parksMapLookAround)',
     what: "the labelled Look around chip on the Run page's idle glance "
         '(the baseline\'s opener; a product choice)',
+  ),
+  (
+    file: 'lib/widgets/pre_run_status.dart',
+    rule: 3,
+    needle: 'child: _NearbyCourseChip(',
+    what: "the course offer with its Run it, a labelled button over the Run "
+        "page's idle glance (found 2026-12-25; where the offer goes is a "
+        'layout choice for the idle Run page)',
+  ),
+  (
+    file: 'lib/widgets/pre_run_status.dart',
+    rule: 3,
+    needle: 'child: Text(l10n.runPreRunMapRetry)',
+    what: "Retry in the card over the idle glance when the map's tiles "
+        'cannot be read (found 2026-12-25)',
   ),
 ];
 

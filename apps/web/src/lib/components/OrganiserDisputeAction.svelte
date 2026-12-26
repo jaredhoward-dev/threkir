@@ -24,10 +24,9 @@
 		ownerId?: string | null;
 		/// The runner's organiser clubs, when the page already read them.
 		organiserClubs?: OrganiserClubCandidate[];
-		/// False when the page offers the action itself (a row in its
-		/// `ActionMenu`) and opens the dialog through `show`.
-		trigger?: boolean;
-		/// Whether the reader has a club that may report this.
+		/// The page offers the action as a row of its `ActionMenu` (issue #1631
+		/// rule 5): no button here, the row calls `open()` while `available`.
+		menuRow?: boolean;
 		available?: boolean;
 	}
 
@@ -38,12 +37,12 @@
 		targetClubId = null,
 		ownerId = null,
 		organiserClubs,
-		trigger = true,
+		menuRow = false,
 		available = $bindable(false),
 	}: Props = $props();
 
 	let loaded = $state<OrganiserClubCandidate[]>([]);
-	let open = $state(false);
+	let shown = $state(false);
 	let clubId = $state<string | null>(null);
 	let notes = $state('');
 	let busy = $state(false);
@@ -67,24 +66,29 @@
 		};
 	});
 
+	// The page keeps `available` after this component is gone, so the answer
+	// is withdrawn on teardown and whenever the target changes. The effect
+	// never reads `available`, so writing it cannot re-run it.
 	$effect(() => {
+		void targetKind;
+		void targetId;
 		available = clubs.length > 0;
+		return () => {
+			available = false;
+		};
 	});
 
-	export function show() {
-		openDialog();
-	}
-
-	function openDialog() {
+	export function open() {
+		if (clubs.length === 0) return;
 		clubId = clubs[0]?.id ?? null;
 		notes = '';
 		error = null;
-		open = true;
+		shown = true;
 	}
 
 	function close() {
 		if (busy) return;
-		open = false;
+		shown = false;
 	}
 
 	async function submit() {
@@ -93,7 +97,7 @@
 		error = null;
 		try {
 			await submitOrganiserDispute({ targetKind, targetId, clubId, notes });
-			open = false;
+			shown = false;
 			showToast(m('organiserDispute.toastSubmitted'), 'success');
 		} catch (e) {
 			error = errorCopy(e, m, 'organiser dispute failed', 'organiserDispute.errorSubmitFailed');
@@ -104,16 +108,16 @@
 </script>
 
 {#if clubs.length > 0}
-	{#if trigger}
+	{#if !menuRow}
 		<button
 			type="button"
 			class="btn btn-outline btn-sm"
 			data-testid="organiser-dispute-open"
-			onclick={openDialog}
+			onclick={open}
 		>{m('organiserDispute.action')}</button>
 	{/if}
 
-	<Modal {open} title={m('organiserDispute.title')} narrow onclose={close} bodyClass="dispute-body">
+	<Modal open={shown} title={m('organiserDispute.title')} narrow onclose={close} bodyClass="dispute-body">
 		<p class="lead">
 			{#if targetLabel}
 				{m('reportDialog.reportingPrefix')} <strong>{targetLabel}</strong>.

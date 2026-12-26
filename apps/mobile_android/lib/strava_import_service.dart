@@ -12,6 +12,7 @@ import 'exif_strip.dart';
 import 'health_consent_gate.dart';
 import 'import_failures.dart';
 import 'import_queue_drain.dart';
+import 'cross_source_dedup.dart' show TimedEffort;
 import 'import_refusal.dart';
 import 'local_run_store.dart';
 import 'strava_gear.dart';
@@ -326,8 +327,21 @@ class StravaImportService extends ChangeNotifier {
   Future<void> _read(ApiClient? api) async {
     final here = <RunEffort>[
       for (final s in _store.summaries)
-        (startedAt: s.startedAt, distanceMetres: s.distanceMetres),
+        if (s.source != RunSource.strava)
+          (startedAt: s.startedAt, distanceMetres: s.distanceMetres),
     ];
+    // A Strava run already here is the same run as a row only when the two
+    // were under way together, which needs its duration; the store has it.
+    final fromStrava = <TimedEffort>[
+      for (final s in _store.summaries)
+        if (s.source == RunSource.strava)
+          (
+            startedAt: s.startedAt,
+            distanceMetres: s.distanceMetres,
+            duration: s.duration,
+          ),
+    ];
+    final heldHere = {for (final s in _store.summaries) s.id};
     final knownIds = {
       for (final s in _store.summaries) ?s.externalId,
     };
@@ -336,8 +350,11 @@ class StravaImportService extends ChangeNotifier {
     if (api?.userId != null) {
       try {
         for (final r in await api!.fetchOwnedRunIdentities()) {
-          here.add((startedAt: r.startedAt, distanceMetres: r.distanceMetres));
           if (r.externalId case final id?) knownIds.add(id);
+          // Already compared above, with the duration the server row was
+          // not read with.
+          if (heldHere.contains(r.id)) continue;
+          here.add((startedAt: r.startedAt, distanceMetres: r.distanceMetres));
         }
       } catch (e) {
         debugPrint('Strava import: server runs not read: $e');
@@ -349,6 +366,7 @@ class StravaImportService extends ChangeNotifier {
       startRow: _progress.nextRow,
       knownIds: knownIds,
       efforts: here,
+      stravaEfforts: fromStrava,
     );
     try {
       _set(_progress.copyWith(

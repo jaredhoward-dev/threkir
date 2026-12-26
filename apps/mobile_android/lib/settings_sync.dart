@@ -179,6 +179,14 @@ class SettingsSyncService extends ChangeNotifier {
     if (removed(SettingsKeys.fluidPerHour)) preferences.setFluidPerHourMl(null);
     if (removed(SettingsKeys.showGym)) preferences.setShowGym(null);
     if (removed(SettingsKeys.showNutrition)) preferences.setShowNutrition(null);
+    // A connected app's change to one of these, undone, takes the key out
+    // again when the runner had never chosen (decisions § 3330).
+    if (removed(SettingsKeys.defaultActivityType)) {
+      preferences.setDefaultActivityType('run');
+    }
+    if (removed(SettingsKeys.weightUnit)) {
+      preferences.setWeightUnit(WeightUnit.kg);
+    }
   }
 
   /// Make the phone's goals the account's. Goals this phone kept before they
@@ -661,6 +669,9 @@ SettingsSyncService? _activeSettingsSync;
 void registerActiveSettingsSync(SettingsSyncService? s) {
   _activeSettingsSync = s;
 }
+
+/// The app's settings sync, or null when none is registered.
+SettingsSyncService? activeSettingsSync() => _activeSettingsSync;
 
 /// The app's settings bag, or null before it has loaded.
 SettingsService? activeSettingsService() => _activeSettingsSync?.service;

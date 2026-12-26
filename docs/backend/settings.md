@@ -43,7 +43,7 @@ make it `U`. A pref that only makes sense on one physical device is `D`.
 
 ## What a connected app may ask to change
 
-Five keys, and no other: `default_activity_type`, `preferred_unit`, `units_pace_format`, `week_start_day` and `weight_unit` ([decisions § 3269](../architecture/decisions.md)). They are the units, first day of the week and default activity the consent page names. The list is `private.mcp_setting_choices()` (migration `20280527100000`), with each key's values; an app reads them with `list_settings` and asks with `request_setting_change`, and only the runner's answer under Waiting for you changes one. `preferred_unit` is read as the bag key and then the profile column, cannot be set back to a default, and an approved change writes the column and snaps `units_pace_format` exactly as the web picker does. A key added to the table below is refused to connected apps by name until it is added to that function, and `mcp_settings_test.sql` and `settings_tools.test.ts` fail until the new key is in the walk of refused keys or on the list with its values. Never add a key about privacy, sharing, safety, notifications, consent, health, payments, the account or a single device.
+Five keys, and no other: `default_activity_type`, `preferred_unit`, `units_pace_format`, `week_start_day` and `weight_unit` ([decisions § 3269](../architecture/decisions.md)). They are the units, first day of the week and default activity the consent page names. The list is `private.mcp_setting_choices()` (migration `20280527100000`), with each key's values; an app reads them with `list_settings` and asks with `request_setting_change`, and only the runner's answer under Waiting for you changes one. `preferred_unit` is read as the bag key and then the profile column, cannot be set back to a default, and an approved change writes the column and snaps `units_pace_format` exactly as the web picker does. **A change approved or undone under Waiting for you shows at once** (decisions § 3330). On web the page reads both bags and the profile's unit column again (`showChangedSettings` in `settings/change_requests_api.ts`) and puts them on the app-wide signals through `applyShellSettings` (`settings/shell_settings.ts`), the same function the root layout calls at sign-in, so the unit and weight signals change under every open view and the saved copy the dashboard and the week views read first is the new one. On the phone `ChangedItems` pulls the settings through `SettingsSyncService.refresh`, which writes `Preferences` and so tells every listener and the paired Apple Watch; a key the undo took out again puts `default_activity_type` and `weight_unit` back to the app default. The Wear OS watch is sent nothing by this path: it reads the settings bag itself, on its own next read. A read that fails leaves the answer saved and the old value showing until the next load of settings, and a run being recorded keeps its units until it ends. A key added to the table below is refused to connected apps by name until it is added to that function, and `mcp_settings_test.sql` and `settings_tools.test.ts` fail until the new key is in the walk of refused keys or on the list with its values. Never add a key about privacy, sharing, safety, notifications, consent, health, payments, the account or a single device.
 
 ## Scope shorthand
 
@@ -285,11 +285,30 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   HR, pace, privacy, coach, map style, auto-pause, weekly goal, coach
   personality, Strava auto-share).
 - **Web**: [`apps/web/src/lib/settings/settings.ts`](../../apps/web/src/lib/settings/settings.ts).
-  Device ID is minted once in `localStorage` (key `run_app.device_id`). The
+  Device ID is minted once in `localStorage` (key `run_app.device_id`) by
+  [`device_identity.ts`](../../apps/web/src/lib/settings/device_identity.ts),
+  the one place the settings module reaches that key. The
   Units & display page at `/settings/display` dual-writes `preferred_unit` to
   both `user_profiles.preferred_unit` (legacy column) and the universal bag;
   the page that edits every other key is listed in
   [§ Where each key is edited on web](#where-each-key-is-edited-on-web).
+
+  **With storage off** (a private window that refuses storage, blocked site
+  data, a full quota; decisions § 3305): `deviceIdentity()`
+  returns `saved: false` and an id that lives in memory until the page is
+  closed or reloaded. Nothing throws, and nothing per-device reaches the
+  server: `loadSettings` neither reads nor provisions a
+  `user_device_settings` row, `updateDevice` changes this page's copy only
+  (`pushDevice` sends nothing), `isPushSupported()` is false so push is not
+  offered, and no subscription is stored. **Universal settings load and save
+  as usual.** Per-device keys read as their universal value or default, and
+  the cache is the in-memory one, so a change queued while offline does not
+  survive a reload. `/settings/devices` lists the account's other devices,
+  marks none as this device, and says in one sentence that this browser is
+  not saving settings. A page that fell back stays on its in-memory id even
+  if storage comes back before it reloads. The failure shapes (no `window`,
+  a throwing getter, a throwing `getItem` or `setItem`, a write that keeps
+  nothing) are in `device_identity.test.ts`.
 
   **Offline behaviour**: a `LocalStoragePrefsCache`
   ([`apps/web/src/lib/settings/settings_cache.ts`](../../apps/web/src/lib/settings/settings_cache.ts))

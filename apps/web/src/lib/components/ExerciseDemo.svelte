@@ -19,9 +19,12 @@
 	interface Props {
 		howto: ExerciseHowto;
 		movement: DemoMovement;
+		/// Start with the how-to text open: for a surface the reader opened to
+		/// read it (`ExerciseDemoLink`), not the session player.
+		expanded?: boolean;
 	}
 
-	let { howto, movement }: Props = $props();
+	let { howto, movement, expanded = false }: Props = $props();
 
 	let svgEl = $state<SVGSVGElement | null>(null);
 	let at = $state(untrack(() => movement.still_at));
@@ -108,7 +111,7 @@
 		/>
 	</svg>
 
-	<details class="howto" data-testid="exercise-demo-howto">
+	<details class="howto" data-testid="exercise-demo-howto" open={expanded}>
 		<summary>{m('session.demo.howTo')}</summary>
 		<p class="title">{howto.title}</p>
 		{#if !howtoReviewed(howto)}

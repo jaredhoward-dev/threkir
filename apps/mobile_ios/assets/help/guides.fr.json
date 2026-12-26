@@ -720,7 +720,7 @@
           {
             "type": "list",
             "items": [
-              "Pour modifier plus tard le nom, la description, la visibilité, la politique d'adhésion ou les liens, ouvrez le club sur le web et sélectionnez **Modifier le club**.",
+              "Pour modifier plus tard le nom, la description, la visibilité, la politique d'adhésion ou les liens, ouvrez le club sur le web, ouvrez **Actions du club** et sélectionnez **Modifier le club**.",
               "Pour ajouter votre première course en groupe, sélectionnez **Nouvel événement** sur le web, ou touchez **Créer un événement** dans l'onglet **Événements** de l'app mobile.",
               "Pour faire venir du monde, voir [[guide:invite-members-and-roles|Inviter des membres et leur attribuer des rôles]]."
             ]
@@ -792,7 +792,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "La façon de rejoindre dépend de la politique d'adhésion du club, que vous avez choisie à sa création et que vous pouvez modifier avec **Modifier le club** sur le web."
+            "text": "La façon de rejoindre dépend de la politique d'adhésion du club, que vous avez choisie à sa création et que vous pouvez modifier sur le web avec **Modifier le club**, sous **Actions du club**."
           },
           {
             "type": "list",
@@ -831,7 +831,7 @@
           },
           {
             "type": "p",
-            "text": "Un club public a aussi un bouton **Partager le club** que tout le monde peut utiliser. Il partage la page publique du club, qui présente le club sans laisser entrer personne : on le rejoint donc toujours de la manière habituelle. Les clubs privés n'ont pas de page publique ; partagez plutôt le lien d'invitation."
+            "text": "Un club public a aussi **Partager le club**, que tout le monde peut utiliser ; une fois connecté, vous le trouvez sous **Actions du club**. Il partage la page publique du club, qui présente le club sans laisser entrer personne : on le rejoint donc toujours de la manière habituelle. Les clubs privés n'ont pas de page publique ; partagez plutôt le lien d'invitation."
           }
         ]
       },

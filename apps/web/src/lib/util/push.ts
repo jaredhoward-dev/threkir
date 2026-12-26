@@ -24,7 +24,8 @@ import { PUBLIC_VAPID_PUBLIC_KEY as PUBLIC_VAPID_PUBLIC_KEY_ENV } from '$app/env
 import { supabase } from '../core/supabase';
 import { dbError } from '../core/supabase_error';
 import { auth } from '../stores/auth.svelte';
-import { detectPlatform, deviceLabel, getDeviceId } from '../settings/settings';
+import { detectPlatform, deviceLabel } from '../settings/settings';
+import { deviceIsSaved, getDeviceId } from '../settings/device_identity';
 import type { Json } from '../database.types';
 
 // Pulled via dynamic env so the build doesn't fail when the key
@@ -37,11 +38,13 @@ export interface StoredPushSubscription {
 	registered_at: string;
 }
 
-/// Whether the current browser exposes Push + Notification APIs and
-/// the build was given a `PUBLIC_VAPID_PUBLIC_KEY`. Both gates must
-/// be true before the UI offers a subscribe button.
+/// Whether the current browser exposes Push + Notification APIs, the
+/// build was given a `PUBLIC_VAPID_PUBLIC_KEY`, and the browser keeps its
+/// device id (the subscription is stored on that device's row). All three
+/// gates must be true before the UI offers a subscribe button.
 export function isPushSupported(): boolean {
 	if (typeof window === 'undefined') return false;
+	if (!deviceIsSaved()) return false;
 	if (!('serviceWorker' in navigator)) return false;
 	if (!('PushManager' in window)) return false;
 	if (!('Notification' in window)) return false;
@@ -147,6 +150,7 @@ export async function getCurrentSubscription(): Promise<PushSubscription | null>
 }
 
 async function persistSubscription(sub: StoredPushSubscription | null): Promise<void> {
+	if (!deviceIsSaved()) return;
 	const { error } = await supabase.rpc('set_push_subscription', {
 		p_device_id: getDeviceId(),
 		p_subscription: sub as unknown as Json,

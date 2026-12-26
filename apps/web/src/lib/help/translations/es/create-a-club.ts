@@ -53,7 +53,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Para cambiar más adelante el nombre, la descripción, la visibilidad, la política de ingreso o los enlaces, abre el club en la web y selecciona **Editar club**.',
+						'Para cambiar más adelante el nombre, la descripción, la visibilidad, la política de ingreso o los enlaces, abre el club en la web, abre **Acciones del club** y selecciona **Editar club**.',
 						'Para añadir tu primera salida en grupo, selecciona **Nuevo evento** en la web, o toca **Crear evento** en la pestaña **Eventos** de la app del móvil.',
 						'Para traer gente, consulta [[guide:invite-members-and-roles|Invitar a miembros y asignarles roles]].',
 					],
@@ -109,7 +109,7 @@ export const translation: GuideTranslation = {
 		's1.b1': '8cc57f936798f492',
 		's2.heading': '6620415f4bf77118',
 		's2.b0': 'a1a749aa3fcf7a85',
-		's2.b1.i0': 'a21817fe350e546b',
+		's2.b1.i0': '8f6ba43952cb39f4',
 		's2.b1.i1': '102566e11462e84f',
 		's2.b1.i2': '83bc170018336efe',
 		's2.b2': 'eb88a7323310e67e',

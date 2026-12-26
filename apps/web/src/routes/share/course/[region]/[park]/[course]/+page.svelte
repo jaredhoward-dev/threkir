@@ -197,7 +197,6 @@
 						gettingThere={course.route_guide?.gettingThere
 							? { text: course.route_guide.gettingThere, lang: course.route_guide.lang }
 							: null}
-						primary
 						{walkIn}
 						testidPrefix="share-course"
 					/>

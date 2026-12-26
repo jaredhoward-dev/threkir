@@ -532,14 +532,14 @@ class RaceService extends ChangeNotifier {
 
   /// Race discovery (security invoker, public listings). Mirrors
   /// `searchRaceListings` — proximity by the listing's geocoded location.
+  /// [near] is a place the caller already resolved: a typed place that could
+  /// not be found is the screen's to report, never a search left unfiltered.
   Future<List<RaceListingView>> searchRaceListings({
     String? query,
     String? distance,
     String? from,
     String? to,
-    String? nearPlace,
-    String? mapTilerKey,
-    Future<GeocodedPlace?> Function(String)? geocoder,
+    GeocodedPlace? near,
     int limit = 60,
     bool newestFirst = false,
   }) async {
@@ -551,14 +551,10 @@ class RaceService extends ChangeNotifier {
     if (from != null) params['p_from'] = from;
     if (to != null) params['p_to'] = to;
 
-    final place = nearPlace?.trim();
-    if (place != null && place.isNotEmpty && mapTilerKey != null) {
-      final geo = await (geocoder ?? (q) => geocodePlace(q, apiKey: mapTilerKey))(place);
-      if (geo != null) {
-        params['p_center_lng'] = geo.lng;
-        params['p_center_lat'] = geo.lat;
-        params['p_radius_m'] = geo.radiusM;
-      }
+    if (near != null) {
+      params['p_center_lng'] = near.lng;
+      params['p_center_lat'] = near.lat;
+      params['p_radius_m'] = near.radiusM;
     }
 
     // A failed read throws: the screen offers a retry rather than reading

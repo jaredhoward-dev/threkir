@@ -109,23 +109,115 @@ String _slashed(String name) => name.replaceAll('\\', '/');
 /// stored object named after it. Such a row is skipped as one with no id.
 bool _namesAPath(String id) => id.contains('/') || id.contains('\\');
 
-final _membersBySlashedName = Expando<Map<String, ArchiveFile>>();
+/// The folder a backup sits in: `''` at the root, `name/` one level down, or
+/// null when [names] hold no manifest. Unpacking a backup and zipping the
+/// folder again puts every member one folder down; `__MACOSX` is where a Mac
+/// keeps its own copies of file attributes. Web's `backupRoot` in
+/// `backup_reader.ts` applies the same rule.
+@visibleForTesting
+String? backupRoot(Iterable<String> names) {
+  if (names.contains('manifest.json')) return '';
+  final nested = names
+      .where((n) =>
+          !n.startsWith('__MACOSX/') &&
+          RegExp(r'^[^/]+/manifest\.json$').hasMatch(n))
+      .toList();
+  return nested.length == 1
+      ? nested.single
+          .substring(0, nested.single.length - 'manifest.json'.length)
+      : null;
+}
+
+/// The `creator` the GPX-only download's writers have put on each file: the
+/// first until the download gained its manifest, the second since.
+const _gpxDownloadCreators = {'Runonward', 'Threkir'};
+
+final _gpxDownloadMember = RegExp(
+  r'^(?:[^/]+/)?runs/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.gpx$',
+  caseSensitive: false,
+);
+
+/// The largest `runs/<id>.gpx` the probe will open, by the size the zip
+/// declares, and how much of it the probe reads: the root element opens the
+/// file. The zip library inflates a member whole, so the declared size is
+/// what bounds the memory. Web's `GPX_PROBE_MAX_MEMBER_BYTES` and
+/// `GPX_PROBE_HEAD_BYTES` in `backup_reader.ts` are the same figures.
+@visibleForTesting
+const kGpxProbeMaxMemberBytes = 16 * 1024 * 1024;
+@visibleForTesting
+const kGpxProbeHeadBytes = 4096;
+
+final _gpxRootOpen = RegExp(r'<gpx\b');
+final _gpxCreator = RegExp(r'\screator="([^"]*)"');
+
+/// The `creator` on the root element of the GPX that [head] opens, or null.
+/// Reads the first `<gpx` only and stops at its `>`, so a file of many
+/// unclosed `<gpx ` costs one pass. Web's `gpxCreatorIn` applies the same
+/// rule.
+@visibleForTesting
+String? gpxCreatorIn(String head) {
+  final open = _gpxRootOpen.firstMatch(head);
+  if (open == null) return null;
+  final close = head.indexOf('>', open.start);
+  if (close < 0) return null;
+  return _gpxCreator
+      .firstMatch(head.substring(open.start, close + 1))
+      ?.group(1);
+}
+
+/// Whether [archive] is a GPX-only download written before it carried a
+/// `manifest.json`: a `runs/<run id>.gpx` member whose own `creator` is this
+/// app's. A member too large to open is not recognised, never an error: the
+/// zip is then whatever it was before this probe existed. Web's
+/// `isManifestlessGpxDownload` in `backup_reader.ts` applies the same rule.
+@visibleForTesting
+bool isManifestlessGpxDownload(Archive archive) {
+  for (final file in archive.files) {
+    if (!file.isFile || !_gpxDownloadMember.hasMatch(_slashed(file.name))) {
+      continue;
+    }
+    if (file.size > kGpxProbeMaxMemberBytes) return false;
+    final bytes = file.readBytes();
+    if (bytes == null) return false;
+    final head = bytes.length > kGpxProbeHeadBytes
+        ? Uint8List.sublistView(bytes, 0, kGpxProbeHeadBytes)
+        : bytes;
+    final creator = gpxCreatorIn(utf8.decode(head, allowMalformed: true));
+    return creator != null && _gpxDownloadCreators.contains(creator);
+  }
+  return false;
+}
+
+final _membersByBackupPath = Expando<Map<String, ArchiveFile>>();
+
+/// The file members of [archive] by their path inside the backup: `/` as the
+/// only separator, read from the folder the manifest sits in ([backupRoot]).
+/// The first of two members that fold to one name wins and folder entries are
+/// left out. Nothing else is folded: case and `..` segments match only as
+/// written.
+Map<String, ArchiveFile> _members(Archive archive) {
+  var members = _membersByBackupPath[archive];
+  if (members == null) {
+    final slashed = <String, ArchiveFile>{};
+    for (final f in archive.files) {
+      if (f.isFile) slashed.putIfAbsent(_slashed(f.name), () => f);
+    }
+    final root = backupRoot(slashed.keys) ?? '';
+    members = root.isEmpty
+        ? slashed
+        : {
+            for (final e in slashed.entries)
+              if (e.key.startsWith(root)) e.key.substring(root.length): e.value,
+          };
+    _membersByBackupPath[archive] = members;
+  }
+  return members;
+}
 
 /// The file member of [archive] at [path], whichever separator either is
-/// written with. The first of two members that fold to one name wins and
-/// folder entries are left out. Nothing else is folded: case and `..`
-/// segments match only as written.
-ArchiveFile? _member(Archive archive, String path) {
-  var members = _membersBySlashedName[archive];
-  if (members == null) {
-    members = {};
-    for (final f in archive.files) {
-      if (f.isFile) members.putIfAbsent(_slashed(f.name), () => f);
-    }
-    _membersBySlashedName[archive] = members;
-  }
-  return members[_slashed(path)];
-}
+/// written with.
+ArchiveFile? _member(Archive archive, String path) =>
+    _members(archive)[_slashed(path)];
 
 /// Whether an archive carries anything a restore leaves out without
 /// health-data consent.
@@ -135,8 +227,7 @@ bool holdsHealthData(
   final row = profile is Map ? profile['profile'] : null;
   final prefs = profile is Map ? profile['settings_prefs'] : null;
   return food.isNotEmpty ||
-      archive.files
-          .any((f) => _slashed(f.name).startsWith('hr/') && f.isFile) ||
+      _members(archive).keys.any((n) => n.startsWith('hr/')) ||
       (row is Map &&
           kHealthConsentProfileColumns.any((c) => row[c] != null)) ||
       (prefs is Map &&
@@ -189,6 +280,10 @@ class BackupService {
   final SupabaseClient? _client;
 
   static const _format = 'run-app-backup';
+
+  /// The manifest `format` of the GPX-only download the export worker builds:
+  /// a GPX file per run and no copy to restore.
+  static const _gpxDownloadFormat = 'threkir-gpx';
   static const _version = 1;
 
   /// Bounded concurrency for parallel track downloads. Six is empirical:
@@ -732,6 +827,11 @@ class BackupService {
     }
 
     final manifest = _readJson(archive, 'manifest.json');
+    if ((manifest is Map && manifest['format'] == _gpxDownloadFormat) ||
+        (manifest == null && isManifestlessGpxDownload(archive))) {
+      throw const ImportRefused(ImportRefusalKind.gpxDownload,
+          'A GPX-only download cannot be restored');
+    }
     if (manifest == null || manifest['format'] != _format) {
       throw const ImportRefused(ImportRefusalKind.notBackup,
           'Not a valid backup — missing or wrong manifest.json');

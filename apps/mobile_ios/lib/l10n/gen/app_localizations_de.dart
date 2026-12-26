@@ -363,6 +363,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das ist kein Backup, das mit dieser App erstellt wurde.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Dieses ZIP ist ein GPX-Download für andere Lauf-Apps und lässt sich hier nicht wiederherstellen. Nutze stattdessen einen „Alles“-Download oder ein vollständiges Backup.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Dieses Backup wurde mit einer neueren Version der App erstellt. Aktualisiere die App und stelle es dann wieder her.';
 
@@ -906,6 +910,18 @@ class AppLocalizationsDe extends AppLocalizations {
       other: 'Karten zu $count Aktivitäten hinzugefügt.',
       one: 'Karte zu 1 Aktivität hinzugefügt.',
       zero: 'Es konnten keine Karten hinzugefügt werden.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe waren zweimal in $label und wurden einmal hinzugefügt.',
+      one: '$count Lauf war zweimal in $label und wurde einmal hinzugefügt.',
     );
     return '$_temp0';
   }
@@ -10160,7 +10176,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit.';
+      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit. „Läufe importieren“ liest sie nur als einfache Einträge ohne Karte zurück; für eine Kopie, die du wiederherstellen kannst, wähle Alles.';
 
   @override
   String get dataDownloadDownload => 'Herunterladen';
@@ -13453,6 +13469,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get shareCardExport => 'Exportieren';
+
+  @override
+  String get shareCardExportGpxNote =>
+      'Lässt sich wieder als Route importieren, nicht als Lauf';
 
   @override
   String get shareCardShareLink => 'Link teilen';
@@ -17687,6 +17707,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get racesAnyTimeNoFilterMatch =>
       'Keine Parkstrecke passt zu diesen Filtern.';
+
+  @override
+  String get racesClearFilters => 'Filter zurücksetzen';
 
   @override
   String get racesClearCourseFilters => 'Streckenfilter zurücksetzen';
@@ -26280,6 +26303,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runCourseInStartBox => 'In der Startbox';
+
+  @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
 
   @override
   String get runCourseTimingHint =>

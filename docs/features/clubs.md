@@ -12,7 +12,7 @@ The top-level "Social" sidebar item hosts the club browse UI as one of five tabs
 |---|---|
 | `/social?tab=clubs` | Two sub-tabs: **My clubs** (default; its own search filters the runner's clubs by name, with a no-match state that clears) and **Browse** (public clubs, searchable by name/location). The legacy `/clubs` URL redirects here; `/clubs?tab=browse` deep-links into the Browse sub-tab via `clubs-sub=browse`. The Browse search is region-aware: typing a place name (`"Virginia"`, `"Berlin"`, `"Austin, TX"`) geocodes the query via MapTiler and `ST_DWithin`-filters against `clubs.location_point` — so a club labelled "Richmond, VA" still appears when the user searches "Virginia". When geocoding doesn't resolve, the `search_clubs` RPC matches `name` / `location_label` by text alone; if the RPC itself fails, the client falls back to `browseClubs`, which matches the same two columns through a quoted, literal `imatch` per filter (decisions § 1937), so a typed `,` `(` `)` `*` `%` or `_` is just a character. See migration `20260905_001_clubs_location_point.sql` for the schema. |
 | `/clubs/new` | Create a club (an optional `?name=` prefills the name field, see [Missing club](#missing-club-set-it-up); `?location=` prefills the location and, on a Strava-configured build, `?strava_club=<id>` links the new club to that Strava club once it exists, see [Your Strava clubs](#your-strava-clubs); name, optional description + location, visibility: public/private, join policy: anyone / approval required / invite-only, optional "require an activity-risk acknowledgement to join"). Field caps come from `core/text_limits.ts` / `text_limits.dart` — name 80, description 2000, location 80 — and match the `clubs_*_len_chk` CHECKs added in migration `20270502_001`; web's composer said 600 and mobile's 500 against a column with no constraint at all until then (decisions §545). |
-| `/clubs/[slug]` | Club home. Tabs: **Feed** (admin posts + "next event" card, with threaded replies), **Events** (upcoming + past), **Routes** (club-owned routes — see below), **Templates**, **Photos** (the club photo gallery — see below), **Members**. Join/Leave button in the hero. Admins see "New event", a post composer, a pending-requests panel (per-row Approve / Reject plus an "Approve all" button when more than one request is pending, via `bulkApproveMembers`), and the invite-link panel, which shows for every club they run, not only invite-only ones: its copy says what the link grants under the club's join policy (an invite-only club has no other way in; on a request-to-join club the link skips approval; on an open club it is a shortcut), the first link is minted without a confirm, and **Rotate** replaces a live link behind a `ConfirmDialog`. A public, visible club also offers **Share club** to any viewer, signed in or not, which hands `/share/club/[slug]` to the share sheet or copies it; a private or moderation-hidden club offers none, because that page renders nothing for it. Mobile puts both in the app bar: an admin's invite action opens a sheet with the link (create / share / copy / reset behind `confirmDestructive`) and the share page, and everyone else gets the share action on a public club (`club_invite_card.dart`, issue #1300 CLB-03, [decisions § 2368](../architecture/decisions.md)). **Reject** is a destructive moderation action and goes through a confirm dialog on both web (`ConfirmDialog`) and mobile (`AlertDialog`) — Approve stays one-tap. The owner's **Delete club** is not in the hero: it sits in a `DangerZone` after the tab content, behind its `ConfirmDialog` (decisions § 1634). Mobile has no club delete. The clubs-list panel (`SocialClubs` / `clubs_screen`) renders a distinct error+retry state when the fetch fails (web reads via `browseClubsWithError` / `fetchMyClubsWithError` / `searchClubsWithError`), never the empty-list card. |
+| `/clubs/[slug]` | Club home. Tabs: **Feed** (admin posts + "next event" card, with threaded replies), **Events** (upcoming + past), **Routes** (club-owned routes — see below), **Templates**, **Photos** (the club photo gallery — see below), **Members**. Join button in the hero (Leave is in **Club actions**, see [Club page actions](#club-page-actions-web)). Admins see "New event", a post composer, a pending-requests panel (per-row Approve / Reject plus an "Approve all" button when more than one request is pending, via `bulkApproveMembers`), and the invite-link panel, which shows for every club they run, not only invite-only ones: its copy says what the link grants under the club's join policy (an invite-only club has no other way in; on a request-to-join club the link skips approval; on an open club it is a shortcut), the first link is minted without a confirm, and **Rotate** replaces a live link behind a `ConfirmDialog`. A public, visible club also offers **Share club** to any viewer, signed in (a row of **Club actions**) or not (a button), which hands `/share/club/[slug]` to the share sheet or copies it; a private or moderation-hidden club offers none, because that page renders nothing for it. Mobile puts both in the app bar: an admin's invite action opens a sheet with the link (create / share / copy / reset behind `confirmDestructive`) and the share page, and everyone else gets the share action on a public club (`club_invite_card.dart`, issue #1300 CLB-03, [decisions § 2368](../architecture/decisions.md)). **Reject** is a destructive moderation action and goes through a confirm dialog on both web (`ConfirmDialog`) and mobile (`AlertDialog`) — Approve stays one-tap. The owner's **Delete club** is not in the hero: it sits in a `DangerZone` after the tab content, behind its `ConfirmDialog` (decisions § 1634). Mobile has no club delete. The clubs-list panel (`SocialClubs` / `clubs_screen`) renders a distinct error+retry state when the fetch fails (web reads via `browseClubsWithError` / `fetchMyClubsWithError` / `searchClubsWithError`), never the empty-list card. |
 | `/clubs/[slug]/events/new` | Admin-only. Title, date/time, duration, meeting point, optional attached route, distance, target pace, capacity, recurrence (`none` / `weekly` / `biweekly` / `monthly` + weekday picker + until-date or end-after-N-occurrences). |
 | `/clubs/[slug]/events/[id]` | Event detail. RSVP buttons (Going / Maybe / Can't make it), attendee list, **results leaderboard with Submit-my-time flow**, admin-only per-event updates, linked route chip. Recurring events add an instance picker; that plus the richer event-detail capabilities (capacity & waitlist, cancel-occurrence, certificates, CSV import, result claims, photo gallery, meetup map) are detailed in [§ Event detail capabilities](#event-detail-capabilities). |
 | `/events/[id]` | The stable-id event address the notification worker and every link builder can make. A club event forwards to `/clubs/[slug]/events/[id]`; a runner's posted group run (its club is a hidden host club, `clubs.kind = 'host'`, [clubless_group_runs.md](clubless_group_runs.md)) renders here with no club header: Unverified, "Posted by a runner, not a club", Hosted by, the public meeting point, I'm going, Report, and Edit / Delete for the host. `/clubs/{host-slug}` and `/clubs/{host-slug}/events/[id]` redirect to it. |
@@ -60,6 +60,7 @@ The **Photos** tab is a member-contributed gallery for the club (roadmap row 8, 
 
 The `/clubs/[slug]/events/[id]` page carries the event's RSVP, results, and logistics features (web-first):
 
+- **One filled button** (issue #1631 rule 6; `lib/social/event_primary.ts`, held by `map_control_stack_guard.test.ts`). The race director's next control takes it while it is the thing to do: Fire GO while a host-started race is armed, Arm race from two hours before the occurrence on screen until two hours after it (`raceDirectorPrimary`, the phone's `_racePrimary`). Otherwise a paid event's Register, Claim or sign-in has it, and a class's Log as workout when no Register is drawn (`registerButtonDrawn`). Everything else is tonal or outlined, and End race keeps its danger style and its confirm. The three-way answer tints the chosen answer and fills none, which is where web differs from the phone's filled I'm in. Since the same change the race and checkpoint buttons use the shared `btn` classes; the page's own `btn-primary-sm` is gone, and it never styled the buttons inside `RaceStartModePanel` and `CheckpointManager`, which are separate components.
 - **Links to an event go through `eventPath`** (`lib/social/group_run.ts`): `/clubs/<slug>/events/<id>` for a club event, `/events/<id>` for a posted group run or a club whose slug the reader does not have. Near you, Explore's Events layer, Discover events, notifications, the next-RSVP card and `/share/event` all use it, so no link names a host club. The meeting point block (static map, directions, the MapTiler consent gate) is `EventMeetPoint.svelte`, shared with the posted run's page.
 
 - **Recurring instance picker.** For recurring events, an instance picker above the RSVP row lets the user pick which occurrence they're RSVPing to / submitting results for; it previews the next 8 occurrences with a "Show all N upcoming" expander covering the full year (previously a hardcoded 6 over a 120-day window left weeks 7+ unreachable — persona #40).
@@ -134,11 +135,49 @@ dual-mode), rendered in the club header on web `/clubs/[slug]` + mobile
 `clubs.strava_club_id`, the verified link to a Strava club described in
 [Your Strava clubs](#your-strava-clubs).
 
+### Club page actions (web)
+
+`/clubs/[slug]` keeps two kinds of thing in its header (map page rule 5,
+issue #1631, decisions § 3312). What a reader does with the club stays a
+button, and only one is filled: **Join club** / **Request to join** for someone
+who is not a member, **New event** for the owner, admins and event organisers.
+Everything about the page is one `ActionMenu`, **Club actions**
+(`club-actions`), built by `clubActionItems` in `social/club_actions.ts` from
+the reader's role, whether they are signed in, whether the club is public and
+shareable, whether it has a logo, and whether they run another verified club:
+
+| Reader | Rows, in order (after the divider: rows that report or cannot be undone) |
+|---|---|
+| Signed out | **Share club** only, on a public club, drawn as a button because a one-row menu is not a menu |
+| Signed in, not a member | Share club · Report this club, Report as your organisation |
+| Member, event organiser, race director | Share club · Report this club, Report as your organisation, Leave |
+| Admin | Edit club, Add / Change logo, Share club · Remove logo, Leave |
+| Owner | Edit club, Add / Change logo, Share club · Remove logo |
+
+Share club shows only on a public, visible club; Report as your organisation
+only on a public club, to the owner or admin of another verified club
+(`OrganiserDisputeAction` with `menuRow`, opened through its
+`open`). Each role sees the actions it saw as buttons. For a signed-in
+reader it is always a menu (`menuOnly`), so its shape does not change with the
+logo or the role. Leave keeps its confirm dialog and Remove logo its own; Leave
+is disabled and reads "Leaving…" while the request runs. Picking a row puts
+focus on the menu's trigger first, so the dialog it opens returns focus there;
+after a logo change or leaving, if the redraw dropped the focus, the page puts
+it on the trigger, or on the header's first button when the menu is gone.
+
 ### Club logo
 
-`clubs.avatar_url` is the club's logo. On web `/clubs/[slug]` the owner and
-admins see an **Add logo** / **Change logo** button and, once one is set,
-**Remove logo** under the header circle (`ClubLogoControl`). A picked image
+`clubs.avatar_url` is the club's logo. On web `/clubs/[slug]` the header shows
+the logo and nothing else; its actions are rows of the page's **Club actions**
+menu (below), for the owner and admins, as they are in the phone's overflow
+menu (decisions § 2994): **Add logo**, or **Change logo** once there is one,
+and then **Remove logo** among the set-apart rows (`clubLogoMenuItems` in
+`social/club_logo.ts`). `ClubLogoControl` has no buttons of its own: it holds
+the file input, the crop step and the remove confirmation, the menu calls its
+`pick` and `askRemove`, and it reports what is running through `onbusy`. While
+an upload or a removal runs both logo rows are disabled and say which
+("Uploading…", "Removing…"), and the same line shows under the logo.
+A picked image
 goes through the profile photo's crop step (`AvatarCropDialog`, 20 MB source
 cap, re-encoded square JPEG with EXIF dropped), then `uploadClubLogo` stores it
 in the public `avatars` bucket at `clubs/{club_id}/logo.{jpg|png|webp}` and

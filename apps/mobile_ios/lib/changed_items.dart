@@ -13,13 +13,15 @@ import 'missing_run_pull.dart';
 import 'offline_sync_store.dart';
 import 'preferences.dart';
 import 'saved_meal_reads.dart';
+import 'screens/run_screen.dart' show runSessionBusy;
+import 'settings_sync.dart';
 import 'sync_service.dart';
 import 'water_days.dart';
 
 /// The phone's own copy around an answer in "Waiting for you" (issue #1684
 /// P3.4, decisions §§ 3223, 3235, 3248, 3282): workouts, routines, food
-/// entries, a day's water, saved meals, recipes and runs. For any other kind
-/// there is nothing to do.
+/// entries, a day's water, saved meals, recipes, runs and the display
+/// settings. For any other kind there is nothing to do.
 class ChangedItems {
   ChangedItems({
     required this.api,
@@ -30,6 +32,8 @@ class ChangedItems {
     LocalRecipeStore? recipeStore,
     LocalRunStore? runStore,
     this.preferences,
+    SettingsSyncService? settingsSync,
+    ValueListenable<bool>? recording,
     this.timeout = kBackendLoadTimeout,
     this.sendWait = kLocalSaveSyncWait,
   })  : _gym = gymStore,
@@ -37,13 +41,17 @@ class ChangedItems {
         _food = foodStore,
         _meals = mealStore,
         _recipes = recipeStore,
-        _runs = runStore;
+        _runs = runStore,
+        _settings = settingsSync,
+        _recording = recording ?? runSessionBusy;
 
   final ApiClient? api;
   final Duration timeout;
   final Duration sendWait;
   final Preferences? preferences;
   final LocalRunStore? _runs;
+  final SettingsSyncService? _settings;
+  final ValueListenable<bool> _recording;
   LocalGymStore? _gym;
   LocalRoutineStore? _routines;
   LocalFoodStore? _food;
@@ -128,6 +136,7 @@ class ChangedItems {
       'saved_meal' => _showMeals,
       'recipe' => _showRecipes,
       'run' when request.itemId != null => _showRun,
+      'setting' => _showSetting,
       _ => null,
     };
     if (read == null) return true;
@@ -207,6 +216,18 @@ class ChangedItems {
     if (runs == null || prefs == null) return true;
     await pullChangedRuns(api, runs, prefs, mayApply: sameReader);
     return true;
+  }
+
+  /// The settings are pulled again, and the pull tells everything that reads
+  /// them, a paired Apple Watch included. Not applied while a run is recording,
+  /// which keeps the units it started with: the refresh made when the run ends
+  /// applies it. Without a settings sync there is no copy here to bring up to
+  /// date.
+  Future<bool> _showSetting(
+      ApiClient _, ChangeRequest _, bool Function() sameReader) async {
+    final sync = _settings ?? activeSettingsSync();
+    if (sync == null) return true;
+    return sync.refresh(mayApply: () => sameReader() && !_recording.value);
   }
 
   Future<bool> _showWater(ApiClient api, ChangeRequest r, bool Function() _) =>

@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75884,
-		"sha256": "8ede6833155717933dd9e53e76280fc43fd11a95099fbbff80220aa52564ee22",
-		"glyphs": 347,
-		"ligatures": 466
+		"bytes": 75976,
+		"sha256": "194f7e900a4d714fac206a6ea0049ccbdc085323b2b17a15e1d846d3719387c4",
+		"glyphs": 348,
+		"ligatures": 468
 	},
 	"icons": [
 		"10k",
@@ -273,6 +273,7 @@
 		"public",
 		"public_off",
 		"push_pin",
+		"queue",
 		"radio",
 		"radio_button_unchecked",
 		"refresh",
