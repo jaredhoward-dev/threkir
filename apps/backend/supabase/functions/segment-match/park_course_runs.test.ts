@@ -173,8 +173,13 @@ for (const c of fixture.cases) {
     const att = fake.calls.find((x) => x.name === 'record_park_course_attempts')!.args;
     assertEquals(att.p_track_version, 'v1');
     assertEquals(att.p_matcher_version, 4);
+    const rows = (att.p_attempts as Record<string, unknown>[]).map(({ started_at: startedAt, ...row }) => {
+      const offsetMs = Date.parse(startedAt as string) - baseMs;
+      assert(offsetMs >= 0, `an attempt starts on a fix of the run, not at ${startedAt}`);
+      return row;
+    });
     assertEquals(
-      att.p_attempts,
+      rows,
       fixture.courses.flatMap((course, i) => {
         const a = c.attempts[course.slug];
         return a ? [{ park_course_id: courseId(i), ...a }] : [];
