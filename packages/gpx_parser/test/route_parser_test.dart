@@ -1442,6 +1442,18 @@ void main() {
       expect(r.waypoints, hasLength(1));
     });
 
+    test('a DOCTYPE and text left over after the root do not stop a file', () {
+      const gpx = '''<?xml version="1.0"?>
+<!DOCTYPE gpx SYSTEM "http://example.invalid/gpx.dtd" [ <!ENTITY b "bbbb"> ]>
+<gpx><trk><name>&b; run</name><trkpt lat="1" lon="2"/></trk></gpx>
+left over\u0000''';
+
+      final r = RouteParser.fromGpx(gpx);
+
+      expect(r.name, '&b; run');
+      expect(r.waypoints, hasLength(1));
+    });
+
     test('an external entity is not resolved', () {
       const gpx = '''<?xml version="1.0"?>
 <!DOCTYPE gpx [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
