@@ -1411,6 +1411,7 @@ img {
 .editor-form .actions,
 .editor-form .form-actions {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: 0.6rem;
 	margin-top: var(--space-md);

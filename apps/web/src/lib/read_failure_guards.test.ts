@@ -63,7 +63,7 @@ test('/routes/[id] renders a retry for a failed read, not the not-found card', (
 	);
 	assert.match(
 		source,
-		/onclick=\{\(\) => void loadRoute\(\)\}/,
+		/onclick=\{handsFocus\(loadRoute,/,
 		'the failure branch must offer a retry that re-reads',
 	);
 	const loader = source.match(/async function loadRoute[\s\S]*?\n\t\}/);
@@ -445,7 +445,7 @@ test('every fetchRouteMarkers caller decides what a failed read means', () => {
 	assert.match(reload![0], /try \{\s*markers = await fetchRouteMarkers\(routeId\);[\s\S]*?\} catch[\s\S]*?loadFailed = true;/);
 	assert.match(
 		editor,
-		/\{#if loadFailed\}[\s\S]*?onclick=\{\(\) => void reload\(\)\}[\s\S]*?\{:else if loaded && sorted\.length === 0/,
+		/\{#if loadFailed\}[\s\S]*?onclick=\{handsFocus\(reload,[\s\S]*?\{:else if loaded && sorted\.length === 0/,
 		'the editor must say the read failed before it can say there are no markers',
 	);
 

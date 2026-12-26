@@ -50,6 +50,7 @@
 	let error = $state<string | null>(null);
 
 	async function save() {
+		if (saving) return;
 		if (!name.trim()) {
 			error = m('planMeta.nameRequired');
 			return;
@@ -178,7 +179,7 @@
 			<button type="button" class="btn btn-secondary" onclick={onClose} disabled={saving}>
 				{m('planMeta.cancel')}
 			</button>
-			<button type="submit" class="btn btn-primary" disabled={saving || !name.trim()}>
+			<button type="submit" class="btn btn-primary" disabled={!name.trim()} aria-disabled={saving}>
 				{saving ? m('planMeta.saving') : m('planMeta.save')}
 			</button>
 		</div>

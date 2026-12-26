@@ -44,6 +44,7 @@
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 
 	let gear = $state<GearWithDistance[]>([]);
@@ -261,7 +262,7 @@
 
 	async function handleSaveMembers() {
 		const r = managingRotation;
-		if (!r) return;
+		if (!r || savingMembers) return;
 		savingMembers = true;
 		try {
 			await setGearRotationMembers(r.id, [...managingMemberIds]);
@@ -449,7 +450,7 @@
 	}
 
 	async function handleSave() {
-		if (!formName.trim()) return;
+		if (!formName.trim() || saving) return;
 		saving = true;
 		try {
 			const target = targetDisplayToMetres(formTargetDisplay);
@@ -740,7 +741,7 @@
 			{#if rotationsFailed && rotations.length === 0}
 				<div class="rotations-error" role="alert" data-testid="rotations-load-error">
 					<p>{t('settingsGear.rotationsLoadFailed')}</p>
-					<button class="btn-secondary btn-sm" type="button" onclick={retryRotations} disabled={rotationsRetrying}>
+					<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(retryRotations, () => document.getElementById(settingRowId('settingsGear.rotationsHeading')))} aria-disabled={rotationsRetrying}>
 						{t('settingsGear.rotationsRetry')}
 					</button>
 				</div>
@@ -844,7 +845,7 @@
 		<button class="btn-outline" type="button" onclick={() => (managingRotation = null)}>
 			{t('settingsGear.cancel')}
 		</button>
-		<button class="btn-primary" type="button" disabled={savingMembers} onclick={handleSaveMembers}>
+		<button class="btn-primary" type="button" aria-disabled={savingMembers} onclick={handleSaveMembers}>
 			{savingMembers ? t('settingsGear.saving') : t('settingsGear.rotationDone')}
 		</button>
 	</footer>
@@ -1019,7 +1020,7 @@
 			<button class="btn-outline" type="button" onclick={() => { showCreate = false; resetForm(); }}>
 				{t('settingsGear.cancel')}
 			</button>
-			<button class="btn-primary" type="submit" disabled={saving || !formName.trim()}>
+			<button class="btn-primary" type="submit" disabled={!formName.trim()} aria-disabled={saving}>
 				{saving ? t('settingsGear.saving') : editingId ? t('settingsGear.save') : t('settingsGear.add')}
 			</button>
 		</footer>

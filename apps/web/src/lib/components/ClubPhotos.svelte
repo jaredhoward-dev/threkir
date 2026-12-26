@@ -163,14 +163,16 @@
 				<img src={safeImageSrc(URL.createObjectURL(pendingFile), { allowBlob: true })} alt="" />
 			</div>
 			<div class="pending-fields">
-				<input
-					type="text"
-					placeholder={m('clubPhotos.captionPlaceholder')}
-					aria-label={m('clubPhotos.captionAriaLabel')}
-					maxlength="280"
-					bind:value={pendingCaption}
-					readonly={uploading}
-				/>
+				<label>
+					{m('clubPhotos.captionAriaLabel')}
+					<input
+						type="text"
+						placeholder={m('clubPhotos.captionPlaceholder')}
+						maxlength="280"
+						bind:value={pendingCaption}
+						readonly={uploading}
+					/>
+				</label>
 				<div class="pending-actions">
 					<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(cancelPending, '[data-testid="club-photos-heading"]')} disabled={uploading}>
 						{m('clubPhotos.cancel')}
@@ -422,6 +424,12 @@
 		gap: var(--space-sm);
 	}
 
+	.pending-fields label {
+		display: grid;
+		gap: var(--space-xs);
+		font-size: 0.85rem;
+	}
+
 	.pending-fields input {
 		padding: 0.4rem 0.65rem;
 		border: 1px solid var(--color-border);
@@ -432,6 +440,7 @@
 
 	.pending-actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-sm);
 	}

@@ -32,6 +32,7 @@
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
@@ -168,7 +169,7 @@
 				<strong>{m('nutrition.loadFailed')}</strong>
 				{#if loadError}<span class="load-error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" type="button" onclick={() => void load()}>{m('nutrition.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="targets-load-error"] button', '#main-content h1'])}>{m('nutrition.retry')}</button>
 		</div>
 	{:else}
 		{#if targets}
@@ -302,7 +303,7 @@
 				<p class="save-error" role="alert" data-testid="targets-save-error">
 					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
 					{m('nutrition.targets.saveFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void savePref({ nutrition_activity_level: activityLevel, nutrition_goal: goal })}>
+					<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(() => savePref({ nutrition_activity_level: activityLevel, nutrition_goal: goal }), ['[data-testid="targets-save-error"] button', '[data-testid="targets-weight-goal"]'])}>
 						{m('nutrition.retry')}
 					</button>
 				</p>

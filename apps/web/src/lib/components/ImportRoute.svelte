@@ -6,6 +6,7 @@
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { goto } from '$app/navigation';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import Modal from './Modal.svelte';
 
@@ -74,7 +75,7 @@
 	}
 
 	async function handleSave() {
-		if (parsed.length === 0) return;
+		if (parsed.length === 0 || saving) return;
 		saving = true;
 		error = '';
 		try {
@@ -219,8 +220,8 @@
 
 				{@render markersChoice()}
 				<div class="actions">
-					<button class="btn btn-ghost" onclick={reset}>{m('importRoute.chooseDifferentFile')}</button>
-					<button class="btn btn-primary" onclick={handleSave} disabled={saving}>
+					<button class="btn btn-ghost" onclick={handsFocus(reset, '.browse-btn')}>{m('importRoute.chooseDifferentFile')}</button>
+					<button class="btn btn-primary" onclick={handleSave} aria-disabled={saving}>
 						{saving ? m('importRoute.saving') : m('importRoute.saveRoute')}
 					</button>
 				</div>
@@ -262,8 +263,8 @@
 				</ul>
 				{@render markersChoice()}
 				<div class="actions">
-					<button class="btn btn-ghost" onclick={reset}>{m('importRoute.chooseDifferentFile')}</button>
-					<button class="btn btn-primary" onclick={handleSave} disabled={saving}>
+					<button class="btn btn-ghost" onclick={handsFocus(reset, '.browse-btn')}>{m('importRoute.chooseDifferentFile')}</button>
+					<button class="btn btn-primary" onclick={handleSave} aria-disabled={saving}>
 						{saving
 							? m('importRoute.saving')
 							: m(
@@ -473,6 +474,7 @@
 	}
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-sm);
 	}

@@ -167,7 +167,7 @@
 		id="{press}-{r.id}"
 		aria-labelledby="{press}-{r.id} name-{r.id}"
 		aria-busy={busy?.id === r.id && busy.press === press}
-		disabled={busy !== null}
+		aria-disabled={busy !== null}
 		onclick={() => send(r, press)}
 		data-testid="waiting-{press}"
 	>

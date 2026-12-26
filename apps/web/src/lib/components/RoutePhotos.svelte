@@ -11,6 +11,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import OverlayIconButton from './OverlayIconButton.svelte';
@@ -32,6 +33,7 @@
 	let lightbox = $state<RoutePhoto | null>(null);
 	let confirmDelete = $state<RoutePhoto | null>(null);
 	let editingId = $state<string | null>(null);
+	let pendingBox = $state<HTMLElement>();
 	let fileInput: HTMLInputElement | undefined = $state();
 
 	let canManage = $derived(auth.user?.id === routeOwnerId);
@@ -86,6 +88,7 @@
 	}
 
 	function cancelPending() {
+		void handsFocusOnLeave([pendingBox], '.photos .hd button');
 		pendingFile = null;
 		pendingCaption = '';
 		if (fileInput) fileInput.value = '';
@@ -148,19 +151,21 @@
 	/>
 
 	{#if pendingFile && canManage}
-		<div class="pending">
+		<div class="pending" bind:this={pendingBox}>
 			<div class="pending-thumb">
 				<img src={safeImageSrc(URL.createObjectURL(pendingFile), { allowBlob: true })} alt="" />
 			</div>
 			<div class="pending-fields">
-				<input
-					type="text"
-					placeholder={m('routePhotos.captionPlaceholder')}
-					aria-label={m('routePhotos.captionAriaLabel')}
-					maxlength="280"
-					bind:value={pendingCaption}
-					disabled={uploading}
-				/>
+				<label>
+					{m('routePhotos.captionAriaLabel')}
+					<input
+						type="text"
+						placeholder={m('routePhotos.captionPlaceholder')}
+						maxlength="280"
+						bind:value={pendingCaption}
+						readonly={uploading}
+					/>
+				</label>
 				<div class="pending-actions">
 					<button class="btn btn-secondary btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
 						{m('routePhotos.cancel')}
@@ -182,7 +187,7 @@
 				<strong>{m('routesPage.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline btn-sm" onclick={load}>{m('routesPage.retry')}</button>
+			<button class="btn btn-outline btn-sm photos-retry" onclick={handsFocus(load, ['.photos-retry', '.photos .hd h3'])}>{m('routesPage.retry')}</button>
 		</div>
 	{:else if photos.length === 0 && !canManage}
 		<p class="muted">{m('routePhotos.noPhotos')}</p>
@@ -209,7 +214,7 @@
 					{#if canManage}
 						<div class="tile-actions">
 							{#if editingId !== p.id}
-								<OverlayIconButton icon="edit" label={m('routePhotos.editCaption')} onclick={() => startEdit(p)} />
+								<OverlayIconButton icon="edit" label={m('routePhotos.editCaption')} onclick={handsFocus(() => startEdit(p), '.caption-edit input')} />
 							{/if}
 							<OverlayIconButton icon="delete" label={m('routePhotos.deletePhoto')} onclick={() => (confirmDelete = p)} />
 						</div>
@@ -412,6 +417,11 @@
 		gap: var(--space-sm);
 	}
 
+	.pending-fields label {
+		display: grid;
+		gap: var(--space-xs);
+		font-size: 0.85rem;
+	}
 	.pending-fields input {
 		padding: 0.4rem 0.65rem;
 		border: 1px solid var(--color-border);
@@ -422,6 +432,7 @@
 
 	.pending-actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-sm);
 	}

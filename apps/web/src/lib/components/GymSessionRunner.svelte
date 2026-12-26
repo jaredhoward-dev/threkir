@@ -337,6 +337,7 @@
 	}
 
 	async function leaveKeepingDraft() {
+		if (leaveSaving) return;
 		const target = leaveTarget;
 		leaveSaveFailed = false;
 		leaveSaving = true;
@@ -463,7 +464,7 @@
 			type="button"
 			class="btn btn-secondary"
 			onclick={leaveKeepingDraft}
-			disabled={leaveSaving}
+			aria-disabled={leaveSaving}
 			data-testid="gym-leave-keep-draft"
 		>
 			{leaveSaveFailed ? t('gym.session.leaveRetry') : t('gym.session.leaveKeepDraft')}
@@ -512,6 +513,7 @@
 	}
 	.finish-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 	}
 	.leave-message {

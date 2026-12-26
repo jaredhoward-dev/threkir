@@ -169,6 +169,7 @@
 	import { supabase } from '#lib/core/supabase.ts';
 	import { METADATA_KEYS } from '#lib/core/schema.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { activityTypeIcon, activityUsesSpeed } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
@@ -253,6 +254,7 @@
 		});
 	}
 	let editing = $state(false);
+	let editForm = $state<HTMLElement>();
 	let editTitle = $state('');
 	let editNotes = $state('');
 	// DNF flag, mirrored from the runs.is_dnf column into the edit form.
@@ -757,6 +759,11 @@
 		editing = true;
 	}
 
+	function closeEdit() {
+		void handsFocusOnLeave([editForm], '.action-btns .icon-btn');
+		editing = false;
+	}
+
 	async function saveEdit() {
 		if (!run || savingEdit) return;
 		savingEdit = true;
@@ -771,7 +778,7 @@
 			);
 			if (outcome.kind === 'saved') {
 				run = { ...run, ...runEditColumns(outcome.row) };
-				editing = false;
+				closeEdit();
 			} else if (outcome.kind === 'conflict') {
 				// Changed elsewhere since this page loaded, in a field this edit
 				// also writes: show the server's copy and keep the dialog open
@@ -787,7 +794,7 @@
 				showToast(m('runDetail.editConflict'), 'error');
 			} else {
 				showToast(m('runDetail.editGone'), 'error');
-				editing = false;
+				closeEdit();
 			}
 		} catch (e) {
 			showToast(m('runDetail.saveFailed', { error: errorCopy(e, m, 'runDetail.saveFailed') }), 'error');
@@ -979,6 +986,7 @@
 	}
 
 	async function confirmSaveAsRoute() {
+		if (savingRoute) return;
 		if (!run?.track || run.track.length < 2) return;
 		const name = routeNameInput.trim();
 		if (!name) return;
@@ -2456,7 +2464,7 @@
 					<div class="route-suggest-sub">{m('runDetail.linkThisRunPrompt')}</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={() => (suggestedRoute = null)}>{m('runDetail.dismiss')}</button>
+					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (suggestedRoute = null))}>{m('runDetail.dismiss')}</button>
 					<button class="btn-sm btn-primary-sm" onclick={() => suggestedRoute && linkRoute(suggestedRoute)}>{m('runDetail.link')}</button>
 				</div>
 			</div>
@@ -2477,13 +2485,13 @@
 					</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={() => (routeChoices = [])}>{m('runDetail.dismiss')}</button>
+					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (routeChoices = []))}>{m('runDetail.dismiss')}</button>
 				</div>
 			</div>
 		{/if}
 
 		{#if editing}
-			<div class="edit-form">
+			<div class="edit-form" bind:this={editForm}>
 				<label class="edit-field">
 					<span class="edit-label">{m('runDetail.titleLabel')}</span>
 					<input type="text" bind:value={editTitle} class="edit-input" />
@@ -2514,11 +2522,11 @@
 					<button
 						class="btn-sm btn-outline-sm"
 						disabled={savingEdit}
-						onclick={() => editing = false}>{m('runDetail.cancel')}</button
+						onclick={closeEdit}>{m('runDetail.cancel')}</button
 					>
 					<button
 						class="btn-sm btn-primary-sm"
-						disabled={savingEdit}
+						aria-disabled={savingEdit}
 						data-testid="run-edit-save"
 						onclick={saveEdit}
 					>
@@ -3278,7 +3286,8 @@
 			<button
 				class="btn-primary"
 				type="submit"
-				disabled={savingRoute || !routeNameInput.trim()}
+				disabled={!routeNameInput.trim()}
+				aria-disabled={savingRoute}
 				data-testid="name-route-save"
 			>
 				{m('runDetail.save')}
@@ -4690,6 +4699,7 @@
 
 	.edit-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 		justify-content: flex-end;
 	}

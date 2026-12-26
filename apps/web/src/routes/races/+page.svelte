@@ -424,7 +424,13 @@
 		void tick().then(() => document.getElementById('races-any-time-heading')?.scrollIntoView({ block: 'start' }));
 	}
 
+	const cardsShown = () => [
+		...document.querySelectorAll('[data-testid="races-any-time-park"], [data-testid="races-any-time-course"]'),
+	];
+	let cardsBefore: Element[] = [];
+
 	function loadMoreCourses() {
+		cardsBefore = cardsShown();
 		revealed = { key: pagingKey, count: courseWindow.parks + courseWindow.courses + COURSES_PAGE_SIZE };
 	}
 
@@ -1171,7 +1177,7 @@
 						<button
 							type="button"
 							class="btn btn-outline"
-							onclick={loadMoreCourses}
+							onclick={handsFocus(loadMoreCourses, () => cardsShown().find((card) => !cardsBefore.includes(card))?.querySelector('a'))}
 							data-testid="races-any-time-load-more"
 						>{m('races.anyTimeLoadMore', { count: moreCourses })}</button>
 					</div>

@@ -342,19 +342,15 @@ const KEEPS_FOCUS: Record<string, { count: number; why: string }> = {
 		count: 1,
 		why: 'Clear only disables itself, and focusAddPointAfter moves focus to Add point',
 	},
+	'lib/components/GymSessionRunner.svelte': { count: 1, why: 'it stays in its dialog until the page is left' },
+	'routes/nutrition/+page.svelte': { count: 1, why: 'taking a glass of water off leaves the button in place' },
+	'routes/runs/[id]/+page.svelte': { count: 1, why: 'it reloads the whole page' },
+	'routes/settings/account/waiting/+page.svelte': { count: 1, why: 'its handler moves focus to the list it loaded' },
 };
 
 /// Buttons that still use `disabled` while they work, per file. As with
 /// `UNMIGRATED`, a count may only go down.
 const SELF_DISABLING: Record<string, number> = {
-	'lib/components/EventEditor.svelte': 1,
-	'lib/components/GymSessionRunner.svelte': 1,
-	'routes/clubs/[slug]/+page.svelte': 4,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 4,
-	'routes/routes/[id]/+page.svelte': 1,
-	'routes/sessions/[id]/+page.svelte': 1,
-	'routes/settings/devices/+page.svelte': 2,
-	'routes/settings/gear/+page.svelte': 1,
 };
 
 const CLOSES_DIALOG = 'it closes its dialog';
@@ -370,7 +366,6 @@ const SAVE_LEAVES: Record<string, { count: number; why: string }> = {
 	'lib/components/FoodEntryEditor.svelte': { count: 1, why: CLOSES_DIALOG },
 	'lib/components/FundraiserEditor.svelte': { count: 1, why: CALLER_CLOSES },
 	'lib/components/GroupCreateDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/ImportRoute.svelte': { count: 2, why: LEAVES_PAGE },
 	'lib/components/MealPlanEditor.svelte': { count: 1, why: CALLER_CLOSES },
 	'lib/components/PlatePhotoLogger.svelte': { count: 1, why: CALLER_CLOSES },
 	'lib/components/RaceListingEditor.svelte': { count: 1, why: CALLER_CLOSES },
@@ -393,72 +388,19 @@ const SAVE_LEAVES: Record<string, { count: number; why: string }> = {
 /// Save and send buttons not judged yet, in files other open pull requests
 /// hold. A count may only go down.
 const SAVES_DISABLING: Record<string, number> = {
-	'lib/components/CheckpointManager.svelte': 1,
-	'lib/components/ClubEditor.svelte': 1,
 	'lib/components/CourseAlerts.svelte': 1,
-	'lib/components/EventEditor.svelte': 1,
-	'lib/components/GroupRunForm.svelte': 1,
-	'lib/components/GymEditor.svelte': 1,
 	'lib/components/NearYouSection.svelte': 1,
-	'lib/components/OrganiserDisputeAction.svelte': 1,
-	'lib/components/PlanMetaEditor.svelte': 1,
 	'lib/components/RouteMarkerEditor.svelte': 1,
-	'lib/components/RoutineEditor.svelte': 1,
-	'lib/components/SessionPlanEditor.svelte': 1,
-	'routes/clubs/[slug]/+page.svelte': 1,
 	'routes/clubs/[slug]/events/[id]/+page.svelte': 3,
-	'routes/nutrition/+page.svelte': 2,
-	'routes/routes/[id]/+page.svelte': 2,
-	'routes/runs/[id]/+page.svelte': 2,
-	'routes/sessions/[id]/+page.svelte': 1,
-	'routes/settings/account/waiting/+page.svelte': 1,
-	'routes/settings/devices/+page.svelte': 2,
-	'routes/settings/gear/+page.svelte': 2,
+	'routes/routes/[id]/+page.svelte': 1,
 };
 
 const UNMIGRATED: Record<string, number> = {
-	'lib/components/CourseAlerts.svelte': 2,
-	'lib/components/EventEditor.svelte': 2,
-	'lib/components/GymEditor.svelte': 2,
-	'lib/components/GymSessionRunner.svelte': 1,
-	'lib/components/NearYouSection.svelte': 1,
-	'lib/components/RaceCourseTools.svelte': 2,
-	'lib/components/RouteConditions.svelte': 1,
-	'lib/components/RouteMarkerEditor.svelte': 1,
-	'lib/components/RoutePhotos.svelte': 1,
-	'lib/components/RoutineEditor.svelte': 2,
-	'lib/components/SegmentsPanel.svelte': 3,
-	'lib/components/SessionPlanEditor.svelte': 2,
-	'lib/components/SocialDiscover.svelte': 1,
-	'lib/components/StravaClubsSection.svelte': 1,
-	'routes/challenges/[id]/+page.svelte': 1,
-	'routes/clubs/[slug]/+page.svelte': 5,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 6,
-	'routes/gym/routines/[id]/+page.svelte': 1,
-	'routes/gym/routines/library/[id]/+page.svelte': 1,
-	'routes/history/+page.svelte': 1,
-	'routes/nutrition/+page.svelte': 5,
-	'routes/nutrition/targets/+page.svelte': 2,
-	'routes/plans/[id]/+page.svelte': 1,
-	'routes/plans/library/[id]/+page.svelte': 1,
-	'routes/races/+page.svelte': 1,
-	'routes/routes/[id]/+page.svelte': 3,
-	'routes/runs/[id]/+page.svelte': 3,
-	'routes/segments/[id]/+page.svelte': 2,
-	'routes/sessions/[id]/+page.svelte': 2,
-	'routes/settings/account/waiting/+page.svelte': 1,
-	'routes/settings/devices/+page.svelte': 1,
-	'routes/settings/gear/+page.svelte': 1,
-	'routes/settings/privacy/+page.svelte': 1,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 1,
 };
 
-/// Openers in files other open pull requests hold. A count may only go down.
-const OPENERS: Record<string, number> = {
-	'lib/components/RouteConditions.svelte': 1,
-	'lib/components/RouteMarkerEditor.svelte': 2,
-	'lib/components/RoutePhotos.svelte': 1,
-	'lib/components/StravaClubsSection.svelte': 1,
-};
+/// Openers not moved yet. A count may only go down.
+const OPENERS: Record<string, number> = {};
 
 const OPENER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 	'lib/components/FoodLogEditor.svelte': { count: 1, why: 'picking a food focuses its portion field once the food is read' },
@@ -467,49 +409,31 @@ const OPENER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 /// Buttons that close the form they are in and drop focus, not moved yet. A
 /// count may only go down.
 const CLOSERS: Record<string, number> = {
-	'lib/components/CoachPlanEditCard.svelte': 1,
-	'lib/components/CourseAlerts.svelte': 1,
-	'lib/components/ImportRoute.svelte': 1,
-	'lib/components/NearYouSection.svelte': 1,
-	'lib/components/RouteConditions.svelte': 1,
-	'lib/components/RouteMarkerEditor.svelte': 1,
-	'lib/components/RoutePhotos.svelte': 3,
-	'lib/components/SessionPlanEditor.svelte': 2,
-	'lib/components/StravaClubsSection.svelte': 2,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 3,
-	'routes/routes/[id]/+page.svelte': 2,
-	'routes/runs/[id]/+page.svelte': 2,
-	'routes/settings/devices/+page.svelte': 2,
+	'lib/components/RoutePhotos.svelte': 1,
+	'lib/components/StravaClubsSection.svelte': 1,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 1,
+	'routes/routes/[id]/+page.svelte': 1,
 };
 
 const CLOSER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 	'lib/components/FoodLogEditor.svelte': { count: 2, why: 'unpick puts focus back on the food that was picked' },
+	'routes/settings/devices/+page.svelte': { count: 2, why: 'the form is in a dialog, which hands focus back' },
 };
 
 /// Approve, decline, apply and attach buttons that disable themselves, not
 /// moved yet. A count may only go down.
-const ANSWERS_DISABLING: Record<string, number> = {
-	'lib/components/CoachPlanEditCard.svelte': 1,
-	'lib/components/CourseGateEditor.svelte': 1,
-	'lib/components/PlanAiAdjust.svelte': 1,
-	'lib/components/RaceCourseTools.svelte': 3,
-	'routes/clubs/[slug]/+page.svelte': 1,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 4,
-	'routes/plans/[id]/+page.svelte': 3,
-};
+const ANSWERS_DISABLING: Record<string, number> = {};
 const ANSWER_LEAVES: Record<string, { count: number; why: string }> = {
 	'routes/admin/club-verification/+page.svelte': { count: 1, why: CLOSES_DIALOG },
 	'routes/messages/[[id]]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
 	'routes/messages/group/[id]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
 	'routes/oauth/consent/+page.svelte': { count: 1, why: LEAVES_PAGE },
+	'routes/plans/[id]/+page.svelte': { count: 1, why: CLOSES_DIALOG },
 };
 
 /// Fields in files other open pull requests hold. A count may only go down.
 const FIELDS_DISABLING: Record<string, number> = {
-	'lib/components/RoutePhotos.svelte': 1,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 2,
-	'routes/plans/[id]/+page.svelte': 3,
-	'routes/routes/[id]/+page.svelte': 4,
+	'routes/plans/[id]/+page.svelte': 1,
 };
 
 const BUTTON_STARTS_IT = 'a button starts the request, so focus is on the button';
@@ -523,6 +447,7 @@ const FIELD_NEVER_HOLDS: Record<string, { count: number; why: string }> = {
 	'lib/components/RunShareImageDialog.svelte': { count: 1, why: BUTTON_STARTS_IT },
 	'routes/coaching/athletes/[id]/+page.svelte': { count: 1, why: BUTTON_STARTS_IT },
 	'routes/settings/integrations/+page.svelte': { count: 1, why: BUTTON_STARTS_IT },
+	'routes/clubs/[slug]/events/[id]/+page.svelte': { count: 1, why: 'the file input is hidden; the button beside it opens it' },
 };
 
 function svelteFiles(dir: string, out: string[] = []): string[] {

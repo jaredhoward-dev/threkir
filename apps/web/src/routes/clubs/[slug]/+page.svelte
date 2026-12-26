@@ -65,6 +65,7 @@
 	import type { OfficialFlag, Route, TrainingPlan, SessionPlan } from '#lib/types.ts';
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DangerZone from '#lib/components/DangerZone.svelte';
 	import EventEditor from '#lib/components/EventEditor.svelte';
@@ -216,8 +217,10 @@
 	// has not necessarily propagated yet, so a recursive pass that re-read it
 	// could see the uuid again, forward again, and never settle — leaving the
 	// canonical URL on screen with the club still null.
-	async function load(target: string = slug) {
-		loading = true;
+	/// `inPlace` keeps the page up while it reads, so deciding a join request
+	/// can hand focus to the next one (decisions § 3424).
+	async function load(target: string = slug, { inPlace = false } = {}) {
+		loading = !inPlace;
 		loadError = null;
 		const clubRead = await fetchClubBySlug(target);
 		if (!clubRead.error && clubRead.club?.kind === 'host') {
@@ -334,6 +337,8 @@
 		gymRoutineTemplates = gr.routines;
 	}
 
+	const OPEN_TAB = '[role="tab"][aria-selected="true"]';
+
 	async function retryRoutes() {
 		if (!club || sectionRetrying) return;
 		sectionRetrying = true;
@@ -380,9 +385,13 @@
 		}
 	}
 
+	let membersShown = 0;
+	const firstAddedMember = () => document.querySelectorAll<HTMLElement>('.member-list .member-link')[membersShown];
+
 	async function loadMoreMembers() {
 		if (!club || membersLoadingMore || !membersHasMore || !membersNext) return;
 		membersLoadingMore = true;
+		membersShown = members.length;
 		try {
 			const more = await fetchClubMembers(club.id, {
 				limit: ROSTER_PAGE_SIZE,
@@ -720,7 +729,7 @@
 		pendingBusy = new Set(pendingBusy).add(userId);
 		try {
 			await approveMember(club.id, userId);
-			await load();
+			await load(slug, { inPlace: true });
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastApproveFailed', { error: errorCopy(e, tr, 'clubHome.toastApproveFailed') }), 'error');
 		} finally {
@@ -739,7 +748,7 @@
 				club.id,
 				pending.map((p) => p.user_id)
 			);
-			await load();
+			await load(slug, { inPlace: true });
 			showToast(tr('clubHome.toastApprovedAll'));
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastApproveAllFailed', { error: errorCopy(e, tr, 'clubHome.toastApproveAllFailed') }), 'error');
@@ -755,7 +764,7 @@
 		pendingBusy = new Set(pendingBusy).add(userId);
 		try {
 			await rejectMember(club.id, userId);
-			await load();
+			await load(slug, { inPlace: true });
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastRejectFailed', { error: errorCopy(e, tr, 'clubHome.toastRejectFailed') }), 'error');
 		} finally {
@@ -838,7 +847,7 @@
 
 	function confirmRegenerate() {
 		showRegenConfirm = false;
-		void writeInviteToken();
+		return writeInviteToken();
 	}
 
 	async function writeInviteToken() {
@@ -1037,7 +1046,7 @@
 	<div class="not-found" role="alert" data-testid="club-load-error">
 		<h2>{tr('clubHome.loadErrorTitle')}</h2>
 		<p>{tr('clubHome.loadErrorBody')}</p>
-		<button class="btn-secondary" onclick={() => load()}>{tr('clubHome.retry')}</button>
+		<button class="btn-secondary" onclick={handsFocus(() => load(), ['[data-testid="club-load-error"] button', '#main-content h1'])}>{tr('clubHome.retry')}</button>
 	</div>
 {:else if !club}
 	<div class="not-found">
@@ -1266,7 +1275,7 @@
 				<div class="admin-card-title">
 					<span class="material-symbols" aria-hidden="true">error</span>
 					<strong>{tr('clubHome.pendingLoadFailed', { error: pendingError })}</strong>
-					<button class="btn-secondary btn-sm approve-all" type="button" onclick={retryPending} disabled={pendingRetrying}>
+					<button class="btn-secondary btn-sm approve-all" type="button" onclick={handsFocus(retryPending, ['.pending-row .btn-primary', '#main-content h1'])} aria-disabled={pendingRetrying}>
 						{tr('clubHome.retry')}
 					</button>
 				</div>
@@ -1280,8 +1289,8 @@
 						<button
 							class="btn-secondary btn-sm approve-all"
 							type="button"
-							onclick={approveAll}
-							disabled={approvingAll}
+							onclick={handsFocus(approveAll)}
+							aria-disabled={approvingAll}
 						>
 							{approvingAll ? tr('clubHome.approving') : tr('clubHome.approveAll')}
 						</button>
@@ -1295,7 +1304,7 @@
 								<strong>{shownName(p.display_name, p.user_id)}</strong>
 								<span class="when">{tr('clubHome.requestedRelative', { time: fmtRelative(p.joined_at ?? new Date().toISOString()) })}</span>
 							</div>
-							<button class="btn-primary btn-sm" onclick={() => approve(p.user_id)} disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
+							<button class="btn-primary btn-sm" onclick={handsFocusToNext(() => approve(p.user_id), '.pending-row .btn-primary')} aria-disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
 							<button class="btn-ghost" onclick={() => (rejectingMemberId = p.user_id)} disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.reject')}</button>
 						</div>
 					{/each}
@@ -1429,7 +1438,7 @@
 						rows="3"
 						maxlength={lengthLimit('club_posts.body')}
 					></textarea>
-					<button class="btn-primary" type="submit" disabled={!draftPost.trim() || postingBusy}>
+					<button class="btn-primary" type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
 						{postingBusy ? tr('clubHome.posting') : tr('clubHome.post')}
 					</button>
 				</form>
@@ -1685,7 +1694,7 @@
 					data-testid="club-routes-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={retryRoutes} disabled={sectionRetrying}>
+						<button class="btn btn-primary" type="button" onclick={handsFocus(retryRoutes, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1788,7 +1797,7 @@
 					data-testid="club-templates-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={retryTemplates} disabled={sectionRetrying}>
+						<button class="btn btn-primary" type="button" onclick={handsFocus(retryTemplates, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1987,7 +1996,7 @@
 				</div>
 				{#if membersHasMore}
 					<div class="load-more">
-						<button class="btn btn-outline" onclick={loadMoreMembers} disabled={membersLoadingMore}>
+						<button class="btn btn-outline" onclick={handsFocus(loadMoreMembers, firstAddedMember)} aria-disabled={membersLoadingMore}>
 							{membersLoadingMore ? tr('profile.loadingShort') : tr('profile.loadMore')}
 						</button>
 					</div>

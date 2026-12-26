@@ -95,6 +95,7 @@
 	import type { FoodMacros } from '#lib/nutrition/food_search.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatDecimal, formatInteger } from '#lib/format/number.ts';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -1077,7 +1078,7 @@
 				<strong>{m('nutrition.loadFailed')}</strong>
 				{#if loadError}<span class="load-error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" type="button" onclick={() => void load()}>{m('nutrition.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(() => load(), ['[data-testid="nutrition-load-error"] button', '#main-content h1'])}>{m('nutrition.retry')}</button>
 		</div>
 	{:else}
 		<section class="card-elevated rings-card" data-testid="macro-rings">
@@ -1316,7 +1317,7 @@
 				<p class="section-hint">
 					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
 					{m('nutrition.templatesLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadTemplates()}>{m('nutrition.templatesRetry')}</button>
+					<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(loadTemplates, '[data-testid="meal-templates"] h2')}>{m('nutrition.templatesRetry')}</button>
 				</p>
 			</section>
 		{:else if templates.length > 0}
@@ -1357,7 +1358,7 @@
 				<p class="section-hint">
 					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
 					{m('nutrition.recipesLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadRecipes()}>{m('nutrition.templatesRetry')}</button>
+					<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(loadRecipes, '[data-testid="recipes"] h2')}>{m('nutrition.templatesRetry')}</button>
 				</p>
 			</section>
 		{:else if recipes.length > 0}
@@ -1413,7 +1414,7 @@
 				<p class="section-hint" role="alert" data-testid="water-load-failed">
 					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
 					{m('nutrition.waterLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadWater(viewDate)}>{m('nutrition.retry')}</button>
+					<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(() => loadWater(viewDate), '[data-testid="add-water"]')}>{m('nutrition.retry')}</button>
 				</p>
 			{:else}
 				<div class="water-controls">
@@ -1630,7 +1631,7 @@
 		</label>
 		<div class="save-meal-actions">
 			<button class="btn btn-outline" type="button" onclick={() => (showSaveMeal = false)}>{m('nutrition.cancel')}</button>
-			<button class="btn btn-primary" type="submit" disabled={savingMeal || mealEntries.length === 0} data-testid="confirm-save-meal">
+			<button class="btn btn-primary" type="submit" disabled={mealEntries.length === 0} aria-disabled={savingMeal} data-testid="confirm-save-meal">
 				{m('nutrition.saveTemplate')}
 			</button>
 		</div>
@@ -1678,7 +1679,7 @@
 		<p class="section-hint">{m('nutrition.recipeServingsHint')}</p>
 		<div class="save-meal-actions">
 			<button class="btn btn-outline" type="button" onclick={() => (showSaveRecipe = false)}>{m('nutrition.cancel')}</button>
-			<button class="btn btn-primary" type="submit" disabled={savingRecipe || mealEntries.length === 0} data-testid="confirm-save-recipe">
+			<button class="btn btn-primary" type="submit" disabled={mealEntries.length === 0} aria-disabled={savingRecipe} data-testid="confirm-save-recipe">
 				{m('nutrition.saveRecipe')}
 			</button>
 		</div>

@@ -5,6 +5,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { effective, updateUniversal } from '#lib/settings/settings.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import {
 		setDiscoverableArea,
@@ -255,7 +256,7 @@
 					onchange={() => prefs.save({ discoverable_nearby: discoverableNearby })}
 				/>
 				<div id={settingRowId('prefs.nearbyAreaLabel')} class="nearby-area">
-					<span class="label-text">{m('prefs.nearbyAreaLabel')}</span>
+					<label class="label-text" for="nearby-area-input">{m('prefs.nearbyAreaLabel')}</label>
 					<p class="hint" id="nearby-area-status" data-testid="nearby-area-status">
 						{nearbyAreaLabel
 							? m('prefs.nearbyAreaCurrent', { label: nearbyAreaLabel })
@@ -263,10 +264,10 @@
 					</p>
 					<div class="nearby-area-row">
 						<input
+							id="nearby-area-input"
 							type="text"
 							bind:value={nearbyAreaInput}
 							placeholder={m('prefs.nearbyAreaPlaceholder')}
-							aria-label={m('prefs.nearbyAreaLabel')}
 							aria-describedby="nearby-area-status"
 						/>
 						<button
@@ -281,8 +282,8 @@
 							<button
 								type="button"
 								class="btn btn-outline btn-sm"
-								disabled={nearbySavingArea}
-								onclick={clearNearbyArea}
+								aria-disabled={nearbySavingArea}
+								onclick={handsFocus(clearNearbyArea, '.nearby-area-row input')}
 							>
 								{m('prefs.nearbyAreaClear')}
 							</button>
@@ -407,7 +408,7 @@
 	onconfirm={() => {
 		const idx = removeZoneIdx;
 		removeZoneIdx = null;
-		if (idx !== null) removeZone(idx);
+		if (idx !== null) return removeZone(idx);
 	}}
 	oncancel={() => (removeZoneIdx = null)}
 	danger

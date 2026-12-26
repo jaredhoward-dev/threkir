@@ -11,6 +11,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import { metricName } from '#lib/metrics/metric_name.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { getWeightUnit, parseWeight, weightInputValue, weightUnitLabel } from '#lib/format/units.svelte.ts';
 	import type { PrefillExercise } from '#lib/gym/gym_routine.ts';
 	import {
@@ -155,7 +156,11 @@
 		return t(`gym.routine.progression.${s}`);
 	}
 
+	/// The buttons a save, a conflict and its answers swap between.
+	const SAVE_ROW = ['[data-testid="routine-load-latest"]', '[data-testid="routine-save"]'];
+
 	async function keepMine() {
+		if (saving) return;
 		if (conflict?.kind !== 'changed') return;
 		baseModifiedAt = conflict.lastModifiedAt;
 		await save();
@@ -184,6 +189,7 @@
 	}
 
 	async function save() {
+		if (saving) return;
 		if (title.trim() === '') {
 			error = t('gym.routine.editor.needTitle');
 			return;
@@ -319,7 +325,8 @@
 						<button
 							class="icon-btn"
 							type="button"
-							onclick={() => removeExercise(ei)}
+							data-remove="exercise"
+							onclick={handsFocusToNext(() => removeExercise(ei), '[data-remove="exercise"]')}
 							aria-label={t('gym.editor.removeExercise')}
 						>
 							<span class="material-symbols" aria-hidden="true">close</span>
@@ -474,7 +481,8 @@
 							<button
 								class="icon-btn"
 								type="button"
-								onclick={() => removeSet(ei, si)}
+								data-remove="set-{ei}"
+								onclick={handsFocusToNext(() => removeSet(ei, si), `[data-remove="set-${ei}"]`)}
 								aria-label={t('gym.editor.removeSet')}
 							>
 								<span class="material-symbols" aria-hidden="true">remove</span>
@@ -645,6 +653,7 @@
 			<p class="form-error" role="alert">{error}</p>
 		{/if}
 
+	</fieldset>
 		{#if conflict}
 			<div class="conflict" role="alert" data-testid="routine-conflict">
 				<strong>
@@ -668,8 +677,8 @@
 				<button
 					class="btn btn-outline"
 					type="button"
-					onclick={loadLatest}
-					disabled={saving}
+					onclick={handsFocus(loadLatest, SAVE_ROW)}
+					aria-disabled={saving}
 					data-testid="routine-load-latest"
 				>
 					{t('session.loadLatest')}
@@ -677,8 +686,8 @@
 				<button
 					class="btn btn-primary"
 					type="button"
-					onclick={keepMine}
-					disabled={saving}
+					onclick={handsFocus(keepMine, SAVE_ROW)}
+					aria-disabled={saving}
 					data-testid="routine-keep-mine"
 				>
 					{t('session.keepMine')}
@@ -687,15 +696,14 @@
 				<button
 					class="btn btn-primary"
 					type="button"
-					onclick={save}
-					disabled={saving}
+					onclick={handsFocus(save, SAVE_ROW)}
+					aria-disabled={saving}
 					data-testid="routine-save"
 				>
 					{conflict ? t('gym.routine.editor.saveAsNew') : t('gym.routine.editor.save')}
 				</button>
 			{/if}
 		</div>
-	</fieldset>
 </div>
 
 <style>

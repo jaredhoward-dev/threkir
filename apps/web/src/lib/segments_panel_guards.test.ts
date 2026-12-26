@@ -225,7 +225,7 @@ test('/segments/[id] cannot strand the page on a failed segment fetch', () => {
 	);
 	assert.match(
 		source,
-		/onclick=\{\(\) => void loadSegment\(\)\}/,
+		/onclick=\{handsFocus\(loadSegment,/,
 		'the failure branch must offer a retry',
 	);
 });
