@@ -131,6 +131,20 @@ export function noteIncompleteArchive(
 		: [];
 }
 
+/**
+ * What a restore may add to a copy the account already has, and only where the
+ * copy has none. Nothing here is a value the runner types.
+ */
+export const RUN_FILL_COLUMNS = [
+	'track_url',
+	'hr_series_url',
+	'route_id',
+	'event_id',
+	'race_listing_id'
+] as const;
+export type RunFillColumn = (typeof RUN_FILL_COLUMNS)[number];
+export type RunFill = Partial<Record<RunFillColumn, string>>;
+
 /** The rows an account already has, which decide the id a restored row gets. */
 export interface OwnedRows {
 	runIds: ReadonlySet<string>;
@@ -142,6 +156,8 @@ export interface OwnedRows {
 	runIdentities: readonly RunIdentity[];
 	/** When a backup brought each run back, for the runs one did. */
 	restoredAtByRunId: ReadonlyMap<string, string>;
+	/** Which of {@link RUN_FILL_COLUMNS} each run has a value in. */
+	filledByRunId: ReadonlyMap<string, ReadonlySet<RunFillColumn>>;
 	routeIds: ReadonlySet<string>;
 	gymWorkoutIds: ReadonlySet<string>;
 	foodIds: ReadonlySet<string>;
@@ -158,16 +174,19 @@ export function deadRunLink(error: unknown): 'route_id' | 'race_listing_id' | 'e
 	return m ? (m[1] as 'route_id' | 'race_listing_id' | 'event_id') : null;
 }
 
-async function upsertRunWithoutDeadLinks(backend: RestoreBackend, row: JsonObject): Promise<boolean> {
+async function sendWithoutDeadLinks<Row extends JsonObject | RunFill>(
+	send: (row: Row) => Promise<boolean>,
+	row: Row
+): Promise<boolean> {
 	let next = row;
 	for (;;) {
 		try {
-			return await backend.upsertRun(next);
+			return await send(next);
 		} catch (e) {
 			const link = deadRunLink(e);
 			if (link === null || !(link in next)) throw e;
 			next = { ...next };
-			delete next[link];
+			delete (next as JsonObject)[link];
 		}
 	}
 }
@@ -201,6 +220,8 @@ export interface RestoreBackend {
 	 * deleted, found by its id or by its `external_id`.
 	 */
 	upsertRun(row: JsonObject): Promise<boolean>;
+	/** Set only these columns of a run already held. False when it is gone. */
+	fillRun(id: string, fill: RunFill): Promise<boolean>;
 	upsertRoute(row: JsonObject): Promise<void>;
 	/**
 	 * Returns the subset of `ids` that exist in the destination
@@ -277,6 +298,7 @@ const NOTHING_OWNED: OwnedRows = {
 	runIdByExternalId: new Map(),
 	runIdentities: [],
 	restoredAtByRunId: new Map(),
+	filledByRunId: new Map(),
 	routeIds: new Set(),
 	gymWorkoutIds: new Set(),
 	foodIds: new Set()
@@ -322,13 +344,15 @@ export async function restoreOrchestrate(
 	const foreign = owner !== null && owner !== userId;
 	result.copied = foreign;
 	const owned = hasRows(parsed) ? await backend.fetchOwned() : NOTHING_OWNED;
-	// A copy already here is written onto whichever account the file is from: the
-	// phone's CSV import saves a run of this account under its copy's id too
-	// (decisions § 3378).
-	const idFor = async (original: string, held: ReadonlySet<string>): Promise<string> => {
-		if (held.has(original)) return original;
+	const idFor = async (original: string, held: ReadonlySet<string>): Promise<string> =>
+		foreign && !held.has(original) ? restoredCopyId(userId, original) : original;
+	// The phone's CSV import saves a run of this very account under its copy's id
+	// (decisions § 3378), so a copy that is here or in Recently deleted is the
+	// run, whichever account the file is from.
+	const runIdFor = async (original: string): Promise<string> => {
+		if (owned.runIds.has(original)) return original;
 		const copy = await restoredCopyId(userId, original);
-		return foreign || held.has(copy) ? copy : original;
+		return foreign || owned.runIds.has(copy) || owned.trashedRunIds.has(copy) ? copy : original;
 	};
 
 	// Profile + settings first — later rows may reference preferences.
@@ -422,7 +446,7 @@ export async function restoreOrchestrate(
 				continue;
 			}
 			const origId = r.id as string;
-			const newId = await idFor(origId, owned.runIds);
+			const newId = await runIdFor(origId);
 			const holder =
 				typeof r.external_id === 'string' ? owned.runIdByExternalId.get(r.external_id) : undefined;
 			const here = owned.runIds.has(newId);
@@ -446,8 +470,14 @@ export async function restoreOrchestrate(
 				continue;
 			}
 
+			// The copy may have been edited since, so it only gains what it lacks. A
+			// file it has is not sent either: it would replace the one in Storage.
+			const filling = here && newId !== origId;
+			const has: ReadonlySet<RunFillColumn> =
+				(filling ? owned.filledByRunId.get(newId) : undefined) ?? new Set();
+
 			let trackUrl: string | undefined;
-			const trackBytes = await parsed.getTrackBytes(origId);
+			const trackBytes = has.has('track_url') ? null : await parsed.getTrackBytes(origId);
 			if (trackBytes) {
 				const path = `${userId}/${newId}.json.gz`;
 				try {
@@ -460,7 +490,7 @@ export async function restoreOrchestrate(
 			}
 
 			let hrSeriesUrl: string | undefined;
-			const hrBytes = consented ? await parsed.getHrBytes(origId) : null;
+			const hrBytes = consented && !has.has('hr_series_url') ? await parsed.getHrBytes(origId) : null;
 			if (hrBytes) {
 				const path = `${userId}/${newId}.hr.json.gz`;
 				try {
@@ -475,6 +505,38 @@ export async function restoreOrchestrate(
 				typeof r.event_id === 'string' && validEventIds.has(r.event_id)
 					? r.event_id
 					: null;
+			const route = typeof r.route_id === 'string' ? routeIds.get(r.route_id) : undefined;
+
+			if (filling) {
+				const offered: Record<RunFillColumn, unknown> = {
+					track_url: trackUrl,
+					hr_series_url: hrSeriesUrl,
+					route_id: route ?? r.route_id,
+					event_id: eventId,
+					race_listing_id: r.race_listing_id
+				};
+				const fill: RunFill = {};
+				for (const key of RUN_FILL_COLUMNS) {
+					const value = offered[key];
+					if (!has.has(key) && typeof value === 'string' && value !== '') fill[key] = value;
+				}
+				let filled = false;
+				try {
+					const still = await sendWithoutDeadLinks(async (next: RunFill) => {
+						filled = Object.keys(next).length > 0;
+						return !filled || (await backend.fillRun(newId, next));
+					}, fill);
+					if (!still) {
+						result.runsInTrash++;
+						if (trackUrl !== undefined) result.tracksUploaded--;
+					} else if (filled) result.runsImported++;
+					else result.runsAlreadyHere++;
+				} catch (e) {
+					warn(result, { kind: 'run', itemId: origId, error: e });
+				}
+				i++;
+				continue;
+			}
 
 			const { activity_type, metadata: archived } = coalesceRunActivity(r);
 			// The database announces a run it has not seen before. Stamped, one
@@ -508,14 +570,13 @@ export async function restoreOrchestrate(
 			if (hrSeriesUrl !== undefined) row.hr_series_url = hrSeriesUrl;
 			else delete row.hr_series_url;
 			if (owned.runIds.has(newId)) for (const key of AUDIENCE_COLUMNS) delete row[key];
-			const route = typeof r.route_id === 'string' ? routeIds.get(r.route_id) : undefined;
 			if (route !== undefined) row.route_id = route;
 
 			const known = keepKnownColumns(row, RUN_RESTORE_COLUMNS);
 			for (const name of known.dropped) droppedRunColumns.add(name);
 
 			try {
-				if (await upsertRunWithoutDeadLinks(backend, known.row)) {
+				if (await sendWithoutDeadLinks((next: JsonObject) => backend.upsertRun(next), known.row)) {
 					result.runsImported++;
 				} else {
 					result.runsInTrash++;
