@@ -141,13 +141,17 @@
 	   between them is a monotone luminance ladder — the same bargain as the
 	   zone bands. Index order is the ladder, coolest first:
 	   easy/recovery, long/race, tempo, marathon pace, interval/walk-run, rest.
-	   kind-1 -> kind-6 on the page: 15.28 / 11.38 / 8.62 / 6.55 / 4.93 / 3.74. */
+	   kind-1 -> kind-6 on the page: 16.08 / 11.98 / 9.10 / 6.89 / 5.73 / 4.80.
+	   The same six draw a park's course lines over map tiles, so the palest
+	   also owes 3:1 on light-basemap water (#AAD3DF), which is 4.81:1 on
+	   white; that floor, not the page, is what sets kind-6, and kind-5 sits
+	   one ladder step above it (decisions § 3343). */
 	--kind-1: #032122;
 	--kind-2: #13345B;
 	--kind-3: #6C2C68;
 	--kind-4: #774F05;
-	--kind-5: #C72F20;
-	--kind-6: #7E7B8B;
+	--kind-5: #BF2517;
+	--kind-6: #706D7D;
 
 	--color-accent-orange: #F08A5D;
 	--color-accent-pink: #E8B89A;

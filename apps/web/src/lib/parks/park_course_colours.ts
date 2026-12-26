@@ -7,7 +7,7 @@
 // park_course_colours.test.ts holds them to app.css.
 
 export const PARK_COURSE_LINE_COLOURS = {
-	light: ['#032122', '#13345B', '#6C2C68', '#774F05', '#C72F20', '#7E7B8B'],
+	light: ['#032122', '#13345B', '#6C2C68', '#774F05', '#BF2517', '#706D7D'],
 	dark: ['#DBF8F9', '#CAE0FC', '#E7BCE2', '#E9AC4F', '#ED8B84', '#9794A5'],
 } as const;
 
