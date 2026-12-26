@@ -30,6 +30,7 @@
     "connected_app_levels": { "enabled": false },
     "recently_deleted": { "enabled": false },
     "recently_deleted_runs": { "enabled": false },
+    "strava_deletes": { "enabled": false },
     "data_export_expired_notice": { "enabled": false },
     "mcp_gear": { "enabled": false },
     "mcp_gear_edit": { "enabled": false },

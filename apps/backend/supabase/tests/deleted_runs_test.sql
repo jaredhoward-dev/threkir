@@ -203,7 +203,7 @@ select is(
         'runs_award_achievements_insert', 'runs_clear_deletions', 'runs_drop_change_requests', 'runs_enqueue_climb_insert',
         'runs_enqueue_match_job_trigger',
         'runs_enqueue_motion_insert', 'runs_enqueue_safety_finish', 'runs_enqueue_segment_match', 'runs_enqueue_watch_distance_recompute',
-        'runs_health_hr_gate', 'runs_import_recompute_challenges_insert', 'runs_keep_import_provenance', 'runs_lock_caller',
+        'runs_follow_strava_activity', 'runs_health_hr_gate', 'runs_import_recompute_challenges_insert', 'runs_keep_import_provenance', 'runs_lock_caller',
         'runs_lock_owner', 'runs_maintain_route_run_count', 'runs_match_plan_workouts_delete', 'runs_match_plan_workouts_insert',
         'runs_normalize_audience', 'runs_normalize_safety_audience', 'runs_personal_records_delete', 'runs_personal_records_insert',
         'runs_record_deletions', 'runs_require_consent', 'runs_road_distance_matches_track', 'runs_stamp_updated_at', 'trg_notify_run_completed'],

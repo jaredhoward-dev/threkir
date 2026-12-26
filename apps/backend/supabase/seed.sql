@@ -3309,6 +3309,9 @@ insert into private.feature_flags (name, enabled) values ('recently_deleted', tr
 -- Runs have a switch of their own (20280501100000, decisions § 3224).
 insert into private.feature_flags (name, enabled) values ('recently_deleted_runs', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+-- And so has removing a run deleted on Strava (20280628140200, decisions § 3412).
+insert into private.feature_flags (name, enabled) values ('strava_deletes', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
 -- ─────────────── Exercise demonstrations (20280612100000) ───────────────
 --
