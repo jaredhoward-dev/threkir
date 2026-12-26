@@ -182,13 +182,25 @@ Deno.test('occurrence cancel: authority, then the Stripe gate, then the cancel, 
 
 Deno.test('occurrence cancel selects exactly the statuses the DB guard refuses a client cancel over', () => {
   assert(
-    /\.in\('status', \[\.\.\.OCCURRENCE_CANCEL_STATUSES\]\)/.test(occurrenceBody()),
+    /\.in\('status', \[\.\.\.OCCURRENCE_CANCEL_STATUSES\]\)/.test(fnBody('planOccurrenceOrders')),
     'the occurrence order read must use OCCURRENCE_CANCEL_STATUSES',
   );
   const sqlList = GUARD_SQL.match(/o\.status in \(([^)]*)\)/);
   assert(sqlList, 'guard_paid_occurrence_cancel no longer filters on o.status');
   const sqlStatuses = [...sqlList[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
   assertEquals(sqlStatuses, [...OCCURRENCE_CANCEL_STATUSES].sort());
+});
+
+Deno.test('occurrence cancel reads the orders again once the date is off, before it refunds', () => {
+  // An order paid between the first read and the exception was seated by a
+  // webhook that saw no exception, and only this read finds it (decisions § 3406).
+  const body = occurrenceBody();
+  const read = 'await planOccurrenceOrders(service, eventId, instanceStart)';
+  const first = body.indexOf(read);
+  const again = body.lastIndexOf(read);
+  assert(first !== -1 && first < body.indexOf(".from('event_exceptions')"));
+  assert(again > body.indexOf(".from('event_exceptions')") && again < body.indexOf('await settleOrders('));
+  assert(body.slice(again).startsWith(`${read} ?? planned;`), 'a failed second read must keep the first plan');
 });
 
 Deno.test('an occurrence cancel with a failed refund is reported, not swallowed', () => {
