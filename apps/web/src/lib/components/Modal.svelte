@@ -2,6 +2,12 @@
 	// Open modals, oldest first. Each listens on the window, so without this a
 	// key pressed in a confirm would also close the form it was asked from.
 	const openModals: symbol[] = [];
+
+	/// Whether a dialog is up, for a page-wide shortcut that must leave its keys
+	/// alone: a listener on the document runs before the dialog's own.
+	export function modalOpen(): boolean {
+		return openModals.length > 0;
+	}
 </script>
 
 <script lang="ts">

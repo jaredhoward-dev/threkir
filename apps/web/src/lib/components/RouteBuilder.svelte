@@ -5,6 +5,7 @@
 	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import MapSearchBar from '#lib/components/MapSearchBar.svelte';
+	import { modalOpen } from '#lib/components/Modal.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV, PUBLIC_TILE_STYLE_URL } from '$app/env/public';
@@ -2428,7 +2429,7 @@
 		// Keyboard shortcuts
 		keyHandler = (e: KeyboardEvent) => {
 			// Don't trigger shortcuts when typing in search
-			if (e.target instanceof HTMLInputElement) return;
+			if (e.target instanceof HTMLInputElement || modalOpen()) return;
 
 			if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
 				e.preventDefault();
