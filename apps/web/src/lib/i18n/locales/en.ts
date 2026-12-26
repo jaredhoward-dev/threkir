@@ -3574,6 +3574,7 @@ export const en = {
 	"importRoute.failedToParse": "Failed to parse file",
 	"importRoute.unsupportedFormat": "This file type isn't supported. Use GPX, KML, KMZ, GeoJSON or TCX.",
 	"importRoute.noRouteInFile": "This file has no route or track to import.",
+	"importRoute.fileDamaged": "This file is damaged or was cut off, so nothing was imported. Export or download it again.",
 	"importRoute.kmzNoKml": "This KMZ archive has no KML file inside.",
 	"importRoute.selectAtLeastOne": "Select at least one route to import.",
 	"importRoute.failedToSave": "Failed to save route",

@@ -10,8 +10,9 @@ import { gzipSync } from 'node:zlib';
 
 import JSZip from 'jszip';
 
+import { AppError } from '../core/app_error';
 import { parseActivityFile, parseRouteFile } from './import';
-import { importStravaZip, type StravaArchiveStore, type StravaRunInput } from './strava-zip';
+import { importStravaZip, type ExistingRun, type StravaArchiveStore, type StravaRunInput } from './strava-zip';
 import { installDomParser } from './xml_test_dom';
 
 installDomParser();
@@ -60,13 +61,17 @@ async function zipOf(files: Record<string, string | Uint8Array>): Promise<Blob> 
 class Account implements StravaArchiveStore {
 	saved: StravaRunInput[] = [];
 	signedIn = () => true;
-	existingRuns = async () => [];
+	here: ExistingRun[] = [];
+	attached: string[] = [];
+	existingRuns = async () => this.here;
 	shoes = async () => [];
 	saveRun = async (input: StravaRunInput) => {
 		this.saved.push(input);
 		return { id: `run-${this.saved.length}`, trackUploaded: input.track !== undefined, heartRateDropped: false };
 	};
-	attachTrack = async () => {};
+	attachTrack = async (runId: string) => {
+		this.attached.push(runId);
+	};
 	addPhoto = async () => {};
 	setPendingPhotos = async () => {};
 	setShoe = async () => {};
@@ -334,4 +339,75 @@ test('a GPX or TCX read as an activity file is the same recording a route import
 	const [fromTcx] = await parseRouteFile(new File([tcx()], 'run.tcx'));
 	assert.equal(fromTcx.name, 'Imported Route', "the watch's name is not the run's");
 	assert.deepEqual(fromTcx.distance_stream, DEVICE_M);
+});
+
+/// What Chromium's parser returns for a file cut off part-way: every element
+/// it had read, and a `<parsererror>` ahead of them. jsdom, like Firefox,
+/// returns the error alone.
+async function withChromiumParser(run: () => Promise<void>): Promise<void> {
+	const real = globalThis.DOMParser;
+	globalThis.DOMParser = class extends real {
+		parseFromString(text: string, type: DOMParserSupportedType): Document {
+			const doc = super.parseFromString(text, type);
+			if (!doc.querySelector('parsererror')) return doc;
+			const whole = super.parseFromString(text.includes('<gpx') ? GPX : tcx().trimStart(), type);
+			whole.documentElement.prepend(whole.createElement('parsererror'));
+			return whole;
+		}
+	};
+	try {
+		await run();
+	} finally {
+		globalThis.DOMParser = real;
+	}
+}
+
+test('a GPX or TCX cut off part-way is refused in words, whichever browser reads it', async () => {
+	const cutOff = async () => {
+		for (const [name, body] of [
+			['run.gpx', GPX.slice(0, GPX.lastIndexOf('<trkpt') + 20)],
+			['run.tcx', tcx().slice(0, tcx().lastIndexOf('<Trackpoint') + 20)],
+		] as const) {
+			for (const read of [parseRouteFile, parseActivityFile]) {
+				await assert.rejects(read(new File([body], name)), (err: unknown) => {
+					assert.ok(err instanceof AppError, `${name} ${read.name}: ${err}`);
+					assert.equal(err.key, 'importRoute.fileDamaged');
+					assert.equal(err.message, `Malformed ${name.slice(4).toUpperCase()} file`);
+					return true;
+				});
+			}
+		}
+	};
+	await cutOff();
+	await withChromiumParser(cutOff);
+});
+
+test('a run already here whose file the archive cannot give is not told to choose it again', async () => {
+	const account = new Account();
+	const existing = (id: string): ExistingRun => ({
+		id: `run-${id}`,
+		source: 'strava',
+		started_at: '2019-03-10T01:15:00+00:00',
+		distance_m: 5000,
+		stravaId: id,
+		hasTrack: false,
+		pendingPhotos: [],
+	});
+	account.here = ['1', '2', '3'].map(existing);
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.gpx' },
+				{ id: '2', file: 'activities/gone.gpx' },
+				{ id: '3', file: 'activities/3.gpx' },
+			]),
+			'activities/1.gpx': GPX.slice(0, GPX.lastIndexOf('<trkpt')),
+			'activities/3.gpx': GPX,
+		}),
+		account,
+	);
+	assert.deepEqual([out.skipped, out.filledMaps, out.failed], [3, 1, 0]);
+	assert.deepEqual(account.attached, ['run-3']);
+	assert.deepEqual(out.unreadableMaps.items.map((f) => f.name), ['Run 1', 'Run 2']);
+	assert.equal(out.missingMaps.items.length, 0);
 });

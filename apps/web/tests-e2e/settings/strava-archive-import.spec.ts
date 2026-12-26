@@ -199,6 +199,29 @@ test.describe('Strava archive import', () => {
 		await expect(list.getByRole('listitem')).toContainText(/Mar 10, 2026|10 Mar 2026/);
 	});
 
+	test('a file cut off part-way fails its own activity instead of bringing a short run', async () => {
+		const cut = newStravaId();
+		const whole = newStravaId();
+		const tcx = stravaTcx(daysAgo(3), { gps: true });
+		const archive = await buildStravaArchive(
+			[
+				{ id: cut, startedAt: daysAgo(3), name: 'Cut short', file: `activities/${cut}.tcx` },
+				{ id: whole, startedAt: daysAgo(2), name: 'Whole', file: `activities/${whole}.tcx` }
+			],
+			{
+				[`activities/${cut}.tcx`]: tcx.slice(0, tcx.lastIndexOf('<Trackpoint>')),
+				[`activities/${whole}.tcx`]: stravaTcx(daysAgo(2), { gps: true })
+			}
+		);
+
+		await page.goto('/settings/integrations');
+		const result = await importArchive(page, archive);
+		await expect(result).toContainText('1 run added');
+		await expect(result.getByTestId('import-failure-report')).toContainText('File could not be read');
+		const rows = await storedRuns(saga.id);
+		expect(rows.map((r) => r.external_id)).toEqual([`strava:${whole}`]);
+	});
+
 	test('a run already here from the app is left alone', async () => {
 		const admin = getAdminClient();
 		const startedAt = daysAgo(4);

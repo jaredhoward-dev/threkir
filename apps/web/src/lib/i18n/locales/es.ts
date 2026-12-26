@@ -3558,6 +3558,7 @@ export const messages = {
 	"importRoute.failedToParse": "No se pudo analizar el archivo",
 	"importRoute.unsupportedFormat": "Este tipo de archivo no es compatible. Usa GPX, KML, KMZ, GeoJSON o TCX.",
 	"importRoute.noRouteInFile": "Este archivo no tiene ninguna ruta ni traza para importar.",
+	"importRoute.fileDamaged": "Este archivo está dañado o incompleto, así que no se importó nada. Expórtalo o descárgalo de nuevo.",
 	"importRoute.kmzNoKml": "Este archivo KMZ no contiene ningún archivo KML.",
 	"importRoute.selectAtLeastOne": "Selecciona al menos una ruta para importar.",
 	"importRoute.failedToSave": "No se pudo guardar la ruta",

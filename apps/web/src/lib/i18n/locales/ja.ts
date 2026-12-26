@@ -3553,6 +3553,7 @@ export const messages = {
 	"importRoute.failedToParse": "ファイルの解析に失敗しました",
 	"importRoute.unsupportedFormat": "このファイル形式には対応していません。GPX、KML、KMZ、GeoJSON、TCX を使用してください。",
 	"importRoute.noRouteInFile": "このファイルにはインポートできるルートやトラックがありません。",
+	"importRoute.fileDamaged": "このファイルは破損しているか途中で切れているため、何もインポートされませんでした。もう一度エクスポートまたはダウンロードしてください。",
 	"importRoute.kmzNoKml": "この KMZ アーカイブには KML ファイルが含まれていません。",
 	"importRoute.selectAtLeastOne": "インポートするルートを1つ以上選択してください。",
 	"importRoute.failedToSave": "ルートの保存に失敗しました",

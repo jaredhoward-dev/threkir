@@ -349,7 +349,7 @@ Independent of OAuth, both clients import Strava's "Request your archive" downlo
 | A run already here from Strava without a map | given the archive's, with the bests read from it; the result says how many, how many to try again (`missingMaps`) and which the archive cannot give (`unreadableMaps`) | the same for a run on the server, when signed in and online (`fetchRunIdsWithoutTrack`, `attachImportedTrack`); a run whose copy on the phone holds a track is left alone (decisions § 3373) |
 | Photos a run already here still lacks | uploaded from the archive when the run says which it is owed (`metadata.import_pending_photos`) | not tried again; the result counts the photos an import did not bring |
 | A FIT with no session | the run is kept without a map; the result says its file could not be read | the run is kept with the points the file recorded; nothing is reported |
-| A file the archive does not hold, a corrupt FIT, an unreadable date | the row fails and is named (by its Strava id when it has no name); the rest import | the same |
+| A file the archive does not hold, a corrupt FIT, a GPX or TCX cut off part-way (in every browser, decisions § 3373), an unreadable date | the row fails and is named (by its Strava id when it has no name); the rest import | the same |
 | Who can see the run | only the runner | only the runner (`saveImportedRuns` sends no visibility) |
 
 The elapsed time and the private note are left behind on purpose: nothing here reads an elapsed time, and a private note has no field that stays private when the run is later shared.

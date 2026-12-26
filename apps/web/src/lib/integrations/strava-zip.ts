@@ -435,7 +435,10 @@ async function fillGaps(
 	const entry = { name: row.name || row.id, startedAt: row.startedAt };
 	if (!existing.hasTrack) {
 		try {
-			const { track, deviceDistance, unreadable } = await readTrack(archive, row);
+			const { track, deviceDistance, unreadable } = await readTrack(archive, row).catch((err: unknown) => ({
+				...NO_TRACK,
+				unreadable: err,
+			}));
 			if (unreadable !== null) {
 				recordImportFailure(progress.unreadableMaps, entry, unreadable);
 			} else if (track) {
