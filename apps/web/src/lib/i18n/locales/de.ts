@@ -2624,6 +2624,8 @@ export const messages = {
 	"settingsIntegrations.stravaResultDates": "Läufe vom {from} bis {to}",
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, one {# Lauf ist ohne Karte da. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.} other {# Läufe sind ohne Karte da. Wähle dieselbe Datei noch einmal aus, um die Karten hinzuzufügen.}}",
 	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, one {# Lauf ist ohne Karte da, weil seine Datei im Archiv nicht gelesen werden konnte.} other {# Läufe sind ohne Karte da, weil ihre Dateien im Archiv nicht gelesen werden konnten.}}",
+	"settingsIntegrations.stravaResultUnreadableMapsShow": "Diese Läufe anzeigen",
+	"settingsIntegrations.stravaResultUnreadableMapsMore": "{count, plural, one {# weiterer ist nicht aufgeführt.} other {# weitere sind nicht aufgeführt.}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {Bei # Lauf fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.} other {Bei # Läufen fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, one {Fehlende Karte bei # Lauf ergänzt} other {Fehlende Karten bei # Läufen ergänzt}}",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# fehlendes Foto ergänzt} other {# fehlende Fotos ergänzt}}",

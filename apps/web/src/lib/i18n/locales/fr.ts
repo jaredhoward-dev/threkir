@@ -2624,6 +2624,8 @@ export const messages = {
 	"settingsIntegrations.stravaResultDates": "Courses du {from} au {to}",
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, one {# course est là sans sa carte. Choisissez à nouveau le même fichier pour l'ajouter.} other {# courses sont là sans leur carte. Choisissez à nouveau le même fichier pour les ajouter.}}",
 	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, one {# course est là sans sa carte, car son fichier dans l'archive n'a pas pu être lu.} other {# courses sont là sans leur carte, car leurs fichiers dans l'archive n'ont pas pu être lus.}}",
+	"settingsIntegrations.stravaResultUnreadableMapsShow": "Afficher ces courses",
+	"settingsIntegrations.stravaResultUnreadableMapsMore": "{count, plural, one {# autre n'est pas listée.} other {# autres ne sont pas listées.}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {Il manque des photos à # course. Choisissez à nouveau le même fichier pour les ajouter.} other {Il manque des photos à # courses. Choisissez à nouveau le même fichier pour les ajouter.}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, one {Carte ajoutée à # course qui n'en avait pas} other {Cartes ajoutées à # courses qui n'en avaient pas}}",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# photo manquante ajoutée} other {# photos manquantes ajoutées}}",

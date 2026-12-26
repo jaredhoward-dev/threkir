@@ -172,6 +172,33 @@ test.describe('Strava archive import', () => {
 		expect(run.distance_m, 'the furthest Trackpoint distance in the file').toBe(333);
 	});
 
+	test('a run whose file cannot be unpacked is kept, and named with its date', async () => {
+		const damaged = newStravaId();
+		const archive = await buildStravaArchive(
+			[
+				{
+					id: damaged,
+					startedAt: new Date('2026-03-10T12:00:00Z'),
+					name: 'Damaged canal run',
+					file: `activities/${damaged}.tcx.gz`
+				}
+			],
+			{ [`activities/${damaged}.tcx.gz`]: 'not gzip' }
+		);
+
+		await page.goto('/settings/integrations');
+		const result = await importArchive(page, archive);
+		await expect(result).toContainText('1 run added');
+		await expect(result.getByTestId('strava-import-unreadable-maps')).toContainText(
+			'1 run is here without its map'
+		);
+		const list = result.getByTestId('strava-import-unreadable-maps-list');
+		await expect(list.getByText('Damaged canal run')).toBeHidden();
+		await list.getByText('Show these runs').click();
+		await expect(list.getByText('Damaged canal run')).toBeVisible();
+		await expect(list.getByRole('listitem')).toContainText(/Mar 10, 2026|10 Mar 2026/);
+	});
+
 	test('a run already here from the app is left alone', async () => {
 		const admin = getAdminClient();
 		const startedAt = daysAgo(4);
