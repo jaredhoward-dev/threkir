@@ -10474,9 +10474,38 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava está limitando las solicitudes, así que la sincronización se detuvo antes de tiempo. $imported nuevas, $skipped ya presentes. Inténtalo de nuevo en unos 15 minutos.';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava está limitando las solicitudes, así que la sincronización se detuvo antes de tiempo. $imported nuevas, $skipped ya presentes. Inténtalo de nuevo en $wait.';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'unos $n minutos',
+      one: '$n minuto aproximadamente',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'unas $n horas',
+      one: '$n hora aproximadamente',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'un rato';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -10497,7 +10526,7 @@ class AppLocalizationsEs extends AppLocalizations {
     int imported,
     int skipped,
   ) {
-    return 'Strava conectado, pero Strava está limitando las solicitudes, así que la primera importación se detuvo antes de tiempo. $imported importadas, $skipped ya presentes. Vuelve a sincronizar en unos 15 minutos.';
+    return 'Strava conectado, pero Strava está limitando las solicitudes, así que la primera importación se detuvo antes de tiempo. $imported importadas, $skipped ya presentes. Vuelve a sincronizar en un rato.';
   }
 
   @override
@@ -21676,8 +21705,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Vuelve a conectar Strava en Ajustes e inténtalo de nuevo.';
 
   @override
-  String get stravaClubsErrRateLimited =>
-      'Strava está limitando las solicitudes en este momento. Inténtalo de nuevo en unos 15 minutos.';
+  String stravaClubsErrRateLimited(String wait) {
+    return 'Strava está limitando las solicitudes en este momento. Inténtalo de nuevo en $wait.';
+  }
 
   @override
   String get stravaClubsErrGeneric =>

@@ -611,6 +611,7 @@ export async function ingestActivity(
 	// Insert the run as owed its track without asking Strava for it: the
 	// caller has been throttled or is out of time.
 	skipTrack = false,
+	onThrottled?: (resp: Response) => void,
 ): Promise<IngestResult> {
 	if (serviceCallerId !== undefined) assertServiceWriteForCaller(userId, serviceCallerId);
 	// Reject non-run-family payloads ahead of the insert. The webhook +
@@ -711,6 +712,7 @@ export async function ingestActivity(
 		activityType,
 		startIso: act.start_date,
 		keepHeartRate,
+		onThrottled,
 	});
 	return { runId, track };
 }
@@ -722,6 +724,8 @@ export interface StravaTrackTarget {
 	activityType: string;
 	startIso: string;
 	keepHeartRate: boolean;
+	/// Handed Strava's answer when it throttled the request.
+	onThrottled?: (resp: Response) => void;
 }
 
 /// Ask Strava for an imported run's streams, store the track, and settle the
@@ -747,7 +751,10 @@ export async function fetchAndStoreStravaTrack(
 			`https://www.strava.com/api/v3/activities/${stravaId}/streams?keys=latlng,altitude,time,heartrate,distance&key_by_type=true`,
 			{ headers: { Authorization: `Bearer ${accessToken}` } },
 		);
-		if (resp.status === 429 || resp.status === 503) return 'rate_limited';
+		if (resp.status === 429 || resp.status === 503) {
+			target.onThrottled?.(resp);
+			return 'rate_limited';
+		}
 		if (resp.status === 404) {
 			// An indoor or hand-typed activity: expected, and final.
 			await settle(null);
@@ -907,7 +914,11 @@ const STRAVA_SHOE_ID = /^g\d+$/;
 /// run left without its shoe is linked by a later sync.
 export class StravaGearLinker {
 	#unavailable = new Set<string>();
-	constructor(private readonly supabase: DbClient, private readonly accessToken: string) {}
+	constructor(
+		private readonly supabase: DbClient,
+		private readonly accessToken: string,
+		private readonly onThrottled?: (resp: Response) => void,
+	) {}
 
 	/// Answers 'rate_limited' when Strava throttled the name lookup.
 	async link(runId: string, gearId: string | null | undefined): Promise<'ok' | 'rate_limited'> {
@@ -924,6 +935,7 @@ export class StravaGearLinker {
 			});
 			if (resp.status === 429 || resp.status === 503) {
 				this.#unavailable.add(gearId);
+				this.onThrottled?.(resp);
 				return 'rate_limited';
 			}
 			const gear = resp.ok ? await resp.json() : null;

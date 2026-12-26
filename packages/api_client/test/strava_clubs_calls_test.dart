@@ -130,6 +130,23 @@ void main() {
     }
   });
 
+  test('a throttled link carries the wait, and an older answer carries none',
+      () async {
+    for (final (body, wait) in [
+      ({'error': 'strava_rate_limited', 'retry_after_s': 450}, 450),
+      ({'error': 'strava_rate_limited', 'retry_after_s': null}, null),
+      ({'error': 'strava_rate_limited'}, null),
+    ]) {
+      fake.answerByPath[_fnPath] = (503, body);
+      await expectLater(
+        api.linkStravaClub('club-1', 1),
+        throwsA(isA<StravaClubLinkFailure>()
+            .having((f) => f.reason, 'reason', StravaClubLinkError.rateLimited)
+            .having((f) => f.retryAfterS, 'retryAfterS', wait)),
+      );
+    }
+  });
+
   group('unlinkStravaClub', () {
     test('calls the RPC with the club id', () async {
       fake.answerByPath[_unlinkPath] = (200, true);

@@ -6,6 +6,7 @@
 // (decisions § 3345). Never throws, and never logs or returns Strava's body:
 // it can echo the client id and the code.
 
+import type { StravaClient } from '../_shared/strava_client.ts';
 import type { StravaTokens } from '../_shared/strava.ts';
 
 export type CodeExchange =
@@ -15,7 +16,7 @@ export type CodeExchange =
 
 export async function exchangeStravaCode(
 	code: string,
-	client: { id: string | undefined; secret: string | undefined },
+	client: StravaClient,
 	fetchImpl: typeof fetch = fetch,
 ): Promise<CodeExchange> {
 	let response: Response;

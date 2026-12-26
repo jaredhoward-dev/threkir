@@ -237,6 +237,7 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 					skipped: 2,
 					failed: 0,
 					rate_limited: true,
+					retry_after_s: 450,
 					complete: false,
 				}),
 			});
@@ -251,6 +252,7 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		const toast = page.locator('.toast-info');
 		await expect(toast).toBeVisible({ timeout: 5_000 });
 		await expect(toast).toContainText('limiting requests');
+		await expect(toast).toContainText('Try again in about 8 minutes.');
 		await expect(page.locator('.toast-success')).toHaveCount(0);
 	});
 

@@ -5,6 +5,7 @@ import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import { refreshStravaToken } from '../_shared/strava.ts';
+import { stravaClient } from '../_shared/strava_client.ts';
 import {
 	deauthorizeStravaToken,
 	disconnectStravaLocally,
@@ -307,10 +308,11 @@ async function handleConnect(
 		return connectRefusal('invalid_redirect_uri', 400);
 	}
 
-	const exchange = await exchangeStravaCode(code, {
-		id: Deno.env.get('STRAVA_CLIENT_ID'),
-		secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
-	});
+	// The code is not spent on an exchange Strava can only refuse.
+	const client = stravaClient();
+	if (!client) return connectRefusal('strava_not_configured', 503);
+
+	const exchange = await exchangeStravaCode(code, client);
 	if (!exchange.ok) {
 		// The reason and the status are enough to debug a real exchange
 		// failure; Strava's body is never read into a log.
@@ -378,10 +380,7 @@ async function handleConnect(
 
 	if (mayDeauthorizePreviousGrant(userId, previous, athleteId, previousHolders)) {
 		try {
-			const outcome = await deauthorizePreviousGrant(previous!, {
-				id: Deno.env.get('STRAVA_CLIENT_ID'),
-				secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
-			});
+			const outcome = await deauthorizePreviousGrant(previous!, client);
 			if (outcome !== 'ok') console.warn('strava-import: previous grant not revoked', { outcome });
 		} catch (err) {
 			console.warn('strava-import: previous grant revoke threw', {
@@ -448,6 +447,7 @@ async function handleSync(
 		tokenRow,
 		(refreshToken, onPermanentFailure) =>
 			refreshStravaToken(supabase, userId, refreshToken, onPermanentFailure),
+		stravaClient(),
 	);
 	if (token.kind === 'reconnect') {
 		return Response.json(
@@ -457,6 +457,9 @@ async function handleSync(
 	}
 	if (token.kind === 'unavailable') {
 		return Response.json({ error: 'strava_unavailable' }, { status: 503 });
+	}
+	if (token.kind === 'not_configured') {
+		return Response.json({ error: 'strava_not_configured' }, { status: 503 });
 	}
 	const accessToken = token.accessToken;
 

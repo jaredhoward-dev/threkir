@@ -13544,7 +13544,7 @@
       }
     }
   },
-  "integrationsSyncPartialRateLimited": "Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in about 15 minutes.",
+  "integrationsSyncPartialRateLimited": "Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in {wait}.",
   "@integrationsSyncPartialRateLimited": {
     "description": "Banner shown when Strava throttled us mid-sync",
     "placeholders": {
@@ -13553,8 +13553,33 @@
       },
       "skipped": {
         "type": "int"
+      },
+      "wait": {
+        "type": "String"
       }
     }
+  },
+  "integrationsStravaWaitMinutes": "about {n, plural, one{{n} minute} other{{n} minutes}}",
+  "@integrationsStravaWaitMinutes": {
+    "description": "The wait the Strava throttle sentences slot in after 'in', in whole minutes",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "integrationsStravaWaitHours": "about {n, plural, one{{n} hour} other{{n} hours}}",
+  "@integrationsStravaWaitHours": {
+    "description": "The wait the Strava throttle sentences slot in after 'in', in whole hours",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "integrationsStravaWaitUnknown": "a while",
+  "@integrationsStravaWaitUnknown": {
+    "description": "The wait the Strava throttle sentences slot in after 'in' when Strava did not say how long"
   },
   "integrationsSyncResultWithFailed": "Synced. {imported} new, {skipped} already present, {failed} failed.",
   "@integrationsSyncResultWithFailed": {
@@ -13583,7 +13608,7 @@
       }
     }
   },
-  "integrationsStravaConnectedPartialRateLimited": "Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in about 15 minutes.",
+  "integrationsStravaConnectedPartialRateLimited": "Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in a while.",
   "@integrationsStravaConnectedPartialRateLimited": {
     "description": "Banner shown when Strava throttled the first import after connecting",
     "placeholders": {
@@ -27475,9 +27500,14 @@
   "@stravaClubsErrReconnect": {
     "description": "Link refused: the Strava connection needs reconnecting"
   },
-  "stravaClubsErrRateLimited": "Strava is limiting requests right now. Try again in about 15 minutes.",
+  "stravaClubsErrRateLimited": "Strava is limiting requests right now. Try again in {wait}.",
   "@stravaClubsErrRateLimited": {
-    "description": "Link not made: Strava is limiting the app's requests for now; waiting repairs it"
+    "description": "Link not made: Strava is limiting the app's requests for now; waiting repairs it",
+    "placeholders": {
+      "wait": {
+        "type": "String"
+      }
+    }
   },
   "stravaClubsErrGeneric": "Couldn't link the club. Try again.",
   "@stravaClubsErrGeneric": {

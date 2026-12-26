@@ -10491,9 +10491,38 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava begrenzt die Anfragen, daher wurde die Synchronisierung vorzeitig beendet. $imported neu, $skipped bereits vorhanden. Bitte in etwa 15 Minuten erneut versuchen.';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava begrenzt die Anfragen, daher wurde die Synchronisierung vorzeitig beendet. $imported neu, $skipped bereits vorhanden. Bitte in $wait erneut versuchen.';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Minuten',
+      one: '$n Minute',
+    );
+    return 'etwa $_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Stunden',
+      one: '$n Stunde',
+    );
+    return 'etwa $_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'einer Weile';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -10514,7 +10543,7 @@ class AppLocalizationsDe extends AppLocalizations {
     int imported,
     int skipped,
   ) {
-    return 'Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. $imported importiert, $skipped bereits vorhanden. In etwa 15 Minuten erneut synchronisieren.';
+    return 'Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. $imported importiert, $skipped bereits vorhanden. In einer Weile erneut synchronisieren.';
   }
 
   @override
@@ -21685,8 +21714,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Verbinde Strava in den Einstellungen neu und versuche es dann erneut.';
 
   @override
-  String get stravaClubsErrRateLimited =>
-      'Strava begrenzt gerade die Anfragen. Versuche es in etwa 15 Minuten noch einmal.';
+  String stravaClubsErrRateLimited(String wait) {
+    return 'Strava begrenzt gerade die Anfragen. Versuche es in $wait noch einmal.';
+  }
 
   @override
   String get stravaClubsErrGeneric =>

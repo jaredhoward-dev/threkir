@@ -91,6 +91,7 @@ class _FakeApi extends ApiClient {
   final List<(String, int)> links = [];
   final List<String> unlinks = [];
   StravaClubLinkError? refuseLink;
+  int? retryAfterS;
   Exception? failLink;
   Exception? failUnlink;
 
@@ -108,7 +109,9 @@ class _FakeApi extends ApiClient {
     final failed = failLink;
     if (failed != null) throw failed;
     final refused = refuseLink;
-    if (refused != null) throw StravaClubLinkFailure(refused);
+    if (refused != null) {
+      throw StravaClubLinkFailure(refused, retryAfterS: retryAfterS);
+    }
   }
 
   @override
@@ -303,14 +306,17 @@ void main() {
     ),
     (
       StravaClubLinkError.rateLimited,
-      (AppLocalizations l) => l.stravaClubsErrRateLimited
+      (AppLocalizations l) => l.stravaClubsErrRateLimited('about 8 minutes')
     ),
   ]) {
     testWidgets(
         'a link Strava could not answer (${reason.name}) says Strava is the '
         'part that failed', (tester) async {
       final l = await _l10n();
-      final api = _FakeApi(_connected([_stravaClub()]))..refuseLink = reason;
+      final api = _FakeApi(_connected([_stravaClub()]))
+        ..refuseLink = reason
+        ..retryAfterS =
+            reason == StravaClubLinkError.rateLimited ? 450 : null;
       await _pump(tester, api);
 
       await tester

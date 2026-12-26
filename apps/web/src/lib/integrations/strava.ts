@@ -11,12 +11,13 @@
 import { sessionStore } from '../core/browser_storage';
 import { PUBLIC_STRAVA_CLIENT_ID as PUBLIC_STRAVA_CLIENT_ID_ENV } from '$app/env/public';
 import { supabase } from '../core/supabase';
-import { edgeFunctionErrorCode, edgeFunctionErrorMessage } from '../core/edge_function_error';
+import { edgeFunctionErrorBody, edgeFunctionErrorMessage } from '../core/edge_function_error';
 import { markListsStale } from '../core/list_freshness';
 import { dbError } from '../core/supabase_error';
 import {
 	STRAVA_LOOKBACK_DEFAULT_DAYS,
 	parseStravaSyncResult,
+	stravaRetryAfterS,
 	type StravaSyncResult,
 } from './strava_sync_result';
 import { stravaRefusal } from './strava_connect_error';
@@ -144,9 +145,11 @@ export async function fetchMyStravaClubs(): Promise<StravaClubsResult> {
 
 export class StravaClubLinkFailure extends Error {
 	readonly reason: StravaClubLinkError;
-	constructor(reason: StravaClubLinkError) {
+	readonly retryAfterS: number | null;
+	constructor(reason: StravaClubLinkError, retryAfterS: number | null = null) {
 		super(reason);
 		this.reason = reason;
+		this.retryAfterS = retryAfterS;
 	}
 }
 
@@ -158,7 +161,12 @@ export async function linkStravaClub(clubId: string, stravaClubId: number): Prom
 	const { error } = await supabase.functions.invoke('strava-clubs', {
 		body: { action: 'link', club_id: clubId, strava_club_id: stravaClubId },
 	});
-	if (error) throw new StravaClubLinkFailure(stravaClubLinkError(await edgeFunctionErrorCode(error)));
+	if (!error) return;
+	const body = await edgeFunctionErrorBody(error);
+	throw new StravaClubLinkFailure(
+		stravaClubLinkError(typeof body?.error === 'string' ? body.error : null),
+		stravaRetryAfterS(body?.retry_after_s),
+	);
 }
 
 /// Clear a club's Strava link. Needs no Strava call, so it is a plain RPC

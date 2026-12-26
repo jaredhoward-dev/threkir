@@ -49,14 +49,15 @@ function stravaClub(overrides: Record<string, unknown> = {}) {
 type Action = { action?: string; club_id?: string; strava_club_id?: number };
 
 /** Answers `strava-clubs` per action, recording each request body. */
-function stravaClubsHandler(listed: unknown, calls: Action[], linkRefusal?: { status: number; error: string }) {
+function stravaClubsHandler(listed: unknown, calls: Action[], linkRefusal?: { status: number; error: string; retry_after_s?: number }) {
 	return async (route: Route, request: Request) => {
 		const body = (request.postDataJSON() ?? {}) as Action;
 		calls.push(body);
 		const refused = body.action === 'link' ? linkRefusal : undefined;
-		const payload = body.action === 'list' ? listed : refused ? { error: refused.error } : { ok: true };
+		const { status = 200, ...refusal } = refused ?? {};
+		const payload = body.action === 'list' ? listed : refused ? refusal : { ok: true };
 		await route.fulfill({
-			status: refused?.status ?? 200,
+			status,
 			contentType: 'application/json',
 			body: JSON.stringify(payload),
 		});
@@ -155,8 +156,13 @@ test.describe('Your Strava clubs — configured build', () => {
 		},
 		{
 			name: 'a Strava throttle',
+			refusal: { status: 503, error: 'strava_rate_limited', retry_after_s: 23_820 },
+			sentence: 'Strava is limiting requests right now. Try again in about 7 hours.',
+		},
+		{
+			name: 'a Strava throttle of unknown length',
 			refusal: { status: 503, error: 'strava_rate_limited' },
-			sentence: 'Strava is limiting requests right now. Try again in about 15 minutes.',
+			sentence: 'Strava is limiting requests right now. Try again in a while.',
 		},
 	]) {
 		test(`linking during ${name} says Strava is the part that failed`, async ({ page, mockRoute }) => {
