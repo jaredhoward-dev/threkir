@@ -77,10 +77,12 @@ interface Opts {
   overCeiling?: boolean;
   repeated?: boolean;
   logged?: ShownFoodRow[];
+  nameHeldBack?: boolean;
 }
 
 function setup(o: Opts = {}) {
   const calls: Array<{ dep: string; token: string; args: unknown[] }> = [];
+  const held = (r: FoodLogRow): ShownFoodRow => (o.nameHeldBack ? { ...r, item_name: null } : r);
   const nutrition: NutritionDeps = {
     readHealthConsent: () => Promise.resolve(o.consent ?? true),
     listFoodLog: (token, userId, opts) => {
@@ -97,11 +99,11 @@ function setup(o: Opts = {}) {
     },
     updateFoodEntry: (token, entryId, changes) => {
       calls.push({ dep: 'update', token, args: [entryId, changes] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ entry: row({ calories: 420 }), previous: row({ sodium_mg: 5 }) });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ entry: held(row({ calories: 420 })), previous: held(row({ sodium_mg: 5 })) });
     },
     deleteFoodEntry: (token, entryId) => {
       calls.push({ dep: 'delete', token, args: [entryId] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false, restorable_until: null });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: held(COFFEE), repeated: o.repeated ?? false, restorable_until: null });
     },
   };
   const deps = testDeps({
@@ -373,7 +375,7 @@ Deno.test('a retried log_food whose entry the runner renamed to mention heart ra
 });
 
 Deno.test('the retry key and the undo\'s product are the database\'s: no logged_by_connector in the lookup, the product from the kept delete', async () => {
-  const sql = await Deno.readTextFile(new URL('../../migrations/20280613100000_mcp_food_retry_undo_names.sql', import.meta.url));
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280619100000_mcp_food_request_ids.sql', import.meta.url));
   const fn = sql.slice(sql.indexOf('create or replace function public.mcp_log_food('));
   const body = fn.slice(0, fn.indexOf('\n$$;'));
   assert(!/f\.logged_by_connector and left\(f\.external_id/.test(body), 'an entry the runner corrected must still answer for its request_id');
@@ -381,6 +383,29 @@ Deno.test('the retry key and the undo\'s product are the database\'s: no logged_
   assertStringIncludes(sql, 'values (v_old.id, v_old.user_id, v_gone, v_old.product_ref)');
   const tools = await Deno.readTextFile(new URL('nutrition_tools.ts', import.meta.url));
   assertStringIncludes(tools, 'the entry logged again keeps the product the food came from');
+});
+
+Deno.test('a changed or deleted entry whose name is held back comes back without it, and its undo leaves the name out', async () => {
+  const changed = (await call(setup({ nameHeldBack: true }).handler, { entry_id: ENTRY_ID, calories: 420 }, 'update_food_entry')).result;
+  assertEquals(changed.structuredContent.entry.item_name, null);
+  assertEquals(changed.structuredContent.names_note, FOOD_NAME_WITHHELD_NOTE);
+  assert(!('item_name' in changed.structuredContent.undo), 'the undo never sends a null name');
+  assertStringIncludes(changed.content[0].text, FOOD_NAME_WITHHELD_NOTE);
+
+  const { handler, calls } = setup({ nameHeldBack: true });
+  const back = await call(handler, { ...changed.structuredContent.undo, entry_id: ENTRY_ID }, 'update_food_entry');
+  assert(!back.result?.isError && !back.error, 'the undo passes update_food_entry\'s own schema');
+  const gone = (await call(handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
+  assertEquals(gone.structuredContent.deleted.item_name, null);
+  assertEquals(gone.structuredContent.names_note, FOOD_NAME_WITHHELD_NOTE);
+  assertStringIncludes(gone.content[0].text, FOOD_NAME_WITHHELD_NOTE);
+  assert(!('item_name' in gone.structuredContent.undo.entries[0]));
+  const again = await call(handler, gone.structuredContent.undo);
+  assert(!again.result?.isError && !again.error, 'the undo passes log_food\'s own schema');
+  assertEquals((calls.find((c) => c.dep === 'log')?.args[0] as FoodWritePayload).entries[0].item_name, null, 'the database puts the name back');
+
+  const plain = (await call(setup().handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
+  assertEquals(plain.structuredContent.names_note, undefined);
 });
 
 Deno.test('a delete retried after a lost reply hands back the same entry and the same undo', async () => {
