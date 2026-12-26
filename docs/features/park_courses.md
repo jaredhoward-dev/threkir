@@ -2967,7 +2967,9 @@ page check below.
   <address>" whose address is a plain http(s) one) and show it as a link,
   "Source: National Park Service" with the label translated, opening in a new
   tab with `rel="noopener noreferrer nofollow"`; any other note is shown
-  whole, as text (decisions § 3344). The phone still shows the address as
+  whole, as text (decisions § 3344). The course panel at `/admin/reports` does
+  the same for the course's note and for each note in its history (decisions
+  § 3350). The phone still shows the address as
   text. An admin who reopens such a course is not overruled: the same alert
   never closes it again. `/admin/park-alerts/activity` lists these closures
   under the changes no person made, with the alert as their source, and with

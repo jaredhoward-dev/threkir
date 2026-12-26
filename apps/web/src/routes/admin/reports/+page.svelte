@@ -51,6 +51,8 @@
 	import type { OrganiserDisputeTargetKind } from '#lib/types.ts';
 	import { courseReportMailto, landManagerDueAt, rightsHolderDueAt } from '#lib/parks/course_report.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
+	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
+	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import { STATUS_LABEL, courseStatusLine, labelKey } from '#lib/parks/park_labels.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 
@@ -888,8 +890,10 @@
 								<strong>{course.name}</strong>{#if course.park}&nbsp;·&nbsp;{course.park.name}{/if}
 								{#if courseHref}<a href={courseHref} class="target-link">{t('admin.reports.course.viewCourse')}</a>{/if}
 							</p>
+							{@const closureNote = readClosureNote(course.status_note)}
 							<p data-testid="admin-course-status">
-								{courseStatusLine(labelKey(STATUS_LABEL, course.status) ?? 'parks.statusOpen', course.status_note, t)}
+								{courseStatusLine(labelKey(STATUS_LABEL, course.status) ?? 'parks.statusOpen', closureNote.text, t)}
+								{#if closureNote.source}<ClosureSourceLink source={closureNote.source} />{/if}
 							</p>
 							<p class="muted">{t('admin.reports.course.panelHint')}</p>
 							{#if pendingLandManager}
@@ -941,10 +945,16 @@
 								<h4>{t('admin.reports.course.historyTitle')}</h4>
 								<ul class="history" data-testid="admin-course-history">
 									{#each courseHistory as h (h.id)}
+										{@const past = readClosureNote(h.note)}
 										<li>
 											<strong>{h.action === 'close' ? t('admin.reports.course.historyClose') : t('admin.reports.course.historyReopen')}</strong>
 											<span class="muted">· {formatRelativeTime(h.created_at)}</span>
-											{#if h.note}<p class="notes">{h.note}</p>{/if}
+											{#if h.note}
+												<p class="notes">
+													{past.text}
+													{#if past.source}<ClosureSourceLink source={past.source} />{/if}
+												</p>
+											{/if}
 										</li>
 									{/each}
 								</ul>

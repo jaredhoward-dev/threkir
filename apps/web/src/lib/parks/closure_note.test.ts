@@ -28,6 +28,22 @@ test('the form read here is the form close_park_courses_for_alerts writes', () =
 	assert.ok(sql.includes("v_note := v_lead || coalesce(v_row.url, v_page);"));
 });
 
+test('/admin/reports reads the source out of the course note and out of each history note', () => {
+	const page = readFileSync(
+		fileURLToPath(new URL('../../routes/admin/reports/+page.svelte', import.meta.url)),
+		'utf8',
+	);
+	const panel = page.slice(
+		page.indexOf('data-testid="admin-course-panel"'),
+		page.indexOf('data-testid="admin-dispute-panel"'),
+	);
+	assert.match(panel, /readClosureNote\(course\.status_note\)/);
+	assert.match(panel, /readClosureNote\(h\.note\)/);
+	assert.equal(panel.match(/<ClosureSourceLink /g)?.length, 2);
+	assert.doesNotMatch(panel, /courseStatusLine\([^\n]*course\.status_note/);
+	assert.doesNotMatch(panel, /\{h\.note\}/);
+});
+
 test('a note with no source is left whole', () => {
 	for (const note of ['Bridge out past the second ford.', 'Source of the creek is flooded, see https://example.org/x']) {
 		assert.deepEqual(readClosureNote(note), { text: note, source: null });
