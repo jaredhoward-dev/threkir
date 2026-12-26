@@ -16,7 +16,8 @@
 --      the files in the transaction that deletes the row, so none goes while
 --      the row stays.
 --   3. A gym workout in Recently deleted is not inserted again under its id,
---      as a run is not (20280501100000).
+--      as a run is not (20280501100000). Nor, for an hour, is one whose delete
+--      arrived before its first save: there was no row to put in the trash.
 --
 -- Locks (docs/backend/migration_locks.md): CREATE TRIGGER takes SHARE ROW
 -- EXCLUSIVE on gym_workouts for an instant, and no other busy table is locked.
@@ -249,11 +250,58 @@ $$;
 
 revoke execute on function private.hold_run_version(uuid, uuid, timestamptz) from public, anon, authenticated, service_role;
 
+-- Workouts deleted before they were saved: a session discarded while its first
+-- save was still on the way. An hour outlasts any request.
+create table private.unsaved_gym_workout_deletes (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  workout_id uuid not null,
+  deleted_at timestamptz not null default now(),
+  primary key (user_id, workout_id)
+);
+alter table private.unsaved_gym_workout_deletes enable row level security;
+revoke all on private.unsaved_gym_workout_deletes from public, anon, authenticated, service_role;
+
+-- A save and a delete of one workout take turns, so whichever is second sees
+-- what the first did.
+create or replace function private.lock_gym_workout(p_id uuid)
+returns void
+language sql
+volatile
+set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtext('gym_workout:' || p_id::text));
+$$;
+
+revoke execute on function private.lock_gym_workout(uuid) from public, anon, authenticated, service_role;
+
+create or replace function private.note_unsaved_gym_workout_delete(p_user_id uuid, p_id uuid)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  delete from private.unsaved_gym_workout_deletes u
+   where u.user_id = p_user_id and u.deleted_at < now() - interval '1 hour';
+  -- One already in the trash can still be restored, which this would stop.
+  if not exists (select 1 from public.gym_workouts w where w.id = p_id)
+     and not exists (select 1 from public.deleted_items d
+                      where d.user_id = p_user_id and d.item_kind = 'gym_workout' and d.item_id = p_id) then
+    insert into private.unsaved_gym_workout_deletes (user_id, workout_id) values (p_user_id, p_id)
+    on conflict (user_id, workout_id) do update set deleted_at = now();
+  end if;
+end;
+$$;
+
+revoke execute on function private.note_unsaved_gym_workout_delete(uuid, uuid) from public, anon, authenticated, service_role;
+
 -- Dropped, not overloaded: with both, a call that names two arguments would
 -- match either. An app that sends two still matches this one.
 drop function public.move_to_trash(text, uuid);
 
--- From 20280501100000_deleted_runs.sql, plus p_expected_updated_at.
+-- From 20280501100000_deleted_runs.sql, plus p_expected_updated_at and the note
+-- of a workout that was not there.
 create function public.move_to_trash(p_kind text, p_id uuid, p_expected_updated_at timestamptz default null)
 returns text
 language plpgsql
@@ -282,7 +330,16 @@ begin
       return v_held;
     end if;
   end if;
-  return case when private.put_in_trash(auth.uid(), p_kind, p_id) is null then 'not_found' else 'moved' end;
+  if p_kind = 'gym_workout' then
+    perform private.lock_gym_workout(p_id);
+  end if;
+  if private.put_in_trash(auth.uid(), p_kind, p_id) is not null then
+    return 'moved';
+  end if;
+  if p_kind = 'gym_workout' then
+    perform private.note_unsaved_gym_workout_delete(auth.uid(), p_id);
+  end if;
+  return 'not_found';
 end;
 $$;
 
@@ -344,10 +401,15 @@ security definer
 set search_path = ''
 as $$
 begin
-  if exists (
+  perform private.lock_gym_workout(new.id);
+  if (exists (
        select 1 from public.deleted_items d
         where d.user_id = new.user_id and d.item_kind = 'gym_workout' and d.item_id = new.id
           and d.deleted_at > now() - private.deleted_item_lifetime())
+      or exists (
+       select 1 from private.unsaved_gym_workout_deletes u
+        where u.user_id = new.user_id and u.workout_id = new.id
+          and u.deleted_at > now() - interval '1 hour'))
      and private.feature_flag_on_for('recently_deleted', new.user_id)
      and not exists (select 1 from public.gym_workouts w where w.id = new.id) then
     return null;

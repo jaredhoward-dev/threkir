@@ -8,9 +8,10 @@
 --   3. A delete that names an older version of a run does nothing, and the
 --      permanent delete lists the files only with the row gone.
 --   4. A workout in Recently deleted is not inserted again; its restore, its
---      edits and a save of a live one still work.
+--      edits and a save of a live one still work. Nor is one whose delete came
+--      before its first save, for an hour.
 begin;
-select plan(45);
+select plan(50);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5d000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -206,6 +207,17 @@ update private.feature_flags set enabled = false where name = 'recently_deleted'
 insert into gym_workouts (id, user_id, title) values (pg_temp.u('60'), pg_temp.u('a1'), 'Off');
 select ok(exists (select 1 from gym_workouts where id = pg_temp.u('60')), 'with the switch off it is saved as before');
 rollback to savepoint off;
+
+select is(move_to_trash('gym_workout', pg_temp.u('60')), 'not_found', 'a workout in the trash is not there to delete');
+select is_empty($$ select 1 from private.unsaved_gym_workout_deletes $$, 'which leaves its restore open');
+select is(move_to_trash('gym_workout', pg_temp.u('61')), 'not_found', 'a session is discarded before its first save');
+insert into gym_workouts (id, user_id, title) values (pg_temp.u('61'), pg_temp.u('a1'), 'First save'), (pg_temp.u('61'), pg_temp.u('b2'), 'Not theirs')
+  on conflict (id) do nothing;
+select results_eq($$ select user_id from gym_workouts where id = pg_temp.u('61') $$, $$ values (pg_temp.u('b2')) $$, 'that save is not stored, and nobody else''s is held back');
+delete from gym_workouts where id = pg_temp.u('61');
+update private.unsaved_gym_workout_deletes set deleted_at = now() - interval '61 minutes';
+insert into gym_workouts (id, user_id, title) values (pg_temp.u('61'), pg_temp.u('a1'), 'An hour on');
+select ok(exists (select 1 from gym_workouts where id = pg_temp.u('61') and user_id = pg_temp.u('a1')), 'after an hour the id is free again');
 
 select * from finish();
 rollback;
