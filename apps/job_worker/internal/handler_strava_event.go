@@ -216,7 +216,10 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 		if refreshErr == nil && fresh != nil && fresh.AccessToken != "" {
 			accessToken = fresh.AccessToken
 			expiry := time.Unix(fresh.ExpiresAt, 0).UTC()
-			if setErr := w.Backend.SetIntegrationTokens(ctx, userID, "strava",
+			// Compare-and-set, as every refresh: it never replaces a newer pair,
+			// and it takes back an end the sweep wrote when it lost this race
+			// (decisions § 3366).
+			if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, userID, "strava", tokens.RefreshToken,
 				fresh.AccessToken, fresh.RefreshToken, expiry); setErr != nil {
 				w.Log.Warn("strava_event: token persist after refresh failed",
 					"err", setErr, "user_id", userID)

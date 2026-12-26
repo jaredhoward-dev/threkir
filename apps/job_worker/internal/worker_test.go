@@ -1020,25 +1020,6 @@ func (f *fakeBackend) GetIntegrationTokens(_ context.Context, userID, provider s
 	return &cp, nil
 }
 
-func (f *fakeBackend) SetIntegrationTokens(_ context.Context, userID, provider, access, refresh string, expiry time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if err, ok := f.setTokenErrs[userID]; ok {
-		return err
-	}
-	f.setTokenCalls = append(f.setTokenCalls, setTokenCall{
-		UserID:       userID,
-		Provider:     provider,
-		AccessToken:  access,
-		RefreshToken: refresh,
-		Expiry:       expiry,
-	})
-	// Mirror production: rotation updates the in-memory pair so a
-	// subsequent GetIntegrationTokens returns the new value.
-	f.tokensByUser[userID] = TokenPair{AccessToken: access, RefreshToken: refresh}
-	return nil
-}
-
 type setTokenCall struct {
 	UserID       string
 	Provider     string
