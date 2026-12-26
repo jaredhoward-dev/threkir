@@ -351,6 +351,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Datei hat nicht das erwartete Format.';
 
   @override
+  String get importAccountChanged =>
+      'Das angemeldete Konto hat sich während des Imports geändert, deshalb wurde er beendet. Die bisher gespeicherten Läufe bleiben beim ersten Konto. Um die restlichen hinzuzufügen, melde dich bei diesem Konto an und importiere noch einmal.';
+
+  @override
   String get importRefusedNotStravaExport =>
       'Das ist kein Strava-Export: Er enthält keine activities.csv.';
 
@@ -3681,6 +3685,23 @@ class AppLocalizationsDe extends AppLocalizations {
       'Alles ist noch auf diesem Handy, und die App versucht es von selbst erneut.';
 
   @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Die Herzfrequenz von $count importierten Läufen konnte nicht hochgeladen werden. Sie ist noch auf diesem Handy.',
+      one:
+          'Die Herzfrequenz von $count importierten Lauf konnte nicht hochgeladen werden. Sie ist noch auf diesem Handy.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying =>
+      'Die App versucht es jetzt noch einmal.';
+
+  @override
   String historySyncAllDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6523,6 +6544,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get profileNotifDataExportExpired =>
       'Dein Datenexport ist abgelaufen. Fordere einen neuen an, wenn du ihn noch brauchst';
+
+  @override
+  String get profileNotifStravaRunRemoved =>
+      'Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9806,6 +9831,10 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Der Lauf wurde auf Strava gelöscht. Er wird deshalb innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst.';
 
   @override
   String get recentlyDeletedRestore => 'Wiederherstellen';
@@ -28879,6 +28908,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderLoopPreferenceQuietStrict => 'Nur ruhige Straßen';
 
   @override
+  String get routeBuilderAllowStreetLabel => 'Eine belebtere Straße erlauben';
+
+  @override
+  String get routeBuilderAllowStreetHint =>
+      'Nenne bis zu drei belebtere Straßen, auf denen die Runde verlaufen darf.';
+
+  @override
+  String get routeBuilderAllowStreetField => 'Straßenname';
+
+  @override
+  String get routeBuilderAllowStreetAdd => 'Erlauben';
+
+  @override
+  String routeBuilderAllowStreetRemove(String street) {
+    return '$street nicht mehr erlauben';
+  }
+
+  @override
   String get routeBuilderLoopPreferenceNotApplied =>
       'Deine Straßenpräferenz konnte nicht berücksichtigt werden. Diese Runde wurde ohne sie auf deinem Handy erstellt.';
 
@@ -28944,12 +28991,73 @@ class AppLocalizationsDe extends AppLocalizations {
       'keine Ampel, kein Stoppschild und kein markierter Übergang auf der Karte';
 
   @override
-  String routeBuilderLoopShorterOffer(String distance) {
-    return 'Von hier gibt es eine Runde von $distance, die auf ruhigen Straßen bleibt.';
+  String routeBuilderLoopLengthMissed(String target, String distance) {
+    return 'Eine Runde von $target passt hier nicht ins Straßennetz, daher ist diese $distance lang.';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => 'Ruhige Runde verwenden';
+  String routeBuilderLoopTryLonger(String distance) {
+    return 'Längere Runde versuchen ($distance)';
+  }
+
+  @override
+  String get routeBuilderLoopKeep => 'Diese Runde behalten';
+
+  @override
+  String get routeBuilderLoopMoveMap =>
+      'Verschiebe die Karte, bis ihre Mitte dort liegt, wo du starten willst, und erstelle dann eine neue Runde.';
+
+  @override
+  String routeBuilderLoopDeadEnds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Diese Runde führt bis zum Ende von $count Sackgassen und zurück.',
+      one: 'Diese Runde führt bis zum Ende einer Sackgasse und zurück.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routeBuilderLoopRunTwice(String distance) {
+    return 'Auf $distance läufst du dieselbe Straße zweimal.';
+  }
+
+  @override
+  String routeBuilderLoopAllowedUsed(String streets) {
+    return 'Verläuft auf von dir erlaubten Straßen: $streets';
+  }
+
+  @override
+  String routeBuilderLoopAllowedNotFound(String streets) {
+    return 'In der Nähe dieses Starts nicht gefunden: $streets';
+  }
+
+  @override
+  String get routeBuilderLoopAllowedUnreported =>
+      'Die von dir erlaubten Straßen konnten nicht berücksichtigt werden.';
+
+  @override
+  String get routeBuilderLoopAllowedNotNeeded =>
+      'Diese Runde hat die von dir erlaubten Straßen nicht gebraucht.';
+
+  @override
+  String routeBuilderLoopQuietReach(String distance) {
+    return 'Von diesem Start aus sind etwa $distance ruhige Straßen erreichbar.';
+  }
+
+  @override
+  String routeBuilderLoopQuietReachAtLeast(String distance) {
+    return 'Von diesem Start aus sind mindestens $distance ruhige Straßen erreichbar.';
+  }
+
+  @override
+  String get routeBuilderLoopTryOtherStart => 'Anderen Startpunkt wählen';
+
+  @override
+  String routeBuilderLoopUseShorter(String distance) {
+    return 'Ruhige Runde verwenden ($distance)';
+  }
 
   @override
   String get routeBuilderLoopPadded =>

@@ -1245,8 +1245,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// happens when this page stayed open while the run was deleted elsewhere. The
   /// runner is told the edit was not saved rather than shown it as if it was.
   Future<void> _saveEdit(Run updated) async {
-    await widget.runStore.update(updated);
-    if (!widget.runStore.hasRun(updated.id)) {
+    if (!await widget.runStore.update(updated)) {
       throw StateError('the run is no longer on this phone');
     }
   }

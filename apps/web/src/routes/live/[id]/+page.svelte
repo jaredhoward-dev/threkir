@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusToMap } from '#lib/util/focus_handoff.ts';
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
@@ -1227,7 +1227,7 @@
 		<div class="live-body" style:--sheet-cover="{sheetCover}px">
 		<div class="live-map-wrap">
 			{#if mapConsented}
-				<div class="live-map" bind:this={mapContainer}></div>
+				<div class="live-map" bind:this={mapContainer} role="region" aria-label={m('runMap.regionLabel')}></div>
 				{#if status === 'connecting' || status === 'waiting-gps'}
 					<div class="map-veil" aria-hidden="true">
 						<div class="map-veil-card">
@@ -1266,7 +1266,7 @@
 								>{m('live.loadMap')}</strong
 							>{m('live.consentBodyBeforeLink')}<a href="/cookie-notice">{m('live.consentCookieNoticeLink')}</a>{m('live.consentBodySuffix')}
 						</p>
-						<button type="button" class="btn btn-primary" onclick={loadMapNow}>
+						<button type="button" class="btn btn-primary" onclick={handsFocusToMap(loadMapNow, () => mapContainer)}>
 							{m('live.loadMap')}
 						</button>
 					</div>

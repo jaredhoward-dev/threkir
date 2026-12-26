@@ -111,15 +111,14 @@ void main() {
     expect((await reopened.runById('r'))!.metadata!['title'], 'With Sam');
   });
 
-  test('a copy read from a file is only told so once Retry did not send it',
-      () async {
+  test('a copy read from a file says so too, before Retry and after', () async {
     await store.save(import('r', metadata: {'exported_run_id': 'first'}));
     await store.update(import('r',
         metadata: {'exported_run_id': 'first', 'title': 'With Sam'}));
     Future<void> skipped() => store.yieldToStored({'r': 'r'},
         owner: 'user-1', inTrash: const {'r'});
     await skipped();
-    expect(store.blockedReason('r'), RunPushBlockReason.alreadyInAccount);
+    expect(store.blockedReason('r'), RunPushBlockReason.otherCopyInTrash);
     await store.retryAlreadyInAccount('r');
     await skipped();
     expect(store.blockedReason('r'), RunPushBlockReason.otherCopyInTrash);

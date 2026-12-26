@@ -1,7 +1,7 @@
 import 'recurrence.dart' show EventRecurrence, expandInstances;
 
 // private.event_course_times_after() (migration 20280223100300), the window
-// run_chose_global_segment (20280225100000) gives a going runner's start: the
+// run_chose_global_segment (20280628130000) gives a going runner's start: the
 // two must stay in step.
 const Duration eventCourseRunAfter = Duration(hours: 2);
 
@@ -60,8 +60,9 @@ bool eventCourseOfferedOnIdleRun({
 /// The group runs on park courses the runner is going to, as one read of
 /// `SocialService.fetchGoingOccurrences` found them: every occurrence that
 /// starts from [eventCourseRunAfter] before [readAt] to
-/// [eventCourseRunIdleLead] after it. Held from the idle Run page so the
-/// finished-run summary can answer with no signal.
+/// [eventCourseRunIdleLead] after it, less those called off by then, which
+/// the server does not count either (decisions § 3409). Held from the idle Run
+/// page so the finished-run summary can answer with no signal.
 class GoingCourseRuns {
   const GoingCourseRuns({
     required this.userId,

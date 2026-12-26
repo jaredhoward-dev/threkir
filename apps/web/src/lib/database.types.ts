@@ -1824,7 +1824,9 @@ export type Database = {
           instance_start: string
           paid_at: string | null
           platform_fee_cents: number
+          refund_attempt: number
           refund_initiated_at: string | null
+          refund_owed_at: string | null
           refunded_at: string | null
           reserved_until: string | null
           status: string
@@ -1842,7 +1844,9 @@ export type Database = {
           instance_start: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           status?: string
@@ -1860,7 +1864,9 @@ export type Database = {
           instance_start?: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           status?: string
@@ -7838,16 +7844,19 @@ export type Database = {
       webhook_events: {
         Row: {
           event_id: string
+          processing_until: string | null
           provider: string
           received_at: string
         }
         Insert: {
           event_id: string
+          processing_until?: string | null
           provider: string
           received_at?: string
         }
         Update: {
           event_id?: string
+          processing_until?: string | null
           provider?: string
           received_at?: string
         }
@@ -9284,6 +9293,10 @@ export type Database = {
         Returns: boolean
       }
       delete_notifications: { Args: { p_ids: string[] }; Returns: number }
+      delete_run_for_good: {
+        Args: { p_expected_updated_at?: string; p_id: string }
+        Returns: string
+      }
       delete_user_integration_secrets: {
         Args: { p_user_id: string }
         Returns: number
@@ -9711,6 +9724,10 @@ export type Database = {
       flag_segment_effort: {
         Args: { p_effort_id: string; p_notes: string }
         Returns: string
+      }
+      follows_strava_activity: {
+        Args: { p_activity_id: number; p_user_id: string }
+        Returns: boolean
       }
       fundraiser_anchor_visible: {
         Args: { p_event_id: string; p_run_id: string }
@@ -10306,6 +10323,7 @@ export type Database = {
         Returns: {
           deleted_at: string
           expires_at: string
+          gone_on_strava: boolean
           item_date: string
           item_id: string
           item_kind: string
@@ -10778,7 +10796,10 @@ export type Database = {
         Args: { p_date: string; p_workout_id: string }
         Returns: string
       }
-      move_to_trash: { Args: { p_id: string; p_kind: string }; Returns: string }
+      move_to_trash: {
+        Args: { p_expected_updated_at?: string; p_id: string; p_kind: string }
+        Returns: string
+      }
       my_active_challenges: {
         Args: never
         Returns: {
@@ -11482,6 +11503,15 @@ export type Database = {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined
       }
+      remove_run_deleted_on_strava: {
+        Args: {
+          p_activity_id: number
+          p_confirmed: boolean
+          p_deleted_at: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       rename_group: {
         Args: { p_conversation_id: string; p_title: string }
         Returns: undefined
@@ -11494,6 +11524,14 @@ export type Database = {
           p_week_id: string
         }
         Returns: string
+      }
+      report_strava_deletion: {
+        Args: {
+          p_activity_id: number
+          p_athlete_id: number
+          p_event_time: number
+        }
+        Returns: undefined
       }
       request_distance_recompute: {
         Args: { p_run_id: string }
@@ -12310,6 +12348,24 @@ export type Database = {
         Returns: string
       }
       sweep_challenge_completions: { Args: never; Returns: undefined }
+      take_strava_edit: {
+        Args: {
+          p_activity_id: number
+          p_activity_type: string
+          p_avg_bpm?: number
+          p_bests?: Json
+          p_distance_m: number
+          p_duration_s: number
+          p_elevation_m?: number
+          p_name: string
+          p_sport: string
+          p_started_at: string
+          p_track_stored?: boolean
+          p_track_url?: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       transfer_group_ownership: {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined

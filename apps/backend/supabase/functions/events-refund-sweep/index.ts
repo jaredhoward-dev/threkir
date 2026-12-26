@@ -1,7 +1,8 @@
 /// The event refund reconciliation sweep (club_events.md P2, M8; decisions
 /// § 1839).
 ///
-/// A paid order on an occurrence the host called off is owed a full refund.
+/// A paid order on an occurrence the host called off is owed a full refund, and
+/// so is one marked `refund_owed_at`: it bought no seat (decisions § 3406).
 /// Three paths issue it — `events-cancel`'s occurrence scope, the webhook's
 /// cancelled-occurrence arm, and the host's "Refund now" — and each can fail
 /// and leave it owed: a Stripe error, an unset key, a function killed between
@@ -11,7 +12,7 @@
 /// than making a second one.
 ///
 /// Invoked by pg_cron through `invoke_event_refund_sweep()` (migration
-/// 20270726000001) with `Authorization: Bearer ${CRON_SECRET}`, and only when
+/// 20270726000001; the worklist is in 20280628100000) with `Authorization: Bearer ${CRON_SECRET}`, and only when
 /// an order is owed. Gates, each fail-closed, in this order: the cron bearer
 /// (503 when CRON_SECRET is unset or short, 403 otherwise), then Stripe (503
 /// `stripe_not_configured` before a row is read), then the worklist read (500).
@@ -28,11 +29,11 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database } from '../_shared/database.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { secretKey } from '../_shared/api_keys.ts';
-import { stripeRestRefundCreator } from '../events-cancel/refund.ts';
+import { stripeRestRefunds } from '../events-cancel/refund.ts';
 import { makeRefundSweepHandler } from './handler.ts';
 
 Deno.serve(withSentry('events-refund-sweep', makeRefundSweepHandler({
   getEnv: (name) => Deno.env.get(name),
   serviceClient: () => createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey()),
-  transport: stripeRestRefundCreator,
+  transport: stripeRestRefunds,
 })));

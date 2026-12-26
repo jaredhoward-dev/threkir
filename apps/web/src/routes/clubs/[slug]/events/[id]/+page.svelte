@@ -1924,12 +1924,16 @@
 						? 'clubEvent.registerSalesClosed'
 						: code === 'instance_not_found'
 							? 'clubEvent.registerSessionNotFound'
-							: code === 'host_cannot_take_payment' ||
-								  code === 'event_has_no_host' ||
-								  code === 'event_not_priced' ||
-								  code === 'stripe_not_configured'
-								? 'clubEvent.registerHostUnavailable'
-								: null;
+							: code === 'already_registered'
+								? 'clubEvent.registered'
+								: code === 'payment_processing'
+									? 'clubEvent.paymentProcessingSlow'
+									: code === 'host_cannot_take_payment' ||
+										  code === 'event_has_no_host' ||
+										  code === 'event_not_priced' ||
+										  code === 'stripe_not_configured'
+										? 'clubEvent.registerHostUnavailable'
+										: null;
 			showToast(
 				key ? m(key) : errorCopy(e, m, 'clubEvent.registerFailed', 'clubEvent.registerFailed'),
 				'error'

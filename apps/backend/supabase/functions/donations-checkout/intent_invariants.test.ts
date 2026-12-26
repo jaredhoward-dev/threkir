@@ -110,7 +110,7 @@ Deno.test('donationIdempotencyKey — namespaced, stable, and never the checkout
   // The two rails share one Stripe account and therefore one idempotency key
   // space. An unnamespaced key would collide the day a donation id equalled an
   // order id, and Stripe answers a collision with `idempotency_error`.
-  assert(donationIdempotencyKey('x') !== checkoutIdempotencyKey('x', '2026-06-08T10:00:00Z'));
+  assert(donationIdempotencyKey('x') !== checkoutIdempotencyKey('x', '2026-06-08T10:00:00Z', 1_800_000_000));
 });
 
 Deno.test('validateDonationAmount — the band is closed at both ends, to the cent', () => {
@@ -230,6 +230,7 @@ Deno.test('buildDonationSessionParams — the exact key set, and no expiry', () 
   assertEquals(params.payment_intent_data.application_fee_amount, 0);
   assertEquals(params.payment_intent_data.transfer_data.destination, 'acct_1');
   assertEquals(params.metadata.kind, 'donation');
+  assertEquals(params.payment_intent_data.metadata, params.metadata);
 });
 
 Deno.test('buildDonationSessionParams — a resumed donation rebuilds byte-identical params', () => {

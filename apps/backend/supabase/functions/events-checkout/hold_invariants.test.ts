@@ -32,6 +32,9 @@ const order = (over: Partial<PendingOrderRow> = {}): PendingOrderRow => ({
   created_at: new Date(NOW - 5 * MIN).toISOString(),
   reserved_until: new Date(NOW + 10 * MIN).toISOString(),
   stripe_checkout_session_id: 'cs_1',
+  amount_cents: 5000,
+  currency: 'usd',
+  platform_fee_cents: 125,
   ...over,
 });
 
@@ -39,7 +42,7 @@ const order = (over: Partial<PendingOrderRow> = {}): PendingOrderRow => ({
 /// everything Stripe joins the key to rather than over the key alone.
 function bodyFor(orderId: string, anchorMs: number) {
   return {
-    key: checkoutIdempotencyKey(orderId, '2026-06-08T10:00:00Z'),
+    key: checkoutIdempotencyKey(orderId, '2026-06-08T10:00:00Z', checkoutExpiresAtUnix(anchorMs)),
     params: buildCheckoutSessionParams({
       amountCents: 5000,
       currency: 'usd',
@@ -80,25 +83,13 @@ Deno.test('resolveHold — every unusable reservation supersedes rather than reu
   for (const reserved of unusable) {
     const plan = resolveHold(order({ reserved_until: reserved }), NOW);
     assertEquals(plan.orderId, null, JSON.stringify(reserved));
-    assertEquals(plan.anchorMs, null);
     assertEquals(plan.supersedeSessionId, 'cs_1', 'the stale session must still be expired');
   }
-});
-
-Deno.test('resolveHold — a live reservation with an unreadable anchor is superseded, not reused', () => {
-  // The anchor is what both the key and `expires_at` are reproduced from. A
-  // hold that cannot reproduce them is not a hold that can be replayed, so it
-  // must be replaced even though its reservation has not lapsed.
-  const plan = resolveHold(order({ created_at: 'not a date' }), NOW);
-  assertEquals(plan.orderId, null);
-  assertEquals(plan.anchorMs, null);
-  assertEquals(plan.supersedeSessionId, 'cs_1');
 });
 
 Deno.test('resolveHold — no order at all supersedes nothing', () => {
   assertEquals(resolveHold(null, NOW), {
     orderId: null,
-    anchorMs: null,
     supersedeSessionId: null,
   });
 });
@@ -112,56 +103,21 @@ Deno.test('resolveHold — a lapsed hold that never reached Stripe leaves nothin
   assertEquals(plan.supersedeSessionId, null);
 });
 
-Deno.test('a double-click anywhere inside the live hold replays the WHOLE body, not just the key', () => {
-  // The clock moves between the two clicks and the body must not. Sampling the
-  // wall clock anywhere in the params — which is what `expires_at` did before
-  // § 776 — turns the second click into an `idempotency_error` rather than a
-  // replay, and every retry 502s for the ~24 h Stripe retains the key.
-  const row = order();
-  const first = resolveHold(row, NOW);
-  const second = resolveHold(row, NOW + 9 * MIN);
-  assertEquals(first.orderId, 'ord_1');
-  assertEquals(second.orderId, 'ord_1');
-  assertEquals(first.anchorMs, second.anchorMs);
-  assertEquals(
-    bodyFor(first.orderId!, first.anchorMs!),
-    bodyFor(second.orderId!, second.anchorMs!),
-  );
+Deno.test('checkoutIdempotencyKey — names the order, the date and the expiry, so no key meets a second body', () => {
+  const at = '2026-06-08T10:00:00Z';
+  const key = checkoutIdempotencyKey('ord_1', at, 1_800_000_000);
+  assertEquals(key, `events-checkout:ord_1:${Date.parse(at)}:1800000000`);
+  assert(key !== checkoutIdempotencyKey('ord_2', at, 1_800_000_000));
+  assert(key !== checkoutIdempotencyKey('ord_1', '2026-06-08T11:00:00Z', 1_800_000_000), 'a moved order');
+  assert(key !== checkoutIdempotencyKey('ord_1', at, 1_800_000_001), 'a later create');
+  assertEquals(key, checkoutIdempotencyKey('ord_1', '2026-06-08T12:00:00+02:00', 1_800_000_000), 'one instant, two spellings');
 });
 
-Deno.test('a replacement hold shares no part of the superseded one', () => {
-  // Reusing the lapsed order's key against a fresh expiry is the same
-  // `idempotency_error`, pointing the other way. A new order id is what makes
-  // the new key safe.
-  const lapsed = order({ reserved_until: new Date(NOW - MIN).toISOString() });
-  assertEquals(resolveHold(lapsed, NOW).orderId, null);
-  const replacement = bodyFor('ord_2', NOW);
-  const superseded = bodyFor(lapsed.id, Date.parse(lapsed.created_at));
-  assert(replacement.key !== superseded.key);
-  assert(replacement.params.expires_at !== superseded.params.expires_at);
-});
-
-Deno.test('checkoutIdempotencyKey — the order id is the whole of the key, namespaced', () => {
-  assertEquals(checkoutIdempotencyKey('ord_1', '2026-06-08T10:00:00Z'), `events-checkout:ord_1:${Date.parse('2026-06-08T10:00:00Z')}`);
-  // Distinct orders never collide, and the same order never differs.
-  const keys = new Set(['a', 'b', 'c'].map((id) => checkoutIdempotencyKey(id, '2026-06-08T10:00:00Z')));
-  assertEquals(keys.size, 3);
-  assertEquals(checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z'), checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z'));
-  // The namespace is what stops it colliding with the donation rail's key for
-  // an id that happened to be the same uuid.
-  assert(checkoutIdempotencyKey('x', '2026-06-08T10:00:00Z').startsWith('events-checkout:'));
-});
-
-Deno.test('checkoutExpiresAtUnix — anchored on the order and nowhere near the clock', () => {
-  const anchor = Date.parse('2026-06-01T10:00:00Z');
-  assertEquals(checkoutExpiresAtUnix(anchor), anchor / 1000 + 1800);
-  assertEquals(checkoutExpiresAtUnix(anchor, 45), anchor / 1000 + 2700);
-  // Sub-second jitter in the anchor must not move the answer, or two reads of
-  // the same order could disagree.
-  assertEquals(checkoutExpiresAtUnix(anchor + 999), checkoutExpiresAtUnix(anchor));
-  // Stripe requires at least 30 minutes ahead at create time, and the default
-  // is exactly that measured from the order — not from now.
-  assertEquals(checkoutExpiresAtUnix(anchor) - anchor / 1000, 30 * 60);
+Deno.test('checkoutExpiresAtUnix — leaves the create call a minute to reach Stripe', () => {
+  // Stripe refuses an expiry under 30 min ahead, judged when it gets the call.
+  for (const slowMs of [0, 999, 20_000, 59_000]) {
+    assert(checkoutExpiresAtUnix(NOW) - (NOW + slowMs) / 1000 >= 30 * 60);
+  }
 });
 
 Deno.test('reservationExpiry — 15 minutes by default, and it is shorter than the Stripe session', () => {
@@ -227,6 +183,7 @@ Deno.test('buildCheckoutSessionParams — the exact key set, so a stray param ca
   ]);
   assertEquals(Object.keys(params.payment_intent_data).sort(), [
     'application_fee_amount',
+    'metadata',
     'transfer_data',
   ]);
   // `on_behalf_of` is deliberately absent: it makes the host the merchant of
@@ -235,6 +192,7 @@ Deno.test('buildCheckoutSessionParams — the exact key set, so a stray param ca
   // should be a decision, not a diff nobody reads.
   assert(!('on_behalf_of' in params.payment_intent_data));
   assertEquals(params.mode, 'payment');
+  assertEquals(params.payment_intent_data.metadata, params.metadata, 'a refund finds the order by the charge');
   assertEquals(params.payment_intent_data.transfer_data.destination, 'acct_1');
   assertEquals(params.line_items[0].price_data.unit_amount, 5000);
   assertEquals(params.line_items[0].quantity, 1);
@@ -267,15 +225,4 @@ Deno.test('computeApplicationFeeCents — a value it cannot use as money takes n
   // The positive control beside it: a real pair still yields a real fee, so
   // the guard is not a blanket zero.
   assertEquals(computeApplicationFeeCents(5000, 250), 125);
-});
-
-Deno.test('checkoutIdempotencyKey — a moved order gets a fresh key, and one instant has one key however spelled', () => {
-  assert(
-    checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z') !== checkoutIdempotencyKey('a', '2026-06-08T11:00:00Z'),
-    'the body names the date, so the old key would be refused',
-  );
-  assertEquals(
-    checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z'),
-    checkoutIdempotencyKey('a', '2026-06-08T12:00:00+02:00'),
-  );
 });

@@ -1696,6 +1696,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       // dependencies), so the request is parked for the shell to drain —
       // decisions § 710, § 3083.
       openSettings(SettingsDestination.downloadMyData);
+    } else if (kind == 'strava_run_removed') {
+      openSettings(SettingsDestination.recentlyDeleted);
     } else if (kind == 'refund_failed' &&
         item.row.eventId != null &&
         item.eventClubSlug != null) {
@@ -1924,6 +1926,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifDataExportFailed;
       case 'data_export_expired':
         return l10n.profileNotifDataExportExpired;
+      case 'strava_run_removed':
+        return l10n.profileNotifStravaRunRemoved;
       case 'policy_notice':
         return l10n.profileNotifPolicyNotice;
       case 'refund_failed':

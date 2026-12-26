@@ -36,17 +36,24 @@ class FakeDb {
 	keepsNoRun = false;
 	/// What `disconnect_deauthorized_athlete` answers.
 	links: Row[] = [];
+	/// Whether the link imported the run, as `follows_strava_activity` answers.
+	followed = false;
+	/// Arguments of each `report_strava_deletion`.
+	reported: unknown[] = [];
 	#nextId = 1;
 
 	client(): DbClient {
 		return {
 			from: (table: string) => new FakeQuery(this, table),
-			rpc: (name: string) => {
+			rpc: (name: string, args?: unknown) => {
 				const error = this.failures[`rpc.${name}`] ?? null;
+				if (name === 'report_strava_deletion' && !error) this.reported.push(args);
 				const data = name === 'get_integration_tokens'
 					? [this.token]
 					: name === 'disconnect_deauthorized_athlete'
 					? this.links
+					: name === 'follows_strava_activity'
+					? this.followed
 					: null;
 				return Promise.resolve({ data: error ? null : data, error });
 			},
@@ -109,6 +116,7 @@ const CREATE: StravaActivityEvent = {
 	object_type: 'activity', object_id: 55, aspect_type: 'create', owner_id: 7, event_time: 1_790_000_000,
 };
 const UPDATE: StravaActivityEvent = { ...CREATE, aspect_type: 'update' };
+const DELETE: StravaActivityEvent = { ...CREATE, aspect_type: 'delete' };
 
 const activity = (over: Row = {}): Response =>
 	Response.json({
@@ -310,6 +318,43 @@ Deno.test('an update narrows the run, never widens it, and leaves no job', async
 	});
 	assertEquals(db.tables.runs[0].is_public, false);
 	assertEquals(db.tables.jobs, []);
+});
+
+Deno.test('an update to a run the link imported goes on to the worker once who can see it is settled', async () => {
+	const db = new FakeDb();
+	db.followed = true;
+	db.tables.runs.push(heldRun());
+	await withStrava(() => activity({ visibility: 'followers_only' }), async () => void await deliver(db, UPDATE));
+	assertEquals([db.tables.runs[0].is_public, db.tables.runs[0].followers_only], [false, true]);
+	assertHandedOver(db, UPDATE);
+});
+
+Deno.test('a delete is left to the worker, once, and touches nothing here', async () => {
+	const db = new FakeDb();
+	db.tables.runs.push(heldRun());
+	let reads = 0;
+	await withStrava(() => {
+		reads++;
+		return new Response('', { status: 404 });
+	}, async () => {
+		assertEquals((await deliver(db, DELETE)).status, 200);
+		assertEquals((await (await deliver(db, DELETE)).json()).skipped, 'duplicate_event');
+	});
+	assertHandedOver(db, DELETE);
+	assertEquals([db.tables.runs, reads], [[heldRun()], 0]);
+});
+
+Deno.test('a delete is recorded before it is queued, and not acknowledged unless it is', async () => {
+	const db = new FakeDb();
+	await withStrava(() => activity(), async () => {
+		db.failures['rpc.report_strava_deletion'] = DOWN;
+		assertEquals((await deliver(db, DELETE)).status, 500);
+		assertEquals([db.tables.jobs, db.tables.webhook_events], [[], []]);
+		delete db.failures['rpc.report_strava_deletion'];
+		assertEquals((await deliver(db, DELETE)).status, 200);
+		await deliver(db, CREATE);
+	});
+	assertEquals(db.reported, [{ p_athlete_id: 7, p_activity_id: 55, p_event_time: DELETE.event_time }]);
 });
 
 Deno.test('a throw is reported under the alert its path owns', async () => {

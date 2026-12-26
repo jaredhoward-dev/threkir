@@ -163,7 +163,9 @@ void main() {
         ? await api.saveImportedRuns(unsynced)
         : await api.saveRunsBatch(unsynced);
     await store.yieldToStored(outcome.alreadyStored,
-        owner: user, holdsMore: outcome.holdsMore);
+        owner: user,
+        holdsMore: outcome.holdsMore,
+        inTrash: outcome.inTrash);
     return outcome;
   }
 
@@ -249,7 +251,7 @@ void main() {
     Future<void> push() async {
       final o = await api.saveRunsBatch(store.unsyncedRuns);
       await store.yieldToStored(o.alreadyStored,
-          owner: _alice, holdsMore: o.holdsMore);
+          owner: _alice, holdsMore: o.holdsMore, inTrash: o.inTrash);
     }
 
     await push();
@@ -437,7 +439,9 @@ void main() {
       final waiting = store.unsyncedRuns.single.id;
       final second = await api.saveRunsBatch(store.unsyncedRuns);
       await store.yieldToStored(second.alreadyStored,
-          owner: _alice, holdsMore: second.holdsMore);
+          owner: _alice,
+          holdsMore: second.holdsMore,
+          inTrash: second.inTrash);
       expect(store.blockedReason(waiting), RunPushBlockReason.alreadyInAccount);
       expect(server.rows, hasLength(2));
     });

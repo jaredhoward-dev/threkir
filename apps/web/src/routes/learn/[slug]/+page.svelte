@@ -14,8 +14,16 @@
 		listGuides,
 		readingMinutes,
 	} from '#lib/learn/guides.ts';
+	import {
+		guideBody,
+		guideBodyFailed,
+		loadGuideBody,
+		prerenderedGuideBody,
+	} from '#lib/learn/bodies.svelte.ts';
 	import { getCategory } from '#lib/learn/categories.ts';
+	import GuideBodyMissing from '#lib/components/GuideBodyMissing.svelte';
 	import GuideCard from '#lib/components/GuideCard.svelte';
+	import GuideLoadFailed from '#lib/components/GuideLoadFailed.svelte';
 	import LearnCta from '#lib/components/LearnCta.svelte';
 	import LearnPage from '#lib/components/LearnPage.svelte';
 	import LearnBreadcrumb from '#lib/components/LearnBreadcrumb.svelte';
@@ -34,7 +42,14 @@
 	// A localized guide is a different component, not different words, so
 	// it follows structureLocale(): the page hydrates against the English
 	// body it was prerendered with and swaps on mount (decisions § 1812).
-	const guide = $derived(getGuide(data.guide.slug, structureLocale()) ?? data.guide);
+	const wanted = $derived(getGuide(data.guide.slug, structureLocale()) ?? data.guide);
+	const wantedBody = $derived(guideBody(wanted.slug, wanted.locale));
+	const prerendered = $derived(prerenderedGuideBody(data.guide.slug));
+	const englishBody = $derived(guideBody(data.guide.slug, data.guide.locale));
+	// The title and the text swap together: until the reader's own language is
+	// here, or when it cannot be fetched, both are the English guide's.
+	const guide = $derived(!wantedBody && (englishBody || prerendered) ? data.guide : wanted);
+	const shownInEnglishAfterFailure = $derived(guide.locale !== wanted.locale && guideBodyFailed(wanted.locale));
 	const showFallbackNotice = $derived(isEnglishFallback(data.guide.slug, structureLocale()));
 
 	const minutes = $derived(readingMinutes(data.guide.slug));
@@ -69,7 +84,29 @@
 		}),
 	);
 
-	const GuideBody = $derived(guide.component);
+	const GuideBody = $derived(wantedBody ?? englishBody ?? GuideBodyMissing);
+
+	// Picking another language on the page needs that language's bodies; the
+	// page's load only fetched the one it opened in.
+	$effect(() => {
+		if (!wantedBody && !guideBodyFailed(wanted.locale)) void loadGuideBody(wanted.slug, wanted.locale);
+	});
+
+	let retrying = $state(false);
+
+	/// A browser may answer a repeated import of a chunk that failed from its
+	/// own record of the failure, and a chunk a release has since replaced is
+	/// gone for good. Only a reload gets past either, so a second failure while
+	/// online reloads the page, which is a static file.
+	async function retry() {
+		if (retrying) return;
+		retrying = true;
+		try {
+			if (!(await loadGuideBody(wanted.slug, wanted.locale)) && navigator.onLine) location.reload();
+		} finally {
+			retrying = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -125,12 +162,16 @@
 		</div>
 
 	<div class="article-body learn-column">
-		{#if showFallbackNotice}
-			<p class="fallback-notice">{m('learn.englishFallbackNotice')}</p>
+		{#if showFallbackNotice || shownInEnglishAfterFailure}
+			{#if shownInEnglishAfterFailure}
+				<GuideLoadFailed message={m('learn.languageLoadFailed')} {retrying} onretry={retry} />
+			{:else}
+				<p class="fallback-notice">{m('learn.englishFallbackNotice')}</p>
+			{/if}
 		{/if}
 
 		<div class="prose">
-			<GuideBody />
+			<GuideBody html={prerendered} failed={guideBodyFailed(wanted.locale)} {retrying} onretry={retry} />
 		</div>
 
 		<LearnCta feature={data.guide.cta?.feature} />

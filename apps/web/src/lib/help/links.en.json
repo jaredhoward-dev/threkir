@@ -1,0 +1,391 @@
+[
+  {
+    "id": "connect-claude",
+    "title": "Connect Claude to your training",
+    "kind": "how-to",
+    "category": "account",
+    "routes": [
+      "/settings/integrations",
+      "/oauth/consent"
+    ]
+  },
+  {
+    "id": "notifications-reactions-and-mentions",
+    "title": "Reactions, mentions and your notifications",
+    "kind": "how-to",
+    "category": "account",
+    "routes": [
+      "/settings/notifications",
+      "/runs/[id]"
+    ]
+  },
+  {
+    "id": "private-profile-and-follow-requests",
+    "title": "Make your profile private and approve followers",
+    "kind": "how-to",
+    "category": "account",
+    "routes": [
+      "/settings/privacy",
+      "/follow-requests",
+      "/u/[id]"
+    ]
+  },
+  {
+    "id": "using-help",
+    "title": "Finding help in the app",
+    "kind": "start",
+    "category": "account",
+    "routes": [
+      "/help",
+      "/help/search"
+    ]
+  },
+  {
+    "id": "what-pro-includes",
+    "title": "What Pro includes",
+    "kind": "explainer",
+    "category": "account",
+    "routes": [
+      "/settings/upgrade",
+      "/messages/coach"
+    ]
+  },
+  {
+    "id": "your-data-and-privacy",
+    "title": "Your data and privacy",
+    "kind": "explainer",
+    "category": "account",
+    "routes": [
+      "/settings/privacy",
+      "/settings/account",
+      "/delete-account",
+      "/u/[id]"
+    ]
+  },
+  {
+    "id": "create-a-club",
+    "title": "Create a club",
+    "kind": "how-to",
+    "category": "clubs",
+    "routes": [
+      "/social",
+      "/clubs/new",
+      "/clubs/[slug]"
+    ]
+  },
+  {
+    "id": "invite-members-and-roles",
+    "title": "Invite members and give them roles",
+    "kind": "how-to",
+    "category": "clubs",
+    "routes": [
+      "/clubs/[slug]",
+      "/clubs/join/[token]"
+    ]
+  },
+  {
+    "id": "recurring-events",
+    "title": "Set up a recurring club event",
+    "kind": "how-to",
+    "category": "clubs",
+    "routes": [
+      "/clubs/[slug]",
+      "/clubs/[slug]/events/new",
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "build-a-gym-routine",
+    "title": "Build a gym routine",
+    "kind": "how-to",
+    "category": "instructors",
+    "routes": [
+      "/gym/routines",
+      "/gym/routines/new",
+      "/gym/routines/[id]",
+      "/gym/session/[routineId]",
+      "/plans/new",
+      "/gym/[id]"
+    ]
+  },
+  {
+    "id": "build-a-session-plan",
+    "title": "Build a session plan for yoga, pilates or mobility",
+    "kind": "how-to",
+    "category": "instructors",
+    "routes": [
+      "/plans/new",
+      "/sessions",
+      "/sessions/[id]",
+      "/clubs/[slug]",
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "take-attendance",
+    "title": "Take attendance at a class",
+    "kind": "how-to",
+    "category": "instructors",
+    "routes": [
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "cancel-a-class",
+    "title": "Cancel a class and refund everyone who paid",
+    "kind": "how-to",
+    "category": "paid-classes",
+    "routes": [
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "get-paid-with-stripe",
+    "title": "Get paid for the events you host",
+    "kind": "how-to",
+    "category": "paid-classes",
+    "routes": [
+      "/settings/payouts",
+      "/clubs/[slug]"
+    ]
+  },
+  {
+    "id": "host-a-paid-gym-class",
+    "title": "Host a paid HIIT, strength or bootcamp class",
+    "kind": "how-to",
+    "category": "paid-classes",
+    "routes": [
+      "/clubs/[slug]",
+      "/clubs/[slug]/events/new",
+      "/clubs/[slug]/events/[id]",
+      "/gym/routines/[id]",
+      "/plans/new"
+    ]
+  },
+  {
+    "id": "host-a-paid-yoga-class",
+    "title": "Host a paid yoga or pilates class",
+    "kind": "how-to",
+    "category": "paid-classes",
+    "routes": [
+      "/clubs/[slug]",
+      "/clubs/[slug]/events/new",
+      "/clubs/[slug]/events/[id]",
+      "/settings/payouts",
+      "/sessions/[id]"
+    ]
+  },
+  {
+    "id": "refund-policies",
+    "title": "Refund policies and cancelling your registration",
+    "kind": "explainer",
+    "category": "paid-classes",
+    "routes": [
+      "/clubs/[slug]/events/[id]",
+      "/clubs/[slug]/events/new"
+    ]
+  },
+  {
+    "id": "waitlist-and-claim-window",
+    "title": "Waitlists and the 12-hour claim window",
+    "kind": "explainer",
+    "category": "paid-classes",
+    "routes": [
+      "/clubs/[slug]/events/[id]",
+      "/notifications"
+    ]
+  },
+  {
+    "id": "choose-how-your-race-starts",
+    "title": "Choose how your race starts",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/clubs/[slug]/events/new",
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "drive-a-course",
+    "title": "Drive a race course before race day",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/routes/[id]",
+      "/races/[id]"
+    ]
+  },
+  {
+    "id": "follow-a-race-live",
+    "title": "Follow a race live",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/live/event/[id]/[instance]"
+    ]
+  },
+  {
+    "id": "race-day-for-hosts",
+    "title": "Race day for hosts",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/clubs/[slug]/events/[id]",
+      "/live/event/[id]/[instance]"
+    ]
+  },
+  {
+    "id": "race-results-explained",
+    "title": "Race results explained",
+    "kind": "explainer",
+    "category": "races",
+    "routes": [
+      "/clubs/[slug]/events/[id]",
+      "/live/event/[id]/[instance]",
+      "/runs/[id]"
+    ]
+  },
+  {
+    "id": "racing-in-a-race",
+    "title": "Racing in a live race",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "run-a-self-timed-race",
+    "title": "Run a self-timed race",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "set-up-a-race",
+    "title": "Set up a race",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/clubs/[slug]",
+      "/clubs/[slug]/events/new",
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "start-and-finish-lines",
+    "title": "Start and finish lines",
+    "kind": "how-to",
+    "category": "races",
+    "routes": [
+      "/clubs/[slug]/events/[id]"
+    ]
+  },
+  {
+    "id": "adjust-a-plan-with-ai",
+    "title": "Adjust a training plan with AI",
+    "kind": "how-to",
+    "category": "running",
+    "routes": [
+      "/plans/[id]"
+    ]
+  },
+  {
+    "id": "follow-a-route",
+    "title": "Follow a route",
+    "kind": "how-to",
+    "category": "running",
+    "routes": [
+      "/routes/[id]"
+    ]
+  },
+  {
+    "id": "how-segment-times-are-measured",
+    "title": "How segment times are measured",
+    "kind": "explainer",
+    "category": "running",
+    "routes": [
+      "/segments/[id]",
+      "/parks/[region]/[park]/[course]"
+    ]
+  },
+  {
+    "id": "import-your-history",
+    "title": "Import your running history",
+    "kind": "how-to",
+    "category": "running",
+    "routes": [
+      "/settings/integrations",
+      "/routes"
+    ]
+  },
+  {
+    "id": "live-tracking-and-safety",
+    "title": "Live tracking and safety contacts",
+    "kind": "how-to",
+    "category": "running",
+    "routes": [
+      "/live/[id]",
+      "/settings/safety",
+      "/safety/confirm"
+    ]
+  },
+  {
+    "id": "location-permission",
+    "title": "Location access for recording runs",
+    "kind": "how-to",
+    "category": "running"
+  },
+  {
+    "id": "log-a-meal-from-a-photo",
+    "title": "Log a meal from a photo",
+    "kind": "how-to",
+    "category": "running",
+    "routes": [
+      "/nutrition",
+      "/nutrition/log"
+    ]
+  },
+  {
+    "id": "park-collections",
+    "title": "Park collections: tick off parks, earn the badges, find parks near you",
+    "kind": "explainer",
+    "category": "running",
+    "routes": [
+      "/collections",
+      "/collections/[slug]",
+      "/races",
+      "/parks/[region]/[park]"
+    ]
+  },
+  {
+    "id": "park-courses",
+    "title": "Park courses: checkpoints, seasons, months and the boards",
+    "kind": "explainer",
+    "category": "running",
+    "routes": [
+      "/races",
+      "/explore",
+      "/parks",
+      "/parks/[region]/[park]",
+      "/parks/[region]/[park]/[course]"
+    ]
+  },
+  {
+    "id": "privacy-zones",
+    "title": "Hide your home with privacy zones",
+    "kind": "how-to",
+    "category": "running",
+    "routes": [
+      "/settings/privacy"
+    ]
+  },
+  {
+    "id": "record-your-first-run",
+    "title": "Record your first run",
+    "kind": "start",
+    "category": "running"
+  }
+]

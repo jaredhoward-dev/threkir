@@ -114,6 +114,21 @@ class _UncomparedImportsApi extends _FakeApi {
   }
 }
 
+/// Answers "sync all" as a server that refuses the row of the run `refused`.
+class _RefusingApi extends _FakeApi {
+  @override
+  Future<RunPushOutcome> saveRunsBatch(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+  }) async =>
+      const RunPushOutcome(
+        retryable: {'refused'},
+        refused: {'refused': '23514 runs_distance_check'},
+      );
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting());
 
@@ -434,4 +449,49 @@ void main() {
       await tester.pump();
     });
   }
+
+  testWidgets(
+      'sync all holds a run the server refused back from the automatic push',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = Preferences();
+    await prefs.init();
+    final runStore = LocalRunStore();
+    await runStore.init(overrideDirectory: tmp('runs_refused_'));
+    await tester.runAsync(() async {
+      for (final (i, id) in ['new', 'refused'].indexed) {
+        await runStore.save(Run(
+          id: id,
+          startedAt: DateTime.now().toUtc().subtract(Duration(days: i + 1)),
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          source: RunSource.app,
+        ));
+      }
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RunsScreen(
+        apiClient: _RefusingApi(),
+        runStore: runStore,
+        routeStore: LocalRouteStore(),
+        preferences: prefs,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(runStore.pushableRuns.map((r) => r.id), contains('refused'));
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final said = l10n.historySyncPartial(
+        1, 2, '${l10n.historySyncRefused(1)}\n${l10n.historySyncTriesAgain}');
+
+    await tester.runAsync(
+        () => tester.tap(find.byIcon(Icons.cloud_upload).hitTestable()));
+    await pumpUntil(tester, () => tester.any(find.text(said)),
+        describe: 'the sync summary "$said"');
+    expect(runStore.unsyncedRuns.map((r) => r.id), ['refused']);
+    expect(runStore.pushableRuns, isEmpty);
+    hideTopBanner();
+    await tester.pump();
+  });
 }

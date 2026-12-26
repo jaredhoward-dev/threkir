@@ -883,7 +883,7 @@ void main() {
       r'Future<Run> save\(Run run\)',
       r'Future<void> saveFromRemote\(Run run\)',
       r'Future<void> saveManyFromRemote\(Iterable<Run> runs\)',
-      r'Future<void> update\(Run updated\)',
+      r'Future<bool> update\(Run updated\)',
       r'Future<void> delete\(String runId\)',
       r'Future<void> deleteMany\(Iterable<String> runIds\)',
       r'Future<void> markSynced\(String runId\)',
@@ -1111,7 +1111,7 @@ void main() {
       // longer decides anything against the server (decisions § 2147).
       for (final signature in [
         r'Future<Run> _save\(Run run\)\s*async\s*\{',
-        r'Future<void> _update\(Run updated\)\s*async\s*\{',
+        r'Future<bool> _update\(Run updated\)\s*async\s*\{',
       ]) {
         expect(
           _extractMethodBody(source, signature),
@@ -1155,7 +1155,7 @@ void main() {
       // is pushed as a compare-and-swap of the fields it changed.
       final body = _extractMethodBody(
         source,
-        r'Future<void> _update\(Run updated\)\s*async\s*\{',
+        r'Future<bool> _update\(Run updated\)\s*async\s*\{',
       );
       expect(body, contains('changedRunFields('));
       expect(body, contains('PendingRunEdit('));

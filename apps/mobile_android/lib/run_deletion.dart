@@ -35,6 +35,7 @@ Future<bool> sendRunDelete(
           id,
           promise: store.deletePromiseOf(id),
           permanently: () => api.deleteRunById(id, stillWanted: stillWanted),
+          stillWanted: stillWanted,
         );
         if (move == TrashMove.moved) onTrashed?.call();
         if (move != TrashMove.notFound) return;
@@ -105,7 +106,11 @@ Future<RunDeletionOutcome> deleteRunsEverywhere(
   Duration timeout = kBackendLoadTimeout,
   DeletePromise promise = DeletePromise.none,
 }) async {
-  final wanted = ids.toSet();
+  // An import may have been given its account's id since the caller read it,
+  // here or by the background task (decisions § 3415).
+  await store.syncDeletes();
+  final idOf = {for (final id in ids) id: store.currentRunId(id)};
+  final wanted = idOf.values.toSet();
   final owner = api?.userId;
   await store.markManyPendingRemoteDelete(wanted,
       ownerUserId: owner, promise: promise);
@@ -161,17 +166,21 @@ Future<RunDeletionOutcome> deleteRunsEverywhere(
   over = true;
   final states = store.deleteStates(wanted);
   await store.syncDeletes();
-  Set<String> having(bool Function(RunDeleteState? s) test) => {
+  Set<String> asked(Set<String> among) => {
+        for (final e in idOf.entries)
+          if (among.contains(e.value)) e.key,
+      };
+  Set<String> having(bool Function(RunDeleteState? s) test) => asked({
         for (final e in states.entries)
           if (test(e.value)) e.key,
-      };
+      });
   return (
     deleted: having((s) => s == RunDeleteState.done),
     queued: having(
         (s) => s == RunDeleteState.asked || s == RunDeleteState.sent),
     kept: having((s) => s == null || s == RunDeleteState.kept),
-    trashed: trashed,
-    inUse: inUse,
-    off: off,
+    trashed: asked(trashed),
+    inUse: asked(inUse),
+    off: asked(off),
   );
 }

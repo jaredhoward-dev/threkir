@@ -177,6 +177,7 @@ test.describe('athlete — send a change to the coach', () => {
 		await page.getByTestId('plan-change-withdraw-confirm').getByRole('button', { name: 'Withdraw' }).click();
 		await expect.poll(async () => (await readRequest(id)).status).toBe('withdrawn');
 		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(1));
+		await expect(card.getByTestId('plan-change-status')).toBeFocused();
 	});
 
 	test('the athlete applies a pending request themselves', async ({ page }) => {
@@ -187,6 +188,7 @@ test.describe('athlete — send a change to the coach', () => {
 		await expect.poll(async () => (await readRequest(id)).status).toBe('overridden');
 		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(2));
 		expect(Number((await readWorkout(tempoId)).target_distance_m)).toBe(7_000);
+		await expect(card.getByTestId('plan-change-status')).toBeFocused();
 	});
 });
 
@@ -226,5 +228,6 @@ test.describe('coach — approve or decline', () => {
 		expect((await readRequest(id)).coach_note).toBe('Keep the tempo this week.');
 		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(1));
 		await expect(page.getByTestId('plan-change-request')).toContainText('Declined by the coach');
+		await expect(card.getByTestId('plan-change-status')).toBeFocused();
 	});
 });

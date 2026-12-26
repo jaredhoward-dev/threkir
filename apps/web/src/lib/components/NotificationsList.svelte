@@ -298,6 +298,8 @@
 				return m('notificationsList.verbDataExportFailed');
 			case 'data_export_expired':
 				return m('notificationsList.verbDataExportExpired');
+			case 'strava_run_removed':
+				return m('notificationsList.verbStravaRunRemoved');
 			case 'policy_notice':
 				return m('notificationsList.verbPolicyNotice');
 			case 'refund_failed':

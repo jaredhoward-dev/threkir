@@ -18,9 +18,19 @@ class _FakeServer extends http.BaseClient {
   bool readsFail = false;
   bool writesFail = false;
   int reads = 0;
+  final Set<String> files = {};
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.contains('/storage/')) {
+      if (request.method == 'DELETE') {
+        final names = jsonDecode((request as http.Request).body)['prefixes'];
+        files.removeAll(names as List);
+        return _json(const <Object>[], 200, request);
+      }
+      files.add(request.url.path.split('/object/runs/').last);
+      return _json(const {'Key': 'k', 'Id': '1'}, 200, request);
+    }
     if (request.url.path.endsWith('/rpc/list_deleted_items')) {
       if (trashFails) return _json({'message': 'down'}, 403, request);
       return _json([
@@ -208,6 +218,24 @@ void main() {
           [_run('here', externalId: 'healthconnect:1', track: trace)]);
       expect(outcome.holdsMore, {'here'});
     });
+  });
+
+  test('the map of one the account got from elsewhere after its row failed is '
+      'taken back', () async {
+    final run = _run('here',
+        externalId: 'healthconnect:1',
+        track: const [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.1, lng: 2)]);
+    fake.writesFail = true;
+    await expectLater(api.saveRunsBatch([run]), throwsA(anything));
+    expect(fake.files, {'user-1/here.json.gz'});
+
+    fake
+      ..writesFail = false
+      ..held.add(_row('there', externalId: 'healthconnect:1'))
+      ..files.add('user-1/there.json.gz');
+    final out = await api.saveRunsBatch([run]);
+    expect(out.alreadyStored, {'here': 'there'});
+    expect(fake.files, {'user-1/there.json.gz'});
   });
 
   test('a run recorded here is never compared', () async {

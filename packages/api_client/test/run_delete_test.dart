@@ -6,8 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
-/// A queued delete has only the run's id, and must still remove every file the
-/// run has: the row's cascade never reaches Storage.
+/// A queued delete has only the run's id. The server deletes the row and lists
+/// its files in one step, so this phone removes no file of a run that is there.
 class _FakeHttp extends http.BaseClient {
   final requests = <http.Request>[];
 
@@ -15,7 +15,6 @@ class _FakeHttp extends http.BaseClient {
   /// it moves on to, one before each delete that reaches it.
   String? stamp = 's1';
   final moves = <String>[];
-  bool refuses = false;
 
   /// Donors of the run's fundraiser; null when it has none.
   int? donors;
@@ -26,28 +25,32 @@ class _FakeHttp extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request as http.Request);
     onRequest?.call(request);
-    if (fundraiserDown && request.url.path.endsWith('/fundraisers')) {
+    final path = request.url.path;
+    if (fundraiserDown && path.endsWith('/fundraisers')) {
       return http.StreamedResponse(Stream.value(utf8.encode('{}')), 500,
           headers: {'content-type': 'application/json'}, request: request);
     }
-    final photos = request.url.path.endsWith('/run_photos');
-    final runs = request.url.path == '/rest/v1/runs';
-    final deleting = runs && request.method == 'DELETE';
-    if (deleting && moves.isNotEmpty) stamp = moves.removeAt(0);
-    final row = runs &&
-        stamp != null &&
-        (!deleting ||
-            !refuses &&
-                request.url.queryParameters['updated_at'] == 'eq.$stamp');
+    final Object answer;
+    if (path.endsWith('/rpc/delete_run_for_good')) {
+      if (moves.isNotEmpty) stamp = moves.removeAt(0);
+      final expected =
+          (jsonDecode(request.body) as Map)['p_expected_updated_at'];
+      answer = stamp == null
+          ? 'not_found'
+          : expected != stamp
+              ? 'changed'
+              : 'deleted';
+      if (answer == 'deleted') stamp = null;
+    } else {
+      answer = [
+        if (path == '/rest/v1/runs' && stamp != null)
+          {'id': 'r', 'user_id': 'u', 'updated_at': stamp},
+        if (donors != null && path.endsWith('/fundraisers')) {'id': 'f'},
+        if (path.endsWith('/rpc/fundraiser_totals')) {'donor_count': donors},
+      ];
+    }
     return http.StreamedResponse(
-      Stream.value(utf8.encode(jsonEncode([
-        if (photos) {'storage_path': 'u/p.jpg', 'thumb_512_path': 'u/p_512.jpg'},
-        if (row) {'id': 'r', 'updated_at': stamp},
-        if (donors != null && request.url.path.endsWith('/fundraisers'))
-          {'id': 'f'},
-        if (request.url.path.endsWith('/rpc/fundraiser_totals'))
-          {'donor_count': donors},
-      ]))),
+      Stream.value(utf8.encode(jsonEncode(answer))),
       200,
       headers: {'content-type': 'application/json'},
       request: request,
@@ -79,117 +82,130 @@ void main() {
   });
   tearDown(() => client.dispose());
 
-  List<String> removed(String bucket) => [
+  List<String> removed() => [
         for (final r in fake.requests)
-          if (r.method == 'DELETE' && r.url.path.endsWith('/object/$bucket'))
+          if (r.method == 'DELETE' && r.url.path.contains('/object/'))
             ...(jsonDecode(r.body)['prefixes'] as List).cast<String>(),
       ];
-  bool rowDeleted() => fake.requests
-      .any((r) => r.method == 'DELETE' && r.url.path == '/rest/v1/runs');
+  List<Object?> versionsSent() => [
+        for (final r in fake.requests)
+          if (r.url.path.endsWith('/rpc/delete_run_for_good'))
+            (jsonDecode(r.body) as Map)['p_expected_updated_at'],
+      ];
 
-  test('removes every file of the run, then its row, from the id', () async {
+  test('deletes the version it read and removes no file itself', () async {
     await api.deleteRunById('r');
-    expect(removed('runs'), {
-      'u/r.json.gz',
-      'u/r.hr.json.gz',
-      'u/r.smoothed.json.gz',
-      'u/r.matched.json.gz',
-    });
-    expect(removed('run-photos'), ['u/p.jpg', 'u/p_512.jpg']);
-    expect(fake.requests.last.url.path, '/rest/v1/runs');
-    expect(fake.requests.last.url.queryParameters['id'], 'eq.r');
+    expect(versionsSent(), ['s1']);
+    expect(fake.stamp, isNull);
+    expect(removed(), isEmpty);
   });
 
-  for (var steps = 0; steps < 4; steps++) {
-    test('a run kept after $steps steps: nothing more is sent', () async {
+  for (var steps = 0; steps < 2; steps++) {
+    test('a run kept after $steps steps: nothing is deleted', () async {
       var asked = 0;
       await expectLater(
         api.deleteRunById('r', stillWanted: () => asked++ < steps),
         throwsA(isA<RunDeleteWithdrawnException>()),
       );
-      expect(rowDeleted(), isFalse);
-      expect(removed('runs').isEmpty, steps == 0);
-      expect(removed('run-photos').isEmpty, steps < 3);
+      expect(versionsSent(), isEmpty);
+      expect(removed(), isEmpty);
     });
   }
 
-  test('a run whose fundraiser has donations is refused, files and all',
-      () async {
+  test('a run whose fundraiser has donations is refused', () async {
     fake.donors = 1;
     await expectLater(
         api.deleteRunById('r'),
         throwsA(isA<PostgrestException>()
             .having((e) => e.code, 'code', '55006')));
-    expect(fake.requests.where((r) => r.method == 'DELETE'), isEmpty);
+    expect(versionsSent(), isEmpty);
   });
 
   test('a fundraiser nobody has given to does not hold its run', () async {
     fake.donors = 0;
     await api.deleteRunById('r');
-    expect(rowDeleted(), isTrue);
+    expect(fake.stamp, isNull);
   });
 
   test('donations that could not be asked about: nothing is removed', () async {
     fake.fundraiserDown = true;
     await expectLater(
         api.deleteRunById('r'), throwsA(isA<PostgrestException>()));
-    expect(fake.requests.where((r) => r.method == 'DELETE'), isEmpty);
+    expect(versionsSent(), isEmpty);
   });
 
-  test('nothing removed and nothing there: done', () async {
+  test('a run the account never got: only its files go', () async {
     fake.stamp = null;
     await api.deleteRunById('r');
-    expect(rowDeleted(), isFalse);
+    expect(removed(), {
+      'u/r.json.gz',
+      'u/r.hr.json.gz',
+      'u/r.smoothed.json.gz',
+      'u/r.matched.json.gz',
+    });
   });
 
-  test('a delete names the row as it was read, and reads it again when a job '
-      'moved it on', () async {
+  test('a run uploaded after it was not found keeps its row and its files',
+      () async {
+    fake.stamp = null;
+    fake.moves.addAll(['back', 'back']);
+    var kept = false;
+    fake.onRequest = (r) {
+      if (r.url.path.endsWith('/rpc/delete_run_for_good')) kept = true;
+    };
+    await expectLater(api.deleteRunById('r', stillWanted: () => !kept),
+        throwsA(isA<RunDeleteWithdrawnException>()));
+    expect(fake.stamp, 'back');
+    expect(removed(), isEmpty);
+  });
+
+  test('a version a job moved on is read again', () async {
     fake.moves.addAll(['s2', 's2']);
     await api.deleteRunById('r');
-    expect([
-      for (final r in fake.requests)
-        if (r.method == 'DELETE' && r.url.path == '/rest/v1/runs')
-          r.url.queryParameters['updated_at'],
-    ], ['eq.s1', 'eq.s2']);
+    expect(versionsSent(), ['s1', 's2']);
   });
 
-  test('a run kept and uploaded while its delete was on the way stays',
-      () async {
+  test('a run kept and uploaded while its delete was on the way stays, map '
+      'and all', () async {
     fake.moves.add('uploaded again');
     var kept = false;
     fake.onRequest = (r) {
-      if (r.method == 'DELETE' && r.url.path == '/rest/v1/runs') kept = true;
+      if (r.url.path.endsWith('/rpc/delete_run_for_good')) kept = true;
     };
     await expectLater(api.deleteRunById('r', stillWanted: () => !kept),
         throwsA(isA<RunDeleteWithdrawnException>()));
     expect(fake.stamp, 'uploaded again');
+    expect(removed(), isEmpty);
   });
 
-  test('nothing removed and the run still there: refused', () async {
-    fake.refuses = true;
+  test('a run that keeps changing is refused after three tries', () async {
+    fake.moves.addAll(['a', 'b', 'c', 'd']);
     await expectLater(
         api.deleteRunById('r'), throwsA(isA<RunDeleteRefusedException>()));
+    expect(versionsSent(), hasLength(3));
   });
 
-  test('a sign-out before a step: nothing more is sent', () async {
+  test('a sign-out before the delete: nothing is sent', () async {
     fake.onRequest = (r) {
-      if (r.url.path.endsWith('/run_photos')) unawaited(client.auth.signOut(scope: SignOutScope.local));
+      if (r.url.path == '/rest/v1/runs') {
+        unawaited(client.auth.signOut(scope: SignOutScope.local));
+      }
     };
     await expectLater(
         api.deleteRunById('r'), throwsA(isA<RunDeleteRefusedException>()));
-    expect(rowDeleted(), isFalse);
-    expect(removed('run-photos'), isEmpty);
+    expect(versionsSent(), isEmpty);
   });
 
-  test('a sign-out while the row delete is out: not taken for done', () async {
+  test('a sign-out while the delete is out: not taken for done', () async {
     fake
-      ..refuses = true
+      ..stamp = null
       ..onRequest = (r) {
-        if (r.method == 'DELETE' && r.url.path == '/rest/v1/runs') {
+        if (r.url.path.endsWith('/rpc/delete_run_for_good')) {
           unawaited(client.auth.signOut(scope: SignOutScope.local));
         }
       };
     await expectLater(
         api.deleteRunById('r'), throwsA(isA<RunDeleteRefusedException>()));
+    expect(removed(), isEmpty);
   });
 }

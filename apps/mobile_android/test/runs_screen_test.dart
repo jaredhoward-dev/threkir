@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_relative_lib_imports
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -1722,6 +1723,49 @@ void main() {
         describe: 'the banner');
     expect(skipped, findsOneWidget);
     expect(find.textContaining('synced'), findsNothing);
+  });
+
+  testWidgets('heart rate the server keeps refusing is said, and a tap tries it '
+      'again', (tester) async {
+    final s = await _makeStores();
+    final asked = await tester.runAsync(() async {
+      await s.runStore.save(Run(
+        id: 'belt',
+        startedAt: DateTime.now().toUtc(),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 5000,
+        source: RunSource.strava,
+      ));
+      await s.runStore.markSynced('belt');
+      await s.runStore.keepImportedHeartRate(
+          'belt', Uint8List.fromList(const [1]));
+      for (var i = 0; i < LocalRunStore.heartRateRefusalsToPark; i++) {
+        await s.runStore.noteHeartRateRefused('belt', '413');
+      }
+      return s.runStore.parkedHeartRateCount;
+    });
+    expect(asked, 1);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RunsScreen(
+        apiClient: _AlreadyStoredApi(),
+        runStore: s.runStore,
+        routeStore: s.routeStore,
+        preferences: s.prefs,
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    expect(find.byTooltip(l10n.historySyncHeartRate(1)), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.cloud_off));
+    final said = find.text('${l10n.historySyncHeartRate(1)}\n'
+        '${l10n.historySyncHeartRateRetrying}');
+    await pumpUntil(tester, () => said.evaluate().isNotEmpty,
+        describe: 'the banner');
+    expect(s.runStore.parkedHeartRateCount, 0);
+    expect(s.runStore.waitingHeartRateIds, {'belt'});
   });
 
   testWidgets('Sync all keeps a copy that holds more, and says to open it',

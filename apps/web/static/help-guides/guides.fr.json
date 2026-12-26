@@ -3621,6 +3621,10 @@
             "text": "Quand des activités sont laissées de côté, l'import les liste une par une avec la raison, par exemple une connexion interrompue ou un fichier illisible. Relancez l'import pour les réessayer : tout ce qui est déjà arrivé est ignoré, donc rien n'est dupliqué."
           },
           {
+            "type": "p",
+            "text": "Une activité très longue peut avoir une carte trop volumineuse pour être enregistrée dans votre compte. L'import vous le signale, et choisir à nouveau le fichier n'y changera rien. Sur le web, la course est enregistrée sans sa carte. Dans l'app mobile, une nouvelle course de ce type reste sur le téléphone, avec sa carte, jusqu'à ce que vous l'ouvriez et choisissiez **Téléverser sans la trace**."
+          },
+          {
             "type": "note",
             "tone": "caution",
             "text": "Les courses d'une archive Strava arrivent privées, et vous pouvez changer cela sur chaque course. Les autres imports suivent la confidentialité par défaut de vos courses : vérifiez-la avant un gros import si vous ne voulez pas que des années de courses deviennent publiques d'un coup. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]]."

@@ -222,6 +222,7 @@ insert into server_only (fn, keeps_service_role) values
   ('find_stuck_jobs', true),
   ('finish_job', true),
   ('finish_policy_notice_email', true),
+  ('follows_strava_activity', true),
   ('get_apple_refresh_token', true),
   ('invoke_club_verification_recheck', true),
   ('invoke_event_refund_sweep', true),
@@ -350,6 +351,8 @@ insert into server_only (fn, keeps_service_role) values
   ('refresh_gym_workout_totals', false),
   ('refresh_route_run_count', false),
   ('register_app_attest_key', true),
+  ('remove_run_deleted_on_strava', true),
+  ('report_strava_deletion', true),
   ('review_run_signal_quality', true),
   ('revoke_unmet_distance_achievements', false),
   ('route_coverage_run_source', true),
@@ -369,6 +372,7 @@ insert into server_only (fn, keeps_service_role) values
   ('strava_tracks_owed', true),
   ('submit_park_course_report', true),
   ('sweep_challenge_completions', false),
+  ('take_strava_edit', true),
   ('trashed_runs_for_health_erase', true),
   ('try_consume_strava_quota', true);
 

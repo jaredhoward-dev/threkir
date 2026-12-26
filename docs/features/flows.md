@@ -210,13 +210,13 @@ Run detail and History's bulk delete share `deleteRunsEverywhere` (`run_deletion
 
 - **Whoever uploads asks first.** `LocalRunStore.syncDeletes` reads the log and drops copies of `done` runs; it runs at the head of a sync cycle, the WorkManager cycle, "Sync all" and each import batch. `unsyncedRuns` leaves out every run with a record. An upload that lands after its run was deleted turns `done` back into `asked`.
 - **A bulk delete** records all of them before it sends the first. After a request with no answer in 15 s the rest go to the sync, which is started; the slow one settles itself. A sign-out part way leaves the rest queued under the account that asked.
-- **The server's side** is `ApiClient.deleteRunById`: track, heart rate, matched and smoothed files, photos, then the row, all from the id, so a queued delete with no copy here removes the same. Before each step it asks whether the run is still wanted gone. The row delete names the `updated_at` just read, so one that arrives late removes nothing once the kept run has been uploaded again ([decisions § 3403](../architecture/decisions.md)); a stamp a job moved on is read again, three times at most. With Recently deleted on, a run the server never had is `not_found` there, and its files are removed by id, since its map may have gone up without its row.
+- **The server's side** is `ApiClient.moveToTrash('run', id)`, or `ApiClient.deleteRunById` for a delete with no way back. Each reads the run's `updated_at` and names it, and the server does nothing when the run is no longer that version, so a request that arrives late never touches a run that was kept and uploaded again; a stamp a job moved on is read again, three times at most, asking each time whether the run is still wanted gone. No client removes the files of a run it is deleting: `delete_run_for_good` lists them for the worker in the transaction that deletes the row ([decisions § 3408](../architecture/decisions.md)). A run the server never had is `not_found`, and only then are its files removed by id, since its map may have gone up without its row.
 - **Whose delete it is.** A record names the account that asked. Another account, or nobody signed in, neither takes it over, sends it nor calls it done, and is told the run is queued. The client checks that the same user is signed in before each step, and a row delete that removed nothing counts as done only when the run can no longer be read either (row-level security answers a refused delete with success and no rows).
-- **What is left.** A kept run waits for the request that was out, so these need that wait to end too early. They can no longer remove the run uploaded since for good, but a late file removal can still take its trace from the account, and a late move to Recently deleted puts the run there, where it can be restored:
+- **What is left.** A kept run waits for the request that was out, so these need that wait to end too early. They cannot touch the run uploaded since. One that lands before that upload still deletes the row, or puts it in Recently deleted, and the copy kept here goes up again once its files are erased:
   - a request still delivered more than 2 minutes after it was sent, by a process that was killed or a connection that dropped; or a phone clock moved on by that much;
   - an app suspended with a request handed to the system, which sends it on waking, after the background task has let the run go;
   - a gateway that gives up (502, 504) on a delete the server still carries out: not taken as an answer, so the run waits, but only the same 2 minutes;
-  - a Storage delete whose reply was lost: file cleanup is best effort, so the delete goes on to its next step, stops there for the Keep, and the run is uploaded at once. The lost request can then remove the new trace, not the run.
+  - a Storage delete whose reply was lost, for a run the account never had: file cleanup is best effort, and a run kept and uploaded in that moment can lose its new trace, not the run.
 - The queue older builds kept in `pending_remote_deletes.json` is moved into the log at the next start.
 
 ### Coming back to the app: `ServerRefresh`
@@ -250,7 +250,8 @@ Each _trySync:
   - api.saveRunsBatch(filtered) → park outcome.blocked, drop the phone's copy
     of any outcome.alreadyStored (an import the account has from another
     source, decisions § 3211) or park it when dropping it would lose a trace,
-    a route, a name, notes or an edit, then mark only the ids in NONE of the sets
+    a route, a name, notes or an edit, settle an import whose own upload
+    landed with its answer lost (decisions § 3415), then mark only the ids in NONE of the sets
     as synced; arm backoff on a RETRYABLE failure
     only (a parked run has nothing to come back for)
 ```

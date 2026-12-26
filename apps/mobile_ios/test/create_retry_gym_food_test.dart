@@ -26,6 +26,21 @@ class _Server extends ApiClient {
   final sets = <String, List<String>>{};
   final foods = <String, Map<String, dynamic>>{};
 
+  /// Recently deleted: a create of one of these saves nothing.
+  final trash = <String, Map<String, dynamic>>{};
+
+  void trashed(String id) => trash[id] = workouts.remove(id)!;
+
+  @override
+  Future<bool> restoreTrashedGymWorkout(String id) async {
+    calls.add('restore');
+    if (readsDown) throw const SocketException('offline');
+    final row = trash.remove(id);
+    if (row == null) return false;
+    workouts[id] = row;
+    return true;
+  }
+
   Future<void> _answer() async {
     if (!sent.isCompleted) sent.complete();
     await hold?.future;
@@ -49,6 +64,7 @@ class _Server extends ApiClient {
     List<GymSetInput> sets = const [],
   }) async {
     calls.add('create');
+    if (trash.containsKey(id)) throw GymWorkoutInTrashException(id!);
     if (!workouts.containsKey(id)) {
       workouts[id!] = {
         'id': id,
@@ -279,6 +295,38 @@ void main() {
       expect(store.byId(id)!.row['title'], 'From an app');
     });
 
+    test('deleted elsewhere meanwhile, it goes from here too', () async {
+      await lost();
+      server.trashed(id);
+      await store.syncWithServer(server);
+      expect(server.calls, ['create']);
+      expect(server.workouts, isEmpty);
+      expect(server.trash.keys, [id]);
+      for (final s in [store, await open()]) {
+        expect(s.byId(id), isNull);
+        expect(s.hasPending, isFalse);
+      }
+    });
+
+    test('deleted elsewhere but edited here since: restored with the edit',
+        () async {
+      await lost();
+      server.trashed(id);
+      await store.updateLocal(id, title: 'Mine', sets: [_set('Row')]);
+      server.readsDown = true;
+      await store.syncWithServer(server);
+      expect(store.byId(id)!.row['title'], 'Mine');
+      expect(store.byId(id)!.syncState, SyncState.pendingCreate);
+
+      server.readsDown = false;
+      final reopened = await open();
+      await reopened.syncWithServer(server);
+      expect(server.trash, isEmpty);
+      expect(server.workouts[id]!['title'], 'Mine');
+      expect(server.sets[id], ['Row']);
+      expect(reopened.byId(id)!.syncState, SyncState.synced);
+    });
+
     test('settles without a read when nothing was edited', () async {
       await lost();
       server.readsDown = true;
@@ -483,6 +531,40 @@ void main() {
       ));
       await store.syncWithServer(server);
       expect(server.foods[id]!['calories'], 250);
+    });
+
+    test('an edit after the app update carries the one made before it',
+        () async {
+      final held = store.rowsById[id]!;
+      await store.persist(StoredFood(
+        row: {...held.row, 'calories': 250.0},
+        syncState: SyncState.pendingCreate,
+        lastModifiedAt: held.lastModifiedAt.add(const Duration(seconds: 1)),
+      ));
+      await store.updateLocal(id, itemName: 'Porridge');
+      await store.syncWithServer(server);
+      expect(server.foods[id]!['item_name'], 'Porridge');
+      expect(server.foods[id]!['calories'], 250);
+    });
+
+    test('an edit from before the first send is not sent over a newer one',
+        () async {
+      id = (await store.createLocal(
+        startedAt: DateTime.utc(2026, 6, 2),
+        itemName: 'Rice',
+        proteinG: 5,
+      ))
+          .id;
+      await store.updateLocal(id, calories: 200);
+      server.loseAnswer = true;
+      await store.syncWithServer(server);
+      server.loseAnswer = false;
+      editElsewhere();
+      await store.updateLocal(id, itemName: 'Brown rice');
+      await store.syncWithServer(server);
+      expect(server.foods[id]!['item_name'], 'Brown rice');
+      expect(server.foods[id]!['calories'], 200);
+      expect(server.foods[id]!['protein_g'], 25);
     });
 
     test('a restored backup sends its unsent edit and nothing older', () async {

@@ -168,7 +168,7 @@ reset role;
 set local "request.jwt.claims" = '{}';
 select is((select count(*)::int from deleted_items where user_id = '5f000000-0000-4000-8000-0000000000a1'), 4, 'all four are still in the trash');
 select ok(
-  not has_function_privilege('mcp_connector', 'public.move_to_trash(text, uuid)', 'execute')
+  not has_function_privilege('mcp_connector', 'public.move_to_trash(text, uuid, timestamptz)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.restore_deleted_item(text, uuid)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.list_deleted_items(timestamptz, integer)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.delete_for_good(text, uuid)', 'execute')

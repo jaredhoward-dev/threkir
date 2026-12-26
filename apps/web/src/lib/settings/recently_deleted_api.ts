@@ -2,10 +2,12 @@
 /// § 3202, § 3213). The four functions are the only way to the trash, and each
 /// refuses while the `recently_deleted` switch is off for the caller.
 import { supabase } from '../core/supabase';
+import { TABLES } from '../core/schema';
 import { dbError } from '../core/supabase_error';
 import { markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import {
+	atRunVersion,
 	DELETED_ITEMS_PAGE_SIZE,
 	deletedItemsPage,
 	isRecentlyDeletedOff,
@@ -62,6 +64,34 @@ async function probe(which: Switch): Promise<boolean> {
 	}
 }
 
+function sendAtRunVersion(
+	id: string,
+	send: (updatedAt: string | undefined) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<unknown> {
+	return atRunVersion(
+		async () => {
+			const { data, error } = await supabase.from(TABLES.runs).select('updated_at').eq('id', id).maybeSingle();
+			if (error) throw dbError(error);
+			return data;
+		},
+		async (updatedAt) => {
+			const { data, error } = await send(updatedAt);
+			if (error) throw dbError(error);
+			return data;
+		},
+	);
+}
+
+/// Deletes a run with no way back. The server deletes the row and lists its
+/// files to be erased together, so none goes while the run stays. A run already
+/// gone counts as deleted.
+export async function eraseRunRow(id: string): Promise<void> {
+	const answer = await sendAtRunVersion(id, (updatedAt) =>
+		supabase.rpc('delete_run_for_good', { p_id: id, p_expected_updated_at: updatedAt }),
+	);
+	if (answer !== 'deleted' && answer !== 'not_found') throw new Error('delete_run_for_good: unexpected answer');
+}
+
 /// Deletes an item the trash can keep. `remove` is the permanent delete.
 export async function deleteItem(
 	kind: DeletedItemKind,
@@ -71,10 +101,17 @@ export async function deleteItem(
 ): Promise<DeleteOutcome> {
 	return runDelete(choice, {
 		move: async () => {
-			const { data, error } = await supabase.rpc('move_to_trash', { p_kind: kind, p_id: id });
-			if (!error) return data;
-			if (isRecentlyDeletedOff(error)) known.clear();
-			throw dbError(error);
+			const move = (updatedAt?: string) =>
+				supabase.rpc('move_to_trash', { p_kind: kind, p_id: id, p_expected_updated_at: updatedAt });
+			try {
+				if (kind === 'run') return await sendAtRunVersion(id, move);
+				const { data, error } = await move();
+				if (error) throw dbError(error);
+				return data;
+			} catch (e) {
+				if (isRecentlyDeletedOff(e)) known.clear();
+				throw e;
+			}
 		},
 		eraseCopy: () => deleteForGood({ kind, id }),
 		remove,

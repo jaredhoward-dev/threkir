@@ -87,6 +87,10 @@ export const translation: GuideTranslation = {
 					text: 'Quando algumas atividades ficam de fora, a importação lista cada uma e o motivo, como uma conexão que caiu ou um arquivo que não pôde ser lido. Rode a importação de novo para tentar outra vez: o que já entrou é ignorado, então nada é duplicado.',
 				},
 				{
+					type: 'p',
+					text: 'Uma atividade muito longa pode ter um mapa grande demais para ser salvo na sua conta. A importação avisa quando isso acontece, e escolher o arquivo de novo não muda isso. Na web, a corrida é salva sem o mapa. No app do celular, uma corrida nova assim fica no celular, com o mapa, até você abri-la e escolher **Enviar sem o trajeto**.',
+				},
+				{
 					type: 'note',
 					tone: 'caution',
 					text: 'As corridas de um arquivo do Strava chegam privadas, e você pode mudar isso em cada corrida. As outras importações seguem a privacidade padrão das suas corridas, então confira essa configuração antes de uma importação grande se você não quiser que anos de corridas apareçam publicamente de uma vez. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]].',
@@ -118,7 +122,8 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '83eb6ad953e627c7',
+		's4.b1': '62def7927f0a45bf',
+		's4.b2': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };

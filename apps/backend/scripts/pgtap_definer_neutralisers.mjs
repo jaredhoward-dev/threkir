@@ -3431,10 +3431,10 @@ $neutralised$;`,
     {
       why: 'drops `d.user_id = auth.uid()` and `private.require_recently_deleted()`; keeps the 28 days, the page start, the limit and the row shape',
       sql: `create or replace function public.list_deleted_items(p_before timestamptz default null, p_limit integer default 100)
- returns table(item_kind text, item_id uuid, name text, item_date timestamptz, deleted_at timestamptz, expires_at timestamptz)
+ returns table(item_kind text, item_id uuid, name text, item_date timestamptz, deleted_at timestamptz, expires_at timestamptz, gone_on_strava boolean)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
-  select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at, d.deleted_at + private.deleted_item_lifetime()
+  select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at, d.deleted_at + private.deleted_item_lifetime(), false
     from public.deleted_items d
    where d.deleted_at > now() - private.deleted_item_lifetime()
      and (p_before is null or d.deleted_at < p_before)

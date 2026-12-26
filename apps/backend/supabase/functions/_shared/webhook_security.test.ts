@@ -212,11 +212,14 @@ Deno.test('every insert-first deduper gives the row back on a 5xx', async () => 
   const reserving: string[] = [];
   for await (const entry of Deno.readDir(dir)) {
     if (!entry.isDirectory || entry.name.startsWith('_')) continue;
-    let src: string;
-    try {
-      src = await Deno.readTextFile(new URL(`${entry.name}/index.ts`, dir));
-    } catch {
-      continue;
+    let src = '';
+    // Stripe reserves in delivery.ts, the rest in index.ts.
+    for (const file of ['index.ts', 'delivery.ts']) {
+      try {
+        src += await Deno.readTextFile(new URL(`${entry.name}/${file}`, dir));
+      } catch {
+        // Not every function has both.
+      }
     }
     if (!/\.from\('webhook_events'\)\s*\n?\s*\.insert\(/.test(src)) continue;
     reserving.push(entry.name);
@@ -259,7 +262,7 @@ Deno.test('a throw past the dispatcher releases the row too', async () => {
   for (const fn of ['stripe-events-webhook', 'revenuecat-webhook']) {
     const src = await Deno.readTextFile(new URL(`../${fn}/index.ts`, import.meta.url));
     assert(
-      /\} catch \(err\) \{\s*\n\s*await releaseDedupe\([^)]*\);\s*\n\s*throw err;/.test(src),
+      /\} catch \(err\) \{\s*\n\s*await release(?:Dedupe|Delivery)\([^)]*\);\s*\n\s*throw err;/.test(src),
       `${fn} must release the dedupe row before rethrowing`,
     );
   }

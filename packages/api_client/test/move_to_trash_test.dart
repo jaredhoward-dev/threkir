@@ -66,4 +66,53 @@ void main() {
     expect(await api(400, _off).recentlyDeletedOn(), isFalse);
     expect(await api(500, _broken).recentlyDeletedOn(), isNull);
   });
+
+  group('a run', () {
+    late List<String> asked;
+    ApiClient held(List<Map<String, dynamic>> rows, String answer) {
+      asked = [];
+      final client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
+          httpClient: _Routes((request) {
+        asked.add('${request.url.path.split('/').last} ${request.body}');
+        return request.method == 'GET' ? rows : answer;
+      }));
+      addTearDown(client.dispose);
+      return ApiClient.withClient(client);
+    }
+
+    test('goes as the version read just before', () async {
+      final api = held([{'updated_at': 's1'}], 'moved');
+      expect(await api.moveToTrash('run', 'r'), TrashMove.moved);
+      expect(asked, [
+        'runs ',
+        'move_to_trash {"p_kind":"run","p_id":"r","p_expected_updated_at":"s1"}',
+      ]);
+    });
+
+    test('that moved on in between is told apart', () async {
+      final api = held([{'updated_at': 's1'}], 'changed');
+      expect(await api.moveToTrash('run', 'r'), TrashMove.changed);
+    });
+
+    test('not there is named by a stamp no run has', () async {
+      final api = held([], 'not_found');
+      expect(await api.moveToTrash('run', 'r'), TrashMove.notFound);
+      expect(asked.last, contains('"p_expected_updated_at":"1970-01-01T00:00:00Z"'));
+    });
+  });
+}
+
+class _Routes extends http.BaseClient {
+  _Routes(this.answer);
+
+  final Object? Function(http.Request request) answer;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(
+        Stream.value(utf8.encode(jsonEncode(answer(request as http.Request)))),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request,
+      );
 }

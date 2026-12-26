@@ -551,6 +551,12 @@ abstract class AppLocalizations {
   /// **'This file isn\'t in the expected format.'**
   String get importFileUnreadable;
 
+  /// Error detail inside an import-failed status: somebody signed in to another account, or out, while runs were being imported
+  ///
+  /// In en, this message translates to:
+  /// **'The signed-in account changed during the import, so it stopped. The runs saved so far stay with the first account. To add the rest, sign in to that account and import again.'**
+  String get importAccountChanged;
+
   /// Error detail inside an import-failed status when the chosen ZIP has no activities.csv, so it is not a Strava account export
   ///
   /// In en, this message translates to:
@@ -5561,6 +5567,18 @@ abstract class AppLocalizations {
   /// **'Everything is still on this phone, and the app will try again on its own.'**
   String get historySyncTriesAgain;
 
+  /// Runs screen, Sync all banner and the tooltip of its warning icon: the server refused the heart rate of these imported runs three times, so the app stopped sending it. The runs themselves are fine
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{The heart rate of {count} imported run could not be uploaded. It is still on this phone.} other{The heart rate of {count} imported runs could not be uploaded. It is still on this phone.}}'**
+  String historySyncHeartRate(int count);
+
+  /// Sync all banner, the line after historySyncHeartRate: the tap has just had the heart rate sent again
+  ///
+  /// In en, this message translates to:
+  /// **'The app is trying once more now.'**
+  String get historySyncHeartRateRetrying;
+
   /// Banner shown after every unsynced run uploads successfully
   ///
   /// In en, this message translates to:
@@ -9696,6 +9714,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your data export has expired. Ask for another if you still need it'**
   String get profileNotifDataExportExpired;
+
+  /// Notification line for a run moved to Recently deleted because its activity was deleted on Strava
+  ///
+  /// In en, this message translates to:
+  /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it'**
+  String get profileNotifStravaRunRemoved;
 
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
@@ -14693,6 +14717,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{days, plural, =0{Less than a day left} one{{days} day left} other{{days} days left}}'**
   String recentlyDeletedDaysLeft(int days);
+
+  /// Recently deleted: on a run the runner deleted on Strava, and beside the result of restoring it; restoring does not keep it
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.'**
+  String get recentlyDeletedGoneOnStrava;
 
   /// Recently deleted: button that puts an item back
   ///
@@ -44043,6 +44073,36 @@ abstract class AppLocalizations {
   /// **'Quiet streets only'**
   String get routeBuilderLoopPreferenceQuietStrict;
 
+  /// Heading of the generate-loop dialog field that names a busier street a quiet-streets loop may run along
+  ///
+  /// In en, this message translates to:
+  /// **'Allow a busier street'**
+  String get routeBuilderAllowStreetLabel;
+
+  /// Sentence under the allow-a-busier-street heading in the generate-loop dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Name up to three busier streets the loop may run along.'**
+  String get routeBuilderAllowStreetHint;
+
+  /// Label of the text field for a street name in the generate-loop dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Street name'**
+  String get routeBuilderAllowStreetField;
+
+  /// Tooltip of the button that adds the typed street to the streets a quiet-streets loop may run along
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get routeBuilderAllowStreetAdd;
+
+  /// Tooltip of the button that takes a street back off the allowed list; street is the name the runner typed
+  ///
+  /// In en, this message translates to:
+  /// **'Stop allowing {street}'**
+  String routeBuilderAllowStreetRemove(String street);
+
   /// Banner when the loop was built on the phone because the server could not be reached, so the chosen street preference was ignored
   ///
   /// In en, this message translates to:
@@ -44133,17 +44193,89 @@ abstract class AppLocalizations {
   /// **'no signal, stop sign or marked crossing on the map'**
   String get routeBuilderLoopCrossingNoneMapped;
 
-  /// Route builder notice offering a shorter loop that stays on quiet streets; distance is already formatted with its unit
+  /// Route builder notice when the loop on the map is not close to the length asked for; both are already formatted with their unit
   ///
   /// In en, this message translates to:
-  /// **'A loop of {distance} that stays on quiet streets is available from here.'**
-  String routeBuilderLoopShorterOffer(String distance);
+  /// **'No {target} loop fits the streets here, so this one is {distance}.'**
+  String routeBuilderLoopLengthMissed(String target, String distance);
 
-  /// Button that replaces the loop on the map with the shorter quiet-streets loop on offer
+  /// Button on the route builder notice: make the longest good loop found near this start instead; distance is already formatted with its unit
   ///
   /// In en, this message translates to:
-  /// **'Use the quiet loop'**
-  String get routeBuilderLoopUseShorter;
+  /// **'Try a longer loop ({distance})'**
+  String routeBuilderLoopTryLonger(String distance);
+
+  /// Tooltip of the close button on the route builder notice: keep the loop on the map and put the other choices away
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this loop'**
+  String get routeBuilderLoopKeep;
+
+  /// Route builder notice after Try a different start; a Generate loop button follows it
+  ///
+  /// In en, this message translates to:
+  /// **'Move the map until its centre is where you want to start, then make a new loop.'**
+  String get routeBuilderLoopMoveMap;
+
+  /// Route builder notice on a quiet-streets loop: how many dead-end streets it runs to the end of and back
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This loop runs to the end of 1 dead-end street and back.} other{This loop runs to the end of {count} dead-end streets and back.}}'**
+  String routeBuilderLoopDeadEnds(int count);
+
+  /// Route builder notice on a quiet-streets loop: the length of street the runner covers a second time; distance is already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'You run {distance} of street twice.'**
+  String routeBuilderLoopRunTwice(String distance);
+
+  /// Route builder notice on a quiet-streets loop: the allowed streets it runs along, already joined as a list
+  ///
+  /// In en, this message translates to:
+  /// **'Runs along streets you allowed: {streets}'**
+  String routeBuilderLoopAllowedUsed(String streets);
+
+  /// Route builder notice: the allowed streets the map does not have near the start, already joined as a list
+  ///
+  /// In en, this message translates to:
+  /// **'Not found near this start: {streets}'**
+  String routeBuilderLoopAllowedNotFound(String streets);
+
+  /// Route builder notice: the server ignored the streets the runner allowed
+  ///
+  /// In en, this message translates to:
+  /// **'The streets you allowed could not be taken into account.'**
+  String get routeBuilderLoopAllowedUnreported;
+
+  /// Route builder notice: the quiet-streets loop runs along none of the allowed streets
+  ///
+  /// In en, this message translates to:
+  /// **'This loop did not need the streets you allowed.'**
+  String get routeBuilderLoopAllowedNotNeeded;
+
+  /// Route builder notice when no quiet-streets loop was made: how much quiet street the start reaches; distance is already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'About {distance} of quiet streets can be reached from this start.'**
+  String routeBuilderLoopQuietReach(String distance);
+
+  /// As routeBuilderLoopQuietReach, when the measurement stopped early and the real figure may be higher
+  ///
+  /// In en, this message translates to:
+  /// **'At least {distance} of quiet streets can be reached from this start.'**
+  String routeBuilderLoopQuietReachAtLeast(String distance);
+
+  /// Button on the route builder notice: make the loop from another start
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different start'**
+  String get routeBuilderLoopTryOtherStart;
+
+  /// Button that replaces the loop on the map with the shorter quiet-streets loop on offer; distance is already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'Use the quiet loop ({distance})'**
+  String routeBuilderLoopUseShorter(String distance);
 
   /// Route builder notice on a quiet-streets loop that was lengthened with out-and-back runs along dead-end streets
   ///

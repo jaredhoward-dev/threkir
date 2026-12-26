@@ -252,6 +252,7 @@ type fakeBackend struct {
 	jobPayloads          []json.RawMessage
 	findIntegrationErr   error
 	stravaRuns           map[importedKey]*StravaRunRef
+	stravaFollowed       map[importedKey]*followedActivity
 	isAlreadyImportedErr error
 	// nearIdentities feeds FetchRunIdentitiesNear — the cross-provider
 	// dedupe guard's view of existing runs near a candidate's start.
@@ -300,6 +301,7 @@ func newFakeBackend() *fakeBackend {
 		setTokenErrs:         map[string]error{},
 		integrationByAthlete: map[int64]string{},
 		stravaRuns:           map[importedKey]*StravaRunRef{},
+		stravaFollowed:       map[importedKey]*followedActivity{},
 		webhookEvents:        map[string]bool{},
 	}
 }
@@ -1218,6 +1220,69 @@ func (f *fakeBackend) LinkStravaGear(_ context.Context, runID string, gear *Stra
 	defer f.mu.Unlock()
 	f.gearLinks = append(f.gearLinks, runID+":"+gear.ID+":"+gear.Name)
 	return nil
+}
+
+// followedActivity scripts what the database answers for a followed activity:
+// `takes` in order, then "done"; `removal` once a deletion is confirmed.
+type followedActivity struct {
+	takes   []string
+	edits   []StravaEdit
+	removal string
+	asked   []bool // `confirmed` of each deletion call
+	err     error
+	// followErr fails FollowsStravaActivity; takeErrs is each edit call's error.
+	followErr error
+	takeErrs  []error
+}
+
+func (f *fakeBackend) FollowsStravaActivity(_ context.Context, userID string, activityID int64) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.stravaFollowed[importedKey{userID, activityID}]
+	if a != nil && a.followErr != nil {
+		return false, a.followErr
+	}
+	return a != nil, nil
+}
+
+func (f *fakeBackend) TakeStravaEdit(_ context.Context, userID string, activityID int64, edit StravaEdit) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.stravaFollowed[importedKey{userID, activityID}]
+	if a == nil {
+		return "gone", nil
+	}
+	a.edits = append(a.edits, edit)
+	if len(a.takeErrs) > 0 {
+		err := a.takeErrs[0]
+		a.takeErrs = a.takeErrs[1:]
+		if err != nil {
+			return "", err
+		}
+	}
+	if len(a.takes) == 0 {
+		return "done", nil
+	}
+	answer := a.takes[0]
+	a.takes = a.takes[1:]
+	return answer, nil
+}
+
+func (f *fakeBackend) RemoveRunDeletedOnStrava(_ context.Context, userID string, activityID, _ int64, confirmed bool) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.stravaFollowed[importedKey{userID, activityID}]
+	if a == nil {
+		return "not_followed", nil
+	}
+	if a.err != nil {
+		return "", a.err
+	}
+	a.asked = append(a.asked, confirmed)
+	if !confirmed {
+		return "ask_strava", nil
+	}
+	return a.removal, nil
 }
 
 // SetRunAudience lands only on the row as it was read, as the PATCH's

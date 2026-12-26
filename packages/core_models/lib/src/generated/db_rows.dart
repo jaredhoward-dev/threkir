@@ -2159,6 +2159,8 @@ class EventOrderRow {
   static const String colRefundedAt = 'refunded_at';
   static const String colReservedUntil = 'reserved_until';
   static const String colRefundInitiatedAt = 'refund_initiated_at';
+  static const String colRefundOwedAt = 'refund_owed_at';
+  static const String colRefundAttempt = 'refund_attempt';
 
   final String id;
   final String eventId;
@@ -2176,6 +2178,8 @@ class EventOrderRow {
   final DateTime? refundedAt;
   final DateTime? reservedUntil;
   final DateTime? refundInitiatedAt;
+  final DateTime? refundOwedAt;
+  final int refundAttempt;
 
   const EventOrderRow({
     required this.id,
@@ -2194,6 +2198,8 @@ class EventOrderRow {
     this.refundedAt,
     this.reservedUntil,
     this.refundInitiatedAt,
+    this.refundOwedAt,
+    required this.refundAttempt,
   });
 
   factory EventOrderRow.fromJson(Map<String, dynamic> json) => EventOrderRow(
@@ -2213,6 +2219,8 @@ class EventOrderRow {
     refundedAt: parseIsoStrictValue(json['refunded_at']),
     reservedUntil: parseIsoStrictValue(json['reserved_until']),
     refundInitiatedAt: parseIsoStrictValue(json['refund_initiated_at']),
+    refundOwedAt: parseIsoStrictValue(json['refund_owed_at']),
+    refundAttempt: (json['refund_attempt'] as num).toInt(),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -2232,6 +2240,8 @@ class EventOrderRow {
     colRefundedAt: refundedAt?.toIso8601String(),
     colReservedUntil: reservedUntil?.toIso8601String(),
     colRefundInitiatedAt: refundInitiatedAt?.toIso8601String(),
+    colRefundOwedAt: refundOwedAt?.toIso8601String(),
+    colRefundAttempt: refundAttempt,
   };
 
   EventOrderRow copyWith({
@@ -2251,6 +2261,8 @@ class EventOrderRow {
     DateTime? refundedAt,
     DateTime? reservedUntil,
     DateTime? refundInitiatedAt,
+    DateTime? refundOwedAt,
+    int? refundAttempt,
   }) => EventOrderRow(
     id: id ?? this.id,
     eventId: eventId ?? this.eventId,
@@ -2268,6 +2280,8 @@ class EventOrderRow {
     refundedAt: refundedAt ?? this.refundedAt,
     reservedUntil: reservedUntil ?? this.reservedUntil,
     refundInitiatedAt: refundInitiatedAt ?? this.refundInitiatedAt,
+    refundOwedAt: refundOwedAt ?? this.refundOwedAt,
+    refundAttempt: refundAttempt ?? this.refundAttempt,
   );
 }
 

@@ -31,9 +31,10 @@
 /// does not refuse the second press, or whose condition it cannot read.
 ///
 /// A button that opens a form in its own place (Edit, Rename, Change email) is
-/// removed by its press like a Retry is (decisions § 3401). `openersOf` reads the
+/// removed by its press like a Retry is (decisions § 3401). `formPresses` reads the
 /// markup for one, whatever its label: a press that raises a flag which hides
-/// the button and shows a field. A field is held to the `disabled` rule too: text
+/// the button and shows a field, and for the Cancel or Save that closes such a
+/// form with itself inside (decisions § 3413). A field is held to the `disabled` rule too: text
 /// is `readonly` for a request, a checkbox or radio that starts one says
 /// `aria-disabled` and cancels the click.
 import { test } from 'node:test';
@@ -55,12 +56,13 @@ function labelEndingIn(source: string, words: string): RegExp {
 	return new RegExp(`\\b(?:${messageNames(source).join('|')})\\(\\s*'[\\w.]*(?:${words})'`, 'i');
 }
 
-const SELF_REMOVING = 'retry|tryAgain|clear(?:Search|Filters|CourseFilters|All)?';
+const SELF_REMOVING = 'retry|tryAgain|loadMap|clear(?:Search|Filters|CourseFilters|All)?';
 const REMOVES_ITSELF = '(?:[\\w.]*[._])?\\w*(?:dismiss|remove|unhide|showMore|loadMore|loadEarlier)\\w*';
 const OPENS_SOMETHING = /\bonclick=\{\(\) => \(\w+ = (?!null\b|false\b|\[\]|\w+\.filter\()/;
 const TOGGLES =
 	'\\w*(?:kudos|follow|unfollow|like|unlike|react|reaction|rsvp|imIn|imGoing|cantMakeIt|mute|archive|pin|push|notifications)(?:Name|Comment|With|Profile)?';
 const SAVES = '\\w*(?:save|saving|send|sending|post|posting|submit|submitting|update|updating|sync|syncing|signIn|signingIn|signUp|signingUp)\\w*';
+const ANSWERS = '\\w*(?:approve|approving|decline|reject|withdraw|apply|attach|attaching)\\w*';
 const BUTTON = /<button\b[\s\S]*?<\/button\s*>/g;
 const ITS_OWN_REQUEST = /busy|\w+ing\b|loading|saving|canSave|canSubmit/i;
 const WORKS_IN_PLACE = 'retry|tryAgain|load(?:More|Earlier|Older)|refresh|check(?:Now|Again)';
@@ -72,7 +74,7 @@ export function unhandedButtons(source: string): string[] {
 	for (const [button] of source.matchAll(BUTTON)) {
 		if (!label.test(button) && (!removes.test(button) || OPENS_SOMETHING.test(button))) continue;
 		if (!/\bonclick=/.test(button)) continue;
-		if (/\bonclick=\{handsFocus(?:ToNext)?\(/.test(button)) continue;
+		if (/\bonclick=\{handsFocus(?:ToNext|ToMap)?\(/.test(button)) continue;
 		out.push(button.replace(/\s+/g, ' ').slice(0, 140));
 	}
 	return out;
@@ -100,6 +102,19 @@ export function selfDisablingSaves(source: string): string[] {
 		.filter((button) => {
 			const disabled = /\s(?:disabled=\{([^}]*)\}|\{(disabled)\})/.exec(button);
 			return disabled !== null && label.test(button) && ITS_OWN_REQUEST.test(disabled[1] ?? '');
+		})
+		.map((button) => button.replace(/\s+/g, ' ').slice(0, 140));
+}
+
+/// The same for a button that answers a request or applies one (approve,
+/// decline, withdraw, apply, attach; decisions § 3413).
+export function selfDisablingAnswers(source: string): string[] {
+	const label = labelEndingIn(source, ANSWERS);
+	return [...source.matchAll(BUTTON)]
+		.map(([button]) => button)
+		.filter((button) => {
+			const disabled = /\s(?:disabled=\{([^}]*)\}|\{(disabled)\})/.exec(button);
+			return disabled !== null && label.test(button) && !OPENS_SOMETHING.test(button) && ITS_OWN_REQUEST.test(disabled[1] ?? '');
 		})
 		.map((button) => button.replace(/\s+/g, ' ').slice(0, 140));
 }
@@ -192,11 +207,16 @@ function drawsField(source: string, fieldComponents: ReadonlySet<string>): boole
 	return [...source.matchAll(/<(\w+)/g)].some(([, tag]) => FIELDS.includes(tag) || fieldComponents.has(tag));
 }
 
-/// Buttons that open an inline form in their own place without handing it
-/// focus: the press raises a flag (`editing = true`, `editingId = m.id`, in
+/// `opens`: buttons that open an inline form in their own place without handing
+/// it focus. The press raises a flag (`editing = true`, `editingId = m.id`, in
 /// place or in the function it calls) that takes the button's branch away and
-/// brings one with a field.
-export function openersOf(source: string, fieldComponents: ReadonlySet<string> = new Set()): string[] {
+/// brings one with a field. `closes`: buttons inside such a form whose press
+/// lowers the flag that shows it (Cancel, Save), without handing focus on there
+/// or, through `handsFocusOnLeave`, in the function it calls.
+export function formPresses(
+	source: string,
+	fieldComponents: ReadonlySet<string> = new Set(),
+): { opens: string[]; closes: string[] } {
 	const ast = parse(source, { modern: true }) as unknown as { fragment: Node; instance: { content: Node } | null };
 	const text = (node: Node) => source.slice(node.start, node.end);
 	const functions = new Map<string, Node>();
@@ -206,14 +226,14 @@ export function openersOf(source: string, fieldComponents: ReadonlySet<string> =
 		});
 	}
 	const named = (node: Node) => (node.type === 'Identifier' || node.type === 'MemberExpression' ? [text(node)] : []);
-	const raisedBy = (node: Node, follow = true): string[] => {
+	const setBy = (node: Node, up: boolean, follow = true): string[] => {
 		const out: string[] = [];
 		visit(node, (n) => {
-			if (n.type === 'AssignmentExpression' && !/^(?:null|false|undefined|''|\[\])$/.test(text(n.right as Node))) {
+			if (n.type === 'AssignmentExpression' && /^(?:null|false|undefined|''|\[\])$/.test(text(n.right as Node)) !== up) {
 				out.push(...named(n.left as Node));
 			}
 			const called = n.type === 'Identifier' && follow ? functions.get(text(n)) : undefined;
-			if (called) out.push(...raisedBy(called, false));
+			if (called) out.push(...setBy(called, up, false));
 		});
 		return out;
 	};
@@ -255,13 +275,19 @@ export function openersOf(source: string, fieldComponents: ReadonlySet<string> =
 		});
 		buttons.push({ button: node, press, hiddenBy, above });
 	});
-	return buttons
-		.filter(({ press, hiddenBy, above }) => {
-			if (/^onclick=\{handsFocus(?:ToNext)?\(/.test(text(press))) return false;
-			const raised = raisedBy(press).filter((flag) => hiddenBy.includes(flag));
-			return shown.some(({ branch, by }) => !above.includes(branch) && raised.some((flag) => by.includes(flag)));
-		})
-		.map(({ button }) => text(button).replace(/\s+/g, ' ').slice(0, 140));
+	const opens: string[] = [];
+	const closes: string[] = [];
+	for (const { button, press, hiddenBy, above } of buttons) {
+		if (/^onclick=\{handsFocus(?:ToNext|ToMap)?\(/.test(text(press))) continue;
+		const said = text(button).replace(/\s+/g, ' ').slice(0, 140);
+		const raised = setBy(press, true).filter((flag) => hiddenBy.includes(flag));
+		if (shown.some(({ branch, by }) => !above.includes(branch) && raised.some((flag) => by.includes(flag)))) opens.push(said);
+		const handler = [...functions].filter(([name]) => new RegExp(`\\b${name}\\b`).test(text(press)));
+		if (handler.some(([, body]) => text(body).includes('handsFocusOnLeave('))) continue;
+		const lowered = setBy(press, false);
+		if (shown.some(({ branch, by }) => above.includes(branch) && lowered.some((flag) => by.includes(flag)))) closes.push(said);
+	}
+	return { opens, closes };
 }
 
 /// The components that draw a field, directly or through another component.
@@ -334,6 +360,7 @@ const SELF_DISABLING: Record<string, number> = {
 const CLOSES_DIALOG = 'it closes its dialog';
 const CALLER_CLOSES = 'the caller closes the editor or opens what was saved';
 const LEAVES_PAGE = 'it leaves the page';
+const ATTACH_OPENS_PICKER = 'it opens the file picker, and Send starts the request it waits for';
 
 /// Save and send buttons where `disabled` costs nothing on success, because
 /// the press ends the surface the button is on.
@@ -435,6 +462,46 @@ const OPENERS: Record<string, number> = {
 
 const OPENER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 	'lib/components/FoodLogEditor.svelte': { count: 1, why: 'picking a food focuses its portion field once the food is read' },
+};
+
+/// Buttons that close the form they are in and drop focus, not moved yet. A
+/// count may only go down.
+const CLOSERS: Record<string, number> = {
+	'lib/components/CoachPlanEditCard.svelte': 1,
+	'lib/components/CourseAlerts.svelte': 1,
+	'lib/components/ImportRoute.svelte': 1,
+	'lib/components/NearYouSection.svelte': 1,
+	'lib/components/RouteConditions.svelte': 1,
+	'lib/components/RouteMarkerEditor.svelte': 1,
+	'lib/components/RoutePhotos.svelte': 3,
+	'lib/components/SessionPlanEditor.svelte': 2,
+	'lib/components/StravaClubsSection.svelte': 2,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 3,
+	'routes/routes/[id]/+page.svelte': 2,
+	'routes/runs/[id]/+page.svelte': 2,
+	'routes/settings/devices/+page.svelte': 2,
+};
+
+const CLOSER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
+	'lib/components/FoodLogEditor.svelte': { count: 2, why: 'unpick puts focus back on the food that was picked' },
+};
+
+/// Approve, decline, apply and attach buttons that disable themselves, not
+/// moved yet. A count may only go down.
+const ANSWERS_DISABLING: Record<string, number> = {
+	'lib/components/CoachPlanEditCard.svelte': 1,
+	'lib/components/CourseGateEditor.svelte': 1,
+	'lib/components/PlanAiAdjust.svelte': 1,
+	'lib/components/RaceCourseTools.svelte': 3,
+	'routes/clubs/[slug]/+page.svelte': 1,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 4,
+	'routes/plans/[id]/+page.svelte': 3,
+};
+const ANSWER_LEAVES: Record<string, { count: number; why: string }> = {
+	'routes/admin/club-verification/+page.svelte': { count: 1, why: CLOSES_DIALOG },
+	'routes/messages/[[id]]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
+	'routes/messages/group/[id]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
+	'routes/oauth/consent/+page.svelte': { count: 1, why: LEAVES_PAGE },
 };
 
 /// Fields in files other open pull requests hold. A count may only go down.
@@ -707,7 +774,7 @@ test('an aria-disabled button refuses the press it used to be disabled for', () 
 	assert.deepEqual(found, {});
 });
 
-test('openersOf: a button that puts a form in its own place is found, by its flag or its handler', () => {
+test('formPresses: a button that puts a form in its own place is found, by its flag or its handler', () => {
 	const form = '<form><input /></form>';
 	const script = '<script>\n\tfunction start(row) {\n\t\teditingId = row.id;\n\t}\n</script>\n';
 	for (const page of [
@@ -717,11 +784,11 @@ test('openersOf: a button that puts a form in its own place is found, by its fla
 		`{#if editingId === null}<button onclick={() => start(m)}>Edit</button>{:else}${form}{/if}`,
 		`{#if editing}<NameForm />{:else}<IconButton onclick={() => (editing = true)} />{/if}`,
 	]) {
-		assert.equal(openersOf(script + page, new Set(['NameForm'])).length, 1, page);
+		assert.equal(formPresses(script + page, new Set(['NameForm'])).opens.length, 1, page);
 	}
 });
 
-test('openersOf: handsFocus, a button that stays, a closing press or a branch with no field passes', () => {
+test('formPresses: handsFocus, a button that stays, a closing press or a branch with no field passes', () => {
 	const form = '<form><input /></form>';
 	for (const page of [
 		`{#if editing}${form}{:else}<button onclick={handsFocus(() => (editing = true), 'input')}>Edit</button>{/if}`,
@@ -731,7 +798,7 @@ test('openersOf: handsFocus, a button that stays, a closing press or a branch wi
 		`{#if open}<Modal>${form}</Modal>{:else}<button onclick={() => (open = true)}>Edit</button>{/if}`,
 		`{#if loading}<p>Wait</p>{:else if failed}<button onclick={() => (loading = true)}>Go</button>{:else}${form}{/if}`,
 	]) {
-		assert.deepEqual(openersOf(page), [], page);
+		assert.deepEqual(formPresses(page).opens, [], page);
 	}
 });
 
@@ -748,13 +815,72 @@ test('selfDisablingFields: disabled for a request is found, readonly or a cancel
 	);
 });
 
+test('formPresses: a press that closes the form it is in is found, unless it hands focus on', () => {
+	const script =
+		'<script>\n\tfunction save() {\n\t\teditingId = null;\n\t}\n\tfunction handed() {\n\t\tvoid handsFocusOnLeave([el], x);\n\t\teditingId = null;\n\t}\n</script>\n';
+	const form = (press: string) => `${script}{#if editingId === m.id}<textarea></textarea><button onclick={${press}}>x</button>{/if}`;
+	const closes = (page: string) => formPresses(page).closes.length;
+	assert.equal(closes(form('save')), 1);
+	assert.equal(closes(form('() => (editingId = null)')), 1);
+	assert.equal(closes(form("handsFocus(save, '#edit')")), 0);
+	assert.equal(closes(form('handed')), 0);
+	assert.equal(closes(form('() => (other = null)')), 0);
+	assert.equal(closes('{#if open}<p>Text</p><button onclick={() => (open = false)}>x</button>{/if}'), 0);
+});
+
+test('selfDisablingAnswers: an approve or attach button is held to its own request only', () => {
+	const button = (key: string, attrs: string, press = 'go') => `<button onclick={${press}} ${attrs}>{m('${key}')}</button>`;
+	for (const key of ['planChange.approveSelected', 'planChange.decline', 'planChange.applyMyself', 'settingsGear.backfillAttach']) {
+		assert.equal(selfDisablingAnswers(button(key, 'disabled={busy || kept === 0}')).length, 1, key);
+		assert.deepEqual(selfDisablingAnswers(button(key, 'disabled={kept === 0} aria-disabled={busy}')), [], key);
+	}
+	assert.deepEqual(selfDisablingAnswers(button('a.withdraw', 'disabled={busy}', '() => (asking = true)')), []);
+});
+
+test('unhandedButtons: Load map hands focus to the map', () => {
+	assert.equal(unhandedButtons(`<button onclick={loadMapNow}>{m('runMap.loadMap')}</button>`).length, 1);
+	assert.deepEqual(unhandedButtons(`<button onclick={handsFocusToMap(loadMapNow, () => mapEl)}>{m('live.loadMap')}</button>`), []);
+});
+
+test('a button that closes the form it is in hands focus on', () => {
+	const files = svelteFiles(SRC);
+	const fieldComponents = componentsWithFields(files);
+	const found: Record<string, string[]> = {};
+	for (const file of files) {
+		const hits = formPresses(readFileSync(file, 'utf8'), fieldComponents).closes;
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	assert.deepEqual(
+		countProblems(found, CLOSERS, CLOSER_MOVES_FOCUS, 'button(s) that close their form and drop focus', 'Wrap the handler: onclick={handsFocus(close, opener)}.'),
+		[],
+	);
+});
+
+test('an approve, decline, apply or attach button keeps focus while it works, unless its press leaves', () => {
+	const found: Record<string, string[]> = {};
+	for (const file of svelteFiles(SRC)) {
+		const hits = selfDisablingAnswers(readFileSync(file, 'utf8'));
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	assert.deepEqual(
+		countProblems(
+			found,
+			ANSWERS_DISABLING,
+			ANSWER_LEAVES,
+			'approve/apply button(s) that disable themselves',
+			'Use aria-disabled={busy} and return early from the handler while busy.',
+		),
+		[],
+	);
+});
+
 test('a button that opens a form in its own place hands focus to it', () => {
 	const files = svelteFiles(SRC);
 	const fieldComponents = componentsWithFields(files);
 	assert.ok(fieldComponents.has('GroupPeoplePicker') && !fieldComponents.has('GroupCreateDialog'));
 	const found: Record<string, string[]> = {};
 	for (const file of files) {
-		const hits = openersOf(readFileSync(file, 'utf8'), fieldComponents);
+		const hits = formPresses(readFileSync(file, 'utf8'), fieldComponents).opens;
 		if (hits.length > 0) found[relative(SRC, file)] = hits;
 	}
 	assert.deepEqual(

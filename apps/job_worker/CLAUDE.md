@@ -35,8 +35,8 @@ through the Storage API; gated on `private.feature_flags`
 service-role `club_logo_orphan_paths` RPC, erase through the Storage API; gated
 on `private.feature_flags` `club_logo_orphan_sweep`, seeded off, decisions
 § 2979), `run_file_erase` (erases the track, derived files and photos of a run
-deleted for good or purged from Recently deleted: queued by either and by the
-nightly purge while any are left, worklist from the service-role
+deleted for good or purged from Recently deleted, or that no row names: queued by
+each and by the nightly purge while any are left, worklist from the service-role
 `run_file_erase_paths` RPC, which never lists a live or trashed run's files,
 decisions § 3224), and
 `distance_recompute`
@@ -426,6 +426,7 @@ apps/job_worker/
 │   │   ├── server.go        # shared secret, only wrong guesses rate-limited; classify Resend/SES event → suppress hard bounce + complaint (soft bounce no-op)
 │   │   └── server_test.go   # 16 tests: resend/ses bounce+complaint / soft-bounce no-op / dedupe / 503 / 403 / 405 / 400 / 500 / classify branches
 │   ├── handler_strava_event.go   # kind='strava_event' fetch + insert + upload
+│   ├── handler_strava_edits.go   # what an edit or a delete on Strava does to an imported run (§ 3412)
 │   ├── handler_strava_event_test.go # 10 tests on the ingest dispatch
 │   ├── handler_photo_process.go  # kind='photo_process' run-photo EXIF strip + 512w thumbnail
 │   ├── handler_club_photo_process.go # kind='club_photo_process' club-photo EXIF strip + 512w thumbnail (sibling of photo_process, against the club-photos bucket + club_photos table)
