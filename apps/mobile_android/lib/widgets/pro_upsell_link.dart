@@ -11,7 +11,12 @@ import '../settings_destination.dart';
 /// (issue #1374 finding 11). The link goes through the shell's settings seam
 /// ([openSettings], decisions § 710), so a prompt anywhere in the tree opens
 /// Pro on top of the current screen without holding the Pro screen's
-/// dependencies. `upsell_link_guard_test.dart` fails an upsell message drawn
+/// dependencies.
+///
+/// A caller shows one only where the deploy has the perk it names. Whether
+/// this build can take a payment (`proPurchasable`) is not asked here: the Pro
+/// screen answers it, with the "coming soon" state and Restore purchases
+/// (decisions § 3395). `upsell_link_guard_test.dart` fails an upsell message drawn
 /// anywhere else, and an English string that sends the reader to Settings.
 class ProUpsellLink extends StatelessWidget {
   const ProUpsellLink({

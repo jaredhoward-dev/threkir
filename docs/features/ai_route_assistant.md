@@ -67,7 +67,8 @@ paragraph that replaces the baseline, with an AI-attribution line. Gating is
   localised template built from the ARB catalogue + `UnitFormat`; the tap runs
   a client-side Pro check (`isPro()`, unknown → not-Pro) and only Pro users hit
   the endpoint via `route_describe_client.dart`. A non-Pro tap surfaces the
-  upgrade hint over the templated text; a model failure keeps the templated
+  upgrade hint over the templated text when the deploy has the Coach on
+  (`coach` in `/app-capabilities.json`, decisions § 3395); a model failure keeps the templated
   baseline and shows a non-blocking error — the route view never breaks.
 
 ## What's shipped (Component A — request → constraints)
