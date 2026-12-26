@@ -56,7 +56,7 @@
 	let race = $state<RaceListingDetail | null>(null);
 	let loading = $state(true);
 	let loadFailed = $state(false);
-	let runs = $state<RaceListingRun[]>([]);
+	let runs = $state<RaceListingRun[] | null>(null);
 	let runsFailed = $state(false);
 	let photos = $state<RaceListingPhoto[]>([]);
 	let importing = $state<RaceListingDetail | null>(null);
@@ -158,7 +158,9 @@
 			if (race?.id === id) runs = rows;
 		} catch (e) {
 			console.error('fetchMyRunsAtRace failed', e);
-			if (race?.id === id) runsFailed = true;
+			if (race?.id !== id) return;
+			runs = null;
+			runsFailed = true;
 		}
 	}
 
@@ -203,7 +205,7 @@
 	$effect(() => {
 		void data.id;
 		race = null;
-		runs = [];
+		runs = null;
 		photos = [];
 		ownPlans = [];
 		recentEffort = null;
@@ -531,6 +533,8 @@
 						{m('races.retry')}
 					</button>
 				</div>
+			{:else if runs === null}
+				<p class="hint" role="status" data-testid="race-detail-runs-loading">{m('runs.loadingRuns')}</p>
 			{:else if runs.length === 0}
 				<p class="hint" data-testid="race-detail-no-runs">{m('races.detailNoRuns')}</p>
 			{:else}
