@@ -1585,6 +1585,40 @@ void main() {
 
       expect(file.heartRateSeries, [(bpm: 150, timestamp: at(42))]);
     });
+
+    test('a big-endian full timestamp is a reference', () {
+      // Local 3 redefined big-endian: global number and timestamp both
+      // most significant byte first.
+      final file = FitParser.parseActivity(_fitFile([
+        ...definitions,
+        0x43, 0x00, 0x01, 0, 21, 1, 253, 4, 0x86, //
+        0x03, ..._fitU32(base).reversed,
+        ...beat(13, 150),
+      ]));
+
+      expect(file.heartRateSeries, [(bpm: 150, timestamp: at(3))]);
+    });
+
+    test('the header time wins over a timestamp field in the same record',
+        () {
+      final file = FitParser.parseActivity(_fitFile([
+        ...definitions,
+        ...full(base),
+        _fitCompressedHeader(0, 12), ..._fitU32(base + 500), ...lat, ...lng,
+        ...beat(13, 150),
+      ]));
+
+      expect(file.route.waypoints.map((w) => w.timestamp), [at(0), at(2)]);
+      expect(file.heartRateSeries, [(bpm: 150, timestamp: at(3))]);
+    });
+
+    test('an invalid full timestamp leaves the earlier reference in place',
+        () {
+      expect(
+        waypointTimes([...full(base), ...full(0xFFFFFFFF), ...point(11)]),
+        [at(0), null, at(1)],
+      );
+    });
   });
 }
 
