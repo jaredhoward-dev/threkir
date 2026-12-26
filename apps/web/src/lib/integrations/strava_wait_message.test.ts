@@ -5,7 +5,7 @@ import { CATALOGUE_LOADERS } from '../i18n/catalogues';
 import { interpolate } from '../i18n/interpolate';
 import { SUPPORTED_LOCALES, type Locale } from '../i18n/locale';
 import type { Translate } from '../i18n/rate_limit_message';
-import { stravaClubLinkErrorText, stravaWaitText } from './strava_wait_message';
+import { stravaClubLinkErrorText, stravaClubsLoadErrorText, stravaWaitText } from './strava_wait_message';
 
 async function translator(locale: Locale): Promise<Translate> {
 	const catalogue = await CATALOGUE_LOADERS[locale]();
@@ -59,4 +59,19 @@ test('a refusal that is not a throttle reads as it always did', async () => {
 		stravaClubLinkErrorText(m, { reason: 'generic', retryAfterS: null }),
 		m('stravaClubs.errGeneric'),
 	);
+});
+
+test('a clubs list that did not load says why when the function named it', async () => {
+	const m = await translator('en');
+	assert.equal(
+		stravaClubsLoadErrorText(m, throttled(450)),
+		'Strava is limiting requests right now. Try again in about 8 minutes.',
+	);
+	assert.equal(
+		stravaClubsLoadErrorText(m, { reason: 'not_configured', retryAfterS: null }),
+		m('settingsIntegrations.stravaErrNotConfigured'),
+	);
+	for (const failure of [null, { reason: 'generic', retryAfterS: null } as const]) {
+		assert.equal(stravaClubsLoadErrorText(m, failure), m('stravaClubs.loadError'));
+	}
 });

@@ -123,11 +123,13 @@ export function prefilledClubLocation(raw: string | null | undefined): string {
 	return Array.from((raw ?? '').trim()).slice(0, TEXT_LIMITS.clubLocationLabel).join('').trim();
 }
 
-/// The edge function's refusal codes the clubs page explains in words.
+/// The edge function's refusal codes the clubs page explains in words, for a
+/// link and for the list.
 export type StravaClubLinkError =
 	| 'strava_admin_required'
 	| 'strava_club_already_linked'
 	| 'not_club_admin'
+	| 'not_configured'
 	| 'reconnect'
 	| 'unavailable'
 	| 'rate_limited'
@@ -139,6 +141,8 @@ export function stravaClubLinkError(code: string | null | undefined): StravaClub
 		case 'strava_club_already_linked':
 		case 'not_club_admin':
 			return code;
+		case 'strava_not_configured':
+			return 'not_configured';
 		case 'refresh_failed':
 		case 'strava_not_connected':
 			return 'reconnect';
@@ -156,6 +160,7 @@ export const STRAVA_CLUB_LINK_ERROR_KEYS: Record<StravaClubLinkError, MessageKey
 	strava_admin_required: 'stravaClubs.errAdminRequired',
 	strava_club_already_linked: 'stravaClubs.errAlreadyLinked',
 	not_club_admin: 'stravaClubs.errNotClubAdmin',
+	not_configured: 'settingsIntegrations.stravaErrNotConfigured',
 	reconnect: 'stravaClubs.errReconnect',
 	unavailable: 'settingsIntegrations.stravaErrUnavailable',
 	rate_limited: 'stravaClubs.errRateLimited',

@@ -9395,14 +9395,32 @@ class ApiClient {
 
   /// The signed-in runner's own Strava clubs (decisions § 1959), fetched per
   /// call and never stored. Not being connected comes back as a status, so the
-  /// caller renders nothing rather than an error; a transport failure or a body
-  /// in none of the three shapes throws. Mirrors web `fetchMyStravaClubs`.
+  /// caller renders nothing rather than an error. A refusal the function names
+  /// throws [StravaClubLinkFailure], with the wait when Strava throttled the
+  /// read; any other failure, or a body in none of the three shapes, throws as
+  /// it came. Mirrors web `fetchMyStravaClubs`.
   Future<StravaClubsResult> fetchMyStravaClubs() async {
-    final res = await _client.functions.invoke(
-      'strava-clubs',
-      body: {'action': 'list'},
+    try {
+      final res = await _client.functions.invoke(
+        'strava-clubs',
+        body: {'action': 'list'},
+      );
+      return parseStravaClubsResult(res.data);
+    } on FunctionException catch (e) {
+      final failure = _stravaClubsRefusal(e);
+      if (failure.reason == StravaClubLinkError.generic) rethrow;
+      throw failure;
+    }
+  }
+
+  static StravaClubLinkFailure _stravaClubsRefusal(FunctionException e) {
+    final details = e.details;
+    final code = details is Map ? details['error'] : null;
+    return StravaClubLinkFailure(
+      stravaClubLinkError(code is String ? code : null),
+      retryAfterS:
+          stravaRetryAfterS(details is Map ? details['retry_after_s'] : null),
     );
-    return parseStravaClubsResult(res.data);
   }
 
   /// Record that a Threkir club IS this Strava club. The function checks on
@@ -9420,13 +9438,7 @@ class ApiClient {
         },
       );
     } on FunctionException catch (e) {
-      final details = e.details;
-      final code = details is Map ? details['error'] : null;
-      throw StravaClubLinkFailure(
-        stravaClubLinkError(code is String ? code : null),
-        retryAfterS: stravaRetryAfterS(
-            details is Map ? details['retry_after_s'] : null),
-      );
+      throw _stravaClubsRefusal(e);
     }
   }
 

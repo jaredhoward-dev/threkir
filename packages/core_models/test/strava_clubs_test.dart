@@ -125,6 +125,11 @@ void main() {
         StravaClubLinkError.rateLimited);
   });
 
+  test('unset server credentials are named, not read as a refused link', () {
+    expect(stravaClubLinkError('strava_not_configured'),
+        StravaClubLinkError.notConfigured);
+  });
+
   test('a whole-number double reads as the id web would read, a fraction does not',
       () {
     final r = parseStravaClubsResult({

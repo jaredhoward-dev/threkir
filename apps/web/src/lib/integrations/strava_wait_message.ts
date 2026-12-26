@@ -26,3 +26,13 @@ export function stravaClubLinkErrorText(
 ): string {
 	return m(STRAVA_CLUB_LINK_ERROR_KEYS[failure.reason], { wait: stravaWaitText(m, failure.retryAfterS) });
 }
+
+/// The sentence for a clubs list that did not load: the refusal's own words
+/// when the function named one, otherwise the plain load failure.
+export function stravaClubsLoadErrorText(
+	m: Translate,
+	failure: { reason: StravaClubLinkError; retryAfterS: number | null } | null,
+): string {
+	if (failure === null || failure.reason === 'generic') return m('stravaClubs.loadError');
+	return stravaClubLinkErrorText(m, failure);
+}

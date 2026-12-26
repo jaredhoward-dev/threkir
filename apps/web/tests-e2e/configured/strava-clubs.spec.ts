@@ -164,6 +164,11 @@ test.describe('Your Strava clubs — configured build', () => {
 			refusal: { status: 503, error: 'strava_rate_limited' },
 			sentence: 'Strava is limiting requests right now. Try again in a while.',
 		},
+		{
+			name: 'unset server credentials',
+			refusal: { status: 503, error: 'strava_not_configured' },
+			sentence: "Strava isn't set up on this server yet.",
+		},
 	]) {
 		test(`linking during ${name} says Strava is the part that failed`, async ({ page, mockRoute }) => {
 			const calls: Action[] = [];
@@ -184,6 +189,31 @@ test.describe('Your Strava clubs — configured build', () => {
 			await expect(row.getByRole('button', { name: 'Unlink' })).toHaveCount(0);
 		});
 	}
+
+	test('a list Strava throttled names the wait, and Try again asks again', async ({ page, mockRoute }) => {
+		let throttled = true;
+		await mockRoute(page, '**/functions/v1/strava-clubs', async (route) => {
+			await route.fulfill({
+				status: throttled ? 503 : 200,
+				contentType: 'application/json',
+				body: JSON.stringify(
+					throttled
+						? { error: 'strava_rate_limited', retry_after_s: 450 }
+						: { status: 'connected', clubs: [stravaClub()] },
+				),
+			});
+		});
+
+		const section = await openMyClubs(page);
+		await expect(section.getByRole('alert')).toContainText(
+			'Strava is limiting requests right now. Try again in about 8 minutes.',
+		);
+		await expect(section).not.toContainText("Couldn't load your Strava clubs.");
+
+		throttled = false;
+		await section.getByRole('button', { name: 'Try again' }).click();
+		await expect(section.getByTestId('strava-club-row')).toHaveCount(1);
+	});
 
 	test('unlinking is undoable, and commits through the RPC once the offer closes', async ({ page, mockRoute }) => {
 		const admin = getAdminClient();
