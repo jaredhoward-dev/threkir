@@ -49,9 +49,11 @@ test('a hostile megabyte is scanned in one pass', () => {
 	for (const unit of ['&', '<!--', '<', '<a', '<a ', '<a "', '<a "\'', '<a b="', '<a:', '<![CDATA[', '<?', '&#1', ' a', 'a', '</a>\0', '<a>', '" \'']) {
 		for (const lead of ['', '<a>', '<a ']) {
 			const text = lead + unit.repeat(mb / unit.length);
-			const from = performance.now();
+			// CPU time, not the clock: a busy machine makes the wait longer, not the scan.
+			const from = process.cpuUsage();
 			repairXml(text);
-			const ms = performance.now() - from;
+			const used = process.cpuUsage(from);
+			const ms = (used.user + used.system) / 1000;
 			assert.ok(ms < 1000, `${JSON.stringify(lead + unit)}: ${Math.round(ms)} ms`);
 		}
 	}

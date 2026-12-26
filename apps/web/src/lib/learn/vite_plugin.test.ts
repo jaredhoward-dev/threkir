@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripComments } from '#lib/core/strip_comments';
 import { estimateReadingMinutes } from './guides_index';
 import { READING_MINUTES_ID, learnReadingMinutes, readingMinutesBySlug } from './vite_plugin';
 
@@ -57,6 +58,6 @@ test('a guide added while the dev server runs is counted', () => {
 });
 
 test('the guide index never imports a guide as raw text', () => {
-	const source = readFileSync(join(here, 'guides.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+	const source = stripComments(readFileSync(join(here, 'guides.ts'), 'utf8'));
 	assert.doesNotMatch(source, /\?raw/);
 });
