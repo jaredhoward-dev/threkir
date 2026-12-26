@@ -50,6 +50,7 @@
 	import { isParkCourseNotLiveError, parkCourseIdForSave } from '#lib/social/event_park_course_picker.ts';
 	import { gymTemplateFromInputs } from '#lib/social/event_gym_template.ts';
 	import {
+		EARLIEST_START_DATE,
 		editorZone,
 		startFieldsFor,
 		startIsoFor,
@@ -912,7 +913,7 @@
 		<div class="row">
 			<label>
 				<span>{m('eventEditor.date')}</span>
-				<input type="date" bind:value={date} required aria-describedby="event-when-hint" />
+				<input type="date" bind:value={date} min={EARLIEST_START_DATE} required aria-describedby="event-when-hint" />
 			</label>
 			<label>
 				<span>{m('eventEditor.startTime')}</span>

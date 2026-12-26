@@ -1640,7 +1640,9 @@ course from the run* below).
     which is why the client's own filter was dropped rather than extended).
     A club event is the club's listing and is not filtered by its author's
     blocks. A signed-out reader holds no blocks and sees every posted run
-    while the flag is on. The run's own page is still reachable by its link.
+    while the flag is on. The run's own page follows the same rule, in the
+    `events` policy, except for a runner with an RSVP still ahead (decisions
+    § 3367, [clubless_group_runs.md](clubless_group_runs.md)).
   - The course's own status is not checked here: a course that closed after
     a run named it still lists the run, under the page's own closed notice.
   - Tests: `course_group_runs.test.ts`;
