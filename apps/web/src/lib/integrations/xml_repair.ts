@@ -20,12 +20,13 @@ const RAW_AMPERSAND = /&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);)/g;
 
 /**
  * An XML text its parser refused, with the three faults that have one possible
- * meaning put right: an `&` that starts no reference is a written ampersand, NUL
- * bytes after the root element are padding, and a namespace prefix the root does
- * not declare is given a declaration there. The phone's parser reads all three
- * as they stand. Comments, CDATA and processing instructions are copied as
- * written, and a document with a DOCTYPE, which may define entities of its own,
- * is returned untouched (decisions § 3392).
+ * meaning put right: an `&` that starts no reference is a written ampersand,
+ * text outside the root element (NUL padding, words left over) is no part of the
+ * document, and a namespace prefix the root does not declare is given a
+ * declaration there. The phone's parser reads all three as they stand. Comments,
+ * CDATA and processing instructions are copied as written, and a document with a
+ * DOCTYPE, which may define entities of its own, is returned untouched
+ * (decisions § 3392, § 3399).
  */
 export function repairXml(source: string): string {
 	const out: string[] = [];
@@ -40,8 +41,7 @@ export function repairXml(source: string): string {
 			continue;
 		}
 		if (!token.startsWith('<')) {
-			const padding = root >= 0 && depth === 0 && /^[\s\0]*$/.test(token);
-			out.push(padding ? token.replaceAll('\0', '') : token.replace(RAW_AMPERSAND, '&amp;'));
+			if (depth !== 0) out.push(token.replace(RAW_AMPERSAND, '&amp;'));
 			continue;
 		}
 		if (token.startsWith('</')) {

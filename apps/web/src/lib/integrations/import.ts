@@ -423,7 +423,7 @@ function gpxBpm(pt: Element): number | undefined {
 	// Garmin's `gpxtpx:TrackPointExtension` puts `<hr>` under
 	// `<extensions>`; namespace prefixes vary by exporter so match
 	// any element with localName === 'hr' (or 'heartrate').
-	const ext = pt.getElementsByTagName('extensions')[0];
+	const ext = pt.getElementsByTagNameNS('*', 'extensions')[0];
 	if (!ext) return undefined;
 	const node =
 		ext.getElementsByTagNameNS('*', 'hr')[0] ?? ext.getElementsByTagNameNS('*', 'heartrate')[0];
