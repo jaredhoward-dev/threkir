@@ -611,7 +611,8 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
   what a reload would (decisions § 3369). A failed check says nothing either
   way. A pass that read the old type cannot pass for the re-score:
   `segment-match` hands `record_segment_match` the type its physics check
-  read, a pass whose type the run no longer has is refused and retried, and
+  read, and names it again to the attempts and signal-quality writes that
+  follow. A pass whose type the run no longer has is refused and retried, and
   `run_park_courses_scored` is false while the last pass's type is not the
   run's (`20280623100000`, decisions § 3381).
 
@@ -625,7 +626,8 @@ against at least one catalogue segment, it also computes what the stored track
 says about its own signal (`segment-match/signal_quality.ts`, pure functions
 of the track and `runs.metadata`) and stores it through the service-role-only
 `record_run_signal_quality` in `private.run_signal_quality`, one row per run,
-replaced each pass, refused as `stale` when the bytes changed under the pass,
+replaced each pass, refused as `stale` when the bytes or the run's activity
+type changed under the pass (decisions § 3381),
 gone with the run (migration `20280111110000`). The findings, with detector
 version 1's thresholds:
 

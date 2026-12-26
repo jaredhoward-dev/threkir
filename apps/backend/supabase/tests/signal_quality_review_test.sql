@@ -19,7 +19,7 @@
 
 begin;
 
-select plan(27);
+select plan(29);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -69,11 +69,11 @@ select right(r.id::text, 1) as k, e.id
 -- ── Privileges ──
 
 -- 1-3.
-select ok(not has_function_privilege('anon', 'public.review_run_signal_quality(uuid, text, integer, text[])', 'EXECUTE'),
+select ok(not has_function_privilege('anon', 'public.review_run_signal_quality(uuid, text, integer, text[], text)', 'EXECUTE'),
   'anon cannot call the review');
-select ok(not has_function_privilege('authenticated', 'public.review_run_signal_quality(uuid, text, integer, text[])', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'public.review_run_signal_quality(uuid, text, integer, text[], text)', 'EXECUTE'),
   'a signed-in runner cannot call the review');
-select ok(has_function_privilege('service_role', 'public.review_run_signal_quality(uuid, text, integer, text[])', 'EXECUTE'),
+select ok(has_function_privilege('service_role', 'public.review_run_signal_quality(uuid, text, integer, text[], text)', 'EXECUTE'),
   'the service role calls the review');
 
 -- ── The gate ──
@@ -118,6 +118,14 @@ select is(
 select is(
   (select state from global_segment_efforts where id = (select id from effort_ids where k = 'c')),
   'ok', 'C stays on the board');
+
+-- The run is not a ride any more, so a ride's pass may not hold it.
+select is(
+  review_run_signal_quality('5a5a5a5a-0000-0000-0000-00000000a00a', 'v1', 2, array['fabricated_shape'], 'cycle'),
+  'stale', 'a pass that read another activity type');
+select is(
+  (select state from global_segment_efforts where id = (select id from effort_ids where k = 'a')),
+  'ok', 'A is not held by it');
 
 -- ── The hold ──
 

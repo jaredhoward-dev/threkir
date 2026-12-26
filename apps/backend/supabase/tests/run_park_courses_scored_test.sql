@@ -5,7 +5,7 @@
 -- read another runner's answer or write the stamp.
 
 begin;
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -154,6 +154,9 @@ select is(run_park_courses_scored('c5b00000-0000-0000-0000-000000000002'), false
 select throws_ok(
   $$ update run_track_extents set courses_scored_at = now() $$,
   '42501', null, 'no client role can write the stamp');
+select throws_ok(
+  $$ update run_track_extents set scored_activity_type = 'run' $$,
+  '42501', null, 'no client role can write the type a pass scored under');
 
 reset role;
 

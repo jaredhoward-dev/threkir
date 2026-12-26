@@ -11249,6 +11249,7 @@ export type Database = {
       }
       record_park_course_attempts: {
         Args: {
+          p_activity_type?: string
           p_attempts: Json
           p_matcher_version: number
           p_run_id: string
@@ -11318,6 +11319,7 @@ export type Database = {
       }
       record_run_signal_quality: {
         Args: {
+          p_activity_type?: string
           p_detector_version: number
           p_findings: Json
           p_flags: string[]
@@ -11468,6 +11470,7 @@ export type Database = {
       }
       review_run_signal_quality: {
         Args: {
+          p_activity_type?: string
           p_detector_version: number
           p_review_flags: string[]
           p_run_id: string
