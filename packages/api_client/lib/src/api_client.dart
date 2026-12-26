@@ -11156,6 +11156,7 @@ class ApiClient {
     final exRows = await _client
         .from(GymRoutineExerciseRow.table)
         .select('${GymRoutineExerciseRow.colId}, '
+            '${GymRoutineExerciseRow.colExerciseName}, '
             '${GymRoutineSetRow.table}(${GymRoutineSetRow.colId})')
         .eq(GymRoutineExerciseRow.colRoutineId, id);
     final setCount = exRows.fold<int>(
@@ -11164,10 +11165,17 @@ class ApiClient {
     final untouched =
         sentAt != null && routine.lastModifiedAt.isAtSameMomentAs(sentAt);
     // Fewer than were sent is a cut-short create only while nobody has edited
-    // it; after an edit, only a routine with none at all is.
+    // it; after an edit, only a routine with none at all is, or the exercises
+    // that were sent with no sets under them.
+    final storedNames = [
+      for (final e in exRows) e[GymRoutineExerciseRow.colExerciseName] as String
+    ]..sort();
+    final sentNames = [for (final e in kept) e.exerciseName]..sort();
+    final asSent = storedNames.join('\n') == sentNames.join('\n');
     final cutShort = untouched
         ? exRows.length < kept.length || setCount < sentSets
-        : (exRows.isEmpty && kept.isNotEmpty) || (setCount == 0 && sentSets > 0);
+        : (exRows.isEmpty && kept.isNotEmpty) ||
+            (setCount == 0 && sentSets > 0 && asSent);
     if (!cutShort) return routine;
     final answer = await saveGymRoutine(
       id: id,

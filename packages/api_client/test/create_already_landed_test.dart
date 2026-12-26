@@ -303,6 +303,16 @@ void main() {
       expect(rest.writes, ['POST gym_routines']);
     });
 
+    test('an edit that swapped the exercises and left no sets stays',
+        () async {
+      await create();
+      rest.rows('gym_routines').single['last_modified_at'] = _editedAt;
+      rest.rows('gym_routine_exercises').first['exercise_name'] = 'Deadlift';
+      rest.rows('gym_routine_sets').clear();
+      expect(await create(), DateTime.parse(_editedAt));
+      expect(rest.saved, isNull);
+    });
+
     for (final table in ['gym_routine_exercises', 'gym_routine_sets']) {
       test('one cut short at $table is finished over the version stored',
           () async {
