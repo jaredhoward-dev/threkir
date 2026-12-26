@@ -204,7 +204,7 @@ void main() {
     final unsynced = store.pushableRuns;
     if (unsynced.isEmpty) return const RunPushOutcome();
     final outcome = await api.saveRunsBatch(unsynced);
-    await store.noteRefused(outcome.refused);
+    await store.noteRefused(outcome.refused, sent: unsynced);
     await store.yieldToStored(outcome.alreadyStored,
         owner: api.userId!, holdsMore: outcome.holdsMore);
     await store.markManySynced([
@@ -319,7 +319,8 @@ void main() {
       var store = await phone('b');
       final run = await store.save(activity(null, older: true));
       await store.update(titled(run, 'With Sam'));
-      await store.noteRefused({_shared: '23505 runs_pkey'});
+      await store.noteRefused({_shared: '23505 runs_pkey'},
+          sent: store.unsyncedRuns);
       expect(store.pushableRuns, isEmpty);
 
       store = await phone('b');
