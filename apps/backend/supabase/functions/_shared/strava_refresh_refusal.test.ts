@@ -5,6 +5,7 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import { fetchStravaActivityWithGrant, refreshStravaToken } from './strava.ts';
 import { readStravaRefreshRefusal } from './strava_refresh_refusal.ts';
 import { refreshExpiringStravaTokens } from '../refresh-tokens/lib.ts';
+import { accessTokenForSync } from '../strava-import/sync_token.ts';
 
 interface RefusalCase {
 	name: string;
@@ -25,11 +26,24 @@ const UNTOUCHED: any = new Proxy({}, {
 	},
 });
 
+/// A link holding [pair], or whose tokens cannot be read.
+function holding(pair: { access_token: string; refresh_token: string } | null | 'unread') {
+	const rpcs: string[] = [];
+	const rpc = (name: string) => {
+		rpcs.push(name);
+		return Promise.resolve(
+			pair === 'unread' ? { data: null, error: { code: '57014' } } : { data: pair ? [pair] : [], error: null },
+		);
+	};
+	// deno-lint-ignore no-explicit-any
+	return { client: { rpc } as any, rpcs };
+}
+
 /// Runs [body] with the two credentials as given, Strava scripted, and what
 /// was logged as an error collected.
 async function withStrava(
 	credentials: { id?: string; secret?: string },
-	answer: (url: string) => Response,
+	answer: (url: string, init?: RequestInit) => Response,
 	body: (seen: { urls: string[]; errors: string[] }) => Promise<void>,
 ) {
 	const seen = { urls: [] as string[], errors: [] as string[] };
@@ -39,9 +53,9 @@ async function withStrava(
 		value === undefined ? Deno.env.delete(name) : Deno.env.set(name, value);
 	const original = { fetch: globalThis.fetch, error: console.error };
 	for (const [name, value] of Object.entries(names)) set(name, value);
-	globalThis.fetch = ((url: string | URL | Request) => {
+	globalThis.fetch = ((url: string | URL | Request, init?: RequestInit) => {
 		seen.urls.push(String(url));
-		return Promise.resolve(answer(String(url)));
+		return Promise.resolve(answer(String(url), init));
 	}) as typeof fetch;
 	console.error = (...args: unknown[]) => {
 		seen.errors.push(JSON.stringify(args));
@@ -73,7 +87,8 @@ Deno.test('only a refused refresh token ends a link; any other 4xx is reported a
 		await withStrava(SET, () => new Response(c.body, { status: c.status }), async ({ errors }) => {
 			const ended: string[] = [];
 			let kept = 0;
-			const token = await refreshStravaToken(UNTOUCHED, 'u', 'rt-stored', (reason) => {
+			const held = holding({ access_token: 'old', refresh_token: 'rt-stored' });
+			const token = await refreshStravaToken(held.client, 'u', 'rt-stored', (reason) => {
 				ended.push(reason);
 				return Promise.resolve();
 			}, () => {
@@ -82,6 +97,7 @@ Deno.test('only a refused refresh token ends a link; any other 4xx is reported a
 			});
 			assertEquals(token, null, c.name);
 			assertEquals(ended, c.grantRefused ? ['invalid_grant'] : [], c.name);
+			assertEquals(held.rpcs, c.grantRefused ? ['get_integration_tokens'] : [], c.name);
 			const ours = !c.grantRefused && c.status < 500 && c.status !== 429;
 			assertEquals(errors.length, ours ? 1 : 0, c.name);
 			assertEquals(kept, ours ? 1 : 0, c.name);
@@ -125,4 +141,72 @@ Deno.test('a webhook read whose credentials Strava refuses is asked for again, n
 		const { result } = await fetchStravaActivityWithGrant(UNTOUCHED, 'u', EXPIRED, 5);
 		assertEquals(result, { status: 'rate_limited' });
 	});
+});
+
+const GRANT_REFUSED = '{"message":"Bad Request","errors":[{"resource":"RefreshToken","field":"refresh_token","code":"invalid"}]}';
+const NEWER = { access_token: 'newer', refresh_token: 'rt-next' };
+
+Deno.test('a refused token another refresh has replaced yields the newer pair, and ends nothing', async () => {
+	await withStrava(SET, () => new Response(GRANT_REFUSED, { status: 400 }), async () => {
+		const held = holding(NEWER);
+		const said: string[] = [];
+		const say = (what: string) => () => {
+			said.push(what);
+			return Promise.resolve();
+		};
+		assertEquals(await refreshStravaToken(held.client, 'u', 'rt-stored', say('dead'), say('kept')), 'newer');
+		assertEquals(said, []);
+		assertEquals(held.rpcs, ['get_integration_tokens'], 'nothing is written');
+	});
+});
+
+Deno.test('a refused token on a link that holds no tokens any more is a dead grant', async () => {
+	await withStrava(SET, () => new Response(GRANT_REFUSED, { status: 400 }), async () => {
+		let dead = 0;
+		const token = await refreshStravaToken(holding(null).client, 'u', 'rt-stored', () => {
+			dead++;
+			return Promise.resolve();
+		});
+		assertEquals([token, dead], [null, 1]);
+	});
+});
+
+Deno.test('a sync that lost a refresh race walks with the newer token, and one that cannot tell says to try again', async () => {
+	const expired = { access_token: 'old', refresh_token: 'rt-stored', token_expiry: '2020-01-01T00:00:00Z' };
+	const cases = [
+		[NEWER, { kind: 'ok', accessToken: 'newer' }],
+		['unread', { kind: 'unavailable' }],
+		[{ access_token: 'old', refresh_token: 'rt-stored' }, { kind: 'reconnect' }],
+	] as const;
+	for (const [stored, expected] of cases) {
+		await withStrava(SET, () => new Response(GRANT_REFUSED, { status: 400 }), async () => {
+			const token = await accessTokenForSync(
+				expired,
+				(refreshToken, dead) => refreshStravaToken(holding(stored).client, 'u', refreshToken, dead),
+				SET,
+			);
+			assertEquals(token, expected);
+		});
+	}
+});
+
+Deno.test('a webhook read that lost a refresh race reads with the newer token, and one that cannot tell is asked for again', async () => {
+	const bearers: Array<string | null> = [];
+	const read = async (stored: Parameters<typeof holding>[0]) => {
+		bearers.length = 0;
+		let got: unknown;
+		await withStrava(SET, (url, init) => {
+			if (url.endsWith('/oauth/token')) return new Response(GRANT_REFUSED, { status: 400 });
+			const bearer = new Headers(init?.headers).get('Authorization');
+			bearers.push(bearer);
+			return bearer === 'Bearer newer' ? Response.json({ id: 5 }) : new Response('no', { status: 401 });
+		}, async () => {
+			got = (await fetchStravaActivityWithGrant(holding(stored).client, 'u', EXPIRED, 5)).result;
+		});
+		return got;
+	};
+	assertEquals(await read(NEWER), { status: 'ok', activity: { id: 5 } });
+	assertEquals(bearers, ['Bearer newer']);
+	assertEquals(await read('unread'), { status: 'rate_limited' });
+	assertEquals(await read({ access_token: 'old', refresh_token: 'r' }), { status: 'not_found' });
 });
