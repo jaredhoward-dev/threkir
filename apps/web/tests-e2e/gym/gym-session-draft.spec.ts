@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
+import { readCount } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -332,6 +333,62 @@ test.describe('/gym/session — draft and resume', () => {
 			expect(kept.gym_adherence).toBe('completed');
 		} finally {
 			await cleanup(r);
+		}
+	});
+
+	test('a first save that lands after a discard leaves the copy in Recently deleted and no workout', async ({
+		page,
+		mockRoute,
+	}) => {
+		// The first autosave holds its turn for 15 s, and the next one stores the session.
+		test.setTimeout(120_000);
+		const r = await seedRoutine(Date.now());
+		const admin = getAdminClient();
+		let held = false;
+		let letGo = () => {};
+		const released = new Promise<void>((resolve) => (letGo = resolve));
+		let sessionId = '';
+		try {
+			await mockRoute(page, '**/rest/v1/gym_workouts*', async (route) => {
+				if (route.request().method() !== 'POST' || held) return route.continue();
+				held = true;
+				sessionId = (route.request().postDataJSON() as { id: string }).id;
+				await released;
+				await route.continue();
+			});
+			await startSession(page, r.id);
+			await page.getByTestId('gym-step-complete').click();
+			await expect.poll(() => held, { timeout: 20_000 }).toBe(true);
+			await waitForDraft(r.title);
+
+			await page.getByTestId('gym-session-discard').click();
+			await page.getByTestId('gym-leave-discard').click();
+			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 30_000 });
+			const trashed = () =>
+				readCount(
+					'the trash',
+					admin.from('deleted_items').select('item_id', { count: 'exact', head: true }).eq('item_id', sessionId),
+				);
+			expect(await trashed()).toBe(1);
+			expect(await draftRows(r.title)).toHaveLength(0);
+
+			// The late save finds the id free and stores a second row; the page
+			// takes that one out and leaves the copy the runner can restore.
+			const late = page.waitForResponse(
+				(res) => res.request().method() === 'POST' && res.url().includes('/rest/v1/gym_workouts'),
+			);
+			const takenOut = page.waitForResponse(
+				(res) => res.request().method() === 'DELETE' && res.url().includes(`/rest/v1/gym_workouts?id=eq.${sessionId}`),
+			);
+			letGo();
+			expect((await late).status()).toBe(201);
+			expect((await takenOut).ok()).toBe(true);
+			expect(await draftRows(r.title)).toHaveLength(0);
+			expect(await trashed()).toBe(1);
+		} finally {
+			letGo();
+			await cleanup(r);
+			if (sessionId) await admin.from('deleted_items').delete().eq('item_id', sessionId);
 		}
 	});
 });

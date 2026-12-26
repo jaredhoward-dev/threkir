@@ -284,6 +284,63 @@ test.describe.serial('posting a group run without a club', () => {
 		}
 	});
 
+	test('going to a run the host moved after the page loaded is refused, and the page shows the new date', async ({
+		browser,
+	}) => {
+		const admin = getAdminClient();
+		const client = await getUserClient({ email: host.email, password: host.password });
+		const { data: movedId, error: postError } = await client.rpc('post_group_run', {
+			p_title: `E2E Moved Run ${Date.now()}`,
+			p_weekday: 'SU',
+			p_start_time: '09:00',
+			p_cadence: 'once',
+			p_timezone: 'America/New_York',
+			p_meet_label: 'Library steps',
+			p_meet_lat: RICHMOND.latitude + 0.2,
+			p_meet_lng: RICHMOND.longitude + 0.2,
+			p_public_place_ack: true,
+		});
+		if (postError) throw new Error(`run to move failed: ${postError.message}`);
+		const ctx = await contextFor(browser, stranger);
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/events/${movedId}`);
+			const going = page.getByTestId('group-run-going');
+			await expect(going).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
+			const shown = (await page.getByTestId('group-run-next').textContent()) ?? '';
+			expect(shown).not.toBe('');
+
+			const before = await readRow(
+				'the run before it moves',
+				admin.from('events').select('starts_at').eq('id', movedId).single(),
+			);
+			const movedTo = new Date(new Date(before.starts_at).getTime() + 24 * 3600 * 1000);
+			const { error } = await admin.from('events').update({ starts_at: movedTo.toISOString() }).eq('id', movedId);
+			expect(error).toBeNull();
+
+			const isRsvp = (r: { request(): { method(): string }; url(): string }) =>
+				r.request().method() === 'POST' && r.url().includes('/rest/v1/event_attendees');
+			const refused = page.waitForResponse(isRsvp);
+			await going.click();
+			expect(await (await refused).json()).toMatchObject({ message: 'event_occurrence_not_found' });
+			await expect(page.getByTestId('toast-live-assertive')).toContainText('This date is no longer on the schedule');
+			await expect(page.getByTestId('group-run-next')).not.toHaveText(shown);
+			await expect(going).toHaveAttribute('aria-disabled', 'false');
+			await expect(going).toHaveAttribute('aria-pressed', 'false');
+
+			await going.click();
+			await expect(going).toHaveAttribute('aria-pressed', 'true');
+			const rows = await readRows(
+				'the moved run\'s answers',
+				admin.from('event_attendees').select('status, instance_start').eq('event_id', movedId).eq('user_id', stranger.id),
+			);
+			expect(rows.map((r) => [r.status, new Date(r.instance_start).getTime()])).toEqual([['going', movedTo.getTime()]]);
+		} finally {
+			await ctx.close();
+			await admin.from('events').delete().eq('id', movedId);
+		}
+	});
+
 	test('the run\'s share page asks not to be indexed while it is unverified', async ({ browser }) => {
 		const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();
