@@ -379,6 +379,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
             }
 
             return AlertDialog(
+              scrollable: true,
               title: Text(l10n.settingsAccountChangePassword),
               content: AutofillGroup(
                 child: Column(
@@ -505,6 +506,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
         String? error;
         return StatefulBuilder(
           builder: (ctx, setInner) => AlertDialog(
+            scrollable: true,
             title: Text(l10n.settingsAccountChangeEmail),
             content: Column(
               mainAxisSize: MainAxisSize.min,

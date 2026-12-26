@@ -19,8 +19,9 @@ void showMetricDefinition(BuildContext context, Metric metric) {
   showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      scrollable: true,
       title: Text(metricText(l10n, metric)),
-      content: SingleChildScrollView(child: Text(metricDefinition(l10n, metric))),
+      content: Text(metricDefinition(l10n, metric)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),

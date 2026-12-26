@@ -1824,6 +1824,11 @@ are mobile-specific:
   A dialog with more than a yes and a no (a field, a third way out) builds its
   own with `scrollable: true`. `delete_dialog_guard_test.dart` fails anything
   else.
+- **Every `AlertDialog` sets `scrollable: true`, whatever it asks.** The title,
+  the body and any list (a `Column`, not a `ListView`) then share one scroll
+  view above the buttons. A `SingleChildScrollView` in `content:` is not enough:
+  it gets what the title and buttons leave, which at 320 dp and 2x text can be
+  nothing. The same test fails one without it (decisions § 3371).
 - **An item Recently deleted can keep** (a gym workout, an unfinished session, a
   routine) asks through `confirmDeleteItem` (`lib/widgets/delete_item_dialog.dart`):
   a choice between two deletes, one of which cannot be reversed, so a dialog

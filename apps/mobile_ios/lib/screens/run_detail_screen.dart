@@ -706,6 +706,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         key: const ValueKey('recalculate-distance-dialog'),
+        scrollable: true,
         title: Text(l10n.runDetailRecalculateDistanceDialogTitle),
         content: Text(l10n.runDetailRecalculateDistanceDialogMessage),
         actions: [
@@ -1029,81 +1030,80 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.runDetailEditTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FieldColumn(children: [
-                TextField(
-                  controller: titleCtl,
-                  decoration: InputDecoration(labelText: l10n.runDetailFieldTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FieldColumn(children: [
+              TextField(
+                controller: titleCtl,
+                decoration: InputDecoration(labelText: l10n.runDetailFieldTitle),
+              ),
+              TextField(
+                controller: notesCtl,
+                decoration: InputDecoration(labelText: l10n.runDetailFieldNotes),
+                maxLines: 4,
+              ),
+            ]),
+            if (canEditStats) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: distanceCtl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: typedDecimalInputFormatters,
+                decoration: InputDecoration(
+                  labelText: l10n.runDetailFieldDistance,
+                  suffixText: UnitFormat.distanceLabel(unit),
                 ),
-                TextField(
-                  controller: notesCtl,
-                  decoration: InputDecoration(labelText: l10n.runDetailFieldNotes),
-                  maxLines: 4,
-                ),
-              ]),
-              if (canEditStats) ...[
-                const SizedBox(height: 16),
-                TextField(
-                  controller: distanceCtl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: typedDecimalInputFormatters,
-                  decoration: InputDecoration(
-                    labelText: l10n.runDetailFieldDistance,
-                    suffixText: UnitFormat.distanceLabel(unit),
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.runDetailFieldDuration),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: _durationSubField(
+                      hoursCtl,
+                      'h',
+                      l10n.durationFieldHours,
+                      hours: true,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(l10n.runDetailFieldDuration),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _durationSubField(
-                        hoursCtl,
-                        'h',
-                        l10n.durationFieldHours,
-                        hours: true,
-                      ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _durationSubField(
+                      minutesCtl,
+                      'm',
+                      l10n.durationFieldMinutes,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _durationSubField(
-                        minutesCtl,
-                        'm',
-                        l10n.durationFieldMinutes,
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _durationSubField(
+                      secondsCtl,
+                      's',
+                      l10n.durationFieldSeconds,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _durationSubField(
-                        secondsCtl,
-                        's',
-                        l10n.durationFieldSeconds,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 8),
-              // Marking a run as DNF (Did Not Finish) excludes it from
-              // personal-record scoring server-side (the PR trigger drops it
-              // on the next refresh). Mirrors the web run-detail edit toggle.
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: dnf,
-                onChanged: (v) => setDialogState(() => dnf = v ?? false),
-                title: Text(l10n.runDetailMarkDnf),
-                subtitle: Text(l10n.runDetailMarkDnfSubtitle),
+                  ),
+                ],
               ),
             ],
-          ),
+            const SizedBox(height: 8),
+            // Marking a run as DNF (Did Not Finish) excludes it from
+            // personal-record scoring server-side (the PR trigger drops it
+            // on the next refresh). Mirrors the web run-detail edit toggle.
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: dnf,
+              onChanged: (v) => setDialogState(() => dnf = v ?? false),
+              title: Text(l10n.runDetailMarkDnf),
+              subtitle: Text(l10n.runDetailMarkDnfSubtitle),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -3234,6 +3234,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.runDetailSaveAsRouteTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3753,6 +3754,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         key: const ValueKey('make-private-confirm-dialog'),
+        scrollable: true,
         title: Text(l10n.runDetailMakePrivateTitle),
         content: Text(l10n.runDetailMakePrivateBody),
         actions: [
@@ -3801,6 +3803,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         key: const ValueKey('share-confirm-dialog'),
+        scrollable: true,
         title: Text(l10n.runDetailMakePublicTitle),
         content: Text(body),
         actions: [

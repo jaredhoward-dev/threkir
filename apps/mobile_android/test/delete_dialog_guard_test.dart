@@ -17,6 +17,12 @@ import 'worst_case_layout.dart';
 /// A dialog counts as a delete when one of its buttons is drawn as dangerous
 /// or labelled with a destroying verb. One with more than a yes and a no (a
 /// field, a third way out) may build its own, and must scroll.
+///
+/// Every other `AlertDialog` must scroll too, whatever it asks (decisions
+/// § 3371): a question the runner cannot read to its end is cut off whether or
+/// not it deletes anything. Only `scrollable: true` counts. A
+/// `SingleChildScrollView` in `content:` gets what the title and the buttons
+/// leave, which at 2x text can be nothing.
 void main() {
   Iterable<(String, String)> dialogs() sync* {
     for (final f in Directory('lib')
@@ -43,6 +49,18 @@ void main() {
     expect(bad, isEmpty, reason: bad.join('\n'));
   });
 
+  test('every AlertDialog can scroll its text', () {
+    final all = dialogs().toList();
+    expect(all.length, greaterThan(40), reason: 'the scan lost its dialogs');
+    final bad = [
+      for (final (at, src) in all)
+        if (!_scrolls(src)) at,
+    ];
+    expect(bad, isEmpty,
+        reason: 'add `scrollable: true`, and draw a list inside it as a '
+            'Column:\n${bad.join('\n')}');
+  });
+
   test('the scan finds a plain one, and passes the others', () {
     String dialog(String extra, String actions) =>
         'AlertDialog($extra title: Text(l10n.t), content: Text(l10n.b), '
@@ -64,6 +82,12 @@ void main() {
     expect(_problem(dialog('', '$no, $calm')), isNull);
     expect(_problem(dialog('', '$no, $calm, $red')), isNotNull);
     expect(_problem(dialog('scrollable: true,', '$no, $calm, $red')), isNull);
+
+    expect(_scrolls(dialog('', '$no, $calm')), isFalse);
+    expect(_scrolls(dialog('scrollable: true,', '$no, $calm')), isTrue);
+    expect(_scrolls(dialog('scrollable: false,', '$no, $calm')), isFalse);
+    expect(_scrolls('AlertDialog(content: SingleChildScrollView(child: x))'),
+        isFalse);
   });
 
   test('the scan still sees the dialogs it is about', () {
@@ -120,11 +144,10 @@ String? _problem(String dialog) {
     if (dialog.contains('l10n.runNoDistanceSaveTimeOnly')) return null;
     return 'use confirmDestructive';
   }
-  final scrolls = dialog.contains('scrollable: true') ||
-      RegExp(r'\bcontent:\s*(?:const\s+)?SingleChildScrollView\(')
-          .hasMatch(dialog);
-  return scrolls ? null : 'needs scrollable: true';
+  return _scrolls(dialog) ? null : 'needs scrollable: true';
 }
+
+bool _scrolls(String dialog) => dialog.contains('scrollable: true');
 
 String _span(String src, int open) {
   var depth = 0;

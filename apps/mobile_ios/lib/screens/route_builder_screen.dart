@@ -2870,6 +2870,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
     final l10n = AppLocalizations.of(context);
     final hasClubs = widget.clubChoices.isNotEmpty;
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.routeBuilderSaveDialogTitle),
       // SingleChildScrollView so the Make public toggle isn't clipped
       // behind the Save / Cancel actions on short screens (or when

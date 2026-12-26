@@ -136,6 +136,7 @@ Future<RoadbookPlan?> showRoadbookPlanSheet(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocalState) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.roadbookPlanTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,

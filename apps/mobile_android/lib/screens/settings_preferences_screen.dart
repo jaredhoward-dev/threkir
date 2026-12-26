@@ -268,6 +268,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.prefsTargetPace),
         content: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,6 +563,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           // semantics-children: names a field that shows no label or hint of its own
           content: Semantics(
@@ -634,6 +636,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+        scrollable: true,
         title: Text(title),
         // semantics-children: names a field that shows no label or hint of its own
         content: Semantics(
@@ -1065,26 +1068,25 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.prefsProgressCards),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l10n.prefsProgressCardsHint),
-                for (final id in hideableDashboardCards)
-                  CheckboxListTile(
-                    key: Key('prefsProgressCard-$id'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(_progressCardLabel(l10n, id)),
-                    value: !hidden.contains(id),
-                    onChanged: (shown) {
-                      hidden = withCardHidden(hidden, id, shown != true);
-                      setDialogState(() {});
-                      _putUniversal(SettingsKeys.dashboardHiddenCards, hidden);
-                    },
-                  ),
-              ],
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.prefsProgressCardsHint),
+              for (final id in hideableDashboardCards)
+                CheckboxListTile(
+                  key: Key('prefsProgressCard-$id'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_progressCardLabel(l10n, id)),
+                  value: !hidden.contains(id),
+                  onChanged: (shown) {
+                    hidden = withCardHidden(hidden, id, shown != true);
+                    setDialogState(() {});
+                    _putUniversal(SettingsKeys.dashboardHiddenCards, hidden);
+                  },
+                ),
+            ],
           ),
           actions: [
             TextButton(
@@ -1527,8 +1529,9 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(title),
-        content: SingleChildScrollView(child: Text(body)),
+        content: Text(body),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
