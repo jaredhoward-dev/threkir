@@ -2942,11 +2942,18 @@ page check below.
   each flag again before its course, the order an admin's review takes them
   in, so a flag filed while the sweep runs is left as filed. The note is ours and never carries the alert's
   title or text ([park_closure_feeds.md](park_closure_feeds.md) § Needs
-  counsel or an agreement); it is English, as every closure note is, and the
-  address is shown as text, not yet as a link. An admin who reopens such a
-  course is not overruled: the same alert never closes it again.
-  `/admin/park-alerts/activity` lists these closures under the changes no
-  person made, with the alert as their source.
+  counsel or an agreement); it is English, as every closure note is. On the
+  web the course page and the park page's preview read the source back out of
+  the note (`parks/closure_note.ts`: a note ending "Source: <name>,
+  <address>" whose address is a plain http(s) one) and show it as a link,
+  "Source: National Park Service" with the label translated, opening in a new
+  tab with `rel="noopener noreferrer nofollow"`; any other note is shown
+  whole, as text (decisions § 3344). The phone still shows the address as
+  text. An admin who reopens such a course is not overruled: the same alert
+  never closes it again. `/admin/park-alerts/activity` lists these closures
+  under the changes no person made, with the alert as their source, and with
+  the flag off lists each flag stamped `close_ready_at` under *Would have
+  closed*.
 - **Review** at `/admin/park-alerts` (web, admins; linked from `/admin/reports`
   with the pending count): *Close course* closes it with the note the course
   page shows, through `admin_set_park_course_status` (logged in
@@ -3004,7 +3011,10 @@ page check below.
 - **What the jobs did** at `/admin/park-alerts/activity` (web, admins; linked
   from `/admin/park-alerts`), over 7, 30, 90 or 365 days: every status change
   with no actor, with its source (an alert, failing runs, a season), note and
-  alert link; the reopenings held back by the flag; and the alerts first seen
+  alert link; the closures and the reopenings held back by their flags (each
+  would-be closure with its alert, its course and the trail the alert closes,
+  decisions § 3344), with a line saying whether each flag is on; and the
+  alerts first seen
   in the period by where they stand. *Unclear* is a waiting alert that names
   neither the course nor a trail it walks for certain (any `match` but `named`
   and `trail`). An alert counts once per course it may affect. Read whole
