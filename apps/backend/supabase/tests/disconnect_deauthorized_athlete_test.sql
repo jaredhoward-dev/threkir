@@ -132,7 +132,7 @@ select is(pg_temp.notice(6), 'user_initiated unconfirmed', 'whose revoke the eve
 select is(
   (select updated_at from integrations
     where user_id = '00000000-0000-0000-0000-00000000de04' and provider = 'strava'),
-  to_timestamp(1790000000) - interval '30 seconds', 'updated_at still says when tokens were last stored');
+  to_timestamp(1790000000) - interval '30 seconds', 'settling a revoke leaves when tokens were last stored');
 
 select throws_ok(
   $$ select * from disconnect_deauthorized_athlete('strava', '990002', null) $$,
