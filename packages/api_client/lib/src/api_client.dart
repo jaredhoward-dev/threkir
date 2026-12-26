@@ -2047,14 +2047,14 @@ class ApiClient {
     }
   }
 
-  /// Upsert one `runs` row, landing it without `event_id` or `route_id` when
-  /// that link is the only thing Postgres refused.
+  /// Upsert one `runs` row, landing it without `event_id`, `race_listing_id`
+  /// or `route_id` when that link is the only thing Postgres refused.
   ///
-  /// Both are L4 links on an L1 write: a watch stamps the event at Arm, and
-  /// the phone stamps the route a run followed. An event or route deleted
-  /// before the run syncs (23503), or a route id that is not a uuid (22P02,
-  /// what file imports once minted), makes Postgres refuse the whole row,
-  /// which every caller would retry forever. Only a refusal naming that one
+  /// All are L4 links on an L1 write: a watch stamps the event at Arm, a file
+  /// import carries the race, and the phone stamps the route a run followed.
+  /// One deleted before the run syncs (23503), or a route id that is not a
+  /// uuid (22P02, what file imports once minted), makes Postgres refuse the
+  /// whole row, which every caller would retry forever. Only a refusal naming that one
   /// link drops it, and any other failure propagates unchanged.
   Future<void> _upsertRunRow(
     Map<String, dynamic> row,
@@ -2068,7 +2068,10 @@ class ApiClient {
           ? RunRow.colEventId
           : isDeadRunRouteLink(e, row[RunRow.colRouteId] as String?)
               ? RunRow.colRouteId
-              : null;
+              : deadRunLink(e) == RunRow.colRaceListingId &&
+                      row.containsKey(RunRow.colRaceListingId)
+                  ? RunRow.colRaceListingId
+                  : null;
       if (link == null) rethrow;
       debugPrint('run ${row[RunRow.colId]}: the server has no such $link, '
           'saving the run without the link');
@@ -9421,6 +9424,9 @@ class ApiClient {
     // rest are: a `Run` carries no column, so without this a run read off the
     // server and re-saved would write the link back as null.
     if (r.eventId != null) metadata[MetadataKeys.eventId] = r.eventId;
+    if (r.raceListingId != null) {
+      metadata[MetadataKeys.raceListingId] = r.raceListingId;
+    }
     if (r.fastest5kS != null) metadata['fastest_5k_s'] = r.fastest5kS;
     if (r.fastest10kS != null) metadata['fastest_10k_s'] = r.fastest10kS;
     if (r.fastestHalfMarathonS != null) {
@@ -13906,9 +13912,9 @@ class ActivityRow {
 /// `RunRow.toJson()` emits all 24 columns unconditionally, nulls included, and
 /// an `ON CONFLICT DO UPDATE` writes those nulls over whatever the server
 /// holds. Several of those columns are not represented on the Dart `Run` model
-/// at all — `is_public`, `event_id`, `race_listing_id`, `concluded_at` — so the
-/// phone always sends null for them and a re-sync silently reverts server
-/// state. Concretely: a runner shares a run (`is_public = true`), later edits
+/// at all — `is_public`, `concluded_at` — or only as a stash a copy may lack
+/// (`event_id`, `race_listing_id`), so the phone would send null for them and
+/// a re-sync would silently revert server state. Concretely: a runner shares a run (`is_public = true`), later edits
 /// its title while offline, and the next `saveRunsBatch` sets `is_public` back
 /// to null — the run drops out of `public_runs`, its `/share/run/{id}` link
 /// 404s, and the phone shows nothing wrong because it never knew the column.
