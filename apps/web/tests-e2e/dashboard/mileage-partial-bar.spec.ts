@@ -75,7 +75,7 @@ test.describe('mileage chart: the bar the two-year window cuts', () => {
 			if (oldRunYear === cutYear) {
 				await expect(oldest).toHaveAccessibleName(new RegExp(`^${cutYear} · from .+ · 9\\.00 km$`));
 				await expect(oldest).toHaveClass(/partial/);
-				await expect(note).toContainText('goes back two years');
+				await expect(note).toContainText('goes back 2 years');
 				await expect(note).toContainText(cutYear);
 				await oldest.hover();
 				await expect(card.getByTestId('mileage-readout')).toContainText(`${cutYear} · from `);

@@ -15,6 +15,11 @@
 
 export const DASHBOARD_RUNS_WINDOW_DAYS = 730;
 
+/// The same window in years, for the sentence under the mileage chart. A window
+/// that is not whole years needs that sentence in another unit;
+/// `period_mileage.test.ts` fails on one.
+export const DASHBOARD_RUNS_WINDOW_YEARS = DASHBOARD_RUNS_WINDOW_DAYS / 365;
+
 /// The ISO-less Date cutoff `fetchRunsForDashboard` filters `started_at`
 /// from: `now` minus the window.
 export function dashboardRunsWindowStart(now: Date): Date {

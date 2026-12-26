@@ -511,7 +511,7 @@ export const messages = {
 	"dash.viewYear": "Année",
 	"dash.mileageEmpty": "Enregistrez votre première course pour voir votre distance hebdomadaire ici.",
 	"dash.mileagePartialFrom": "à partir du {date}",
-	"dash.mileagePartialNote": "Ce graphique remonte à deux ans : {period} n'est donc compté qu'à partir du {date}.",
+	"dash.mileagePartialNote": "Ce graphique remonte à {years, plural, one {# an} other {# ans}} : {period} n'est donc compté qu'à partir du {date}.",
 	"dash.trainingIntensityTitle": "Intensité d'entraînement",
 	"dash.windowLast30Days": "30 derniers jours",
 	"dash.windowLast90Days": "90 derniers jours",

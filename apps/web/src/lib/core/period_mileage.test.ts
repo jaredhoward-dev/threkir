@@ -1,8 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bucketPeriodMileage } from './period_mileage';
-import { DASHBOARD_RUNS_WINDOW_DAYS, dashboardRunsWindowStart } from './dashboard_runs';
-import { en } from '../i18n/locales/en';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DASHBOARD_RUNS_WINDOW_YEARS, dashboardRunsWindowStart } from './dashboard_runs';
+import { interpolate } from '../i18n/interpolate';
+import { SUPPORTED_LOCALES, type Locale } from '../i18n/locale';
+import { readCatalogue } from '../i18n/vite_plugin';
+
+const LOCALES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'i18n', 'locales');
 
 // Every instant here is built from local calendar components, so a bucket
 // lands in the same month and year in the runner's zone and on UTC CI.
@@ -232,7 +238,28 @@ test('the day the total starts is written in the reader\'s locale', () => {
 	assert.equal(out[0].partialFrom, '12月26日');
 });
 
-test('the note under the chart names the window the read uses', () => {
-	assert.equal(DASHBOARD_RUNS_WINDOW_DAYS, 730);
-	assert.match(en['dash.mileagePartialNote'], /two years/);
+test('the note under the chart counts the years the read goes back, in every locale', () => {
+	assert.ok(
+		Number.isInteger(DASHBOARD_RUNS_WINDOW_YEARS) && DASHBOARD_RUNS_WINDOW_YEARS >= 1,
+		'dash.mileagePartialNote counts whole years: give it another unit for this window',
+	);
+	const note = (locale: Locale, years: number) =>
+		interpolate(
+			readCatalogue(join(LOCALES_DIR, `${locale}.ts`))['dash.mileagePartialNote'],
+			{ years, period: '2024', date: 'DATE' },
+			locale,
+		);
+	assert.equal(
+		note('en', DASHBOARD_RUNS_WINDOW_YEARS),
+		'This chart goes back 2 years, so 2024 is counted from DATE only.',
+	);
+	assert.match(note('en', 1), /goes back 1 year,/);
+	for (const locale of SUPPORTED_LOCALES) {
+		assert.match(note(locale, 3), /3/, locale);
+		assert.doesNotMatch(note(locale, 3), /[{}#]/, locale);
+		assert.match(note(locale, 3), /2024.*DATE|DATE.*2024/, locale);
+		if (new Intl.PluralRules(locale).select(1) !== new Intl.PluralRules(locale).select(3)) {
+			assert.notEqual(note(locale, 1).replace('1', ''), note(locale, 3).replace('3', ''), locale);
+		}
+	}
 });
