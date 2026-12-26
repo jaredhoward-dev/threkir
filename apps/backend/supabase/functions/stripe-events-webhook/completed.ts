@@ -111,7 +111,7 @@ export async function handleCompleted(
     })
     .eq('id', order.id)
     .eq('status', 'pending')
-    .select('id, status')
+    .select('id, status, instance_start')
     .maybeSingle();
   if (updErr) {
     console.error('order paid update failed (code):', updErr?.code ?? 'unknown');
@@ -121,6 +121,11 @@ export async function handleCompleted(
     // Lost the CAS race to a concurrent delivery — that one seated it.
     return Response.json({ ok: true, skipped: 'cas_lost' });
   }
+
+  // The occurrence is the order's, not the session's: an organiser who moved
+  // the event while the buyer was paying took the order with it, and the
+  // instant in Stripe's metadata is then a date the event no longer has.
+  const instanceStart = updated.instance_start;
 
   // Ask again now that the order is `paid`. A host who calls the occurrence off
   // between the read above and the CAS met this order as `pending`, could not
@@ -134,7 +139,11 @@ export async function handleCompleted(
   // buyer whose class may well be on: it seats, and the reconciliation sweep
   // (`events-refund-sweep`) refunds any paid order on a cancelled occurrence,
   // whose `charge.refunded` then releases the seat.
-  const cancelledAfterPay = cancelled !== null || await recheckOccurrenceCancelled(service, order);
+  const cancelledAfterPay = cancelled !== null || await recheckOccurrenceCancelled(service, {
+    id: order.id,
+    event_id: order.event_id,
+    instance_start: instanceStart,
+  });
 
   // The class is not happening: never seat, and give the money back the way
   // the host's own cancel would have (decisions § 1833). The order is `paid`
@@ -161,7 +170,7 @@ export async function handleCompleted(
       .from('event_attendees')
       .select('event_id', { count: 'exact', head: true })
       .eq('event_id', attendee.event_id)
-      .eq('instance_start', attendee.instance_start)
+      .eq('instance_start', instanceStart)
       .eq('status', 'going')
       .neq('user_id', attendee.user_id);
     // Best-effort fast path only. This recheck is NOT authoritative: it counts
@@ -194,7 +203,7 @@ export async function handleCompleted(
     .upsert({
       event_id: attendee.event_id,
       user_id: attendee.user_id,
-      instance_start: attendee.instance_start,
+      instance_start: instanceStart,
       status: 'going',
       order_id: attendee.order_id,
     }, { onConflict: 'event_id,user_id,instance_start' })
