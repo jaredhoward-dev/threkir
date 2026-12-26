@@ -1197,7 +1197,10 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > **copies** into `food_log` (no FK, so deleting a template leaves logged meals
 > intact). Mobile mirrors via `LocalMealTemplateStore` (offline-first),
 > byte-identical iOS twin; there a meal's own menu saves that meal, and saved
-> meals are listed in the add form instead of on the page (decisions § 3169). In the Art 20 DSAR export (items
+> meals are listed in the add form instead of on the page (decisions § 3169).
+> A create sent again after its answer was lost never writes over the row it
+> already made; the phone takes the account's version, for recipes too
+> (decisions § 3391). In the Art 20 DSAR export (items
 > nested). **Shared/public templates + an edit path stay deferred.**
 
 > **Status (recipe builder — shipped web + mobile, 2026-06-20, migration

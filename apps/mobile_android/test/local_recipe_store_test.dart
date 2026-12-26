@@ -17,10 +17,28 @@ Future<({LocalRecipeStore store, Directory dir})> _store(String tag) async {
 StoredRecipeIngredient _ing(String name, {double? calories, double quantity = 1}) =>
     StoredRecipeIngredient(itemName: name, calories: calories, quantity: quantity);
 
+/// The account's side: a create leaves a row already there alone, as
+/// `createRecipe` does, and an edit made there moves its version on.
 class _Server extends ApiClient {
   bool down = false;
+  bool loseAnswer = false;
+  bool readsDown = false;
   final rows = <String, List<String>>{};
+  final parents = <String, RecipeRow>{};
   final deletes = <String>[];
+
+  void put(String id, String name, DateTime at, List<String> foods) {
+    rows[id] = foods;
+    parents[id] = RecipeRow.fromJson({
+      'id': id,
+      'user_id': 'u',
+      'servings': 1,
+      'ingredient_count': foods.length,
+      'name': name,
+      'last_modified_at': at.toIso8601String(),
+      'created_at': at.toIso8601String(),
+    });
+  }
 
   @override
   Future<RecipeRow> createRecipe({
@@ -29,25 +47,43 @@ class _Server extends ApiClient {
     double servings = 1,
     String? mealSlot,
     DateTime? lastModifiedAt,
+    bool replace = false,
     List<RecipeIngredientInput> ingredients = const [],
   }) async {
     if (down) throw StateError('offline');
-    rows[id!] = [for (final it in ingredients) it.itemName];
-    return RecipeRow.fromJson({
-      'id': id,
-      'user_id': 'u',
-      'servings': servings,
-      'ingredient_count': ingredients.length,
-      'name': name,
-      'last_modified_at': lastModifiedAt!.toIso8601String(),
-      'created_at': lastModifiedAt.toIso8601String(),
-    });
+    if (replace || !rows.containsKey(id)) {
+      put(id!, name, lastModifiedAt!, [for (final it in ingredients) it.itemName]);
+    }
+    if (loseAnswer) throw const SocketException('answer lost');
+    return parents[id]!;
+  }
+
+  @override
+  Future<({RecipeRow recipe, List<RecipeIngredientRow> ingredients})?> fetchRecipeDetail(
+      String id) async {
+    if (readsDown) throw const SocketException('offline');
+    final row = parents[id];
+    if (row == null) return null;
+    return (
+      recipe: row,
+      ingredients: [
+        for (final (i, name) in rows[id]!.indexed)
+          RecipeIngredientRow.fromJson({
+            'id': '$id-$i',
+            'recipe_id': id,
+            'position': i,
+            'quantity': 1,
+            'item_name': name,
+          }),
+      ],
+    );
   }
 
   @override
   Future<void> deleteRecipe(String id) async {
     deletes.add(id);
     rows.remove(id);
+    parents.remove(id);
   }
 }
 
@@ -222,5 +258,103 @@ void main() {
     } finally {
       f.dir.deleteSync(recursive: true);
     }
+  });
+
+  group('a create retried after its answer was lost', () {
+    late Directory dir;
+    late LocalRecipeStore store;
+    late _Server server;
+    late String id;
+
+    setUp(() async {
+      final f = await _store('lost_answer');
+      dir = f.dir;
+      store = f.store;
+      addTearDown(() => dir.deleteSync(recursive: true));
+      server = _Server()..loseAnswer = true;
+      id = (await store.createLocal(name: 'Chilli', ingredients: [_ing('Beans')]))
+          .id;
+      await store.syncWithServer(server);
+      server.loseAnswer = false;
+      expect(store.byId(id)!.syncState, SyncState.pendingCreate);
+      expect(server.rows[id], ['Beans']);
+    });
+
+    void editElsewhere() => server.put(
+        id,
+        'Chilli for two',
+        store.byId(id)!.lastModifiedAt.add(const Duration(microseconds: 1)),
+        ['Beans', 'Rice']);
+
+    test('keeps an edit made elsewhere, and this phone takes it', () async {
+      editElsewhere();
+      await store.syncWithServer(server);
+
+      expect(server.parents[id]!.name, 'Chilli for two');
+      expect(server.rows[id], ['Beans', 'Rice']);
+
+      final reopened = LocalRecipeStore();
+      await reopened.init(overrideDirectory: dir);
+      for (final s in [store, reopened]) {
+        final held = s.byId(id)!;
+        expect(held.syncState, SyncState.synced);
+        expect(held.name, 'Chilli for two');
+        expect(held.ingredients.map((it) => it.itemName), ['Beans', 'Rice']);
+        expect(held.lastModifiedAt, server.parents[id]!.lastModifiedAt.toUtc());
+      }
+    });
+
+    test('holds an edit made elsewhere when this phone\'s clock runs ahead',
+        () async {
+      server.put(id, 'Chilli for two', DateTime.utc(2020), ['Rice']);
+      await store.syncWithServer(server);
+      expect(server.rows[id], ['Rice']);
+      expect(store.byId(id)!.name, 'Chilli for two');
+    });
+
+    test('waits when the account\'s version cannot be read', () async {
+      editElsewhere();
+      server.readsDown = true;
+      await store.syncWithServer(server);
+      expect(store.byId(id)!.syncState, SyncState.pendingCreate);
+      expect(server.rows[id], ['Beans', 'Rice']);
+
+      server.readsDown = false;
+      await store.syncWithServer(server);
+      expect(store.byId(id)!.syncState, SyncState.synced);
+      expect(store.byId(id)!.name, 'Chilli for two');
+    });
+
+    test('is sent once more and settles when nothing was edited', () async {
+      server.readsDown = true;
+      await store.syncWithServer(server);
+      expect(store.byId(id)!.syncState, SyncState.synced);
+      expect(server.rows[id], ['Beans']);
+    });
+
+    Future<void> editHere() async {
+      final held = store.byId(id)!;
+      await store.persist(StoredRecipe(
+        row: {...held.row, 'name': 'Edited here'},
+        ingredients: [_ing('Lentils')],
+        syncState: SyncState.pendingUpdate,
+      ));
+    }
+
+    test('sends an edit made here since', () async {
+      await editHere();
+      await store.syncWithServer(server);
+      expect(server.parents[id]!.name, 'Edited here');
+      expect(server.rows[id], ['Lentils']);
+      expect(store.byId(id)!.syncState, SyncState.synced);
+    });
+
+    test('with an edit on both sides, the one made here goes up', () async {
+      editElsewhere();
+      await editHere();
+      await store.syncWithServer(server);
+      expect(server.parents[id]!.name, 'Edited here');
+      expect(server.rows[id], ['Lentils']);
+    });
   });
 }

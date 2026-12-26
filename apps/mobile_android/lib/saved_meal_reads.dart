@@ -29,16 +29,7 @@ Future<bool> readSavedMeals(ApiClient api, LocalMealTemplateStore store,
       detailed.add((
         template: d.template.toJson(),
         items: [
-          for (final it in d.items)
-            StoredMealTemplateItem(
-              itemName: it.itemName,
-              mealSlot: it.mealSlot,
-              calories: it.calories,
-              proteinG: it.proteinG,
-              carbsG: it.carbsG,
-              fatG: it.fatG,
-              externalId: it.externalId,
-            ),
+          for (final it in d.items) StoredMealTemplateItem.fromRow(it),
         ],
       ));
     }
@@ -69,16 +60,7 @@ Future<bool> readSavedRecipes(ApiClient api, LocalRecipeStore store,
       detailed.add((
         recipe: d.recipe.toJson(),
         ingredients: [
-          for (final it in d.ingredients)
-            StoredRecipeIngredient(
-              itemName: it.itemName,
-              quantity: it.quantity,
-              calories: it.calories,
-              proteinG: it.proteinG,
-              carbsG: it.carbsG,
-              fatG: it.fatG,
-              externalId: it.externalId,
-            ),
+          for (final it in d.ingredients) StoredRecipeIngredient.fromRow(it),
         ],
       ));
     }

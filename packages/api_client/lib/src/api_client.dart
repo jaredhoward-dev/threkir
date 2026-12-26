@@ -10994,6 +10994,11 @@ class ApiClient {
   /// gen_random_uuid() but accepts a client value, so the local id IS the
   /// server id (no reconciliation), matching the gym/gear pattern. Child rows
   /// (exercises, sets) always get fresh server ids on insert.
+  ///
+  /// Never writes over a routine already stored under [id] (decisions § 3391):
+  /// that is this create, landed earlier. It is finished if it was cut short,
+  /// and returned as it stands, so a row whose `last_modified_at` is not
+  /// [lastModifiedAt] holds something other than what was sent.
   Future<GymRoutineRow> createGymRoutine({
     String? id,
     required String title,
@@ -11010,7 +11015,7 @@ class ApiClient {
     final kept = exercises
         .where((e) => namesAnExercise(e.exerciseName))
         .toList(growable: false);
-    final row = await _client
+    final inserted = await _client
         .from(GymRoutineRow.table)
         .upsert({
           if (id != null) GymRoutineRow.colId: id,
@@ -11020,65 +11025,132 @@ class ApiClient {
           GymRoutineRow.colExerciseCount: kept.length,
           if (lastModifiedAt != null)
             GymRoutineRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
-        }, onConflict: GymRoutineRow.colId)
-        .select()
-        .single();
-    final routine = GymRoutineRow.fromJson(row);
-    // Exercises (and their sets, via cascade) are server-id'd, so a lost-ack
-    // retry of the offline-drain create can't upsert them on a client id —
-    // clear then re-insert makes the children step idempotent under the
-    // (no-op'd) parent upsert instead of duplicating them (issue #365).
-    await _client
+        }, onConflict: GymRoutineRow.colId, ignoreDuplicates: true)
+        .select();
+    if (inserted.isEmpty) {
+      return _finishGymRoutineCreate(id!, uid, lastModifiedAt, kept);
+    }
+    final routine = GymRoutineRow.fromJson(inserted.single);
+    if (kept.isEmpty) return routine;
+    // All exercises in one statement, then all sets in one, so a create cut
+    // short leaves none, or exercises without a set, and never a few of them.
+    final exRows = await _client
         .from(GymRoutineExerciseRow.table)
-        .delete()
-        .eq(GymRoutineExerciseRow.colRoutineId, routine.id);
-    for (var p = 0; p < kept.length; p++) {
-      final ex = kept[p];
-      // gym_routine_exercises_superset_chk requires the group + order to be
-      // both null or both set, so a standalone exercise clears both.
-      final g = ex.supersetGroup;
-      final exRow = await _client
-          .from(GymRoutineExerciseRow.table)
-          .insert({
-            GymRoutineExerciseRow.colRoutineId: routine.id,
-            GymRoutineExerciseRow.colExerciseName: ex.exerciseName.trim(),
-            // exercise_key is NOT sent: gym_routine_exercises_stamp_exercise_key
-            // derives it from exercise_name on every write (20270711000001), so
-            // a client value is overwritten. [GymRoutineExerciseInput.exerciseKey]
-            // stays -- the caller matches its own plan to its own log with it.
-            GymRoutineExerciseRow.colPosition: p,
-            GymRoutineExerciseRow.colSupersetGroup: g,
-            GymRoutineExerciseRow.colSupersetOrder:
-                g == null ? null : (ex.supersetOrder ?? 0),
-            GymRoutineExerciseRow.colModality: ex.modality ?? 'weight_reps',
-            GymRoutineExerciseRow.colProgression: ex.progression ?? 'none',
-            GymRoutineExerciseRow.colProgressionParams:
-                ex.progressionParams ?? <String, dynamic>{},
-          })
-          .select(GymRoutineExerciseRow.colId)
-          .single();
-      final exId = exRow[GymRoutineExerciseRow.colId] as String;
-      if (ex.sets.isNotEmpty) {
-        await _client.from(GymRoutineSetRow.table).insert([
-          for (var i = 0; i < ex.sets.length; i++)
+        .insert([
+          for (final (p, ex) in kept.indexed)
             {
-              GymRoutineSetRow.colRoutineExerciseId: exId,
-              GymRoutineSetRow.colSetIndex: i,
-              GymRoutineSetRow.colSetType: ex.sets[i].setType ?? 'working',
-              GymRoutineSetRow.colTargetRepsMin: ex.sets[i].targetRepsMin,
-              GymRoutineSetRow.colTargetRepsMax: ex.sets[i].targetRepsMax,
-              GymRoutineSetRow.colTargetWeightKg: ex.sets[i].targetWeightKg,
-              GymRoutineSetRow.colTargetPercent1rm:
-                  ex.sets[i].targetPercent1rm,
-              GymRoutineSetRow.colTargetRpe: ex.sets[i].targetRpe,
-              GymRoutineSetRow.colRestS: ex.sets[i].restS,
-              GymRoutineSetRow.colTargetDurationS: ex.sets[i].targetDurationS,
-              GymRoutineSetRow.colTargetDistanceM: ex.sets[i].targetDistanceM,
+              GymRoutineExerciseRow.colRoutineId: routine.id,
+              GymRoutineExerciseRow.colPosition: p,
+              ..._gymRoutineExerciseFields(ex),
             },
-        ]);
-      }
+        ])
+        .select('${GymRoutineExerciseRow.colId}, '
+            '${GymRoutineExerciseRow.colPosition}');
+    final idAt = {
+      for (final r in exRows)
+        r[GymRoutineExerciseRow.colPosition] as int:
+            r[GymRoutineExerciseRow.colId] as String,
+    };
+    final sets = [
+      for (final (p, ex) in kept.indexed)
+        for (final (i, set) in ex.sets.indexed)
+          {
+            GymRoutineSetRow.colRoutineExerciseId: idAt[p]!,
+            GymRoutineSetRow.colSetIndex: i,
+            ..._gymRoutineSetTargets(set),
+          },
+    ];
+    if (sets.isNotEmpty) {
+      await _client.from(GymRoutineSetRow.table).insert(sets);
     }
     return routine;
+  }
+
+  // exercise_key is NOT sent: gym_routine_exercises_stamp_exercise_key derives
+  // it from exercise_name on every write (20270711000001), so a client value is
+  // overwritten. [GymRoutineExerciseInput.exerciseKey] stays -- the caller
+  // matches its own plan to its own log with it.
+  // gym_routine_exercises_superset_chk requires the group + order to be both
+  // null or both set, so a standalone exercise clears both.
+  static Map<String, dynamic> _gymRoutineExerciseFields(
+          GymRoutineExerciseInput ex) =>
+      {
+        GymRoutineExerciseRow.colExerciseName: ex.exerciseName.trim(),
+        GymRoutineExerciseRow.colSupersetGroup: ex.supersetGroup,
+        GymRoutineExerciseRow.colSupersetOrder:
+            ex.supersetGroup == null ? null : (ex.supersetOrder ?? 0),
+        GymRoutineExerciseRow.colModality: ex.modality ?? 'weight_reps',
+        GymRoutineExerciseRow.colProgression: ex.progression ?? 'none',
+        GymRoutineExerciseRow.colProgressionParams:
+            ex.progressionParams ?? <String, dynamic>{},
+      };
+
+  static Map<String, dynamic> _gymRoutineSetTargets(GymRoutineSetInput set) => {
+        GymRoutineSetRow.colSetType: set.setType ?? 'working',
+        GymRoutineSetRow.colTargetRepsMin: set.targetRepsMin,
+        GymRoutineSetRow.colTargetRepsMax: set.targetRepsMax,
+        GymRoutineSetRow.colTargetWeightKg: set.targetWeightKg,
+        GymRoutineSetRow.colTargetPercent1rm: set.targetPercent1rm,
+        GymRoutineSetRow.colTargetRpe: set.targetRpe,
+        GymRoutineSetRow.colRestS: set.restS,
+        GymRoutineSetRow.colTargetDurationS: set.targetDurationS,
+        GymRoutineSetRow.colTargetDistanceM: set.targetDistanceM,
+      };
+
+  /// The routine a create of [id] already put there. Its exercises are written
+  /// only when that create stopped before they were all in, and through
+  /// `save_gym_routine`, so an edit landing meanwhile refuses them.
+  Future<GymRoutineRow> _finishGymRoutineCreate(
+    String id,
+    String uid,
+    DateTime? sentAt,
+    List<GymRoutineExerciseInput> kept,
+  ) async {
+    Future<Map<String, dynamic>> stored() async {
+      final row = await _client
+          .from(GymRoutineRow.table)
+          .select()
+          .eq(GymRoutineRow.colId, id)
+          .eq(GymRoutineRow.colAuthorId, uid)
+          .maybeSingle();
+      return row ?? (throw StateError('gym routine $id is not readable'));
+    }
+
+    final row = await stored();
+    final routine = GymRoutineRow.fromJson(row);
+    final exRows = await _client
+        .from(GymRoutineExerciseRow.table)
+        .select('${GymRoutineExerciseRow.colId}, '
+            '${GymRoutineSetRow.table}(${GymRoutineSetRow.colId})')
+        .eq(GymRoutineExerciseRow.colRoutineId, id);
+    final setCount = exRows.fold<int>(
+        0, (n, e) => n + (e[GymRoutineSetRow.table] as List).length);
+    final sentSets = kept.fold<int>(0, (n, e) => n + e.sets.length);
+    final untouched =
+        sentAt != null && routine.lastModifiedAt.isAtSameMomentAs(sentAt);
+    // Fewer than were sent is a cut-short create only while nobody has edited
+    // it; after an edit, only a routine with none at all is.
+    final cutShort = untouched
+        ? exRows.length < kept.length || setCount < sentSets
+        : (exRows.isEmpty && kept.isNotEmpty) || (setCount == 0 && sentSets > 0);
+    if (!cutShort) return routine;
+    final answer = await saveGymRoutine(
+      id: id,
+      expectedLastModifiedAt: row[GymRoutineRow.colLastModifiedAt] as String,
+      title: routine.title,
+      notes: routine.notes,
+      exercises: [
+        for (final ex in kept)
+          {
+            ..._gymRoutineExerciseFields(ex),
+            'sets': [for (final set in ex.sets) _gymRoutineSetTargets(set)],
+          },
+      ],
+    );
+    if (answer.status != GymRoutineSaveStatus.saved) {
+      throw StateError('gym routine $id changed while its create was finished');
+    }
+    return GymRoutineRow.fromJson(await stored());
   }
 
   /// Delete a routine; exercises + sets cascade via FK (migration
@@ -11628,18 +11700,24 @@ class ApiClient {
   /// The caller may mint [id] (offline-create path) — `meal_templates.id`
   /// accepts a client value, so the local id IS the server id (no
   /// reconciliation), matching the gym/gear/food pattern.
+  ///
+  /// Never writes over a row already stored under [id] (decisions § 3391): that
+  /// is this create, landed earlier. It is returned as it stands, so a row whose
+  /// `last_modified_at` is not [lastModifiedAt] was edited since. [replace]
+  /// writes over it instead, for an edit.
   Future<MealTemplateRow> createMealTemplate({
     String? id,
     required String name,
     String? mealSlot,
     DateTime? lastModifiedAt,
+    bool replace = false,
     List<MealTemplateItemInput> items = const [],
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw Exception('Not authenticated');
     final kept =
         items.where((it) => it.itemName.trim().isNotEmpty).toList(growable: false);
-    final row = await _client
+    final written = await _client
         .from(MealTemplateRow.table)
         .upsert({
           if (id != null) MealTemplateRow.colId: id,
@@ -11649,17 +11727,32 @@ class ApiClient {
           MealTemplateRow.colItemCount: kept.length,
           if (lastModifiedAt != null)
             MealTemplateRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
-        }, onConflict: MealTemplateRow.colId)
-        .select()
-        .single();
-    final template = MealTemplateRow.fromJson(row);
-    // Items are server-id'd, so clear then re-insert to keep the offline-drain
-    // replay idempotent after a lost-ack instead of duplicating them under the
-    // (no-op'd) parent upsert (issue #365).
-    await _client
-        .from(MealTemplateItemRow.table)
-        .delete()
-        .eq(MealTemplateItemRow.colTemplateId, template.id);
+        }, onConflict: MealTemplateRow.colId, ignoreDuplicates: !replace)
+        .select();
+    final landed = written.isEmpty;
+    final template = MealTemplateRow.fromJson(landed
+        ? await _client
+            .from(MealTemplateRow.table)
+            .select()
+            .eq(MealTemplateRow.colId, id!)
+            .eq(MealTemplateRow.colUserId, uid)
+            .single()
+        : written.single);
+    if (landed) {
+      // The items go in as one statement, so none there means the create was
+      // cut short before them (issue #365), whoever has edited the rest since.
+      final held = await _client
+          .from(MealTemplateItemRow.table)
+          .select(MealTemplateItemRow.colId)
+          .eq(MealTemplateItemRow.colTemplateId, template.id)
+          .limit(1);
+      if (held.isNotEmpty) return template;
+    } else if (replace) {
+      await _client
+          .from(MealTemplateItemRow.table)
+          .delete()
+          .eq(MealTemplateItemRow.colTemplateId, template.id);
+    }
     if (kept.isNotEmpty) {
       await _client.from(MealTemplateItemRow.table).insert([
         for (var i = 0; i < kept.length; i++)
@@ -11739,12 +11832,18 @@ class ApiClient {
   /// ingredient_count is stamped client-side from the survivors. The caller may
   /// mint [id] (offline-create path) — `recipes.id` accepts a client value, so
   /// the local id IS the server id, matching the meal-template/gym/food pattern.
+  ///
+  /// Never writes over a row already stored under [id] (decisions § 3391): that
+  /// is this create, landed earlier. It is returned as it stands, so a row whose
+  /// `last_modified_at` is not [lastModifiedAt] was edited since. [replace]
+  /// writes over it instead, for an edit.
   Future<RecipeRow> createRecipe({
     String? id,
     required String name,
     double servings = 1,
     String? mealSlot,
     DateTime? lastModifiedAt,
+    bool replace = false,
     List<RecipeIngredientInput> ingredients = const [],
   }) async {
     final uid = _client.auth.currentUser?.id;
@@ -11752,7 +11851,7 @@ class ApiClient {
     final kept = ingredients
         .where((it) => it.itemName.trim().isNotEmpty)
         .toList(growable: false);
-    final row = await _client
+    final written = await _client
         .from(RecipeRow.table)
         .upsert({
           if (id != null) RecipeRow.colId: id,
@@ -11763,17 +11862,32 @@ class ApiClient {
           RecipeRow.colIngredientCount: kept.length,
           if (lastModifiedAt != null)
             RecipeRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
-        }, onConflict: RecipeRow.colId)
-        .select()
-        .single();
-    final recipe = RecipeRow.fromJson(row);
-    // Ingredients are server-id'd, so clear then re-insert to keep the
-    // offline-drain replay idempotent after a lost-ack instead of duplicating
-    // them under the (no-op'd) parent upsert (issue #365).
-    await _client
-        .from(RecipeIngredientRow.table)
-        .delete()
-        .eq(RecipeIngredientRow.colRecipeId, recipe.id);
+        }, onConflict: RecipeRow.colId, ignoreDuplicates: !replace)
+        .select();
+    final landed = written.isEmpty;
+    final recipe = RecipeRow.fromJson(landed
+        ? await _client
+            .from(RecipeRow.table)
+            .select()
+            .eq(RecipeRow.colId, id!)
+            .eq(RecipeRow.colUserId, uid)
+            .single()
+        : written.single);
+    if (landed) {
+      // The ingredients go in as one statement, so none there means the create was
+      // cut short before them (issue #365), whoever has edited the rest since.
+      final held = await _client
+          .from(RecipeIngredientRow.table)
+          .select(RecipeIngredientRow.colId)
+          .eq(RecipeIngredientRow.colRecipeId, recipe.id)
+          .limit(1);
+      if (held.isNotEmpty) return recipe;
+    } else if (replace) {
+      await _client
+          .from(RecipeIngredientRow.table)
+          .delete()
+          .eq(RecipeIngredientRow.colRecipeId, recipe.id);
+    }
     if (kept.isNotEmpty) {
       await _client.from(RecipeIngredientRow.table).insert([
         for (var i = 0; i < kept.length; i++)

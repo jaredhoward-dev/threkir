@@ -39,6 +39,17 @@ class StoredMealTemplateItem {
         'external_id': externalId,
       };
 
+  factory StoredMealTemplateItem.fromRow(MealTemplateItemRow row) =>
+      StoredMealTemplateItem(
+        itemName: row.itemName,
+        mealSlot: row.mealSlot,
+        calories: row.calories,
+        proteinG: row.proteinG,
+        carbsG: row.carbsG,
+        fatG: row.fatG,
+        externalId: row.externalId,
+      );
+
   factory StoredMealTemplateItem.fromJson(Map<String, dynamic> json) =>
       StoredMealTemplateItem(
         itemName: json['item_name'] as String? ?? '',
@@ -259,15 +270,29 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
     notifyListeners();
   }
 
+  /// A create sent before may have landed with its answer lost. The template is
+  /// then left as the account has it, and this copy takes that version
+  /// (decisions § 3391).
   @override
-  Future<void> pushCreate(ApiClient api, StoredMealTemplate stored) =>
-      api.createMealTemplate(
-        id: stored.id,
-        name: stored.name,
-        mealSlot: stored.mealSlot,
-        lastModifiedAt: stored.lastModifiedAt,
-        items: _itemsToInput(stored.items),
-      );
+  Future<void> pushCreate(ApiClient api, StoredMealTemplate stored) async {
+    final landed = await _send(api, stored);
+    if (landed.lastModifiedAt.isAtSameMomentAs(stored.lastModifiedAt)) return;
+    final latest = await api.fetchMealTemplateDetail(stored.id);
+    if (latest == null) return;
+    await changeRow(
+      stored.id,
+      (existing) => identical(existing, stored)
+          ? StoredMealTemplate(
+              row: latest.template.toJson(),
+              items: [
+                for (final it in latest.items) StoredMealTemplateItem.fromRow(it),
+              ],
+              syncState: SyncState.synced,
+              lastModifiedAt: latest.template.lastModifiedAt.toUtc(),
+            )
+          : null,
+    );
+  }
 
   /// Nothing edits a saved template on the phone, so only an entry left on disk
   /// gets here. It is written over the row it names, never deleted first: a
@@ -275,7 +300,29 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
   /// (decisions § 3377).
   @override
   Future<void> pushUpdate(ApiClient api, StoredMealTemplate stored) =>
-      pushCreate(api, stored);
+      _send(api, stored, replace: true);
+
+  Future<MealTemplateRow> _send(
+    ApiClient api,
+    StoredMealTemplate stored, {
+    bool replace = false,
+  }) =>
+      api.createMealTemplate(
+        id: stored.id,
+        name: stored.name,
+        mealSlot: stored.mealSlot,
+        lastModifiedAt: stored.lastModifiedAt,
+        items: _itemsToInput(stored.items),
+        replace: replace,
+      );
+
+  /// [pushCreate] has already stored the account's version of one that landed
+  /// before.
+  @override
+  Future<void> markSynced(StoredMealTemplate pushed) async {
+    if (rowsById[pushed.id]?.syncState == SyncState.synced) return;
+    await super.markSynced(pushed);
+  }
 
   @override
   Future<void> pushDelete(ApiClient api, StoredMealTemplate stored) =>
