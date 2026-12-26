@@ -20,12 +20,12 @@ function row(over: Partial<CourseGroupRunRow>): CourseGroupRunRow {
 		recurrence_until: null,
 		recurrence_count: null,
 		park_course_id: 'course-a',
-		clubs: { name: 'Riverside', slug: 'riverside', kind: 'club', owner_id: 'owner-1' },
+		clubs: { name: 'Riverside', slug: 'riverside', kind: 'club' },
 		...over,
 	};
 }
 
-const HOST = { name: 'Sam', slug: 'host-abc123', kind: 'host', owner_id: 'sam' };
+const HOST = { name: 'Sam', slug: 'host-abc123', kind: 'host' };
 
 test('lists runs soonest first, ties by id, across courses', () => {
 	const runs = upcomingCourseGroupRuns(
@@ -121,25 +121,6 @@ test('a posted run links its own page and names its host', () => {
 	assert.equal(run.hostRun, true);
 });
 
-test('posted runs leave the list while the flag is off; club events stay', () => {
-	const runs = upcomingCourseGroupRuns([row({ id: 'posted', clubs: HOST }), row({ id: 'club' })], NOW, {
-		hostRunsShown: false,
-	});
-	assert.deepEqual(runs.map((r) => r.id), ['club']);
-});
-
-test('a posted run by a host the reader blocked is left out; a club event by the same owner is not', () => {
-	const runs = upcomingCourseGroupRuns(
-		[
-			row({ id: 'posted', clubs: HOST }),
-			row({ id: 'club', clubs: { name: 'Hills', slug: 'hills', kind: 'club', owner_id: 'sam' } }),
-		],
-		NOW,
-		{ blockedHostIds: new Set(['sam']) },
-	);
-	assert.deepEqual(runs.map((r) => r.id), ['club']);
-});
-
 test('a row with no course, no readable club, or a repeated id is dropped', () => {
 	const runs = upcomingCourseGroupRuns(
 		[row({ id: 'nocourse', park_course_id: null }), row({ id: 'noclub', clubs: null }), row({ id: 'ok' }), row({ id: 'ok' })],
@@ -163,17 +144,24 @@ interface Call {
 	ops: [string, ...unknown[]][];
 }
 
-function fakeClient(tables: Record<string, { data?: unknown[]; error?: { message: string } }>) {
+const RPC = 'rpc:park_course_group_runs';
+
+function fakeClient(answers: Record<string, { data?: unknown[]; error?: { message: string } }>) {
 	const calls: Call[] = [];
+	const answerOf = (key: string) => ({ data: answers[key]?.data ?? [], error: answers[key]?.error ?? null });
 	const client = {
+		rpc(fn: string, args: unknown) {
+			calls.push({ table: `rpc:${fn}`, ops: [['args', args]] });
+			return Promise.resolve(answerOf(`rpc:${fn}`));
+		},
 		from(table: string) {
 			const call: Call = { table, ops: [] };
 			calls.push(call);
-			const answer = { data: tables[table]?.data ?? [], error: tables[table]?.error ?? null };
+			const answer = answerOf(table);
 			const builder: Record<string, unknown> = {
 				then: (resolve: (v: typeof answer) => unknown) => Promise.resolve(answer).then(resolve),
 			};
-			for (const op of ['select', 'in', 'or', 'order', 'limit', 'eq', 'gte']) {
+			for (const op of ['select', 'in', 'gte']) {
 				builder[op] = (...args: unknown[]) => {
 					call.ops.push([op, ...args]);
 					return builder;
@@ -185,86 +173,47 @@ function fakeClient(tables: Record<string, { data?: unknown[]; error?: { message
 	return { client: client as never, calls };
 }
 
-const SIGNED_OUT = { userId: null, hostRunsEnabled: async () => true };
-
-test('the read filters on the courses and on what can still be ahead, and asks nothing else for no rows', async () => {
+test('the read is the server read over the courses, and asks nothing else for no rows', async () => {
 	const { client, calls } = fakeClient({});
-	assert.deepEqual(await fetchCourseGroupRuns(client, ['course-a', 'course-b'], SIGNED_OUT, NOW), []);
-	assert.deepEqual(calls.map((c) => c.table), ['events']);
-	const ops = new Map(calls[0].ops.map(([op, ...args]) => [op, args]));
-	assert.deepEqual(ops.get('in'), ['park_course_id', ['course-a', 'course-b']]);
-	const iso = NOW.toISOString();
-	assert.equal(
-		(ops.get('or') as string[])[0],
-		`starts_at.gte.${iso},and(recurrence_freq.not.is.null,recurrence_until.is.null),and(recurrence_freq.not.is.null,recurrence_until.gte.${iso})`,
-	);
+	assert.deepEqual(await fetchCourseGroupRuns(client, ['course-a', 'course-b'], NOW), []);
+	assert.deepEqual(calls, [{ table: RPC, ops: [['args', { p_course_ids: ['course-a', 'course-b'] }]] }]);
+});
+
+test('the course ids sent are cut to the server bound', async () => {
+	const { client, calls } = fakeClient({});
+	await fetchCourseGroupRuns(client, Array.from({ length: 130 }, (_, i) => `c${i}`), NOW);
+	assert.equal((calls[0].ops[0][1] as { p_course_ids: string[] }).p_course_ids.length, 100);
 });
 
 test('no courses reads nothing', async () => {
 	const { client, calls } = fakeClient({});
-	assert.deepEqual(await fetchCourseGroupRuns(client, [], SIGNED_OUT, NOW), []);
+	assert.deepEqual(await fetchCourseGroupRuns(client, [], NOW), []);
 	assert.equal(calls.length, 0);
 });
 
-test('a failed events read throws, so the caller can tell it from none', async () => {
-	const { client } = fakeClient({ events: { error: { message: 'boom' } } });
-	await assert.rejects(fetchCourseGroupRuns(client, ['course-a'], SIGNED_OUT, NOW), /boom/);
+test('a failed read throws, so the caller can tell it from none', async () => {
+	const { client } = fakeClient({ [RPC]: { error: { message: 'boom' } } });
+	await assert.rejects(fetchCourseGroupRuns(client, ['course-a'], NOW), /boom/);
 });
 
 test('a failed called-off read throws rather than list a called-off run', async () => {
-	const { client } = fakeClient({ events: { data: [row({})] }, event_exceptions: { error: { message: 'x' } } });
-	await assert.rejects(fetchCourseGroupRuns(client, ['course-a'], SIGNED_OUT, NOW));
+	const { client } = fakeClient({ [RPC]: { data: [row({})] }, event_exceptions: { error: { message: 'x' } } });
+	await assert.rejects(fetchCourseGroupRuns(client, ['course-a'], NOW));
 });
 
-test('the flag is asked only when a posted run is a candidate, and a failed ask hides posted runs', async () => {
-	let asked = 0;
-	const clubOnly = fakeClient({ events: { data: [row({ id: 'club' })] } });
-	await fetchCourseGroupRuns(
-		clubOnly.client,
-		['course-a'],
-		{
-			userId: null,
-			hostRunsEnabled: async () => {
-				asked += 1;
-				return true;
-			},
-		},
-		NOW,
-	);
-	assert.equal(asked, 0);
-
-	const mixed = fakeClient({ events: { data: [row({ id: 'posted', clubs: HOST }), row({ id: 'club' })] } });
-	const runs = await fetchCourseGroupRuns(
-		mixed.client,
-		['course-a'],
-		{ userId: null, hostRunsEnabled: () => Promise.reject(new Error('down')) },
-		NOW,
-	);
-	assert.deepEqual(runs.map((r) => r.id), ['club']);
-});
-
-test('a signed-in reader has their blocked hosts read and left out; a failed block read hides posted runs', async () => {
-	const events = { data: [row({ id: 'posted', clubs: HOST }), row({ id: 'club' })] };
-	const reader = { userId: 'me', hostRunsEnabled: async () => true };
-
-	const blocked = fakeClient({ events, user_blocks: { data: [{ blocked_id: 'sam' }] } });
-	assert.deepEqual((await fetchCourseGroupRuns(blocked.client, ['course-a'], reader, NOW)).map((r) => r.id), ['club']);
-	const blockCall = blocked.calls.find((c) => c.table === 'user_blocks')!;
+test('the rows the server returns are listed as they come: flag and blocks are its answer, not a client read', async () => {
+	const { client, calls } = fakeClient({
+		[RPC]: { data: [row({ id: 'posted', clubs: HOST }), row({ id: 'club' })] },
+		event_exceptions: { data: [{ event_id: 'club', instance_start: '2026-12-14T18:00:00Z' }] },
+	});
+	const runs = await fetchCourseGroupRuns(client, ['course-a'], NOW);
+	assert.deepEqual(runs.map((r) => [r.id, r.hostRun]), [['posted', true]]);
+	assert.deepEqual(calls.map((c) => c.table), [RPC, 'event_exceptions']);
 	assert.deepEqual(
-		blockCall.ops.filter(([op]) => op !== 'select'),
+		calls[1].ops.filter(([op]) => op !== 'select'),
 		[
-			['eq', 'blocker_id', 'me'],
-			['in', 'blocked_id', ['sam']],
+			['in', 'event_id', ['posted', 'club']],
+			['gte', 'instance_start', NOW.toISOString()],
 		],
 	);
-
-	const clear = fakeClient({ events, user_blocks: { data: [] } });
-	assert.deepEqual((await fetchCourseGroupRuns(clear.client, ['course-a'], reader, NOW)).map((r) => r.id), ['club', 'posted']);
-
-	const failed = fakeClient({ events, user_blocks: { error: { message: 'x' } } });
-	assert.deepEqual((await fetchCourseGroupRuns(failed.client, ['course-a'], reader, NOW)).map((r) => r.id), ['club']);
-
-	const signedOut = fakeClient({ events });
-	await fetchCourseGroupRuns(signedOut.client, ['course-a'], SIGNED_OUT, NOW);
-	assert.equal(signedOut.calls.some((c) => c.table === 'user_blocks'), false);
 });

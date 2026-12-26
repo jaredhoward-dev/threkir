@@ -104,12 +104,11 @@ const ALLOWED: Record<string, number> = {
 	"src/lib/coach/assist/context.ts :: .in('sender_id', pair)": 1,
 	"src/lib/coach/assist/context.ts :: .in('recipient_id', pair)": 1,
 	"src/lib/coach/assist/context.ts :: .in('week_id', weekIds)": 1,
-	// Group runs on park and course pages: the course ids are cut to the
-	// bound, and the event and host ids come off the candidate read, capped
-	// by `.limit(CANDIDATE_LIMIT)`, itself the bound (asserted below).
-	"src/lib/parks/course_group_runs.ts :: .in('park_course_id', courseIds.slice(0, FEED_FOLLOWEE_CHUNK))": 1,
+	// Group runs on park and course pages: the event ids come off
+	// `park_course_group_runs`, which returns at most 100 rows (pinned in
+	// park_course_group_runs_test.sql); the course ids it is sent are cut to
+	// the bound (asserted below).
 	"src/lib/parks/course_group_runs.ts :: .in('event_id', eventIds)": 1,
-	"src/lib/parks/course_group_runs.ts :: .in('blocked_id', hostOwnerIds)": 1,
 };
 
 test('every unchunked .in() in the web app carries a stated bound', () => {
@@ -174,8 +173,11 @@ test('the declared limits the allowlist leans on stay under the bound', () => {
 	assert.match(body(data, 'export async function fetchNextRsvpedEvent('), /\.limit\(RSVP_CANDIDATE_LIMIT\)/);
 
 	const groupRuns = read('src/lib/parks/course_group_runs.ts');
-	assert.match(groupRuns, /const CANDIDATE_LIMIT = FEED_FOLLOWEE_CHUNK;/, 'CANDIDATE_LIMIT is no longer the bound');
-	assert.match(groupRuns, /\.limit\(CANDIDATE_LIMIT\)/, 'the group runs read no longer caps its candidates');
+	assert.match(
+		groupRuns,
+		/rpc\('park_course_group_runs', \{\s*p_course_ids: courseIds\.slice\(0, FEED_FOLLOWEE_CHUNK\),\s*\}\)/,
+		'the group runs read no longer cuts its course ids to the bound',
+	);
 
 	const coach = read('src/lib/coach/context.ts');
 	for (const cap of ['COACH_PLAN_WEEKS_CAP', 'COACH_LIFTS_CAP']) {
