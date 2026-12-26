@@ -123,4 +123,32 @@ test.describe('/runs — load failure', () => {
 		await retry.click();
 		await expect(page.getByTestId('runs-load-more-error')).toHaveCount(0, { timeout: 15_000 });
 	});
+
+	test('the last Load more takes the button away and focuses the first run it added', async ({ page }) => {
+		const LAST_PAGE = 3;
+		await page.goto('/runs');
+		await switchRunsToAllTime(page);
+		const loadMore = page.getByRole('button', { name: /Load \d+ more/ });
+		await expect(loadMore).toBeVisible({ timeout: 15_000 });
+
+		// A page shorter than the limit is the last one.
+		await page.route('**/rest/v1/runs**', async (route) => {
+			const url = new URL(route.request().url());
+			const isPageTwo = (url.searchParams.get('or') ?? '').startsWith('(started_at.lt.');
+			if (route.request().method() !== 'GET' || !isPageTwo) {
+				await route.fallback();
+				return;
+			}
+			const response = await route.fetch();
+			const rows = (await response.json()) as unknown[];
+			await route.fulfill({ response, json: rows.slice(0, LAST_PAGE) });
+		});
+
+		const cards = page.getByTestId('runs-grid-view').locator('.run-card');
+		const before = await cards.count();
+		await loadMore.press('Enter');
+		await expect(cards).toHaveCount(before + LAST_PAGE, { timeout: 15_000 });
+		await expect(loadMore).toHaveCount(0);
+		await expect(cards.nth(before)).toBeFocused();
+	});
 });

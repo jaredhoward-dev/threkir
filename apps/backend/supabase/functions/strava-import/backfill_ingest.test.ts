@@ -610,6 +610,25 @@ Deno.test('the next sync fills owed tracks, marked or not, and then completes', 
   assert((settled[0].p_bests as Record<string, number>).fastest_5k_s > 0, 'with the best inside the track');
 });
 
+Deno.test('a throttle while filling an owed track is reported with its wait', async () => {
+  const owed = [
+    { run_id: 'a', strava_id: '11', activity_type: 'run', started_at: iso(0), marked: true },
+    { run_id: 'b', strava_id: '12', activity_type: 'run', started_at: iso(0), marked: true },
+  ];
+  const stub = dbStub({ rpc: (name) => (name === 'strava_tracks_owed' ? { data: owed, error: null } : undefined) });
+  await withStrava(
+    (url) => url.includes('/streams') ? new Response('{}', { status: 429, headers: SPENT_TODAY }) : reply([]),
+    async (urls) => {
+      const r = await backfill(stub.client, 'u1', 'tok', 90);
+      assertEquals([r.rate_limited, r.complete, r.resumable], [true, false, true]);
+      assertEquals([r.tracks_owed, r.tracks_filled], [2, 0]);
+      assert(Math.abs(r.retry_after_s! - untilMidnightUtc()) <= 2, `${r.retry_after_s} s is the time to midnight UTC`);
+      assertEquals(urls.filter((u) => u.includes('/streams')).length, 1, 'the second track is not asked for');
+    },
+  );
+  assertEquals(stub.rpcs.filter((r) => r.name === 'settle_strava_track'), []);
+});
+
 Deno.test('a track that fails for another reason keeps the sync incomplete', async () => {
   const owed = [{ run_id: 'a', strava_id: '11', activity_type: 'run', started_at: iso(0), marked: true }];
   const stub = dbStub({ rpc: (name) => (name === 'strava_tracks_owed' ? { data: owed, error: null } : undefined) });

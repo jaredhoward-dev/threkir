@@ -234,3 +234,61 @@ test('a description with no usable races explains why and leaves a race to fill 
 		await context.close();
 	}
 });
+
+test('a create that fails keeps focus on its retry, and a second press while one is in flight sends nothing', async ({
+	browser,
+	mockRoute,
+}) => {
+	const [runner] = users;
+	const context = await browser.newContext({ storageState: runner.storageStatePath });
+	const page = await context.newPage();
+	let creates = 0;
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	try {
+		await mockRoute(page, '**/rest/v1/rpc/create_training_plan*', async (route) => {
+			creates++;
+			if (creates === 2) await held;
+			await route.fulfill({
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify({ message: 'simulated plan write failure' }),
+			});
+		});
+		await open(page);
+		await page.getByRole('button', { name: 'Add a race' }).click();
+		await fillRace(page.getByTestId('season-race'), {
+			name: 'Refused 10K e2e',
+			date: browserDate(84),
+			km: '10',
+			priority: 'A',
+		});
+		await page.getByRole('button', { name: 'Confirm races and preview plans' }).click();
+		const preview = page.getByTestId('season-preview');
+		await expect(preview.getByTestId('season-plan')).toHaveCount(1);
+
+		await preview.getByRole('button', { name: 'Create 1 plan' }).press('Enter');
+		const error = preview.getByTestId('season-create-error');
+		await expect(error).toContainText('No plans were created', { timeout: 10_000 });
+		const retry = preview.getByRole('button', { name: 'Create the remaining plans' });
+		await expect(retry).toBeFocused();
+		expect(creates).toBe(1);
+
+		await retry.press('Enter');
+		const creating = preview.getByRole('button', { name: 'Creating…' });
+		await expect(creating).toHaveAttribute('aria-disabled', 'true');
+		await expect(creating).toBeFocused();
+		await expect.poll(() => creates).toBe(2);
+		await creating.press('Enter');
+		release();
+
+		await expect(error).toBeVisible({ timeout: 10_000 });
+		await expect(retry).toBeFocused();
+		expect(creates, 'the press made while a create was in flight sent no request').toBe(2);
+	} finally {
+		release();
+		await context.close();
+	}
+});

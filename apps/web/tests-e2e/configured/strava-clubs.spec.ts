@@ -280,4 +280,40 @@ test.describe('Your Strava clubs — configured build', () => {
 			await resetRateLimit(USER_A.id, 'create_club');
 		}
 	});
+
+	test('a throttled link after the create keeps the club and names the wait', async ({ page, mockRoute }) => {
+		const calls: Action[] = [];
+		await mockRoute(
+			page,
+			'**/functions/v1/strava-clubs',
+			stravaClubsHandler({ status: 'not_connected' }, calls, {
+				status: 503,
+				error: 'strava_rate_limited',
+				retry_after_s: 450,
+			}),
+		);
+
+		const name = `Strava Throttled Striders ${Date.now()}`;
+		const params = new URLSearchParams({ name, strava_club: String(STRAVA_CLUB_ID) });
+		const admin = getAdminClient();
+		try {
+			await page.goto(`/clubs/new?${params.toString()}`);
+			await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name, { timeout: 15_000 });
+			await page.getByRole('button', { name: 'Create club' }).click();
+
+			await expect(
+				page.getByText(
+					'Your club was created, but it isn’t linked to Strava: Strava is limiting requests right now. Try again in about 8 minutes.',
+				),
+			).toBeVisible({ timeout: 15_000 });
+			await expect(page).toHaveURL(/\/clubs\/[a-z0-9-]*\d[a-z0-9-]*$/);
+
+			const { data, error } = await admin.from('clubs').select('id').eq('name', name).single();
+			if (error || !data) throw new Error(`created club ${name} not found: ${error?.message}`);
+			expect(calls).toEqual([{ action: 'link', club_id: data.id, strava_club_id: STRAVA_CLUB_ID }]);
+		} finally {
+			await admin.from('clubs').delete().eq('name', name);
+			await resetRateLimit(USER_A.id, 'create_club');
+		}
+	});
 });

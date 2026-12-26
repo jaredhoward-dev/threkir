@@ -1,7 +1,9 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
-import { deleteEvent, insertEvent } from '../fixtures/simulate';
+import { deleteEvent, deleteRun, insertEvent, insertRun } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
 /**
@@ -32,6 +34,25 @@ import { USER_A, USER_B } from '../fixtures/users';
  */
 const RICHMOND_RUN_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 const RICHMOND_RUN_CLUB_SLUG = 'richmond-run-club';
+
+/** Fails every campaign read until the returned function is called. */
+async function failCampaignReads(page: Page): Promise<() => void> {
+	let fail = true;
+	await page.route(/\/rest\/v1\/fundraisers\?/, async (route) => {
+		if (fail && route.request().method() === 'GET') {
+			await route.fulfill({
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify({ message: 'simulated fundraiser read failure' }),
+			});
+			return;
+		}
+		await route.fallback();
+	});
+	return () => {
+		fail = false;
+	};
+}
 
 test.describe('event fundraiser section — a failed read is not "no campaign"', () => {
 	test.use({ storageState: USER_B.storageStatePath });
@@ -84,21 +105,10 @@ test.describe('event fundraiser section — a failed read is not "no campaign"',
 	});
 
 	test('a non-owner gets a retry, and the retry brings the campaign back', async ({ page }) => {
-		let failRead = true;
 		// The RPC totals read lives at /rest/v1/rpc/fundraiser_totals, which this
 		// matcher deliberately does not touch — a totals failure is a different
 		// branch with its own message.
-		await page.route(/\/rest\/v1\/fundraisers\?/, async (route) => {
-			if (failRead && route.request().method() === 'GET') {
-				await route.fulfill({
-					status: 500,
-					contentType: 'application/json',
-					body: JSON.stringify({ message: 'simulated fundraiser read failure' }),
-				});
-				return;
-			}
-			await route.fallback();
-		});
+		const letReadsThrough = await failCampaignReads(page);
 
 		await page.goto(`/clubs/${RICHMOND_RUN_CLUB_SLUG}/events/${eventId}`);
 
@@ -109,7 +119,7 @@ test.describe('event fundraiser section — a failed read is not "no campaign"',
 		// offered to them whether the read worked or not.
 		await expect(page.getByTestId('fundraiser-create-cta')).toHaveCount(0);
 
-		failRead = false;
+		letReadsThrough();
 		await banner.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('fundraiser-section-load-error')).toHaveCount(0, {
 			timeout: 15_000,
@@ -118,6 +128,24 @@ test.describe('event fundraiser section — a failed read is not "no campaign"',
 		await expect(
 			page.locator('.fundraiser-section').getByRole('link', { name: 'Recent supporters' })
 		).toBeVisible();
+	});
+
+	test('a retry that finds no campaign takes the section away and hands focus to the event heading', async ({
+		page,
+	}) => {
+		const letReadsThrough = await failCampaignReads(page);
+		await page.goto(`/clubs/${RICHMOND_RUN_CLUB_SLUG}/events/${eventId}`);
+		const banner = page.getByTestId('fundraiser-section-load-error');
+		await expect(banner).toBeVisible({ timeout: 15_000 });
+
+		const { error } = await getAdminClient().from('fundraisers').delete().eq('id', fundraiserId);
+		if (error) throw error;
+		fundraiserId = '';
+		letReadsThrough();
+		await banner.getByRole('button', { name: 'Retry' }).press('Enter');
+
+		await expect(page.locator('.fundraiser-section')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 
 	test('an event with genuinely no campaign shows nothing at all to a non-owner', async ({
@@ -137,5 +165,35 @@ test.describe('event fundraiser section — a failed read is not "no campaign"',
 		await expect(page.locator('.fundraiser-section')).toHaveCount(0);
 		await expect(page.getByTestId('fundraiser-section-load-error')).toHaveCount(0);
 		await expect(page.getByTestId('fundraiser-create-cta')).toHaveCount(0);
+	});
+});
+
+test.describe('run dialog on a profile — a retry that finds no campaign', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	let runId = '';
+
+	test.beforeEach(async () => {
+		runId = await insertRun({ user_id: USER_A.id, duration_s: 1837, distance_m: 5000, is_public: true });
+	});
+
+	test.afterEach(async () => {
+		if (runId) await deleteRun(runId);
+		runId = '';
+	});
+
+	test('focus goes to the run in the dialog, not to the page behind it', async ({ page }) => {
+		const letReadsThrough = await failCampaignReads(page);
+		await page.goto(`/u/${USER_A.id}`);
+		await page.locator('.run-grid button.run-card').filter({ hasText: '30:37' }).first().click({ timeout: 15_000 });
+		const dialog = page.getByRole('dialog');
+		const banner = dialog.getByTestId('fundraiser-section-load-error');
+		await expect(banner).toBeVisible({ timeout: 15_000 });
+
+		letReadsThrough();
+		await banner.getByRole('button', { name: 'Retry' }).press('Enter');
+
+		await expect(dialog.locator('.fundraiser-section')).toHaveCount(0, { timeout: 15_000 });
+		await expect(dialog.getByTestId('run-share-meta')).toBeFocused();
 	});
 });
