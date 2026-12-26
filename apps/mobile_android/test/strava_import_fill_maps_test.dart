@@ -364,7 +364,7 @@ void main() {
       media: 'media/a.jpg',
     );
     final files = {'activities/1.fit': gpsFit(), 'media/a.jpg': jpeg};
-    final id = stableRunIdFromExternalId('strava:1');
+    final id = importedRunId('user-1', 'strava:1');
     server.tooLarge = true;
     late StravaImportService service;
     for (var pass = 0; pass < 2; pass++) {
