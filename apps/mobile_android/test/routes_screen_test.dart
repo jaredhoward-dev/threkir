@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
@@ -8,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart'
     show FilterBar;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
+import '../lib/offline_store_wipe.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/explore_screen.dart';
 import '../lib/screens/global_segments_screen.dart';
@@ -101,6 +104,22 @@ class _SignedInApi extends _FakeApi {
   @override
   Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async =>
       const [];
+}
+
+class _SwitchApi extends _SignedInApi {
+  String? _user = 'u';
+  final _changes = StreamController<String?>.broadcast(sync: true);
+
+  @override
+  String? get userId => _user;
+
+  @override
+  Stream<String?> get authUserChanges => _changes.stream;
+
+  void become(String? id) {
+    _user = id;
+    _changes.add(id);
+  }
 }
 
 class _CountingApi extends _SignedInApi {
@@ -1238,6 +1257,40 @@ void main() {
           reason: 'Mine\'s filters survive the round trip');
       expect(find.text('Zürich Lakeside'), findsOneWidget);
       expect(find.text('Riverside Way'), findsNothing);
+    });
+
+    testWidgets('the search goes with the account, and a sign-in keeps one',
+        (tester) async {
+      final prefs = await _makePrefs();
+      final api = _SwitchApi();
+      // ignore: invalid_use_of_visible_for_testing_member
+      final routeStore = LocalRouteStore()
+        ..debugSeed(_namedRoutes(['Zürich Lakeside', 'Riverside Way']));
+      await _pump(tester, prefs: prefs, api: api, routeStore: routeStore);
+      await tester.pump();
+      String shown() => tester
+          .widget<TextField>(find.byType(TextField).first)
+          .controller!
+          .text;
+
+      await tester.enterText(find.byType(TextField).first, 'zurich');
+      await tester.pump(const Duration(seconds: 1));
+      final stored = await SharedPreferences.getInstance();
+      expect(stored.getString(kRoutesFiltersKey), contains('zurich'));
+      await wipeListFilters();
+
+      api.become(null);
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown(), isEmpty);
+      expect(find.text('Riverside Way'), findsOneWidget);
+      expect(stored.getString(kRoutesFiltersKey), isNull,
+          reason: 'clearing the screen does not write the key back');
+
+      await tester.enterText(find.byType(TextField).first, 'river');
+      await tester.pump(const Duration(seconds: 1));
+      api.become('v');
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown(), 'river');
     });
 
     testWidgets('a host notifier opens Explore on Segments with nothing pushed',

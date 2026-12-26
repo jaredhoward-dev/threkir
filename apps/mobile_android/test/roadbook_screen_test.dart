@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
@@ -43,6 +44,22 @@ RouteMarkerRow _marker(String kind, String label, double pos,
     createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
     updatedAt: DateTime.parse('2026-01-01T00:00:00Z'),
   );
+}
+
+class _SwitchApi extends ApiClient {
+  String? _user = 'a';
+  final _changes = StreamController<String?>.broadcast(sync: true);
+
+  @override
+  String? get userId => _user;
+
+  @override
+  Stream<String?> get authUserChanges => _changes.stream;
+
+  void become(String? id) {
+    _user = id;
+    _changes.add(id);
+  }
 }
 
 Widget _host(List<RouteMarkerRow> markers) {
@@ -338,6 +355,44 @@ void main() {
         (await SharedPreferences.getInstance())
             .getString(roadbookPlanPrefsKey('route-1')));
     expect(jsonDecode(stored!), {'goal_s': 5400, 'model': 'effort'});
+  });
+
+  testWidgets('a plan left open at sign-out is not written back, and closes '
+      'for the next account', (tester) async {
+    final api = _SwitchApi();
+    final r = _route();
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: nav,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const Text('home'),
+    ));
+    unawaited(nav.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => RoadbookScreen(
+              route: r,
+              waypoints: r.waypoints,
+              api: api,
+              initialMarkers: [_marker('aid_station', 'Aid 1', 445, const {})],
+            ))));
+    await tester.pump(const Duration(seconds: 1));
+    await _settleStore(tester);
+
+    api.become(null);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), '1:30:00');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await _settleStore(tester);
+    final stored = await tester.runAsync(() async =>
+        (await SharedPreferences.getInstance())
+            .getString(roadbookPlanPrefsKey('route-1')));
+    expect(stored, isNull);
+
+    api.become('b');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(RoadbookScreen), findsNothing);
+    expect(find.text('home'), findsOneWidget);
   });
 
   worstCaseTestWidgets('the roadbook schedule', (tester, locale) async {

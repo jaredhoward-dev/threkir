@@ -17,6 +17,9 @@ const ANON_REACHABLE = [
   'clip-public-track',
   // pg_cron's hourly re-check, authorised in-handler by the CRON_SECRET bearer.
   'club-verification-recheck',
+  // The phone asks after the deleted account's session has ended; the handler
+  // answers only a ticket it issued to that session (deletion-status/handler.ts).
+  'deletion-status',
   'donations-checkout',
   'events-refund-sweep',
   // Claude's connector: the first call has no token and must get the 401 +

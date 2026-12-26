@@ -2632,6 +2632,17 @@ No request body required. Irreversible.
 
 ---
 
+### `POST /deletion-status`
+
+Tells a phone whether an account it asked to delete is gone, after the session that asked has ended (decisions § 3421). Reads only. `verify_jwt = false`; no CORS, since only the phone apps call it.
+
+- `{"issue": true}` with a session: `{"ticket": "..."}`, an HMAC of the caller's user id under the project's secret key. Taken before `POST /delete-account`. Nothing is stored. Rotating the key ends every ticket, and the phone then keeps its data.
+- `{"user_id": "...", "ticket": "..."}` without one: `{"gone": true}` only when Auth's admin lookup answers 404 `user_not_found`; `{"gone": false}` when it returns a user, a banned one included.
+
+Everything else is an error and never an answer: 400 malformed, 401 no session to issue for, 403 bad ticket, 405, 429 (30 an hour, per user to issue and per hashed address to ask, fail-closed), 503 `unavailable` when Auth did not answer definitely.
+
+---
+
 ### `POST /apple-token-exchange`
 
 Keeps a revocable Sign in with Apple credential for the caller so `delete-account` can revoke the grant (Guideline 5.1.1(v)). Called by the client right after an Apple sign-in; sign-in has already succeeded, so clients log and ignore every failure.

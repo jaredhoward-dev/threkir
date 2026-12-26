@@ -926,11 +926,6 @@ class LocalRouteStore extends ChangeNotifier {
     return awaitsPush(routeId);
   }
 
-  /// Stop [routeIds] being pushed: the server already holds each one, under
-  /// this account or another.
-  Future<void> markManyRoutesSynced(Iterable<String> routeIds) =>
-      _serialised(() => _markManyRoutesSynced(routeIds));
-
   Future<void> _markManyRoutesSynced(Iterable<String> routeIds) async {
     final added = <String>[];
     for (final id in routeIds) {

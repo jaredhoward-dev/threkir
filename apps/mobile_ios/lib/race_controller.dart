@@ -149,8 +149,8 @@ bool isRetryableRaceResultFailure(Object e) {
   return status == null || !const {400, 403, 404, 422}.contains(status);
 }
 
-/// Remove every queued finisher time, the undone finish and the remembered
-/// clock offset. Called on sign-out: the queue is the one place a departing
+/// Remove every queued finisher time, the undone finish, the race in progress
+/// with its course, and the remembered clock offset. Called on sign-out: the queue is the one place a departing
 /// account's results would otherwise wait for the next account to sign in.
 /// Never throws.
 Future<void> clearPendingRaceResults() async {
@@ -160,6 +160,8 @@ Future<void> clearPendingRaceResults() async {
     await prefs.remove(kPendingRaceVoidsKey);
     await prefs.remove(kRaceUndoneFinishKey);
     await prefs.remove(kServerClockOffsetKey);
+    await prefs.remove(kActiveRaceCacheKey);
+    await prefs.remove(kRaceCourseCacheKey);
   } catch (e) {
     debugPrint('[clearPendingRaceResults] ${safeErrorLabel(e)}');
   }

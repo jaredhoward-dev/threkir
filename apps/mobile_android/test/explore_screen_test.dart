@@ -321,6 +321,31 @@ class _CatalogueApi extends _Api {
   }
 }
 
+class _SwitchApi extends _Api {
+  _SwitchApi({super.parks, super.tickedParks});
+
+  String? _user = 'u1';
+  final _changes = StreamController<String?>.broadcast(sync: true);
+  final List<String?> tickedFor = [];
+
+  @override
+  String? get userId => _user;
+
+  @override
+  Stream<String?> get authUserChanges => _changes.stream;
+
+  void become(String? id) {
+    _user = id;
+    _changes.add(id);
+  }
+
+  @override
+  Future<List<cm.ParkTickRow>> fetchParkTicks() {
+    tickedFor.add(_user);
+    return super.fetchParkTicks();
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester,
   ApiClient api, {
@@ -755,6 +780,36 @@ void main() {
     expect(map.camera.zoom, 15, reason: 'a closer view keeps its zoom');
     expect(find.byKey(const ValueKey('explore-reader-place')), findsOneWidget,
         reason: 'the marker stays while the place is known');
+  });
+
+  testWidgets('signing out takes the map, the search and the ticks off the '
+      'account; signing in keeps the map where the reader put it',
+      (tester) async {
+    final api = _SwitchApi(
+        parks: [_park('p1', 'Alpha Park', lat: 20, lng: 0)],
+        tickedParks: const ['p1']);
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, _count(1), 'the park');
+    final map = _mapOf(tester);
+    map.move(const LatLng(37.5, -77.4), 14);
+    await tester.pump(const Duration(seconds: 1));
+    expect((await SharedPreferences.getInstance()).getString(kExploreViewKey),
+        isNotNull);
+    await (await SharedPreferences.getInstance()).remove(kExploreViewKey);
+
+    api.become(null);
+    await tester.pump(const Duration(seconds: 1));
+    expect(map.camera.zoom, 2);
+    expect(map.camera.center.latitude, closeTo(20, 1e-6));
+    expect((await SharedPreferences.getInstance()).getString(kExploreViewKey),
+        isNull, reason: 'the last view is not written back');
+
+    map.move(const LatLng(48.1, 11.5), 13);
+    await tester.pump(const Duration(seconds: 1));
+    api.become('u2');
+    await tester.pump(const Duration(seconds: 1));
+    expect(map.camera.zoom, 13);
+    expect(api.tickedFor, ['u1', 'u2'], reason: 'each account its own ticks');
   });
 
   testWidgets('the list follows the view, and Show all parks opens the whole '

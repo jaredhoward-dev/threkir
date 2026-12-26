@@ -1620,8 +1620,13 @@ void main() {
       c.attachRecorder(eventId: 'event-1', instance: instance);
       await c.submitResult(runId: 'run-a', durationS: 600, distanceM: 2000);
       expect(await onDisk(), hasLength(1));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kActiveRaceCacheKey, '{}');
+      await prefs.setString(kRaceCourseCacheKey, '{}');
       await clearPendingRaceResults();
       expect(await onDisk(), isEmpty);
+      expect(prefs.getString(kActiveRaceCacheKey), isNull);
+      expect(prefs.getString(kRaceCourseCacheKey), isNull);
     });
 
     test('sign-out clears the queue', () {

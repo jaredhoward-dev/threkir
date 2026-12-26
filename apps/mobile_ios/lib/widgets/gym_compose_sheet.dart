@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, FieldColumn, ListCard, SectionHeader, TextLane;
 
+import '../auth_change_aware.dart';
 import '../gym_compose_draft.dart';
 import '../gym_prs.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -201,7 +202,8 @@ class GymComposeSheet extends StatefulWidget {
   State<GymComposeSheet> createState() => _GymComposeSheetState();
 }
 
-class _GymComposeSheetState extends State<GymComposeSheet> {
+class _GymComposeSheetState extends State<GymComposeSheet>
+    with AuthChangeAware, ClosesForAnotherAccount {
   /// Same cadence the guided session runner durable-saves at
   /// (`gym_session_screen._saveInterval`) — a half-built workout is worth
   /// exactly as much as a half-run session.
@@ -226,6 +228,9 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
 
   /// The account this form belongs to, held for as long as it is open.
   String? _draftOwner;
+
+  @override
+  ApiClient? get authApi => widget.api;
 
   GymComposeDraftStore get _drafts =>
       widget.draftStore ?? GymComposeDraftStore.shared;
@@ -629,6 +634,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
   }
 
   Future<void> _save() async {
+    if (openedByAnother) return;
     final l10n = AppLocalizations.of(context);
     final sets = _buildSets();
     if (sets.isEmpty) {

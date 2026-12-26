@@ -209,7 +209,18 @@ Sign-out and account deletion are different promises. Sign-out keeps an account'
 
 Confirmed means the `delete-account` function answered `{ok: true}`, which it sends last, after the auth user is gone. An error, a timeout or no connection removes nothing. A marker (`account_erasure/<user id>`, an empty file) is written first and removed last, so an erasure the app was killed in is finished at the next start, before recovery or any sync.
 
-The answer can be lost after the account is gone. Asking again is safe: a valid, unexpired token whose user Auth no longer finds is answered `{ok: true}` too, and the app offers the retry where it shows the failure. If the app is closed instead, `account_erasure_unconfirmed/<user id>` (an empty file, written before the request) has the next start ask Auth whether the account is gone. That question deletes nothing, and any answer but "no such user" for a valid token leaves everything on the phone and removes the file ([decisions § 3186](../architecture/decisions.md)). Once the token has expired, about an hour after it was issued, nothing can prove the deletion and the data stays.
+The answer can be lost after the account is gone. Asking again is safe: a valid, unexpired token whose user Auth no longer finds is answered `{ok: true}` too, and the app offers the retry where it shows the failure. If the app is closed instead, `account_erasure_unconfirmed/<user id>`, written before the request, has the phone find out. The file holds a ticket the server signed for that account while it was still signed in; the ticket is not a session and answers one question. The phone asks `POST /deletion-status` with it when the session ends and at every start, signed in or not. Asking deletes nothing ([decisions § 3186](../architecture/decisions.md), § 3421).
+
+Only `{"gone": true}` erases, and the server sends it only when Auth's admin lookup says the user does not exist:
+
+| Answer | On the phone |
+|---|---|
+| `gone: true` | Erased, as for a confirmed deletion. If the account is no longer signed in, files written since the deletion was asked for, and the settings, are left: they are the next user's, or nobody's |
+| `gone: false` (the account exists, a banned one included) | Nothing erased. The question is dropped, unless the deletion was asked for in the last 15 minutes and may still be running |
+| Ticket refused, rate limited, server or Auth down, offline, or any other reply | Nothing erased. Asked again at the next start, for 90 days |
+| Session expired, revoked, signed out or banned | Not an answer. Nothing erased |
+
+A phone that got no ticket (an older server, or no connection just before the request) can only ask Auth with its own unexpired token, for about an hour. After that nothing proves the deletion and the data stays.
 
 | On the phone | At sign-out | At a confirmed deletion |
 |---|---|---|
@@ -224,14 +235,18 @@ The answer can be lost after the account is gone. Asking again is safe: a valid,
 | A Strava archive import: its position and the copy of the archive | Kept | Stopped and removed |
 | Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
 | The unfinished gym form (`gym_compose_draft`) | Removed. It names its account, so one the app was killed before removing is never offered to another | Removed |
-| Settings bags, saved plan, unsent water, message drafts, the home-screen widget, park courses on the watch | Removed | Removed |
+| Settings bags, saved plan, unsent water, message drafts, the home-screen widget, park courses and today's workout on the watch | Removed | Removed |
+| Search text and filters of the History and Routes lists, the race being timed and its course | Removed | Removed |
+| Notifications already shown | Cleared, and the push token is deleted | The same, by the sign-out |
 | Every other preference that names the account (race entries, parkrun barcode, stride calibration, closed panels) | Mostly kept, read by its owner only | Removed |
 | The last map positions | Removed | Removed |
-| The app's own temporary folder (backups and exports being shared) | A full backup made and not yet saved is removed; the rest is kept until the system clears it | Files from before the deletion are removed, the share sheet's copies included |
+| The app's own temporary folder (images, tracks, backups and exports being shared) | Removed, except the archive of an import still running | Files from before the deletion are removed, the share sheet's copies included |
 | Map tiles seen on any map, language, theme | Kept, they belong to the phone | Kept |
 | Backups and exports the runner saved or shared elsewhere | Kept, they are the runner's | Kept |
 
-Nothing is scheduled with the phone's notification service, so there is nothing to cancel there; push tokens are removed on the server.
+Sign-out writes `sign_out_unfinished` first and removes it when everything above is done, so one the app was killed in is finished at the next start. With somebody signed in by then, only what is older than the sign-out goes. A gym form or race plan left open closes when another account signs in, and is not saved after the sign-out by its timer.
+
+Nothing is scheduled with the phone's notification service, so there is nothing to cancel there. The server's row for a deleted push token is removed the next time a push to it is refused.
 
 On the web the browser keeps no runs. After a confirmed deletion every `localStorage` key holding the account's id is removed (`apps/web/src/lib/core/forget_account.ts`).
 

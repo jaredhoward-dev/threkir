@@ -10,7 +10,8 @@ import 'offline_store_wipe.dart';
 import 'offline_sync_store.dart';
 
 /// Which deleted accounts this phone still has to forget: one empty file per
-/// account, named by its user id and holding nothing else. Written once the
+/// account, named by its user id and holding at most how its session ended.
+/// Written once the
 /// server has confirmed the deletion, removed when everything of the account's
 /// is gone, so an erasure the app was killed in is finished at the next start
 /// (decisions § 3177).
@@ -51,6 +52,9 @@ class AccountErasureMarkers {
       for (final userId in markers.pending) {
         markers.sweepDeviceWide(markers.confirmedAt(userId));
       }
+      if (markers.signOutUnfinished case final cut?) {
+        markers.sweepDeviceWide(cut.at, importsToo: false);
+      }
       return markers;
     } catch (e) {
       debugPrint('Account erasure: not checked at launch: $e');
@@ -63,9 +67,30 @@ class AccountErasureMarkers {
   File _file(String userId) =>
       File('${_dir.path}/${Uri.encodeComponent(userId)}');
 
-  void write(String userId) {
+  /// [endedBy] is for a deletion proven only after the account's session had
+  /// ended: what was written after that time is somebody else's, or nobody's.
+  void write(String userId, {DateTime? endedBy}) {
     _dir.createSync(recursive: true);
-    _file(userId).createSync();
+    final file = _file(userId);
+    if (endedBy == null) {
+      file.createSync();
+      return;
+    }
+    // Renamed into place: with today's time on it, the marker would sweep
+    // what somebody else has written since.
+    final part = File('${documents.path}/account_erasure.part')
+      ..writeAsStringSync(_sessionEnded, flush: true)
+      ..setLastModifiedSync(endedBy);
+    part.renameSync(file.path);
+  }
+
+  static const _sessionEnded = 'session-ended';
+
+  /// Whether the account had already been signed out, and its settings with
+  /// it, when its deletion was proven.
+  bool sessionHadEnded(String userId) {
+    final file = _file(userId);
+    return file.existsSync() && file.readAsStringSync() == _sessionEnded;
   }
 
   void clear(String userId) {
@@ -81,10 +106,19 @@ class AccountErasureMarkers {
 
   /// The deletion of [userId] is about to be asked for and may already have
   /// happened when no answer comes. Erases nothing by itself: it only has the
-  /// next start ask (decisions § 3186).
-  void writeUnconfirmed(String userId) {
+  /// next start ask (decisions § 3186). [ticket] is what it can ask with once
+  /// the session has ended (§ 3421); without one, an earlier ticket is kept.
+  void writeUnconfirmed(String userId, {String? ticket}) {
     _unconfirmedDir.createSync(recursive: true);
-    _unconfirmedFile(userId).writeAsStringSync('');
+    final kept = ticket ?? ticketFor(userId) ?? '';
+    _unconfirmedFile(userId).writeAsStringSync(kept, flush: true);
+  }
+
+  String? ticketFor(String userId) {
+    final file = _unconfirmedFile(userId);
+    if (!file.existsSync()) return null;
+    final ticket = file.readAsStringSync().trim();
+    return ticket.isEmpty ? null : ticket;
   }
 
   DateTime askedAt(String userId) =>
@@ -114,6 +148,78 @@ class AccountErasureMarkers {
 
   bool get any => pending.isNotEmpty;
 
+  File get _signOutFile => File('${documents.path}/sign_out_unfinished');
+
+  /// [userId] has just been signed out and what the phone keeps of it is about
+  /// to be emptied. Written before the first of it, so a kill part way is
+  /// finished at the next start (decisions § 3421).
+  void noteSignOut(String? userId) {
+    try {
+      _signOutFile.writeAsStringSync(userId ?? '', flush: true);
+    } catch (e) {
+      debugPrint('Sign-out: not noted: $e');
+    }
+  }
+
+  void clearSignOut() {
+    try {
+      if (_signOutFile.existsSync()) _signOutFile.deleteSync();
+    } catch (e) {
+      debugPrint('Sign-out: note not cleared: $e');
+    }
+  }
+
+  /// The sign-out the app was closed in, and when it happened.
+  ({String? userId, DateTime at})? get signOutUnfinished {
+    try {
+      if (!_signOutFile.existsSync()) return null;
+      final userId = _signOutFile.readAsStringSync();
+      return (
+        userId: userId.isEmpty ? null : userId,
+        at: _signOutFile.lastModifiedSync(),
+      );
+    } catch (e) {
+      debugPrint('Sign-out: note not read: $e');
+      return null;
+    }
+  }
+
+  /// What was built to be shared and stays in the temporary folder: run and
+  /// route images, GPX, FIT and CSV files, an export. Leaves an archive an
+  /// import is still reading.
+  bool sweepShared(DateTime writtenBy) {
+    try {
+      return _sweep(_sharedFiles(), writtenBy);
+    } catch (e) {
+      debugPrint('Shared files not listed: $e');
+      return false;
+    }
+  }
+
+  List<File> _sharedFiles() {
+    final temp = this.temp;
+    if (temp == null) return const [];
+    return [
+      for (final f in _filesIn(temp))
+        if (_isShared(f.uri.pathSegments.last)) f,
+      ..._filesIn(Directory('${temp.path}/share_plus')),
+    ];
+  }
+
+  static const _sharedExtensions = {
+    'csv', 'fit', 'gpx', 'jpg', 'kml', 'pdf', 'png', 'tcx', //
+  };
+
+  static bool _isShared(String name) {
+    final dot = name.lastIndexOf('.');
+    final extension = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+    return _sharedExtensions.contains(extension) ||
+        (extension == 'zip' && name.startsWith('threkir-'));
+  }
+
+  List<File> _filesIn(Directory dir) =>
+      dir.existsSync() ? dir.listSync().whereType<File>().toList() : const [];
+
   /// Now, for an account whose marker could not be written.
   DateTime confirmedAt(String userId) {
     final file = _file(userId);
@@ -122,7 +228,9 @@ class AccountErasureMarkers {
 
   /// Delete what was last written no later than [confirmedAt] in the places
   /// that carry no owner. False when a file could not be removed.
-  bool sweepDeviceWide(DateTime confirmedAt) {
+  /// [importsToo] false leaves the archive of an import: signing out does not
+  /// end one, deleting the account does.
+  bool sweepDeviceWide(DateTime confirmedAt, {bool importsToo = true}) {
     final folders = [
       for (final store in <OfflineSyncStore>[
         LocalGearStore(),
@@ -138,12 +246,12 @@ class AccountErasureMarkers {
     for (final dir in [
       for (final name in folders) Directory('${documents.path}/$name'),
       // Its own files only: the folders under it are caches.
-      ?temp,
+      if (importsToo) ?temp,
       // Where the share plugin keeps its copy until the next share.
       if (temp case final temp?) Directory('${temp.path}/share_plus'),
     ]) {
       try {
-        if (dir.existsSync()) files.addAll(dir.listSync().whereType<File>());
+        files.addAll(_filesIn(dir));
       } catch (e) {
         debugPrint('Account erasure: ${dir.path} not listed: $e');
         complete = false;
@@ -153,10 +261,16 @@ class AccountErasureMarkers {
       File('${documents.path}/runs/in_progress.json'),
       File('${documents.path}/runs/in_progress_route.json'),
     ]);
+    if (!importsToo) complete = sweepShared(confirmedAt) && complete;
+    return _sweep(files, confirmedAt) && complete;
+  }
+
+  bool _sweep(List<File> files, DateTime writtenBy) {
+    var complete = true;
     for (final file in files) {
       try {
         if (!file.existsSync() ||
-            file.lastModifiedSync().isAfter(confirmedAt)) {
+            file.lastModifiedSync().isAfter(writtenBy)) {
           continue;
         }
         file.deleteSync();
