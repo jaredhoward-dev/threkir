@@ -10876,6 +10876,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Les nouvelles courses n\'arrivent plus ici depuis le $date, car votre compte Strava est connecté à un autre compte Threkir : déconnectez-le d\'abord là-bas si vous voulez les recevoir ici.';
+  }
+
+  @override
   String get integrationsStravaConnect => 'Connecter';
 
   @override

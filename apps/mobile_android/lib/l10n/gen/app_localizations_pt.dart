@@ -10848,6 +10848,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Desde $date que não chegam aqui corridas novas, porque a sua conta do Strava está ligada a outra conta do Threkir; se as quiser receber aqui, desligue-a primeiro lá.';
+  }
+
+  @override
   String get integrationsStravaConnect => 'Ligar';
 
   @override
@@ -39929,6 +39934,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String integrationsStravaEnded(String date) {
     return 'Sua conexão com o Strava terminou em $date, então as corridas novas não chegam mais aqui. Conecte o Strava de novo para recebê-las.';
+  }
+
+  @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Desde $date não chegam corridas novas aqui porque sua conta do Strava está conectada a outra conta do Threkir; se quiser recebê-las aqui, desconecte-a primeiro lá.';
   }
 
   @override

@@ -16116,6 +16116,12 @@ abstract class AppLocalizations {
   /// **'Your Strava connection ended on {date}, so new runs no longer arrive here. Connect Strava again to get them.'**
   String integrationsStravaEnded(String date);
 
+  /// Notice on the Strava tile when the connection ended because the same Strava account is connected to another Threkir account. A Connect and a Dismiss button follow it
+  ///
+  /// In en, this message translates to:
+  /// **'New runs stopped arriving here on {date} because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.'**
+  String integrationsStravaEndedElsewhere(String date);
+
   /// Button under that notice that starts the Strava sign-in
   ///
   /// In en, this message translates to:

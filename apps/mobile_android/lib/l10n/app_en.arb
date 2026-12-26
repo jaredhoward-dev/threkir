@@ -13922,6 +13922,15 @@
       }
     }
   },
+  "integrationsStravaEndedElsewhere": "New runs stopped arriving here on {date} because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.",
+  "@integrationsStravaEndedElsewhere": {
+    "description": "Notice on the Strava tile when the connection ended because the same Strava account is connected to another Threkir account. A Connect and a Dismiss button follow it",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "integrationsStravaConnect": "Connect",
   "@integrationsStravaConnect": {
     "description": "Button under that notice that starts the Strava sign-in"

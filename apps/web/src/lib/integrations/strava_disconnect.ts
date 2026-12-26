@@ -37,16 +37,22 @@ export function isStravaDisconnectUnfinished(code: string | null | undefined): b
 
 const ENDED_BY_STRAVA = ['athlete_deauthorized', 'invalid_grant', 'unauthorized'];
 
+export type StravaEnd = { at: string; heldElsewhere: boolean };
+
 /// When the link ended, for a runner who did not end it and has not closed the
 /// notice saying so (decisions § 3397): Strava reported that the athlete
-/// removed the app, or stopped accepting the grant. Null otherwise. The value
-/// is the row's own text, because closing the notice writes it back.
+/// removed the app, stopped accepting the grant, or its athlete was linked to
+/// two accounts and the other one kept the link (`heldElsewhere`, decisions
+/// § 3425), where connecting is refused until it is disconnected there. Null
+/// otherwise. `at` is the row's own text, because closing the notice writes it
+/// back.
 export function stravaEndToTell(
 	row: { disconnected_at?: unknown; disconnected_reason?: unknown; end_dismissed_for?: unknown } | null | undefined,
-): string | null {
+): StravaEnd | null {
 	const at = row?.disconnected_at;
 	if (typeof at !== 'string' || at === row?.end_dismissed_for) return null;
-	return ENDED_BY_STRAVA.includes(String(row?.disconnected_reason)) ? at : null;
+	const heldElsewhere = row?.disconnected_reason === 'duplicate_athlete';
+	return heldElsewhere || ENDED_BY_STRAVA.includes(String(row?.disconnected_reason)) ? { at, heldElsewhere } : null;
 }
 
 /// What to throw for a disconnect that failed: the unfinished case in its own

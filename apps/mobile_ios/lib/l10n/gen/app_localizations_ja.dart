@@ -9986,6 +9986,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'お使いの Strava アカウントが別の Threkir アカウントと連携しているため、$dateから新しいランが届いていません。こちらで受け取るには、先にそちらの連携を解除してください。';
+  }
+
+  @override
   String get integrationsStravaConnect => '連携する';
 
   @override

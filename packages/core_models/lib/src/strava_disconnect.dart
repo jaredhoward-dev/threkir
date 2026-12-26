@@ -35,14 +35,23 @@ bool isStravaDisconnectUnfinished(String? code) =>
 
 const _endedByStrava = {'athlete_deauthorized', 'invalid_grant', 'unauthorized'};
 
+typedef StravaEnd = ({String at, bool heldElsewhere});
+
 /// When the link ended, for a runner who did not end it and has not closed the
 /// notice saying so (decisions § 3397): Strava reported that the athlete
-/// removed the app, or stopped accepting the grant. Null otherwise. The value
-/// is the row's own text, because closing the notice writes it back.
-String? stravaEndToTell(Map<String, dynamic>? row) {
+/// removed the app, stopped accepting the grant, or its athlete was linked to
+/// two accounts and the other one kept the link (`heldElsewhere`, decisions
+/// § 3425), where connecting is refused until it is disconnected there. Null
+/// otherwise. `at` is the row's own text, because closing the notice writes it
+/// back.
+StravaEnd? stravaEndToTell(Map<String, dynamic>? row) {
   final at = row?['disconnected_at'];
   if (at is! String || at == row?['end_dismissed_for']) return null;
-  return _endedByStrava.contains(row?['disconnected_reason']) ? at : null;
+  final reason = row?['disconnected_reason'];
+  final heldElsewhere = reason == 'duplicate_athlete';
+  return heldElsewhere || _endedByStrava.contains(reason)
+      ? (at: at, heldElsewhere: heldElsewhere)
+      : null;
 }
 
 /// A disconnect the function could not finish; the link is still in place.

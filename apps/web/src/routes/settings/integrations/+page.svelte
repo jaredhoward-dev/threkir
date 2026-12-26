@@ -16,6 +16,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import type { StravaEnd } from '#lib/integrations/strava_disconnect.ts';
 	import { fetchIntegrations, fetchStravaEnd, dismissStravaEnd, fetchStravaRevokeUnconfirmed, disconnectIntegration } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
@@ -125,12 +126,12 @@
 		const userId = auth.user?.id;
 		const stravaConnected = integrations.find((i) => i.provider === 'strava')?.connected;
 		stravaTracksOwed = userId && stravaConnected ? ((await countStravaTracksOwed(userId)) ?? 0) : 0;
-		stravaEndedAt = stravaConnected ? null : await fetchStravaEnd();
+		stravaEnd = stravaConnected ? null : await fetchStravaEnd();
 	}
 
 	function closeStravaEnd() {
-		if (stravaEndedAt) void dismissStravaEnd(stravaEndedAt);
-		stravaEndedAt = null;
+		if (stravaEnd) void dismissStravaEnd(stravaEnd.at);
+		stravaEnd = null;
 	}
 
 	onMount(async () => {
@@ -360,7 +361,7 @@
 	let stravaTracksOwed = $state(0);
 	// When a link the runner did not end stopped, until they connect again or
 	// close the notice (decisions § 3397).
-	let stravaEndedAt = $state<string | null>(null);
+	let stravaEnd = $state<StravaEnd | null>(null);
 
 	async function handleSyncStrava(item: IntegrationUI) {
 		if (item.loading) return;
@@ -531,9 +532,11 @@
 								{m('settingsIntegrations.strandedNote')}
 							</p>
 						{/if}
-						{#if integration.provider === 'strava' && stravaEndedAt}
+						{#if integration.provider === 'strava' && stravaEnd}
 							<p class="sync-partial" role="status" data-testid="strava-ended">
-								{m('settingsIntegrations.stravaEnded', { date: formatDate(stravaEndedAt) })}
+								{m(stravaEnd.heldElsewhere ? 'settingsIntegrations.stravaEndedElsewhere' : 'settingsIntegrations.stravaEnded', {
+									date: formatDate(stravaEnd.at),
+								})}
 							</p>
 							<button
 								type="button"

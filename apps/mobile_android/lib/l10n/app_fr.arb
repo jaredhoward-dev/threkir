@@ -2800,6 +2800,7 @@
   },
   "integrationsStravaName": "Strava",
   "integrationsStravaEnded": "Votre connexion à Strava a pris fin le {date} : les nouvelles courses n'arrivent plus ici. Connectez Strava à nouveau pour les recevoir.",
+  "integrationsStravaEndedElsewhere": "Les nouvelles courses n'arrivent plus ici depuis le {date}, car votre compte Strava est connecté à un autre compte Threkir : déconnectez-le d'abord là-bas si vous voulez les recevoir ici.",
   "integrationsStravaConnect": "Connecter",
   "integrationsStravaConnectSubtitle": "Connectez-vous pour synchroniser automatiquement les activités",
   "integrationsStravaWaitingFirstSync": "Connecté · en attente de la première synchro",

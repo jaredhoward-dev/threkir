@@ -9972,7 +9972,7 @@ class ApiClient {
 
   /// When the runner's Strava link ended without them ending it, if they have
   /// not closed the notice (decisions § 3397). Mirrors web `fetchStravaEnd`.
-  Future<String?> fetchStravaEnd() async {
+  Future<StravaEnd?> fetchStravaEnd() async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) return null;
     final rows = await _client

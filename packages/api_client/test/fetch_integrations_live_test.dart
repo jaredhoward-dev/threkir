@@ -99,7 +99,7 @@ void main() {
         'end_dismissed_for': null,
       }
     ]);
-    expect(await api.fetchStravaEnd(), at);
+    expect(await api.fetchStravaEnd(), (at: at, heldElsewhere: false));
     expect(fake.requests.last.url.queryParameters, {
       'select': 'disconnected_at,disconnected_reason,end_dismissed_for',
       'user_id': 'eq.user-1',

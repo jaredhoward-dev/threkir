@@ -64,6 +64,13 @@ test.describe('/settings/integrations: a Strava link that ended by itself', () =
 		await expect((await openCard(page)).getByTestId('strava-ended')).toHaveCount(0);
 	});
 
+	test('ended because another account holds it, says to disconnect it there first', async ({ page }) => {
+		await plantEndedLink('duplicate_athlete');
+		const note = (await openCard(page)).getByTestId('strava-ended');
+		await expect(note).toContainText('10 May 2026');
+		await expect(note).toContainText('connected to another Threkir account');
+	});
+
 	test('is not told when the runner ended it', async ({ page }) => {
 		await plantEndedLink('user_initiated');
 		await expect((await openCard(page)).getByTestId('strava-ended')).toHaveCount(0);

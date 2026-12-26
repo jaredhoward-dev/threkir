@@ -41,14 +41,15 @@ test('an answer that does not say is not read as confirmed', () => {
 test('an end is told unless the runner made it, or has closed its notice', () => {
 	const at = '2026-12-20T10:00:00.123456+00:00';
 	for (const disconnected_reason of ['athlete_deauthorized', 'invalid_grant', 'unauthorized']) {
-		assert.equal(stravaEndToTell({ disconnected_at: at, disconnected_reason, end_dismissed_for: null }), at);
+		assert.deepEqual(stravaEndToTell({ disconnected_at: at, disconnected_reason, end_dismissed_for: null }), { at, heldElsewhere: false });
 	}
-	for (const disconnected_reason of ['user_initiated', 'duplicate_athlete', null]) {
+	assert.deepEqual(stravaEndToTell({ disconnected_at: at, disconnected_reason: 'duplicate_athlete' }), { at, heldElsewhere: true });
+	for (const disconnected_reason of ['user_initiated', null]) {
 		assert.equal(stravaEndToTell({ disconnected_at: at, disconnected_reason }), null, String(disconnected_reason));
 	}
 	const ended = { disconnected_at: at, disconnected_reason: 'invalid_grant' };
 	assert.equal(stravaEndToTell({ ...ended, end_dismissed_for: at }), null);
-	assert.equal(stravaEndToTell({ ...ended, end_dismissed_for: '2026-11-01T00:00:00+00:00' }), at, 'a later end is told again');
+	assert.deepEqual(stravaEndToTell({ ...ended, end_dismissed_for: '2026-11-01T00:00:00+00:00' }), { at, heldElsewhere: false }, 'a later end is told again');
 	assert.equal(stravaEndToTell({ ...ended, disconnected_at: null }), null, 'a live link has not ended');
 	assert.equal(stravaEndToTell(null), null);
 });

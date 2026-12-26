@@ -10830,6 +10830,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Desde el $date no llegan aquí carreras nuevas porque tu cuenta de Strava está conectada a otra cuenta de Threkir; si las quieres aquí, desconéctala primero allí.';
+  }
+
+  @override
   String get integrationsStravaConnect => 'Conectar';
 
   @override

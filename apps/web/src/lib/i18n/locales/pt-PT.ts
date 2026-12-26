@@ -2602,6 +2602,7 @@ export const messages = {
 	"settingsIntegrations.stravaErrStateMismatch": "Não foi possível verificar o início de sessão. Recomece a partir das Definições; se continuar a acontecer, o seu navegador pode estar a bloquear o armazenamento deste separador.",
 	"settingsIntegrations.stravaNotConfigured": "O Strava não está configurado nesta build (PUBLIC_STRAVA_CLIENT_ID ausente).",
 	"settingsIntegrations.stravaEnded": "A sua ligação ao Strava terminou em {date}, por isso as corridas novas já não chegam aqui. Volte a ligar o Strava para as receber.",
+	"settingsIntegrations.stravaEndedElsewhere": "Desde {date} que não chegam aqui corridas novas, porque a sua conta do Strava está ligada a outra conta do Threkir; se as quiser receber aqui, desligue-a primeiro lá.",
 	"settingsIntegrations.stravaDisconnected": "Strava desligado.",
 	"settingsIntegrations.disconnectFailed": "Não foi possível desligar: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "O Strava ainda está ligado aqui. Tente desligá-lo novamente.",

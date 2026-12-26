@@ -233,6 +233,7 @@ import {
 	stravaDisconnectOutcome,
 	stravaDisconnectRefusal,
 	stravaEndToTell,
+	type StravaEnd,
 	type DisconnectOutcome,
 } from '../integrations/strava_disconnect';
 import {
@@ -3149,7 +3150,7 @@ export async function clearStravaRevokeUnconfirmed(): Promise<void> {
 /// When this runner's Strava link ended without them ending it, if they have
 /// not closed the notice (decisions § 3397). A failed read is null: the row
 /// keeps it for the next visit.
-export async function fetchStravaEnd(): Promise<string | null> {
+export async function fetchStravaEnd(): Promise<StravaEnd | null> {
 	const userId = auth.user?.id;
 	if (!userId) return null;
 	const { data, error } = await supabase

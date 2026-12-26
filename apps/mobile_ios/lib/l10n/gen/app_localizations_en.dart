@@ -10723,6 +10723,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'New runs stopped arriving here on $date because your Strava account is connected to another Threkir account, so disconnect it there first if you want them here.';
+  }
+
+  @override
   String get integrationsStravaConnect => 'Connect';
 
   @override

@@ -10847,6 +10847,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Seit dem $date kommen hier keine neuen Läufe mehr an, weil dein Strava-Konto mit einem anderen Threkir-Konto verbunden ist; trenne es dort zuerst, wenn du sie hier haben möchtest.';
+  }
+
+  @override
   String get integrationsStravaConnect => 'Verbinden';
 
   @override
