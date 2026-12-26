@@ -9658,7 +9658,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsStravaErrUnavailable =>
-      '現在 Strava に接続できませんでした。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。';
+      '現在 Strava に接続できません。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。';
 
   @override
   String get integrationsStravaConnected => 'Stravaを接続しました。';

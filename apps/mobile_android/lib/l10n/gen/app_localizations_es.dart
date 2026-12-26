@@ -4628,7 +4628,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get routeBuilderSearchHint => 'Buscar lugares…';
 
   @override
-  String get routeBuilderGenerateLoop => 'Generar bucle';
+  String get routeBuilderGenerateLoop => 'Generar circuito';
 
   @override
   String get routeBuilderUndo => 'Deshacer';
@@ -4744,7 +4744,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get routeBuilderNameLabel => 'Nombre';
 
   @override
-  String get routeBuilderNameHint => 'p. ej. Bucle del río';
+  String get routeBuilderNameHint => 'p. ej. Circuito del río';
 
   @override
   String get routeBuilderDescriptionLabel => 'Descripción (opcional)';

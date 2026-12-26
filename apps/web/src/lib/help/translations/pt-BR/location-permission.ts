@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Na solicitação, deixe **Precisa** selecionada e toque em **Durante o uso do app**.',
+						'Na solicitação, deixe **Exata** selecionada e toque em **Durante o uso do app**.',
 						'Na tela de corrida, toque na linha de aviso, que diz algo como **1 coisa limita esta corrida**. Abaixo de **Permitir localização o tempo todo**, toque em **Abrir configurações**.',
 						'Em **Permissões**, toque em **Localização**, escolha **Permitir o tempo todo** e depois volte ao app.',
 					],

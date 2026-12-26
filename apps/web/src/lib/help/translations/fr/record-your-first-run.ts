@@ -77,7 +77,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'À l\'arrêt, la course est d\'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu\'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n\'a pas pu être envoyée reste sur le téléphone et l\'envoi est réessayé plus tard.',
+					text: 'Quand vous arrêtez l\'enregistrement, la course est d\'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu\'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n\'a pas pu être envoyée reste sur le téléphone et l\'envoi est réessayé plus tard.',
 				},
 				{
 					type: 'list',

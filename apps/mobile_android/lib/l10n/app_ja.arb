@@ -2725,7 +2725,7 @@
   "integrationsStravaErrAlreadyLinked": "この Strava アカウントはすでに別のアカウントに連携されています。先にそちらで連携を解除するか、別の Strava アカウントを連携してください。",
   "integrationsStravaErrCodeRejected": "Strava がサインインを受け付けませんでした。もう一度連携してください。",
   "integrationsStravaErrReconnect": "Strava がこの連携を受け付けなくなりました。接続を解除してから、もう一度連携してください。",
-  "integrationsStravaErrUnavailable": "現在 Strava に接続できませんでした。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。",
+  "integrationsStravaErrUnavailable": "現在 Strava に接続できません。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。",
   "integrationsStravaConnected": "Stravaを接続しました。",
   "integrationsSyncResult": "同期しました。新規{imported}件、既存{skipped}件。",
   "integrationsSyncPartial": "同期が途中で停止しました。新規{imported}件、既存{skipped}件 — 一部のアクティビティは取得されていません。もう一度同期して完了させてください。",

@@ -4631,7 +4631,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderSearchHint => 'Orte suchen…';
 
   @override
-  String get routeBuilderGenerateLoop => 'Schleife erzeugen';
+  String get routeBuilderGenerateLoop => 'Runde erzeugen';
 
   @override
   String get routeBuilderUndo => 'Rückgängig';
@@ -4747,7 +4747,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderNameLabel => 'Name';
 
   @override
-  String get routeBuilderNameHint => 'z. B. Flussschleife';
+  String get routeBuilderNameHint => 'z. B. Flussrunde';
 
   @override
   String get routeBuilderDescriptionLabel => 'Beschreibung (optional)';
@@ -28648,7 +28648,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeBuilderLoopProUpsell =>
-      'Schleifen auf dem echten Straßennetz sind ein Pro-Vorteil — diese wurde mit dem eingebauten Generator erstellt.';
+      'Runden auf dem echten Straßennetz sind ein Pro-Vorteil — diese wurde mit dem eingebauten Generator erstellt.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

@@ -454,7 +454,7 @@
               "Respuestas del Entrenador IA más largas y completas, que pueden tener en cuenta más de tus carreras.",
               "**Map-matching prioritario**: tus trazas GPS se ajustan a las calles antes que las de las cuentas gratuitas, así que están listas antes.",
               "**Exportaciones a la nube prioritarias**: hasta 8 exportaciones de paquetes GPX por hora en lugar de 2.",
-              "**Generación de rutas en el servidor**: bucles trazados sobre la red de calles real cuando generas una ruta por distancia. Las cuentas gratuitas siguen teniendo generación de bucles, calculada en el navegador.",
+              "**Generación de rutas en el servidor**: circuitos trazados sobre la red de calles real cuando generas una ruta por distancia. Las cuentas gratuitas siguen teniendo generación de circuitos, calculada en el navegador.",
               "Descripciones de rutas más ricas: en la página de una ruta, **Describir esta ruta** escribe un párrafo más completo en lugar de la descripción estándar.",
               "**Registrar desde una foto**: haz una foto de una comida y tu registro de alimentos se rellena para que lo revises. Consulta [[guide:log-a-meal-from-a-photo|Registrar una comida desde una foto]]."
             ]
@@ -3805,7 +3805,7 @@
           },
           {
             "type": "p",
-            "text": "Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no has respondido cuando tocas **INICIAR**, tu teléfono vuelve a preguntar."
+            "text": "Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu móvil. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no has respondido cuando tocas **INICIAR**, tu móvil vuelve a preguntar."
           },
           {
             "type": "p",
@@ -3818,14 +3818,14 @@
         "blocks": [
           {
             "type": "p",
-            "text": "La primera solicitud de Android solo puede dar acceso mientras usas la app. Para que la carrera se siga registrando con la pantalla apagada hace falta **Permitir todo el tiempo**, y Android solo deja elegirlo en los ajustes."
+            "text": "La primera solicitud de Android solo puede dar acceso mientras usas la app. Para que la carrera se siga registrando con la pantalla apagada hace falta **Permitir siempre** (en algunos móviles, «Permitir todo el tiempo»), y Android solo deja elegirlo en los ajustes."
           },
           {
             "type": "steps",
             "items": [
-              "En la solicitud, deja seleccionada **Precisa** y toca **Mientras la aplicación está en uso**.",
+              "En la solicitud, deja seleccionada **Precisa** y toca **Mientras se usa la aplicación**.",
               "En la pantalla de carrera, toca la línea de aviso, que dice algo como **1 cosa limita esta carrera**. Debajo de **Permitir la ubicación todo el tiempo**, toca **Abrir ajustes**.",
-              "En **Permisos**, toca **Ubicación**, elige **Permitir todo el tiempo** y vuelve a la app."
+              "En **Permisos**, toca **Ubicación**, elige **Permitir siempre** y vuelve a la app."
             ]
           },
           {
@@ -3857,7 +3857,7 @@
           {
             "type": "steps",
             "items": [
-              "En la solicitud, toca **Permitir al usar la app**.",
+              "En la solicitud, toca **Permitir al usarse la app**.",
               "Deja activada la ubicación exacta en la solicitud. Sin ella, tu posición es demasiado imprecisa para medir la distancia, y la carrera muestra **Ubicación aproximada — distancia en pausa**."
             ]
           },
@@ -3873,7 +3873,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Algunos teléfonos Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir todo el tiempo**. La misma lista de la pantalla de carrera muestra **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **No recordármelo**, abre la página de la app en los ajustes de tu teléfono, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante."
+            "text": "Algunos móviles Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir siempre**. La misma lista de la pantalla de carrera muestra **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **No recordármelo**, abre la página de la app en los ajustes de tu móvil, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante."
           }
         ]
       },
@@ -3887,9 +3887,9 @@
           {
             "type": "steps",
             "items": [
-              "Abre los **Ajustes** de tu teléfono y toca **Aplicaciones** y luego **Threkir**.",
+              "Abre los **Ajustes** de tu móvil y toca **Aplicaciones** y luego **Threkir**.",
               "Toca **Permisos** y luego **Ubicación**.",
-              "Elige **Permitir todo el tiempo** y activa **Usar ubicación precisa**."
+              "Elige **Permitir siempre** y activa **Usar ubicación precisa**."
             ]
           },
           {
@@ -3918,7 +3918,7 @@
             "items": [
               "La lee mientras registras una carrera y cuando un mapa se centra en ti, por ejemplo al crear una ruta o colocar una zona de privacidad. No te sigue entre carreras.",
               "En Android, una notificación se muestra mientras se registra una carrera, si permites las notificaciones.",
-              "El recorrido de una carrera se queda en tu teléfono hasta que se sincroniza con tu cuenta o lo compartes, y quién puede verlo depende de tus ajustes de privacidad: consulta [[guide:your-data-and-privacy|tus datos y tu privacidad]].",
+              "La traza de una carrera se queda en tu móvil hasta que se sincroniza con tu cuenta o la compartes, y quién puede verla depende de tus ajustes de privacidad: consulta [[guide:your-data-and-privacy|tus datos y tu privacidad]].",
               "Para ocultar dónde vives, configura [[guide:privacy-zones|zonas de privacidad]]. Tu posición en directo solo se comparte si activas el [[guide:live-tracking-and-safety|seguimiento en directo]]."
             ]
           }
@@ -4424,7 +4424,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "En Android, elige **Permitir todo el tiempo** para la ubicación. Si solo das acceso mientras la app está abierta, puede que no se cuente la distancia que recorres con la pantalla apagada, aunque el reloj sigue corriendo. Consulta [[guide:location-permission|qué opción de ubicación elegir]]."
+            "text": "En Android, elige **Permitir siempre** (en algunos móviles, «Permitir todo el tiempo») para la ubicación. Si solo das acceso mientras la app está abierta, puede que no se cuente la distancia que recorres con la pantalla apagada, aunque el reloj sigue corriendo. Consulta [[guide:location-permission|qué opción de ubicación elegir]]."
           },
           {
             "type": "illustration",
@@ -4478,13 +4478,13 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Cuando te detienes, la carrera se guarda primero en tu móvil y luego se sube a tu cuenta. El resumen muestra **Sincronizada** cuando ya está a salvo en la nube, o **Guardada sin conexión.** si no has iniciado sesión. Una carrera que no se pudo subir se queda en el móvil y se reintenta más tarde."
+            "text": "Cuando detienes la grabación, la carrera se guarda primero en tu móvil y luego se sube a tu cuenta. El resumen muestra **Sincronizada** cuando ya está a salvo en la nube, o **Guardada sin conexión.** si no has iniciado sesión. Una carrera que no se pudo subir se queda en el móvil y se reintenta más tarde."
           },
           {
             "type": "list",
             "items": [
               "Distancia, tiempo total, tiempo en movimiento y ritmo.",
-              "Tu recorrido GPS, que dibuja el mapa y los parciales.",
+              "Tu traza GPS, que dibuja el mapa y los parciales.",
               "El desnivel, los pasos y la frecuencia cardíaca si emparejaste una banda de frecuencia cardíaca."
             ]
           },

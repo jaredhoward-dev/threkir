@@ -14,7 +14,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'O pedido surge durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre o pedido do seu telemóvel. Se recusar, a app avisa-o e propõe **Abrir definições**. Se ainda não tiver respondido quando tocar em **INICIAR**, o telemóvel volta a perguntar.',
+					text: 'O pedido surge durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre o pedido do seu telemóvel. Se recusar, a app avisa e propõe **Abrir definições**. Se ainda não tiver respondido quando tocar em **INICIAR**, o telemóvel volta a perguntar.',
 				},
 				{
 					type: 'p',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'No pedido, deixe **Precisa** selecionada e toque em **Enquanto estiver a utilizar a app**.',
+						'No pedido, deixe **Exata** selecionada e toque em **Enquanto uso a app**.',
 						'No ecrã de corrida, toque na linha de aviso, que diz algo como **1 coisa limita esta corrida**. Por baixo de **Permitir sempre a localização**, toque em **Abrir definições**.',
 						'Em **Autorizações**, toque em **Localização**, escolha **Permitir sempre** e depois volte à app.',
 					],
@@ -66,7 +66,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'No pedido, toque em **Permitir durante a utilização da app**.',
+						'No pedido, toque em **Permitir durante utilização**.',
 						'Deixe a localização exata ativada no pedido. Sem ela, a sua posição fica demasiado imprecisa para medir a distância, e a corrida mostra **Localização aproximada — distância pausada**.',
 					],
 				},
@@ -108,14 +108,14 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra **Definições** › **Privacidade e Segurança** › **Serviços de Localização** e confirme que os **Serviços de Localização** estão ativados.',
-						'Toque em **Threkir** e escolha **Durante a utilização da app**.',
+						'Abra **Definições** › **Privacidade e segurança** › **Serviços de localização** e confirme que os **Serviços de localização** estão ativados.',
+						'Toque em **Threkir** e escolha **Ao usar a aplicação**.',
 						'Ative **Localização exata**.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Se a localização estiver desativada ou bloqueada, o ecrã de corrida avisa-o antes de começar, e o botão **Ativar localização** ou **Abrir definições** desse ecrã leva-o ao sítio certo.',
+					text: 'Se a localização estiver desativada ou bloqueada, o ecrã de corrida avisa antes de começar, e o botão **Ativar localização** ou **Abrir definições** desse ecrã abre o sítio certo.',
 				},
 			],
 		},
@@ -125,9 +125,9 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'A app lê a sua localização enquanto grava uma corrida e quando um mapa se centra em si, por exemplo ao criar uma rota ou ao colocar uma zona de privacidade. Não o segue entre corridas.',
+						'A app lê a sua localização enquanto grava uma corrida e quando um mapa se centra em si, por exemplo ao criar uma rota ou ao colocar uma zona de privacidade. Não segue a sua posição entre corridas.',
 						'No Android, surge uma notificação enquanto uma corrida está a ser gravada, se permitir notificações.',
-						'O traçado de uma corrida fica no seu telemóvel até ser sincronizado com a sua conta ou até o partilhar, e quem o pode ver segue as suas definições de privacidade: veja [[guide:your-data-and-privacy|os seus dados e a sua privacidade]].',
+						'O trajeto de uma corrida fica no seu telemóvel até ser sincronizado com a sua conta ou até o partilhar, e quem o pode ver segue as suas definições de privacidade: veja [[guide:your-data-and-privacy|os seus dados e a sua privacidade]].',
 						'Para esconder onde mora, configure [[guide:privacy-zones|zonas de privacidade]]. A sua posição em direto só é partilhada se ativar o [[guide:live-tracking-and-safety|seguimento em direto]].',
 					],
 				},
