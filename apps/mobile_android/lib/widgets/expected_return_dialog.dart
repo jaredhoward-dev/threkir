@@ -57,45 +57,44 @@ Future<ExpectedReturnChoice?> showExpectedReturnDialog(
     builder: (ctx) {
       final theme = Theme.of(ctx);
       return AlertDialog(
+        scrollable: true,
         title: Text(l10n.runExpectedReturnTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l10n.runExpectedReturnIntro,
-                  style: theme.textTheme.bodyMedium),
-              if (armed != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  l10n.runExpectedReturnActive(label(armed)),
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: theme.colorScheme.primary),
-                ),
-              ],
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.runExpectedReturnIntro,
+                style: theme.textTheme.bodyMedium),
+            if (armed != null) ...[
               const SizedBox(height: 8),
-              for (final offset in kExpectedReturnOffsets)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    offset.inMinutes < 60
-                        ? l10n.runExpectedReturnOptionMinutes(offset.inMinutes)
-                        : l10n.runExpectedReturnOptionHours(offset.inHours),
-                  ),
-                  subtitle:
-                      Text(l10n.runExpectedReturnBy(label(from.add(offset)))),
-                  onTap: () => Navigator.of(ctx).pop(
-                      ExpectedReturnChoice.at(from.add(offset))),
-                ),
-              const SizedBox(height: 4),
               Text(
-                l10n.runExpectedReturnServerNote,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                l10n.runExpectedReturnActive(label(armed)),
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.primary),
               ),
             ],
-          ),
+            const SizedBox(height: 8),
+            for (final offset in kExpectedReturnOffsets)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  offset.inMinutes < 60
+                      ? l10n.runExpectedReturnOptionMinutes(offset.inMinutes)
+                      : l10n.runExpectedReturnOptionHours(offset.inHours),
+                ),
+                subtitle:
+                    Text(l10n.runExpectedReturnBy(label(from.add(offset)))),
+                onTap: () => Navigator.of(ctx).pop(
+                    ExpectedReturnChoice.at(from.add(offset))),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.runExpectedReturnServerNote,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
         ),
         actions: [
           TextButton(

@@ -165,6 +165,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final next = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.devicesRenameTitle),
         content: TextField(
           controller: ctrl,

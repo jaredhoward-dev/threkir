@@ -12,6 +12,8 @@ import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
+import '../lib/screens/run_screen.dart'
+    show runCountdownShowing, runRecordingActive, runSummaryShowing;
 import '../lib/screens/settings_integrations_screen.dart';
 
 /// Disconnecting Strava goes through the `strava-import` function, which can
@@ -274,6 +276,74 @@ void main() {
       await tester.tap(find.text(l10n.integrationsStravaGrantOpen));
       await tester.pumpAndSettle();
       expect(shared, [kStravaAppsUrl]);
+    });
+
+    void endRunAfterTest() => addTearDown(() {
+          runCountdownShowing.value = false;
+          runRecordingActive.value = false;
+          runSummaryShowing.value = false;
+        });
+
+    testWidgets('waits for a run started meanwhile, from its countdown to its '
+        'summary', (tester) async {
+      endRunAfterTest();
+      final (l10n, api) = await leaveMidDisconnect(tester);
+      runCountdownShowing.value = true;
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+
+      runRecordingActive.value = true;
+      runCountdownShowing.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+
+      runSummaryShowing.value = true;
+      runRecordingActive.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+
+      runSummaryShowing.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.integrationsStravaGrantBody), findsOneWidget);
+
+      await tester.tap(find.text(l10n.importResultClose));
+      await tester.pumpAndSettle();
+      runRecordingActive.value = true;
+      runRecordingActive.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('keeps waiting when a second run starts as the first ends',
+        (tester) async {
+      endRunAfterTest();
+      final (l10n, api) = await leaveMidDisconnect(tester);
+      runRecordingActive.value = true;
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+
+      runRecordingActive.value = false;
+      runRecordingActive.value = true;
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+
+      runRecordingActive.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.integrationsStravaGrantBody), findsOneWidget);
+    });
+
+    testWidgets('says nothing to an account signed in during the run',
+        (tester) async {
+      endRunAfterTest();
+      final (_, api) = await leaveMidDisconnect(tester);
+      runRecordingActive.value = true;
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+      api.user = 'u2';
+      runRecordingActive.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('says nothing to another account', (tester) async {

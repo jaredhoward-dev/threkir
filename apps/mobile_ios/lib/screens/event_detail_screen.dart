@@ -2090,6 +2090,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: SingleChildScrollView(
             child: Column(
@@ -3273,6 +3274,7 @@ class _ResultEditDialogState extends State<ResultEditDialog> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.eventResultEditTitle(widget.name)),
       content: SingleChildScrollView(
         child: Column(

@@ -2669,6 +2669,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       builder: (ctx) {
         final l10n = AppLocalizations.of(ctx);
         return AlertDialog(
+          scrollable: true,
           title: Text(l10n.runNoGpsStartTitle),
           content: Text(block == _GpsStartBlock.servicesOff
               ? l10n.runNoGpsStartServicesOffBody
@@ -5867,6 +5868,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             context: context,
             builder: (ctx) => AlertDialog(
               key: const ValueKey('live-share-keep-public-dialog'),
+              scrollable: true,
               title: Text(_l10n.runLiveShareEndedTitle),
               content: Text(_l10n.runLiveShareEndedBody),
               actions: [
