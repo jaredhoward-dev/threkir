@@ -11,7 +11,8 @@ import { USER_A } from '../fixtures/users';
  * that names a park course is listed on that course's page and on its park's
  * page, where the row also names the course; a weekly series is one row; an
  * event that has already been run is not listed; a row opens the event's
- * page; a signed-out reader sees a public club's run; and a runner's posted
+ * page; past five, Show more reveals the rest (decisions § 3352); a
+ * signed-out reader sees a public club's run; and a runner's posted
  * run is listed for another runner and not for one its host has blocked
  * (decisions § 3339).
  *
@@ -193,6 +194,51 @@ test.describe('group runs on a course, signed out', () => {
 		await expect(rows).toHaveCount(1, { timeout: 15_000 });
 		await expect(rows.first().getByTestId('park-group-run-title')).toHaveText(UPCOMING);
 		await expect(rows.first()).toHaveAttribute('href', `/clubs/${CLUB_SLUG}/events/${upcomingId}`);
+	});
+});
+
+test.describe('more group runs than the first block', () => {
+	const EXTRA = 7;
+	const extraIds: string[] = [];
+
+	test.beforeAll(async () => {
+		const inserted = await getAdminClient()
+			.from('events')
+			.insert(
+				Array.from({ length: EXTRA }, (_, i) => ({
+					club_id: clubId!,
+					author_id: USER_A.id,
+					title: `E2E Extra Loop ${i} ${TAG}`,
+					category: 'run',
+					timezone: 'UTC',
+					is_public: true,
+					starts_at: browserDayAt(10 + i, 9),
+					park_course_id: courseIds['5k'],
+				})),
+			)
+			.select('id');
+		if (inserted.error) throw inserted.error;
+		extraIds.push(...inserted.data.map((e) => e.id));
+	});
+
+	test.afterAll(async () => {
+		if (extraIds.length) await getAdminClient().from('events').delete().in('id', extraIds);
+	});
+
+	test('show more reveals the rest in place, leaves, and hands focus to the first new run', async ({ page }) => {
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		const section = page.getByTestId('park-group-runs');
+		const rows = section.getByTestId('park-group-run');
+		await expect(rows).toHaveCount(5, { timeout: 15_000 });
+		await expect(rows.first().getByTestId('park-group-run-title')).toHaveText(UPCOMING);
+
+		const more = section.getByTestId('park-group-runs-more');
+		await expect(more).toHaveText('Show 3 more');
+		await more.press('Enter');
+		await expect(rows).toHaveCount(1 + EXTRA);
+		await expect(more).toHaveCount(0);
+		await expect(rows.nth(5)).toBeFocused();
+		await expect(section.getByTestId('park-group-runs-capped')).toHaveCount(0);
 	});
 });
 

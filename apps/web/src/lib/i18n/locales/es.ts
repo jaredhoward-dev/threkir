@@ -8967,6 +8967,7 @@ export const messages = {
 	"parks.groupRuns.hostedBy": "Organizado por {name}",
 	"parks.groupRuns.postedBy": "Publicado por {name}",
 	"parks.groupRuns.onCourse": "Recorrido: {course}",
+	"parks.groupRuns.capped": "Puede haber más quedadas de las que esta lista puede mostrar.",
 	"parks.attributionOsm": "Trazado del recorrido © colaboradores de OpenStreetMap",
 	"parks.attributionNps": "Trazado del recorrido según los datos de senderos del National Park Service",
 	"parks.attributionAgency": "Trazado del recorrido según los datos de senderos del propio parque",

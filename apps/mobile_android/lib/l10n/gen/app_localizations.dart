@@ -42359,6 +42359,18 @@ abstract class AppLocalizations {
   /// **'On {course}'**
   String parksGroupRunsOnCourse(String course);
 
+  /// Park and course screens: button under the listed group runs that reveals the next ones in place; count is how many it adds (at most 10). Web key runs.showMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String parksGroupRunsShowMore(int count);
+
+  /// Park and course screens: line after the last listed group run when the server returned as many as it can, so some may be missing. Web key parks.groupRuns.capped.
+  ///
+  /// In en, this message translates to:
+  /// **'There may be more group runs than this list can show.'**
+  String get parksGroupRunsCapped;
+
   /// Club event detail (issue #1627): the heading over the going attendees' course times for the occurrence on screen. Web key eventCourse.page.timesTitle.
   ///
   /// In en, this message translates to:

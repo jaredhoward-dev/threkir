@@ -27557,6 +27557,15 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return 'Mostrar $count más';
+  }
+
+  @override
+  String get parksGroupRunsCapped =>
+      'Puede haber más quedadas de las que esta lista puede mostrar.';
+
+  @override
   String get eventCourseTimesTitle => 'Tiempos del recorrido en esta salida';
 
   @override

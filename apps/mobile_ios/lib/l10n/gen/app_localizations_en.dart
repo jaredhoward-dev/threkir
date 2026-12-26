@@ -27247,6 +27247,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return 'Show $count more';
+  }
+
+  @override
+  String get parksGroupRunsCapped =>
+      'There may be more group runs than this list can show.';
+
+  @override
   String get eventCourseTimesTitle => 'Course times from this run';
 
   @override

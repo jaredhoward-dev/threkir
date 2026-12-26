@@ -129,7 +129,9 @@ void main() {
     expect([for (final r in runs) r.id], ['ok']);
   });
 
-  test('the list is capped after sorting, so the cap keeps the soonest', () {
+  test(
+      'every upcoming run is returned, so the ones past the first block can be '
+      'shown', () {
     final rows = [
       for (var i = 0; i < courseGroupRunsShown + 3; i++)
         _row({
@@ -139,8 +141,32 @@ void main() {
         }),
     ];
     final runs = upcomingCourseGroupRuns(rows, _now);
-    expect(runs, hasLength(courseGroupRunsShown));
-    expect(runs.first.id, 'e${courseGroupRunsShown + 2}');
-    expect(upcomingCourseGroupRuns(rows, _now, limit: 2), hasLength(2));
+    expect([for (final r in runs) r.id],
+        [for (final r in rows.reversed) r['id']]);
+  });
+
+  test('show more offers a page, then what is left, then nothing', () {
+    const total = courseGroupRunsShown + courseGroupRunsPage + 3;
+    var shown = courseGroupRunsShown;
+    final presses = <int>[];
+    for (var n = courseGroupRunsMore(total, shown);
+        n > 0;
+        n = courseGroupRunsMore(total, shown)) {
+      presses.add(n);
+      shown += n;
+    }
+    expect(presses, [courseGroupRunsPage, 3]);
+    expect(shown, total);
+    expect(courseGroupRunsMore(courseGroupRunsShown, courseGroupRunsShown), 0);
+    expect(courseGroupRunsMore(2, courseGroupRunsShown), 0);
+  });
+
+  test(
+      'a read is capped when it met the row bound or was asked for too many '
+      'courses', () {
+    expect(courseGroupRunsCapped(courseGroupRunsReadMax - 1, 1), isFalse);
+    expect(courseGroupRunsCapped(courseGroupRunsReadMax, 1), isTrue);
+    expect(courseGroupRunsCapped(3, courseGroupRunsReadMax), isFalse);
+    expect(courseGroupRunsCapped(3, courseGroupRunsReadMax + 1), isTrue);
   });
 }

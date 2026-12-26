@@ -7308,6 +7308,8 @@
   "parksGroupRunsHostedBy": "Organizado por {name}",
   "parksGroupRunsPostedBy": "Publicado por {name}",
   "parksGroupRunsOnCourse": "Recorrido: {course}",
+  "parksGroupRunsShowMore": "Mostrar {count} más",
+  "parksGroupRunsCapped": "Puede haber más quedadas de las que esta lista puede mostrar.",
   "eventCourseTimesTitle": "Tiempos del recorrido en esta salida",
   "eventCourseTimesLoading": "Cargando los tiempos del recorrido…",
   "eventCourseTimesEmpty": "Todavía no hay tiempos del recorrido en esta salida. Aquí aparece un tiempo cuando alguien que asiste corre el recorrido durante la salida.",

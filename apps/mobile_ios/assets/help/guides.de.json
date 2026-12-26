@@ -4275,7 +4275,7 @@
               "Nur eine geöffnete Strecke lässt sich auswählen. Wird sie später gesperrt, bleibt das Event mit ihr verknüpft und sagt, dass die Strecke gesperrt ist, oder wann eine saisonale Sperrung endet.",
               "Die Eventseite nennt die Strecke und öffnet ihre Seite. **Streckenzeiten von diesem Lauf** listet die Zeiten, die Teilnehmende des Laufs auf der Strecke gelaufen sind, von 30 Minuten vor dem Start bis 2 Stunden danach. Es sind Zeiten, keine Platzierungen, und du siehst nur Zeiten aus Läufen, die du sehen darfst.",
               "Bei einem wöchentlichen Lauf behält die Liste die Zeiten des letzten Laufs noch einen Tag lang und geht dann zur nächsten Woche über.",
-              "Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**.",
+              "Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**. Gibt es mehr als fünf, zeigt eine Schaltfläche unter der Liste die nächsten an.",
               "Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. In der App findet ein Organisator **Event bearbeiten** auf dem Bildschirm des Events."
             ]
           }

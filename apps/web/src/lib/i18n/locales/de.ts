@@ -8967,6 +8967,7 @@ export const messages = {
 	"parks.groupRuns.hostedBy": "Veranstaltet von {name}",
 	"parks.groupRuns.postedBy": "Eingetragen von {name}",
 	"parks.groupRuns.onCourse": "Strecke: {course}",
+	"parks.groupRuns.capped": "Es kann mehr Gruppenläufe geben, als diese Liste anzeigen kann.",
 	"parks.attributionOsm": "Streckenverlauf © OpenStreetMap-Mitwirkende",
 	"parks.attributionNps": "Streckenverlauf aus Wegdaten des National Park Service",
 	"parks.attributionAgency": "Streckenverlauf aus den Wegdaten des Parks",

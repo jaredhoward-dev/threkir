@@ -1595,8 +1595,13 @@ course from the run* below).
   locale, and "Hosted by <club>" or, for a posted run, "Posted by <host>"
   with the Unverified tag; the whole row is a link to the event's page
   (`/clubs/<slug>/events/<id>`, or `/events/<id>` for a posted run), so the
-  section adds no button. Soonest first, at most five
-  (`COURSE_GROUP_RUNS_SHOWN`), with no "see all" yet. No runs, or a failed
+  rows add no buttons. Soonest first, five at first
+  (`COURSE_GROUP_RUNS_SHOWN`); "Show N more" under the list reveals up to ten
+  at a time in place (`COURSE_GROUP_RUNS_PAGE`) from the read already made,
+  names the number it adds, and goes away with the last run, on web handing
+  focus to the first run it revealed (decisions § 3352). A read that met the
+  server's bound of 100 candidates or 100 courses ends the list with "There
+  may be more group runs than this list can show." No runs, or a failed
   read, shows no section at all.
   - *The read* (`apps/web/src/lib/parks/course_group_runs.ts`, shown by
     `ParkCourseGroupRuns.svelte`; on the phone

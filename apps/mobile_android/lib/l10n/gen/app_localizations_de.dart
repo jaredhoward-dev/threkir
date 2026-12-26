@@ -27569,6 +27569,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return '$count weitere anzeigen';
+  }
+
+  @override
+  String get parksGroupRunsCapped =>
+      'Es kann mehr Gruppenläufe geben, als diese Liste anzeigen kann.';
+
+  @override
   String get eventCourseTimesTitle => 'Streckenzeiten von diesem Lauf';
 
   @override

@@ -13,8 +13,28 @@ import 'event_occurrence.dart' show nextLiveInstance;
 import 'group_run.dart' show eventPath;
 import 'recurrence.dart';
 
-/// A screen lists this many; a busy course stays one short block.
+/// A screen lists this many at first; a busy course stays one short block.
 const int courseGroupRunsShown = 5;
+
+/// Each "Show more" press reveals up to this many.
+const int courseGroupRunsPage = 10;
+
+/// The most rows, and the most courses, one `park_course_group_runs` call
+/// covers.
+const int courseGroupRunsReadMax = 100;
+
+/// How many runs the next "Show more" press adds; 0 when nothing is left to
+/// show.
+int courseGroupRunsMore(int total, int shown) =>
+    (total - shown).clamp(0, courseGroupRunsPage);
+
+/// Whether a read met either server bound, so runs it does not hold may exist.
+bool courseGroupRunsCapped(int rowCount, int courseCount) =>
+    rowCount >= courseGroupRunsReadMax || courseCount > courseGroupRunsReadMax;
+
+/// Every upcoming run a read holds, soonest first; [capped] when the server's
+/// bound was met and there may be runs beyond these.
+typedef CourseGroupRunList = ({List<CourseGroupRun> runs, bool capped});
 
 class CourseGroupRun {
   final String id;
@@ -55,15 +75,14 @@ Map<String, dynamic>? _clubOf(Map<String, dynamic> row) {
 
 String? _text(Object? v) => v is String && v.isNotEmpty ? v : null;
 
-/// The rows that still have an occurrence ahead, soonest first (ties by id),
-/// capped. A one-off that has started, a series that has ended and a series
+/// The rows that still have an occurrence ahead, soonest first (ties by id).
+/// A one-off that has started, a series that has ended and a series
 /// whose every remaining occurrence is called off are dropped, as is a row
 /// with no course or no readable club.
 List<CourseGroupRun> upcomingCourseGroupRuns(
   List<Map<String, dynamic>> rows,
   DateTime now, {
   Map<String, List<DateTime>> cancelled = const {},
-  int limit = courseGroupRunsShown,
 }) {
   final runs = <CourseGroupRun>[];
   final seen = <String>{};
@@ -108,5 +127,5 @@ List<CourseGroupRun> upcomingCourseGroupRuns(
     final c = a.next.compareTo(b.next);
     return c != 0 ? c : a.id.compareTo(b.id);
   });
-  return runs.take(limit < 0 ? 0 : limit).toList();
+  return runs;
 }

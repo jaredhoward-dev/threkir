@@ -90,14 +90,18 @@ void main() {
   });
 
   test('no courses reads nothing', () async {
-    expect(await social.fetchCourseGroupRuns(const [], now: now), isEmpty);
+    final list = await social.fetchCourseGroupRuns(const [], now: now);
+    expect(list.runs, isEmpty);
+    expect(list.capped, isFalse);
     expect(fake.paths, isEmpty);
   });
 
   test('the read is the server read over the courses, cut to its bound',
       () async {
     final ids = [for (var i = 0; i < 130; i++) 'c$i'];
-    expect(await social.fetchCourseGroupRuns(ids, now: now), isEmpty);
+    final list = await social.fetchCourseGroupRuns(ids, now: now);
+    expect(list.runs, isEmpty);
+    expect(list.capped, isTrue);
     expect(fake.paths, [_rpcPath]);
     expect(fake.rpcBody, {'p_course_ids': ids.take(100).toList()});
   });
@@ -110,9 +114,22 @@ void main() {
       ..exceptionRows = [
         {'event_id': 'club', 'instance_start': '2026-12-14T18:00:00Z'},
       ];
-    final runs = await social.fetchCourseGroupRuns(['course-a'], now: now);
+    final (:runs, capped: _) =
+        await social.fetchCourseGroupRuns(['course-a'], now: now);
     expect([for (final r in runs) (r.id, r.hostRun)], [('posted', true)]);
     expect(fake.paths, [_rpcPath, '/rest/v1/event_exceptions']);
+  });
+
+  test('a read that filled the server bound says so, and keeps every run',
+      () async {
+    final full = [for (var i = 0; i < 100; i++) _row('e$i', 'club')];
+    fake.rpcRows = full;
+    final list = await social.fetchCourseGroupRuns(['course-a'], now: now);
+    expect(list.runs, hasLength(100));
+    expect(list.capped, isTrue);
+    fake.rpcRows = full.sublist(1);
+    final under = await social.fetchCourseGroupRuns(['course-a'], now: now);
+    expect(under.capped, isFalse);
   });
 
   test('a failed read throws, so the caller can tell it from none', () async {

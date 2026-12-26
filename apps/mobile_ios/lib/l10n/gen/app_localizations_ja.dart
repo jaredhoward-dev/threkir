@@ -25611,6 +25611,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return 'さらに$count件表示';
+  }
+
+  @override
+  String get parksGroupRunsCapped => 'この一覧に表示しきれないグループランがある可能性があります。';
+
+  @override
   String get eventCourseTimesTitle => 'このランで出たコースタイム';
 
   @override
