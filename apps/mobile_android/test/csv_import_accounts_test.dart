@@ -405,6 +405,17 @@ void main() {
           store.unsyncedRuns.map((r) => r.id).toSet());
     });
 
+    test('never opens a file per run at once', () {
+      // A phone caps the files an app holds open, and a thousand runs in one
+      // Future.wait passed it, so none were taken up.
+      final src = File('lib/local_run_store.dart').readAsStringSync();
+      final body = src.substring(src.indexOf('Future<void> _writeRunFiles('));
+      expect(body.substring(0, body.indexOf('\n  }\n')),
+          contains('i += kRemoteWriteBatch'));
+      expect('_writeRunFiles('.allMatches(src), hasLength(3));
+      expect('compute(_encodeRunFiles'.allMatches(src), hasLength(1));
+    });
+
     test('keeps an edit, and survives a relaunch', () async {
       final store = await phone('a');
       final run = await store.save(read());

@@ -653,12 +653,7 @@ class LocalRunStore extends ChangeNotifier {
         final adopted = taken.values.toList();
         try {
           _unbury(taken.keys);
-          final encoded = await compute(_encodeRunFiles, adopted);
-          await Future.wait([
-            for (var i = 0; i < adopted.length; i++)
-              writeStringAtomic(
-                  File('${_dir.path}/${adopted[i].id}.json'), encoded[i]),
-          ]);
+          await _writeRunFiles(adopted);
         } catch (e) {
           debugPrint('Failed to take up ${adopted.length} imports: $e');
           return;
@@ -674,6 +669,18 @@ class LocalRunStore extends ChangeNotifier {
         // Writes the index once, for the new runs and the old.
         await _deleteMany(gone);
       });
+
+  /// Writes in groups of [kRemoteWriteBatch]: a phone lets an app hold only so
+  /// many files open, and an import can bring a thousand runs.
+  Future<void> _writeRunFiles(List<Run> runs) async {
+    final encoded = await compute(_encodeRunFiles, runs);
+    for (var i = 0; i < runs.length; i += kRemoteWriteBatch) {
+      await Future.wait([
+        for (var j = i; j < i + kRemoteWriteBatch && j < runs.length; j++)
+          writeStringAtomic(File('${_dir.path}/${runs[j].id}.json'), encoded[j]),
+      ]);
+    }
+  }
 
   static bool _isEdited(Run run) =>
       run.metadata?[MetadataKeys.editedHere] == true;
@@ -1865,12 +1872,7 @@ class LocalRunStore extends ChangeNotifier {
         await _writeImportedHeartRate(id, series);
       }
     }
-    final encoded = await compute(_encodeRunFiles, stamped);
-    await Future.wait([
-      for (var i = 0; i < stamped.length; i++)
-        writeStringAtomic(
-            File('${_dir.path}/${stamped[i].id}.json'), encoded[i]),
-    ]);
+    await _writeRunFiles(stamped);
     for (final run in stamped) {
       _upsertSummary(run, synced: false);
     }
