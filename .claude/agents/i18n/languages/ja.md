@@ -113,7 +113,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | coach | コーチ; AI Coach = **AI コーチ** (`nav.coach`) | "AIコーチ" unspaced in 2 / 9 strings |
 | connect / disconnect an outside account that feeds runs in (Strava, Garmin; the Integrations page) | **連携する** / **連携を解除**, reconnect **再連携**, connected **連携済み** — 「Stravaの連携を解除しますか？」「連携済み · 最終同期 {time}」「Strava を再連携」 | settled 2026-12-26 (decisions § 3363), both surfaces: the page is 「連携」 and web already said it throughout; never 「接続を解除」 / 「接続済み」 for these (`cross_platform_terms.test.ts`). 接続 stays for a network, a server, a sensor (「再接続中」), and for an app given access to Threkir (「接続済みのアプリ」) or a Stripe account |
 | auto-pause | — | no catalogue string yet; build from 一時停止 (「ランを一時停止しました」) → 自動一時停止, and flag it as a new term |
-| kudos | **称賛** (`kudosGiveLabel` 「称賛する」, `profile.giveKudos`) | four renderings ship — inconsistency 1 |
+| kudos | **称賛** (`kudosGiveLabel` 「称賛する」, `socialFeed.giveKudos`) | four renderings ship — inconsistency 1 |
 | workout | ワークアウト; training トレーニング | |
 | `hike` activity type | **トレイルラン** (`activityTypeHike` / `activityType.hike`) | deliberate, not a mistranslation: the stored token is `hike` but the product shows it as "Trail run" in every locale since decisions § 547 / § 1155. Don't flag it or change it to ハイキング |
 | warm-up / cool-down / recovery | ウォームアップ / クールダウン / リカバリー | 回復 once on mobile |
@@ -133,7 +133,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | age band (the board filter and the consent statement) | **年齢区分** (already one term) | checked 2026-11-13; 年代別 stays for a race's own age category in results (`races.ageGroup`) |
 | name search (the profile search that 「名前検索に表示する」 controls, and that keeps under-18 accounts out) | **名前検索** everywhere, the DOB notes included | settled 2026-11-13 (#1374 round 2026-11-13b), both surfaces; never 公開ユーザー検索 / 人物検索 for it. 「人を検索」 stays for a field that searches people you follow or message |
 | a day count, a span of days, weeks, months or years, and a date | **no space** between the number (or `#`, `{n}`) and 日, 週間, か月, 年 or 月: 「#日」「{n}日前」「あと#日で終了」「最大{n}日」「直近90日」「#週間」「直近6か月」「最長1年前」「1月1日」「12月31日 22:00」 | settled 2026-11-13 (#1374 round 2026-11-13b), both surfaces; the last spaced ones on web (`challenges.*`, `notificationBell.daysAgo`, `trainingLoad.*`, `seasonPlanner.*`, the Strava lookback options, `coaching.roster.hrDriftHint`, `clubVerification.emailHint`) and the park-courses guide's dates moved. Every other counter follows the same rule since 2026-11-13c — see the next row |
-| "Nobody you follow has logged a public run in the last N days…" (`profile.feedNoActivityText`, `socialFeed.noActivityText`) | 「フォロー中の人は過去#日間に公開ランを記録していません。それより前のランは、各ランナーのプロフィールで見られます。」 | settled 2026-11-13 (#1374 round 2026-11-13b), both surfaces; the two keys share one English and now one Japanese |
+| "Nobody you follow has logged a public run in the last N days…" (`socialFeed.noActivityText`) | 「フォロー中の人は過去#日間に公開ランを記録していません。それより前のランは、各ランナーのプロフィールで見られます。」 | settled 2026-11-13 (#1374 round 2026-11-13b) |
 | a count with a counter or a Japanese unit word: 件, 回, 人, 名, 分, 秒, 時間, ポイント, マイル, 文字, つ, 点, 個, 枚, 本, 歳, 位, 周, セット, か所, 種類 | **no space on either side of the number** when the neighbour is Japanese: 「#件のラン」「{n}回連続で未実施」「未読{n}件」「約{minutes}分」「1つ以上」「2点以上」「#ポイント」「{min}文字以上」「#人のランナー」「{total}件中{shown}件」 · the space stays where the neighbour is Latin (「Pro 8回」「GPX ファイル」) and before a Latin unit symbol (「5.0 km」) | settled 2026-11-13 (#1374 round 2026-11-13c), web (mobile follows): about 120 web strings dropped a space here; `apps/web/src/lib/i18n/ja_counter_spacing.test.ts` fails a space between a number and any of these counters or the day/week/month/year units. Closes the counter half of inconsistency 7 |
 | a place on a period's board (a season's or a month's fastest) | **の** between the period and the rank: 「{season}年の{rank}位」「{month}の{rank}位」「{month}の{monthRank}位、{season}年の{seasonRank}位」 | settled 2026-11-17 (#1374 round 4, decisions § 2553), both surfaces; 「2027年3位」 reads as a date and 「11月 2位」 as two fragments. `ja_counter_spacing.test.ts` fails a 位 rank written straight after 年, 月 or a placeholder; マイル joined its counter list the same day to match the phone's guard |
 | race priority A / B / C (A is the goal race the plan peaks for, B a tune-up race raced properly (a short taper and a few easy days after it), C a training race run as part of training (a light easing either side) — docs/features/training.md § Race priority) | **A — 目標レース**, **B — 調整レース**, **C — 練習レース**; hint 「Bレースは本気で走る調整レース、Cレースは練習として走るレースです」 | settled 2026-11-13 (#1374 round 2026-11-13c), both surfaces: the workout editor's 「B — 重要なレース」「C — 調整レース」 contradicted the season planner and what the taper does. Never 重要 for B |
@@ -142,7 +142,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 ## Known inconsistencies (findings for the user — don't fix them in a batch)
 
 1. **kudos** has four renderings: "Kudos" (mobile `feedKudosUpdateFailed`,
-   `profileNotifKudos`), 「称賛」 (`kudosGiveLabel`, `profile.rescindKudos`),
+   `profileNotifKudos`), 「称賛」 (`kudosGiveLabel`, `socialFeed.rescindKudos`),
    「応援」 (web `login.bullet3`, `runSocial.signInToGiveKudos`), 「クドス」
    (web `onboarding.step6Hint`).
 2. **TTS register** — see Register.
