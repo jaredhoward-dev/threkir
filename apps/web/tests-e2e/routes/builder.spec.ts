@@ -1013,6 +1013,30 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(points).toHaveText('0');
 		// Empty-state onboarding card comes back once the route is cleared.
 		await expect(page.locator('.canvas-empty')).toBeVisible();
+		// Clear is disabled now, so focus is on the one action left.
+		await expect(page.getByRole('button', { name: 'Add point', exact: true })).toBeFocused();
+	});
+
+	test('taking the last point away moves focus to Add point, whichever control did it', async ({ page }) => {
+		await page.route('**/route/v1/**', (route) => route.fulfill({ status: 503, body: '{}' }));
+		await page.goto('/routes/new');
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 10_000 });
+		await waitForRouteBuilder(page);
+
+		const addPoint = page.getByRole('button', { name: 'Add point', exact: true });
+		const toolbar = page.locator('.toolbar-group .btn');
+		const rows = page.getByTestId('waypoint-list').locator('.waypoint-item');
+		for (const takeAway of [
+			() => toolbar.filter({ hasText: 'Undo' }).press('Enter'),
+			() => toolbar.filter({ hasText: 'Clear' }).press('Enter'),
+			() => rows.first().press('Delete'),
+		]) {
+			await addPoint.click();
+			await expect(rows).toHaveCount(1);
+			await takeAway();
+			await expect(rows).toHaveCount(0);
+			await expect(addPoint).toBeFocused();
+		}
 	});
 
 	test('Out & back doubles the point-to-point sequence', async ({ page }) => {
