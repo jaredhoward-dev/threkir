@@ -852,6 +852,7 @@ class _RunsScreenState extends State<RunsScreen>
 
     // A run the background task deleted meanwhile must not go up from here.
     await widget.runStore.syncDeletes();
+    await widget.runStore.adoptImports(userId);
     if (!mounted || _syncing) return;
     final unsynced = widget.runStore.unsyncedRuns;
     final blocked = widget.runStore.blockedCount;

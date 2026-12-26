@@ -87,6 +87,13 @@ class _Account extends ApiClient {
                 distanceMetres: (r['distance_m'] as num).toDouble(),
               ),
         ],
+        filledByRunId: {
+          for (final r in db.owned(db.runs, uid))
+            r['id'] as String: {
+              for (final key in kRunFillColumns)
+                if (r[key] != null) key,
+            },
+        },
         restoredAtByRunId: {
           for (final r in db.owned(db.runs, uid))
             if (r['metadata'] case {'restored_at': final String at})
@@ -126,6 +133,13 @@ class _Account extends ApiClient {
     }
     db.put(db.runs, row, uid);
     return true;
+  }
+
+  @override
+  Future<Set<String>?> fillRunRow(String id, Map<String, String> fill) async {
+    if (db.runs[id]?['user_id'] != uid) return null;
+    db.runs[id]!.addAll(fill);
+    return fill.keys.toSet();
   }
 
   @override
@@ -271,6 +285,98 @@ void main() {
       expect(db.owned(db.runs, uid), hasLength(3));
       expect(db.runs[copy.id]!['track_url'], '$uid/${copy.id}.json.gz');
     }
+  });
+
+  test('a copy edited since keeps every edit and only gains what it lacks',
+      () async {
+    for (final uid in [_alice, _ben]) {
+      final db = _Database();
+      final copy = restoredCopyId(uid, _run(1));
+      final edited = <String, dynamic>{
+        'id': copy,
+        'user_id': uid,
+        'external_id': 'csv:2026-06-01T06:00:00Z-1000-600',
+        'started_at': '2026-06-01T06:00:00Z',
+        'distance_m': 1200,
+        'duration_s': 700,
+        'activity_type': 'walk',
+        'is_dnf': true,
+        'is_public': false,
+        'metadata': {'title': 'My own title', 'notes': 'Windy'},
+      };
+      db.runs[copy] = {...edited};
+      final first = await into(db, uid);
+      expect(first.runsImported, 3);
+      expect(first.runsAlreadyHere, 0);
+      final after = {...db.runs[copy]!};
+      expect(after.remove('track_url'), '$uid/$copy.json.gz');
+      expect(db.routes, contains(after.remove('route_id')));
+      expect(after, edited);
+
+      final before = {...db.runs[copy]!};
+      final again = await into(db, uid);
+      expect(db.runs[copy], before);
+      expect(again.runsAlreadyHere, uid == _ben ? 3 : 1);
+      expect(again.warnings, isEmpty);
+    }
+  });
+
+  test('a copy with a map and a heart-rate file keeps its own', () async {
+    final db = _Database();
+    for (final n in [1, 2]) {
+      final copy = restoredCopyId(_alice, _run(n));
+      db.runs[copy] = {
+        'id': copy,
+        'user_id': _alice,
+        'started_at': '2026-06-0${n}T06:00:00Z',
+        'distance_m': 1000,
+        'track_url': '$_alice/$copy.json.gz',
+        'hr_series_url': '$_alice/$copy.hr.json.gz',
+        'route_id': 'my-route',
+      };
+    }
+    final before = {for (final e in db.runs.entries) e.key: {...e.value}};
+    final res = await into(db, _alice);
+    for (final e in before.entries) {
+      expect(db.runs[e.key], e.value);
+    }
+    expect(db.files, isEmpty);
+    expect(res.runsAlreadyHere, 2);
+    expect(res.tracksUploaded, 0);
+  });
+
+  test('a copy in Recently deleted is left there, not added under the first id',
+      () async {
+    for (final uid in [_alice, _ben]) {
+      final db = _Database()..trash.add(restoredCopyId(uid, _run(1)));
+      final res = await into(db, uid);
+      expect(res.runsInTrash, 1);
+      expect(res.runsImported, 2);
+      expect(db.owned(db.runs, uid), hasLength(2));
+      expect(db.files.where((f) => f.endsWith('.json.gz') && !f.contains('.hr.')),
+          isEmpty);
+    }
+  });
+
+  test('a CSV read signed out, taken up by the account, then its backup is one '
+      'run with its map', () async {
+    final db = _Database();
+    final store = LocalRunStore();
+    await store.init(
+        overrideDirectory: Directory('${dir.path}/runs')..createSync());
+    await store.save(CsvRunImporter.parse('id,started_at,distance_m,duration_s\n'
+            '${_run(1)},2026-06-01T06:00:00Z,1000,600\n')
+        .runs
+        .single);
+    await store.adoptImports(_alice);
+    final run = store.unsyncedRuns.single;
+    db.runs[run.id] = cm.runRowFromRun(run, userId: _alice).toJson()
+      ..remove('route_id')
+      ..remove('track_url');
+    final res = await into(db, _alice);
+    expect(res.warnings, isEmpty);
+    expect(db.owned(db.runs, _alice), hasLength(3));
+    expect(db.runs[run.id]!['track_url'], '$_alice/${run.id}.json.gz');
   });
 
   test('restoring the same file twice adds nothing the second time', () async {

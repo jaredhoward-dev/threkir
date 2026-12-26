@@ -147,6 +147,7 @@ Future<void> runBackgroundSyncCycle(
     debugPrint('Background sync route marker push failed: $e');
   }
   await store.syncDeletes();
+  if (api.userId case final user?) await store.adoptImports(user);
   final allUnsynced = store.pushableRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);
   final skippedForeignOwner = allUnsynced.length - unsyncedForOwner.length;

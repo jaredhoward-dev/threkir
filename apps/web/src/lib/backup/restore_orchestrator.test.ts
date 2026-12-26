@@ -85,6 +85,10 @@ function makeFakeBackend(): FakeBackend {
 			if (selective) throw selective;
 			return !fake.skipped.has(row.id as string);
 		},
+		async fillRun(id, fill) {
+			calls.push({ method: 'fillRun', arg: { id, fill } });
+			return true;
+		},
 		async uploadHeartRate(path, bytes) {
 			calls.push({ method: 'uploadHeartRate', arg: { path, byteLength: bytes.length } });
 		},
@@ -98,6 +102,7 @@ function makeFakeBackend(): FakeBackend {
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
 				restoredAtByRunId: new Map(),
+				filledByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
 				foodIds: new Set<string>()
