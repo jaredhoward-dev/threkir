@@ -314,6 +314,54 @@ test.describe('deletes in the app and Recently deleted', () => {
 		expect(await files(id)).toEqual([]);
 	});
 
+	// The app itself sees a paid donation and stops. A refunded one is in no
+	// figure the owner can read, so there only the database refuses.
+	for (const status of ['paid', 'refunded']) {
+		test(`run: Delete for good is refused while its fundraiser has a ${status} donation`, async () => {
+			const admin = getAdminClient();
+			const id = await plantRun('E2E donated run', 1);
+			let fundraiserId: string | undefined;
+			try {
+				const payouts = await admin.from('instructor_payout_accounts').upsert({
+					user_id: user.id,
+					stripe_connect_account_id: `acct_e2e_dt_${user.id.slice(0, 8)}`,
+					charges_enabled: true,
+				});
+				if (payouts.error) throw payouts.error;
+				const fundraiser = await admin
+					.from('fundraisers')
+					.insert({ owner_user_id: user.id, run_id: id, charity_name: 'Test Charity', title: 'E2E donated run', goal_cents: 50_000 })
+					.select('id')
+					.single();
+				if (fundraiser.error) throw fundraiser.error;
+				fundraiserId = fundraiser.data.id;
+				const donation = await admin.from('donations').insert({
+					fundraiser_id: fundraiserId,
+					owner_user_id: user.id,
+					amount_cents: 2_500,
+					refunded_cents: status === 'refunded' ? 2_500 : 0,
+					status,
+				});
+				if (donation.error) throw donation.error;
+				const before = await files(id);
+				expect(before).not.toEqual([]);
+
+				const dialog = await askAboutRun(id);
+				await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
+				await expect(page.getByTestId('toast-live-assertive')).toContainText('its fundraiser has received donations');
+
+				expect([await live('runs', id), await trashed(id)]).toEqual([1, 0]);
+				expect(await files(id)).toEqual(before);
+				const kept = await readRows('the donation', admin.from('donations').select('status').eq('fundraiser_id', fundraiserId));
+				expect(kept).toEqual([{ status }]);
+			} finally {
+				if (fundraiserId) await admin.from('donations').delete().eq('fundraiser_id', fundraiserId);
+				await deleteRun(id);
+				await admin.from('instructor_payout_accounts').delete().eq('user_id', user.id);
+			}
+		});
+	}
+
 	test('run: while only the runs switch is off, the dialog promises no restore', async ({ mockRoute }) => {
 		const id = await plantRun('E2E old way run', 1);
 		await mockRoute(page, MOVE, (route) => route.fulfill(SWITCHED_OFF));
