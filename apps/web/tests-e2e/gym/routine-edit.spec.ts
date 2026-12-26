@@ -116,6 +116,15 @@ test.describe('/gym/routines/[id]/edit', () => {
 		for (const id of routineIds.splice(0)) await admin.from('gym_routines').delete().eq('id', id);
 	});
 
+	test('removing an exercise by keyboard leaves focus on the next remove button', async ({ page }) => {
+		const r = await seed();
+		await openEditor(page, r);
+		const remove = page.getByRole('button', { name: 'Remove exercise' });
+		await remove.first().press('Enter');
+		await expect(page.getByTestId('routine-exercise')).toHaveCount(1);
+		await expect(remove).toBeFocused();
+	});
+
 	test('an edit shows on the routine page and leaves a logged workout as it was', async ({ page }) => {
 		const r = await seed();
 		const workoutId = await logged(r, {

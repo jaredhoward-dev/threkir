@@ -98,6 +98,20 @@ test.describe('/routes/[id] — condition reports (owner)', () => {
 		await expect(rows.first().locator('.condition-note')).toHaveText('Creek over the bridge');
 	});
 
+	test('the report form takes focus when it opens and gives it back on Cancel', async ({ page }) => {
+		routeId = await insertRoute(false);
+		await page.goto(`/routes/${routeId}`);
+
+		const open = page.getByRole('button', { name: 'Report condition' });
+		await open.focus();
+		await page.keyboard.press('Enter');
+		await expect(page.getByLabel('Condition')).toBeFocused();
+
+		await page.locator('.condition-composer').getByRole('button', { name: 'Cancel' }).press('Enter');
+		await expect(page.locator('.condition-composer')).toHaveCount(0);
+		await expect(open).toBeFocused();
+	});
+
 	test('a seeded report renders chip, severity and note', async ({ page }) => {
 		routeId = await insertRoute(false);
 		await insertCondition(routeId, USER_A.id, 'muddy', 'caution', 'Boggy in the dip');

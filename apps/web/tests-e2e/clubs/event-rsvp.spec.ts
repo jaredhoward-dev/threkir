@@ -75,6 +75,40 @@ test.describe('/clubs/[slug]/events/[id] — RSVP', () => {
 		await page.getByRole('button', { name: 'Maybe' }).click();
 	});
 
+	test('an RSVP by keyboard keeps focus on its button and sends once', async ({ page, mockRoute }) => {
+		const title = `e2e RSVP focus ${Date.now()}`;
+		eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			starts_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
+		});
+		let sent = 0;
+		let release = () => {};
+		const held = new Promise<void>((done) => (release = done));
+		await mockRoute(page, '**/rest/v1/event_attendees*', async (route) => {
+			if (route.request().method() === 'POST') {
+				sent += 1;
+				await held;
+			}
+			await route.fallback();
+		});
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		const going = page.locator('.rsvp-going');
+		await going.focus();
+		await page.keyboard.press('Enter');
+		await expect(going).toHaveAttribute('aria-disabled', 'true');
+		await expect(going).toBeFocused();
+		await page.keyboard.press('Enter');
+		release();
+
+		await expect(going).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+		await expect(going).toHaveAttribute('aria-disabled', 'false');
+		await expect(going).toBeFocused();
+		expect(sent).toBe(1);
+	});
+
 	test('rsvpEvent UPSERT contract: status changes overwrite the same row, never duplicate', async ({
 		page
 	}) => {

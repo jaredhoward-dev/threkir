@@ -195,8 +195,9 @@ test.describe('/clubs/[slug] — approval flow', () => {
 		await expect(page.locator('section.admin-card', { hasText: /Pending requests/ })).toHaveCount(0);
 
 		await page.unroute(pendingRead);
-		await failed.getByRole('button', { name: 'Retry' }).click();
+		await failed.getByRole('button', { name: 'Retry' }).press('Enter');
 		await expect(failed).toHaveCount(0);
+		await expect(page.locator('#main-content :focus')).toHaveCount(1);
 		await expect(
 			page.locator('section.admin-card', { hasText: /Pending requests/ })
 		).toContainText('Pending requests (1)', { timeout: 10_000 });

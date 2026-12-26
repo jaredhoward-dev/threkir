@@ -40,7 +40,8 @@ test.describe('/history — load failure', () => {
 
 		// Retry recovers — the second activities fetch is allowed through, so
 		// the timeline resolves and the error card clears.
-		await page.getByTestId('history-load-error-retry').click();
+		await page.getByTestId('history-load-error-retry').press('Enter');
 		await expect(page.getByTestId('history-load-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.locator('#main-content :focus')).toHaveCount(1);
 	});
 });
