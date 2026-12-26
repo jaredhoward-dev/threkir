@@ -600,6 +600,11 @@ SUPABASE_URL=http://127.0.0.1:24321 \
   go run .
 ```
 
+`TestDataExportFilters_AgainstTheStack` is the one test that needs a server: it
+runs the export's conditional `or` writes through a real PostgREST and skips
+without `WORKER_STACK_URL` and `WORKER_STACK_SERVICE_KEY`. The
+`e2e-web-exporthub` CI job sets both from its local stack.
+
 `main.go` auto-loads `.env.development` (committed, non-secret local
 defaults — the loopback Supabase URL + demo service-role key + `WORKER_ID=dev`)
 at startup, layered under a gitignored `.env.local` (your real keys) and the
