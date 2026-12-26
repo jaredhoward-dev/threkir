@@ -20,7 +20,7 @@
 	} from '#lib/core/data.ts';
 	import { fundraisingEnabled } from '#lib/social/fundraising_flag.ts';
 	import { toMinorUnits } from '#lib/format/minor_units.ts';
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import type { Fundraiser, FundraiserFeedEntry, FundraiserTotals } from '#lib/types.ts';
 
 	let { data }: { data: { id: string; donated: string | null } } = $props();
@@ -76,6 +76,9 @@
 		}
 	}
 
+	const TOTALS_FOCUS = ['[data-testid="fundraiser-totals-error"] button', '.thermometer-card [role="progressbar"]'];
+	const FEED_FOCUS = ['[data-testid="fundraiser-feed-error"] button', '#fundraiser-feed-heading'];
+
 	async function retryTotals() {
 		totalsFailed = false;
 		await refreshTotals();
@@ -85,6 +88,18 @@
 		feedFailed = false;
 		await refreshFeed();
 	}
+
+	// The poll after a donation can fill a panel and take its error away under a
+	// focused Retry, with no press for handsFocus to answer. A press empties the
+	// panel first, so a panel that has just filled was not filled by one.
+	let totalsErrorEl = $state<HTMLElement | null>(null);
+	let feedErrorEl = $state<HTMLElement | null>(null);
+	$effect.pre(() => {
+		if (!totalsFailed && totals !== undefined) void handsFocusOnLeave([totalsErrorEl], TOTALS_FOCUS);
+	});
+	$effect.pre(() => {
+		if (!feedFailed && feed !== undefined) void handsFocusOnLeave([feedErrorEl], FEED_FOCUS);
+	});
 
 	async function refreshTotalsFeed() {
 		await Promise.all([refreshTotals(), refreshFeed()]);
@@ -265,9 +280,9 @@
 
 		<section class="card thermometer-card">
 			{#if totalsFailed}
-				<p class="panel-error" role="alert" data-testid="fundraiser-totals-error">
+				<p bind:this={totalsErrorEl} class="panel-error" role="alert" data-testid="fundraiser-totals-error">
 					{m('fundraiser.totalsFailed')}
-					<button type="button" class="btn btn-secondary" onclick={handsFocus(retryTotals, ['[data-testid="fundraiser-totals-error"] button', '.thermometer-card [role="progressbar"]'])}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(retryTotals, TOTALS_FOCUS)}>
 						{m('fundraiser.retry')}
 					</button>
 				</p>
@@ -304,9 +319,9 @@
 		<section class="card feed-card">
 			<h2 id="fundraiser-feed-heading">{m('fundraiser.feedTitle')}</h2>
 			{#if feedFailed}
-				<p class="panel-error" role="alert" data-testid="fundraiser-feed-error">
+				<p bind:this={feedErrorEl} class="panel-error" role="alert" data-testid="fundraiser-feed-error">
 					{m('fundraiser.feedFailed')}
-					<button type="button" class="btn btn-secondary" onclick={handsFocus(retryFeed, ['[data-testid="fundraiser-feed-error"] button', '#fundraiser-feed-heading'])}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(retryFeed, FEED_FOCUS)}>
 						{m('fundraiser.retry')}
 					</button>
 				</p>

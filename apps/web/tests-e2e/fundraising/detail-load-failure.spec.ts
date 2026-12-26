@@ -158,6 +158,28 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 		await expect(page.locator('#fundraiser-feed-heading')).toBeFocused();
 	});
 
+	test('the poll after a donation hands focus on when it takes a focused Retry away', async ({ page, mockRoute }) => {
+		let failPanels = true;
+		for (const rpc of ['fundraiser_totals', 'fundraiser_feed']) {
+			await mockRoute(page, `**/rest/v1/rpc/${rpc}*`, async (route) => {
+				if (!failPanels) return route.fallback();
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: `simulated ${rpc} failure` }),
+				});
+			});
+		}
+		await page.clock.install();
+		await page.goto(`/fundraisers/${fundraiserId}?donated=1`);
+		const totalsRetry = page.getByTestId('fundraiser-totals-error').getByRole('button', { name: 'Retry' });
+		await totalsRetry.focus({ timeout: 15_000 });
+		failPanels = false;
+		await page.clock.runFor(1_500);
+		await expect(page.getByTestId('fundraiser-totals-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('progressbar')).toBeFocused();
+	});
+
 	test('a genuinely absent fundraiser still gets the not-found line', async ({ page }) => {
 		await page.goto('/fundraisers/00000000-0000-4000-8000-000000000000');
 
