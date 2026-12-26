@@ -29628,9 +29628,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count corridas têm fotos esperando, porque os mapas delas são grandes demais para serem salvos na sua conta. Abra cada corrida e toque em “$action”. Depois, escolha o mesmo arquivo de novo para adicionar as fotos.',
+          '$count corridas têm fotos pendentes, porque os mapas delas são grandes demais para serem salvos na sua conta. Abra cada corrida e toque em “$action”. Depois, escolha o mesmo arquivo de novo para adicionar as fotos.',
       one:
-          '$count corrida tem fotos esperando, porque o mapa dela é grande demais para ser salvo na sua conta. Abra a corrida e toque em “$action”. Depois, escolha o mesmo arquivo de novo para adicionar as fotos.',
+          '$count corrida tem fotos pendentes, porque o mapa dela é grande demais para ser salvo na sua conta. Abra a corrida e toque em “$action”. Depois, escolha o mesmo arquivo de novo para adicionar as fotos.',
     );
     return '$_temp0';
   }
