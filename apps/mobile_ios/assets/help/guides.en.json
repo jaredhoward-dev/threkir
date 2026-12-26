@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "If location is off or blocked when you start a run, the run screen says so and its **Settings** button takes you to the right place."
+            "text": "If location is off or blocked, the run screen says so before you start, and its **Turn on Location** or **Open settings** button takes you to the right place."
           }
         ]
       },
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Tap the big button in the middle of the bottom bar. It is named after your default activity, for example **Run**, and opens the Run page.",
-              "Tap **START**. The first time, your phone asks for location access: allow it, or the run records time only, with no distance or map.",
+              "Tap **START**. The first time, your phone asks for location access: allow it. If you refuse, no run starts. Tap **START** again and the app asks **Start without GPS?**, where **Record time only** starts a run with no map, distance or pace.",
               "A three-second countdown runs while the GPS warms up, then the clock starts."
             ]
           },

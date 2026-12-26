@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "Se a localização estiver desativada ou bloqueada quando você iniciar uma corrida, a tela de corrida avisa, e o botão **Configurações** dela leva você ao lugar certo."
+            "text": "Se a localização estiver desativada ou bloqueada, a tela de corrida avisa antes de você começar, e o botão **Ativar localização** ou **Abrir configurações** dela leva você ao lugar certo."
           }
         ]
       },
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Toque no botão grande no meio da barra inferior. Ele tem o nome da sua atividade padrão, por exemplo **Corrida**, e abre a página de corrida.",
-              "Toque em **INICIAR**. Na primeira vez, o celular pede acesso à localização: permita, senão a corrida grava só o tempo, sem distância nem mapa.",
+              "Toque em **INICIAR**. Na primeira vez, o celular pede acesso à localização: permita. Se você recusar, nenhuma corrida começa. Toque de novo em **INICIAR** e o app pergunta **Começar sem GPS?**, em que **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo.",
               "Uma contagem regressiva de três segundos corre enquanto o GPS se prepara, e então o cronômetro começa."
             ]
           },

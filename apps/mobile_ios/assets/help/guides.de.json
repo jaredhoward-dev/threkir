@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "Ist der Standort beim Start eines Laufs aus oder blockiert, weist der Laufbildschirm darauf hin, und seine Schaltfläche **Einstellungen** bringt dich an die richtige Stelle."
+            "text": "Ist der Standort aus oder blockiert, weist der Laufbildschirm schon vor dem Start darauf hin, und seine Schaltfläche **Standort einschalten** oder **Einstellungen öffnen** bringt dich an die richtige Stelle."
           }
         ]
       },
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Tippe auf die große Schaltfläche in der Mitte der unteren Leiste. Sie ist nach deiner Standardaktivität benannt, zum Beispiel **Laufen**, und öffnet die Laufseite.",
-              "Tippe auf **START**. Beim ersten Mal fragt dein Handy nach Zugriff auf deinen Standort: Erlaube ihn, sonst zeichnet der Lauf nur die Zeit auf, ohne Distanz und Karte.",
+              "Tippe auf **START**. Beim ersten Mal fragt dein Handy nach Zugriff auf deinen Standort: Erlaube ihn. Lehnst du ab, startet kein Lauf. Tippe erneut auf **START**, dann fragt die App **Ohne GPS starten?**, und **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Pace.",
               "Ein Countdown von drei Sekunden läuft, während sich das GPS einpendelt, dann startet die Uhr."
             ]
           },
