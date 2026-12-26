@@ -4,7 +4,8 @@
 /// sends nothing, and on becoming visible again the tick runs at once and the
 /// interval restarts: a tab brought back after a while catches up immediately
 /// instead of waiting out a full period. Returns the teardown, which a
-/// Svelte `$effect` returns so the poll stops on navigation.
+/// Svelte `$effect` returns so the poll stops on navigation. A tick may call it
+/// too (a poll with a cap): it then stays stopped.
 ///
 /// Framework-free with injectable timers so it is unit-testable under
 /// `npx tsx --test`.
@@ -31,9 +32,10 @@ export function startVisiblePoll(
 	deps: VisiblePollDeps = browserDeps()
 ): () => void {
 	let timer: unknown = null;
+	let ended = false;
 	const visible = () => deps.doc === null || deps.doc.visibilityState === 'visible';
 	const start = () => {
-		if (timer === null) timer = deps.setInterval(tick, ms);
+		if (!ended && timer === null) timer = deps.setInterval(tick, ms);
 	};
 	const stop = () => {
 		if (timer !== null) deps.clearInterval(timer);
@@ -52,6 +54,7 @@ export function startVisiblePoll(
 	if (visible()) start();
 	deps.doc?.addEventListener('visibilitychange', onVisibility);
 	return () => {
+		ended = true;
 		stop();
 		deps.doc?.removeEventListener('visibilitychange', onVisibility);
 	};
