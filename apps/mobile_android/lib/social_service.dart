@@ -2384,8 +2384,8 @@ class SocialService extends ChangeNotifier {
 
   /// The upcoming group runs on these park courses (issue #1627), for the
   /// course and park screens. Mirrors web `fetchCourseGroupRuns`: the
-  /// candidates come from `park_course_group_runs`, a one-off still ahead or
-  /// a series not past its until-date, already without the posted runs this
+  /// server's `park_course_group_runs` returns the runs with the soonest next
+  /// occurrence (decisions § 3365), already without the posted runs this
   /// reader is not shown (flag off, or blocked either way with the host);
   /// throws on a failed read of the runs or of the called-off occurrences.
   Future<CourseGroupRunList> fetchCourseGroupRuns(

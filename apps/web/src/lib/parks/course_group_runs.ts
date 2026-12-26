@@ -133,10 +133,10 @@ export function upcomingCourseGroupRuns(
 }
 
 /**
- * The upcoming group runs on these courses. The candidate set is a one-off
- * still ahead or a series not past its until-date, already without the posted
- * runs this reader is not shown, all decided on the server. Throws on a failed
- * read of the runs or of the called-off occurrences.
+ * The upcoming group runs on these courses. The server returns the runs with
+ * the soonest next occurrence, already without the posted runs this reader is
+ * not shown (decisions § 3365). Throws on a failed read of the runs or of the
+ * called-off occurrences.
  */
 export async function fetchCourseGroupRuns(
 	client: SupabaseClient<AppDatabase>,
