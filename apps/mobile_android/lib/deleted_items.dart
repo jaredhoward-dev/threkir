@@ -170,19 +170,28 @@ class DeleteNotKept implements Exception {
 /// for an item promised as restorable: that throws [DeleteNotKept]. Any other
 /// failure throws with the item untouched, so the queued delete is sent again.
 /// An item no longer there counts as deleted: another device got to it first,
-/// or the answer to this one was lost.
+/// or the answer to this one was lost. A run that moved on while it was being
+/// sent is asked for again, while [stillWanted], three times at most.
 Future<TrashMove> sendDelete(
   ApiClient api,
   DeletedItemKind kind,
   String id, {
   required DeletePromise promise,
   required Future<void> Function() permanently,
+  bool Function()? stillWanted,
 }) async {
   if (promise == DeletePromise.forGood) {
     // An older copy may be there from another device's delete.
     await api.deleteFromTrash(kind.wire, id);
   } else {
-    final answer = await api.moveToTrash(kind.wire, id);
+    var answer = await api.moveToTrash(kind.wire, id);
+    for (var tries = 1; answer == TrashMove.changed; tries++) {
+      if (tries == 3) throw RunDeleteRefusedException(id);
+      if (!(stillWanted?.call() ?? true)) {
+        throw const RunDeleteWithdrawnException();
+      }
+      answer = await api.moveToTrash(kind.wire, id);
+    }
     if (answer != TrashMove.off) return answer;
     recentlyDeletedSwitchOf(kind).sawOff();
     if (promise == DeletePromise.restorable) throw DeleteNotKept(kind);

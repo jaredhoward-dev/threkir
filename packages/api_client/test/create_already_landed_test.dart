@@ -15,6 +15,9 @@ class _FakeRest extends http.BaseClient {
   Map<String, dynamic>? saved;
   String saveStatus = 'saved';
 
+  /// What is in Recently deleted: an insert of one of these is skipped.
+  final trash = <String>{};
+
   /// A table whose next insert is lost on the way.
   String? failOn;
   int _id = 0;
@@ -30,6 +33,12 @@ class _FakeRest extends http.BaseClient {
     if (name == failOn) {
       failOn = null;
       throw http.ClientException('lost');
+    }
+    if (name == 'list_deleted_items') {
+      return _reply(request, [
+        for (final id in trash)
+          {'item_kind': 'gym_workout', 'item_id': id, 'deleted_at': _editedAt},
+      ]);
     }
     if (name == 'save_gym_routine') {
       saved = jsonDecode(body) as Map<String, dynamic>;
@@ -63,6 +72,7 @@ class _FakeRest extends http.BaseClient {
             'metadata': <String, dynamic>{},
             ...sent as Map<String, dynamic>,
           };
+          if (trash.contains(row['id'])) continue;
           final at = rows(name).indexWhere((r) => r['id'] == row['id']);
           if (at < 0) {
             rows(name).add(row);
@@ -340,6 +350,24 @@ void main() {
       rest.rows('gym_sets').clear();
       await create(draft: true);
       expect(names(), isEmpty);
+    });
+
+    test('one in Recently deleted is said to be there, and gets no sets',
+        () async {
+      rest.trash.add(_id);
+      await expectLater(create(), throwsA(isA<GymWorkoutInTrashException>()));
+      expect(rest.rows('gym_workouts'), isEmpty);
+      expect(names(), isEmpty);
+    });
+
+    test('a backup does not count one in Recently deleted as put back',
+        () async {
+      final row = {'id': _id, 'user_id': 'user-1', 'title': 'Leg day'};
+      await api.upsertGymWorkoutRowRaw(row);
+      expect(rest.rows('gym_workouts').single['title'], 'Leg day');
+      rest.rows('gym_workouts').clear();
+      rest.trash.add(_id);
+      await expectLater(api.upsertGymWorkoutRowRaw(row), throwsStateError);
     });
 
     test('a row of someone else\'s is not taken for this one', () async {

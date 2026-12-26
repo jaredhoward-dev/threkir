@@ -172,6 +172,20 @@ enum TrashMove {
 
   /// The `recently_deleted` switch is off, so nothing was done.
   off,
+
+  /// The run is not the version the move named, so nothing was done.
+  changed,
+}
+
+/// [ApiClient.createGymWorkout] saved nothing: the workout is in Recently
+/// deleted.
+class GymWorkoutInTrashException implements Exception {
+  const GymWorkoutInTrashException(this.workoutId);
+
+  final String workoutId;
+
+  @override
+  String toString() => 'GymWorkoutInTrashException';
 }
 
 
@@ -2411,16 +2425,17 @@ class ApiClient {
     }
   }
 
-  /// Delete a run of the caller's: its files, then its row, from the id alone,
-  /// so a queued delete does all of it even when the phone holds no copy.
+  /// Delete a run of the caller's from the id alone, so a queued delete does all
+  /// of it even when the phone holds no copy. The server deletes the row and
+  /// lists its files to be erased together, so a delete that is late, refused or
+  /// withdrawn leaves the run with its map (decisions § 3408).
   ///
   /// [stillWanted] is asked before each step. False stops it there, with a
   /// [RunDeleteWithdrawnException]: the runner has kept the run.
   ///
   /// Throws a [RunDeleteRefusedException] when the account changed on the way or
-  /// the run is still there after a delete that removed nothing, and a
-  /// [PostgrestException] of code 55006, with nothing removed, when the run's
-  /// fundraiser has donations.
+  /// the run kept changing, and a [PostgrestException] of code 55006 when the
+  /// run's fundraiser has donations. Nothing is removed then.
   Future<void> deleteRunById(
     String runId, {
     bool Function()? stillWanted,
@@ -2443,77 +2458,45 @@ class ApiClient {
     }
 
     await _refuseIfDonatedTo(runId);
-    step();
-    try {
-      _storedTracks.remove(_trackPath(userId, runId));
-      await _client.storage
-          .from(StorageBuckets.runs)
-          .remove(_runFilePaths(userId, runId));
-    } catch (e) {
-      // Best-effort — the row delete is more important than the file cleanup.
-    }
-
-    step();
-    try {
-      // Sweep both the original upload AND the worker-generated
-      // 512-wide thumbnail. Until the audit/storage pass landed,
-      // the sweep only removed `storage_path`; the thumbnail blob
-      // persisted in the bucket indefinitely (the run_photos row
-      // cascade-deleted, so the Storage SELECT policy gates the
-      // bytes, but the storage cost + latent footprint remained).
-      final photoRows = await _client
-          .from(RunPhotoRow.table)
-          .select(
-            '${RunPhotoRow.colStoragePath}, ${RunPhotoRow.colThumb512Path}',
-          )
-          .eq(RunPhotoRow.colRunId, runId);
-      final paths = <String>[];
-      for (final row in photoRows) {
-        final storage = row[RunPhotoRow.colStoragePath] as String?;
-        final thumb = row[RunPhotoRow.colThumb512Path] as String?;
-        if (storage != null && storage.isNotEmpty) paths.add(storage);
-        if (thumb != null && thumb.isNotEmpty) paths.add(thumb);
-      }
-      if (paths.isNotEmpty) {
-        step();
-        await _client.storage.from(StorageBuckets.runPhotos).remove(paths);
-      }
-    } on RunDeleteWithdrawnException {
-      rethrow;
-    } on RunDeleteRefusedException {
-      rethrow;
-    } catch (e) {
-      // Same best-effort posture as the track sweep above. Orphan
-      // photo bytes don't leak data after the row cascade — the
-      // Storage SELECT policy gates them — but they pay for storage
-      // until manually swept.
-    }
-
-    // Only the row as it is now: a delete that arrives late finds a run kept
-    // and uploaded since under a newer stamp and removes nothing (decisions
-    // § 3403). A job can move the stamp in between, so it is read again.
+    // A job can move the stamp between the read and the delete.
     for (var tries = 0; tries < 3; tries++) {
       step();
-      final row = await _client
-          .from(RunRow.table)
-          .select('${RunRow.colId}, ${RunRow.colUpdatedAt}')
-          .eq(RunRow.colId, runId)
-          .maybeSingle();
-      // Gone already or never uploaded, unless the session ended on the way
-      // and nobody could have read it.
-      sameUser();
-      if (row == null) return;
+      final version = await _runVersion(runId);
       step();
-      final stamp = row[RunRow.colUpdatedAt] as String?;
-      final delete =
-          _client.from(RunRow.table).delete().eq(RunRow.colId, runId);
-      final removed = await (stamp == null
-              ? delete.isFilter(RunRow.colUpdatedAt, null)
-              : delete.eq(RunRow.colUpdatedAt, stamp))
-          .select(RunRow.colId);
-      if (removed.isNotEmpty) return;
+      final answer = await _client.rpc('delete_run_for_good', params: {
+        'p_id': runId,
+        'p_expected_updated_at': ?version,
+      });
+      switch (answer) {
+        case 'deleted':
+          _storedTracks.remove(_trackPath(userId, runId));
+          return;
+        case 'not_found':
+          step();
+          // Never uploaded, or only its map was.
+          await removeFilesWithoutRun([runId]);
+          return;
+        case 'changed':
+          continue;
+        default:
+          throw FormatException('delete_run_for_good: unknown answer $answer');
+      }
     }
     throw RunDeleteRefusedException(runId);
+  }
+
+  /// The version a delete of a run names, so one that arrives after the run was
+  /// kept and uploaded again does nothing. A stamp no run has when it is not
+  /// there now; null for a row that was never stamped.
+  Future<String?> _runVersion(String runId) async {
+    final row = await _client
+        .from(RunRow.table)
+        .select(RunRow.colUpdatedAt)
+        .eq(RunRow.colId, runId)
+        .maybeSingle();
+    return row == null
+        ? '1970-01-01T00:00:00Z'
+        : row[RunRow.colUpdatedAt] as String?;
   }
 
   /// Fetch a single owned run by id, as a full domain [Run]. RLS scopes the
@@ -3705,7 +3688,12 @@ class ApiClient {
   }
 
   Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
-    await _client.from(GymWorkoutRow.table).upsert(row);
+    final saved = await _client
+        .from(GymWorkoutRow.table)
+        .upsert(row)
+        .select(GymWorkoutRow.colId);
+    // Skipped: it is in Recently deleted.
+    if (saved.isEmpty) throw StateError('gym workout not saved');
   }
 
   Future<void> upsertGymSetRowsRaw(List<Map<String, dynamic>> rows) async {
@@ -3801,7 +3789,9 @@ class ApiClient {
   /// Tracks this client stored whose run has not landed, by path, with what
   /// identifies their content. A run refused over its row keeps its stored
   /// track, so trying the row again does not send the same bytes again.
-  final Map<String, (int, int)> _storedTracks = {};
+  ///
+  /// Good for a day: the server erases a file no run has named for 30.
+  final Map<String, (int, int, DateTime)> _storedTracks = {};
 
   static String _trackPath(String userId, String runId) =>
       '$userId/$runId.json.gz';
@@ -3821,8 +3811,12 @@ class ApiClient {
     }
     final json = _trackBlobJson(usable);
     final path = _trackPath(userId, runId);
-    final content = (json.length, json.hashCode);
-    if (_storedTracks[path] == content) return path;
+    if (_storedTracks[path] case (final length, final hash, final at)
+        when length == json.length &&
+            hash == json.hashCode &&
+            DateTime.now().difference(at).abs() < const Duration(days: 1)) {
+      return path;
+    }
     final bytes = Uint8List.fromList(gzip.encode(utf8.encode(json)));
     // Storage refuses a blob past the bucket's own file_size_limit with a 413
     // whose only stable identity is an English message, and the drain retries
@@ -3854,7 +3848,7 @@ class ApiClient {
       if (e.statusCode == '413') throw tooLarge;
       rethrow;
     }
-    _storedTracks[path] = content;
+    _storedTracks[path] = (json.length, json.hashCode, DateTime.now());
     return path;
   }
 
@@ -10937,6 +10931,9 @@ class ApiClient {
   /// that is this create, landed earlier. It is finished if it was cut short,
   /// and returned as it stands, so a row whose `last_modified_at` is not
   /// [lastModifiedAt] was edited since.
+  ///
+  /// Throws a [GymWorkoutInTrashException], with nothing saved, when the
+  /// workout is in Recently deleted (decisions § 3408).
   Future<GymWorkoutRow> createGymWorkout({
     String? id,
     String? title,
@@ -10973,12 +10970,19 @@ class ApiClient {
       await _insertGymSets(workout.id, sets);
       return workout;
     }
-    final workout = GymWorkoutRow.fromJson(await _client
+    final stored = await _client
         .from(GymWorkoutRow.table)
         .select()
         .eq(GymWorkoutRow.colId, id!)
         .eq(GymWorkoutRow.colUserId, uid)
-        .single());
+        .maybeSingle();
+    if (stored == null) {
+      if ((await _trashedIds('gym_workout')).contains(id)) {
+        throw GymWorkoutInTrashException(id);
+      }
+      throw StateError('gym workout not saved');
+    }
+    final workout = GymWorkoutRow.fromJson(stored);
     // A session carried on elsewhere writes its whole set list on every save,
     // so none there is what it says.
     final bag = workout.metadata;
@@ -11427,11 +11431,21 @@ class ApiClient {
 
   /// Puts one of the runner's own items in the trash, where it stays 28 days.
   /// Any failure but the switch being off throws, and nothing has moved.
-  Future<TrashMove> moveToTrash(String kind, String id) async {
+  ///
+  /// A run goes only as the version read just before; [TrashMove.changed] says
+  /// it moved on in between, and the caller asks again if it still wants to.
+  Future<TrashMove> moveToTrash(String kind, String id) async =>
+      _moveToTrash(kind, id, kind == 'run' ? await _runVersion(id) : null);
+
+  Future<TrashMove> _moveToTrash(
+      String kind, String id, String? expectedUpdatedAt) async {
     final Object? answer;
     try {
-      answer = await _client
-          .rpc('move_to_trash', params: {'p_kind': kind, 'p_id': id});
+      answer = await _client.rpc('move_to_trash', params: {
+        'p_kind': kind,
+        'p_id': id,
+        'p_expected_updated_at': ?expectedUpdatedAt,
+      });
     } on PostgrestException catch (e) {
       if (e.code == _recentlyDeletedOffCode) return TrashMove.off;
       rethrow;
@@ -11439,6 +11453,7 @@ class ApiClient {
     return switch (answer) {
       'moved' => TrashMove.moved,
       'not_found' => TrashMove.notFound,
+      'changed' => TrashMove.changed,
       _ => throw FormatException('move_to_trash: unknown answer $answer'),
     };
   }
@@ -11473,7 +11488,8 @@ class ApiClient {
   /// nothing (decisions § 3237).
   Future<bool?> recentlyDeletedRunsOn() async {
     try {
-      return await moveToTrash('run', '00000000-0000-0000-0000-000000000000') !=
+      return await _moveToTrash(
+              'run', '00000000-0000-0000-0000-000000000000', null) !=
           TrashMove.off;
     } catch (_) {
       return null;
@@ -11482,7 +11498,9 @@ class ApiClient {
 
   /// The runner's runs that are in Recently deleted. Empty while the switch is
   /// off; throws when it could not be read.
-  Future<Set<String>> trashedRunIds() async {
+  Future<Set<String>> trashedRunIds() => _trashedIds('run');
+
+  Future<Set<String>> _trashedIds(String kind) async {
     const page = 200;
     final out = <String>{};
     String? before;
@@ -11496,7 +11514,7 @@ class ApiClient {
         rethrow;
       }
       for (final row in rows) {
-        if (row['item_kind'] == 'run') out.add(row['item_id'] as String);
+        if (row['item_kind'] == kind) out.add(row['item_id'] as String);
       }
       if (rows.length < page) return out;
       before = rows.last['deleted_at'] as String;
@@ -11506,11 +11524,17 @@ class ApiClient {
   /// Brings [runId] back from Recently deleted. True when it is back, now or
   /// already; false when it is not there to restore. Throws when something
   /// saved since has its place, or the server did not answer.
-  Future<bool> restoreTrashedRun(String runId) async {
+  Future<bool> restoreTrashedRun(String runId) => _restoreTrashed('run', runId);
+
+  /// [restoreTrashedRun] for a gym workout.
+  Future<bool> restoreTrashedGymWorkout(String id) =>
+      _restoreTrashed('gym_workout', id);
+
+  Future<bool> _restoreTrashed(String kind, String id) async {
     final Object? answer;
     try {
       answer = await _client.rpc('restore_deleted_item',
-          params: {'p_kind': 'run', 'p_id': runId});
+          params: {'p_kind': kind, 'p_id': id});
     } on PostgrestException catch (e) {
       if (e.code == _recentlyDeletedOffCode) return false;
       rethrow;

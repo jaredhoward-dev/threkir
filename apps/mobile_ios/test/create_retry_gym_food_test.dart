@@ -26,6 +26,21 @@ class _Server extends ApiClient {
   final sets = <String, List<String>>{};
   final foods = <String, Map<String, dynamic>>{};
 
+  /// Recently deleted: a create of one of these saves nothing.
+  final trash = <String, Map<String, dynamic>>{};
+
+  void trashed(String id) => trash[id] = workouts.remove(id)!;
+
+  @override
+  Future<bool> restoreTrashedGymWorkout(String id) async {
+    calls.add('restore');
+    if (readsDown) throw const SocketException('offline');
+    final row = trash.remove(id);
+    if (row == null) return false;
+    workouts[id] = row;
+    return true;
+  }
+
   Future<void> _answer() async {
     if (!sent.isCompleted) sent.complete();
     await hold?.future;
@@ -49,6 +64,7 @@ class _Server extends ApiClient {
     List<GymSetInput> sets = const [],
   }) async {
     calls.add('create');
+    if (trash.containsKey(id)) throw GymWorkoutInTrashException(id!);
     if (!workouts.containsKey(id)) {
       workouts[id!] = {
         'id': id,
@@ -277,6 +293,38 @@ void main() {
       server.readsDown = false;
       await store.syncWithServer(server);
       expect(store.byId(id)!.row['title'], 'From an app');
+    });
+
+    test('deleted elsewhere meanwhile, it goes from here too', () async {
+      await lost();
+      server.trashed(id);
+      await store.syncWithServer(server);
+      expect(server.calls, ['create']);
+      expect(server.workouts, isEmpty);
+      expect(server.trash.keys, [id]);
+      for (final s in [store, await open()]) {
+        expect(s.byId(id), isNull);
+        expect(s.hasPending, isFalse);
+      }
+    });
+
+    test('deleted elsewhere but edited here since: restored with the edit',
+        () async {
+      await lost();
+      server.trashed(id);
+      await store.updateLocal(id, title: 'Mine', sets: [_set('Row')]);
+      server.readsDown = true;
+      await store.syncWithServer(server);
+      expect(store.byId(id)!.row['title'], 'Mine');
+      expect(store.byId(id)!.syncState, SyncState.pendingCreate);
+
+      server.readsDown = false;
+      final reopened = await open();
+      await reopened.syncWithServer(server);
+      expect(server.trash, isEmpty);
+      expect(server.workouts[id]!['title'], 'Mine');
+      expect(server.sets[id], ['Row']);
+      expect(reopened.byId(id)!.syncState, SyncState.synced);
     });
 
     test('settles without a read when nothing was edited', () async {
