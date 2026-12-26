@@ -389,13 +389,17 @@ test('run delete sites sweep the smoothed-position sidecar with the track', () =
 		/smoothedSidecarPath\(run\.user_id, id\)[\s\S]*?from\(BUCKETS\.runs\)\.remove\(orphanPaths\)/,
 		'eraseRun (web) must add smoothedSidecarPath(user_id, id) to the runs-bucket removal.',
 	);
-	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,
-	);
+	const source = read('../../packages/api_client/lib/src/api_client.dart');
+	const apiClient = source.match(/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/);
 	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
 	assert.match(
+		source.match(/static List<String> _runFilePaths\([\s\S]*?\];/)?.[0] ?? '',
+		/smoothedSidecarPath\(userId, runId\)/,
+		'_runFilePaths must name the smoothed sidecar.',
+	);
+	assert.match(
 		apiClient![0],
-		/smoothedSidecarPath\(userId, runId\)[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
+		/StorageBuckets\.runs\)\s*\.remove\(_runFilePaths\(userId, runId\)\)/,
 		'api_client.dart#deleteRunById must remove smoothedSidecarPath(userId, runId) from the runs bucket too.',
 	);
 });
@@ -412,18 +416,23 @@ test('run delete sites sweep the map-matched track with the track', () => {
 		/\.matched\.json\.gz`[\s\S]*?from\(BUCKETS\.runs\)\.remove\(orphanPaths\)/,
 		'eraseRun (web) must add `{user_id}/{run_id}.matched.json.gz` to the runs-bucket removal.',
 	);
-	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,
-	);
+	const source = read('../../packages/api_client/lib/src/api_client.dart');
+	const apiClient = source.match(/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/);
 	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
 	assert.match(
 		apiClient![0],
-		/\.matched\.json\.gz'[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
-		'api_client.dart#deleteRunById must remove the map-matched track from the runs bucket too.',
+		/StorageBuckets\.runs\)\s*\.remove\(_runFilePaths\(userId, runId\)\)/,
+		'api_client.dart#deleteRunById must remove every path of _runFilePaths.',
+	);
+	const paths = source.match(/static List<String> _runFilePaths\([\s\S]*?\];/)?.[0] ?? '';
+	assert.match(
+		paths,
+		/\.matched\.json\.gz'/,
+		'_runFilePaths must name the map-matched track.',
 	);
 	assert.match(
-		apiClient![0],
-		/_trackPath\(userId, runId\)[\s\S]*?\.hr\.json\.gz'[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
+		paths,
+		/_trackPath\(userId, runId\)[\s\S]*?\.hr\.json\.gz'/,
 		'api_client.dart#deleteRunById must remove the track and the heart rate file from the id alone: a queued delete holds no row to read them from.',
 	);
 });

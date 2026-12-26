@@ -44,6 +44,9 @@ Future<bool> sendRunDelete(
         if (api.userId != user || still.containsKey(id)) {
           throw RunDeleteRefusedException(id);
         }
+        if (!stillWanted()) throw const RunDeleteWithdrawnException();
+        // A run whose map went up and whose row never did has only its files.
+        await api.removeFilesWithoutRun([id]);
       },
       user: api.userId,
       answered: _answered,
