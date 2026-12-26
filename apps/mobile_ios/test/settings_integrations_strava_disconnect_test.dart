@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -20,21 +22,27 @@ class _FakeApi extends ApiClient {
   Object? failure;
   DisconnectOutcome outcome = DisconnectOutcome.done;
   bool connected = true;
+  bool failReread = false;
+  Completer<void>? gate;
+  String? user = 'u1';
   final List<String> disconnects = [];
 
   @override
-  String? get userId => 'u1';
+  String? get userId => user;
 
   @override
-  Future<List<IntegrationRow>> fetchIntegrations() async => [
-        if (connected)
-          IntegrationRow(
-            id: 'i1',
-            userId: 'u1',
-            provider: 'strava',
-            lastSyncAt: DateTime.utc(2026, 5, 10, 8),
-          ),
-      ];
+  Future<List<IntegrationRow>> fetchIntegrations() async {
+    if (failReread && disconnects.isNotEmpty) throw Exception('offline');
+    return [
+      if (connected)
+        IntegrationRow(
+          id: 'i1',
+          userId: 'u1',
+          provider: 'strava',
+          lastSyncAt: DateTime.utc(2026, 5, 10, 8),
+        ),
+    ];
+  }
 
   @override
   Future<int> countStravaTracksOwed() async => 0;
@@ -42,6 +50,7 @@ class _FakeApi extends ApiClient {
   @override
   Future<DisconnectOutcome> disconnectIntegration(String provider) async {
     disconnects.add(provider);
+    await gate?.future;
     final f = failure;
     if (f != null) throw f;
     connected = false;
@@ -184,5 +193,72 @@ void main() {
     expect(launched, [kStravaAppsUrl]);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(AppMenuButton), findsNothing);
+  });
+
+  testWidgets('a failed re-read does not leave the tile connected',
+      (tester) async {
+    final api = _FakeApi()..failReread = true;
+    final l10n = await _pump(tester, api);
+    await _disconnect(tester, l10n);
+
+    expect(find.text(l10n.integrationsStravaDisconnected), findsOneWidget);
+    expect(find.byType(AppMenuButton), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  group('leaving the screen before Strava answers', () {
+    Future<(AppLocalizations, _FakeApi)> leaveMidDisconnect(
+        WidgetTester tester) async {
+      final api = _FakeApi()
+        ..outcome = DisconnectOutcome.grantMayRemain
+        ..gate = Completer<void>();
+      final l10n = await _pump(tester, api);
+      await _disconnect(tester, l10n);
+      expect(api.disconnects, ['strava']);
+
+      unawaited(tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pushReplacement(MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('elsewhere')))));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsIntegrationsScreen), findsNothing);
+      return (l10n, api);
+    }
+
+    testWidgets('still says the app may be listed, and opens the page',
+        (tester) async {
+      final launched = <String>[];
+      const channel = MethodChannel('plugins.flutter.io/url_launcher');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+          (call) async {
+        if (call.method == 'launch') {
+          launched.add((call.arguments as Map)['url'] as String);
+        }
+        return true;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+
+      final (l10n, api) = await leaveMidDisconnect(tester);
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.integrationsStravaGrantBody), findsOneWidget);
+      await tester.tap(find.text(l10n.integrationsStravaGrantOpen));
+      await tester.pumpAndSettle();
+      expect(launched, [kStravaAppsUrl]);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('elsewhere'), findsOneWidget);
+    });
+
+    testWidgets('says nothing to another account', (tester) async {
+      final (_, api) = await leaveMidDisconnect(tester);
+      api.user = 'u2';
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+    });
   });
 }

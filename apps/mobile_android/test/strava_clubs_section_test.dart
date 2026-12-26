@@ -308,6 +308,10 @@ void main() {
       StravaClubLinkError.rateLimited,
       (AppLocalizations l) => l.stravaClubsErrRateLimited('about 8 minutes')
     ),
+    (
+      StravaClubLinkError.notConfigured,
+      (AppLocalizations l) => l.integrationsStravaErrNotConfigured
+    ),
   ]) {
     testWidgets(
         'a link Strava could not answer (${reason.name}) says Strava is the '
@@ -563,6 +567,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(api.listCalls, 2);
     expect(_row(_stravaClubId), findsOneWidget);
+  });
+
+  testWidgets('a list Strava throttled names the wait beside Retry',
+      (tester) async {
+    final l = await _l10n();
+    final api = _FakeApi(const StravaClubLinkFailure(
+        StravaClubLinkError.rateLimited,
+        retryAfterS: 450));
+    await _pump(tester, api);
+
+    expect(find.text(l.stravaClubsErrRateLimited('about 8 minutes')),
+        findsOneWidget);
+    expect(find.text(l.stravaClubsLoadError), findsNothing);
+    expect(find.text(l.errorStateRetry), findsOneWidget);
+
+    api.listed = Exception('network');
+    await tester.tap(find.text(l.errorStateRetry));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text(l.stravaClubsLoadError), findsOneWidget);
+    expect(find.text(l.stravaClubsErrRateLimited('about 8 minutes')),
+        findsNothing);
   });
 
   testWidgets('a dead grant asks the runner to reconnect', (tester) async {

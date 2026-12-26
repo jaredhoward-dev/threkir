@@ -114,6 +114,14 @@ test('Strava being down or busy is told apart from a refused link', () => {
 	assert.equal(stravaClubLinkError('strava_rate_limited'), 'rate_limited');
 });
 
+test('unset server credentials are named, not read as a refused link', () => {
+	assert.equal(stravaClubLinkError('strava_not_configured'), 'not_configured');
+	assert.equal(
+		STRAVA_CLUB_LINK_ERROR_KEYS.not_configured,
+		'settingsIntegrations.stravaErrNotConfigured',
+	);
+});
+
 test('every locale words an outage and a throttle apart from a refused link', () => {
 	const locales: Record<string, Record<string, string>> = { en, de, es, fr, ja, 'pt-BR': ptBR, 'pt-PT': ptPT };
 	for (const [name, catalogue] of Object.entries(locales)) {

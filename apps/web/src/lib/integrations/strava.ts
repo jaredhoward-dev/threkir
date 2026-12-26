@@ -134,12 +134,18 @@ export async function countStravaTracksOwed(userId: string): Promise<number | nu
 
 /// The signed-in runner's own Strava clubs (decisions § 1959). Only called
 /// where `isStravaConfigured()` holds; not being connected comes back as a
-/// status, so the caller renders nothing rather than an error.
+/// status, so the caller renders nothing rather than an error. A refusal the
+/// function names throws `StravaClubLinkFailure`, with the wait when Strava
+/// throttled the read.
 export async function fetchMyStravaClubs(): Promise<StravaClubsResult> {
 	const { data, error } = await supabase.functions.invoke('strava-clubs', {
 		body: { action: 'list' },
 	});
-	if (error) throw new Error(await edgeFunctionErrorMessage(error, 'strava_clubs_failed'));
+	if (error) {
+		const failure = await stravaClubsRefusal(error);
+		if (failure.reason !== 'generic') throw failure;
+		throw new Error(await edgeFunctionErrorMessage(error, 'strava_clubs_failed'));
+	}
 	return parseStravaClubsResult(data);
 }
 
@@ -153,6 +159,14 @@ export class StravaClubLinkFailure extends Error {
 	}
 }
 
+async function stravaClubsRefusal(fnError: unknown): Promise<StravaClubLinkFailure> {
+	const body = await edgeFunctionErrorBody(fnError);
+	return new StravaClubLinkFailure(
+		stravaClubLinkError(typeof body?.error === 'string' ? body.error : null),
+		stravaRetryAfterS(body?.retry_after_s),
+	);
+}
+
 /// Record that a Threkir club IS this Strava club. The function checks on
 /// Strava that the caller administers the Strava club, and in SQL that they
 /// administer the Threkir one; a refusal throws `StravaClubLinkFailure`
@@ -161,12 +175,7 @@ export async function linkStravaClub(clubId: string, stravaClubId: number): Prom
 	const { error } = await supabase.functions.invoke('strava-clubs', {
 		body: { action: 'link', club_id: clubId, strava_club_id: stravaClubId },
 	});
-	if (!error) return;
-	const body = await edgeFunctionErrorBody(error);
-	throw new StravaClubLinkFailure(
-		stravaClubLinkError(typeof body?.error === 'string' ? body.error : null),
-		stravaRetryAfterS(body?.retry_after_s),
-	);
+	if (error) throw await stravaClubsRefusal(error);
 }
 
 /// Clear a club's Strava link. Needs no Strava call, so it is a plain RPC

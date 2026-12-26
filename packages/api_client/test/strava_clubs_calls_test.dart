@@ -87,8 +87,45 @@ void main() {
       await expectLater(api.fetchMyStravaClubs(), throwsFormatException);
     });
 
-    test('a failed call throws', () async {
-      fake.answerByPath[_fnPath] = (503, {'error': 'strava_unavailable'});
+    test('a refusal the function names carries its reason and wait', () async {
+      for (final (status, body, reason, wait) in [
+        (
+          503,
+          {'error': 'strava_rate_limited', 'retry_after_s': 450},
+          StravaClubLinkError.rateLimited,
+          450
+        ),
+        (
+          503,
+          {'error': 'strava_rate_limited', 'retry_after_s': null},
+          StravaClubLinkError.rateLimited,
+          null
+        ),
+        (
+          503,
+          {'error': 'strava_not_configured'},
+          StravaClubLinkError.notConfigured,
+          null
+        ),
+        (
+          502,
+          {'error': 'strava_unavailable'},
+          StravaClubLinkError.unavailable,
+          null
+        ),
+      ]) {
+        fake.answerByPath[_fnPath] = (status, body);
+        await expectLater(
+          api.fetchMyStravaClubs(),
+          throwsA(isA<StravaClubLinkFailure>()
+              .having((f) => f.reason, 'reason', reason)
+              .having((f) => f.retryAfterS, 'retryAfterS', wait)),
+        );
+      }
+    });
+
+    test('any other failed call throws as it came', () async {
+      fake.answerByPath[_fnPath] = (500, {'error': 'internal'});
       await expectLater(
           api.fetchMyStravaClubs(), throwsA(isA<FunctionException>()));
     });
@@ -117,6 +154,7 @@ void main() {
       (400, 'strava_not_connected', StravaClubLinkError.reconnect),
       (503, 'strava_unavailable', StravaClubLinkError.unavailable),
       (503, 'strava_rate_limited', StravaClubLinkError.rateLimited),
+      (503, 'strava_not_configured', StravaClubLinkError.notConfigured),
       (500, 'link_failed', StravaClubLinkError.generic),
     ]) {
       test('a $status $code refusal names ${reason.name}', () async {

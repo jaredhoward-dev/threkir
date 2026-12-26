@@ -26,7 +26,7 @@
 		isStravaConfigured,
 		countStravaTracksOwed,
 	} from '#lib/integrations/strava.ts';
-	import { STRAVA_APPS_URL } from '#lib/integrations/strava_disconnect.ts';
+	import { stravaGrantNotice } from '#lib/integrations/strava_grant_notice.svelte.ts';
 	import { isStravaOAuthCallback } from '#lib/integrations/strava_oauth_callback.ts';
 	import {
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
@@ -38,6 +38,7 @@
 	import { importGarminBundle, type GarminZipProgress } from '#lib/integrations/garmin-zip.ts';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import StravaGrantDialog from '#lib/components/StravaGrantDialog.svelte';
 	import StravaImportResult from '#lib/components/StravaImportResult.svelte';
 	import ImportFailureReport from '#lib/components/ImportFailureReport.svelte';
 	import { newImportFailureLog, type ImportFailureLog } from '#lib/integrations/import_failures.ts';
@@ -110,7 +111,6 @@
 	// rather than by index: the rendered list is now a filtered view of the
 	// catalogue, so an index into it means nothing to `integrations`.
 	let confirmingDisconnect = $state<string | null>(null);
-	let stravaGrantMayRemain = $state(false);
 
 	async function refreshIntegrations() {
 		const saved = await fetchIntegrations();
@@ -219,6 +219,7 @@
 		const item = uiFor(provider);
 		confirmingDisconnect = null;
 		item.loading = true;
+		const ownerId = auth.user?.id ?? null;
 		try {
 			const outcome = await disconnectIntegration(item.provider);
 			item.connected = false;
@@ -226,8 +227,9 @@
 			if (item.provider === 'strava') {
 				// A dialog, not a toast or a line on the card: there is something
 				// left for the runner to do, and the card itself leaves on a build
-				// with no Strava keys.
-				if (outcome === 'grant_may_remain') stravaGrantMayRemain = true;
+				// with no Strava keys. The root layout draws it, so it is still
+				// said when the runner has left this page.
+				if (outcome === 'grant_may_remain') stravaGrantNotice.show(ownerId, StravaGrantDialog);
 				else showToast(m('settingsIntegrations.stravaDisconnected'), 'success');
 			}
 		} catch (err) {
@@ -700,20 +702,6 @@
 	danger
 	onconfirm={performDisconnect}
 	oncancel={() => (confirmingDisconnect = null)}
-/>
-
-<ConfirmDialog
-	open={stravaGrantMayRemain}
-	title={m('settingsIntegrations.stravaGrantTitle')}
-	message={m('settingsIntegrations.stravaGrantBody')}
-	confirmLabel={m('settingsIntegrations.stravaGrantOpen')}
-	cancelLabel={m('modal.close')}
-	onconfirm={() => {
-		window.open(STRAVA_APPS_URL, '_blank', 'noopener');
-		stravaGrantMayRemain = false;
-	}}
-	oncancel={() => (stravaGrantMayRemain = false)}
-	data-testid="strava-grant-dialog"
 />
 
 <style>

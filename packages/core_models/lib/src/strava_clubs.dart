@@ -189,11 +189,13 @@ StravaClubSetup stravaClubSetup(StravaClub club) => (
       stravaClubId: club.stravaClubId,
     );
 
-/// The edge function's refusal codes the clubs screen explains in words.
+/// The edge function's refusal codes the clubs screen explains in words, for a
+/// link and for the list.
 enum StravaClubLinkError {
   stravaAdminRequired,
   stravaClubAlreadyLinked,
   notClubAdmin,
+  notConfigured,
   reconnect,
   unavailable,
   rateLimited,
@@ -208,6 +210,8 @@ StravaClubLinkError stravaClubLinkError(String? code) {
       return StravaClubLinkError.stravaClubAlreadyLinked;
     case 'not_club_admin':
       return StravaClubLinkError.notClubAdmin;
+    case 'strava_not_configured':
+      return StravaClubLinkError.notConfigured;
     case 'refresh_failed':
     case 'strava_not_connected':
       return StravaClubLinkError.reconnect;
@@ -220,13 +224,13 @@ StravaClubLinkError stravaClubLinkError(String? code) {
   }
 }
 
-/// A link or unlink the server refused, naming which refusal.
+/// A link, unlink or list the server refused, naming which refusal.
 class StravaClubLinkFailure implements Exception {
   const StravaClubLinkFailure(this.reason, {this.retryAfterS});
 
   final StravaClubLinkError reason;
 
-  /// Seconds until Strava takes requests again, when it throttled the link
+  /// Seconds until Strava takes requests again, when it throttled the call
   /// and the function could tell.
   final int? retryAfterS;
 
