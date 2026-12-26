@@ -9945,6 +9945,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingFieldOrder => 'Reihenfolge der Übungen';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Reihenfolge der Lebensmittel';
 
   @override

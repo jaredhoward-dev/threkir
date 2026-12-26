@@ -2580,6 +2580,7 @@
   "waitingFieldPerServing": "Uma porção",
   "waitingFieldWater": "Total do dia",
   "waitingFieldOrder": "Ordem dos exercícios",
+  "waitingFieldTempo": "Tempo",
   "waitingFieldFoodOrder": "Ordem dos alimentos",
   "waitingFieldOther": "Outro detalhe",
   "waitingFieldWorkoutsKept": "Treinos registados que ficam",

@@ -15036,6 +15036,12 @@ abstract class AppLocalizations {
   /// **'Order of exercises'**
   String get waitingFieldOrder;
 
+  /// Waiting for you: how fast each rep of a gym set is done; a code such as 3110 follows it
+  ///
+  /// In en, this message translates to:
+  /// **'Tempo'**
+  String get waitingFieldTempo;
+
   /// Waiting for you: field: the order the foods of a saved meal are listed in
   ///
   /// In en, this message translates to:

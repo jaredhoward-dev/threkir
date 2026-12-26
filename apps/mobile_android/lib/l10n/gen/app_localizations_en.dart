@@ -9831,6 +9831,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingFieldOrder => 'Order of exercises';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Order of foods';
 
   @override

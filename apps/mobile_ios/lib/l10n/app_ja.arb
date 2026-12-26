@@ -2580,6 +2580,7 @@
   "waitingFieldPerServing": "1人前",
   "waitingFieldWater": "1日の合計",
   "waitingFieldOrder": "種目の順番",
+  "waitingFieldTempo": "テンポ",
   "waitingFieldFoodOrder": "食品の順番",
   "waitingFieldOther": "その他の項目",
   "waitingFieldWorkoutsKept": "残る記録済みワークアウト",

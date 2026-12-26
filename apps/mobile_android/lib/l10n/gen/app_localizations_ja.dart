@@ -9182,6 +9182,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingFieldOrder => '種目の順番';
 
   @override
+  String get waitingFieldTempo => 'テンポ';
+
+  @override
   String get waitingFieldFoodOrder => '食品の順番';
 
   @override

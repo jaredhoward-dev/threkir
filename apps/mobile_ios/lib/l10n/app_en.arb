@@ -12869,6 +12869,10 @@
   "@waitingFieldOrder": {
     "description": "Waiting for you: field: the order the exercises are done in"
   },
+  "waitingFieldTempo": "Tempo",
+  "@waitingFieldTempo": {
+    "description": "Waiting for you: how fast each rep of a gym set is done; a code such as 3110 follows it"
+  },
   "waitingFieldFoodOrder": "Order of foods",
   "@waitingFieldFoodOrder": {
     "description": "Waiting for you: field: the order the foods of a saved meal are listed in"

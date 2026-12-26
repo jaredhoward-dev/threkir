@@ -9941,6 +9941,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingFieldOrder => 'Ordem dos exercícios';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Ordem dos alimentos';
 
   @override
@@ -38741,6 +38744,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get waitingFieldOrder => 'Ordem dos exercícios';
+
+  @override
+  String get waitingFieldTempo => 'Tempo';
 
   @override
   String get waitingFieldFoodOrder => 'Ordem dos alimentos';
