@@ -40,6 +40,29 @@ test.describe('admin queues: a failed read', () => {
 		});
 	}
 
+	test('club verification: a tab opened after a failed read is loading, not empty', async ({ page, mockRoute }) => {
+		let fail = true;
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await mockRoute(page, '**/rest/v1/rpc/club_verification_queue*', async (route) => {
+			if (fail) {
+				await route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' });
+				return;
+			}
+			await held;
+			await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+		});
+		await page.goto('/admin/club-verification');
+		await expect(page.getByTestId('club-verification-load-error')).toBeVisible({ timeout: 15_000 });
+
+		fail = false;
+		await page.getByTestId('club-verification-tab-verified').click();
+		await expect(page.getByTestId('club-verification-load-error')).toHaveCount(0);
+		await expect(page.getByTestId('club-verification-empty')).toHaveCount(0);
+		release();
+		await expect(page.getByTestId('club-verification-empty')).toBeVisible({ timeout: 15_000 });
+	});
+
 	test('park job activity: Retry reads the period again and lands on it', async ({ page, mockRoute }) => {
 		let fail = true;
 		await mockRoute(page, '**/rest/v1/rpc/admin_park_alert_activity*', (route) =>

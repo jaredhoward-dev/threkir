@@ -876,6 +876,8 @@
 					</div>
 					<button class="btn btn-outline" onclick={handsFocus(loadBadges, SECTION_FOCUS)}>{m('profile.retry')}</button>
 				</div>
+			{:else if badgesFor !== userId}
+				{@render sectionLoading()}
 			{:else}
 				<BadgeGrid
 					{badges}

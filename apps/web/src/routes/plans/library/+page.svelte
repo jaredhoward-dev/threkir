@@ -35,8 +35,9 @@
 	/// Bumped per request, so a slow earlier search can never overwrite the
 	/// answer to a newer one.
 	let requestSeq = 0;
-	/// True only until the first answer lands. A search after that keeps the
-	/// current results on screen (marked busy) instead of blanking them.
+	/// True once a read has answered, false again after one fails. A search
+	/// keeps the current results on screen (marked busy) instead of blanking
+	/// them; a Retry has none to keep, and shows the loading line.
 	let loaded = $state(false);
 
 	async function load() {
@@ -48,7 +49,7 @@
 		plans = res.plans;
 		loadError = res.error;
 		loading = false;
-		loaded = true;
+		loaded = res.error === null;
 	}
 
 	onMount(load);

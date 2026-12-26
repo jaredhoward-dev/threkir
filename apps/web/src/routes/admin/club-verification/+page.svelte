@@ -28,7 +28,7 @@
 	let isAdmin = $state<boolean | null>(null);
 	let loading = $state(true);
 	let view = $state<ClubVerificationQueueView>('pending');
-	let rows = $state<ClubVerificationQueueRow[]>([]);
+	let rows = $state<ClubVerificationQueueRow[] | null>(null);
 	let loadError = $state<string | null>(null);
 	let retrying = $state(false);
 	let retryButton = $state<HTMLButtonElement | null>(null);
@@ -40,7 +40,7 @@
 	let acting = $state(false);
 
 	let historyFor = $state<ClubVerificationQueueRow | null>(null);
-	let history = $state<ClubVerificationAuditRow[]>([]);
+	let history = $state<ClubVerificationAuditRow[] | null>(null);
 	let historyError = $state<string | null>(null);
 
 	const views: ClubVerificationQueueView[] = ['pending', 'verified', 'closed'];
@@ -83,7 +83,7 @@
 			if (seq === loadSeq) rows = read;
 		} catch (e) {
 			if (seq !== loadSeq) return;
-			rows = [];
+			rows = null;
 			loadError = t('admin.clubVerification.loadFailed', {
 				error: errorCopy(e, t, 'club verification queue failed'),
 			});
@@ -144,7 +144,7 @@
 
 	async function openHistory(row: ClubVerificationQueueRow) {
 		historyFor = row;
-		history = [];
+		history = null;
 		historyError = null;
 		try {
 			history = await fetchClubVerificationAudit(row.club_id);
@@ -218,6 +218,8 @@
 					</button>
 				{/snippet}
 			</EmptyState>
+		{:else if rows === null}
+			<p class="muted">{t('admin.reports.loading')}</p>
 		{:else if rows.length === 0}
 			<EmptyState icon="verified" title={t('admin.clubVerification.empty')} data-testid="club-verification-empty" />
 		{:else}
@@ -352,6 +354,8 @@
 >
 	{#if historyError}
 		<p class="error" role="alert">{historyError}</p>
+	{:else if history === null}
+		<p class="muted">{t('admin.reports.loading')}</p>
 	{:else if history.length === 0}
 		<p class="muted">{t('admin.clubVerification.empty')}</p>
 	{:else}
