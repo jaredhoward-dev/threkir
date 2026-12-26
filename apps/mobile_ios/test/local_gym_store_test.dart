@@ -1276,14 +1276,44 @@ void main() {
     test('a windowed fetch proves nothing either way', () async {
       await store.replaceFromServer(_page(kGymFetchLimit),
           fetchLimit: kGymFetchLimit);
+      await store.deleteLocal('w0');
+      await store.syncWithServer(_FakeGymApi());
       await store.replaceFromServer(
-        _page(3),
+        _page(3).skip(1).toList(),
         windowStart: DateTime.utc(2026, 5, 30),
         windowEnd: DateTime.utc(2026, 6, 2),
       );
+      expect(store.rowsById, hasLength(kGymFetchLimit - 1));
       expect(store.olderSetsMissing, isTrue);
       expect((await restarted()).olderSetsMissing, isTrue);
     });
+
+    for (final (name, count) in [('full', kGymFetchLimit), ('short', 3)]) {
+      test('a $name page that arrives behind a queued wipe leaves nothing of '
+          'the departed account', () async {
+        final held = Completer<void>();
+        final holding = serialiseStoreWrite(dir.path, () => held.future);
+        final wipe = store.clear();
+        final refresh = store.replaceFromServer(_page(count),
+            fetchLimit: kGymFetchLimit);
+        held.complete();
+        await Future.wait([holding, wipe, refresh]);
+        await store.debugWritesSettled();
+
+        expect(
+          [
+            for (final f in dir.listSync().whereType<File>())
+              if (!f.path.endsWith('index.json')) f.path,
+          ],
+          isEmpty,
+        );
+        expect(store.rowsById, isEmpty);
+        expect(store.olderSetsMissing, isFalse);
+        final reloaded = await restarted();
+        expect(reloaded.rowsById, isEmpty);
+        expect(reloaded.olderSetsMissing, isFalse);
+      });
+    }
 
     test('a wipe removes the mark, from another store over the same files too',
         () async {

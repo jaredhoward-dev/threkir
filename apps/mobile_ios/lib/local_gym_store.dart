@@ -564,6 +564,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     int? fetchLimit,
   }) async {
     requireInitialised('replaceFromServer');
+    final wipesAtEntry = wipes;
+    Future<void>? marked;
     final fullPage = fetchLimit != null && serverWorkouts.length >= fetchLimit;
     final everything = windowStart == null && windowEnd == null && !fullPage;
     if (windowStart == null && fullPage) {
@@ -580,7 +582,10 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (oldest != null) {
         _olderBound = oldest;
         _olderUnread = false;
-        await _saveOlderMark();
+        // Not awaited here: a wipe already queued must find the rows below
+        // in memory to empty, not have them arrive after it. The chain still
+        // writes the mark ahead of the rows.
+        marked = _saveOlderMark();
       }
     }
     final preserved = <String, StoredGymWorkout>{};
@@ -626,7 +631,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
     rowsById.addAll(preserved);
     await rewriteAll();
-    if (everything) {
+    await marked;
+    // Signed out meanwhile: the answer was the departed account's.
+    if (everything && wipesAtEntry == wipes) {
       _dropDepartedOlder();
       _olderBound = null;
       _olderUnread = false;
