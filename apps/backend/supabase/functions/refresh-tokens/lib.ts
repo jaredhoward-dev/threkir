@@ -65,6 +65,9 @@ export async function refreshExpiringStravaTokens(
 			refreshToken,
 			() => recordRefusal(true),
 			() => recordRefusal(false),
+			// No waiting on up to 500 links: the write compares the token itself,
+			// and the winning store takes back an end it lost to (§ 3366).
+			[],
 		);
 		if (accessToken) refreshed++;
 	}

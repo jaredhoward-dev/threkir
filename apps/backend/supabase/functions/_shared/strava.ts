@@ -377,8 +377,8 @@ export type StravaRefreshFailureReason = 'invalid_grant';
 /// callback that writes must check the link still holds it (decisions § 3366).
 ///
 /// `onPermanentFailure` is invoked only when Strava's refusal names the
-/// refresh token and the link still holds it (a dead grant), so a caller can wire a side effect: the cron
-/// sweep stamps `disconnected_at` so the row isn't retried forever. A 4xx about
+/// refresh token and the link still holds it after `rereadWaitsMs` (a dead
+/// grant), so a caller can wire a side effect: the cron sweep stamps `disconnected_at` so the row isn't retried forever. A 4xx about
 /// our own client id or secret, or one that names nothing, is logged and keeps
 /// the link (decisions § 3357). A 5xx, a throttle (429) or a timeout
 /// (408, 425) is transient and says nothing about the grant: no callback, the
@@ -389,6 +389,7 @@ export async function refreshStravaToken(
 	refreshToken: string,
 	onPermanentFailure?: (reason: StravaRefreshFailureReason) => Promise<void>,
 	onKeptRefusal?: () => Promise<void>,
+	rereadWaitsMs: readonly number[] = REFUSED_REREAD_WAITS_MS,
 ): Promise<string | null> {
 	const resp = await fetch('https://www.strava.com/oauth/token', {
 		method: 'POST',
@@ -405,7 +406,7 @@ export async function refreshStravaToken(
 		if (resp.status >= 400 && resp.status < 500 && !forNow) {
 			const refusal = readStravaRefreshRefusal(resp.status, await resp.text().catch(() => ''));
 			if (refusal.grantRefused) {
-				const stored = await stravaPairStoredSince(supabase, userId, refreshToken);
+				const stored = await stravaPairStoredSince(supabase, userId, refreshToken, rereadWaitsMs);
 				if (stored.kind === 'newer') return stored.accessToken;
 				if (stored.kind === 'same') await onPermanentFailure?.('invalid_grant');
 			} else {
@@ -447,17 +448,24 @@ export async function refreshStravaToken(
 	return tokens.access_token;
 }
 
+/// How long a refused refresh waits for the refresh that beat it to store its
+/// pair: two seconds in all, spent only on a refusal that names the token.
+const REFUSED_REREAD_WAITS_MS: readonly number[] = [500, 1500];
+
 type StoredSince = { kind: 'newer'; accessToken: string } | { kind: 'same' } | { kind: 'unread' };
 
 /// What the link holds once Strava has refused [refusedRefreshToken] by name.
 /// Of two refreshes sending one token, Strava may refuse the second because the
 /// first replaced it: the grant is alive and the newer pair is the one to use
-/// (decisions § 3380). `unread` says nothing about the grant, so the refusal
+/// (decisions § 3380). The refusal can arrive before that pair is stored, so a
+/// link still holding the refused token is read again after each of [waitsMs].
+/// One holding no token has been disconnected and is not waited on. `unread` says nothing about the grant, so the refusal
 /// then counts as failed for now.
 async function stravaPairStoredSince(
 	supabase: DbClient,
 	userId: string,
 	refusedRefreshToken: string,
+	waitsMs: readonly number[],
 ): Promise<StoredSince> {
 	const { data, error } = await supabase.rpc('get_integration_tokens', {
 		p_user_id: userId,
@@ -468,9 +476,12 @@ async function stravaPairStoredSince(
 		return { kind: 'unread' };
 	}
 	const stored = data?.[0];
-	return stored?.access_token && stored.refresh_token && stored.refresh_token !== refusedRefreshToken
-		? { kind: 'newer', accessToken: stored.access_token }
-		: { kind: 'same' };
+	if (!stored?.access_token || !stored.refresh_token) return { kind: 'same' };
+	if (stored.refresh_token !== refusedRefreshToken) return { kind: 'newer', accessToken: stored.access_token };
+	const [wait, ...rest] = waitsMs;
+	if (wait === undefined) return { kind: 'same' };
+	await new Promise((resolve) => setTimeout(resolve, wait));
+	return stravaPairStoredSince(supabase, userId, refusedRefreshToken, rest);
 }
 
 /// Fetch a single Strava activity by ID. Used by the webhook EF to
@@ -522,6 +533,7 @@ export async function fetchStravaActivityWithGrant(
 	userId: string,
 	grant: { access_token?: string | null; refresh_token?: string | null; token_expiry?: string | null },
 	activityId: number,
+	rereadWaitsMs?: readonly number[],
 ): Promise<{ accessToken: string; result: StravaFetchResult }> {
 	let accessToken = grant.access_token ?? '';
 	let refreshFailedForNow = false;
@@ -532,7 +544,7 @@ export async function fetchStravaActivityWithGrant(
 			refreshed = await refreshStravaToken(supabase, userId, grant.refresh_token ?? '', () => {
 				grantDead = true;
 				return Promise.resolve();
-			});
+			}, undefined, rereadWaitsMs);
 		} else {
 			console.error('strava: STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; the token was not refreshed');
 		}
