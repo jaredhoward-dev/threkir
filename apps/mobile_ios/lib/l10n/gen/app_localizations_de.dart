@@ -24409,6 +24409,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Strecke ist gesperrt. Zeiten und Bestenlisten bleiben erhalten, aber bitte lauf sie erst wieder, wenn sie geöffnet ist.';
 
   @override
+  String parksClosureSource(String name) {
+    return 'Quelle: $name';
+  }
+
+  @override
   String parksSeasonReopens(String date) {
     return 'Saisonal geschlossen. Wieder geöffnet ab $date.';
   }

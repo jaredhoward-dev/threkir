@@ -62,6 +62,7 @@ import '../saved_copy_refresher.dart';
 import '../share_sheet.dart';
 import '../walk_in.dart' show DirectionsEnd, courseDirections, parseWalkIn;
 import '../watch_park_courses.dart' show WatchParkCourses;
+import '../widgets/closure_note_view.dart';
 import '../widgets/park_course_group_runs.dart';
 import '../widgets/course_ends_card.dart';
 import '../widgets/elevation_chart.dart';
@@ -2366,7 +2367,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       course.statusNote != null &&
                       course.statusNote!.trim().isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(course.statusNote!),
+                    ClosureNoteView(note: course.statusNote!),
                   ],
                   if (description != null && description.isNotEmpty) ...[
                     const SizedBox(height: 12),

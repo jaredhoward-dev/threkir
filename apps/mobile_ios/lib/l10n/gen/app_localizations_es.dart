@@ -24399,6 +24399,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'Este recorrido está cerrado. Sus tiempos y clasificaciones se conservan, pero no lo corras hasta que vuelva a abrir.';
 
   @override
+  String parksClosureSource(String name) {
+    return 'Fuente: $name';
+  }
+
+  @override
   String parksSeasonReopens(String date) {
     return 'Cierre de temporada. Reabre el $date.';
   }

@@ -114,6 +114,7 @@ ParkCourseListing _course({
   DateTime? routeGuideCheckedAt,
   String? sharedUse,
   DateTime? seasonReopensOn,
+  String? statusNote,
   String surface = 'trail',
   ({double lat, double lng, double bearing, double halfWidth})? startGate,
   ({double lat, double lng, double bearing, double halfWidth})? endGate,
@@ -127,6 +128,7 @@ ParkCourseListing _course({
     slug: name.toLowerCase().replaceAll(' ', '-'),
     courseShape: shape,
     status: status,
+    statusNote: statusNote,
     geometrySource: 'osm',
     checkpoints: checkpoints,
     seasonalClosures: const [],
@@ -4805,6 +4807,8 @@ void main() {
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(
               status: 'closed',
+              statusNote:
+                  'Closed: bridge out. Source: County Parks, https://parks.example/x',
               routeId: 'route-1',
               routeGuide: {
                 'version': 1,
@@ -4820,6 +4824,9 @@ void main() {
       );
       await _settle(tester);
       expect(find.byKey(const Key('park-course-closed')), findsOneWidget);
+      expect(find.text('Closed: bridge out.'), findsOneWidget);
+      expect(find.text('Source: County Parks'), findsOneWidget);
+      expect(find.textContaining('https://'), findsNothing);
       // A closed course offers nothing to follow: the GPX and the guide
       // included.
       await _openCourseMenu(tester);
