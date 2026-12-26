@@ -25,6 +25,7 @@
 		type ConnectorGrantLevel,
 		type ConnectorLevel,
 	} from '#lib/oauth/consent.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let loading = $state(true);
 	let loadFailed = $state(false);
@@ -133,7 +134,12 @@
 		<p class="section-hint" role="status">{m('connectedApps.loading')}</p>
 	{:else if loadFailed}
 		<p class="error" role="alert" data-testid="connected-apps-load-error">{m('connectedApps.loadFailed')}</p>
-		<button type="button" class="btn btn-outline btn-sm" onclick={load}>{m('connectedApps.retry')}</button>
+		<button
+			type="button"
+			class="btn btn-outline btn-sm"
+			onclick={handsFocus(load, ['[data-testid="connected-apps-retry"]', '#connected-apps h2'])}
+			data-testid="connected-apps-retry"
+		>{m('connectedApps.retry')}</button>
 	{:else if apps.length === 0}
 		<p class="section-hint" data-testid="connected-apps-empty">{m('connectedApps.empty')}</p>
 	{:else}
@@ -185,7 +191,12 @@
 		</ul>
 		{#if levelsFailed}
 			<p class="error" role="alert" data-testid="connected-apps-levels-error">{m('connectedApps.levelsLoadFailed')}</p>
-			<button type="button" class="btn btn-outline btn-sm" onclick={loadLevels}>{m('connectedApps.retry')}</button>
+			<button
+				type="button"
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(loadLevels, ['[data-testid="connected-apps-levels-retry"]', '[data-testid="connected-apps-list"]', '#connected-apps h2'])}
+				data-testid="connected-apps-levels-retry"
+			>{m('connectedApps.retry')}</button>
 		{/if}
 		<details class="access" data-testid="connected-apps-access">
 			<summary>{m('connectedApps.accessHeading')}</summary>

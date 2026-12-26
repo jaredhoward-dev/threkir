@@ -14,6 +14,7 @@
 		webcalUrl,
 		type PlanCalendarFeedStatus,
 	} from '#lib/training/plan_calendar_feed.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let loading = $state(true);
 	let loadFailed = $state(false);
@@ -101,7 +102,12 @@
 		<p class="error" role="alert" data-testid="plan-calendar-feed-load-error">
 			{m('planCalendarFeed.loadFailed')}
 		</p>
-		<button type="button" class="btn btn-outline btn-sm" onclick={load}>
+		<button
+			type="button"
+			class="btn btn-outline btn-sm"
+			onclick={handsFocus(load, ['[data-testid="plan-calendar-feed-retry"]', '[data-testid="plan-calendar-feed-card"] h2'])}
+			data-testid="plan-calendar-feed-retry"
+		>
 			{m('planCalendarFeed.retry')}
 		</button>
 	{:else if status === null}

@@ -496,7 +496,7 @@
 					type="button"
 					class="btn btn-primary"
 					onclick={() => runCreate('refuse')}
-					disabled={creating}
+					aria-disabled={creating}
 					aria-busy={creating}
 				>
 					{#if creating}
@@ -522,6 +522,11 @@
 {/if}
 
 <style>
+	/* aria-disabled, not disabled: a retry that fails again must keep focus. */
+	.btn[aria-disabled='true'] {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
 	.season-planner {
 		display: flex;
 		flex-direction: column;

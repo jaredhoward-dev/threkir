@@ -19,6 +19,7 @@
 	import { resolveTrackOwnership } from '#lib/runs/track_ownership.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { Run, TrackPoint } from '#lib/types.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let {
 		runId,
@@ -34,6 +35,15 @@
 		/** The track this view drew (clipped for a non-owner), the run's heading and source, once loaded. */
 		ontrack?: (track: TrackPoint[], title: string, source: string | null) => void;
 	} = $props();
+
+	// Its own parts only: the view also opens in a dialog over a profile, where
+	// the page's heading is behind it.
+	const AFTER_LOAD = [
+		'[data-testid="run-share-load-error"] button',
+		'[data-testid="run-share-title"]',
+		'[data-testid="run-share-meta"]',
+		'[data-testid="run-share-not-found"]',
+	];
 
 	let run = $state<Run | null>(null);
 	let track = $state<TrackPoint[]>([]);
@@ -159,21 +169,21 @@
 {#if loading}
 	<p class="status">{m('shell.loading')}</p>
 {:else if loadError}
-	<p class="status" role="alert">
+	<p class="status" role="alert" data-testid="run-share-load-error">
 		{m('runDetail.loadErrorTitle')}
-		<button class="btn btn-outline" onclick={load}>{m('runDetail.retry')}</button>
+		<button class="btn btn-outline" onclick={handsFocus(load, AFTER_LOAD)}>{m('runDetail.retry')}</button>
 	</p>
 {:else if notFound}
-	<p class="status">{m('runShareView.runNotFound')}</p>
+	<p class="status" data-testid="run-share-not-found">{m('runShareView.runNotFound')}</p>
 {:else if run}
 	{#if !headerless}
 		{#if runTitle}
-			<h1 class:compact>{runTitle}</h1>
+			<h1 class:compact data-testid="run-share-title">{runTitle}</h1>
 		{:else}
-			<h1 class:compact>{formatDate(run.started_at)}</h1>
+			<h1 class:compact data-testid="run-share-title">{formatDate(run.started_at)}</h1>
 		{/if}
 	{/if}
-	<div class="run-meta">
+	<div class="run-meta" data-testid="run-share-meta">
 		{#if runTitle}
 			<span>{formatDate(run.started_at)}</span>
 			<span class="meta-sep">&middot;</span>

@@ -15,6 +15,7 @@
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import OverlayIconButton from './OverlayIconButton.svelte';
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		clubId: string;
@@ -134,7 +135,7 @@
 <section class={wrapperClass}>
 <div class="photos">
 	<header class="hd">
-		<h3>
+		<h3 data-testid="club-photos-heading">
 			<span class="material-symbols">photo_library</span>
 			{m('clubPhotos.heading')}
 			{#if photos.length > 0}<span class="muted">({photos.length})</span>{/if}
@@ -191,7 +192,11 @@
 				<strong>{m('socialClubs.loadErrorText')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline btn-sm" onclick={load}>{m('socialClubs.retry')}</button>
+			<button
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(load, ['[data-testid="club-photos-retry"]', '[data-testid="club-photos-heading"]', '#main-content h1'])}
+				data-testid="club-photos-retry"
+			>{m('socialClubs.retry')}</button>
 		</div>
 	{:else if photos.length === 0 && !canUpload}
 		<p class="muted">{m('clubPhotos.noPhotos')}</p>

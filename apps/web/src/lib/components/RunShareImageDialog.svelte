@@ -6,7 +6,7 @@
 	// change re-renders the PNG that Share and Download hand over. On a photo,
 	// the title-and-stats block is moved and resized right on the preview.
 	import { monthName } from '#lib/format/calendar.ts';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -70,6 +70,7 @@
 	import { formatPrImprovement, type PrBracket, type PrCardEntry } from '#lib/share/pr_card.ts';
 	import { paintPrCard, type PrCardText } from '#lib/share/pr_card_canvas.ts';
 	import { formatShareDuration } from '#lib/share/run_share_stats.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	type Style = 'card' | 'photo' | 'sticker' | 'pr' | 'versus';
 
@@ -439,6 +440,7 @@
 	}
 
 	let renderSeq = 0;
+	let lastRender: Promise<void> = Promise.resolve();
 	$effect(() => {
 		if (!open) return;
 		const s = style;
@@ -461,7 +463,7 @@
 		const seq = ++renderSeq;
 		rendering = true;
 		renderError = null;
-		renderPng(s, l, k, p, r)
+		lastRender = renderPng(s, l, k, p, r)
 			.then(({ blob, laid }) => {
 				if (seq !== renderSeq) return;
 				if (preview) URL.revokeObjectURL(preview.url);
@@ -483,6 +485,13 @@
 				if (seq === renderSeq) rendering = false;
 			});
 	});
+
+	// Settles with the render the retry started, which the effect above makes.
+	async function retryRender() {
+		retries++;
+		await tick();
+		await lastRender;
+	}
 
 	// ---- moving and resizing the photo's title-and-stats block ----
 
@@ -733,7 +742,7 @@
 					<button
 						type="button"
 						class="btn btn-secondary"
-						onclick={() => retries++}
+						onclick={handsFocus(retryRender, ['[data-testid="share-image-retry"]', '[data-testid="share-image-preview"]', '[data-testid^="share-style-"][aria-checked="true"]'])}
 						data-testid="share-image-retry"
 					>
 						<span class="material-symbols" aria-hidden="true">refresh</span>

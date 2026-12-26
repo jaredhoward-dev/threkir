@@ -24,6 +24,7 @@
 	import { notificationLinkFor } from '#lib/social/notification_link.ts';
 	import { parkMonthNoticeMessage } from '#lib/social/park_month_notice_copy.ts';
 	import { groupNotifications, type NotificationGroup } from '#lib/social/notification_groups.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let items = $state<NotificationView[]>([]);
 	let loading = $state(true);
@@ -344,13 +345,16 @@
 	{#if loading}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="notifications-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('profile.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('profile.retry')}</button>
+			<button
+				class="btn btn-outline"
+				onclick={handsFocus(load, ['[data-testid="notifications-load-error"] button', '[data-testid="notifications-list"]', '[data-testid="notifications-empty"] .empty-state-title'])}
+			>{m('profile.retry')}</button>
 		</div>
 	{:else if visible.length === 0}
 		{#if filter === 'unread'}
@@ -363,7 +367,7 @@
 			</EmptyState>
 		{/if}
 	{:else}
-		<ul class="list">
+		<ul class="list" data-testid="notifications-list">
 			{#each groups as group (group.key + group.lead.id)}
 				{@const lead = viewById.get(group.lead.id)}
 				{#if lead}

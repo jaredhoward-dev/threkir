@@ -13,6 +13,7 @@
 	import type { PeriodSummaryRun } from '#lib/core/data.ts';
 	import { isPlausibleRunDuration } from '#lib/runs/run_duration.ts';
 	import { periodPaceTotals } from '#lib/runs/period_pace.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		runs: PeriodSummaryRun[];
@@ -249,7 +250,7 @@
 					type="button"
 				>{m('dash.allTime')}</button>
 			</div>
-			<h2>{periodLabel(startDate, type)}</h2>
+			<h2 data-testid="period-summary-heading">{periodLabel(startDate, type)}</h2>
 		</div>
 		<button
 			class="nav-btn"
@@ -303,9 +304,9 @@
 	{#if pending}
 		<p class="muted" role="status">{m('periodSummary.loadingHistory')}</p>
 	{:else if fullHistoryFailed}
-		<p class="load-error" role="alert">
+		<p class="load-error" role="alert" data-testid="period-summary-load-error">
 			{m('periodSummary.historyFailed')}
-			<button class="btn btn-secondary btn-sm" type="button" onclick={ensureFullHistory}>
+			<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(ensureFullHistory, ['[data-testid="period-summary-load-error"] button', '[data-testid="period-summary-heading"]'])}>
 				{m('periodSummary.retry')}
 			</button>
 		</p>
