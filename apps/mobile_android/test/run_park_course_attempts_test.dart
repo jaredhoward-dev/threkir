@@ -7,9 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/park_courses_screen.dart';
-import '../lib/park_courses.dart' show parseParkCourseAppealStatus;
+import '../lib/park_courses.dart' show RunParkCourseTime, parseParkCourseAppealStatus;
 import '../lib/widgets/board_flag_dialog.dart' show kFlagNoteMax;
 import '../lib/widgets/park_course_fix_dialogs.dart' show appealNoteValid;
+import '../lib/course_timing_note.dart';
 import '../lib/widgets/run_park_course_attempts.dart';
 
 ParkCourseAttempt _attempt(
@@ -131,6 +132,95 @@ class _FakeApi extends ApiClient {
         ),
       ),
     );
+  }
+}
+
+/// A server whose re-score is still queued until [rescore]: the times already
+/// count, because `counts_on_boards` reads the live activity type.
+class _RescoreApi extends _FakeApi {
+  _RescoreApi() : super(times: [_time(counts: false)]);
+
+  Map<String, String?> stamps = {'effort-1': '2027-03-01T09:00:00Z'};
+  List<Map<String, dynamic>>? served;
+  bool scored = true;
+  bool stampsFail = false;
+  int stampReads = 0;
+  int timeReads = 0;
+
+  void rescore() => stamps = {'effort-1': '2027-03-01T10:00:00Z'};
+
+  @override
+  Future<Map<String, String?>> fetchRunEffortStamps(String runId) async {
+    stampReads++;
+    if (stampsFail) throw Exception('offline');
+    return stamps;
+  }
+
+  @override
+  Future<bool> fetchRunParkCoursesScored(String runId) async => scored;
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
+    String runId,
+  ) async {
+    timeReads++;
+    return served ?? times;
+  }
+}
+
+/// Run detail around the section: the saved activity type comes back down.
+class _RescoreHost extends StatefulWidget {
+  const _RescoreHost(this.api, this.onLanded);
+  final ApiClient api;
+  final VoidCallback onLanded;
+
+  @override
+  State<_RescoreHost> createState() => _RescoreHostState();
+}
+
+class _RescoreHostState extends State<_RescoreHost> {
+  String _type = 'cycle';
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: RunParkCourseAttempts(
+        api: widget.api,
+        runId: 'run-1',
+        unit: DistanceUnit.km,
+        activityType: _type,
+        onCourseTimeLanded: widget.onLanded,
+        onChangeActivityType: (type) async {
+          setState(() => _type = type);
+          return true;
+        },
+      ),
+    ),
+  );
+}
+
+Future<void> _changeToRun(
+  WidgetTester tester,
+  _RescoreApi api, {
+  VoidCallback? onLanded,
+}) async {
+  await tester.pumpWidget(_RescoreHost(api, onLanded ?? () {}));
+  await tester.pump();
+  await tester.tap(find.byKey(const Key('run-park-course-activity')));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.byKey(const Key('park-course-activity-submit')));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+  expect(find.textContaining('This can take a few minutes'), findsOneWidget);
+  api.served = [_time()];
+}
+
+Future<void> _checks(WidgetTester tester, int count) async {
+  for (var i = 0; i < count; i++) {
+    await tester.pump(kCourseTimeRecheckInterval);
+    await tester.pump();
   }
 }
 
@@ -693,6 +783,109 @@ void main() {
       );
       expect(find.textContaining('being checked again'), findsOneWidget);
       expect(find.byKey(const Key('run-park-course-activity')), findsNothing);
+    });
+
+    test('parkCourseTimesRechecking: only an uncounted ok time on a run already on foot', () {
+      final off = [RunParkCourseTime.fromRow(_time(counts: false))];
+      expect(parkCourseTimesRechecking(off, {}, 'run'), isTrue);
+      expect(parkCourseTimesRechecking(off, {}, null), isTrue);
+      expect(parkCourseTimesRechecking(off, {}, 'cycle'), isFalse);
+      expect(
+        parkCourseTimesRechecking(off, {'import_provenance': 'manual'}, 'run'),
+        isFalse,
+      );
+      expect(
+        parkCourseTimesRechecking([RunParkCourseTime.fromRow(_time())], {}, 'run'),
+        isFalse,
+      );
+      expect(
+        parkCourseTimesRechecking(
+          [RunParkCourseTime.fromRow(_time(state: 'excluded', counts: false))],
+          {},
+          'run',
+        ),
+        isFalse,
+      );
+      expect(parkCourseTimesRechecking([], {}, 'run'), isFalse);
+    });
+
+    testWidgets('the note stays while the re-score is queued and goes once it has run', (
+      tester,
+    ) async {
+      final api = _RescoreApi();
+      var landed = 0;
+      await _changeToRun(tester, api, onLanded: () => landed++);
+      final reads = api.timeReads;
+      await _checks(tester, 3);
+      expect(find.textContaining('This can take a few minutes'), findsOneWidget);
+      expect(api.timeReads, reads);
+
+      api.rescore();
+      api.scored = false;
+      await _checks(tester, 1);
+      expect(api.timeReads, reads, reason: 'the attempts are not written yet');
+
+      api.scored = true;
+      await _checks(tester, 1);
+      expect(find.textContaining('This can take a few minutes'), findsNothing);
+      expect(landed, 1);
+      final stampReads = api.stampReads;
+      await _checks(tester, 3);
+      expect(api.stampReads, stampReads);
+    });
+
+    testWidgets('at the cap the times are read once more and the checks end', (
+      tester,
+    ) async {
+      final api = _RescoreApi();
+      await _changeToRun(tester, api);
+      final reads = api.timeReads;
+      await _checks(tester, kCourseTimeRecheckCap - 1);
+      expect(api.timeReads, reads);
+      await _checks(tester, 1);
+      expect(api.timeReads, reads + 1);
+      final stampReads = api.stampReads;
+      await _checks(tester, 3);
+      expect(api.stampReads, stampReads);
+      expect(api.timeReads, reads + 1);
+    });
+
+    testWidgets('a failed check says nothing about the re-score', (tester) async {
+      final api = _RescoreApi();
+      await _changeToRun(tester, api);
+      final reads = api.timeReads;
+      api.stampsFail = true;
+      await _checks(tester, 2);
+      expect(api.timeReads, reads);
+      expect(find.textContaining('This can take a few minutes'), findsOneWidget);
+    });
+
+    testWidgets('no check runs in the background, and one runs on return', (
+      tester,
+    ) async {
+      final api = _RescoreApi();
+      await _changeToRun(tester, api);
+      final before = api.stampReads;
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await _checks(tester, 4);
+      expect(api.stampReads, before);
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      expect(api.stampReads, before + 1);
+      await _checks(tester, 1);
+      expect(api.stampReads, before + 2);
     });
 
     testWidgets('a manual import offers neither fix', (tester) async {

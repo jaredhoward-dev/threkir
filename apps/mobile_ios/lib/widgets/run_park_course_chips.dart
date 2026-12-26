@@ -116,10 +116,20 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
     setState(() => _claiming = null);
     if (state == null) return;
     widget.onClaimed?.call();
+    // Worded from the time as the read left it: "on the board" is true only
+    // of one the run-level rule lets count. A read that failed leaves the
+    // claimed time as it was, so the claim's own answer stands.
+    final after = _times.where((time) => time.effortId == t.effortId).firstOrNull;
+    final unread = after != null && after.unclaimed;
     showTopBanner(
       context,
-      courseClaimBanner(l10n, state, t.courseName,
-          formatEffortTime(t.timeSeconds.toDouble())),
+      courseClaimBanner(
+        l10n,
+        unread ? state : after?.state ?? 'ok',
+        t.courseName,
+        formatEffortTime(t.timeSeconds.toDouble()),
+        counts: unread || (after?.countsOnBoards ?? false),
+      ),
     );
   }
 
@@ -273,18 +283,23 @@ Future<({String? state, String? error, bool reread})> claimCourseTime(
   }
 }
 
-/// The banner after Add to board, by the state the claim left the time in.
+/// The banner after Add to board, by the state the claim left the time in and
+/// whether the run lets it count. The banner is a live region, so it is also
+/// what a screen reader hears.
 String courseClaimBanner(
   AppLocalizations l10n,
   String state,
   String courseName,
-  String time,
-) =>
+  String time, {
+  bool counts = true,
+}) =>
     switch (state) {
       'under_review' =>
         l10n.runDetailParkCourseUnderReviewNoReason(courseName, time),
       'excluded' => l10n.runDetailParkCourseExcludedNoReason(courseName, time),
-      _ => l10n.courseClaimAdded(courseName),
+      _ => counts
+          ? l10n.courseClaimAdded(courseName)
+          : l10n.courseClaimAddedOffBoard(courseName),
     };
 
 /// "You also ran <course> in <time>" with Add to board (issue #1661), on run

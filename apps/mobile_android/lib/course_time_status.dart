@@ -44,3 +44,15 @@ String? courseTimeLine(CourseTimeStatus status, AppLocalizations l10n) =>
       CourseTimeStatus.notStarted => l10n.runDetailCourseTimeNotStarted,
       CourseTimeStatus.none => null,
     };
+
+/// What tells a finished re-score from a queued one: `server_matched_at` on
+/// the run's efforts, by effort id. Every pass rewrites it on each effort it
+/// times again and deletes the efforts it refuses, while `counts_on_boards`
+/// reads the run's live activity type and turns true before the pass has run
+/// (decisions § 3369).
+bool courseStampsChanged(
+  Map<String, String?> before,
+  Map<String, String?> now,
+) =>
+    before.length != now.length ||
+    before.keys.any((id) => !now.containsKey(id) || now[id] != before[id]);

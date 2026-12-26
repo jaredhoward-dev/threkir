@@ -89,6 +89,7 @@
 		fetchRunParkCourseTimes,
 		fetchParkCourseAttempts,
 		fetchRunParkCoursesScored,
+		fetchRunEffortStamps,
 		type RunMatchInfo,
 		type RouteLinkOption,
 	} from '#lib/core/data.ts';
@@ -101,9 +102,11 @@
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
-	import { courseTimeStatus, readCourseTiming } from '#lib/parks/course_time_status.ts';
+	import { courseStampsChanged, courseTimeStatus, readCourseTiming, type CourseEffortStamps } from '#lib/parks/course_time_status.ts';
+	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
 	import {
 		parkCourseStandingNotes,
+		parkCourseTimesRechecking,
 		parkCourseTimesFor,
 		type RunParkCourseTimesRead,
 	} from '#lib/parks/park_course_standing.ts';
@@ -1215,6 +1218,52 @@
 	$effect(() => {
 		const runId = courseScoredReadRunId;
 		if (runId) void readCourseServerScored(runId);
+	});
+	/// The run note says the times are being checked again: look for the
+	/// re-score on the same cadence, and read the times again once it has
+	/// written them, or at the cap, when they show what a reload would.
+	const courseRescoreRunId = $derived(
+		run && parkCourseAttemptsRunId && parkCourseTimesRechecking(parkCourseTimes, run.metadata, run.activity_type)
+			? run.id
+			: null,
+	);
+	let courseStampsBefore: { runId: string; stamps: CourseEffortStamps } | null = null;
+	async function readCourseStampsBefore(runId: string) {
+		try {
+			courseStampsBefore = { runId, stamps: await fetchRunEffortStamps(runId) };
+		} catch (e) {
+			console.warn('run effort stamps read failed', e);
+		}
+	}
+	$effect(() => {
+		const runId = courseRescoreRunId;
+		if (!runId) return;
+		let before = courseStampsBefore?.runId === runId ? courseStampsBefore.stamps : null;
+		let checks = 0;
+		let reading = false;
+		let stopped = false;
+		const check = async () => {
+			if (reading || stopped) return;
+			reading = true;
+			let done = ++checks >= COURSE_TIME_RECHECK_CAP;
+			try {
+				const now = await fetchRunEffortStamps(runId);
+				if (!before) before = now;
+				else if (courseStampsChanged(before, now) && (await fetchRunParkCoursesScored(runId))) done = true;
+			} catch (e) {
+				console.warn('run course re-score check failed', e);
+			}
+			reading = false;
+			if (!done || stopped) return;
+			stop();
+			parkCourseRefresh++;
+		};
+		const stopPoll = startVisiblePoll(() => void check(), COURSE_TIME_RECHECK_INTERVAL_MS);
+		const stop = () => {
+			stopped = true;
+			stopPoll();
+		};
+		return stop;
 	});
 	const courseRecheckRunId = $derived(courseTime === 'pending' ? courseScoredReadRunId : null);
 	$effect(() => {
@@ -2695,7 +2744,10 @@
 			notes={parkCourseStanding}
 			appealed={appealedEfforts}
 			onappeal={(effortId, label) => (appealTarget = { effortId, label })}
-			onactivity={() => (activityDialogOpen = true)}
+			onactivity={() => {
+				if (run) void readCourseStampsBefore(run.id);
+				activityDialogOpen = true;
+			}}
 			{boardPrompt}
 			onmakepublic={() => void requestMakePublic(false)}
 			ondismissprompt={() => {

@@ -931,6 +931,19 @@ export async function fetchRunParkCoursesScored(runId: string): Promise<boolean>
 	return data === true;
 }
 
+/// When the server's matcher last wrote each effort of one of the caller's own
+/// runs, by effort id: what run detail compares to learn that a queued
+/// re-score has run (decisions § 3369). Throws on a failed read. Mirrors the
+/// phone's `fetchRunEffortStamps`.
+export async function fetchRunEffortStamps(runId: string): Promise<Record<string, string | null>> {
+	const { data, error } = await supabase
+		.from(TABLES.global_segment_efforts)
+		.select('id, server_matched_at')
+		.eq('run_id', runId);
+	if (error) throw dbError(error);
+	return Object.fromEntries((data ?? []).map((r) => [r.id, r.server_matched_at]));
+}
+
 /// Publish (or re-publish) a recap as a public, OG-unfurlable snapshot and
 /// return its share id (the uuid in the /recap/share/[id] link). Owner-only:
 /// RLS rejects writes for any other user. The snapshot is FROZEN aggregate

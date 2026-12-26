@@ -42610,6 +42610,12 @@ abstract class AppLocalizations {
   /// **'{course}: your time is on the board.'**
   String courseClaimAdded(String course);
 
+  /// Run detail: banner after Add to board when the run itself keeps the time from counting (its activity type or how it was recorded). Web key courseClaim.addedOffBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Added, but your {course} time isn\'t counted on the board.'**
+  String courseClaimAddedOffBoard(String course);
+
   /// Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place
   ///
   /// In en, this message translates to:

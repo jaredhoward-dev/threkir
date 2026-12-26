@@ -11,6 +11,7 @@ import {
 	isOnFootActivity,
 	parkCourseStandingNotes,
 	parkCourseTimesFor,
+	parkCourseTimesRechecking,
 	runBoardBlock,
 } from './park_course_standing.ts';
 
@@ -158,6 +159,17 @@ test('a run already on foot says its times are being checked again and offers no
 		assert.equal(note.action, undefined);
 		assert.equal(note.text, en['runDetail.parkCourseRechecking']);
 	}
+});
+
+test('parkCourseTimesRechecking: only an uncounted ok time on a run already on foot', () => {
+	const off = [time({ counts_on_boards: false })];
+	assert.equal(parkCourseTimesRechecking(off, {}, 'run'), true);
+	assert.equal(parkCourseTimesRechecking(off, {}, null), true);
+	assert.equal(parkCourseTimesRechecking(off, {}, 'cycle'), false);
+	assert.equal(parkCourseTimesRechecking(off, { import_provenance: 'manual' }, 'run'), false);
+	assert.equal(parkCourseTimesRechecking([time()], {}, 'run'), false);
+	assert.equal(parkCourseTimesRechecking([time({ state: 'excluded', counts_on_boards: false })], {}, 'run'), false);
+	assert.equal(parkCourseTimesRechecking([], {}, 'run'), false);
 });
 
 test('isOnFootActivity: the four on-foot types and a missing type count; a ride does not', () => {

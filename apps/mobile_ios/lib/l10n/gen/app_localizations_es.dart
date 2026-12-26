@@ -27728,6 +27728,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String courseClaimAddedOffBoard(String course) {
+    return 'Añadido, pero tu tiempo en $course no cuenta para la clasificación.';
+  }
+
+  @override
   String get courseClaimNotOnBoard => 'Fuera de la clasificación';
 
   @override

@@ -2500,6 +2500,20 @@ test('fetchRunParkCoursesScored reads the owner-only RPC and throws on a failed 
 	assert.doesNotMatch(body, /\.from\(/, 'the answer is read through the RPC, never the table');
 });
 
+test('fetchRunEffortStamps reads the matcher stamp and throws on a failed read', () => {
+	// Reason: run detail ends "being checked again" when these stamps move
+	// (decisions § 3369). A swallowed error would answer {}, which reads as
+	// every effort gone, so as a finished re-score.
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const start = source.indexOf('export async function fetchRunEffortStamps');
+	assert.ok(start >= 0, 'Could not locate fetchRunEffortStamps — rename?');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /\.select\('id, server_matched_at'\)/);
+	assert.match(body, /\.eq\('run_id', runId\)/);
+	assert.match(body, /if \(error\) throw dbError\(error\);/);
+});
+
 test('fetchParkCourseAttempts reads the owner-only RPC, throws on a failed read and drops rows it cannot read', () => {
 	// Reason: the run-detail "no time" cards (issue #1446) read only through
 	// get_run_park_course_attempts, whose owner predicate and the table's

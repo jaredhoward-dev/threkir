@@ -331,7 +331,13 @@ void main() {
       expect(claimed, 1);
       expect(find.byKey(claimKey), findsNothing);
       expect(find.text('Deep Run Park, 10 km · 24:12 · #2 in May, #9 in 2027'), findsOneWidget);
-      expect(find.text('Deep Run Park, 10 km: your time is on the board.'), findsOneWidget);
+      final banner = find.text('Deep Run Park, 10 km: your time is on the board.');
+      expect(banner, findsOneWidget);
+      expect(
+        tester.getSemantics(banner).getSemanticsData().flagsCollection.isLiveRegion,
+        isTrue,
+        reason: 'the banner is what a screen reader hears',
+      );
       await tester.pump(const Duration(seconds: 5));
     });
 
@@ -380,6 +386,24 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Deep Run Park, 10 km · 24:12'), findsOneWidget);
+      expect(find.textContaining('is on the board'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('a time the run keeps from counting is not said to be on the board', (tester) async {
+      final api = _ClaimApi(
+        current: [_unclaimed('Deep Run Park, 10 km')],
+        after: [
+          {..._row('Deep Run Park, 10 km', null), 'month_rank': null, 'counts_on_boards': false},
+        ],
+      );
+      await _pump(tester, api);
+      await tester.tap(find.text('Add to board'));
+      await _settleClaim(tester);
+      expect(
+        find.text("Added, but your Deep Run Park, 10 km time isn't counted on the board."),
+        findsOneWidget,
+      );
       expect(find.textContaining('is on the board'), findsNothing);
       await tester.pump(const Duration(seconds: 5));
     });

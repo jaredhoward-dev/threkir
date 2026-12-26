@@ -9,10 +9,11 @@ import { USER_A } from '../fixtures/users';
  * that timed a park course says its type keeps the time off the boards and
  * offers to change it. The save takes the button that opened the dialog away,
  * so focus goes to the heading over the note. The note stays, saying the times
- * are being checked again, until the page is next read.
+ * are being checked again, until the server's pass has rewritten the time's
+ * `server_matched_at` (decisions § 3369) or the page is next read.
  *
- * The run has no track, so nothing re-scores it and the planted time is the
- * one the page reads.
+ * The run has no track, so nothing re-scores it: the planted time is the one
+ * the page reads, and a test plants the pass's stamp itself.
  */
 
 test.describe('run detail park course activity fix', () => {
@@ -116,6 +117,37 @@ test.describe('run detail park course activity fix', () => {
 		await page.reload();
 		await expect(page.getByTestId('run-park-course-chip')).toContainText(courseName, { timeout: 20_000 });
 		await expect(note).toHaveCount(0);
+	});
+
+	test('the note goes, without a reload, once the re-score has written the time', async ({ page, mockRoute }) => {
+		let stampReads = 0;
+		await mockRoute(page, '**/rest/v1/global_segment_efforts?select=id%2Cserver_matched_at*', async (route) => {
+			await route.fallback();
+			stampReads++;
+		});
+		await mockRoute(page, '**/rest/v1/rpc/run_park_courses_scored*', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: 'true' }),
+		);
+		await page.clock.install();
+		await page.goto(`/runs/${runId}`);
+		const note = page.getByTestId('run-park-course-standing-note');
+		await note.getByTestId('run-park-course-activity').click({ timeout: 20_000 });
+		await expect.poll(() => stampReads).toBe(1);
+		await page.getByTestId('park-course-activity-submit').click();
+		await expect(note).toContainText('Your course times are being checked again');
+
+		await page.clock.fastForward(30_000);
+		await expect.poll(() => stampReads).toBe(2);
+		await expect(note).toContainText('Your course times are being checked again');
+
+		const { error } = await getAdminClient()
+			.from('global_segment_efforts')
+			.update({ server_matched_at: new Date().toISOString() })
+			.eq('run_id', runId!);
+		if (error) throw error;
+		await page.clock.fastForward(30_000);
+		await expect(note).toHaveCount(0, { timeout: 20_000 });
+		await expect(page.getByTestId('run-park-course-chip')).toContainText(courseName);
 	});
 
 	test('closing the dialog without saving gives focus back to its button', async ({ page }) => {

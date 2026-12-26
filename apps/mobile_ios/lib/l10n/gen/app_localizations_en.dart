@@ -27416,6 +27416,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String courseClaimAddedOffBoard(String course) {
+    return 'Added, but your $course time isn\'t counted on the board.';
+  }
+
+  @override
   String get courseClaimNotOnBoard => 'Not on the board';
 
   @override

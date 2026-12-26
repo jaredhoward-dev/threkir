@@ -129,15 +129,16 @@
 	async function loadBadges() {
 		if (badgesFor === userId && badgesError === null) return;
 		badgesError = null;
+		// Capture the id this request was for: a slow answer, or a slow failure,
+		// must not land under a profile the viewer has since navigated away from.
+		const forUser = userId;
 		try {
-			// Capture the id this request was for: a slow response must not be
-			// written under a profile the viewer has since navigated away from.
-			const forUser = userId;
 			const rows = await fetchUserBadges(forUser);
 			if (forUser !== userId) return;
 			badges = rows;
 			badgesFor = forUser;
 		} catch (e) {
+			if (forUser !== userId) return;
 			badgesError = errorCopy(e, m, 'u/[id]: badgesError');
 		}
 	}

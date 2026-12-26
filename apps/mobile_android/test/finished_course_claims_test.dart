@@ -25,7 +25,7 @@ Map<String, dynamic> _row({String state = 'unclaimed', int seconds = 2890}) => {
   'month': 12,
   'month_rank': null,
   'state': state,
-  'counts_on_boards': false,
+  'counts_on_boards': state == 'ok',
 };
 
 class _Api extends ApiClient {
@@ -371,6 +371,18 @@ void main() {
       expect(api.claims, isEmpty);
     },
   );
+
+  testWidgets('a standing time the run keeps from counting is not said to be on the board', (
+    tester,
+  ) async {
+    final api = _Api(rows: [
+      {..._row(state: 'ok'), 'counts_on_boards': false},
+    ]);
+    await tester.pumpWidget(_host(api));
+    await _settle(tester);
+    expect(find.textContaining("isn't counted on the board"), findsOneWidget);
+    expect(find.textContaining('is on the board'), findsNothing);
+  });
 
   testWidgets(
     'a claim refused because the time was added elsewhere reads the times '

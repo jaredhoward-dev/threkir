@@ -35625,6 +35625,15 @@
       }
     }
   },
+  "courseClaimAddedOffBoard": "Added, but your {course} time isn't counted on the board.",
+  "@courseClaimAddedOffBoard": {
+    "description": "Run detail: banner after Add to board when the run itself keeps the time from counting (its activity type or how it was recorded). Web key courseClaim.addedOffBoard.",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      }
+    }
+  },
   "courseClaimNotOnBoard": "Not on the board",
   "@courseClaimNotOnBoard": {
     "description": "Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place"

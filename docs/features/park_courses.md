@@ -597,6 +597,18 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
   re-scores the run. Until it has, the note reads "being checked again"
   instead of offering the change, because a run on foot whose `ok` time does
   not count can only be a read from before the change.
+  While that note shows, both clients look for the re-score every 30 s, at
+  most 20 times (the pending line's cadence), and only in a visible tab or a
+  foreground app. `counts_on_boards` cannot say when it has run, because it
+  reads the live activity type and turns true with the save. What moves is
+  `global_segment_efforts.server_matched_at`, which every pass rewrites on the
+  efforts it times again (one it refuses is deleted). Run detail reads those
+  stamps when the dialog opens (`fetchRunEffortStamps`) and compares each later
+  read with them (`courseStampsChanged`); once they differ and
+  `run_park_courses_scored` answers true, it reads the times and the attempts
+  again and the note goes. At the cap it reads them once anyway, which shows
+  what a reload would (decisions § 3369). A failed check says nothing either
+  way.
 
 The manual, trainer, flagged and unclassified import notes offer no fix: the
 provenance is not the runner's to change.

@@ -6,6 +6,7 @@ import {
 	courseTimeStatus,
 	readCourseTiming,
 	type CourseTimeInput,
+	courseStampsChanged,
 } from './course_time_status.ts';
 
 const ok = { state: 'ok' };
@@ -86,4 +87,18 @@ test('each shown status has its own sentence and none has no key', () => {
 	assert.ok(en[pending!].length > 0);
 	assert.ok(en[notStarted!].length > 0);
 	assert.notEqual(en[pending!], en[notStarted!]);
+});
+
+test('a re-score shows as a rewritten stamp, an effort gone or an effort added', () => {
+	assert.equal(courseStampsChanged({ a: '1', b: null }, { a: '2', b: null }), true);
+	assert.equal(courseStampsChanged({ a: '1', b: null }, { a: '1', b: '2' }), true);
+	assert.equal(courseStampsChanged({ a: '1', b: '1' }, { a: '1' }), true);
+	assert.equal(courseStampsChanged({ a: '1' }, {}), true);
+	assert.equal(courseStampsChanged({ a: '1' }, { a: '1', b: '1' }), true);
+	assert.equal(courseStampsChanged({ a: null }, { b: null }), true);
+});
+
+test('the same stamps are a re-score still waiting', () => {
+	assert.equal(courseStampsChanged({ a: '1', b: null }, { b: null, a: '1' }), false);
+	assert.equal(courseStampsChanged({}, {}), false);
 });
