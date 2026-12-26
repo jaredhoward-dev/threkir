@@ -9,6 +9,7 @@
 		type ShareStat,
 	} from '#lib/share/share_attribution.ts';
 	import type { TrackedShareKind } from '#lib/share/share_ref.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	type Load = { kind: 'loading' } | { kind: 'off' } | { kind: 'failed' } | { kind: 'ready'; rows: ShareStat[] };
 
@@ -60,9 +61,9 @@
 	{:else if view.kind === 'off'}
 		<p class="state" data-testid="shares-off">{m('shares.unavailable')}</p>
 	{:else if view.kind === 'failed'}
-		<div class="state" role="alert">
+		<div class="state" role="alert" data-testid="shares-load-error">
 			<p>{m('shares.loadFailed')}</p>
-			<button type="button" class="btn btn-outline btn-sm" onclick={load}>{m('shares.retry')}</button>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="shares-load-error"] button', '[data-testid="shares-list"]', '[data-testid="shares-empty"]', '[data-testid="shares-off"]'])}>{m('shares.retry')}</button>
 		</div>
 	{:else if view.rows.length === 0}
 		<p class="state" data-testid="shares-empty">{m('shares.empty')}</p>

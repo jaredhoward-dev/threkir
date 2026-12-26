@@ -22,6 +22,7 @@
 	} from '#lib/segments/catalogue_browse.ts';
 	import { ANY_FACETS, browseHref } from '#lib/explore/map_browse.ts';
 	import { UNDER_ROUTES } from '#lib/explore/legacy_redirects.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// Routes → Explore → Segments: the segment catalogue as a list, searched,
 	// filtered and sorted on the page. Its map is Explore's Segments layer
@@ -163,7 +164,7 @@
 				<strong>{m('segments.browseFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button type="button" class="btn btn-outline btn-sm" onclick={load}>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="segment-catalogue-error"] button', '[data-testid="segment-catalogue-count"]', '#main-content .empty-state-title'])}>
 				{m('segmentDetail.retry')}
 			</button>
 		</div>
@@ -215,7 +216,7 @@
 				<EmptyState icon="filter_alt_off" title={m('segments.browseNoMatches')} data-testid="segment-catalogue-no-matches">
 					{#snippet actions()}
 						{#if query || filterCount > 0}
-							<button type="button" class="btn btn-primary" onclick={resetFilters}>{m('segments.clearFilters')}</button>
+							<button type="button" class="btn btn-primary" onclick={handsFocus(resetFilters, '[data-testid="segment-catalogue-filters-toggle"]')}>{m('segments.clearFilters')}</button>
 						{/if}
 					{/snippet}
 				</EmptyState>

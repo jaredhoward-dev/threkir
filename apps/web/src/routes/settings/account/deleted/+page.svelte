@@ -21,6 +21,7 @@
 	import { DELETED_ITEM_KIND_KEYS, RESTORE_RESULTS } from '#lib/settings/recently_deleted_copy.ts';
 	import { deleteForGood, fetchDeletedItems, restoreDeletedItem } from '#lib/settings/recently_deleted_api.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let view = $state<'loading' | 'off' | 'failed' | 'ready'>('loading');
 	let items = $state<DeletedItem[]>([]);
@@ -56,12 +57,6 @@
 	}
 
 	onMount(load);
-
-	async function retry() {
-		await load();
-		await tick();
-		content?.focus();
-	}
 
 	async function loadMore() {
 		if (loadingMore || before === null) return;
@@ -203,7 +198,7 @@
 				data-testid="deleted-load-error"
 			>
 				{#snippet actions()}
-					<button type="button" class="btn btn-outline tall" onclick={retry} data-testid="deleted-retry">
+					<button type="button" class="btn btn-outline tall" onclick={handsFocus(load, () => document.querySelector<HTMLElement>('[data-testid="deleted-retry"]') ?? content)} data-testid="deleted-retry">
 						{m('settingsAccount.retry')}
 					</button>
 				{/snippet}

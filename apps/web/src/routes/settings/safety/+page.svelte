@@ -26,6 +26,7 @@
 	import { effective, loadSettings, updateUniversal } from '#lib/settings/settings.ts';
 	import { isOffRouteEscalationEnabled } from '#lib/safety/off_route_flag.ts';
 	import { normaliseE164 } from '#lib/safety/e164.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let contacts = $state<SafetyContact[]>([]);
 	let pending = $state<PendingSafetyRequest[]>([]);
@@ -299,7 +300,7 @@
 				</div>
 				<button
 					class="btn btn-outline"
-					onclick={reload}
+					onclick={handsFocus(reload, ['[data-testid="safety-load-retry"]', '[data-testid="safety-contact-list"]'])}
 					data-testid="safety-load-retry">{m('safety.retry')}</button
 				>
 			</div>

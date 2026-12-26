@@ -55,6 +55,7 @@
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { isListStale, listToken } from '#lib/core/list_freshness.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// The full run list — filters, pagination, bulk-delete, manual entry.
 	// Split out of /history (which is now the unified cross-modal timeline)
@@ -519,6 +520,23 @@
 		loading = false;
 	}
 
+	let rowsBeforeMore = 0;
+
+	function runRows(): HTMLElement[] {
+		return [
+			...document.querySelectorAll<HTMLElement>(
+				'[data-testid="runs-grid-view"] .run-card, [data-testid="runs-list-view"] .timeline-row',
+			),
+		];
+	}
+
+	/// The last page takes the Load-more button with it, so focus goes on to
+	/// the first run that page brought.
+	function firstAddedRow(): HTMLElement | undefined {
+		const rows = runRows();
+		return rows[rowsBeforeMore] ?? rows.at(-1);
+	}
+
 	/// Same error-carrying read as loadInitial. The plain `fetchRuns`
 	/// returns `[]` on a failed read, which set `hasMore = false` and
 	/// unmounted the Load-more button — a transient blip presented as
@@ -527,6 +545,7 @@
 	/// survives as the retry.
 	async function loadMore() {
 		if (loadingMore || !hasMore || !runsNext) return;
+		rowsBeforeMore = runRows().length;
 		loadingMore = true;
 		moreError = null;
 		const res = await fetchRunsWithError({ limit: PAGE_SIZE, after: runsNext });
@@ -801,6 +820,7 @@
 					bind:value={dateRange}
 					class="toolbar-select"
 					aria-label={m('runs.dateRangeLabel')}
+					data-testid="runs-date-range"
 					onchange={() => {
 						if (dateRange === 'custom') {
 							// Clear any persisted bounds before opening the
@@ -865,7 +885,7 @@
 					</button>
 				</div>
 				{#if selecting}
-					<button class="link-btn" onclick={selectAllVisible} type="button">{m('runs.selectAll')}</button>
+					<button class="link-btn" onclick={selectAllVisible} type="button" data-testid="runs-select-all">{m('runs.selectAll')}</button>
 					<button class="link-btn" onclick={exitSelectMode} type="button">{m('runs.done')}</button>
 				{:else}
 					<a class="link-btn" href={WHERE_YOU_RAN}>{m('runs.heatmap')}</a>
@@ -906,7 +926,7 @@
 				<button
 					type="button"
 					class="link-btn"
-					onclick={() => {
+					onclick={handsFocus(() => {
 						customFrom = '';
 						customTo = '';
 						// Clearing the bounds while still in Custom mode
@@ -916,7 +936,7 @@
 						// inconsistent. Flip dateRange back so the
 						// dropdown matches the visible state.
 						dateRange = prevNonCustomRange;
-					}}>{m('runs.clear')}</button>
+					}, '[data-testid="runs-date-range"]')}>{m('runs.clear')}</button>
 			</div>
 		{/if}
 	</div>
@@ -942,7 +962,7 @@
 					type="button"
 					class="btn btn-primary"
 					data-testid="runs-load-error-retry"
-					onclick={() => void loadInitial()}
+					onclick={handsFocus(loadInitial, ['[data-testid="runs-load-error-retry"]', '#main-content h1'])}
 				>
 					{m('runs.retry')}
 				</button>
@@ -1069,7 +1089,7 @@
 			<div class="bulk-bar" role="toolbar" aria-label={m('runs.selectionActions')}>
 				<span class="bulk-count">{m('runs.selectedCount', { count: selected.size })}</span>
 				<div class="bulk-actions">
-					<button type="button" class="bulk-cancel" onclick={clearSelection}>
+					<button type="button" class="bulk-cancel" onclick={handsFocus(clearSelection, '[data-testid="runs-select-all"]')}>
 						{m('runs.clear')}
 					</button>
 					<button
@@ -1111,7 +1131,7 @@
 					type="button"
 					class="btn btn-outline"
 					disabled={loadingMore}
-					onclick={loadMore}
+					onclick={handsFocus(loadMore, firstAddedRow)}
 				>
 					{loadingMore
 						? m('shell.loading')

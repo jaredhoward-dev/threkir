@@ -417,6 +417,11 @@ test.describe('/runs', () => {
 		await page.getByRole('button', { name: 'Cancel' }).click();
 		await expect(page.locator('.modal')).toHaveCount(0);
 
+		// Clear empties the selection, which takes the bar and the button with it.
+		await bulkBar.getByRole('button', { name: 'Clear', exact: true }).click();
+		await expect(bulkBar).toHaveCount(0);
+		await expect(page.getByTestId('runs-select-all')).toBeFocused();
+
 		// Exit select mode so the rest of the suite sees the default
 		// .run-card-as-link layout.
 		await page.getByRole('button', { name: 'Done', exact: true }).click();

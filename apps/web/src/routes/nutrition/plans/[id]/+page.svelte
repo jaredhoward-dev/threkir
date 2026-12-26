@@ -24,6 +24,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DangerZone from '#lib/components/DangerZone.svelte';
 	import MealPlanEditor from '#lib/components/MealPlanEditor.svelte';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let plan = $state<NutritionPlan | null>(null);
 	let assignments = $state<NutritionPlanAssignment[]>([]);
@@ -136,7 +137,7 @@
 		<div class="load-error" role="alert" data-testid="plan-load-error">
 			<p>{m('nutrition.plan.loadFailed')}</p>
 			{#if loadError}<p class="load-error-detail">{loadError}</p>{/if}
-			<button class="btn btn-outline" type="button" onclick={() => void load()}>{m('nutrition.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="plan-load-error"] button', '#main-content h1', '[data-testid="plan-not-found"]'])}>{m('nutrition.retry')}</button>
 		</div>
 	{:else if !plan}
 		<p class="not-found" data-testid="plan-not-found">{m('nutrition.plan.notFound')}</p>

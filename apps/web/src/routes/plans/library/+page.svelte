@@ -12,6 +12,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import { goalEventLabel, planLengthLabel } from '#lib/training/goal_event_label.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let plans = $state<PublicPlanLibraryEntry[]>([]);
 	let loading = $state(true);
@@ -76,9 +77,9 @@
 	{#if loading && !loaded}
 		<p class="state">{m('planLibrary.loading')}</p>
 	{:else if loadError}
-		<div class="state error">
+		<div class="state error" data-testid="plan-library-error">
 			<p>{m('planLibrary.loadError')}</p>
-			<button class="btn btn-outline" type="button" onclick={load}>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="plan-library-error"] button', '[data-testid="plan-library-list"]', '#main-content h1'])}>
 				{m('planLibrary.retry')}
 			</button>
 		</div>
@@ -87,7 +88,7 @@
 			{query.trim() ? m('planLibrary.emptySearch', { query }) : m('planLibrary.empty')}
 		</p>
 	{:else}
-		<ul class="plan-grid" aria-busy={loading}>
+		<ul class="plan-grid" aria-busy={loading} data-testid="plan-library-list">
 			{#each plans as p (p.id)}
 				<li>
 					<ListCard class="plan-card" href="/plans/library/{p.id}" title={p.name} subtitle={m('planLibrary.byAuthor', { author: p.author_handle ?? m('planLibrary.anonymousAuthor') })}>

@@ -71,6 +71,7 @@
 		MIN_CYCLE_LENGTH_DAYS,
 		MAX_CYCLE_LENGTH_DAYS,
 	} from '#lib/training/cycle_plan.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let displayName = $state(auth.user?.display_name ?? '');
 	// Public @handle (issue #465). Claimed / edited through the set_my_handle
@@ -918,7 +919,7 @@
 					<strong>{m('settingsAccount.profileLoadFailed')}</strong>
 					{#if profileLoadError}<span class="load-error-detail">{profileLoadError}</span>{/if}
 				</div>
-				<button class="btn btn-outline" type="button" onclick={() => void loadProfile()} data-testid="profile-load-retry">{m('settingsAccount.retry')}</button>
+				<button class="btn btn-outline" type="button" onclick={handsFocus(loadProfile, ['[data-testid="profile-load-retry"]', `#${settingRowId('settingsAccount.profileHeading')}`])} data-testid="profile-load-retry">{m('settingsAccount.retry')}</button>
 			</div>
 		{/if}
 		<fieldset class="profile-fields" disabled={profileLoad !== 'ready'} aria-busy={profileLoad === 'loading'}>

@@ -47,6 +47,7 @@
 	import { fetchElevations } from '#lib/routes/elevation.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import { formatDistance, formatElevation, formatPace } from '#lib/format/units.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let { data }: { data: { id: string } } = $props();
 
@@ -430,12 +431,12 @@
 	{:else if loadFailed}
 		<p class="muted load-error" role="alert" data-testid="roadbook-load-error">
 			{m('routeDetail.loadFailedBody')}
-			<button type="button" class="btn btn-outline btn-sm" onclick={() => void load()}>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="roadbook-load-error"] button', '#main-content h1', '[data-testid="roadbook-not-found"]'])}>
 				{m('routeDetail.retry')}
 			</button>
 		</p>
 	{:else if !route}
-		<p class="muted">{m('roadbook.routeNotFound')}</p>
+		<p class="muted" data-testid="roadbook-not-found">{m('roadbook.routeNotFound')}</p>
 	{:else}
 		<header class="rb-header">
 			<div>

@@ -41,6 +41,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let choice = $state<'everything' | 'list'>('everything');
 	let starting = $state(false);
@@ -277,7 +278,7 @@
 	const keptUntil = $derived(job?.status === 'ready' ? exportKeptUntil(job.finished_at) : null);
 
 	function askAgain() {
-		void requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
+		return requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
 	}
 </script>
 
@@ -376,7 +377,7 @@
 								? m('settingsAccount.exportStalledNotice')
 								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={askAgain} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={handsFocus(askAgain, ['[data-testid="export-job-retry"]', '#download-preparing', '#download-ready', '[data-testid="download-my-data-button"]'])} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}
