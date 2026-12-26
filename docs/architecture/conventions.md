@@ -1881,6 +1881,7 @@ What a `PageHeader`'s `actions` slot may hold (issue #1686, decisions § 3234). 
 - **At most two other buttons beside it.** Three or more occasional actions are one `ActionMenu`, each row with its icon and description.
 - **A delete is never a header button.** It is the menu's last row (`destructive: true`), or a `DangerZone` for an entity other people depend on (§ Where a whole-entity delete lives).
 - A chip that states something (Private, Partial) is not an action: it goes in `sub` or under the title, not among the buttons.
+- **A page's filled menu is a header action too.** History's Log (a row per kind in the All view, the one Log button under a kind chip) is in the slot, as Gym's Log and Nutrition's Log food are; it was in a row of its own beside the kind chips (decisions § DECISION_FITNESS_ACTIONS). The same guard fails a filled `ActionMenu` outside the `actions` of a page that has a header.
 
 Copy `routes/sessions/[id]/+page.svelte` (four actions in one menu) or `routes/gym/routines/+page.svelte` (one primary, one other). `apps/web/src/lib/page_chrome_guard.test.ts` counts the buttons and links in the slot and fails a third beside the primary, or any `btn-danger`; `HEADER_ACTIONS_LEFT` names the three pages from before the rule, and may only shrink. It does not judge which action is the primary.
 
