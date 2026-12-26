@@ -77,6 +77,12 @@ class _Server extends ApiClient {
     };
   }
 
+  final List<String> filesTaken = [];
+
+  @override
+  Future<void> removeFilesWithoutRun(Iterable<String> runIds) async =>
+      filesTaken.addAll(runIds);
+
   @override
   Future<void> deleteRunById(String runId,
       {bool Function()? stillWanted}) async {
@@ -532,6 +538,7 @@ void main() {
       expect(out.trashed, {'a', 'b'});
       expect(api.trash, {'a', 'b'});
       expect(api.asked, isEmpty, reason: 'the permanent delete takes the files');
+      expect(api.filesTaken, isEmpty);
       await expectGone('a');
       await expectGone('b');
     });
@@ -579,6 +586,8 @@ void main() {
       expect(out.deleted, {'a'});
       expect(out.trashed, isEmpty);
       expect(api.trash, isEmpty);
+      expect(api.filesTaken, ['a'],
+          reason: 'its map may have gone up without its row');
       await expectGone('a');
     });
 

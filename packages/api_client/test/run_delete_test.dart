@@ -11,9 +11,11 @@ import 'package:test/test.dart';
 class _FakeHttp extends http.BaseClient {
   final requests = <http.Request>[];
 
-  /// What the row delete says it removed, and what a read then still finds.
-  bool removes = true;
-  bool stillThere = false;
+  /// The row's stamp, null when the account does not hold it, and the stamps
+  /// it moves on to, one before each delete that reaches it.
+  String? stamp = 's1';
+  final moves = <String>[];
+  bool refuses = false;
   void Function(http.Request request)? onRequest;
 
   @override
@@ -21,13 +23,18 @@ class _FakeHttp extends http.BaseClient {
     requests.add(request as http.Request);
     onRequest?.call(request);
     final photos = request.url.path.endsWith('/run_photos');
-    final row = request.url.path.endsWith('/runs') &&
-        !request.url.path.contains('/storage/') &&
-        (request.method == 'DELETE' ? removes : stillThere);
+    final runs = request.url.path == '/rest/v1/runs';
+    final deleting = runs && request.method == 'DELETE';
+    if (deleting && moves.isNotEmpty) stamp = moves.removeAt(0);
+    final row = runs &&
+        stamp != null &&
+        (!deleting ||
+            !refuses &&
+                request.url.queryParameters['updated_at'] == 'eq.$stamp');
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode([
         if (photos) {'storage_path': 'u/p.jpg', 'thumb_512_path': 'u/p_512.jpg'},
-        if (row) {'id': 'r'},
+        if (row) {'id': 'r', 'updated_at': stamp},
       ]))),
       200,
       headers: {'content-type': 'application/json'},
@@ -95,14 +102,36 @@ void main() {
   }
 
   test('nothing removed and nothing there: done', () async {
-    fake.removes = false;
+    fake.stamp = null;
     await api.deleteRunById('r');
+    expect(rowDeleted(), isFalse);
+  });
+
+  test('a delete names the row as it was read, and reads it again when a job '
+      'moved it on', () async {
+    fake.moves.addAll(['s2', 's2']);
+    await api.deleteRunById('r');
+    expect([
+      for (final r in fake.requests)
+        if (r.method == 'DELETE' && r.url.path == '/rest/v1/runs')
+          r.url.queryParameters['updated_at'],
+    ], ['eq.s1', 'eq.s2']);
+  });
+
+  test('a run kept and uploaded while its delete was on the way stays',
+      () async {
+    fake.moves.add('uploaded again');
+    var kept = false;
+    fake.onRequest = (r) {
+      if (r.method == 'DELETE' && r.url.path == '/rest/v1/runs') kept = true;
+    };
+    await expectLater(api.deleteRunById('r', stillWanted: () => !kept),
+        throwsA(isA<RunDeleteWithdrawnException>()));
+    expect(fake.stamp, 'uploaded again');
   });
 
   test('nothing removed and the run still there: refused', () async {
-    fake
-      ..removes = false
-      ..stillThere = true;
+    fake.refuses = true;
     await expectLater(
         api.deleteRunById('r'), throwsA(isA<RunDeleteRefusedException>()));
   });
@@ -119,7 +148,7 @@ void main() {
 
   test('a sign-out while the row delete is out: not taken for done', () async {
     fake
-      ..removes = false
+      ..refuses = true
       ..onRequest = (r) {
         if (r.method == 'DELETE' && r.url.path == '/rest/v1/runs') {
           unawaited(client.auth.signOut(scope: SignOutScope.local));

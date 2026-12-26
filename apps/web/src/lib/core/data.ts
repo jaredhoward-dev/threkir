@@ -1534,19 +1534,22 @@ async function eraseRun(id: string): Promise<void> {
 	// orphan bytes still occupy the bucket.) Audit/storage Medium fix.
 	const { data: run } = await supabase
 		.from(TABLES.runs)
-		.select('user_id, track_url, hr_series_url')
+		.select('user_id')
 		.eq('id', id)
 		.single();
-	// The GPS track, the indoor HR series, and the job_worker's map-matched
+	// All from the run's id, the only paths its row can name: a file that went
+	// up and was never linked goes too (decisions § 3403). The GPS track, the indoor HR series, and the job_worker's map-matched
 	// track and smoothed-position sidecar (whose rows cascade away without
 	// their bytes; removing a path that is not there is a no-op) are removed
 	// alongside the row so the bucket doesn't accumulate orphans.
-	const orphanPaths = [
-		run?.track_url,
-		run?.hr_series_url,
-		run?.user_id ? smoothedSidecarPath(run.user_id, id) : null,
-		run?.user_id ? `${run.user_id}/${id}.matched.json.gz` : null,
-	].filter((p): p is string => !!p);
+	const orphanPaths = run
+		? [
+				`${run.user_id}/${id}.json.gz`,
+				`${run.user_id}/${id}.hr.json.gz`,
+				smoothedSidecarPath(run.user_id, id),
+				`${run.user_id}/${id}.matched.json.gz`,
+			]
+		: [];
 	if (orphanPaths.length > 0) {
 		try {
 			await supabase.storage.from(BUCKETS.runs).remove(orphanPaths);
@@ -10215,6 +10218,18 @@ export async function fetchRunsForEventPhoto(
 		}));
 }
 
+/// Remove a photo's file after its row was not saved. A save whose answer was
+/// lost did land, so the row is looked for first, and without an answer the
+/// file stays (decisions § 3403).
+async function takeBackPhoto(
+	table: 'run_photos' | 'route_photos' | 'club_photos',
+	id: string,
+	path: string,
+): Promise<void> {
+	const { data, error } = await supabase.from(TABLES[table]).select('id').eq('id', id).maybeSingle();
+	if (!error && !data) await supabase.storage.from(BUCKETS[table]).remove([path]);
+}
+
 export async function addRunPhoto(input: {
 	/// Null only for an event steward's photo of an occurrence (no run), which
 	/// then requires `event_id` + `event_instance_start` (migration
@@ -10285,11 +10300,7 @@ export async function addRunPhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		// Best-effort cleanup of the uploaded blob if metadata insert fails,
-		// except when the row is already there and the blob is its picture.
-		if (!isDuplicateKeyError(error)) {
-			await supabase.storage.from(BUCKETS.run_photos).remove([storagePath]);
-		}
+		await takeBackPhoto('run_photos', photoId, storagePath);
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage
@@ -10547,7 +10558,7 @@ export async function addRoutePhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		await supabase.storage.from(BUCKETS.route_photos).remove([storagePath]);
+		await takeBackPhoto('route_photos', photoId, storagePath);
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage
@@ -10712,7 +10723,7 @@ export async function addClubPhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		await supabase.storage.from(BUCKETS.club_photos).remove([storagePath]);
+		await takeBackPhoto('club_photos', photoId, storagePath);
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage

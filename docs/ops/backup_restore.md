@@ -444,12 +444,13 @@ whole bag (decisions § 2542).
   could not fetch is reported while its run still lands.
 - Restore is **resumable on conflict**. An `ON CONFLICT (id) DO UPDATE`
   upsert means an interrupted restore can be re-run and will converge.
-- **A blob the archive lacks leaves its column out of the upsert**, rather than
-  nulling it. PostgREST only `SET`s the columns it is handed, so an existing row
-  keeps the `track_url` / `hr_series_url` it already has; writing null instead
-  orphaned the Storage object and cost a run its GPS trace when a track-short
-  archive was restored into the very account it was taken from. A fresh insert
-  still lands with the column null, which is the truthful value there.
+- **A run's row goes first, then its files, then the row is linked to them**
+  (decisions § 3403). A run the account skips (Recently deleted, found by its
+  external id) or refuses gets no file at all, and a restore cut off part way
+  leaves at worst a run without its map, which restoring again adds. The first
+  write leaves `track_url` / `hr_series_url` out rather than nulling them:
+  PostgREST only `SET`s the columns it is handed, so a run already held keeps
+  the ones it has.
 - **A column this build's schema has no home for is dropped, not sent.** (web
   only so far — see the followup for the Dart half.) PostgREST refuses a
   payload naming a column the table does not have for the whole row, so an

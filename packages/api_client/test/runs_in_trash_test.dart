@@ -15,6 +15,8 @@ class _FakeServer extends http.BaseClient {
   final trashedExternalIds = <String>{};
   final stored = <String>{};
   final asked = <String>[];
+  final files = <String>{};
+  bool runsDown = false;
   bool switchedOff = false;
   bool trashDown = false;
   Object? restoreAnswer = 'restored';
@@ -24,7 +26,14 @@ class _FakeServer extends http.BaseClient {
     final path = request.url.path;
     final name = path.split('/').last;
     if (path.contains('/storage/')) {
+      if (request.method == 'DELETE') {
+        final names = jsonDecode((request as http.Request).body)['prefixes'];
+        files.removeAll((names as List)
+            .where((n) => !trashed.any((n as String).contains)));
+        return _json(const <Object>[], 200, request);
+      }
       final refused = trashed.any(path.contains);
+      if (!refused) files.add(path.split('/object/runs/').last);
       return refused
           ? _json({'statusCode': '403', 'message': 'refused'}, 400, request)
           : _json({'Key': path, 'Id': '1'}, 200, request);
@@ -47,6 +56,9 @@ class _FakeServer extends http.BaseClient {
       return _json(rows.skip(from).take(limit).toList(), 200, request);
     }
     if (name != 'runs') return _json(const <Object>[], 200, request);
+    if (runsDown && request.method != 'GET') {
+      return _json(const {'message': 'down'}, 503, request);
+    }
     if (request.method == 'GET') {
       final ids = request.url.queryParameters['id'] ?? '';
       return _json([
@@ -147,6 +159,48 @@ void main() {
       expect(out.alreadyStored.keys, containsAll(['gone', 'again']));
       expect(out.failedIds, isEmpty);
     }
+  });
+
+  test('the map of a run skipped for its external id is taken back, and no '
+      'other run\'s', () async {
+    fake
+      ..trashed.add('other')
+      ..trashedExternalIds.add('strava:7');
+    for (final push in [api.saveRunsBatch, api.saveImportedRuns]) {
+      await push([
+        _run('again',
+            source: RunSource.strava, externalId: 'strava:7', map: true),
+        _run('new', source: RunSource.strava, externalId: 'strava:8', map: true),
+      ]);
+      expect(fake.files, {'user-1/new.json.gz'});
+    }
+  });
+
+  test('files are taken back only for a run the account does not hold',
+      () async {
+    fake
+      ..trashed.add('gone')
+      ..stored.add('here')
+      ..files.addAll([
+        'user-1/gone.json.gz',
+        'user-1/here.json.gz',
+        'user-1/never.json.gz',
+        'user-1/never.hr.json.gz',
+      ]);
+    await api.removeFilesWithoutRun(['gone', 'here', 'never']);
+    expect(fake.files, {'user-1/gone.json.gz', 'user-1/here.json.gz'});
+  });
+
+  test('a kept run sends its map again after it was taken back', () async {
+    fake.runsDown = true;
+    await expectLater(
+        api.saveRunsBatch([_run('a', map: true)]), throwsA(anything));
+    expect(fake.files, {'user-1/a.json.gz'});
+    await api.removeFilesWithoutRun(['a']);
+    expect(fake.files, isEmpty);
+    fake.runsDown = false;
+    await api.saveRunsBatch([_run('a', map: true)]);
+    expect(fake.files, {'user-1/a.json.gz'});
   });
 
   test('with nothing deleted, or the switch off, a push is as before',

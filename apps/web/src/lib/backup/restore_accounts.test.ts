@@ -58,7 +58,6 @@ class Database {
 			uploadTrack: async (path, bytes) => void this.files.set(path, bytes),
 			uploadHeartRate: async (path, bytes) => void this.files.set(path, bytes),
 			fetchValidEventIds: async () => new Set(),
-			async removeRunFiles() {},
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
 				trashedRunIds: this.trash,

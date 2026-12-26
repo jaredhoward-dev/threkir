@@ -2557,3 +2557,27 @@ test('an insert that keeps no row is told apart from a failure', () => {
 	const body = source.slice(start, source.indexOf('// Track upload', start));
 	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*(?:\/\/[^\n]*\s*)?if \(!data\) return null;/);
 });
+
+test('a photo file is taken back only once its row is known not to be there (decisions § 3403)', () => {
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const helper = source.match(/async function takeBackPhoto\([\s\S]*?\n\}/)?.[0];
+	assert.ok(helper, 'Could not locate takeBackPhoto in data.ts');
+	assert.match(helper, /\.eq\('id', id\)\s*\.maybeSingle\(\)/);
+	assert.match(helper, /if \(!error && !data\) await supabase\.storage[\s\S]*?\.remove\(\[path\]\)/);
+	for (const table of ['run', 'route', 'club'] as const) {
+		const name = `add${table[0].toUpperCase()}${table.slice(1)}Photo`;
+		const start = source.indexOf(`export async function ${name}(`);
+		const body = start < 0 ? '' : source.slice(start, source.indexOf('\nexport ', start + 1));
+		assert.ok(body, `Could not locate ${name} in data.ts`);
+		assert.match(body, new RegExp(`await takeBackPhoto\\('${table}_photos', photoId, storagePath\\)`));
+		assert.doesNotMatch(body, /\.remove\(/, `${name} must not remove the file itself`);
+	}
+});
+
+test('erasing a run takes every file named after it, linked or not (decisions § 3403)', () => {
+	const body = stripComments(read('src/lib/core/data.ts')).match(/async function eraseRun\([\s\S]*?\n\}/)?.[0];
+	assert.ok(body, 'Could not locate eraseRun in data.ts');
+	for (const file of ['json.gz', 'hr.json.gz', 'matched.json.gz']) {
+		assert.ok(body.includes('`${run.user_id}/${id}.' + file + '`'), `eraseRun leaves ${file}`);
+	}
+});

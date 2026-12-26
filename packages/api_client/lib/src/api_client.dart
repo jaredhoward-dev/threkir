@@ -1462,6 +1462,13 @@ class ApiClient {
           retryable: {for (final r in send) r.id}, interruptedBy: e);
     }
     _noteDroppedRoutes(runs, check.routes, outcome.failedIds);
+    // The account got these from elsewhere after an earlier try here had sent
+    // the map and not the row. The copy here is given up, and its map with it.
+    final userId = _client.auth.currentUser?.id;
+    await removeFilesWithoutRun([
+      for (final id in check.storedAs.keys)
+        if (_storedTracks.containsKey('$userId/$id.json.gz')) id,
+    ]);
     return _noteTrashed(
         send,
         outcome.copyWith(
@@ -1508,6 +1515,15 @@ class ApiClient {
         final landed = await fetchRunOwners(named);
         trashed.addAll(named.where((id) => !landed.containsKey(id)));
       }
+      // Neither in the trash nor in the account under these ids, so nothing
+      // else would ever erase the maps just sent for them.
+      await removeFilesWithoutRun([
+        for (final r in sent)
+          if (r.track.isNotEmpty &&
+              trashed.contains(r.id) &&
+              !deleted.contains(r.id))
+            r.id,
+      ]);
     } catch (e) {
       debugPrint('runs in the trash not checked: ${safeErrorLabel(e)}');
       return _withUnseenRetried(sent, outcome);
@@ -2401,20 +2417,12 @@ class ApiClient {
       }
     }
 
-    // The track, the indoor heart rate, and the job_worker's map-matched track
-    // and smoothed-position sidecar, whose bytes the row cascade never reaches
-    // (removing a path that is not there is a no-op). The row can name no other
-    // path (runs_track_url_path_shape, runs_hr_series_url_path_shape).
-    final runPaths = [
-      _trackPath(userId, runId),
-      '$userId/$runId.hr.json.gz',
-      smoothedSidecarPath(userId, runId),
-      '$userId/$runId.matched.json.gz',
-    ];
     step();
     try {
       _storedTracks.remove(_trackPath(userId, runId));
-      await _client.storage.from(StorageBuckets.runs).remove(runPaths);
+      await _client.storage
+          .from(StorageBuckets.runs)
+          .remove(_runFilePaths(userId, runId));
     } catch (e) {
       // Best-effort — the row delete is more important than the file cleanup.
     }
@@ -2455,22 +2463,31 @@ class ApiClient {
       // until manually swept.
     }
 
-    step();
-    final removed = await _client
-        .from(RunRow.table)
-        .delete()
-        .eq(RunRow.colId, runId)
-        .select(RunRow.colId);
-    if (removed.isNotEmpty) return;
-    // Nothing removed: gone already or never uploaded, unless it can still be
-    // read, or the session ended on the way and nobody could have read it.
-    final still = await _client
-        .from(RunRow.table)
-        .select(RunRow.colId)
-        .eq(RunRow.colId, runId)
-        .maybeSingle();
-    sameUser();
-    if (still != null) throw RunDeleteRefusedException(runId);
+    // Only the row as it is now: a delete that arrives late finds a run kept
+    // and uploaded since under a newer stamp and removes nothing (decisions
+    // § 3403). A job can move the stamp in between, so it is read again.
+    for (var tries = 0; tries < 3; tries++) {
+      step();
+      final row = await _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colUpdatedAt}')
+          .eq(RunRow.colId, runId)
+          .maybeSingle();
+      // Gone already or never uploaded, unless the session ended on the way
+      // and nobody could have read it.
+      sameUser();
+      if (row == null) return;
+      step();
+      final stamp = row[RunRow.colUpdatedAt] as String?;
+      final delete =
+          _client.from(RunRow.table).delete().eq(RunRow.colId, runId);
+      final removed = await (stamp == null
+              ? delete.isFilter(RunRow.colUpdatedAt, null)
+              : delete.eq(RunRow.colUpdatedAt, stamp))
+          .select(RunRow.colId);
+      if (removed.isNotEmpty) return;
+    }
+    throw RunDeleteRefusedException(runId);
   }
 
   /// Fetch a single owned run by id, as a full domain [Run]. RLS scopes the
@@ -3210,10 +3227,40 @@ class ApiClient {
         );
   }
 
-  /// Take back files [uploadTrackBytes] and [uploadHrSeriesBytes] put up for a
-  /// run that was then not saved. Nothing else names them.
-  Future<void> removeRunFiles(List<String> paths) async {
-    await _client.storage.from(StorageBuckets.runs).remove(paths);
+  /// Every file the `runs` bucket can hold for a run: the track, the indoor
+  /// heart rate, and the job_worker's map-matched track and smoothed-position
+  /// sidecar. Its row can name no other path (runs_track_url_path_shape,
+  /// runs_hr_series_url_path_shape), so without the row nothing names them.
+  static List<String> _runFilePaths(String userId, String runId) => [
+        _trackPath(userId, runId),
+        '$userId/$runId.hr.json.gz',
+        smoothedSidecarPath(userId, runId),
+        '$userId/$runId.matched.json.gz',
+      ];
+
+  /// Remove the files of those of [runIds] that have no row: a run's track goes
+  /// up before its row, and these rows were then not saved (decisions § 3403).
+  /// A run the account holds is left alone, and Storage refuses the files of
+  /// one in Recently deleted. Never throws: what stays is only a file.
+  Future<void> removeFilesWithoutRun(Iterable<String> runIds) async {
+    final userId = _client.auth.currentUser?.id;
+    final ids = runIds.toSet().toList();
+    if (userId == null || ids.isEmpty) return;
+    try {
+      final held = await fetchRunOwners(ids);
+      if (_client.auth.currentUser?.id != userId) return;
+      final gone = [for (final id in ids) if (!held.containsKey(id)) id];
+      for (final id in gone) {
+        _storedTracks.remove(_trackPath(userId, id));
+      }
+      for (var i = 0; i < gone.length; i += 100) {
+        await _client.storage.from(StorageBuckets.runs).remove([
+          for (final id in gone.skip(i).take(100)) ..._runFilePaths(userId, id),
+        ]);
+      }
+    } catch (e) {
+      debugPrint('files of unsaved runs not removed: ${safeErrorLabel(e)}');
+    }
   }
 
   /// Give an imported run already on the server the heart-rate series of its
@@ -6415,16 +6462,50 @@ class ApiClient {
         .single();
     final photoId = inserted[RunPhotoRow.colId] as String;
     final path = '$id/$photoId.$extension';
-    await _client.storage.from(StorageBuckets.runPhotos).uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: contentType, upsert: false),
-        );
-    await _client
-        .from(RunPhotoRow.table)
-        .update({RunPhotoRow.colStoragePath: path})
-        .eq(RunPhotoRow.colId, photoId);
+    await _storePhotoFile(
+      table: RunPhotoRow.table,
+      bucket: StorageBuckets.runPhotos,
+      photoId: photoId,
+      path: path,
+      bytes: bytes,
+      contentType: contentType,
+    );
     return RunPhotoRow.fromJson({...inserted, RunPhotoRow.colStoragePath: path});
+  }
+
+  /// Send the file of a photo whose row was just made, and name it there. On a
+  /// failure the row goes and then its file, so neither is left without the
+  /// other; when the row cannot be removed the file stays, since the row may
+  /// name it (decisions § 3403).
+  Future<void> _storePhotoFile({
+    required String table,
+    required String bucket,
+    required String photoId,
+    required String path,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    try {
+      await _client.storage.from(bucket).uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: contentType, upsert: false),
+          );
+      final named = await _client
+          .from(table)
+          .update({RunPhotoRow.colStoragePath: path})
+          .eq(RunPhotoRow.colId, photoId)
+          .select(RunPhotoRow.colId);
+      if (named.isEmpty) throw StateError('the photo is gone');
+    } catch (_) {
+      try {
+        await _client.from(table).delete().eq(RunPhotoRow.colId, photoId);
+        await _client.storage.from(bucket).remove([path]);
+      } catch (e) {
+        debugPrint('photo not taken back: ${safeErrorLabel(e)}');
+      }
+      rethrow;
+    }
   }
 
   /// Add a photo an import read, under an id the caller derives from the run
@@ -6467,7 +6548,13 @@ class ApiClient {
       });
     } on PostgrestException catch (e) {
       if (e.code == '23505') return PhotoAdd.alreadyThere;
-      await bucket.remove([path]);
+      // A gateway can give up on an insert that still lands.
+      final row = await _client
+          .from(RunPhotoRow.table)
+          .select(RunPhotoRow.colId)
+          .eq(RunPhotoRow.colId, photoId)
+          .maybeSingle();
+      if (row == null) await bucket.remove([path]);
       rethrow;
     }
     return PhotoAdd.added;
@@ -6701,15 +6788,14 @@ class ApiClient {
         .single();
     final photoId = inserted[RoutePhotoRow.colId] as String;
     final path = '$id/$photoId.$extension';
-    await _client.storage.from(StorageBuckets.routePhotos).uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: contentType, upsert: false),
-        );
-    await _client
-        .from(RoutePhotoRow.table)
-        .update({RoutePhotoRow.colStoragePath: path})
-        .eq(RoutePhotoRow.colId, photoId);
+    await _storePhotoFile(
+      table: RoutePhotoRow.table,
+      bucket: StorageBuckets.routePhotos,
+      photoId: photoId,
+      path: path,
+      bytes: bytes,
+      contentType: contentType,
+    );
     return RoutePhotoRow.fromJson(
         {...inserted, RoutePhotoRow.colStoragePath: path});
   }
@@ -6788,15 +6874,14 @@ class ApiClient {
         .single();
     final photoId = inserted[ClubPhotoRow.colId] as String;
     final path = '$viewerId/$photoId.$extension';
-    await _client.storage.from(StorageBuckets.clubPhotos).uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: contentType, upsert: false),
-        );
-    await _client
-        .from(ClubPhotoRow.table)
-        .update({ClubPhotoRow.colStoragePath: path})
-        .eq(ClubPhotoRow.colId, photoId);
+    await _storePhotoFile(
+      table: ClubPhotoRow.table,
+      bucket: StorageBuckets.clubPhotos,
+      photoId: photoId,
+      path: path,
+      bytes: bytes,
+      contentType: contentType,
+    );
     return ClubPhotoRow.fromJson(
         {...inserted, ClubPhotoRow.colStoragePath: path});
   }
