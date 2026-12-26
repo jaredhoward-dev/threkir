@@ -676,8 +676,11 @@ The runner reads "This time is off the board while a person checks it,
 because the run's GPS recording looked unusual." on the card, beside "Ask for
 a review". A failed review call is logged and never fails the pass; the
 time then stays on the board until the run's next re-score, which records the
-row and asks again. Nothing reviews rows logged while the gate was off or under
-an earlier version: only a pass after both keys are on holds a time.
+row and asks again. A pass after both keys are on holds a time; so does the
+move of an `unclaimed` time to the board (Add to board, a link made later),
+which is reviewed on the flags the run's last pass sent to review, kept in
+`run_signal_quality.review_flags` with the gate on or off (decisions § 3419).
+Nothing else reviews rows logged while the gate was off.
 
 **Tuning them** (decisions § 2650, migration `20280112110000`). An admin
 reads the findings at `/admin/signal-quality` (linked from `/admin/reports`):
@@ -858,7 +861,7 @@ board, in no record, badge, month notice or challenge, and not on a group
 run's page. Anti-cheat is unchanged for both: the physics check refuses a
 time before it is written, and the checks that act on a new `ok` time (the
 rewritten-track hold, the outlier report, a decision carried over from a
-deleted run) run when an `unclaimed` time becomes `ok`. A catalogue segment
+deleted run, and the signal-quality review while its gate is on) run when an `unclaimed` time becomes `ok`. A catalogue segment
 that is no park course has nothing to choose and is timed `ok`.
 
 **Add to board.** `claim_park_course_effort(effort_id)` moves the caller's
@@ -879,12 +882,33 @@ than the chosen-course rule) gets one with no date when a pass deletes it.
 `run_park_course_times` answers `added_by_runner` for a claimed time on a
 course whose route the run does not follow.
 
+**A choice made after the run was scored (decisions § 3419).** When the
+runner links their run to the course's route, or to an event that names the
+course, its `unclaimed` time goes on the board at once, as the next scoring
+pass would put it there (trigger `runs_choice_adds_course_times`). It is the
+same move Add to board makes, so the same checks run on it and a time one of
+them holds is held. Linking is not a way around a hold:
+
+- a held or excluded time keeps its state, whatever is linked or unlinked;
+- a time a pass removed does not come back, because the link adds no time;
+- a run whose track or activity type changed since it was scored waits for
+  the pass that change queued;
+- a closed course's board takes no time;
+- a link the job worker made by itself, or a connected app made, does not
+  count as the runner choosing. Add to board is still there.
+
+The link queues no scoring pass. Taking it off leaves the time on the board,
+as before. If the move fails, the link is still saved and the time stays the
+runner's own.
+
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in
 `apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
 It is one line under the chips, "You also ran {course} in {time}", the course
 by its short name when it has one, with an
-**Add to board** button and "Only you can see this time." beneath. Pressing
+**Add to board** button beneath, and a line that says only the runner sees the
+time and that it does not count for their best time, done parks or
+achievements until they add it. Pressing
 the button calls `claim_park_course_effort` (a POST: the function writes, so
 it never takes `{ get: true }`), takes the time off the line at once with the
 state the server answered, and reads the times again, so the time becomes a
@@ -929,14 +953,21 @@ and so `admin_set_segment_effort_state`, refuses one (`55000`, hint
 chose, so a plain run that passed a start box is not told it missed a
 checkpoint.
 
-**What the runner's own pages show today.** `run_park_course_times` (owner
-only) returns an `unclaimed` time with `state = 'unclaimed'`,
-`counts_on_boards = false` and no place, and the owner can read the row. Every
-other reader of the runner's own times, "Your best" on the Look around map
-(`my_course_bests`), the done ticks, the badges and the recap, reads through
-the boards' rule and leaves it out. The issue suggests an unclaimed time
-should count on the runner's own pages; that is not built, because those
-readers share one rule with the public ones.
+**What the runner's own pages count (decisions § 3419).** An `unclaimed` time
+shows on its own run and counts nowhere else:
+
+| Own page | Counts it | Why |
+|---|---|---|
+| Run detail, the course lines and the Segments list (`run_park_course_times`, the owner's effort rows) | Shows it, with no place | It is where the runner adds it |
+| "Your best" on the phone's Look around map (`my_course_bests`) | No | It carries the course's done tick, and stands beside the boards' times |
+| Done ticks on parks and collections (`park_ticks`, `park_collection_ticks`) | No | A tick means the park badges count it too |
+| Achievements, park challenges and the month notices | No | Other people see them, or they are about a board |
+
+Running past a start line is not choosing the course, so counting the time
+in any of them would tick a park the runner never set out to do. Run detail
+says so where the time is, on web (`courseClaim.privateNote`) and on the phone
+(`courseClaimPrivateNote`): "Only you can see this time. It doesn't count for
+your best time, done parks or achievements until you add it to the board."
 
 **Add to board on the phone (run detail).** `RunParkCourseChips`
 (`widgets/run_park_course_chips.dart`, both phone twins) reads
@@ -4230,6 +4261,14 @@ These gate going live, not the code:
   an `unclaimed` time deletes cleanly; a claim outlives a re-score that
   deletes the time and puts it back, is read by its owner only and goes with
   the run; an attempt is read against the group-run window by its own start.
+- A choice made after scoring, and the review of a late time (decisions
+  § 3419): `supabase/tests/park_course_time_later_choice_test.sql` (38
+  assertions): a route or event the runner links moves the time to `ok` and
+  queues no scoring pass; a rewritten, excluded, removed, out-of-date or
+  closed-course time stays off the board through every link, as does one the
+  server or a connected app linked; a flagged run's claim and later link are
+  held with one report, a restored time is not held again, and a deleted
+  run's decision comes back with the time.
 - Add to board on the phone's finished-run summary (issue #1661):
   `test/finished_course_claims_test.dart` (18 tests, both twins): the line
   from the phone before the upload, nothing for a run that covered no course,
