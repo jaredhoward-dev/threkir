@@ -7862,6 +7862,23 @@ class ApiClient {
     return data == true;
   }
 
+  /// When the server's matcher last wrote each effort of one of the caller's
+  /// own runs, by effort id: what run detail compares to learn that a queued
+  /// re-score has run (decisions § 3369). Throws on a failed read. Mirrors
+  /// web `fetchRunEffortStamps`.
+  Future<Map<String, String?>> fetchRunEffortStamps(String runId) async {
+    final rows = await _client
+        .from(GlobalSegmentEffortRow.table)
+        .select(
+            '${GlobalSegmentEffortRow.colId}, ${GlobalSegmentEffortRow.colServerMatchedAt}')
+        .eq(GlobalSegmentEffortRow.colRunId, runId);
+    return {
+      for (final r in rows)
+        r[GlobalSegmentEffortRow.colId] as String:
+            r[GlobalSegmentEffortRow.colServerMatchedAt] as String?,
+    };
+  }
+
   /// The signed-in runner's park course efforts started in `[start, end)`,
   /// each with its course and park, for the recap's park lines. Mirrors web
   /// `fetchRecapParkCourses`. Empty when signed out; throws on a failed read.

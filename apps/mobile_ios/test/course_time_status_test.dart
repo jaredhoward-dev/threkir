@@ -112,4 +112,18 @@ void main() {
     expect(notStarted, isNotEmpty);
     expect(pending, isNot(notStarted));
   });
+
+  test('a re-score shows as a rewritten stamp, an effort gone or an effort added', () {
+    expect(courseStampsChanged({'a': '1', 'b': null}, {'a': '2', 'b': null}), isTrue);
+    expect(courseStampsChanged({'a': '1', 'b': null}, {'a': '1', 'b': '2'}), isTrue);
+    expect(courseStampsChanged({'a': '1', 'b': '1'}, {'a': '1'}), isTrue);
+    expect(courseStampsChanged({'a': '1'}, {}), isTrue);
+    expect(courseStampsChanged({'a': '1'}, {'a': '1', 'b': '1'}), isTrue);
+    expect(courseStampsChanged({'a': null}, {'b': null}), isTrue);
+  });
+
+  test('the same stamps are a re-score still waiting', () {
+    expect(courseStampsChanged({'a': '1', 'b': null}, {'b': null, 'a': '1'}), isFalse);
+    expect(courseStampsChanged({}, {}), isFalse);
+  });
 }
