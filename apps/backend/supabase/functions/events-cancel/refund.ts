@@ -24,6 +24,7 @@ import {
   isAlreadyRefundedError,
   type OrderRefundResult,
   refundIdempotencyKey,
+  secondPaymentRefundKey,
 } from './lib.ts';
 
 export type RefundParams = ReturnType<typeof buildRefundParams>;
@@ -112,6 +113,30 @@ export async function refundOrder(
     return { orderId: order.id, outcome: 'failed', code: 'stripe_refund_failed' };
   }
   return { orderId: order.id, outcome: 'initiated' };
+}
+
+/// Give back a second payment on an order that already has one: two sessions of
+/// one order were both paid. The order row describes the payment it keeps, so
+/// nothing is stamped on it, and the caller must have Stripe retry a failure:
+/// no sweep can see this charge.
+export async function refundSecondPayment(
+  createRefund: CreateRefund,
+  orderId: string,
+  paymentIntent: string,
+): Promise<OrderRefundResult> {
+  try {
+    await createRefund(buildRefundParams(paymentIntent), secondPaymentRefundKey(orderId, paymentIntent));
+  } catch (e) {
+    if (isAlreadyRefundedError(e)) return { orderId, outcome: 'already_refunded' };
+    console.error(
+      'second payment refund failed:',
+      e instanceof Error ? e.message : 'unknown',
+      'order:',
+      orderId,
+    );
+    return { orderId, outcome: 'failed', code: 'stripe_refund_failed' };
+  }
+  return { orderId, outcome: 'initiated' };
 }
 
 export const STRIPE_REFUNDS_URL = 'https://api.stripe.com/v1/refunds';

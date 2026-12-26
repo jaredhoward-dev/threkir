@@ -218,13 +218,21 @@ Deno.test('orderStatusTransition — pending does not refund (no charge to rever
   assertStrictEquals(orderStatusTransition('pending', 'charge.refunded'), null);
 });
 
+Deno.test('orderStatusTransition — a payment that follows the cancellation is still a payment', () => {
+  for (const s of ['failed', 'canceled']) {
+    assertStrictEquals(orderStatusTransition(s, 'checkout.session.completed'), 'paid');
+    assertStrictEquals(orderStatusTransition(s, 'checkout.session.async_payment_succeeded'), 'paid');
+  }
+  assertStrictEquals(orderStatusTransition('refunded', 'checkout.session.completed'), null);
+  assertStrictEquals(orderStatusTransition('refund_failed', 'checkout.session.completed'), null);
+});
+
 Deno.test('orderStatusTransition — terminal source states never transition', () => {
   // `partially_refunded` is deliberately NOT in this list. It was, back when
   // nothing could write it; now that the webhook does, the order still holds a
   // seat and the REST of the money can come back later — so a completing refund
   // has to be able to move it on and release that seat. See the arm below.
   for (const s of ['refunded', 'failed', 'canceled']) {
-    assertStrictEquals(orderStatusTransition(s, 'checkout.session.completed'), null);
     assertStrictEquals(orderStatusTransition(s, 'checkout.session.expired'), null);
     assertStrictEquals(orderStatusTransition(s, 'charge.refunded'), null);
   }
@@ -720,7 +728,7 @@ Deno.test('orderStatusTransition — the async outcome, not the completion, pays
   // A failed order releases its reservation the same way a canceled one does:
   // capacity and the sweep index both key on status='pending'.
   assertStrictEquals(
-    orderStatusTransition('failed', STRIPE_EVENT.checkoutAsyncPaid),
+    orderStatusTransition('failed', STRIPE_EVENT.checkoutAsyncFailed),
     null,
   );
   // No arm out of `paid`. With the settlement gate in front of the confirm, a

@@ -110,7 +110,12 @@ Deno.test('every refund in the tier goes through ONE refundOrder over ONE transp
   assertEquals([...new Set(count(/\/v1\/refunds/g))], ['events-cancel/refund.ts']);
   assertEquals(count(/api\.stripe\.com\/v1\/refunds/g), ['events-cancel/refund.ts']);
   assertEquals(count(/\): CreateRefund \{/g), ['events-cancel/refund.ts'], 'refund.ts holds the only CreateRefund');
-  assertEquals(count(/buildRefundParams\(paymentIntent\)/g), ['events-cancel/refund.ts']);
+  // Twice, both here: an order's refund, and the refund of a second payment on
+  // one order, which has a key of its own (decisions § 3406).
+  assertEquals(count(/buildRefundParams\(paymentIntent\)/g), ['events-cancel/refund.ts', 'events-cancel/refund.ts']);
+  assertEquals(count(/createRefund\(buildRefundParams\(paymentIntent\), secondPaymentRefundKey\(orderId, paymentIntent\)\)/g), [
+    'events-cancel/refund.ts',
+  ]);
   const helper = REFUND.indexOf('export async function refundOrder(');
   const call = REFUND.indexOf('createRefund(buildRefundParams(');
   const next = REFUND.indexOf('\nexport ', helper + 1);
