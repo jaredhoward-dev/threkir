@@ -24,6 +24,7 @@ import '../preferences.dart' show UnitFormat;
 import '../run_stats.dart' show haversineMetres;
 import '../glance_courses.dart' show GlanceCourseSource;
 import '../screen_names.dart';
+import '../screens/help_screen.dart' show openGuide;
 import '../screens/run_glance_map_screen.dart';
 import 'live_run_map.dart';
 
@@ -409,6 +410,12 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
                         child: Wrap(
                           alignment: WrapAlignment.end,
                           children: [
+                            if (limit.extra == PreRunExtra.backgroundLocation)
+                              TextButton(
+                                onPressed: () =>
+                                    openGuide(ctx, 'location-permission'),
+                                child: Text(l10n.infoTipReadGuide),
+                              ),
                             TextButton(
                               onPressed: () => Navigator.of(ctx)
                                   .pop((extra: limit.extra, fix: null)),
