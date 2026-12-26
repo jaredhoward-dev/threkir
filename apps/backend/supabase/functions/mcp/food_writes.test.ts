@@ -9,9 +9,10 @@ import {
   foodChanges,
   foodRow,
   loggedDay,
+  shownFoodRow,
   writeEntryOf,
 } from './food_writes.ts';
-import type { FoodLogRow } from './nutrition.ts';
+import { FOOD_NAME_WITHHELD_NOTE, type FoodLogRow, type ShownFoodRow } from './nutrition.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
@@ -75,6 +76,7 @@ interface Opts {
   timeZone?: string;
   overCeiling?: boolean;
   repeated?: boolean;
+  logged?: ShownFoodRow[];
 }
 
 function setup(o: Opts = {}) {
@@ -91,7 +93,7 @@ function setup(o: Opts = {}) {
   const foodWrites: FoodWriteDeps = {
     logFood: (token, payload) => {
       calls.push({ dep: 'log', token, args: [payload] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ logged: LOGGED, repeated: o.repeated ?? false });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ logged: o.logged ?? LOGGED, repeated: o.repeated ?? false });
     },
     updateFoodEntry: (token, entryId, changes) => {
       calls.push({ dep: 'update', token, args: [entryId, changes] });
@@ -351,6 +353,34 @@ Deno.test('delete_food_entry returns log_food arguments that log the entry again
   const again = await call(handler, undo);
   assert(!again.result?.isError && !again.error, 'the undo arguments pass log_food\'s own schema');
   assertEquals((calls.find((c) => c.dep === 'log')?.args[0] as FoodWritePayload).entries[0].item_name, 'Coffee');
+});
+
+Deno.test('a retried log_food whose entry the runner renamed to mention heart rate comes back without the name', async () => {
+  const renamed = shownFoodRow({ ...row({ logged_by_connector: false }), item_name: null });
+  assertEquals(renamed.item_name, null);
+  assertEquals(shownFoodRow(COFFEE).item_name, 'Coffee');
+  const res = await call(setup({ repeated: true, logged: [renamed, COFFEE] }).handler, MEAL as unknown as Record<string, unknown>);
+  assert(!res.result.isError, JSON.stringify(res));
+  const body = res.result.structuredContent;
+  assertEquals(body.logged.map((e: { item_name: string | null }) => e.item_name), [null, 'Coffee']);
+  assertEquals(body.names_note, FOOD_NAME_WITHHELD_NOTE);
+  const text = res.result.content[0].text;
+  assertStringIncludes(text, 'a food whose name is not shown (breakfast, estimate), Coffee (snack)');
+  assertStringIncludes(text, FOOD_NAME_WITHHELD_NOTE);
+  const plain = (await call(setup().handler, MEAL as unknown as Record<string, unknown>)).result;
+  assertEquals(plain.structuredContent.names_note, undefined);
+  assert(!plain.content[0].text.includes('not shown'), plain.content[0].text);
+});
+
+Deno.test('the retry key and the undo\'s product are the database\'s: no logged_by_connector in the lookup, the product from the kept delete', async () => {
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280613100000_mcp_food_retry_undo_names.sql', import.meta.url));
+  const fn = sql.slice(sql.indexOf('create or replace function public.mcp_log_food('));
+  const body = fn.slice(0, fn.indexOf('\n$$;'));
+  assert(!/f\.logged_by_connector and left\(f\.external_id/.test(body), 'an entry the runner corrected must still answer for its request_id');
+  assertStringIncludes(body, 'select d.product_ref from private.mcp_food_deletions d');
+  assertStringIncludes(sql, 'values (v_old.id, v_old.user_id, v_gone, v_old.product_ref)');
+  const tools = await Deno.readTextFile(new URL('nutrition_tools.ts', import.meta.url));
+  assertStringIncludes(tools, 'the entry logged again keeps the product the food came from');
 });
 
 Deno.test('a delete retried after a lost reply hands back the same entry and the same undo', async () => {

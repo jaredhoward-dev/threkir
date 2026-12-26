@@ -14,10 +14,12 @@ import {
   daySummaryText,
   EXTENDED_NUTRIENTS,
   type FoodLogEntry,
+  FOOD_NAME_WITHHELD_NOTE,
   type FoodLogRow,
   MEAL_SLOTS,
   type MealSlot,
   mealOf,
+  type ShownFoodRow,
   TARGET_NUTRIENTS,
 } from './nutrition.ts';
 import { addDays, localDate, localDayStart } from './training.ts';
@@ -70,6 +72,8 @@ export type LogFoodResult = {
   /// The day the meal landed on, in the runner's zone, with every entry of
   /// that day counted; null when it could not be read after the write.
   day: FoodDay | null;
+  /// Set when a repeat returns an entry whose name is held back.
+  names_note?: string;
 };
 
 export type UpdateFoodResult = {
@@ -179,6 +183,13 @@ export function foodRow(raw: unknown): FoodLogRow {
   };
 }
 
+/// A row whose name the database may have held back: what list_food_log reads
+/// and what a repeated log_food returns, which can be an entry the runner
+/// renamed since.
+export function shownFoodRow(raw: unknown): ShownFoodRow {
+  return { ...foodRow(raw), item_name: (raw as { item_name: string | null }).item_name };
+}
+
 /// A row as log_food takes it, every field named, so sending it back restores
 /// each value, the empty ones included.
 export function writeEntryOf(r: FoodLogRow): FoodWriteEntry {
@@ -214,7 +225,7 @@ export function loggedDay(startedAtIso: string, timeZone: string): { date: strin
 const dayText = (day: FoodDay | null): string =>
   day ? daySummaryText(day) : "The day's totals could not be read; call list_food_log to see them.";
 
-const named = (e: FoodLogEntry): string => `${e.item_name} (${e.meal_slot}${e.is_estimate ? ', estimate' : ''})`;
+const named = (e: FoodLogEntry): string => `${e.item_name ?? 'a food whose name is not shown'} (${e.meal_slot}${e.is_estimate ? ', estimate' : ''})`;
 
 /// What went in, and where the day stands when known.
 export function logFoodText(r: LogFoodResult): string {
@@ -223,7 +234,7 @@ export function logFoodText(r: LogFoodResult): string {
   const head = r.repeated
     ? `These ${n} food entr${n === 1 ? 'y was' : 'ies were'} already in the food log; nothing new was added: ${names}.`
     : `Logged ${n} food entr${n === 1 ? 'y' : 'ies'}: ${names}.`;
-  return `${head} ${dayText(r.day)}`;
+  return `${head} ${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
 }
 
 export const updateFoodText = (r: UpdateFoodResult): string =>

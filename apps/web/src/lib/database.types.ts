@@ -10378,6 +10378,10 @@ export type Database = {
         }[]
       }
       mcp_link_run_to_route: { Args: { payload: Json }; Returns: Json }
+      mcp_list_food_log: {
+        Args: { p_from: string; p_limit: number; p_to: string }
+        Returns: Json[]
+      }
       mcp_list_gear: { Args: never; Returns: Json }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }

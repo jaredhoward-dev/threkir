@@ -21,6 +21,7 @@ import {
   FOOD_LOG_MAX_ROWS,
   foodLogEntry,
   foodLogResult,
+  FOOD_NAME_WITHHELD_NOTE,
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
@@ -60,7 +61,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
     {
       title: 'Food log',
       description:
-        `Your food log by day, newest first: each day's totals and its entries (entry_id, local date and time, meal, food name, calories, macros, any other nutrients known, whether the amounts are an estimate, and whether a connected app logged it). An entry with no meal counts as a snack. Many entries lack calories or a macro: each total carries "total" (null when an entry lacks the value), "at_least" and "entries_missing", so when "total" is null say "at least" and how many entries are missing it, never an exact figure. Days are in your own time zone; days with nothing logged are left out, and a meal already dated tomorrow comes back under "dated_ahead" when no "to" is given. If the range holds more entries than one reply carries, the oldest days are left out, "complete" is false and "complete_from" names the first day included whole. For what is left to eat today, use get_nutrition_targets. Needs health data consent turned on in Threkir.`,
+        `Your food log by day, newest first: each day's totals and its entries (entry_id, local date and time, meal, food name, calories, macros, any other nutrients known, whether the amounts are an estimate, and whether a connected app logged it). An entry with no meal counts as a snack. A food name that mentions heart rate is null. Many entries lack calories or a macro: each total carries "total" (null when an entry lacks the value), "at_least" and "entries_missing", so when "total" is null say "at least" and how many entries are missing it, never an exact figure. Days are in your own time zone; days with nothing logged are left out, and a meal already dated tomorrow comes back under "dated_ahead" when no "to" is given. If the range holds more entries than one reply carries, the oldest days are left out, "complete" is false and "complete_from" names the first day included whole. For what is left to eat today, use get_nutrition_targets. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<{ from?: string; to?: string }>({
         type: 'object',
         properties: {
@@ -98,6 +99,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
         complete,
         complete_from,
         ...(incomplete ? { note: INCOMPLETE_NOTE } : {}),
+        ...(rows.some((r) => r.item_name === null) ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
         days,
         dated_ahead,
       };
@@ -200,6 +202,7 @@ export function registerFoodWriteTools(
         logged: logged.map((r) => foodLogEntry(r, tz)),
         repeated,
         day: logged.length > 0 ? await dayAfter(auth.token, auth.extra.userId, logged[0].started_at, zone) : null,
+        ...(logged.some((r) => r.item_name === null) ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
       };
       return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
     },
@@ -238,7 +241,7 @@ export function registerFoodWriteTools(
     {
       title: 'Delete a food log entry',
       description:
-        'Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice) and where the day now stands. If the reply to a delete was lost, call it again: within a day it returns the same entry and the same undo, with "repeated" true. "restorable_until" is the time until which the runner can restore the entry under Recently deleted in Threkir, or null when it is not kept there.',
+        'Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice; the entry logged again keeps the product the food came from) and where the day now stands. If the reply to a delete was lost, call it again: within a day it returns the same entry and the same undo, with "repeated" true. "restorable_until" is the time until which the runner can restore the entry under Recently deleted in Threkir, or null when it is not kept there.',
       inputSchema: fromJsonSchema<{ entry_id: string }>(FOOD_DELETE_SCHEMA),
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
