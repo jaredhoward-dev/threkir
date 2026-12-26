@@ -5855,6 +5855,9 @@ void main() {
       // Explains what a feature is. Its only action is dismissal; nothing is
       // decided here and nothing can be lost by tapping it.
       'widgets/info_tip.dart::title': 1,
+      // Picks one of a list. It has no buttons: an option is the answer, and
+      // tapping outside changes nothing.
+      'widgets/option_dialog.dart::title': 1,
       // Explains what a derived metric IS. Its only action is dismissal;
       // nothing is decided here and nothing can be lost by tapping it.
       'widgets/metric_label.dart::metricText(l10n, metric)': 1,

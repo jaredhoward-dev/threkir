@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/clubs_screen.dart';
+import '../lib/widgets/option_dialog.dart';
 import '../lib/social_service.dart';
 import '../lib/strava_wait_message.dart';
 import '../lib/training_service.dart';
@@ -264,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l.stravaClubsPickClubLabel), findsOneWidget);
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -289,7 +290,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -328,7 +329,7 @@ void main() {
           .tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
-          of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+          of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -367,7 +368,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -402,7 +403,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
 
-    final picker = find.byType(SimpleDialog);
+    final picker = find.byType(OptionDialog);
     expect(find.descendant(of: picker, matching: find.text(_richmond.name)),
         findsOneWidget);
     expect(
@@ -432,7 +433,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -478,7 +479,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.links, isEmpty);
-    expect(find.byType(SimpleDialog), findsNothing);
+    expect(find.byType(OptionDialog), findsNothing);
   });
 
   group('unlinking is undoable, and commits once the offer closes', () {

@@ -40,6 +40,7 @@ import '../undo_queue.dart';
 import '../weekly_goal.dart';
 import '../widgets/async_switch_tile.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/option_dialog.dart';
 import '../widgets/top_banner.dart';
 import 'follow_requests_screen.dart';
 import 'nearby_area_screen.dart';
@@ -226,9 +227,9 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
 
     final result = await showDialog<int?>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.prefsSplitInterval),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.prefsSplitInterval,
+        options: [
           for (var i = 0; i < options.length; i++)
             RadioListTile<int>(
               title: Text(labels[i]),
@@ -526,9 +527,9 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
   }) {
     return showDialog<T>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(title),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: title,
+        options: [
           for (var i = 0; i < options.length; i++)
             RadioListTile<T>(
               title: Text(labels[i]),
