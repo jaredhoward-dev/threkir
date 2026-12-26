@@ -1606,7 +1606,7 @@ reading the **stored** `set_count` + `volume_kg` columns on
       help as buttons (`HubTabBody.titleActions`), then the ⋮. No tab draws a
       page action in a row of its own under the strip; a tab's own row holds
       only controls on its list (search, filters, the Runs date range)
-      (decisions § DECISION_FITNESS_ACTIONS). On web the same rule is
+      (decisions § 3337). On web the same rule is
       `PageHeader`'s `actions` snippet, History's Log included.
 - [ ] A list's search and filters are one `FilterBar`: one search with clear,
       one line of chips that filter and never wrap, the rest behind a counted

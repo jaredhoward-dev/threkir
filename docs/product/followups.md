@@ -2688,3 +2688,14 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **A class event's page lists its routine's movements with no way to the how-to (#1692, decisions § 3332).** Add `ExerciseDemoLink` on web's `routes/clubs/[slug]/events/[id]` and `ExerciseHowToEntry` on the phone's event page if it lists them.
 - [ ] **Left from the how-to entry points (#1692, decisions § 3332).** `SessionRunner.svelte` loads the library with its own effect, not `exerciseDemoLibrary()`, because it retries per step; fold them only if that retry moves into the shared reader. The phone's entry is an icon button with the words as its tooltip, chosen for 320 dp rows at 2x text without trying the words where a row has room: an owner look. A custom picker row that also has a drawing caps its trailing at 70% of the screen; moving the Custom badge to the subtitle line would be cleaner. Web at 320 px is held by source-shape assertions only.
 - [ ] **Not run before PR #1719 merged unless CI did (fourth round):** two new cases in `sessions/runner-exercise-demo.spec.ts`; the seed turns the demonstration gate on, so gym and session specs now draw a "How to do it" button beside matching movements, and none was run with it. Nothing in this round was looked at in a browser or on a phone.
+
+## Surfaced by the Fitness title row change (2026-12-25, PR #1719, decisions § 3337)
+
+- [ ] **Owner to decide: should the sync button show on every Fitness tab?** It shows only on the run list that leads the strip (History, or Runs when History is absent). In the title row there is one seat for the whole page, so it could show on every tab, with the menu keeping the last seat and the sync button the one before it everywhere.
+- [ ] **History offers no menu.** Add past run and Import runs are on Runs and on Today's menu ([decisions § 3162](../architecture/decisions.md)); History's title row holds the sync button alone.
+- [ ] **Social's Clubs and Challenges keep a floating button**, the one remaining root page whose tab action is not in the title row.
+- [ ] **At twice the text size a "99+" badge covers the top of the sync icon.** Seen in a test render. A smaller cap ("9+", as the notification bell uses) would fix it at the cost of the count.
+- [ ] **The Fitness title row with two buttons is measured in English only at 320 dp and twice the text size.** A longer hub name in another locale may break mid-word.
+- [ ] **Not seen on a device or in a browser:** the Fitness title row on the phone, and web `/history` with Log in the page header (at phone width the header wraps its actions under the title, as on Gym and Nutrition). Two assertions added to `multimodal_home_history.spec.ts` have not been run.
+- [ ] **`apps/mobile_android/local_testing.md`** describes the sync and refresh buttons as on "the History screen" without saying where.
+

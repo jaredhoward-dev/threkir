@@ -2,7 +2,7 @@
 // Every Fitness tab keeps its page-level actions at the end of the hub's
 // title row, level with the title: the run list's cloud slot and Races &
 // courses' help as buttons, everything else behind the ⋮ after them
-// (decisions § DECISION_FITNESS_ACTIONS). History drew its cloud slot alone in a
+// (decisions § 3337). History drew its cloud slot alone in a
 // row of its own under the strip, with nothing at the title's end. These
 // measure where each tab's actions are laid out, on the hub itself.
 import 'dart:io';

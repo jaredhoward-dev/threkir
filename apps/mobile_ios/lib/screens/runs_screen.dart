@@ -1340,7 +1340,7 @@ class _RunsScreenState extends State<RunsScreen>
   /// The cloud slot: one seat at the end of the page's title row, before the
   /// ⋮, on whichever run list owns sync. It is a button rather than a menu
   /// row because its badge says a run has not uploaded, which has to show
-  /// without opening anything (decisions § DECISION_FITNESS_ACTIONS).
+  /// without opening anything (decisions § 3337).
   List<HubTitleAction> _titleActions(AppLocalizations l10n) {
     if (!widget.showSyncActions) return const [];
     const key = Key('runs-sync-slot');

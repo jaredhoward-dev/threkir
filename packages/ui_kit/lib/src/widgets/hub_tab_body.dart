@@ -105,7 +105,7 @@ class HubMenuItem {
 /// the page must show without opening a menu (a run that has not uploaded),
 /// or the page's help. Occasional actions are [HubMenuItem]s instead. Every
 /// state of one is drawn in the same 48 dp seat, so the row never moves as
-/// the state changes (decisions § DECISION_FITNESS_ACTIONS).
+/// the state changes (decisions § 3337).
 @immutable
 class HubTitleAction {
   const HubTitleAction({

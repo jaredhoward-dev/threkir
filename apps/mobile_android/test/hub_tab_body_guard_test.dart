@@ -143,7 +143,7 @@ void main() {
           expect(hub, contains('HubMenu('));
           expect(hub, contains('HubTitleActions('),
               reason: 'a tab\'s buttons go in the title row, before the ⋮ '
-                  '(decisions § DECISION_FITNESS_ACTIONS)');
+                  '(decisions § 3337)');
           expect(hub, isNot(contains('HubFab(')),
               reason: 'every action is in the ⋮ (decisions § 3162)');
         }

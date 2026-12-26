@@ -51,7 +51,7 @@ import 'runs_screen.dart';
 /// filters in its control row and hands its actions to the end of the hub's
 /// title row: occasional ones to the ⋮, and the few that are a button (the
 /// run list's cloud slot, Races & courses' help) to the seats before it
-/// (decisions § DECISION_FITNESS_ACTIONS). No tab has a FAB: Log workout, Log food, New plan and
+/// (decisions § 3337). No tab has a FAB: Log workout, Log food, New plan and
 /// Build are menu rows like Runs' Add past run, so every tab offers what it
 /// can do in the same place (decisions § 2959, § 3162). One strip in
 /// every configuration: gym and food join the same row rather than stacking a

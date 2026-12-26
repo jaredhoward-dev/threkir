@@ -268,7 +268,7 @@ void main() {
     // Add a race is rare, so it waits in the overflow and the tab has no FAB.
     expect(find.byType(FloatingActionButton), findsNothing);
     // Help is a page action, so the hub draws it in the title row, not the
-    // tab in its filter row (decisions § DECISION_FITNESS_ACTIONS).
+    // tab in its filter row (decisions § 3337).
     expect(find.byKey(const Key('help-how-this-works')), findsOneWidget);
     expect(
         find.descendant(
