@@ -152,13 +152,18 @@ class HubTitleAction {
     if (busy) {
       return Tooltip(
         message: tooltip,
-        child: SizedBox.square(
-          key: actionKey,
-          dimension: kMinInteractiveDimension,
-          child: const Center(
-            child: SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
+        excludeFromSemantics: true,
+        child: Semantics(
+          container: true,
+          label: tooltip,
+          child: SizedBox.square(
+            key: actionKey,
+            dimension: kMinInteractiveDimension,
+            child: const Center(
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             ),
           ),
         ),

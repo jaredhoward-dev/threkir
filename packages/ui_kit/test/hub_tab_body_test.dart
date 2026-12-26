@@ -873,6 +873,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.byType(IconButton), findsNothing);
       expect(find.byTooltip('Syncing…'), findsOneWidget);
+      expect(find.bySemanticsLabel('Syncing…'), findsOneWidget);
       handle.dispose();
     });
 
@@ -912,20 +913,29 @@ void main() {
     });
 
     testWidgets('a button calls the body\'s newest callback', (tester) async {
-      var calls = <String>[];
-      Widget hub(String tag) => MaterialApp(
-            home: _Hub(bodies: [
-              HubTabBody(
-                title: 'History',
-                titleActions: [sync(() => calls.add(tag))],
-                body: const Text('history'),
-              ),
-            ]),
-          );
-      await tester.pumpWidget(hub('first'));
+      final calls = <String>[];
+      final tag = ValueNotifier('first');
+      addTearDown(tag.dispose);
+      // Only the body rebuilds, so the hub keeps the button it built with the
+      // first closure.
+      await tester.pumpWidget(MaterialApp(
+        home: _Hub(bodies: [
+          ValueListenableBuilder<String>(
+            valueListenable: tag,
+            builder: (context, value, _) => HubTabBody(
+              title: 'History',
+              titleActions: [sync(() => calls.add(value))],
+              body: const Text('history'),
+            ),
+          ),
+        ]),
+      ));
       await tester.pump();
-      await tester.pumpWidget(hub('second'));
+      final built = tester.element(find.byKey(slot));
+      tag.value = 'second';
       await tester.pump();
+      await tester.pump();
+      expect(identical(tester.element(find.byKey(slot)), built), isTrue);
       await tester.tap(find.byKey(slot));
       expect(calls, ['second']);
     });

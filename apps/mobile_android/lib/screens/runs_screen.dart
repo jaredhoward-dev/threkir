@@ -1351,7 +1351,9 @@ class _RunsScreenState extends State<RunsScreen>
         HubTitleAction(
           actionKey: key,
           icon: Icons.cloud_sync_outlined,
-          tooltip: _syncing ? l10n.runSyncing : l10n.historyRefreshTooltip,
+          // Not the refresh button's name: this is progress, and a test
+          // or a reader waiting for Refresh must not find it early.
+          tooltip: l10n.runSyncing,
           onPressed: null,
           busy: true,
         ),

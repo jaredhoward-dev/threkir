@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -287,6 +288,7 @@ void main() {
     await pumpHub(tester, unsynced: [run('r1')], storedPrefs: const {});
     final runs = expectTitleRow(tester, 'Runs', const [_sync, _menu],
         width: 412, titleText: 'Training');
+    expect(tester.takeException(), isNull);
     expect(runs[_sync]!.right, runs[_menu]!.left);
     await openTab(tester, 'Routes');
     final routes = expectTitleRow(tester, 'Routes', const [_menu],
@@ -296,6 +298,22 @@ void main() {
     final back = expectTitleRow(tester, 'Runs', const [_sync, _menu],
         width: 412, titleText: 'Training');
     expect(back[_sync], runs[_sync]);
+  });
+
+  testWidgets('at 320 dp and twice the text size the longer title still has '
+      'room beside both buttons', (tester) async {
+    await pumpHub(tester,
+        size: const Size(320, 640),
+        textScale: 2,
+        unsynced: [run('r1')],
+        storedPrefs: const {});
+    final rects = expectTitleRow(tester, 'Runs', const [_sync, _menu],
+        width: 320, titleText: 'Training');
+    final name = tester.getRect(title('Training'));
+    expect(name.right, lessThanOrEqualTo(rects[_sync]!.left));
+    expect(tester.renderObject<RenderParagraph>(title('Training')).didExceedMaxLines,
+        isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a Runs tab with no runs has no row holding a lone date range',
