@@ -7432,37 +7432,44 @@ class RunDeletionRow {
   static const String colUserId = 'user_id';
   static const String colRunId = 'run_id';
   static const String colDeletedAt = 'deleted_at';
+  static const String colGoneOnStrava = 'gone_on_strava';
 
   final String userId;
   final String runId;
   final DateTime deletedAt;
+  final bool goneOnStrava;
 
   const RunDeletionRow({
     required this.userId,
     required this.runId,
     required this.deletedAt,
+    required this.goneOnStrava,
   });
 
   factory RunDeletionRow.fromJson(Map<String, dynamic> json) => RunDeletionRow(
     userId: json['user_id'] as String,
     runId: json['run_id'] as String,
     deletedAt: parseIsoStrictRequired(json['deleted_at'], 'deleted_at'),
+    goneOnStrava: (json['gone_on_strava'] as bool?) ?? false,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     colUserId: userId,
     colRunId: runId,
     colDeletedAt: deletedAt.toIso8601String(),
+    colGoneOnStrava: goneOnStrava,
   };
 
   RunDeletionRow copyWith({
     String? userId,
     String? runId,
     DateTime? deletedAt,
+    bool? goneOnStrava,
   }) => RunDeletionRow(
     userId: userId ?? this.userId,
     runId: runId ?? this.runId,
     deletedAt: deletedAt ?? this.deletedAt,
+    goneOnStrava: goneOnStrava ?? this.goneOnStrava,
   );
 }
 

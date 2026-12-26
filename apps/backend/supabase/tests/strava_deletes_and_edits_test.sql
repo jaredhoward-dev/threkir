@@ -1,4 +1,5 @@
--- Pins 20280628140200 to 20280628140400 (decisions § 3412): what a deletion or
+-- Pins 20280628140200 to 20280628140400 and 20280629140100 (decisions § 3412,
+-- § 3425): what a deletion or
 -- an edit on Strava does to the run imported from it.
 --
 --   1. Only a run the server imported is followed; the runner's archive and a
@@ -10,7 +11,7 @@
 --      not. A run whose fundraiser took money stays.
 --   4. With a switch off it is remembered, and acted on once it is on.
 begin;
-select plan(48);
+select plan(55);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5f000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -86,7 +87,9 @@ select is(pg_temp.edit(1, 'Late'), 'gone', 'an edit arriving after it finds no r
 select pg_temp.become(pg_temp.u('a1'));
 select ok((select expires_at between now() + interval '45 hours' and now() + interval '47 hours' from list_deleted_items() where item_id = pg_temp.u('1')),
   'Recently deleted shows the two days it has');
+select is((select gone_on_strava from run_deletions where run_id = pg_temp.u('1')), true, 'the record of the deletion says Strava was why');
 select isnt(restore_deleted_item('run', pg_temp.u('1')), null, 'it can be restored meanwhile');
+select is_empty($$ select 1 from run_deletions where run_id = pg_temp.u('1') $$, 'and a restore clears that');
 select pg_temp.become(null);
 select is((select is_public or followers_only from runs where id = pg_temp.u('1')), false, 'to the runner alone');
 select private.sweep_strava_deletions();
@@ -95,6 +98,15 @@ update private.followed_strava_activities set erase_after = now() - interval '1 
 select private.sweep_strava_deletions();
 select is_empty($$ select 1 from runs where id = pg_temp.u('1') union all select 1 from deleted_items where item_id = pg_temp.u('1') $$,
   'and erases it after, restored or not');
+select is((select gone_on_strava from run_deletions where run_id = pg_temp.u('1')), true, 'which the record says too');
+select pg_temp.become(pg_temp.u('a1'));
+insert into runs (id, user_id, started_at, duration_s, distance_m, source, external_id, metadata) values
+  (pg_temp.u('1'), pg_temp.u('a1'), '2028-06-01T07:00:00Z', 1500, 5000, 'strava', 'strava:1', '{"title": "Kept on a phone"}');
+select is_empty($$ select 1 from runs where id = pg_temp.u('1') $$, 'a phone that kept a copy cannot save it again');
+insert into runs (id, user_id, started_at, duration_s, distance_m, source, external_id, metadata) values
+  (pg_temp.u('91'), pg_temp.u('a1'), '2028-06-01T07:00:00Z', 1500, 5000, 'strava', 'strava:1', '{"title": "From my archive"}');
+select isnt_empty($$ select 1 from runs where id = pg_temp.u('91') $$, 'the runner''s own archive still brings the activity in');
+select pg_temp.become(null);
 
 select remove_run_deleted_on_strava(pg_temp.u('a1'), 4, now() - interval '5 days', true);
 select ok((select erase_after > now() + interval '11 hours' from private.followed_strava_activities where activity_id = 4 and user_id = pg_temp.u('a1')),
@@ -117,6 +129,14 @@ select isnt_empty($$ select 1 from runs where id = pg_temp.u('6') $$, 'and the r
 update private.feature_flags set enabled = true where name = 'strava_deletes';
 select private.sweep_strava_deletions();
 select is_empty($$ select 1 from runs where id = pg_temp.u('6') $$, 'until it is on');
+
+delete from runs where id = pg_temp.u('3');
+select is((select gone_on_strava from run_deletions where run_id = pg_temp.u('3')), false, 'a run the runner deleted here is not marked');
+select pg_temp.become(pg_temp.u('a1'));
+insert into runs (id, user_id, started_at, duration_s, distance_m, source, external_id, metadata) values
+  (pg_temp.u('3'), pg_temp.u('a1'), '2028-06-01T07:00:00Z', 1500, 5000, 'strava', 'strava:3', '{"title": "Kept"}');
+select isnt_empty($$ select 1 from runs where id = pg_temp.u('3') $$, 'and a phone may keep that one');
+select pg_temp.become(null);
 
 -- ── What is held goes with the run ──
 delete from runs where id = pg_temp.u('3');
