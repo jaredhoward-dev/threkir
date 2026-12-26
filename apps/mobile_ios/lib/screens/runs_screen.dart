@@ -48,6 +48,7 @@ import '../server_refresh.dart';
 import '../runs_history_items.dart';
 import '../social_service.dart';
 import '../settings_sync.dart';
+import '../sync_problem.dart';
 import '../widgets/activity_timeline_list.dart';
 import '../widgets/delete_runs_dialog.dart';
 import '../widgets/error_state.dart';
@@ -879,9 +880,12 @@ class _RunsScreenState extends State<RunsScreen>
       if (outcome.blocked.isNotEmpty) {
         await widget.runStore.markBlocked(outcome.blocked);
       }
+      await widget.runStore.noteRefused(outcome.refused);
       final stored = outcome.alreadyStored;
       await widget.runStore.yieldToStored(stored,
-          owner: userId, holdsMore: outcome.holdsMore);
+          owner: userId,
+          holdsMore: outcome.holdsMore,
+          inTrash: outcome.inTrash);
       parked = stored.keys
           .where((id) => widget.runStore.blockedReason(id) != null)
           .length;
@@ -898,18 +902,8 @@ class _RunsScreenState extends State<RunsScreen>
       ];
       await widget.runStore.markManySynced(landed);
       synced = landed.length;
-      // A parked run and a deferred one read differently: one is coming back
-      // on its own, the other needs the runner to decide something.
-      if (outcome.retryable.isNotEmpty) {
-        final uncompared = outcome.uncompared.length;
-        final failedTracks = outcome.retryable.length - uncompared;
-        lastError = [
-          if (failedTracks > 0) l10n.historySyncTrackFailed(failedTracks),
-          if (uncompared > 0) l10n.historySyncImportsWaiting(uncompared),
-        ].join('\n');
-      } else if (outcome.blocked.isNotEmpty || parked > 0) {
-        lastError = l10n.historySyncBlocked(outcome.blocked.length + parked);
-      }
+      lastError =
+          syncProblem(l10n, outcome, parked: outcome.blocked.length + parked);
     } catch (e) {
       debugPrint('RunsScreen sync failed: $e');
       lastError = friendlyError(l10n, e);

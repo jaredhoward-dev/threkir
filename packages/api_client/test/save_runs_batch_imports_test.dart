@@ -240,6 +240,18 @@ void main() {
     expect(sentIds(), ['own']);
   });
 
+  test('a push that stops after the comparison found a copy keeps both '
+      'findings, and what stopped it', () async {
+    fake.held.add(_row('there'));
+    fake.writesFail = true;
+    final outcome = await api
+        .saveRunsBatch([_run('import'), _run('own', source: RunSource.app)]);
+    expect(outcome.alreadyStored, {'import': 'there'});
+    expect(outcome.retryable, {'own'});
+    expect(outcome.interruptedBy, isA<PostgrestException>());
+    expect(outcome.trackFailed, isEmpty);
+  });
+
   test('with only imports to send, a comparison that fails says they wait',
       () async {
     fake.readsFail = true;

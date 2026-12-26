@@ -2109,25 +2109,34 @@ class LocalRunStore extends ChangeNotifier {
   ///
   /// A copy gives way only when nothing on it would be lost. One in
   /// [holdsMore], one edited here or one that cannot be read is parked as
-  /// [RunPushBlockReason.alreadyInAccount] for the runner to decide.
+  /// [RunPushBlockReason.alreadyInAccount] for the runner to decide. One in
+  /// [inTrash] is parked as [RunPushBlockReason.otherCopyInTrash] when Retry
+  /// alone cannot send it: a copy read from a file has not been tried yet.
   ///
   /// Returns the ids to try again, because their series could not be moved.
   Future<Set<String>> yieldToStored(
     Map<String, String> storedAs, {
     required String owner,
     Set<String> holdsMore = const {},
+    Set<String> inTrash = const {},
   }) =>
       _serialised(() async {
         if (storedAs.isEmpty) return const {};
         final kept = <String>{};
-        final parked = <String>{};
+        final parked = <String, RunPushBlockReason>{};
         for (final MapEntry(key: id, value: storedId) in storedAs.entries) {
           if (!hasRun(id)) continue;
           final copy = await _runByIdRaw(id);
           if (holdsMore.contains(id) ||
               copy == null ||
               copy.metadata?[MetadataKeys.editedHere] == true) {
-            parked.add(id);
+            final metadata = copy?.metadata ?? const {};
+            final retrySendsIt =
+                metadata.containsKey(MetadataKeys.exportedRunId) &&
+                    metadata[MetadataKeys.uploadAsked] != true;
+            parked[id] = inTrash.contains(id) && !retrySendsIt
+                ? RunPushBlockReason.otherCopyInTrash
+                : RunPushBlockReason.alreadyInAccount;
             continue;
           }
           try {
@@ -2143,20 +2152,22 @@ class LocalRunStore extends ChangeNotifier {
             kept.add(id);
           }
         }
-        await _markBlocked({
-          for (final id in parked) id: RunPushBlockReason.alreadyInAccount,
-        });
+        await _markBlocked(parked);
         await _deleteMany(storedAs.keys
-            .where((id) => !kept.contains(id) && !parked.contains(id)));
+            .where((id) => !kept.contains(id) && !parked.containsKey(id)));
         return kept;
       });
 
-  /// Have a run parked as [RunPushBlockReason.alreadyInAccount] compared with
-  /// the account again: the runner has deleted the other one. It is parked
-  /// again if the account still has it. The other one being in Recently
-  /// deleted does not hold this one back: the runner put it there.
+  /// Have a run parked as [RunPushBlockReason.alreadyInAccount] or
+  /// [RunPushBlockReason.otherCopyInTrash] compared with the account again: the
+  /// runner has deleted the other one. It is parked again if the account still
+  /// has it, or skips this one because the other is in Recently deleted.
   Future<void> retryAlreadyInAccount(String runId) => _serialised(() async {
-        if (_blocked[runId] != RunPushBlockReason.alreadyInAccount) return;
+        final reason = _blocked[runId];
+        if (reason != RunPushBlockReason.alreadyInAccount &&
+            reason != RunPushBlockReason.otherCopyInTrash) {
+          return;
+        }
         final run = await _runByIdRaw(runId);
         if (run == null) return;
         await _update(_withMetadata(run, {MetadataKeys.uploadAsked: true}));

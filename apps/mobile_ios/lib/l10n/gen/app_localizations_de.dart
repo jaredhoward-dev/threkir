@@ -3587,7 +3587,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total synchronisiert. Fehler: $error';
+    return '$synced/$total synchronisiert. $error';
   }
 
   @override
@@ -3595,10 +3595,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Bei $count Läufen konnte die GPS-Aufzeichnung nicht hochgeladen werden. Es wird bei der nächsten Synchronisierung erneut versucht.',
-      one:
-          'Bei $count Lauf konnte die GPS-Aufzeichnung nicht hochgeladen werden. Es wird bei der nächsten Synchronisierung erneut versucht.',
+      other: 'Die Karten von $count Läufen konnten nicht hochgeladen werden.',
+      one: 'Die Karte von $count Lauf konnte nicht hochgeladen werden.',
     );
     return '$_temp0';
   }
@@ -3609,12 +3607,65 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count importierte Läufe wurden nicht hochgeladen, weil die App nicht prüfen konnte, ob sie schon in deinem Konto sind. Es wird bei der nächsten Synchronisierung erneut versucht.',
+          '$count importierte Läufe warten noch, weil die App nicht prüfen konnte, ob sie schon in deinem Konto sind.',
       one:
-          '$count importierter Lauf wurde nicht hochgeladen, weil die App nicht prüfen konnte, ob er schon in deinem Konto ist. Es wird bei der nächsten Synchronisierung erneut versucht.',
+          '$count importierter Lauf wartet noch, weil die App nicht prüfen konnte, ob er schon in deinem Konto ist.',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Der Server hat $count Läufe nicht angenommen. Wenn das öfter passiert, öffne die Läufe und prüfe ihre Angaben.',
+      one:
+          'Der Server hat $count Lauf nicht angenommen. Wenn das öfter passiert, öffne den Lauf und prüfe seine Angaben.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe wurden gesendet, aber die App konnte nicht prüfen, ob sie angekommen sind.',
+      one:
+          '$count Lauf wurde gesendet, aber die App konnte nicht prüfen, ob er angekommen ist.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Läufe wurden noch nicht hochgeladen.',
+      one: '$count Lauf wurde noch nicht hochgeladen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe warten aus verschiedenen Gründen noch auf den Upload.',
+      one: '$count Lauf wartet noch auf den Upload.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain =>
+      'Alles ist noch auf diesem Handy, und die App versucht es von selbst erneut.';
 
   @override
   String historySyncAllDone(int count) {
@@ -28703,6 +28754,17 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get runDetailAlreadyInAccountBody =>
       'Dein Konto hat diesen Lauf schon aus einer anderen Quelle. Die Kopie auf diesem Handy hat eine Karte, eine Strecke, Notizen oder Änderungen, die dem anderen Lauf vielleicht fehlen. Deshalb wurde sie hier behalten und nicht hochgeladen. Lösche diese Kopie, oder lösche den anderen Lauf und tippe auf „Erneut versuchen“, um diese hochzuladen.';
+
+  @override
+  String get runDetailOtherCopyDeletedTitle =>
+      'Eine andere Kopie wurde gelöscht';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'Du hast eine andere Kopie dieses Laufs gelöscht, und sie ist noch unter „Zuletzt gelöscht“. Solange sie dort ist, kann dein Konto diese Kopie nicht aufnehmen. Deshalb wurde sie auf diesem Handy behalten. Um diese Kopie hochzuladen, lösche die andere endgültig und tippe dann hier auf „Erneut versuchen“. Wenn du lieber die andere nutzen möchtest, stelle sie wieder her und lösche diese Kopie.';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => '„Zuletzt gelöscht“ öffnen';
 
   @override
   String get runDetailDeletedElsewhereTitle =>

@@ -3583,7 +3583,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total sincronizadas. Error: $error';
+    return '$synced/$total sincronizadas. $error';
   }
 
   @override
@@ -3591,10 +3591,8 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count carreras no pudieron subir su traza GPS. Se reintentarán en la próxima sincronización.',
-      one:
-          '$count carrera no pudo subir su traza GPS. Se reintentará en la próxima sincronización.',
+      other: 'No se pudieron subir los mapas de $count carreras.',
+      one: 'No se pudo subir el mapa de $count carrera.',
     );
     return '$_temp0';
   }
@@ -3605,12 +3603,64 @@ class AppLocalizationsEs extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count carreras importadas no se subieron porque la app no pudo comprobar si ya están en tu cuenta. Se reintentarán en la próxima sincronización.',
+          '$count carreras importadas siguen en espera porque la app no pudo comprobar si ya están en tu cuenta.',
       one:
-          '$count carrera importada no se subió porque la app no pudo comprobar si ya está en tu cuenta. Se reintentará en la próxima sincronización.',
+          '$count carrera importada sigue en espera porque la app no pudo comprobar si ya está en tu cuenta.',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'El servidor no aceptó $count carreras. Si sigue ocurriendo, abre cada carrera y revisa sus datos.',
+      one:
+          'El servidor no aceptó $count carrera. Si sigue ocurriendo, abre la carrera y revisa sus datos.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Se enviaron $count carreras, pero la app no pudo comprobar si llegaron.',
+      one: 'Se envió $count carrera, pero la app no pudo comprobar si llegó.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carreras aún no se han subido.',
+      one: '$count carrera aún no se ha subido.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras siguen pendientes de subir por distintos motivos.',
+      one: '$count carrera sigue pendiente de subir.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain =>
+      'Todo sigue en este teléfono y la app volverá a intentarlo por sí sola.';
 
   @override
   String historySyncAllDone(int count) {
@@ -28685,6 +28735,17 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get runDetailAlreadyInAccountBody =>
       'Tu cuenta ya tiene esta carrera de otra fuente. La copia de este teléfono tiene un mapa, una ruta, notas o cambios que quizá le falten a la otra, así que se conservó aquí y no se subió. Elimina esta copia, o elimina la otra carrera y toca Reintentar para subir esta.';
+
+  @override
+  String get runDetailOtherCopyDeletedTitle => 'Se eliminó otra copia';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'Eliminaste otra copia de esta carrera y todavía está en «Eliminados recientemente». Mientras siga ahí, tu cuenta no puede admitir esta copia, así que se conservó en este teléfono. Para subir esta copia, elimina la otra definitivamente y luego toca Reintentar aquí. Si prefieres usar la otra, restáurala y elimina esta copia.';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen =>
+      'Abrir «Eliminados recientemente»';
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Eliminada en otro dispositivo';

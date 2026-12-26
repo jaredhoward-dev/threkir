@@ -19,6 +19,8 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/guided_runs_screen.dart';
+import '../lib/deleted_items.dart';
+import '../lib/screens/recently_deleted_screen.dart';
 import '../lib/screens/run_detail_screen.dart';
 import '../lib/settings_sync.dart';
 import '../lib/widgets/live_run_map.dart';
@@ -610,6 +612,19 @@ class _FakeSettingsSync extends SettingsSyncService {
   Future<SettingsService> reloadedService() => _service!.load();
 }
 
+class _EmptyTrash implements DeletedItemsApi {
+  @override
+  Future<DeletedItemsPage> list(
+          {DateTime? before, int limit = kDeletedItemsPageSize}) async =>
+      parseDeletedItems(const [], limit: limit);
+
+  @override
+  Future<bool> deleteForGood(DeletedItem item) => throw UnimplementedError();
+
+  @override
+  Future<RestoreResult> restore(DeletedItem item) => throw UnimplementedError();
+}
+
 Future<void> _pump(WidgetTester tester, Run run,
     {double? bodyWeightKg,
     LocalRouteStore? routeStore,
@@ -620,6 +635,7 @@ Future<void> _pump(WidgetTester tester, Run run,
     double textScale = 1.0,
     Locale locale = const Locale('en'),
     RunPushBlockReason? blocked,
+    DeletedItemsApi? deletedItemsApi,
     ThemeData? theme}) async {
   SharedPreferences.setMockInitialValues({
     if (bodyWeightKg != null) 'body_weight_kg': bodyWeightKg,
@@ -657,6 +673,7 @@ Future<void> _pump(WidgetTester tester, Run run,
         preferences: prefs,
         apiClient: apiClient,
         settingsSync: settingsSync,
+        deletedItemsApi: deletedItemsApi,
       ),
     ),
   );
@@ -2191,6 +2208,31 @@ void main() {
 
       expect(store.unsyncedRuns.single.id, run.id);
       expect(find.text('Already in your account'), findsNothing);
+    });
+
+    testWidgets('a copy whose other one is in Recently deleted says what will '
+        'work, and opens the list', (tester) async {
+      await _pump(tester, _run(),
+          blocked: RunPushBlockReason.otherCopyInTrash,
+          deletedItemsApi: _EmptyTrash(),
+          textScale: 1.5);
+
+      expect(find.text('Another copy was deleted'), findsOneWidget);
+      expect(find.textContaining('delete the other one for good'),
+          findsOneWidget);
+      expect(find.text('Already in your account'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Retry'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final open = find.text('Open Recently deleted');
+      await tester.ensureVisible(open);
+      await tester.pump();
+      await tester.tap(open);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RecentlyDeletedScreen), findsOneWidget);
+      expect(find.text('Nothing here'), findsOneWidget);
     });
 
     testWidgets('a run deleted elsewhere says why it is here, and Keep queues it',

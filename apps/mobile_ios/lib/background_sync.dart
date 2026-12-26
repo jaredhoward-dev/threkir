@@ -176,7 +176,9 @@ Future<void> runBackgroundSyncCycle(
       await store.noteRefused(outcome.refused);
       final stored = outcome.alreadyStored;
       await store.yieldToStored(stored,
-          owner: userId, holdsMore: outcome.holdsMore);
+          owner: userId,
+          holdsMore: outcome.holdsMore,
+          inTrash: outcome.inTrash);
       final failed = outcome.failedIds;
       final landed = [
         for (final r in unsynced)

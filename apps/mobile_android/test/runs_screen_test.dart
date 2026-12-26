@@ -1756,7 +1756,7 @@ void main() {
         describe: 'the banner');
     expect(s.runStore.hasRun('late-import'), isTrue);
     expect(s.runStore.blockedReason('late-import'),
-        RunPushBlockReason.alreadyInAccount);
+        RunPushBlockReason.otherCopyInTrash);
     expect(find.textContaining('already here'), findsNothing);
     expect(find.textContaining('not added'), findsNothing,
         reason: 'a parked run is counted once');

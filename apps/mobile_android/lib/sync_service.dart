@@ -445,7 +445,9 @@ class SyncService with WidgetsBindingObserver {
           // keep, unless the one here holds more; then the runner is asked.
           final stored = outcome.alreadyStored;
           await runStore.yieldToStored(stored,
-              owner: userId, holdsMore: outcome.holdsMore);
+              owner: userId,
+              holdsMore: outcome.holdsMore,
+              inTrash: outcome.inTrash);
           final failed = outcome.failedIds;
           final succeeded = unsynced
               .where((r) => !failed.contains(r.id) && !stored.containsKey(r.id))

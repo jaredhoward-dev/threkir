@@ -71,7 +71,9 @@ Future<ImportDrain> _drain(
     if (outcome.alreadyStored.isNotEmpty) {
       held.addAll(
           await store.yieldToStored(outcome.alreadyStored,
-              owner: user, holdsMore: outcome.holdsMore));
+              owner: user,
+              holdsMore: outcome.holdsMore,
+              inTrash: outcome.inTrash));
     }
   }
 }
