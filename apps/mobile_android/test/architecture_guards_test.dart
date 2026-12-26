@@ -5782,6 +5782,9 @@ void main() {
       'screens/races_screen.dart::l.racesEditorTitle': 1,
       'screens/races_screen.dart::widget.race.name': 1,
       'screens/roadbook_screen.dart::l10n.roadbookPlanTitle': 1,
+      // Keeps an unfinished session's logged sets as a workout before the
+      // changed routine is started again; Cancel leaves the session as it was.
+      'screens/routine_detail_screen.dart::l10n.gymDraftRoutineChangedTitle': 1,
       'screens/route_builder_screen.dart::l10n.routeBuilderGenerateLoop': 1,
       'screens/route_builder_screen.dart::l10n.routeBuilderSaveDialogTitle': 1,
       'screens/run_detail_screen.dart::l10n.runDetailEditTitle': 1,

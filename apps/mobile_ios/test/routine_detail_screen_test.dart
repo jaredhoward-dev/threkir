@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show PageHeading;
-
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 import '../lib/auth_stream_error.dart' show appNavigatorKey;
 import '../lib/backend_timeout.dart' show kLocalSaveSyncWait;
 import '../lib/gym_routine_edit_gate.dart';
@@ -15,10 +15,19 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
 import '../lib/routine_delete_refused.dart';
+import '../lib/gym_session_draft.dart';
 import '../lib/screens/routine_detail_screen.dart';
 import '../lib/social_service.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
+
+class _NoOpWakelock extends WakelockPlusPlatformInterface {
+  @override
+  Future<void> toggle({required bool enable}) async {}
+
+  @override
+  Future<bool> get enabled async => false;
+}
 
 Future<({LocalRoutineStore store, LocalGymStore gym, Directory dir})> _fixture(
     String tag) async {
@@ -648,6 +657,158 @@ void main() {
           describe: 'the saved banner');
       expect(store.routines.single.title, 'Mine');
       await tester.pumpAndSettle(const Duration(seconds: 10));
+    });
+  });
+
+  group('Start with a session of the routine unfinished (decisions § 3377)', () {
+    setUp(() => WakelockPlusPlatformInterface.instance = _NoOpWakelock());
+
+    const snapshot = <String, Object?>{
+      'saved_at': '2026-03-01T10:05:00.000Z',
+      'results': [
+        {'status': 'completed', 'reps': 5, 'weight_kg': 80.0},
+      ],
+    };
+    const step = {
+      'exercise_name': 'Bench',
+      'exercise_key': 'bench',
+      'set_type': 'working',
+      'target_reps_min': 5,
+      'target_weight_kg': 80.0,
+      'rest_s': 0,
+    };
+    final withSteps = <String, Object?>{
+      ...snapshot,
+      'steps': [
+        {...step, 'set_index': 0},
+        {...step, 'set_index': 1},
+      ],
+    };
+
+    Future<({LocalRoutineStore store, LocalGymStore gym, Directory dir})> open(
+      WidgetTester tester, {
+      required Map<String, Object?> draft,
+      String draftRoutine = 'r-1',
+      bool edited = false,
+    }) async {
+      late final ({LocalRoutineStore store, LocalGymStore gym, Directory dir}) f;
+      await tester.runAsync(() async {
+        f = await _fixture('unfinished');
+        await f.store.upsertFromServer(
+          {
+            'id': 'r-1',
+            'title': 'Bench day',
+            'exercise_count': 1,
+            'last_modified_at': edited
+                ? '2026-03-01T11:00:00.000Z'
+                : '2026-03-01T09:00:00.000Z',
+          },
+          [
+            if (edited)
+              StoredRoutineExercise(
+                exerciseName: 'Row',
+                exerciseKey: 'row',
+                sets: [StoredRoutineSet(targetRepsMin: 8, restS: 0)],
+              ),
+            StoredRoutineExercise(
+              exerciseName: 'Bench',
+              exerciseKey: 'bench',
+              sets: [
+                for (var i = 0; i < 2; i++)
+                  StoredRoutineSet(
+                      targetRepsMin: 5, targetWeightKg: 80, restS: 0),
+              ],
+            ),
+          ],
+        );
+        await f.gym.createLocal(
+          title: 'Bench day',
+          startedAt: DateTime.utc(2026, 3, 1, 10),
+          durationS: 300,
+          sets: const [
+            (
+              exerciseName: 'Bench',
+              reps: 5,
+              weightKg: 80.0,
+              rpe: null,
+              setType: 'working',
+              durationS: null,
+              exerciseId: null,
+            ),
+          ],
+          metadata: {
+            'routine_id': draftRoutine,
+            'gym_session_draft': draft,
+          },
+        );
+      });
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_app(f.store, f.gym, 'r-1'));
+      await tester.pump();
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+      return f;
+    }
+
+    testWidgets('carries it on, and finishing leaves one workout',
+        (tester) async {
+      final f = await open(tester, draft: withSteps, edited: true);
+      expect(find.text('Set 2 of 2 · 2 of 2 in session'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+      await tester.pump();
+      await tester.tap(find.text('Finish'));
+      await pumpUntil(
+        tester,
+        () => !hasGymSessionDraft(f.gym.workouts.first.row['metadata']),
+        describe: 'the draft to become a finished workout',
+      );
+      expect(f.gym.workouts.single.sets, hasLength(2));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('carries on one saved by an older app when it still fits',
+        (tester) async {
+      await open(tester, draft: snapshot);
+      expect(find.text('Set 2 of 2 · 2 of 2 in session'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('another routine\'s session does not stop a fresh start',
+        (tester) async {
+      await open(tester, draft: withSteps, draftRoutine: 'r-2');
+      expect(find.text('Set 1 of 2 · 1 of 2 in session'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('one the routine has moved on from is asked about, not resumed',
+        (tester) async {
+      final f = await open(tester, draft: snapshot, edited: true);
+      expect(find.text('This routine changed since you started'), findsOneWidget);
+      expect(find.textContaining('1 set logged'), findsOneWidget);
+      expect(find.text('Complete set'), findsNothing);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(hasGymSessionDraft(f.gym.workouts.single.row['metadata']), isTrue);
+      expect(find.text('Complete set'), findsNothing);
+
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save as is'));
+      await pumpUntil(
+        tester,
+        () => !hasGymSessionDraft(f.gym.workouts.single.row['metadata']),
+        describe: 'the draft to be kept as a workout',
+      );
+      await tester.pump();
+      expect(f.gym.workouts.single.sets, hasLength(1));
+
+      await tester.tap(find.text('Start session'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Complete set'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

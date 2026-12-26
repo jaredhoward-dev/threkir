@@ -469,18 +469,59 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     );
   }
 
+  /// An unfinished session of this routine is carried on, never started over:
+  /// a second draft would hide the first (decisions § 3377). Mirrors web's
+  /// `/gym/session/[routineId]`.
   Future<void> _startSession(StoredRoutine r) async {
+    final offer = gymDraftOffer(
+      widget.gymStore.workouts,
+      routineById: (_) => r,
+      routineId: r.id,
+    );
+    if (offer != null && offer.outdated) {
+      if (await _confirmKeepOutdated(offer.draft) && mounted) {
+        await _keepDrafts([offer.draft]);
+      }
+      return;
+    }
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: ScreenName.gymSession.settings,
         builder: (_) => GymSessionScreen(
           api: widget.api,
-          routine: r,
+          routine: offer?.routine ?? r,
           gymStore: widget.gymStore,
+          resumeDraft: offer?.draft,
         ),
       ),
     );
     if (saved != null && mounted) Navigator.pop(context);
+  }
+
+  Future<bool> _confirmKeepOutdated(StoredGymWorkout draft) async {
+    final l10n = AppLocalizations.of(context);
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            scrollable: true,
+            title: Text(l10n.gymDraftRoutineChangedTitle),
+            content: Text(
+              '${l10n.gymDraftSetCount(gymDraftLoggedCount(draft.row['metadata']))}\n'
+              '${l10n.gymDraftRoutineChangedBody}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.commonCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.gymDraftSave),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Widget _body(StoredRoutine r, ThemeData theme, AppLocalizations l10n) {
