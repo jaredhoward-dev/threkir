@@ -24487,6 +24487,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce parcours est fermé. Ses temps et classements restent, mais ne le courez pas avant sa réouverture.';
 
   @override
+  String parksClosureSource(String name) {
+    return 'Source : $name';
+  }
+
+  @override
   String parksSeasonReopens(String date) {
     return 'Fermeture saisonnière. Réouverture le $date.';
   }

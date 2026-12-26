@@ -4276,6 +4276,7 @@ export const en = {
 	"recap.parkCourseCount": "{n, plural, one {# course} other {# courses}}",
 	"recap.trophies": "Trophies",
 	"recap.earnedInYear": "{n} earned in {year}",
+	"recap.earnedInMonth": "{n} earned in {period}",
 	"recap.badgeLabel_dist2000": "{distance}",
 	"recap.badgeDetail_dist2000": "An epic year on foot",
 	"recap.badgeLabel_dist1000": "{distance} club",

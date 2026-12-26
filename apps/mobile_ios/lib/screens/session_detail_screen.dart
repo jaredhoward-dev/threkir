@@ -1468,6 +1468,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
         _spokenName(step),
         if (length != null) length,
         if (next != null) l10n.sessionRunNext(_spokenName(next)),
+        // As on screen: a rest between repeats names the one coming.
+        if (next != null && step.repeatCount > 1)
+          l10n.sessionRunRepeat(next.repeat, next.repeatCount),
       ]));
       return;
     }

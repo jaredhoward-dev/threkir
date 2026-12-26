@@ -6,7 +6,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { FASTEST_PACE_MIN_M, recapCountsShown, type YearInRunningRecap } from '#lib/runs/recap.ts';
-	import { RECAP_SITE, recapActiveMonths, recapBadgeText } from '#lib/share/recap_card_text.ts';
+	import { RECAP_SITE, recapActiveMonths, recapBadgeText, recapEarnedLine } from '#lib/share/recap_card_text.ts';
 	import { formatHoursMinutes } from '#lib/format/time.ts';
 	import type { RecapSlideFormat } from '#lib/share/recap_slideshow.ts';
 	import type { VideoEncoderPlan } from '#lib/video/video_encoder.ts';
@@ -326,7 +326,7 @@
 		<SectionHeader label={t('recap.trophies')} class="recap-section-head">
 			{#snippet trailing()}
 				<span class="badges-meta">
-					{t('recap.earnedInYear', { n: recap.badges.length, year: recap.year })}
+					{recapEarnedLine(recap, t, activeFormatLocale())}
 				</span>
 			{/snippet}
 		</SectionHeader>

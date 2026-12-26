@@ -9051,10 +9051,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingTitle => 'あなたの確認待ち';
 
   @override
-  String get waitingIntro => '連携アプリがあなたの記録を変更しようとしたとき、ここで決められます。';
+  String get waitingIntro => '接続済みのアプリがあなたの記録を変更しようとしたとき、ここで決められます。';
 
   @override
-  String get waitingSubtitle => '連携アプリによる変更を承認、または取り消し';
+  String get waitingSubtitle => '接続済みのアプリによる変更を承認、または取り消し';
 
   @override
   String waitingCount(num count) {
@@ -9073,7 +9073,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingEmptyTitle => '確認待ちはありません';
 
   @override
-  String get waitingEmptyBody => '連携アプリがあなたの記録を変更または削除しようとすると、まずここに表示されます。';
+  String get waitingEmptyBody => '接続済みのアプリがあなたの記録を変更または削除しようとすると、まずここに表示されます。';
 
   @override
   String get waitingAskedHeading => '回答が必要';
@@ -22691,6 +22691,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'このコースは閉鎖中です。タイムとランキングは残りますが、再開するまで走らないでください。';
 
   @override
+  String parksClosureSource(String name) {
+    return '出典：$name';
+  }
+
+  @override
   String parksSeasonReopens(String date) {
     return '季節閉鎖中。$dateに再開します。';
   }
@@ -25891,7 +25896,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planAppChangeTitle => '連携アプリによる変更';
+  String get planAppChangeTitle => '接続済みのアプリによる変更';
 
   @override
   String planAppChangeMadeWith(String app) {
@@ -25899,7 +25904,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planAppChangeUnknownApp => '連携アプリ';
+  String get planAppChangeUnknownApp => '接続済みのアプリ';
 
   @override
   String planAppChangeDraftTitle(String app) {
@@ -25988,7 +25993,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAppChangeADay => '該当日';
 
   @override
-  String get planAppChangeLoadFailed => '連携アプリがこのプランに行った変更を読み込めませんでした。';
+  String get planAppChangeLoadFailed => '接続済みのアプリがこのプランに行った変更を読み込めませんでした。';
 
   @override
   String planAppChangeLineGoal(String from, String to) {

@@ -6491,6 +6491,7 @@
   "parksStatusClosed": "Fechado",
   "parksStatusSeasonal": "Sazonal",
   "parksClosedBanner": "Este percurso está fechado. Os tempos e as classificações mantêm-se, mas não o corra até reabrir.",
+  "parksClosureSource": "Fonte: {name}",
   "parksSeasonReopens": "Encerramento sazonal. Reabre a {date}.",
   "parksStatusChecked": "Estado verificado em {date}",
   "parksDifficultyEasy": "Fácil",

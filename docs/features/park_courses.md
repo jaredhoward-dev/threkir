@@ -2984,8 +2984,9 @@ page check below.
   tab with `rel="noopener noreferrer nofollow"`; any other note is shown
   whole, as text (decisions § 3344). The course panel at `/admin/reports` does
   the same for the course's note and for each note in its history (decisions
-  § 3350). The phone still shows the address as
-  text. An admin who reopens such a course is not overruled: the same alert
+  § 3350). The phone's course page does the same (`closure_note.dart`, the
+  Dart half of the pair, drawn by `ClosureNoteView`), opening the browser
+  (decisions § 3383). An admin who reopens such a course is not overruled: the same alert
   never closes it again. `/admin/park-alerts/activity` lists these closures
   under the changes no person made, with the alert as their source, and with
   the flag off lists each flag stamped `close_ready_at` under *Would have

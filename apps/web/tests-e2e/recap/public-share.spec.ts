@@ -66,9 +66,10 @@ test.describe('/recap/share/[id] — a month published by an older client', () =
 			await expect(page.locator('#recap-photos-card')).toHaveCount(0);
 			await expect(page.getByText('Record breaker')).toHaveCount(0);
 
-			await publish({ ...snapshot, countsPeriod: 'month', photoCount: 2, personalRecordCount: 1, badges: [] });
+			await publish({ ...snapshot, countsPeriod: 'month', photoCount: 2, personalRecordCount: 1, badges: [{ id: 'pr-1', icon: 'trophy', value: 1 }] });
 			await expect(page.locator('#recap-photos-card')).toContainText('2');
 			await expect(page.locator('#recap-records-card')).toContainText('set that month, even if beaten since');
+			await expect(page.getByText('1 earned in March 2019')).toBeVisible();
 		} finally {
 			await admin.from('public_recaps').delete().match(key);
 		}

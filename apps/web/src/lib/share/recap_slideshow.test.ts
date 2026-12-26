@@ -124,7 +124,9 @@ test('a rich year is capped to a story-length reel, badges trimmed to the first 
 	assert.ok(b && b.kind === 'badges');
 	assert.equal(b.items.length, MAX_BADGES);
 	assert.equal(b.items[0], 'Century');
-	assert.equal(b.sub, '7 earned in 2026');
+	assert.equal(b.sub, '7 earned in March 2026');
+	const year = recapSlides(recap({ topWeek: null, fastestPaceSecPerKm: null, badges }), fmt).find((x) => x.kind === 'badges');
+	assert.equal((year as { sub: string }).sub, '7 earned in 2026');
 });
 
 test('a badge that names a distance names it in the reader\'s unit', () => {

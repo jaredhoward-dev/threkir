@@ -4260,6 +4260,7 @@ export const messages = {
 	"recap.parkCourseCount": "{n, plural, one {# Strecke} other {# Strecken}}",
 	"recap.trophies": "Trophäen",
 	"recap.earnedInYear": "{n} in {year} erhalten",
+	"recap.earnedInMonth": "{n} im {period} erhalten",
 	"recap.badgeLabel_dist2000": "{distance}",
 	"recap.badgeDetail_dist2000": "Ein episches Jahr zu Fuß",
 	"recap.badgeLabel_dist1000": "Club der {distance}",

@@ -3,6 +3,9 @@
 // "<what is closed>. Source: <name>, <address>" (decisions § 3268). The note
 // is the only place the source is kept, so it is read back out here and shown
 // as a link rather than as an address in the sentence (decisions § 3344).
+//
+// Parity pair with apps/mobile_android/lib/closure_note.dart; both tests read
+// fixtures/closure_note_cases.json.
 
 export interface ClosureSource {
 	name: string;
@@ -20,7 +23,7 @@ const SOURCE_TAIL = /^([\s\S]*?)\s*\bSource: ([^,\n]{1,80}), (\S+)$/;
 /** The address as the browser will follow it, or null unless it is a plain
  *  http(s) address with a host and no sign-in part. */
 function httpAddress(raw: string): string | null {
-	if (!/^https?:\/\//i.test(raw)) return null;
+	if (!/^https?:\/\//i.test(raw) || raw.includes('\\')) return null;
 	let url: URL;
 	try {
 		url = new URL(raw);
