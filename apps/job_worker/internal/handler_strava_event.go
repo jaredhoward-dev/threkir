@@ -360,15 +360,15 @@ func stravaNearDuplicateUnread(err error) error {
 }
 
 // stravaRefreshFailureForNow is nil when a failed token refresh means the
-// grant is dead (a 4xx that is not a throttle or a timeout, as the refresh
-// sweep reads it), and otherwise the transient error a job returns to be
+// grant is dead (Strava refused the refresh token itself, as the refresh sweep
+// reads it), and otherwise the transient error a job returns to be
 // retried. The upstream body is left out of the error, which is stored on the
 // job.
 func stravaRefreshFailureForNow(refreshErr error) error {
 	status := http.StatusServiceUnavailable
 	var hErr *HTTPError
 	if errors.As(refreshErr, &hErr) {
-		if hErr.StatusCode >= 400 && hErr.StatusCode < 500 && !isRetryableUpstreamStatus(hErr.StatusCode) {
+		if readStravaRefreshRefusal(hErr).GrantRefused {
 			return nil
 		}
 		if isRetryableUpstreamStatus(hErr.StatusCode) {

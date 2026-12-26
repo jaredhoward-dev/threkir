@@ -365,23 +365,17 @@ func main() {
 	client := internal.NewSupabaseClient(baseURL, serviceKey)
 
 	// Strava OAuth client for the token_refresh dispatch path.
-	// Optional — when either env var is missing the worker still
+	// Optional — when either env var is unset or blank the worker still
 	// drains map_match jobs, but any token_refresh row fails permanent
 	// with a clear "Strava client not configured" message. A strava_event
 	// job waits for the credentials instead. The Edge
 	// Function path remains the fallback during cutover.
-	stravaID := os.Getenv("STRAVA_CLIENT_ID")
-	stravaSecret := os.Getenv("STRAVA_CLIENT_SECRET")
 	var strava internal.StravaIngestor
-	if stravaID != "" && stravaSecret != "" {
-		strava = &internal.StravaClient{
-			ClientID:     stravaID,
-			ClientSecret: stravaSecret,
-			HTTP:         client.HTTP, // reuse pooled client
-		}
+	if c := internal.NewStravaClient(os.Getenv("STRAVA_CLIENT_ID"), os.Getenv("STRAVA_CLIENT_SECRET"), client.HTTP); c != nil {
+		strava = c
 		logger.Info("strava: enabled (token_refresh + strava_event dispatch armed)")
 	} else {
-		logger.Warn("strava: DISABLED — STRAVA_CLIENT_ID/SECRET unset; token_refresh jobs fail and strava_event jobs wait, then fail")
+		logger.Warn("strava: DISABLED — STRAVA_CLIENT_ID/SECRET unset or blank; token_refresh jobs fail and strava_event jobs wait, then fail")
 	}
 
 	// Email sender for kind='notification_email' jobs. Optional — when

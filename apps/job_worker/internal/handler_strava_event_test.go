@@ -1153,9 +1153,9 @@ func TestStravaEvent_AReadRefusedWithADeadGrantOrAValidTokenIsAcknowledged(t *te
 		refresh error
 	}{
 		{"update, revoked grant", "update", &HTTPError{StatusCode: 400, Body: `{"error":"invalid_grant"}`}},
-		{"update, unauthorized refresh", "update", &HTTPError{StatusCode: 401}},
+		{"update, refresh token refused with a 401", "update", &HTTPError{StatusCode: 401, Body: refreshTokenRefused}},
 		{"update, fresh token", "update", nil},
-		{"create, revoked grant", "create", &HTTPError{StatusCode: 400}},
+		{"create, revoked grant", "create", &HTTPError{StatusCode: 400, Body: refreshTokenRefused}},
 		{"create, fresh token", "create", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -1227,7 +1227,7 @@ func TestAudienceWithinStrava(t *testing.T) {
 // again meanwhile: only a grant older than the event may be cut.
 func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
 	event := time.Now().Add(-5 * time.Hour).Truncate(time.Second)
-	refused := &HTTPError{StatusCode: 400}
+	refused := &HTTPError{StatusCode: 400, Body: refreshTokenRefused}
 	for _, c := range []struct {
 		name     string
 		storedAt time.Duration
@@ -1243,6 +1243,7 @@ func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
 		{"refreshed just before the event", -time.Minute, false, refused, "cut", 1},
 		{"connected again at once", 30 * time.Second, false, nil, "kept", 1},
 		{"too close to call and Strava is down", 30 * time.Second, false, &HTTPError{StatusCode: 503}, "deferred", 1},
+		{"too close to call and Strava refuses our credentials", 30 * time.Second, false, &HTTPError{StatusCode: 401, Body: applicationRefused}, "deferred", 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			be, st := connectedStrava(nil)
@@ -1283,7 +1284,7 @@ func TestStravaEvent_AConnectWhileStravaIsAskedIsNotCut(t *testing.T) {
 	}{{time.Minute, 1}, {time.Hour, 0}} {
 		be, st := connectedStrava(nil)
 		be.linkUpdatedAt = map[int64]time.Time{200: event}
-		st.errsByToken = map[string]error{"rt-A": &HTTPError{StatusCode: 400}}
+		st.errsByToken = map[string]error{"rt-A": &HTTPError{StatusCode: 400, Body: refreshTokenRefused}}
 		be.beforeDeauthorize = func(refused *DeauthorizedLink) {
 			if refused != nil {
 				be.linkUpdatedAt[200] = event.Add(c.storedAt)

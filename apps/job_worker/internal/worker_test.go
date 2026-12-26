@@ -2215,7 +2215,7 @@ func TestTokenRefresh_StravaErrorOnOneRowSkipsButContinues(t *testing.T) {
 			"rt-bob": {AccessToken: "new-bob", RefreshToken: "rt-bob2", ExpiresAt: expiresAt},
 		},
 		errsByToken: map[string]error{
-			"rt-alice": &HTTPError{StatusCode: 400, Body: "invalid_grant"},
+			"rt-alice": &HTTPError{StatusCode: 400, Body: refreshTokenRefused},
 		},
 	}
 	be.jobs = []*Job{{ID: 5, Kind: "token_refresh", Payload: []byte(`{}`)}}
@@ -2406,15 +2406,14 @@ func TestTokenRefresh_SupabaseWriteFailureDoesNotDisconnect(t *testing.T) {
 }
 
 func TestTokenRefresh_StravaGrantFailureStillDisconnects(t *testing.T) {
-	// The behaviour the scoping must preserve: a real 4xx from Strava's own
-	// refresh endpoint still marks the integration disconnected, with the
-	// classified reason.
+	// The behaviour the scoping must preserve: a refresh token refused by
+	// Strava's own endpoint still marks the integration disconnected.
 	cases := []struct {
 		status     int
 		body       string
 		wantReason string
 	}{
-		{401, "unauthorized", "unauthorized"},
+		{401, refreshTokenRefused, "invalid_grant"},
 		{400, `{"error":"invalid_grant"}`, "invalid_grant"},
 	}
 	for _, tc := range cases {

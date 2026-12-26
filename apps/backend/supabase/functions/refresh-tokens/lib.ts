@@ -1,5 +1,6 @@
 import type { DbClient } from '../_shared/database.ts';
 import { refreshStravaToken } from '../_shared/strava.ts';
+import { stravaClient } from '../_shared/strava_client.ts';
 
 /// Proactively refresh Strava integrations whose access token expires within
 /// the hour. Deprecated rollback path — production runs the Go worker's
@@ -8,11 +9,16 @@ import { refreshStravaToken } from '../_shared/strava.ts';
 /// per-integration refresh to `refreshStravaToken`. That helper's
 /// compare-and-swap (keyed on the refresh token we read pre-Strava-call) is
 /// what stops a concurrent refresh from overwriting the winner's freshly
-/// rotated vault row with a stale-old token. The disconnect-on-4xx side effect
-/// is wired through the helper's `onPermanentFailure` callback.
+/// rotated vault row with a stale-old token. The disconnect on a refused refresh
+/// token is wired through the helper's `onPermanentFailure` callback. With no
+/// Strava credentials nothing is read or refreshed (decisions § 3357).
 export async function refreshExpiringStravaTokens(
 	supabase: DbClient,
 ): Promise<{ refreshed: number }> {
+	if (!stravaClient()) {
+		console.error('refresh-tokens: STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; nothing was refreshed');
+		return { refreshed: 0 };
+	}
 	const { data: expiring } = await supabase
 		.from('integrations')
 		.select('id, user_id')
