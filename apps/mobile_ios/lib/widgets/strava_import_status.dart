@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -114,6 +115,8 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     final first = p.firstRun;
     final last = p.lastRun;
     final photos = p.photos;
+    final inTrash = widget.service.inTrash;
+    final added = math.max(0, p.added - inTrash);
     final toUpload = widget.service.toUpload;
     final unreadable = widget.service.unreadableMaps;
     final tooLarge = widget.service.tooLargeMaps;
@@ -125,6 +128,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
         l10n.importResultDates(formatDateMed(first.toLocal(), tag),
             formatDateMed(last.toLocal(), tag)),
       if (p.alreadyHere > 0) l10n.importResultAlreadyHere(p.alreadyHere),
+      if (inTrash > 0) l10n.recentlyDeletedRunsNotAdded(inTrash),
       if (p.filledMaps > 0) l10n.importResultFilledMaps(p.filledMaps),
       if (p.filledPhotos > 0) l10n.importResultFilledPhotos(p.filledPhotos),
       if (p.leftOutTotal > 0) l10n.importResultLeftOut(_kinds(l10n, p.leftOut)),
@@ -133,7 +137,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
       if (photosHeld > 0)
         l10n.importResultPhotosHeld(photosHeld, l10n.runDetailBlockedDropTrack),
       if (toUpload > 0) l10n.importResultToUpload(toUpload),
-      if (p.added > 0) l10n.importResultPrivate,
+      if (added > 0) l10n.importResultPrivate,
     ];
     return Padding(
       key: const Key('strava-import-result'),
@@ -157,7 +161,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
                 Expanded(
                   child: Text(
                     !failed
-                        ? l10n.importResultAdded(p.added)
+                        ? l10n.importResultAdded(added)
                         : error is ImportRefused
                             ? l10n.importStravaFailed(
                                 importErrorText(l10n, error))
@@ -168,9 +172,9 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
               ],
             ),
           ),
-          if (failed && p.added > 0) ...[
+          if (failed && added > 0) ...[
             const SizedBox(height: AppSpace.sm),
-            Text(l10n.importResultAdded(p.added)),
+            Text(l10n.importResultAdded(added)),
           ],
           for (final line in lines) ...[
             const SizedBox(height: AppSpace.sm),
@@ -204,7 +208,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
           Wrap(
             spacing: AppSpace.sm,
             children: [
-              if (p.added + p.alreadyHere > 0)
+              if (added + p.alreadyHere > 0)
                 FilledButton.tonal(
                   onPressed: widget.onSeeRuns,
                   child: Text(l10n.importResultSeeRuns),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -19,6 +20,8 @@ class _FakeServer extends http.BaseClient {
   bool runsDown = false;
   bool switchedOff = false;
   bool trashDown = false;
+  bool storageDown = false;
+  bool storageLost = false;
   Object? restoreAnswer = 'restored';
 
   @override
@@ -26,6 +29,10 @@ class _FakeServer extends http.BaseClient {
     final path = request.url.path;
     final name = path.split('/').last;
     if (path.contains('/storage/')) {
+      if (storageLost) throw const SocketException('lost');
+      if (storageDown) {
+        return _json({'statusCode': '503', 'message': 'down'}, 503, request);
+      }
       if (request.method == 'DELETE') {
         final names = jsonDecode((request as http.Request).body)['prefixes'];
         files.removeAll((names as List)
@@ -143,6 +150,58 @@ void main() {
     expect(out.retryable, isEmpty);
     expect(out.trackFailed, isEmpty);
     expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+  });
+
+  test('a lone run with a map is parked too, though its map is all that was '
+      'sent', () async {
+    fake.trashed.addAll(['gone', 'import']);
+    var out = await api.saveRunsBatch([_run('gone', map: true)]);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+    expect(out.retryable, isEmpty);
+    expect(out.interruptedBy, isNull);
+
+    out = await api.saveImportedRuns([
+      _run('import', source: RunSource.strava, externalId: 'strava:7', map: true)
+    ]);
+    expect(out.inTrash, {'import'});
+    expect(out.retryable, isEmpty);
+    expect(out.interruptedBy, isNull);
+    expect(fake.stored, isEmpty);
+  });
+
+  test('an import edited here, alone with its map and itself deleted, is parked '
+      'to keep or delete', () async {
+    fake.trashed.add('gone');
+    final out = await api.saveRunsBatch([
+      _run('gone',
+          source: RunSource.strava,
+          externalId: 'strava:6',
+          map: true,
+          metadata: {MetadataKeys.editedHere: true}),
+    ]);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+    expect(out.retryable, isEmpty);
+  });
+
+  test('a lone run whose map Storage refuses for another reason is counted as '
+      'one, to try again', () async {
+    fake.storageDown = true;
+    for (final trashDown in [false, true]) {
+      fake.trashDown = trashDown;
+      final out = await api.saveRunsBatch([_run('own', map: true)]);
+      expect(out.retryable, {'own'});
+      expect(out.trackFailed, {'own'});
+      expect(out.blocked, isEmpty);
+      expect(out.interruptedBy, isNull);
+    }
+    expect(fake.stored, isEmpty);
+  });
+
+  test('a lost connection is what a push of maps says stopped it', () async {
+    fake.storageLost = true;
+    final out = await api.saveRunsBatch([_run('own', map: true)]);
+    expect(out.retryable, {'own'});
+    expect('${out.interruptedBy}', contains('SocketException'));
   });
 
   test('an import is given up, by its id or its external id', () async {

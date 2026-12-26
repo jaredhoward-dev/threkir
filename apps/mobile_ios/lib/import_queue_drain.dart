@@ -74,6 +74,14 @@ Future<ImportDrain> _drain(
               owner: user,
               holdsMore: outcome.holdsMore,
               inTrash: outcome.inTrash));
+      store.noteLeftOut(batch, outcome.inTrash,
+          owner: user, fromImportQueue: true);
+    }
+    // No map in the batch went up, so the next batch's would not either.
+    if (outcome.interruptedBy != null ||
+        batch.every((r) => outcome.trackFailed.contains(r.id))) {
+      debugPrint('import queue: maps not sent, ${store.queuedImportCount} left');
+      return ImportDrain.stopped;
     }
   }
 }

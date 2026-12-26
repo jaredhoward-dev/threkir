@@ -10165,6 +10165,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs are back. They couldn\'t go to Recently deleted, so they weren\'t deleted.',
+      one:
+          '$count run is back. It couldn\'t go to Recently deleted, so it wasn\'t deleted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get dataDownloadTitle => 'Download my data';
 
   @override

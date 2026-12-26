@@ -54,6 +54,10 @@ class _FakeServer extends ApiClient {
   int pushes = 0;
   int largestPush = 0;
   bool offline = false;
+  bool mapsFail = false;
+
+  /// External ids in Recently deleted: skipped, and said so.
+  final Set<String> trashed = {};
   FutureOr<void> Function()? onPush;
 
   final List<Map<String, dynamic>> gear = [];
@@ -154,17 +158,27 @@ class _FakeServer extends ApiClient {
     pushes++;
     if (runs.length > largestPush) largestPush = runs.length;
     await onPush?.call();
+    if (mapsFail) {
+      final ids = {for (final r in runs) r.id};
+      return RunPushOutcome(
+          retryable: ids,
+          trackFailed: ids);
+    }
     final already = <String, String>{};
+    final inTrash = <String>{};
     for (final r in runs) {
       final held = rows[r.externalId];
-      if (held != null && held != r.id) {
+      if (trashed.contains(r.externalId)) {
+        already[r.id] = r.id;
+        inTrash.add(r.id);
+      } else if (held != null && held != r.id) {
         already[r.id] = held;
       } else {
         rows[r.externalId!] = r.id;
         sent.add(r);
       }
     }
-    return RunPushOutcome(alreadyStored: already);
+    return RunPushOutcome(alreadyStored: already, inTrash: inTrash);
   }
 }
 
@@ -311,6 +325,42 @@ void main() {
     final server = _FakeServer();
     await drainImportQueue(server, reopened);
     expect(server.sent, hasLength(2));
+  });
+
+  test('when no map in a batch goes up, the drain stops and keeps them all',
+      () async {
+    await run(archive(40), null);
+    final server = _FakeServer()..mapsFail = true;
+    expect(await drainImportQueue(server, store), ImportDrain.stopped);
+    expect(server.pushes, 1);
+    expect(store.queuedImportCount, 40);
+
+    server.mapsFail = false;
+    expect(await drainImportQueue(server, store), ImportDrain.finished);
+    expect(store.queuedImportCount, 0);
+  });
+
+  test('runs in Recently deleted are counted, whoever uploads them, until the '
+      'result is closed', () async {
+    store.currentUserIdProvider = () => 'user-1';
+    final server = _FakeServer()..trashed.addAll(['strava:1', 'strava:3']);
+    var service = await run(archive(4), server);
+    expect(service.inTrash, 2);
+    expect(store.summaries, hasLength(2));
+    service = await run(archive(4), server);
+    expect(service.inTrash, 2, reason: 'the same two again, not four');
+    await service.dismiss();
+    expect(service.inTrash, 0);
+
+    // Offline first: the background task sends them, from its own store.
+    server.offline = true;
+    service = await run(archive(4), server);
+    expect(service.inTrash, 0);
+    server.offline = false;
+    await drainImportQueue(server, await openStore());
+    expect(service.inTrash, 2);
+    store.currentUserIdProvider = () => 'other';
+    expect(service.inTrash, 0);
   });
 
   test('killed while reading, the next launch carries on from there', () async {

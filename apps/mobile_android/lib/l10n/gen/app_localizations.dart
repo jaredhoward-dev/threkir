@@ -15354,6 +15354,12 @@ abstract class AppLocalizations {
   /// **'{name} is back. It couldn\'t go to Recently deleted, so it wasn\'t deleted.'**
   String recentlyDeletedNotDeleted(String name);
 
+  /// recentlyDeletedNotDeleted for several runs at once, said the next time the app is open
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run is back. It couldn\'t go to Recently deleted, so it wasn\'t deleted.} other{{count} runs are back. They couldn\'t go to Recently deleted, so they weren\'t deleted.}}'**
+  String recentlyDeletedRunsNotDeleted(int count);
+
   /// Download my data screen title
   ///
   /// In en, this message translates to:

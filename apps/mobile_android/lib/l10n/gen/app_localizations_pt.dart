@@ -10282,6 +10282,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão de volta. Não foi possível movê-las para Eliminados recentemente, por isso não foram eliminadas.',
+      one:
+          '$count corrida está de volta. Não foi possível movê-la para Eliminados recentemente, por isso não foi eliminada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get dataDownloadTitle => 'Transferir os meus dados';
 
   @override
@@ -39245,6 +39258,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String recentlyDeletedNotDeleted(String name) {
     return '$name está de volta. Não foi possível mover este item para Excluídos recentemente, por isso ele não foi excluído.';
+  }
+
+  @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão de volta. Não foi possível movê-las para Excluídos recentemente, por isso elas não foram excluídas.',
+      one:
+          '$count corrida está de volta. Não foi possível movê-la para Excluídos recentemente, por isso ela não foi excluída.',
+    );
+    return '$_temp0';
   }
 
   @override

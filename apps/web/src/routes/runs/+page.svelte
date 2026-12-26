@@ -25,7 +25,7 @@
 	import { page } from '$app/state';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
-	import { toastRunsMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
+	import { toastRunsDeleted } from '#lib/settings/moved_to_trash_toast.ts';
 	import type { BulkDeleteOutcome, DeleteChoice, DeleteOutcome } from '#lib/settings/recently_deleted.ts';
 	import RunTrackPreview from '#lib/components/RunTrackPreview.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -320,15 +320,7 @@
 	}
 
 	function announceBulkDelete() {
-		if (!bulkOutcome) return;
-		const { trashed, deleted, failed } = bulkOutcome;
-		if (trashed.length > 0) {
-			toastRunsMovedToTrash(trashed.length, failed.length);
-		} else if (failed.length > 0) {
-			showToast(m('runs.deletedPartialToast', { deleted: deleted.length, failed: failed.length }), 'error');
-		} else {
-			showToast(m('runs.deletedToast', { count: deleted.length }), 'success');
-		}
+		if (bulkOutcome) toastRunsDeleted(bulkOutcome);
 	}
 
 	let filteredRuns = $derived.by(() => {

@@ -13,8 +13,8 @@ import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
-import 'offline_sync_store.dart' show OfflineSyncStore;
 import 'run_deletion.dart' show runDeleteInUse, sendRunDelete;
+import 'run_notice_log.dart';
 import 'server_route_reconcile.dart';
 import 'social_service.dart';
 import 'watch_ingest_queue.dart';
@@ -126,6 +126,9 @@ class SyncService with WidgetsBindingObserver {
     runStore.addListener(_onRunStoreChanged);
     runStore.deletesWaiting.addListener(_onDeletesWaiting);
     _routeLinks.listen();
+    // Offline no cycle gets far enough to say them, and no banner can show
+    // before the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sayNotices());
     _fireSync('startup');
   }
 
@@ -190,6 +193,7 @@ class SyncService with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _sayNotices();
       _fireSync('foreground');
     }
   }
@@ -287,6 +291,19 @@ class SyncService with WidgetsBindingObserver {
     } finally {
       syncing.value = false;
     }
+    _sayNotices();
+  }
+
+  /// Has the app say what a sync did while it was closed, or just now. Set by
+  /// `wireStoreNotices`; the background task has nobody to say it to, so there
+  /// the notices wait on disk (decisions § 3402).
+  static Future<void> Function(LocalRunStore store, String owner)? sayNotices;
+
+  void _sayNotices() {
+    final owner = apiClient?.userId;
+    if (owner == null) return;
+    unawaited(sayNotices?.call(runStore, owner).catchError(
+        (Object e) => debugPrint('SyncService: notices not said: $e')));
   }
 
   /// How often a cycle asks which of the runner's routes the server still
@@ -315,7 +332,7 @@ class SyncService with WidgetsBindingObserver {
     // The same for a bulk import's runs: thousands of them can take an hour,
     // and a run just finished must not wait behind them.
     if (runStore.queuedImportCount > 0 || runStore.hasImportedHeartRate) {
-      unawaited(drainImportQueue(api, runStore).then<void>((_) {},
+      unawaited(drainImportQueue(api, runStore).then<void>((_) => _sayNotices(),
           onError: (Object e) =>
               debugPrint('SyncService: import queue drain failed: $e')));
     }
@@ -448,6 +465,7 @@ class SyncService with WidgetsBindingObserver {
               owner: userId,
               holdsMore: outcome.holdsMore,
               inTrash: outcome.inTrash);
+          runStore.noteLeftOut(unsynced, outcome.inTrash, owner: userId);
           final failed = outcome.failedIds;
           final succeeded = unsynced
               .where((r) => !failed.contains(r.id) && !stored.containsKey(r.id))
@@ -536,8 +554,14 @@ Future<bool> drainPendingDeletes(
       debugPrint('Sync: retry delete failed for $id: $e');
       if (e is DeleteNotKept || runDeleteInUse(e)) {
         // Asking again would get the same answer: the run comes back instead.
+        // Written down first, so a stop in between tells the runner too.
+        if (api.userId case final owner?) {
+          runStore.addNotice(
+              e is DeleteNotKept ? RunNotice.back : RunNotice.inUse,
+              [id],
+              owner);
+        }
         await runStore.clearPendingRemoteDelete(id);
-        _sayRunNotDeleted(runStore, id);
         continue;
       }
       failed++;
@@ -545,19 +569,6 @@ Future<bool> drainPendingDeletes(
   }
   debugPrint('Sync: drained $ok / ${ids.length} pending deletes');
   return failed == 0;
-}
-
-void _sayRunNotDeleted(LocalRunStore runStore, String id) {
-  try {
-    final title = runStore.summaryRuns
-        .where((r) => r.id == id)
-        .firstOrNull
-        ?.metadata?['title'];
-    OfflineSyncStore.onDeleteNotKept
-        ?.call(DeletedItemKind.run, title is String ? title.trim() : '');
-  } catch (e) {
-    debugPrint('Sync: delete-not-kept notice failed: $e');
-  }
 }
 
 /// Push every pending field edit to a synced run of the signed-in runner's

@@ -1529,6 +1529,7 @@ class ApiClient {
       return _withUnseenRetried(sent, outcome);
     }
     if (trashed.isEmpty) return outcome;
+    final left = outcome.retryable.difference(trashed);
     final imports = {
       for (final r in sent)
         if (trashed.contains(r.id) &&
@@ -1538,7 +1539,9 @@ class ApiClient {
           r.id,
     };
     return outcome.copyWith(
-      retryable: outcome.retryable.difference(trashed),
+      // Nothing it stopped is left but maps, which are counted by name.
+      explained: left.difference(outcome.trackFailed).isEmpty,
+      retryable: left,
       trackFailed: outcome.trackFailed.difference(trashed),
       unsent: outcome.unsent.difference(trashed),
       blocked: {
@@ -2149,17 +2152,12 @@ class ApiClient {
       return !trackFailures.containsKey(r.id);
     }).toList();
     if (eligibleRuns.isEmpty) {
-      // A throw here reports "nothing landed" and nothing else, which is all a
-      // caller can act on when every failure is transient. It is the wrong
-      // answer once one of them is terminal: the caller needs the id to park,
-      // and a thrown batch leaves it queued for a retry that cannot work.
-      if (blocked.isNotEmpty) return _outcome(trackFailures, blocked);
+      // Never a throw: the caller has to hear which runs these are, to park a
+      // terminal one or one that is in Recently deleted (decisions § 1009,
+      // § 3402).
       if (trackFailures.isNotEmpty) {
-        throw Exception(
-          'saveRunsBatch: every run\'s track upload failed '
-          '(${trackFailures.length} runs). First error: '
-          '${trackFailures.values.first}',
-        );
+        return _outcome(trackFailures, blocked,
+            interruptedBy: trackFailures.values.where(_lostConnection).firstOrNull);
       }
       return const RunPushOutcome();
     }
@@ -2375,17 +2373,42 @@ class ApiClient {
     return runs.where((r) => !blocked.containsKey(r.id)).toList();
   }
 
+  /// Whether an upload ended without an answer: Storage's client puts the
+  /// HTTP status in `statusCode`, and the name of what it caught otherwise.
+  static bool _lostConnection(Object e) =>
+      e is! StorageException || int.tryParse(e.statusCode ?? '') == null;
+
   static RunPushOutcome _outcome(
     Map<String, Object> trackFailures,
-    Map<String, RunPushBlockReason> blocked,
-  ) {
+    Map<String, RunPushBlockReason> blocked, {
+    Object? interruptedBy,
+  }) {
     final failed =
         trackFailures.keys.where((id) => !blocked.containsKey(id)).toSet();
     return RunPushOutcome(
       retryable: failed,
       trackFailed: failed,
       blocked: Map.unmodifiable(blocked),
+      interruptedBy: interruptedBy,
     );
+  }
+
+  /// Refuses, as `move_to_trash` does, a run whose fundraiser has donations:
+  /// the permanent delete would take their records with it (decisions § 3402).
+  /// A failed read refuses too.
+  Future<void> _refuseIfDonatedTo(String runId) async {
+    final fundraisers = await _client
+        .from(FundraiserRow.table)
+        .select(FundraiserRow.colId)
+        .eq(FundraiserRow.colRunId, runId);
+    for (final f in fundraisers) {
+      final totals = await _client.rpc<List<dynamic>>('fundraiser_totals',
+          params: {'p_fundraiser_id': f[FundraiserRow.colId]}, get: true);
+      if (totals.any((t) => ((t as Map)['donor_count'] as num? ?? 0) > 0)) {
+        throw const PostgrestException(
+            message: 'the fundraiser has donations', code: '55006');
+      }
+    }
   }
 
   /// Delete a run of the caller's: its files, then its row, from the id alone,
@@ -2395,7 +2418,9 @@ class ApiClient {
   /// [RunDeleteWithdrawnException]: the runner has kept the run.
   ///
   /// Throws a [RunDeleteRefusedException] when the account changed on the way or
-  /// the run is still there after a delete that removed nothing.
+  /// the run is still there after a delete that removed nothing, and a
+  /// [PostgrestException] of code 55006, with nothing removed, when the run's
+  /// fundraiser has donations.
   Future<void> deleteRunById(
     String runId, {
     bool Function()? stillWanted,
@@ -2417,6 +2442,7 @@ class ApiClient {
       }
     }
 
+    await _refuseIfDonatedTo(runId);
     step();
     try {
       _storedTracks.remove(_trackPath(userId, runId));

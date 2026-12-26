@@ -10,9 +10,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../lib/backup.dart';
 import '../lib/deleted_items.dart';
 import '../lib/local_run_store.dart';
-import '../lib/offline_sync_store.dart';
 import '../lib/run_delete_log.dart';
 import '../lib/run_deletion.dart';
+import '../lib/run_notice_log.dart';
 import '../lib/runs_csv_export.dart';
 import '../lib/sync_service.dart' show SyncService, drainPendingDeletes;
 
@@ -635,9 +635,6 @@ void main() {
 
     test('promised a restore offline, and there is none when it is sent: the '
         'run comes back and the runner is told', () async {
-      final told = <(DeletedItemKind, String)>[];
-      OfflineSyncStore.onDeleteNotKept = (kind, name) => told.add((kind, name));
-      addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
       api.moveError = const SocketException('offline');
       await deleteRunsEverywhere(api, store, ['a'],
           promise: DeletePromise.restorable);
@@ -649,7 +646,10 @@ void main() {
       expect(api.holds, contains('a'));
       expect(later.hasRun('a'), isTrue);
       expect(later.pendingRemoteDeleteIds, isEmpty);
-      expect(told, [(DeletedItemKind.run, '')]);
+      expect((await open()).noticesOf(RunNotice.back, _me), {'a'});
+      expect(later.noticesOf(RunNotice.back, 'other'), isEmpty);
+      expect(await later.eraseOwner(_me), isTrue);
+      expect(later.noticesOf(RunNotice.back, _me), isEmpty);
     });
 
     test('a queued delete the account refuses brings the run back too',
@@ -661,6 +661,7 @@ void main() {
       expect(await drainPendingDeletes(api, store), isTrue);
       expect(store.hasRun('a'), isTrue);
       expect(store.pendingRemoteDeleteIds, isEmpty);
+      expect(store.noticesOf(RunNotice.inUse, _me), {'a'});
     });
 
     test('told nothing, a queued delete follows the switch as it is when sent',

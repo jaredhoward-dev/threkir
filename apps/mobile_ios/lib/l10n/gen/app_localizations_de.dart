@@ -10287,6 +10287,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe sind wieder da. Sie konnten nicht nach „Zuletzt gelöscht“ verschoben werden und wurden deshalb nicht gelöscht.',
+      one:
+          '$count Lauf ist wieder da. Er konnte nicht nach „Zuletzt gelöscht“ verschoben werden und wurde deshalb nicht gelöscht.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get dataDownloadTitle => 'Meine Daten herunterladen';
 
   @override

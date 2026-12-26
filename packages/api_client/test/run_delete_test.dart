@@ -16,12 +16,20 @@ class _FakeHttp extends http.BaseClient {
   String? stamp = 's1';
   final moves = <String>[];
   bool refuses = false;
+
+  /// Donors of the run's fundraiser; null when it has none.
+  int? donors;
+  bool fundraiserDown = false;
   void Function(http.Request request)? onRequest;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request as http.Request);
     onRequest?.call(request);
+    if (fundraiserDown && request.url.path.endsWith('/fundraisers')) {
+      return http.StreamedResponse(Stream.value(utf8.encode('{}')), 500,
+          headers: {'content-type': 'application/json'}, request: request);
+    }
     final photos = request.url.path.endsWith('/run_photos');
     final runs = request.url.path == '/rest/v1/runs';
     final deleting = runs && request.method == 'DELETE';
@@ -35,6 +43,10 @@ class _FakeHttp extends http.BaseClient {
       Stream.value(utf8.encode(jsonEncode([
         if (photos) {'storage_path': 'u/p.jpg', 'thumb_512_path': 'u/p_512.jpg'},
         if (row) {'id': 'r', 'updated_at': stamp},
+        if (donors != null && request.url.path.endsWith('/fundraisers'))
+          {'id': 'f'},
+        if (request.url.path.endsWith('/rpc/fundraiser_totals'))
+          {'donor_count': donors},
       ]))),
       200,
       headers: {'content-type': 'application/json'},
@@ -100,6 +112,29 @@ void main() {
       expect(removed('run-photos').isEmpty, steps < 3);
     });
   }
+
+  test('a run whose fundraiser has donations is refused, files and all',
+      () async {
+    fake.donors = 1;
+    await expectLater(
+        api.deleteRunById('r'),
+        throwsA(isA<PostgrestException>()
+            .having((e) => e.code, 'code', '55006')));
+    expect(fake.requests.where((r) => r.method == 'DELETE'), isEmpty);
+  });
+
+  test('a fundraiser nobody has given to does not hold its run', () async {
+    fake.donors = 0;
+    await api.deleteRunById('r');
+    expect(rowDeleted(), isTrue);
+  });
+
+  test('donations that could not be asked about: nothing is removed', () async {
+    fake.fundraiserDown = true;
+    await expectLater(
+        api.deleteRunById('r'), throwsA(isA<PostgrestException>()));
+    expect(fake.requests.where((r) => r.method == 'DELETE'), isEmpty);
+  });
 
   test('nothing removed and nothing there: done', () async {
     fake.stamp = null;
