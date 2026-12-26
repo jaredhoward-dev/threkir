@@ -5,18 +5,11 @@
 
 import { fold } from '../segments/catalogue_browse';
 import { plainText } from './markup';
-import type { Audience, Block, Guide, GuideCategory, GuideKind, Platform, Requirement } from './types';
+import { GUIDE_CATEGORIES, contentsOrder } from './order';
+import type { Audience, Block, Guide, GuideCategory, Platform, Requirement } from './types';
 
-/// Display order of the contents page, and the full set a guide may name.
-export const GUIDE_CATEGORIES: readonly GuideCategory[] = [
-	'running',
-	'races',
-	'clubs',
-	'paid-classes',
-	'instructors',
-	'account',
-];
-export const GUIDE_KINDS: readonly GuideKind[] = ['start', 'how-to', 'explainer'];
+export { GUIDE_CATEGORIES, GUIDE_KINDS } from './order';
+
 export const AUDIENCES: readonly Audience[] = [
 	'everyone',
 	'runner',
@@ -63,11 +56,7 @@ function blockText(block: Block): string {
 /// `lang` is the language the guides' titles are in, which decides how they
 /// sort within a kind.
 export function createHelpIndex<G extends Guide>(guides: readonly G[], lang = 'en'): HelpIndex<G> {
-	const byKindThenTitle = (a: G, b: G) =>
-		GUIDE_KINDS.indexOf(a.kind) - GUIDE_KINDS.indexOf(b.kind) || a.title.localeCompare(b.title, lang);
-	const ordered = [...guides].sort(
-		(a, b) => GUIDE_CATEGORIES.indexOf(a.category) - GUIDE_CATEGORIES.indexOf(b.category) || byKindThenTitle(a, b),
-	);
+	const ordered = contentsOrder(guides, lang);
 	const byId = new Map(ordered.map((g) => [g.id, g]));
 	const haystacks = ordered.map((g) => ({
 		guide: g,

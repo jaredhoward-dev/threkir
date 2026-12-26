@@ -13,6 +13,11 @@
 //   apps/mobile_ios/assets/help/guides.<locale>.json       byte-identical
 //   apps/web/static/help-guides/guides.<locale>.json       every locale but en,
 //                                                          which web bundles
+//   apps/web/src/lib/help/links.en.json                    what a "How this works"
+//                                                          link needs of every
+//                                                          guide, bundled
+//   apps/web/static/help-guides/links.<locale>.json        the translated titles
+//                                                          by guide id, fetched
 //   apps/mobile_{android,ios}/assets/help/illustrations/<id>.svg
 //                                                          a byte copy of each
 //                                                          illustration (web
@@ -40,6 +45,8 @@ export const OUTPUT_DIRS = {
 	ios: join(REPO_ROOT, 'apps', 'mobile_ios', 'assets', 'help'),
 	web: join(REPO_ROOT, 'apps', 'web', 'static', 'help-guides'),
 };
+/** The web's small link index: English bundled, a translated locale's titles fetched. */
+export const LINKS_OUTPUT_DIRS = { source: HELP_DIR, translated: OUTPUT_DIRS.web };
 export const ILLUSTRATION_OUTPUT_DIRS = {
 	android: join(OUTPUT_DIRS.android, 'illustrations'),
 	ios: join(OUTPUT_DIRS.ios, 'illustrations'),
@@ -56,6 +63,7 @@ export const TRANSLATED_LOCALES = LOCALES.filter((l) => l !== SOURCE_LOCALE);
 
 export const GUIDE_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.ts$/;
 const OUTPUT_FILE = /^guides\.[A-Za-z-]+\.json$/;
+const LINKS_FILE = /^links\.[A-Za-z-]+\.json$/;
 const ILLUSTRATION_FILE = /\.svg$/;
 const GUIDE_KEYS = [
 	'id',
@@ -71,6 +79,7 @@ const GUIDE_KEYS = [
 	'sections',
 	'related',
 ];
+const LINK_KEYS = ['id', 'title', 'kind', 'category', 'routes'];
 const BLOCK_KEYS = ['type', 'tone', 'id', 'text', 'items', 'alt'];
 
 /**
@@ -166,6 +175,23 @@ export function loadIllustrations() {
 }
 
 /**
+ * The guides in `lang`, sorted by category then id.
+ *
+ * @param {readonly Record<string, unknown>[]} guides
+ * @param {readonly { locale: string, translation: Record<string, unknown> | undefined }[]} translations
+ * @param {string} lang
+ * @returns {Record<string, unknown>[]}
+ */
+function localizedGuides(guides, translations, lang) {
+	/** @type {Map<unknown, Record<string, unknown>>} */
+	const mine = new Map();
+	for (const t of translations) if (t.locale === lang && t.translation) mine.set(t.translation.id, t.translation);
+	const key = (/** @type {Record<string, unknown>} */ g) => `${g.category}\u0000${g.id}`;
+	const sorted = [...guides].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+	return sorted.map((g) => translateModule.localizeGuide(g, mine.get(g.id), lang));
+}
+
+/**
  * The guides in `lang`, as one JSON array.
  *
  * @param {readonly Record<string, unknown>[]} guides
@@ -174,13 +200,26 @@ export function loadIllustrations() {
  * @returns {string}
  */
 export function renderJson(guides, translations = [], lang = SOURCE_LOCALE) {
-	/** @type {Map<unknown, Record<string, unknown>>} */
-	const mine = new Map();
-	for (const t of translations) if (t.locale === lang && t.translation) mine.set(t.translation.id, t.translation);
-	const key = (/** @type {Record<string, unknown>} */ g) => `${g.category}\u0000${g.id}`;
-	const sorted = [...guides].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-	const localized = sorted.map((g) => translateModule.localizeGuide(g, mine.get(g.id), lang));
-	return JSON.stringify(localized.map(canonical), null, 2) + '\n';
+	return JSON.stringify(localizedGuides(guides, translations, lang).map(canonical), null, 2) + '\n';
+}
+
+/**
+ * The link index: every guide's id, title, kind, category and routes in
+ * English, or, for a translated locale, the title of each guide that reads in
+ * that locale, by id.
+ *
+ * @param {readonly Record<string, unknown>[]} guides
+ * @param {readonly { locale: string, translation: Record<string, unknown> | undefined }[]} [translations]
+ * @param {string} [lang]
+ * @returns {string}
+ */
+export function renderLinks(guides, translations = [], lang = SOURCE_LOCALE) {
+	const localized = localizedGuides(guides, translations, lang);
+	const links =
+		lang === SOURCE_LOCALE
+			? localized.map((g) => pick(g, LINK_KEYS))
+			: Object.fromEntries(localized.filter((g) => g.lang === lang).map((g) => [g.id, g.title]));
+	return JSON.stringify(links, null, 2) + '\n';
 }
 
 /**
@@ -200,6 +239,8 @@ export function renderAll(guides, translations, illustrations = []) {
 		out.set(join(OUTPUT_DIRS.android, name), json);
 		out.set(join(OUTPUT_DIRS.ios, name), json);
 		if (locale !== SOURCE_LOCALE) out.set(join(OUTPUT_DIRS.web, name), json);
+		const linksDir = locale === SOURCE_LOCALE ? LINKS_OUTPUT_DIRS.source : LINKS_OUTPUT_DIRS.translated;
+		out.set(join(linksDir, `links.${locale}.json`), renderLinks(guides, translations, locale));
 	}
 	for (const { name, source } of illustrations) {
 		out.set(join(ILLUSTRATION_OUTPUT_DIRS.android, name), source);
@@ -210,7 +251,7 @@ export function renderAll(guides, translations, illustrations = []) {
 
 /**
  * The owned files whose content differs from `expected`, plus any
- * `guides.*.json` or illustration `.svg` in an output directory that
+ * `guides.*.json`, `links.*.json` or illustration `.svg` in an output directory that
  * `expected` does not name.
  *
  * @param {Map<string, string>} expected
@@ -230,6 +271,7 @@ export function staleOutputs(expected) {
 	/** @type {[string, RegExp][]} */
 	const owned = [
 		...Object.values(OUTPUT_DIRS).map((dir) => /** @type {[string, RegExp]} */ ([dir, OUTPUT_FILE])),
+		...Object.values(LINKS_OUTPUT_DIRS).map((dir) => /** @type {[string, RegExp]} */ ([dir, LINKS_FILE])),
 		...Object.values(ILLUSTRATION_OUTPUT_DIRS).map((dir) => /** @type {[string, RegExp]} */ ([dir, ILLUSTRATION_FILE])),
 	];
 	for (const [dir, pattern] of owned) {

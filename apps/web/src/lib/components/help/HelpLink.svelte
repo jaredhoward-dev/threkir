@@ -8,17 +8,16 @@
 	/// `help_guides_guard.test.ts` fails the unit job when a `route` here has no
 	/// guide or a `guide` names none, so a mounted link never silently renders
 	/// nothing.
-	import { helpIndex } from '#lib/help/localized.svelte.ts';
+	import { guideLink, guideLinksForRoute } from '#lib/help/links.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 
 	let { route, guide }: { route?: string; guide?: string } = $props();
 	const guides = $derived.by(() => {
-		const index = helpIndex();
 		if (guide) {
-			const one = index.guideFor(guide);
+			const one = guideLink(guide);
 			return one ? [one] : [];
 		}
-		return route ? index.guidesForRoute(route) : [];
+		return route ? guideLinksForRoute(route) : [];
 	});
 	const only = $derived(guides.length === 1 ? guides[0] : undefined);
 </script>
