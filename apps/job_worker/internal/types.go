@@ -98,7 +98,6 @@ type RouteMatchCandidate struct {
 // fetched via the `get_integration_tokens` SECURITY DEFINER RPC —
 // the row itself never holds plaintext.
 type IntegrationRow struct {
-	ID     int64  `json:"id"`
 	UserID string `json:"user_id"`
 }
 

@@ -1897,6 +1897,7 @@ create table integrations (
   updated_at               timestamptz default now(),
   disconnected_at          timestamptz,              -- NULL = live; stamped on a revoked grant or a disconnect (20261004_001)
   disconnected_reason      text,                     -- invalid_grant | unauthorized (no longer written, decisions § 3357) | user_initiated | athlete_deauthorized | duplicate_athlete
+  refresh_refused_at       timestamptz,              -- last refused refresh the sweep kept the link for; it skips the link for a day. NULL once tokens are stored (20280617100000, decisions § 3366)
   unique (user_id, provider)
 );
 
@@ -2581,9 +2582,9 @@ Pulls a provider's upcoming races into `race_listings`. **Fail closed**: returns
 Scheduled function (cron: every 4 hours) that refreshes Strava access tokens before they expire.
 
 **Flow:**
-1. Query `integrations` where `provider = 'strava'` and `token_expiry < now() + interval '1 hour'`
+1. Query live `integrations` where `provider = 'strava'`, `token_expiry < now() + interval '1 hour'` and no refresh was refused in the last day
 2. For each: POST to Strava `/oauth/token` with refresh token
-3. Update `integrations` with new access token and expiry, or stamp `disconnected_at` when Strava refused the refresh token itself (decisions § 3357)
+3. Update `integrations` with new access token and expiry, or record a refusal through `record_integration_refresh_refusal`: the link ends when Strava refused the refresh token itself (decisions § 3357) and is otherwise left alone for a day (§ 3366)
 
 No request body — triggered by Supabase cron, not by clients.
 
@@ -3110,7 +3111,11 @@ Returns the caller's most recent `fitness_snapshots` row (VDOT, weekly mileage, 
 
 ### `get_integration_tokens(p_user_id uuid, p_provider text)` / `set_integration_tokens(p_user_id uuid, p_provider text, p_access_token text, p_refresh_token text, p_token_expiry timestamptz)`
 
-SECURITY DEFINER pair that brokers OAuth tokens through Supabase Vault rather than exposing the encrypted columns directly to the row. `set` writes the access + refresh + expiry into Vault and stores only the secret IDs on the `integrations` row; `get` returns `table(access_token, refresh_token, token_expiry)` for the calling Edge Function. EXECUTE revoked from `public, anon` (`20270626000001` added the `anon` half; the original `from public` alone withheld nothing on Cloud), granted to `authenticated` + `service_role`. Both take an explicit `p_user_id`, and the body raises unless the caller is that user or `service_role`. Decision: [decisions.md § 41](../architecture/decisions.md#41-oauth-tokens-are-stored-in-supabase-vault-not-as-plaintext-columns). Created in `20260603_001_integrations_vault.sql`; current signatures in `20260919_001_get_integration_tokens_modern_claims.sql`. A compare-and-swap variant `set_integration_tokens_cas(p_user_id, p_provider, p_expected_refresh_token, p_access_token, p_refresh_token, p_token_expiry)` (migration `20261006_001_set_integration_tokens_cas.sql`) guards concurrent refreshes. Every function that writes tokens locks the `integrations` row before it touches Vault: the two setters, `delete_user_provider_secrets` and `disconnect_deauthorized_athlete` (`20280401100000`).
+SECURITY DEFINER pair that brokers OAuth tokens through Supabase Vault rather than exposing the encrypted columns directly to the row. `set` writes the access + refresh + expiry into Vault and stores only the secret IDs on the `integrations` row; `get` returns `table(access_token, refresh_token, token_expiry)` for the calling Edge Function. EXECUTE revoked from `public, anon` (`20270626000001` added the `anon` half; the original `from public` alone withheld nothing on Cloud), granted to `authenticated` + `service_role`. Both take an explicit `p_user_id`, and the body raises unless the caller is that user or `service_role`. Decision: [decisions.md § 41](../architecture/decisions.md#41-oauth-tokens-are-stored-in-supabase-vault-not-as-plaintext-columns). Created in `20260603_001_integrations_vault.sql`; current signatures in `20260919_001_get_integration_tokens_modern_claims.sql`. A compare-and-swap variant `set_integration_tokens_cas(p_user_id, p_provider, p_expected_refresh_token, p_access_token, p_refresh_token, p_token_expiry)` (migration `20261006_001_set_integration_tokens_cas.sql`) guards concurrent refreshes. Every function that writes tokens locks the `integrations` row before it touches Vault: the two setters, `delete_user_provider_secrets` and `disconnect_deauthorized_athlete` (`20280401100000`). Both setters clear `refresh_refused_at` (`20280617100000`).
+
+### `record_integration_refresh_refusal(p_user_id uuid, p_provider text, p_refused_refresh_token text, p_ends_link boolean) → boolean`
+
+SECURITY DEFINER, `service_role` only (migration `20280617100000`). What the token sweep does with a refused refresh. Locks the live link and writes only while its stored refresh token is still `p_refused_refresh_token`: `disconnected_at` with reason `invalid_grant` when `p_ends_link`, otherwise `refresh_refused_at = now()`. Returns false, and writes nothing, when another refresh or a reconnect replaced the token or the link is no longer live. Never moves `updated_at`, which `disconnect_deauthorized_athlete` reads as when tokens were last stored. Decision: [decisions.md § 3366](../architecture/decisions.md).
 
 ### `disconnect_deauthorized_athlete(p_provider text, p_external_id text, p_event_time bigint, p_refused_user_id uuid default null, p_refused_updated_at timestamptz default null)`
 

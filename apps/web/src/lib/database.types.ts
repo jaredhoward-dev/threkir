@@ -3194,6 +3194,7 @@ export type Database = {
           id: string
           last_sync_at: string | null
           provider: string
+          refresh_refused_at: string | null
           refresh_token_secret_id: string | null
           scope: string | null
           sync_cursor: string | null
@@ -3212,6 +3213,7 @@ export type Database = {
           id?: string
           last_sync_at?: string | null
           provider: string
+          refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
           scope?: string | null
           sync_cursor?: string | null
@@ -3230,6 +3232,7 @@ export type Database = {
           id?: string
           last_sync_at?: string | null
           provider?: string
+          refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
           scope?: string | null
           sync_cursor?: string | null
@@ -11204,6 +11207,15 @@ export type Database = {
           p_stations: Json
         }
         Returns: number
+      }
+      record_integration_refresh_refusal: {
+        Args: {
+          p_ends_link: boolean
+          p_provider: string
+          p_refused_refresh_token: string
+          p_user_id: string
+        }
+        Returns: boolean
       }
       record_map_match_result: {
         Args: {

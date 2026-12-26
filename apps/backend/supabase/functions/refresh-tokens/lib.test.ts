@@ -36,6 +36,7 @@ interface MockOpts {
 function makeMock(opts: MockOpts) {
 	const rpcCalls: RpcCall[] = [];
 	const updates: Array<{ payload: Record<string, unknown> }> = [];
+	const recorded: string[] = [];
 	const vault = { ...opts.vault };
 
 	const builder = () => {
@@ -46,6 +47,7 @@ function makeMock(opts: MockOpts) {
 		b.eq = chain;
 		b.is = chain;
 		b.lt = chain;
+		b.or = chain;
 		b.order = chain;
 		b.limit = chain;
 		b.update = (payload: Record<string, unknown>) => {
@@ -92,12 +94,17 @@ function makeMock(opts: MockOpts) {
 				vault.token_expiry = args.p_token_expiry as string;
 				return Promise.resolve({ data: null, error: null });
 			}
+			if (name === 'record_integration_refresh_refusal') {
+				const held = args.p_refused_refresh_token === vault.refresh_token;
+				if (held) recorded.push(args.p_ends_link ? 'ended' : 'backed off');
+				return Promise.resolve({ data: held, error: null });
+			}
 			return Promise.resolve({ data: null, error: null });
 		},
 	};
 
 	// deno-lint-ignore no-explicit-any
-	return { supabase: supabase as any, rpcCalls, updates, vault };
+	return { supabase: supabase as any, rpcCalls, updates, recorded, vault };
 }
 
 function stubFetch(responder: () => Response) {
@@ -171,8 +178,8 @@ Deno.test('CAS keeps the winner: a stale-token refresh cannot clobber the rotate
 	assertEquals(vault.access_token, 'winner-at');
 });
 
-Deno.test('a refused refresh token stamps disconnected via the wired callback, no CAS write', async () => {
-	const { supabase, rpcCalls, updates } = makeMock({
+Deno.test('a refused refresh token ends the link through the guarded write, no CAS write', async () => {
+	const { supabase, rpcCalls, updates, recorded } = makeMock({
 		expiring: [{ id: 'i1', user_id: 'u1' }],
 		vault: { refresh_token: 'stale-rt', access_token: 'old-at', token_expiry: 'x' },
 	});
@@ -182,9 +189,8 @@ Deno.test('a refused refresh token stamps disconnected via the wired callback, n
 	try {
 		const { refreshed } = await refreshExpiringStravaTokens(supabase);
 		assertEquals(refreshed, 0);
-		assertEquals(updates.length, 1);
-		assertEquals(updates[0].payload.disconnected_reason, 'invalid_grant');
-		assert(typeof updates[0].payload.disconnected_at === 'string');
+		assertEquals(recorded, ['ended']);
+		assertEquals(updates, [], 'the row is never stamped unguarded');
 		assert(
 			!rpcCalls.some((c) => c.name.startsWith('set_integration_tokens')),
 			'no token write on a dead grant',
@@ -194,8 +200,45 @@ Deno.test('a refused refresh token stamps disconnected via the wired callback, n
 	}
 });
 
+Deno.test('a refusal that names no refresh token backs the link off and keeps it', async () => {
+	const { supabase, updates, recorded } = makeMock({
+		expiring: [{ id: 'i1', user_id: 'u1' }],
+		vault: { refresh_token: 'stale-rt', access_token: 'old-at', token_expiry: 'x' },
+	});
+	const restore = stubFetch(() => Response.json({}, { status: 400 }));
+	try {
+		assertEquals(await refreshExpiringStravaTokens(supabase), { refreshed: 0 });
+	} finally {
+		restore();
+	}
+	assertEquals(recorded, ['backed off']);
+	assertEquals(updates, []);
+});
+
+Deno.test('a refusal of a token another refresh replaced meanwhile changes nothing', async () => {
+	for (const body of [{ error: 'invalid_grant' }, {}]) {
+		const { supabase, rpcCalls, updates, recorded, vault } = makeMock({
+			expiring: [{ id: 'i1', user_id: 'u1' }],
+			vault: { refresh_token: 'stale-rt', access_token: 'old-at', token_expiry: 'x' },
+		});
+		const restore = stubFetch(() => {
+			vault.refresh_token = 'winner-rt';
+			return Response.json(body, { status: 400 });
+		});
+		try {
+			await refreshExpiringStravaTokens(supabase);
+		} finally {
+			restore();
+		}
+		const judged = rpcCalls.filter((c) => c.name === 'record_integration_refresh_refusal');
+		assertEquals(judged.map((c) => c.args.p_refused_refresh_token), ['stale-rt']);
+		assertEquals(recorded, []);
+		assertEquals(updates, []);
+	}
+});
+
 Deno.test('5xx is transient: no disconnect, no token write', async () => {
-	const { supabase, rpcCalls, updates } = makeMock({
+	const { supabase, rpcCalls, updates, recorded } = makeMock({
 		expiring: [{ id: 'i1', user_id: 'u1' }],
 		vault: { refresh_token: 'stale-rt', access_token: 'old-at', token_expiry: 'x' },
 	});
@@ -204,6 +247,7 @@ Deno.test('5xx is transient: no disconnect, no token write', async () => {
 		const { refreshed } = await refreshExpiringStravaTokens(supabase);
 		assertEquals(refreshed, 0);
 		assertEquals(updates.length, 0);
+		assertEquals(recorded, []);
 		assert(!rpcCalls.some((c) => c.name.startsWith('set_integration_tokens')));
 	} finally {
 		restore();

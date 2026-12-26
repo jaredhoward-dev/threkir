@@ -537,8 +537,8 @@ func TestStravaEvent_DeauthorizationDisconnectsTheIntegration(t *testing.T) {
 	if !reflect.DeepEqual(be.deauthorizedUsers, []string{"user-A"}) {
 		t.Errorf("cut=%v, want [user-A]", be.deauthorizedUsers)
 	}
-	if len(be.markDisconnectedCalls) != 0 {
-		t.Errorf("a separate stamp can hit a newer link; got %v", be.markDisconnectedCalls)
+	if len(be.refusalCalls) != 0 {
+		t.Errorf("a separate stamp can hit a newer link; got %v", be.refusalCalls)
 	}
 	if len(st.activityCalls) != 0 {
 		t.Errorf("a deauthorization must not call Strava; got %d", len(st.activityCalls))
