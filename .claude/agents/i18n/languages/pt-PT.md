@@ -145,6 +145,7 @@ twin the same way so the two surfaces read alike. Both rules are guards
 | finish | Chegada (finish line); Concluído (status); Concluir (mobile) / Finalizar (web) action | |
 | DNF | DNF; "Não concluiu" (web `checkpoint.statusDnf`) | |
 | route | Rota / Rotas (100 / 138); percurso for a course | |
+| closed (a park course or trail) | **fechado** — « Este percurso está fechado neste momento », « Percursos fechados », « Fechado por agora », verb *fechar* / *reabrir* | settled 2026-12-26 (decisions § 3363), both surfaces; never « encerrado » for a course (`cross_platform_terms.test.ts`). The noun stays **encerramento** (« encerramento sazonal », « os encerramentos do parque »), and *encerrar* / *encerrado* stays for what someone ends for good: a race (« Prova encerrada »), a plan, a challenge, a campaign, sales |
 | segment | Segmento / Segmentos | |
 | club | Clube / Clubes | |
 | event | Evento / Eventos | |
