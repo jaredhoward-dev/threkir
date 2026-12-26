@@ -5,10 +5,12 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:ui_kit/ui_kit.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/park_course_board_screen.dart';
 import '../lib/widgets/run_park_course_chips.dart';
+import 'app_font.dart';
 
 Map<String, dynamic> _row(String name, int? rank, {int? monthRank}) => {
       'effort_id': 'effort-$name',
@@ -252,6 +254,39 @@ void main() {
       expect(find.byType(ActionChip), findsNothing);
       expect(api.claims, isEmpty);
     });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('$locale: Add to board leaves the sentence its width at 1.5x text',
+          (tester) async {
+        await loadAppFont();
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(32),
+                child: CourseClaimLine(
+                    courseName: 'Burke Lake', time: '24:10', onAdd: () {}),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.textContaining('Burke Lake')).width,
+            greaterThan(200));
+      });
+    }
 
     testWidgets('the line uses the course\'s short name when it has one', (tester) async {
       final api = _ClaimApi(current: [

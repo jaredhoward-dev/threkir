@@ -7333,7 +7333,7 @@
   "eventCoursePickerDistanceHint": "Deixe a distância em branco e o anúncio mostra os {distance} do percurso.",
   "eventCoursePickerNotLive": "Este percurso não está aberto a corredores neste momento, por isso não pode ser ligado. Escolha outro percurso ou remova-o.",
   "eventCoursePickerNotLiveSummary": "O evento não foi guardado: o percurso de parque que escolheu não está aberto a corredores neste momento.",
-  "eventCoursePickerClosedNow": "Este percurso está encerrado neste momento. O evento mantém a ligação e não são contados tempos do percurso enquanto estiver encerrado.",
+  "eventCoursePickerClosedNow": "Este percurso está fechado neste momento. O evento mantém a ligação e não são contados tempos do percurso enquanto estiver fechado.",
   "sessionCheckinTitle": "Check-in",
   "sessionCheckinLastTime": "Da última vez: {score}",
   "sessionCheckinStart": "Começar",

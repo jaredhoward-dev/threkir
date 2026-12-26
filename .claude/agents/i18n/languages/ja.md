@@ -111,6 +111,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | streak | 連続記録 | |
 | goal | 目標 | |
 | coach | コーチ; AI Coach = **AI コーチ** (`nav.coach`) | "AIコーチ" unspaced in 2 / 9 strings |
+| connect / disconnect an outside account that feeds runs in (Strava, Garmin; the Integrations page) | **連携する** / **連携を解除**, reconnect **再連携**, connected **連携済み** — 「Stravaの連携を解除しますか？」「連携済み · 最終同期 {time}」「Strava を再連携」 | settled 2026-12-26 (decisions § 3363), both surfaces: the page is 「連携」 and web already said it throughout; never 「接続を解除」 / 「接続済み」 for these (`cross_platform_terms.test.ts`). 接続 stays for a network, a server, a sensor (「再接続中」), and for an app given access to Threkir (「接続済みのアプリ」) or a Stripe account |
 | auto-pause | — | no catalogue string yet; build from 一時停止 (「ランを一時停止しました」) → 自動一時停止, and flag it as a new term |
 | kudos | **称賛** (`kudosGiveLabel` 「称賛する」, `profile.giveKudos`) | four renderings ship — inconsistency 1 |
 | workout | ワークアウト; training トレーニング | |

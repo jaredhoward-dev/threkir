@@ -9633,7 +9633,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String integrationsStravaConnectFailed(String error) {
-    return 'Stravaの接続に失敗しました：$error';
+    return 'Stravaの連携に失敗しました：$error';
   }
 
   @override
@@ -9654,14 +9654,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsStravaErrReconnect =>
-      'Strava がこの連携を受け付けなくなりました。接続を解除してから、もう一度連携してください。';
+      'Strava がこの連携を受け付けなくなりました。連携を解除してから、もう一度連携してください。';
 
   @override
   String get integrationsStravaErrUnavailable =>
       '現在 Strava に接続できません。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。';
 
   @override
-  String get integrationsStravaConnected => 'Stravaを接続しました。';
+  String get integrationsStravaConnected => 'Stravaを連携しました。';
 
   @override
   String integrationsSyncResult(int imported, int skipped) {
@@ -9726,7 +9726,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get integrationsStravaDisconnectTitle => 'Stravaの接続を解除しますか？';
+  String get integrationsStravaDisconnectTitle => 'Stravaの連携を解除しますか？';
 
   @override
   String get integrationsStravaDisconnectBody =>
@@ -9736,14 +9736,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get integrationsCancel => 'キャンセル';
 
   @override
-  String get integrationsDisconnect => '接続を解除';
+  String get integrationsDisconnect => '連携を解除';
 
   @override
-  String get integrationsStravaDisconnected => 'Stravaの接続を解除しました。';
+  String get integrationsStravaDisconnected => 'Stravaの連携を解除しました。';
 
   @override
   String integrationsDisconnectFailed(Object error) {
-    return '接続解除に失敗しました：$error';
+    return '連携を解除できませんでした：$error';
   }
 
   @override
@@ -9828,14 +9828,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get integrationsStravaName => 'Strava';
 
   @override
-  String get integrationsStravaConnectSubtitle => '接続してアクティビティを自動同期';
+  String get integrationsStravaConnectSubtitle => '連携してアクティビティを自動同期';
 
   @override
-  String get integrationsStravaWaitingFirstSync => '接続済み · 初回同期を待機中';
+  String get integrationsStravaWaitingFirstSync => '連携済み · 初回同期を待機中';
 
   @override
   String integrationsStravaLastSync(String time) {
-    return '接続済み · 最終同期 $time';
+    return '連携済み · 最終同期 $time';
   }
 
   @override
@@ -9870,7 +9870,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get integrationsSyncNow => '今すぐ同期';
 
   @override
-  String get integrationsSignInTitle => 'サインインしてサービスを接続';
+  String get integrationsSignInTitle => 'サインインしてサービスを連携';
 
   @override
   String get integrationsSignInSubtitle =>
@@ -20091,10 +20091,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get stravaClubsReconnectText =>
-      'Strava との接続の有効期限が切れたため、Strava クラブを表示できません。';
+      'Strava との連携の有効期限が切れたため、Strava クラブを表示できません。';
 
   @override
-  String get stravaClubsReconnect => 'Strava を再接続';
+  String get stravaClubsReconnect => 'Strava を再連携';
 
   @override
   String get stravaClubsSetUp => 'Threkir で立ち上げる';
@@ -20150,7 +20150,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stravaClubsErrNotClubAdmin => 'リンクできるのは、Threkir クラブのオーナーか管理者だけです。';
 
   @override
-  String get stravaClubsErrReconnect => '設定で Strava を再接続してから、もう一度お試しください。';
+  String get stravaClubsErrReconnect => '設定で Strava を再連携してから、もう一度お試しください。';
 
   @override
   String stravaClubsErrRateLimited(String wait) {

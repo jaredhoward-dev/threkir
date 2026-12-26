@@ -64,6 +64,28 @@ const PAIRS: [web: string, arb: string][] = [
 	['compare.cellYes', 'waitingYes'],
 	['compare.cellNo', 'waitingNo'],
 	['waiting.noChange', 'waitingNoChange'],
+	// One word per language for a board, a closed course and unlinking Strava
+	// (decisions § 3363).
+	['courseClaim.add', 'courseClaimAdd'],
+	['runDetail.parkCourseStanding', 'runDetailParkCourseStanding'],
+	['eventCourse.picker.closedNow', 'eventCoursePickerClosedNow'],
+	['settingsIntegrations.disconnect', 'integrationsDisconnect'],
+	['settingsIntegrations.stravaErrReconnect', 'integrationsStravaErrReconnect'],
+	['stravaClubs.reconnect', 'stravaClubsReconnect'],
+	['stravaClubs.reconnectText', 'stravaClubsReconnectText'],
+];
+
+// Words a language guide (.claude/agents/i18n/languages/) settled against, in
+// the keys they were settled for.
+const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: string }[] = [
+	{ locale: 'pt-BR', keys: /./, words: /\brankings?\b/i, use: 'classificação' },
+	{ locale: 'pt-PT', keys: /./, words: /percursos? (está|estão|foi|foram)( \S+)? encerrad/i, use: 'fechado' },
+	{
+		locale: 'ja',
+		keys: /^(settingsIntegrations\.|integrations|stravaClubs)/,
+		words: /接続を?解除|Strava ?(を|の|との)(再)?接続|接続済み/,
+		use: '連携',
+	},
 ];
 
 const ARB_FILE: Record<Locale, string> = {
@@ -83,6 +105,23 @@ for (const loc of SUPPORTED_LOCALES) {
 		for (const [w, a] of PAIRS) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
 			assert.equal(arb[a], web[w], `${loc}: mobile ${a} differs from web ${w}`);
+		}
+	});
+}
+
+for (const { locale, keys, words, use } of SETTLED_AGAINST) {
+	test(`${locale}: both platforms say ${use}, the word its language guide settled on`, async () => {
+		const web = (await CATALOGUE_LOADERS[locale]()) as Record<string, string>;
+		const arb = JSON.parse(readFileSync(resolve(L10N, ARB_FILE[locale]), 'utf8')) as Record<string, unknown>;
+		for (const catalogue of [web, arb]) {
+			const read = Object.entries(catalogue).filter(
+				(e): e is [string, string] => typeof e[1] === 'string' && !e[0].startsWith('@') && keys.test(e[0]),
+			);
+			assert.ok(read.length > 0, `${locale}: no key matches ${keys}`);
+			assert.deepEqual(
+				read.filter(([, text]) => words.test(text)),
+				[],
+			);
 		}
 	});
 }

@@ -4,21 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 
 /// Every string that tells an Android runner which location option to pick
-/// must quote the one label Android itself shows in that language, or the
-/// runner hunts Settings for an option that does not exist.
+/// must quote the label Android itself shows in that language, or the runner
+/// hunts Settings for an option that does not exist. Spanish has one catalogue
+/// and two Android labels, Spain's and Latin America's, so it quotes both.
 void main() {
-  final androidLabel = {
-    const Locale('en'): 'Allow all the time',
-    const Locale('de'): 'Immer zulassen',
-    const Locale('fr'): 'Toujours autoriser',
-    const Locale('es'): 'Permitir todo el tiempo',
-    const Locale('ja'): '常に許可',
-    const Locale('pt'): 'Permitir sempre',
-    const Locale('pt', 'BR'): 'Permitir o tempo todo',
+  final androidLabels = {
+    const Locale('en'): ['Allow all the time'],
+    const Locale('de'): ['Immer zulassen'],
+    const Locale('fr'): ['Toujours autoriser'],
+    const Locale('es'): ['Permitir siempre', 'Permitir todo el tiempo'],
+    const Locale('ja'): ['常に許可'],
+    const Locale('pt'): ['Permitir sempre'],
+    const Locale('pt', 'BR'): ['Permitir o tempo todo'],
   };
 
-  for (final entry in androidLabel.entries) {
-    test('${entry.key} quotes "${entry.value}" in every location string', () {
+  for (final entry in androidLabels.entries) {
+    test('${entry.key} quotes ${entry.value} in every location string', () {
       final l10n = lookupAppLocalizations(entry.key);
       final strings = {
         'runBackgroundLocationNudgeBody': l10n.runBackgroundLocationNudgeBody,
@@ -26,7 +27,9 @@ void main() {
         'onboardingLocationBodyAndroid': l10n.onboardingLocationBodyAndroid,
       };
       for (final s in strings.entries) {
-        expect(s.value, contains(entry.value), reason: s.key);
+        for (final label in entry.value) {
+          expect(s.value, contains(label), reason: s.key);
+        }
       }
     });
   }

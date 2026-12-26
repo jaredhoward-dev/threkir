@@ -27693,7 +27693,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventCoursePickerClosedNow =>
-      'Este percurso está encerrado neste momento. O evento mantém a ligação e não são contados tempos do percurso enquanto estiver encerrado.';
+      'Este percurso está fechado neste momento. O evento mantém a ligação e não são contados tempos do percurso enquanto estiver fechado.';
 
   @override
   String get sessionCheckinTitle => 'Check-in';
@@ -35162,10 +35162,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get profileNotifEffortOffBoard =>
-      'Um dos seus tempos saiu do ranking. Abra a atividade para ver o motivo.';
+      'Um dos seus tempos saiu da classificação. Abra a atividade para ver o motivo.';
 
   @override
-  String get profileNotifEffortBackOnBoard => 'Seu tempo voltou ao ranking.';
+  String get profileNotifEffortBackOnBoard =>
+      'Seu tempo voltou à classificação.';
 
   @override
   String get profileNotifDataExportReady =>
@@ -54962,7 +54963,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailParkCourseStanding =>
-      'Tempos de percursos do parque fora do ranking';
+      'Tempos de percursos do parque fora da classificação';
 
   @override
   String runDetailParkCourseExcluded(
@@ -54970,12 +54971,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     String time,
     String reason,
   ) {
-    return '$course: seu tempo de $time não está no ranking. $reason';
+    return '$course: seu tempo de $time não está na classificação. $reason';
   }
 
   @override
   String runDetailParkCourseExcludedNoReason(String course, String time) {
-    return '$course: seu tempo de $time não está no ranking.';
+    return '$course: seu tempo de $time não está na classificação.';
   }
 
   @override
@@ -54984,34 +54985,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     String time,
     String reason,
   ) {
-    return '$course: seu tempo de $time está em análise e fica fora do ranking até alguém verificá-lo. $reason';
+    return '$course: seu tempo de $time está em análise e fica fora da classificação até alguém verificá-lo. $reason';
   }
 
   @override
   String runDetailParkCourseUnderReviewNoReason(String course, String time) {
-    return '$course: seu tempo de $time está em análise e fica fora do ranking até alguém verificá-lo.';
+    return '$course: seu tempo de $time está em análise e fica fora da classificação até alguém verificá-lo.';
   }
 
   @override
   String runDetailParkCourseOffBoardActivity(String activity) {
-    return 'Os tempos de percurso desta atividade não estão nos rankings porque o tipo de atividade é $activity. Os rankings só contam corridas, caminhadas e trilhas a pé.';
+    return 'Os tempos de percurso desta atividade não estão nas classificações porque o tipo de atividade é $activity. As classificações só contam corridas, caminhadas e trilhas a pé.';
   }
 
   @override
   String get runDetailParkCourseOffBoardManual =>
-      'Os tempos de percurso desta atividade não estão nos rankings porque ela foi inserida à mão. Os rankings só contam atividades gravadas.';
+      'Os tempos de percurso desta atividade não estão nas classificações porque ela foi inserida à mão. As classificações só contam atividades gravadas.';
 
   @override
   String get runDetailParkCourseOffBoardTrainer =>
-      'Os tempos de percurso desta atividade não estão nos rankings porque ela foi feita em esteira ou rolo. Os rankings só contam corridas no próprio percurso.';
+      'Os tempos de percurso desta atividade não estão nas classificações porque ela foi feita em esteira ou rolo. As classificações só contam corridas no próprio percurso.';
 
   @override
   String get runDetailParkCourseOffBoardFlagged =>
-      'Os tempos de percurso desta atividade não estão nos rankings porque o Strava sinalizou a atividade. Atividades sinalizadas não contam.';
+      'Os tempos de percurso desta atividade não estão nas classificações porque o Strava sinalizou a atividade. Atividades sinalizadas não contam.';
 
   @override
   String get runDetailParkCourseOffBoardImported =>
-      'Os tempos de percurso desta atividade não estão nos rankings por causa da forma como ela foi importada. Os rankings só contam atividades gravadas.';
+      'Os tempos de percurso desta atividade não estão nas classificações por causa da forma como ela foi importada. As classificações só contam atividades gravadas.';
 
   @override
   String get runDetailParkCourseRechecking =>
@@ -55037,7 +55038,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailParkCourseAppealBody =>
-      'Conte por que este tempo está certo. Uma pessoa analisa e decide. Pedir não devolve o tempo ao ranking por si só.';
+      'Conte por que este tempo está certo. Uma pessoa analisa e decide. Pedir não devolve o tempo à classificação por si só.';
 
   @override
   String get runDetailParkCourseAppealNoteLabel =>
@@ -55067,7 +55068,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailParkCourseAppealReviewed =>
-      'Revisado: uma pessoa verificou este tempo e o manteve fora do ranking.';
+      'Revisado: uma pessoa verificou este tempo e o manteve fora da classificação.';
 
   @override
   String get runDetailParkCourseAppealNoteOptional => 'Opcional';
@@ -55085,7 +55086,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailParkCourseActivityBody =>
-      'Escolha o que você fez. Depois, os tempos de percurso são verificados de novo para os rankings, o que pode levar alguns minutos.';
+      'Escolha o que você fez. Depois, os tempos de percurso são verificados de novo para as classificações, o que pode levar alguns minutos.';
 
   @override
   String get runDetailParkCourseActivitySubmit => 'Mudar';
@@ -55185,7 +55186,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreLayerParksNote =>
-      'Percursos cronometrados com rankings da temporada';
+      'Percursos cronometrados com classificações da temporada';
 
   @override
   String get exploreLayerRacesNote => 'Próximas corridas com local';
@@ -55231,7 +55232,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get exploreLayerSegmentsNote => 'Trechos cronometrados com rankings';
+  String get exploreLayerSegmentsNote =>
+      'Trechos cronometrados com classificações';
 
   @override
   String exploreInView(int count) {
@@ -56520,30 +56522,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get courseClaimAdd => 'Adicionar ao ranking';
+  String get courseClaimAdd => 'Adicionar à classificação';
 
   @override
-  String get courseClaimAdding => 'Adicionando seu tempo ao ranking';
+  String get courseClaimAdding => 'Adicionando seu tempo à classificação';
 
   @override
   String courseClaimAdded(String course) {
-    return '$course: seu tempo está no ranking.';
+    return '$course: seu tempo está na classificação.';
   }
 
   @override
-  String get courseClaimNotOnBoard => 'Fora do ranking';
+  String get courseClaimNotOnBoard => 'Fora da classificação';
 
   @override
   String get courseClaimFailed =>
-      'Não foi possível adicionar seu tempo ao ranking. Tente novamente.';
+      'Não foi possível adicionar seu tempo à classificação. Tente novamente.';
 
   @override
   String get courseClaimRefused =>
-      'Este tempo não pode mais ser adicionado ao ranking.';
+      'Este tempo não pode mais ser adicionado à classificação.';
 
   @override
   String get courseClaimClosed =>
-      'Este percurso está fechado, então o ranking não aceita novos tempos.';
+      'Este percurso está fechado, então a classificação não aceita novos tempos.';
 
   @override
   String get connectedAppsHeading => 'Apps conectados';
