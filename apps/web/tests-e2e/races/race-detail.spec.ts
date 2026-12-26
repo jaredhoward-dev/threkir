@@ -149,6 +149,34 @@ test.describe('/races/[id] — race detail', () => {
 		await expect(page.getByTestId('race-detail-no-runs')).toHaveCount(0);
 	});
 
+	test('a failed read says so, and Retry loads the race and hands focus to its name', async ({ page }) => {
+		const raceName = `E2E Detail Retry ${Date.now()}`;
+		const id = await insertRaceListing({
+			provider: 'manual',
+			name: raceName,
+			race_date: browserDate(30),
+			distance_m: 10_000
+		});
+		listings.push(id);
+
+		let fail = true;
+		await page.route('**/rest/v1/public_race_listings*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.fallback(),
+		);
+		await page.goto(`/races/${id}`);
+		const error = page.getByTestId('race-detail-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+
+		fail = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		const name = page.getByTestId('race-detail-name');
+		await expect(name).toHaveText(raceName, { timeout: 15_000 });
+		await expect(error).toHaveCount(0);
+		await expect(name).toBeFocused();
+	});
+
 	test('a listing that no longer exists reads as not found', async ({ page }) => {
 		await page.goto('/races/00000000-0000-4000-8000-000000000000');
 		await expect(page.getByTestId('race-detail-not-found')).toBeVisible({ timeout: 15_000 });
