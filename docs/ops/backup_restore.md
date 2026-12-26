@@ -105,7 +105,8 @@ first in the zip, says what each part is for in the account's language;
 ...`, not the columns of "A list of my runs"); and `gpx/` holds
 one GPX file per run whose track can be drawn, named
 `gpx/<date>-<time>-<title>.gpx` as in the GPX export, counted as `gpx` in the
-manifest. Restores read neither. The deprecated `export-data` Edge Function's
+manifest. Each names its run, so an import can tell a run that was deleted
+(`docs/features/integrations.md`, decisions § 3417). Restores read neither. The deprecated `export-data` Edge Function's
 archive does not carry them.
 
 The phone's Import > CSV reads the download's `runs.csv` as well as "A list of
@@ -451,6 +452,11 @@ whole bag (decisions § 2542).
   write leaves `track_url` / `hr_series_url` out rather than nulling them:
   PostgREST only `SET`s the columns it is handed, so a run already held keeps
   the ones it has.
+- **A run or route whose id can't be used is left out before anything is sent**
+  (web and phone; decisions § 3417). An id becomes part of a file name, so one
+  with a `/` or `\` in it gets its own warning, apart from a row that has no id
+  at all. In another account's backup such a row used to be saved
+  under an id made from it.
 - **A column this build's schema has no home for is dropped, not sent.** (web
   only so far — see the followup for the Dart half.) PostgREST refuses a
   payload naming a column the table does not have for the whole row, so an
