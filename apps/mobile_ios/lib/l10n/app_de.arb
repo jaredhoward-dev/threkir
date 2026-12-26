@@ -2784,6 +2784,8 @@
     "description": "Banner when the upstream results list was truncated before the runner was found"
   },
   "integrationsStravaName": "Strava",
+  "integrationsStravaEnded": "Deine Strava-Verbindung wurde am {date} beendet, deshalb kommen hier keine neuen Läufe mehr an. Verbinde Strava erneut, damit sie wieder ankommen.",
+  "integrationsStravaConnect": "Verbinden",
   "integrationsStravaConnectSubtitle": "Verbinden, um Aktivitäten automatisch zu synchronisieren",
   "integrationsStravaWaitingFirstSync": "Verbunden · wartet auf erste Synchronisierung",
   "integrationsStravaLastSync": "Verbunden · letzte Synchronisierung {time}",

@@ -232,6 +232,7 @@ import type { RaceImportLeg } from '../integrations/race_import_providers';
 import {
 	stravaDisconnectOutcome,
 	stravaDisconnectRefusal,
+	stravaEndToTell,
 	type DisconnectOutcome,
 } from '../integrations/strava_disconnect';
 import {
@@ -3197,6 +3198,36 @@ export async function clearStravaRevokeUnconfirmed(): Promise<void> {
 		.eq('user_id', userId)
 		.eq('provider', 'strava');
 	if (error) console.warn('integrations: unconfirmed Strava revoke not cleared', error.code);
+}
+
+/// When this runner's Strava link ended without them ending it, if they have
+/// not closed the notice (decisions § 3397). A failed read is null: the row
+/// keeps it for the next visit.
+export async function fetchStravaEnd(): Promise<string | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const { data, error } = await supabase
+		.from(TABLES.integrations)
+		.select('disconnected_at, disconnected_reason, end_dismissed_for')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.maybeSingle();
+	if (error) console.warn('integrations: ended Strava link not read', error.code);
+	return stravaEndToTell(data);
+}
+
+/// The runner has closed the notice of the end [at]. A later end is not
+/// touched, and one that failed to save is shown again on the next visit.
+export async function dismissStravaEnd(at: string): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) return;
+	const { error } = await supabase
+		.from(TABLES.integrations)
+		.update({ end_dismissed_for: at })
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.eq('disconnected_at', at);
+	if (error) console.warn('integrations: ended Strava notice not closed', error.code);
 }
 
 /// Resolves `grant_may_remain` when the link is gone here but Strava did not

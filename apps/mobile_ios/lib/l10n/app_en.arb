@@ -13826,6 +13826,19 @@
   "@integrationsStravaName": {
     "description": "Strava integration tile title (brand name)"
   },
+  "integrationsStravaEnded": "Your Strava connection ended on {date}, so new runs no longer arrive here. Connect Strava again to get them.",
+  "@integrationsStravaEnded": {
+    "description": "Notice on the Strava tile when Strava, not the runner, ended the connection. A Connect and a Dismiss button follow it",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "integrationsStravaConnect": "Connect",
+  "@integrationsStravaConnect": {
+    "description": "Button under that notice that starts the Strava sign-in"
+  },
   "integrationsStravaConnectSubtitle": "Connect to auto-sync activities",
   "@integrationsStravaConnectSubtitle": {
     "description": "Strava tile subtitle when not connected"

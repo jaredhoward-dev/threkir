@@ -10720,6 +10720,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get integrationsStravaName => 'Strava';
 
   @override
+  String integrationsStravaEnded(String date) {
+    return 'Tu conexión con Strava terminó el $date, así que aquí ya no llegan carreras nuevas. Vuelve a conectar Strava para recibirlas.';
+  }
+
+  @override
+  String get integrationsStravaConnect => 'Conectar';
+
+  @override
   String get integrationsStravaConnectSubtitle =>
       'Conecta para sincronizar actividades automáticamente';
 

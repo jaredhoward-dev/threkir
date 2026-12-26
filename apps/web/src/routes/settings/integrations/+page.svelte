@@ -3,7 +3,8 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import RunsInTrashNote from '#lib/components/RunsInTrashNote.svelte';
 	import RestoreBackupCard from '#lib/components/RestoreBackupCard.svelte';
-	import { activeFormatLocale } from '#lib/format/time.ts';
+	import { activeFormatLocale, formatDate } from '#lib/format/time.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -15,7 +16,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchIntegrations, fetchStravaRevokeUnconfirmed, disconnectIntegration } from '#lib/core/data.ts';
+	import { fetchIntegrations, fetchStravaEnd, dismissStravaEnd, fetchStravaRevokeUnconfirmed, disconnectIntegration } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		stravaAuthUrl,
@@ -122,6 +123,12 @@
 		const userId = auth.user?.id;
 		const stravaConnected = integrations.find((i) => i.provider === 'strava')?.connected;
 		stravaTracksOwed = userId && stravaConnected ? ((await countStravaTracksOwed(userId)) ?? 0) : 0;
+		stravaEndedAt = stravaConnected ? null : await fetchStravaEnd();
+	}
+
+	function closeStravaEnd() {
+		if (stravaEndedAt) void dismissStravaEnd(stravaEndedAt);
+		stravaEndedAt = null;
 	}
 
 	onMount(async () => {
@@ -344,6 +351,9 @@
 	// Runs a throttled sync imported without their maps. Read from the runs
 	// themselves, so it is still said after a reload, until a sync fetches them.
 	let stravaTracksOwed = $state(0);
+	// When a link the runner did not end stopped, until they connect again or
+	// close the notice (decisions § 3397).
+	let stravaEndedAt = $state<string | null>(null);
 
 	async function handleSyncStrava(item: IntegrationUI) {
 		if (item.loading) return;
@@ -513,6 +523,18 @@
 							<p class="sync-note" data-testid="stranded-{integration.provider}">
 								{m('settingsIntegrations.strandedNote')}
 							</p>
+						{/if}
+						{#if integration.provider === 'strava' && stravaEndedAt}
+							<p class="sync-partial" role="status" data-testid="strava-ended">
+								{m('settingsIntegrations.stravaEnded', { date: formatDate(stravaEndedAt) })}
+							</p>
+							<button
+								type="button"
+								class="btn-outline btn-sm"
+								onclick={handsFocus(closeStravaEnd, '[data-testid="integration-strava"] .btn-connect')}
+							>
+								{m('planNudge.dismiss')}
+							</button>
 						{/if}
 						{#if integration.connected && integration.lastSync}
 							<span class="last-sync">

@@ -6,13 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
 class _FakeHttp extends http.BaseClient {
+  String body = '[]';
   final List<http.BaseRequest> requests = [];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request);
     return http.StreamedResponse(
-      Stream.value(utf8.encode('[]')),
+      Stream.value(utf8.encode(body)),
       200,
       headers: {'content-type': 'application/json'},
       request: request,
@@ -81,6 +82,44 @@ void main() {
     expect(request.url.queryParameters, {
       'user_id': 'eq.user-1',
       'provider': 'eq.strava',
+    });
+  });
+
+  // Decisions § 3397.
+  test('a link Strava ended is read from the runner\'s own row, with its date',
+      () async {
+    const at = '2026-12-20T10:00:00.123456+00:00';
+    final (api, fake) = await _signedIn();
+    expect(await api.fetchStravaEnd(), isNull, reason: 'no link');
+
+    fake.body = jsonEncode([
+      {
+        'disconnected_at': at,
+        'disconnected_reason': 'invalid_grant',
+        'end_dismissed_for': null,
+      }
+    ]);
+    expect(await api.fetchStravaEnd(), at);
+    expect(fake.requests.last.url.queryParameters, {
+      'select': 'disconnected_at,disconnected_reason,end_dismissed_for',
+      'user_id': 'eq.user-1',
+      'provider': 'eq.strava',
+    });
+  });
+
+  test('closing its notice names that end and no later one', () async {
+    const at = '2026-12-20T10:00:00.123456+00:00';
+    final (api, fake) = await _signedIn();
+
+    await api.dismissStravaEnd(at);
+
+    final request = fake.requests.single as http.Request;
+    expect(request.method, 'PATCH');
+    expect(jsonDecode(request.body), {'end_dismissed_for': at});
+    expect(request.url.queryParameters, {
+      'user_id': 'eq.user-1',
+      'provider': 'eq.strava',
+      'disconnected_at': 'eq.$at',
     });
   });
 }

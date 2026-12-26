@@ -1,8 +1,8 @@
-/// What `fetchStravaRevokeUnconfirmed` and `clearStravaRevokeUnconfirmed` ask
-/// PostgREST for (decisions § 3380), the web half of the phone's
+/// What the Strava card's notices ask PostgREST for: the unconfirmed revoke
+/// (decisions § 3380) and the link the runner did not end (§ 3397), the web half of the phone's
 /// `fetch_integrations_live_test.dart`. `data.ts` cannot be imported under tsx,
 /// so it is bundled here with a real supabase-js client on a fake `fetch`, the
-/// signed-in runner made up, and every import neither function uses left empty.
+/// signed-in runner made up, and every import they do not use left empty.
 import { before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -25,6 +25,8 @@ const auth: { user: { id: string } | null } = { user: null };
 let api: {
 	fetchStravaRevokeUnconfirmed(): Promise<boolean>;
 	clearStravaRevokeUnconfirmed(): Promise<void>;
+	fetchStravaEnd(): Promise<string | null>;
+	dismissStravaEnd(at: string): Promise<void>;
 };
 
 before(async () => {
@@ -47,7 +49,7 @@ before(async () => {
 
 	const built = await build({
 		stdin: {
-			contents: "export { fetchStravaRevokeUnconfirmed, clearStravaRevokeUnconfirmed } from './data.ts';",
+			contents: "export { fetchStravaRevokeUnconfirmed, clearStravaRevokeUnconfirmed, fetchStravaEnd, dismissStravaEnd } from './data.ts';",
 			resolveDir: HERE,
 		},
 		bundle: true,
@@ -57,12 +59,13 @@ before(async () => {
 		tsconfigRaw: {},
 		plugins: [
 			{
-				name: 'only-the-two-readers',
+				name: 'only-the-notices',
 				setup(b) {
 					b.onResolve({ filter: /.*/ }, ({ path, kind }) => {
 						if (kind === 'entry-point') return;
 						if (path === './data.ts') return { path: resolve(HERE, 'data.ts') };
 						if (/(^|\/)schema(\.ts)?$/.test(path)) return { path: resolve(HERE, 'schema.ts') };
+						if (/(^|\/)strava_disconnect(\.ts)?$/.test(path)) return { path: resolve(HERE, '../integrations/strava_disconnect.ts') };
 						if (/(^|\/)supabase(\.ts)?$/.test(path)) return { path: 'supabase', namespace: 'given' };
 						if (/(^|\/)auth\.svelte(\.ts)?$/.test(path)) return { path: 'auth', namespace: 'given' };
 						return { path: 'empty', namespace: 'empty' };
@@ -142,8 +145,55 @@ test('a clear the server refused does not throw, so closing the notice still wor
 	assert.equal(warned.mock.callCount(), 1);
 });
 
-test('signed out, neither asks anything', async () => {
+const ENDED_AT = '2026-12-20T10:00:00.123456+00:00';
+
+test('a link Strava ended is read from the runner\'s own row, with its date', async () => {
+	answer = () => json(200, [{ disconnected_at: ENDED_AT, disconnected_reason: 'athlete_deauthorized', end_dismissed_for: null }]);
+	assert.equal(await api.fetchStravaEnd(), ENDED_AT);
+	assert.deepEqual(asked, [
+		{
+			method: 'GET',
+			path: '/rest/v1/integrations',
+			query: {
+				select: 'disconnected_at,disconnected_reason,end_dismissed_for',
+				user_id: 'eq.user-1',
+				provider: 'eq.strava',
+			},
+			body: null,
+		},
+	]);
+});
+
+test('a database without the column, or no link, tells nothing', async (t) => {
+	const warned = t.mock.method(console, 'warn', () => {});
+	assert.equal(await api.fetchStravaEnd(), null);
+	assert.equal(warned.mock.callCount(), 0);
+	answer = () => json(400, { code: '42703', message: 'column does not exist' });
+	assert.equal(await api.fetchStravaEnd(), null);
+	assert.equal(warned.mock.callCount(), 1);
+});
+
+test('closing the notice names the end it was about, and only that one', async (t) => {
+	const warned = t.mock.method(console, 'warn', () => {});
+	answer = () => new Response(null, { status: 204 });
+	await api.dismissStravaEnd(ENDED_AT);
+	assert.deepEqual(asked, [
+		{
+			method: 'PATCH',
+			path: '/rest/v1/integrations',
+			query: { user_id: 'eq.user-1', provider: 'eq.strava', disconnected_at: `eq.${ENDED_AT}` },
+			body: { end_dismissed_for: ENDED_AT },
+		},
+	]);
+	answer = () => json(403, { code: '42501', message: 'refused' });
+	await api.dismissStravaEnd(ENDED_AT);
+	assert.equal(warned.mock.callCount(), 1);
+});
+
+test('signed out, none asks anything', async () => {
 	auth.user = null;
+	assert.equal(await api.fetchStravaEnd(), null);
+	await api.dismissStravaEnd(ENDED_AT);
 	assert.equal(await api.fetchStravaRevokeUnconfirmed(), false);
 	await api.clearStravaRevokeUnconfirmed();
 	assert.deepEqual(asked, []);
