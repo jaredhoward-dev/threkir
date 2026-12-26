@@ -563,6 +563,39 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		);
 	});
 
+	test('a first connect Strava throttles names the wait', async ({ page, mockRoute }) => {
+		await plantIntegration({ provider: 'strava', lastSyncAt: null });
+		await setStorageOnLoad(page, { session: { strava_oauth_state: 'e2e-throttled-state' } });
+
+		const actions: unknown[] = [];
+		await mockRoute(page, '**/functions/v1/strava-import**', async (route) => {
+			actions.push((route.request().postDataJSON() as { action?: string } | null)?.action);
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					imported: 5,
+					skipped: 0,
+					failed: 0,
+					rate_limited: true,
+					retry_after_s: 450,
+					complete: false,
+					resumable: true,
+				}),
+			});
+		});
+
+		await page.goto(
+			'/settings/integrations?code=e2e-code&scope=read,activity:read_all&state=e2e-throttled-state',
+		);
+
+		const toast = page.locator('.toast-info');
+		await expect(toast).toContainText('Strava connected, but Strava is limiting requests', { timeout: 10_000 });
+		await expect(toast).toContainText('Sync again in about 8 minutes.');
+		await expect(page.locator('.toast-success')).toHaveCount(0);
+		expect(actions).toEqual(['connect']);
+	});
+
 	test('access denied on Strava is said, and nothing is exchanged', async ({ page, mockRoute }) => {
 		// Strava returns `error=access_denied` with no `code`. The page used to
 		// treat only a `code` as a callback, so a runner who pressed Cancel on
