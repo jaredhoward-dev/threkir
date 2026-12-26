@@ -2029,7 +2029,7 @@
 			</div>
 		</header>
 
-		<PlanAppChanges planId={plan.id} onchanged={load} />
+		<PlanAppChanges planId={plan.id} onchanged={() => load({ inPlace: true })} />
 
 		{#if plan.assigned_by_coach_id}
 			<PlanChangeRequests scope={{ planId: plan.id }} onchanged={() => load({ inPlace: true })} />
