@@ -26,6 +26,7 @@ import '../routine_history.dart';
 import '../social_service.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
 import 'gym_screen.dart' show gymExerciseSuggestions;
@@ -79,6 +80,7 @@ class RoutineDetailScreen extends StatefulWidget {
 class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   static const int _recentSessionLimit = 5;
 
+  final _startFlight = SingleFlight();
   bool _isOnline = true;
   bool _isAuthor = false;
   bool _isOwner = false;
@@ -462,7 +464,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           ? null
           : FloatingActionButton.extended(
               heroTag: 'routine_start_session',
-              onPressed: () => _startSession(r),
+              onPressed: () => _startFlight.openOnce(() => _startSession(r)),
               icon: const Icon(Icons.play_arrow),
               label: Text(l10n.gymSessionStart),
             ),
