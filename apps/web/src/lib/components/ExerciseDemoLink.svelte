@@ -35,8 +35,9 @@
 		class="demo-link"
 		onclick={() => (open = true)}
 		data-testid="exercise-demo-link"
+		aria-label="{m('session.demo.howTo')}: {demo.howto.title}"
 	>
-		{m('session.demo.howTo')}<span class="visually-hidden">: {demo.howto.title}</span>
+		{m('session.demo.howTo')}
 	</button>
 	{#if open}
 		<Modal open onclose={() => (open = false)} title={demo.howto.title} narrow data-testid="exercise-demo-dialog">
