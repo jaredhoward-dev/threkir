@@ -28,7 +28,10 @@ class _HubState extends State<_Hub> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           key: const Key('hub-bar'),
-          actions: [HubMenu(actions: _actions, tab: _tabs.index)],
+          actions: [
+            HubTitleActions(actions: _actions, tab: _tabs.index),
+            HubMenu(actions: _actions, tab: _tabs.index),
+          ],
           bottom: TabBar(
             controller: _tabs,
             tabs: [for (var i = 0; i < widget.bodies.length; i++) Tab(text: 'tab $i')],
@@ -728,6 +731,261 @@ void main() {
     await tester.pump();
     expect(store.wantsCompactTitle('routes'), isFalse,
         reason: 'gone, it takes its request with it');
+  });
+
+  group('Title actions', () {
+    const slot = Key('slot');
+    final menuButton = find.byKey(const Key('hub-menu'));
+    final bar = find.byKey(const Key('hub-bar'));
+    HubTitleAction sync(
+      VoidCallback? onPressed, {
+      IconData icon = Icons.cloud_download,
+      String tooltip = 'Refresh from cloud',
+      int? badgeCount,
+      bool badgeUrgent = false,
+      bool busy = false,
+    }) =>
+        HubTitleAction(
+          actionKey: slot,
+          icon: icon,
+          tooltip: tooltip,
+          onPressed: onPressed,
+          badgeCount: badgeCount,
+          badgeUrgent: badgeUrgent,
+          busy: busy,
+        );
+    HubMenuItem item(String label) =>
+        HubMenuItem(label: label, icon: Icons.add, onSelected: () {});
+
+    testWidgets('the hub shows the active tab\'s buttons in its bar before '
+        'the ⋮, and none in the body', (tester) async {
+      var pressed = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: _Hub(bodies: [
+          HubTabBody(
+            title: 'History',
+            titleActions: [sync(() => pressed++)],
+            body: const Text('history'),
+          ),
+          HubTabBody(
+            title: 'Runs',
+            titleActions: [sync(() => pressed += 10)],
+            menu: [item('Add past run')],
+            body: const Text('runs'),
+          ),
+          HubTabBody(
+            title: 'Gym',
+            menu: [item('Log workout')],
+            body: const Text('gym'),
+          ),
+          const HubTabBody(title: 'Plans', body: Text('plans')),
+        ]),
+      ));
+      await tester.pump();
+      await tester.pump();
+      final button = find.byKey(slot);
+      expect(find.descendant(of: bar, matching: button), findsOneWidget);
+      expect(find.byKey(const Key('hub-tab-controls')), findsNothing,
+          reason: 'a title action leaves no row in the body');
+      expect(menuButton, findsNothing, reason: 'no entries, no ⋮');
+      final alone = tester.getRect(button);
+      expect(alone.size, const Size(48, 48));
+      await tester.tap(button);
+      expect(pressed, 1);
+
+      await tester.tap(find.text('tab 1'));
+      await tester.pumpAndSettle();
+      final beside = tester.getRect(button);
+      final menu = tester.getRect(menuButton);
+      expect(beside.right, menu.left, reason: 'the button is before the ⋮');
+      expect(beside.size, const Size(48, 48));
+      expect(menu.right, alone.right,
+          reason: 'the row ends at the same edge with or without a ⋮');
+      await tester.tap(button);
+      expect(pressed, 11, reason: 'the showing tab\'s button, not the last');
+
+      await tester.tap(find.text('tab 2'));
+      await tester.pumpAndSettle();
+      expect(button, findsNothing);
+      expect(tester.getRect(menuButton), menu,
+          reason: 'the ⋮ keeps its seat from tab to tab');
+
+      await tester.tap(find.text('tab 3'));
+      await tester.pumpAndSettle();
+      expect(button, findsNothing);
+      expect(menuButton, findsNothing);
+
+      await tester.tap(find.text('tab 0'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(button), alone,
+          reason: 'back on its tab the button is where it was');
+    });
+
+    testWidgets('every state is drawn in the same 48 dp seat and keeps its '
+        'name', (tester) async {
+      final store = HubPrimaryActions();
+      addTearDown(store.dispose);
+      Future<Rect> show(HubTitleAction action) async {
+        store.publishTitleActions(0, [action]);
+        await tester.pump();
+        return tester.getRect(find.byKey(slot));
+      }
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            actions: [HubTitleActions(actions: store, tab: 0)],
+          ),
+        ),
+      ));
+      final handle = tester.ensureSemantics();
+      final refresh = await show(sync(() {}));
+      expect(refresh.size, const Size(48, 48));
+      expect(find.byTooltip('Refresh from cloud'), findsOneWidget);
+      expect(tester.getSemantics(find.byKey(slot)).tooltip,
+          'Refresh from cloud');
+
+      final upload = await show(sync(() {},
+          icon: Icons.cloud_upload, tooltip: 'Sync 3 runs', badgeCount: 3));
+      expect(upload, refresh);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.byTooltip('Sync 3 runs'), findsOneWidget);
+
+      final parked = await show(sync(() {},
+          icon: Icons.cloud_off,
+          tooltip: '2 runs can\'t be uploaded',
+          badgeCount: 2,
+          badgeUrgent: true));
+      expect(parked, refresh);
+      final theme = Theme.of(tester.element(find.byKey(slot)));
+      expect(tester.widget<Badge>(find.byType(Badge)).backgroundColor,
+          theme.colorScheme.error);
+
+      final offline = await show(
+          sync(null, icon: Icons.cloud_off, tooltip: 'Offline'));
+      expect(offline, refresh);
+      expect(tester.widget<IconButton>(find.byKey(slot)).onPressed, isNull);
+      expect(find.byType(Badge), findsNothing);
+      expect(tester.getSemantics(find.byKey(slot)).tooltip, 'Offline');
+
+      final busy = await show(sync(null, tooltip: 'Syncing…', busy: true));
+      expect(busy, refresh);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(IconButton), findsNothing);
+      expect(find.byTooltip('Syncing…'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a three-digit count stays inside the row at twice the text '
+        'size', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = HubPrimaryActions()
+        ..publishTitleActions(0, [
+          sync(() {},
+              icon: Icons.cloud_upload, tooltip: 'Sync', badgeCount: 250),
+        ]);
+      addTearDown(store.dispose);
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Scaffold(
+          appBar: AppBar(
+            actions: [HubTitleActions(actions: store, tab: 0)],
+          ),
+        ),
+      ));
+      final seat = tester.getRect(find.byKey(slot));
+      final badge = tester.getRect(find.byType(Badge));
+      expect(find.text('99+'), findsOneWidget);
+      expect(seat.right, 320);
+      expect(badge.right, lessThanOrEqualTo(seat.right));
+      expect(badge.top, greaterThanOrEqualTo(seat.top));
+      expect(badge.bottom, lessThan(seat.bottom));
+      expect(badge.left, greaterThan(seat.left - 12),
+          reason: 'it grows toward the title, and not far');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a button calls the body\'s newest callback', (tester) async {
+      var calls = <String>[];
+      Widget hub(String tag) => MaterialApp(
+            home: _Hub(bodies: [
+              HubTabBody(
+                title: 'History',
+                titleActions: [sync(() => calls.add(tag))],
+                body: const Text('history'),
+              ),
+            ]),
+          );
+      await tester.pumpWidget(hub('first'));
+      await tester.pump();
+      await tester.pumpWidget(hub('second'));
+      await tester.pump();
+      await tester.tap(find.byKey(slot));
+      expect(calls, ['second']);
+    });
+
+    testWidgets('selecting hides the buttons, and a body that leaves the hub '
+        'takes its buttons with it', (tester) async {
+      Widget hub({required bool selecting, bool mounted = true}) => MaterialApp(
+            home: _Hub(bodies: [
+              if (mounted)
+                HubTabBody(
+                  title: 'History',
+                  titleActions: [sync(() {})],
+                  selection: selecting
+                      ? HubSelection(
+                          title: '1 selected',
+                          onClose: () {},
+                          closeTooltip: 'Close')
+                      : null,
+                  body: const Text('history'),
+                )
+              else
+                const Text('gone'),
+            ]),
+          );
+      await tester.pumpWidget(hub(selecting: false));
+      await tester.pump();
+      expect(find.byKey(slot), findsOneWidget);
+      await tester.pumpWidget(hub(selecting: true));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(slot), findsNothing);
+      await tester.pumpWidget(hub(selecting: false));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(slot), findsOneWidget);
+      await tester.pumpWidget(hub(selecting: false, mounted: false));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(slot), findsNothing);
+    });
+
+    testWidgets('on its own the buttons are in the app bar, before the ⋮',
+        (tester) async {
+      var pressed = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: HubTabBody(
+          title: 'Runs',
+          titleActions: [sync(() => pressed++)],
+          menu: [item('Import')],
+          body: const Text('content'),
+        ),
+      ));
+      final button = find.descendant(
+          of: find.byType(AppBar), matching: find.byKey(slot));
+      expect(button, findsOneWidget);
+      expect(tester.getRect(button).right,
+          lessThanOrEqualTo(tester.getRect(menuButton).left));
+      await tester.tap(button);
+      expect(pressed, 1);
+    });
   });
 
   group('Menu', () {
