@@ -3590,9 +3590,22 @@ class AppLocalizationsFr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count courses n\'ont pas pu téléverser leur trace GPS — le reste a été synchronisé. Les courses en échec feront l\'objet d\'une nouvelle tentative au prochain cycle.',
+          '$count courses n\'ont pas pu téléverser leur trace GPS. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
       one:
-          '$count course n\'a pas pu téléverser sa trace GPS — le reste a été synchronisé. Une nouvelle tentative aura lieu au prochain cycle.',
+          '$count course n\'a pas pu téléverser sa trace GPS. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses importées n\'ont pas été téléversées, car l\'application n\'a pas pu vérifier si elles sont déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
+      one:
+          '$count course importée n\'a pas été téléversée, car l\'application n\'a pas pu vérifier si elle est déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
     );
     return '$_temp0';
   }

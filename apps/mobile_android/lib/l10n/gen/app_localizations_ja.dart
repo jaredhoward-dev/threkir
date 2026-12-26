@@ -3347,7 +3347,18 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count件のランで GPS トラックをアップロードできませんでした — 残りは同期されました。次のサイクルで再試行します。',
+      other: '$count件のランで GPS トラックをアップロードできませんでした。次の同期で再試行します。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '取り込んだ$count件のランは、すでにアカウントにあるかどうかを確認できなかったため、アップロードしていません。次の同期で再試行します。',
     );
     return '$_temp0';
   }

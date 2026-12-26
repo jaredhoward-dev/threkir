@@ -218,6 +218,7 @@ void main() {
     final outcome = await api
         .saveRunsBatch([_run('import'), _run('own', source: RunSource.app)]);
     expect(outcome.retryable, {'import'});
+    expect(outcome.uncompared, {'import'});
     expect(outcome.alreadyStored, isEmpty);
     expect(sentIds(), ['own']);
   });

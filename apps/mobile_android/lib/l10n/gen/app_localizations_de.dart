@@ -3583,9 +3583,22 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Bei $count Läufen konnte die GPS-Aufzeichnung nicht hochgeladen werden — der Rest wurde synchronisiert. Die fehlgeschlagenen Läufe werden im nächsten Zyklus erneut versucht.',
+          'Bei $count Läufen konnte die GPS-Aufzeichnung nicht hochgeladen werden. Es wird bei der nächsten Synchronisierung erneut versucht.',
       one:
-          'Bei $count Lauf konnte die GPS-Aufzeichnung nicht hochgeladen werden — der Rest wurde synchronisiert. Es wird im nächsten Zyklus erneut versucht.',
+          'Bei $count Lauf konnte die GPS-Aufzeichnung nicht hochgeladen werden. Es wird bei der nächsten Synchronisierung erneut versucht.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count importierte Läufe wurden nicht hochgeladen, weil die App nicht prüfen konnte, ob sie schon in deinem Konto sind. Es wird bei der nächsten Synchronisierung erneut versucht.',
+      one:
+          '$count importierter Lauf wurde nicht hochgeladen, weil die App nicht prüfen konnte, ob er schon in deinem Konto ist. Es wird bei der nächsten Synchronisierung erneut versucht.',
     );
     return '$_temp0';
   }
