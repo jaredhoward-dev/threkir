@@ -15765,8 +15765,30 @@ abstract class AppLocalizations {
   /// Banner shown when Strava throttled us mid-sync
   ///
   /// In en, this message translates to:
-  /// **'Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in about 15 minutes.'**
-  String integrationsSyncPartialRateLimited(int imported, int skipped);
+  /// **'Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in {wait}.'**
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  );
+
+  /// The wait the Strava throttle sentences slot in after 'in', in whole minutes
+  ///
+  /// In en, this message translates to:
+  /// **'about {n, plural, one{{n} minute} other{{n} minutes}}'**
+  String integrationsStravaWaitMinutes(int n);
+
+  /// The wait the Strava throttle sentences slot in after 'in', in whole hours
+  ///
+  /// In en, this message translates to:
+  /// **'about {n, plural, one{{n} hour} other{{n} hours}}'**
+  String integrationsStravaWaitHours(int n);
+
+  /// The wait the Strava throttle sentences slot in after 'in' when Strava did not say how long
+  ///
+  /// In en, this message translates to:
+  /// **'a while'**
+  String get integrationsStravaWaitUnknown;
 
   /// Banner summarising a Strava sync in which some activities failed to ingest
   ///
@@ -15787,7 +15809,7 @@ abstract class AppLocalizations {
   /// Banner shown when Strava throttled the first import after connecting
   ///
   /// In en, this message translates to:
-  /// **'Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in about 15 minutes.'**
+  /// **'Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in a while.'**
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
@@ -33566,8 +33588,8 @@ abstract class AppLocalizations {
   /// Link not made: Strava is limiting the app's requests for now; waiting repairs it
   ///
   /// In en, this message translates to:
-  /// **'Strava is limiting requests right now. Try again in about 15 minutes.'**
-  String get stravaClubsErrRateLimited;
+  /// **'Strava is limiting requests right now. Try again in {wait}.'**
+  String stravaClubsErrRateLimited(String wait);
 
   /// Link failed for another reason
   ///

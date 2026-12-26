@@ -98,10 +98,32 @@ void main() {
     await _tapSync(tester, l10n);
 
     expect(
-      find.text(l10n.integrationsSyncPartialRateLimited(40, 2)),
+      find.text(l10n.integrationsSyncPartialRateLimited(40, 2, 'a while')),
       findsOneWidget,
     );
     expect(find.text(l10n.integrationsSyncResult(40, 2)), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a throttled sync names the wait Strava gave', (tester) async {
+    const r = StravaSyncResult(
+      imported: 40,
+      skipped: 2,
+      failed: 0,
+      rateLimited: true,
+      retryAfterS: 23820,
+      complete: false,
+      resumable: false,
+    );
+    final l10n = await _pump(tester, r);
+    await _tapSync(tester, l10n);
+
+    expect(
+      find.text(
+          l10n.integrationsSyncPartialRateLimited(40, 2, 'about 7 hours')),
+      findsOneWidget,
+    );
 
     await tester.pump(const Duration(seconds: 4));
   });

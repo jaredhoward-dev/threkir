@@ -31,6 +31,7 @@
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
 		STRAVA_LOOKBACK_OPTIONS,
 	} from '#lib/integrations/strava_sync_result.ts';
+	import { stravaWaitText } from '#lib/integrations/strava_wait_message.ts';
 	import { leftOutTotal } from '#lib/integrations/strava-zip.ts';
 	import { stravaImport } from '#lib/integrations/strava_import_session.svelte.ts';
 	import { importGarminBundle, type GarminZipProgress } from '#lib/integrations/garmin-zip.ts';
@@ -157,7 +158,10 @@
 					result.complete
 						? m('settingsIntegrations.stravaConnected', counts)
 						: result.rateLimited
-							? m('settingsIntegrations.stravaConnectedPartialRateLimited', counts)
+							? m('settingsIntegrations.stravaConnectedPartialRateLimited', {
+								...counts,
+								wait: stravaWaitText(m, result.retryAfterS),
+							})
 							: m('settingsIntegrations.stravaConnectedPartial', counts),
 					result.complete ? 'success' : 'info',
 				);
@@ -334,7 +338,10 @@
 			showToast(
 				!result.complete
 					? result.rateLimited
-						? m('settingsIntegrations.stravaSyncPartialRateLimited', counts)
+						? m('settingsIntegrations.stravaSyncPartialRateLimited', {
+							...counts,
+							wait: stravaWaitText(m, result.retryAfterS),
+						})
 						: m('settingsIntegrations.stravaSyncPartial', counts)
 					: result.failed
 						? m('settingsIntegrations.stravaSyncCompleteWithFailed', { ...counts, failed: result.failed })

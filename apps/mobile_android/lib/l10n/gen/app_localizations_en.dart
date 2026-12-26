@@ -10370,9 +10370,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava is limiting requests, so the sync stopped early. $imported new, $skipped already present. Try again in about 15 minutes.';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava is limiting requests, so the sync stopped early. $imported new, $skipped already present. Try again in $wait.';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '$n minute',
+    );
+    return 'about $_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n hours',
+      one: '$n hour',
+    );
+    return 'about $_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'a while';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -10393,7 +10422,7 @@ class AppLocalizationsEn extends AppLocalizations {
     int imported,
     int skipped,
   ) {
-    return 'Strava connected, but Strava is limiting requests so the first import stopped early. $imported imported, $skipped already present. Sync again in about 15 minutes.';
+    return 'Strava connected, but Strava is limiting requests so the first import stopped early. $imported imported, $skipped already present. Sync again in a while.';
   }
 
   @override
@@ -21449,8 +21478,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reconnect Strava in Settings, then try again.';
 
   @override
-  String get stravaClubsErrRateLimited =>
-      'Strava is limiting requests right now. Try again in about 15 minutes.';
+  String stravaClubsErrRateLimited(String wait) {
+    return 'Strava is limiting requests right now. Try again in $wait.';
+  }
 
   @override
   String get stravaClubsErrGeneric => 'Couldn\'t link the club. Try again.';

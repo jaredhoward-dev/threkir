@@ -9674,9 +9674,28 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava がリクエストを制限しているため、同期が途中で停止しました。新規$imported件、既存$skipped件。約15分後にもう一度お試しください。';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava がリクエストを制限しているため、同期が途中で停止しました。新規$imported件、既存$skipped件。$wait後にもう一度お試しください。';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n分');
+    return '約$_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n時間');
+    return '約$_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'しばらく';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -9697,7 +9716,7 @@ class AppLocalizationsJa extends AppLocalizations {
     int imported,
     int skipped,
   ) {
-    return 'Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。$imported件をインポート、$skipped件は既に存在します。約15分後にもう一度同期してください。';
+    return 'Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。$imported件をインポート、$skipped件は既に存在します。しばらく後にもう一度同期してください。';
   }
 
   @override
@@ -20119,8 +20138,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stravaClubsErrReconnect => '設定で Strava を再接続してから、もう一度お試しください。';
 
   @override
-  String get stravaClubsErrRateLimited =>
-      '現在 Strava がリクエストを制限しています。約15分後にもう一度お試しください。';
+  String stravaClubsErrRateLimited(String wait) {
+    return '現在 Strava がリクエストを制限しています。$wait後にもう一度お試しください。';
+  }
 
   @override
   String get stravaClubsErrGeneric => 'クラブをリンクできませんでした。もう一度お試しください。';

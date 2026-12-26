@@ -222,9 +222,13 @@ StravaClubLinkError stravaClubLinkError(String? code) {
 
 /// A link or unlink the server refused, naming which refusal.
 class StravaClubLinkFailure implements Exception {
-  const StravaClubLinkFailure(this.reason);
+  const StravaClubLinkFailure(this.reason, {this.retryAfterS});
 
   final StravaClubLinkError reason;
+
+  /// Seconds until Strava takes requests again, when it throttled the link
+  /// and the function could tell.
+  final int? retryAfterS;
 
   @override
   String toString() => 'StravaClubLinkFailure(${reason.name})';

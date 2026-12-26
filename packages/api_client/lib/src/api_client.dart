@@ -9410,7 +9410,10 @@ class ApiClient {
       final details = e.details;
       final code = details is Map ? details['error'] : null;
       throw StravaClubLinkFailure(
-          stravaClubLinkError(code is String ? code : null));
+        stravaClubLinkError(code is String ? code : null),
+        retryAfterS: stravaRetryAfterS(
+            details is Map ? details['retry_after_s'] : null),
+      );
     }
   }
 

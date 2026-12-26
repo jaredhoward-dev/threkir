@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart' show IdentityAvatar, ListCard;
 
 import '../l10n/gen/app_localizations.dart';
 import '../settings_destination.dart';
+import '../strava_wait_message.dart';
 import '../undo_queue.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
@@ -12,7 +13,8 @@ import 'undo_bar.dart';
 /// The sentence for each link refusal, shared by the section and the
 /// new-club form's link-after-create.
 String stravaClubLinkErrorMessage(
-    AppLocalizations l10n, StravaClubLinkError reason) {
+    AppLocalizations l10n, StravaClubLinkError reason,
+    {int? retryAfterS}) {
   switch (reason) {
     case StravaClubLinkError.stravaAdminRequired:
       return l10n.stravaClubsErrAdminRequired;
@@ -25,7 +27,7 @@ String stravaClubLinkErrorMessage(
     case StravaClubLinkError.unavailable:
       return l10n.integrationsStravaErrUnavailable;
     case StravaClubLinkError.rateLimited:
-      return l10n.stravaClubsErrRateLimited;
+      return l10n.stravaClubsErrRateLimited(stravaWaitText(l10n, retryAfterS));
     case StravaClubLinkError.generic:
       return l10n.stravaClubsErrGeneric;
   }
@@ -184,7 +186,11 @@ class _StravaClubsSectionState extends State<StravaClubsSection> {
           ? e.reason
           : StravaClubLinkError.generic;
       if (mounted) {
-        showTopBanner(context, stravaClubLinkErrorMessage(l10n, reason));
+        showTopBanner(
+          context,
+          stravaClubLinkErrorMessage(l10n, reason,
+              retryAfterS: e is StravaClubLinkFailure ? e.retryAfterS : null),
+        );
       }
     } finally {
       _c.setBusy(false);

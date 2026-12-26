@@ -10519,9 +10519,38 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava limite les requêtes, la synchro s\'est donc arrêtée avant la fin. $imported nouvelles, $skipped déjà présentes. Réessayez dans environ 15 minutes.';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava limite les requêtes, la synchro s\'est donc arrêtée avant la fin. $imported nouvelles, $skipped déjà présentes. Réessayez dans $wait.';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '$n minute',
+    );
+    return 'environ $_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n heures',
+      one: '$n heure',
+    );
+    return 'environ $_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'un moment';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -10542,7 +10571,7 @@ class AppLocalizationsFr extends AppLocalizations {
     int imported,
     int skipped,
   ) {
-    return 'Strava connecté, mais Strava limite les requêtes : le premier import s\'est arrêté avant la fin. $imported importées, $skipped déjà présentes. Relancez la synchro dans environ 15 minutes.';
+    return 'Strava connecté, mais Strava limite les requêtes : le premier import s\'est arrêté avant la fin. $imported importées, $skipped déjà présentes. Relancez la synchro dans un moment.';
   }
 
   @override
@@ -21730,8 +21759,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Reconnectez Strava dans les Réglages, puis réessayez.';
 
   @override
-  String get stravaClubsErrRateLimited =>
-      'Strava limite les requêtes pour le moment. Réessayez dans environ 15 minutes.';
+  String stravaClubsErrRateLimited(String wait) {
+    return 'Strava limite les requêtes pour le moment. Réessayez dans $wait.';
+  }
 
   @override
   String get stravaClubsErrGeneric => 'Impossible de lier le club. Réessayez.';

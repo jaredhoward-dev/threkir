@@ -13,12 +13,12 @@
 		unlinkStravaClub,
 	} from '#lib/integrations/strava.ts';
 	import {
-		STRAVA_CLUB_LINK_ERROR_KEYS,
 		stravaClubLocation,
 		stravaClubSetupHref,
 		type StravaClub,
 		type StravaClubsResult,
 	} from '#lib/integrations/strava_clubs.ts';
+	import { stravaClubLinkErrorText } from '#lib/integrations/strava_wait_message.ts';
 
 	interface AdminClub {
 		id: string;
@@ -76,8 +76,8 @@
 			pickerFor = null;
 			showToast(m('stravaClubs.linked', { name: target.name }), 'success');
 		} catch (e) {
-			const reason = e instanceof StravaClubLinkFailure ? e.reason : 'generic';
-			showToast(m(STRAVA_CLUB_LINK_ERROR_KEYS[reason]), 'error');
+			const failure = e instanceof StravaClubLinkFailure ? e : new StravaClubLinkFailure('generic');
+			showToast(stravaClubLinkErrorText(m, failure), 'error');
 		} finally {
 			busy = false;
 		}

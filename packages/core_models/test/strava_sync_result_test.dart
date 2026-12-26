@@ -284,4 +284,37 @@ void main() {
     expect(generic,
         ['invalid_scope', 'store_integration_failed', 'store_tokens_failed']);
   });
+
+  test('the wait is read only from a throttled answer, and only when it can be one',
+      () {
+    int? wait(Map<String, Object?> body) =>
+        stravaSyncResultFromResponse(body).retryAfterS;
+    expect(wait({'rate_limited': true, 'retry_after_s': 450}), 450);
+    expect(wait({'rate_limited': false, 'retry_after_s': 450}), isNull);
+    expect(wait({'rate_limited': true}), isNull);
+    expect(stravaSyncResultFromResponse(null).retryAfterS, isNull);
+    expect(stravaRetryAfterS(86400), 86400);
+    for (final bad in <Object?>[
+      null,
+      0,
+      -5,
+      1.5,
+      '450',
+      86401,
+      double.nan,
+      <String, Object?>{},
+    ]) {
+      expect(stravaRetryAfterS(bad), isNull, reason: '$bad');
+    }
+  });
+
+  test('a wait is whole minutes up to an hour, then whole hours, always rounded up',
+      () {
+    expect(stravaRetryWait(1), (unit: StravaRetryUnit.minutes, n: 1));
+    expect(stravaRetryWait(61), (unit: StravaRetryUnit.minutes, n: 2));
+    expect(stravaRetryWait(3600), (unit: StravaRetryUnit.minutes, n: 60));
+    expect(stravaRetryWait(3601), (unit: StravaRetryUnit.hours, n: 2));
+    expect(stravaRetryWait(86400), (unit: StravaRetryUnit.hours, n: 24));
+    expect(stravaRetryWait(null), (unit: StravaRetryUnit.unknown, n: 0));
+  });
 }

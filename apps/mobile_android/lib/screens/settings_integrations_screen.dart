@@ -35,6 +35,7 @@ import '../race_service.dart';
 import '../settings_sync.dart';
 import '../share_sheet.dart';
 import '../strava.dart';
+import '../strava_wait_message.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/help_button.dart';
 import '../widgets/info_tip.dart';
@@ -333,6 +334,7 @@ class _SettingsIntegrationsScreenState
                 ? l10n.integrationsSyncPartialRateLimited(
                     res.imported,
                     res.skipped,
+                    stravaWaitText(l10n, res.retryAfterS),
                   )
                 : l10n.integrationsSyncPartial(res.imported, res.skipped)
             : res.failed > 0
