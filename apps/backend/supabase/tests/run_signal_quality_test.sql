@@ -6,7 +6,7 @@
 -- run.
 
 begin;
-select plan(20);
+select plan(23);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -40,11 +40,11 @@ select ok(not has_table_privilege('authenticated', 'private.run_signal_quality',
   'a signed-in runner cannot change the findings');
 select ok(not has_table_privilege('authenticated', 'private.run_signal_quality', 'DELETE'),
   'a signed-in runner cannot delete the findings');
-select ok(not has_function_privilege('anon', 'public.record_run_signal_quality(uuid, text, integer, jsonb, text[])', 'EXECUTE'),
+select ok(not has_function_privilege('anon', 'public.record_run_signal_quality(uuid, text, integer, jsonb, text[], text)', 'EXECUTE'),
   'anon cannot call the write');
-select ok(not has_function_privilege('authenticated', 'public.record_run_signal_quality(uuid, text, integer, jsonb, text[])', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'public.record_run_signal_quality(uuid, text, integer, jsonb, text[], text)', 'EXECUTE'),
   'a signed-in runner cannot call the write');
-select ok(has_function_privilege('service_role', 'public.record_run_signal_quality(uuid, text, integer, jsonb, text[])', 'EXECUTE'),
+select ok(has_function_privilege('service_role', 'public.record_run_signal_quality(uuid, text, integer, jsonb, text[], text)', 'EXECUTE'),
   'the service role calls the write');
 
 -- ── the write ─────────────────────────────────────────────────────────────
@@ -88,6 +88,18 @@ select throws_ok(
 select throws_ok(
   $$ select record_run_signal_quality('a8b00000-0000-0000-0000-000000000001', 'v1', 0, '{}'::jsonb, '{}') $$,
   '22023', null, 'p_detector_version must be positive');
+
+select is(
+  record_run_signal_quality('a8b00000-0000-0000-0000-000000000001', 'v1', 3, '{}'::jsonb, '{}',
+    case (select activity_type from runs where id = 'a8b00000-0000-0000-0000-000000000001') when 'cycle' then 'run' else 'cycle' end),
+  'stale', 'findings read under an activity type the run no longer has are refused');
+select is(
+  (select detector_version::int from private.run_signal_quality where run_id = 'a8b00000-0000-0000-0000-000000000001'),
+  2, 'and leave the row as it was');
+select is(
+  record_run_signal_quality('a8b00000-0000-0000-0000-000000000001', 'v1', 3, '{}'::jsonb, '{}',
+    (select activity_type from runs where id = 'a8b00000-0000-0000-0000-000000000001')),
+  'recorded', 'findings under the run''s type are recorded');
 
 -- ── the cascade ───────────────────────────────────────────────────────────
 

@@ -544,12 +544,12 @@ export async function scoreRun(
   const results = computeGlobalSegmentEfforts(points, geometries);
 
   // The physics check (issue #1455) reads the run's activity: a ride is held
-  // to its own ceiling and not to the on-foot world bests. Read only when
-  // there is an effort to check, and fail closed: without it nothing is
-  // written and the job retries. The write refuses a type the owner has
-  // changed since (decisions § 3381).
+  // to its own ceiling and not to the on-foot world bests. Read only for a
+  // run near a segment, and fail closed: without it nothing is
+  // written and the job retries. Every write below that follows from the type
+  // refuses one the owner has changed since (decisions § 3381).
   let activityType: string | null = null;
-  if (results.some((r) => r !== null)) {
+  if (ids.length > 0) {
     const { data: run, error: runErr } = await client
       .from('runs')
       .select('activity_type')
@@ -589,6 +589,7 @@ export async function scoreRun(
     }
   }
 
+  const readActivityType = activityType ?? undefined;
   const { data: status, error: recErr } = await client.rpc('record_segment_match', {
     p_run_id: runId,
     p_track_version: src.track_version,
@@ -598,7 +599,7 @@ export async function scoreRun(
     p_max_lng: extent.maxLng,
     p_candidates: ids,
     p_efforts: efforts,
-    p_activity_type: activityType ?? undefined,
+    p_activity_type: readActivityType,
   });
   if (recErr) throw new Error(`effort write failed (${recErr.code ?? 'unknown'})`);
   if (status === 'stale') return none('stale');
@@ -620,6 +621,7 @@ export async function scoreRun(
       p_track_version: src.track_version,
       p_matcher_version: GLOBAL_SEGMENT_MATCHER_VERSION,
       p_attempts: attempts,
+      p_activity_type: readActivityType,
     });
     if (attErr) throw new Error(`attempt write failed (${attErr.code ?? 'unknown'})`);
     if (attStatus === 'stale') return none('stale');
@@ -636,17 +638,14 @@ export async function scoreRun(
   // from the row just stored and does nothing while its gate is off.
   if (ids.length > 0) {
     try {
-      const meta = src.metadata && typeof src.metadata === 'object' && !Array.isArray(src.metadata)
-        ? src.metadata as Record<string, unknown>
-        : {};
-      const metaActivity = typeof meta.activity_type === 'string' ? meta.activity_type : null;
-      const quality = assessSignalQuality(points, src.metadata, activityType ?? metaActivity);
+      const quality = assessSignalQuality(points, src.metadata, activityType);
       const { data: sqStatus, error: sqErr } = await client.rpc('record_run_signal_quality', {
         p_run_id: runId,
         p_track_version: src.track_version,
         p_detector_version: quality.version,
         p_findings: quality.findings,
         p_flags: quality.flags,
+        p_activity_type: readActivityType,
       });
       if (sqErr) throw new Error(`signal quality write failed (${sqErr.code ?? 'unknown'})`);
       if (quality.flags.length > 0) {
@@ -660,6 +659,7 @@ export async function scoreRun(
             p_track_version: src.track_version,
             p_detector_version: quality.version,
             p_review_flags: review,
+            p_activity_type: readActivityType,
           });
           if (holdErr) throw new Error(`signal quality review failed (${holdErr.code ?? 'unknown'})`);
           if (held === 'held') console.info(`segment-match: times held for review on ${review.join(',')}`);
