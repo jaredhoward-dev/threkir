@@ -75,6 +75,12 @@ Future<ImportDrain> _drain(
               holdsMore: outcome.holdsMore,
               inTrash: outcome.inTrash));
     }
+    // No map in the batch went up, so the next batch's would not either.
+    if (outcome.interruptedBy case final e?) {
+      debugPrint('import queue: push stopped, ${store.queuedImportCount} '
+          'left: $e');
+      return ImportDrain.stopped;
+    }
   }
 }
 

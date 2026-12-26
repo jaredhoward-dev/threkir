@@ -68,8 +68,9 @@ class RunPushOutcome {
   /// be found on the account afterwards.
   final Set<String> unconfirmed;
 
-  /// What stopped the push part-way, when the duplicate check before it had
-  /// already found something to report. Every run it held is in [retryable].
+  /// What stopped the push: part-way, when the duplicate check before it had
+  /// already found something to report, or because no map in it uploaded. Every
+  /// run it held is in [retryable].
   final Object? interruptedBy;
 
   /// The members of [retryable] that were never sent: imports the account could
@@ -104,7 +105,9 @@ class RunPushOutcome {
     this.inTrash = const <String>{},
   });
 
+  /// [explained] drops [interruptedBy]: what it stopped is accounted for.
   RunPushOutcome copyWith({
+    bool explained = false,
     Set<String>? retryable,
     Map<String, RunPushBlockReason>? blocked,
     Map<String, String>? refused,
@@ -123,7 +126,7 @@ class RunPushOutcome {
         trackFailed: trackFailed ?? this.trackFailed,
         unsent: unsent ?? this.unsent,
         unconfirmed: unconfirmed ?? this.unconfirmed,
-        interruptedBy: interruptedBy,
+        interruptedBy: explained ? null : interruptedBy,
         uncompared: uncompared ?? this.uncompared,
         alreadyStored: alreadyStored ?? this.alreadyStored,
         holdsMore: holdsMore ?? this.holdsMore,

@@ -54,6 +54,7 @@ class _FakeServer extends ApiClient {
   int pushes = 0;
   int largestPush = 0;
   bool offline = false;
+  bool mapsFail = false;
   FutureOr<void> Function()? onPush;
 
   final List<Map<String, dynamic>> gear = [];
@@ -154,6 +155,13 @@ class _FakeServer extends ApiClient {
     pushes++;
     if (runs.length > largestPush) largestPush = runs.length;
     await onPush?.call();
+    if (mapsFail) {
+      final ids = {for (final r in runs) r.id};
+      return RunPushOutcome(
+          retryable: ids,
+          trackFailed: ids,
+          interruptedBy: const SocketException('offline'));
+    }
     final already = <String, String>{};
     for (final r in runs) {
       final held = rows[r.externalId];
@@ -311,6 +319,19 @@ void main() {
     final server = _FakeServer();
     await drainImportQueue(server, reopened);
     expect(server.sent, hasLength(2));
+  });
+
+  test('when no map in a batch goes up, the drain stops and keeps them all',
+      () async {
+    await run(archive(40), null);
+    final server = _FakeServer()..mapsFail = true;
+    expect(await drainImportQueue(server, store), ImportDrain.stopped);
+    expect(server.pushes, 1);
+    expect(store.queuedImportCount, 40);
+
+    server.mapsFail = false;
+    expect(await drainImportQueue(server, store), ImportDrain.finished);
+    expect(store.queuedImportCount, 0);
   });
 
   test('killed while reading, the next launch carries on from there', () async {

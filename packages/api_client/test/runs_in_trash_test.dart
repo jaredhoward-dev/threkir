@@ -17,6 +17,7 @@ class _FakeServer extends http.BaseClient {
   final asked = <String>[];
   bool switchedOff = false;
   bool trashDown = false;
+  bool storageDown = false;
   Object? restoreAnswer = 'restored';
 
   @override
@@ -24,6 +25,9 @@ class _FakeServer extends http.BaseClient {
     final path = request.url.path;
     final name = path.split('/').last;
     if (path.contains('/storage/')) {
+      if (storageDown) {
+        return _json({'statusCode': '503', 'message': 'down'}, 503, request);
+      }
       final refused = trashed.any(path.contains);
       return refused
           ? _json({'statusCode': '403', 'message': 'refused'}, 400, request)
@@ -131,6 +135,37 @@ void main() {
     expect(out.retryable, isEmpty);
     expect(out.trackFailed, isEmpty);
     expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+  });
+
+  test('a lone run with a map is parked too, though its map is all that was '
+      'sent', () async {
+    fake.trashed.addAll(['gone', 'import']);
+    var out = await api.saveRunsBatch([_run('gone', map: true)]);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+    expect(out.retryable, isEmpty);
+    expect(out.interruptedBy, isNull);
+
+    out = await api.saveImportedRuns([
+      _run('import', source: RunSource.strava, externalId: 'strava:7', map: true)
+    ]);
+    expect(out.inTrash, {'import'});
+    expect(out.retryable, isEmpty);
+    expect(out.interruptedBy, isNull);
+    expect(fake.stored, isEmpty);
+  });
+
+  test('a lone run whose map fails for another reason is tried again, and says '
+      'what stopped it', () async {
+    fake.storageDown = true;
+    for (final trashDown in [false, true]) {
+      fake.trashDown = trashDown;
+      final out = await api.saveRunsBatch([_run('own', map: true)]);
+      expect(out.retryable, {'own'});
+      expect(out.trackFailed, {'own'});
+      expect(out.blocked, isEmpty);
+      expect(out.interruptedBy, isA<StorageException>());
+    }
+    expect(fake.stored, isEmpty);
   });
 
   test('an import is given up, by its id or its external id', () async {

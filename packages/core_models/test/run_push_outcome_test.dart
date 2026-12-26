@@ -54,6 +54,7 @@ void main() {
     expect(outcome.unsent, {'e'});
     expect(outcome.unconfirmed, {'f'});
     expect(outcome.interruptedBy, cause);
+    expect(outcome.copyWith(explained: true).interruptedBy, isNull);
     expect(outcome.uncompared, {'g'});
     expect(outcome.alreadyStored, {'h': 'i'});
     expect(outcome.holdsMore, {'h'});

@@ -296,8 +296,10 @@ void main() {
     expect(fake.runWrites, isEmpty);
 
     fake.trackRefusal = '500';
-    await expectLater(api.saveImportedRuns([_run('phone-3', 'strava:3')]),
-        throwsA(isNot(isA<TrackTooLargeException>())));
+    final down = await api.saveImportedRuns([_run('phone-3', 'strava:3')]);
+    expect(down.blocked, isEmpty);
+    expect(down.retryable, {'phone-3'});
+    expect(down.interruptedBy, isA<StorageException>());
   });
 
   group('attachImportedTrack', () {

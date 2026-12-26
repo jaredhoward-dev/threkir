@@ -1513,6 +1513,7 @@ class ApiClient {
       return _withUnseenRetried(sent, outcome);
     }
     if (trashed.isEmpty) return outcome;
+    final left = outcome.retryable.difference(trashed);
     final imports = {
       for (final r in sent)
         if (trashed.contains(r.id) &&
@@ -1522,7 +1523,9 @@ class ApiClient {
           r.id,
     };
     return outcome.copyWith(
-      retryable: outcome.retryable.difference(trashed),
+      // The refused maps were the deleted runs' own, or are named one by one.
+      explained: left.difference(outcome.trackFailed).isEmpty,
+      retryable: left,
       trackFailed: outcome.trackFailed.difference(trashed),
       unsent: outcome.unsent.difference(trashed),
       blocked: {
@@ -2133,17 +2136,12 @@ class ApiClient {
       return !trackFailures.containsKey(r.id);
     }).toList();
     if (eligibleRuns.isEmpty) {
-      // A throw here reports "nothing landed" and nothing else, which is all a
-      // caller can act on when every failure is transient. It is the wrong
-      // answer once one of them is terminal: the caller needs the id to park,
-      // and a thrown batch leaves it queued for a retry that cannot work.
-      if (blocked.isNotEmpty) return _outcome(trackFailures, blocked);
+      // Never a throw: the caller has to hear which runs these are, to park a
+      // terminal one or one that is in Recently deleted (decisions § 1009,
+      // § 3402).
       if (trackFailures.isNotEmpty) {
-        throw Exception(
-          'saveRunsBatch: every run\'s track upload failed '
-          '(${trackFailures.length} runs). First error: '
-          '${trackFailures.values.first}',
-        );
+        return _outcome(trackFailures, blocked,
+            interruptedBy: blocked.isEmpty ? trackFailures.values.first : null);
       }
       return const RunPushOutcome();
     }
@@ -2361,14 +2359,16 @@ class ApiClient {
 
   static RunPushOutcome _outcome(
     Map<String, Object> trackFailures,
-    Map<String, RunPushBlockReason> blocked,
-  ) {
+    Map<String, RunPushBlockReason> blocked, {
+    Object? interruptedBy,
+  }) {
     final failed =
         trackFailures.keys.where((id) => !blocked.containsKey(id)).toSet();
     return RunPushOutcome(
       retryable: failed,
       trackFailed: failed,
       blocked: Map.unmodifiable(blocked),
+      interruptedBy: interruptedBy,
     );
   }
 
