@@ -1014,10 +1014,10 @@
 						<button
 							type="button"
 							class="btn btn-outline btn-sm email-change-btn"
-							onclick={() => {
+							onclick={handsFocus(() => {
 								emailEditing = true;
 								emailChangeError = null;
-							}}
+							}, '[data-testid="new-email-input"]')}
 							data-testid="change-email"
 						>
 							{m('settingsAccount.changeEmail')}

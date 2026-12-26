@@ -104,7 +104,8 @@ test.describe('the coach assistant', () => {
 		expect(seedErr).toBeNull();
 
 		await page.goto(`/messages/${athlete.id}`);
-		await page.getByTestId('coach-assist-open').click({ timeout: 15_000 });
+		await page.getByTestId('coach-assist-open').press('Enter', { timeout: 15_000 });
+		await expect(page.getByTestId('coach-assist-request')).toBeFocused();
 		await page.getByTestId('coach-assist-request').fill('keep it short');
 		await page.getByTestId('coach-assist-run').click();
 		await expect(page.getByTestId('coach-assist-error')).toHaveText(
@@ -118,6 +119,7 @@ test.describe('the coach assistant', () => {
 		await page.getByTestId('coach-assist-use').click();
 
 		const composer = page.locator('.composer textarea');
+		await expect(composer).toBeFocused();
 		await expect(composer).toHaveValue(`Easy week ahead ${stamp}.`);
 		await expect(page.getByTestId('dm-assisted-note')).toBeVisible();
 		await composer.fill(`Easy week ahead ${stamp}. Rest Sunday.`);

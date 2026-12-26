@@ -94,7 +94,7 @@
 	}
 
 	async function uploadPending() {
-		if (!pendingFile) return;
+		if (!pendingFile || uploading) return;
 		uploading = true;
 		try {
 			const photo = await addRunPhoto({
@@ -187,13 +187,13 @@
 					aria-label={m('runPhotos.captionAriaLabel')}
 					maxlength="280"
 					bind:value={pendingCaption}
-					disabled={uploading}
+					readonly={uploading}
 				/>
 				<div class="pending-actions">
-					<button class="btn btn-secondary btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
+					<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(cancelPending, '[data-testid="run-photos-heading"]')} disabled={uploading}>
 						{m('runPhotos.cancel')}
 					</button>
-					<button class="btn btn-primary btn-sm" type="button" onclick={uploadPending} disabled={uploading}>
+					<button class="btn btn-primary btn-sm" type="button" onclick={handsFocus(uploadPending, '[data-testid="run-photos-heading"]')} aria-disabled={uploading}>
 						{uploading ? m('runPhotos.uploading') : m('runPhotos.upload')}
 					</button>
 				</div>
@@ -249,7 +249,10 @@
 							<input
 								type="checkbox"
 								checked={p.race_gallery}
-								disabled={raceBusyId === p.id || (!runIsPublic && !p.race_gallery)}
+								aria-disabled={raceBusyId !== null || (!runIsPublic && !p.race_gallery)}
+								onclick={(e) => {
+									if (raceBusyId !== null || (!runIsPublic && !p.race_gallery)) e.preventDefault();
+								}}
 								onchange={(e) => toggleRaceGallery(p, e.currentTarget)}
 							/>
 							{m('runPhotos.raceGalleryToggle')}
@@ -258,7 +261,7 @@
 					{#if canManage}
 						<div class="tile-actions">
 							{#if editingId !== p.id}
-								<OverlayIconButton icon="edit" label={m('runPhotos.editCaption')} onclick={() => startEdit(p)} />
+								<OverlayIconButton icon="edit" label={m('runPhotos.editCaption')} onclick={handsFocus(() => startEdit(p), '.caption-edit input')} />
 							{/if}
 							<OverlayIconButton icon="delete" label={m('runPhotos.deletePhoto')} onclick={() => (confirmDelete = p)} />
 						</div>
@@ -424,7 +427,7 @@
 		cursor: pointer;
 	}
 
-	.race-toggle:has(input:disabled) {
+	.race-toggle:has(input[aria-disabled='true']) {
 		cursor: not-allowed;
 		opacity: 0.6;
 	}

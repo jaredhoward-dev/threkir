@@ -195,8 +195,9 @@ test.describe('/messages — group members sheet and people picker', () => {
 		const o = await openAs(browser, owner);
 		try {
 			const sheet = await openSheet(o.page);
-			await sheet.getByTestId('group-rename').click();
+			await sheet.getByTestId('group-rename').press('Enter');
 			const input = sheet.getByTestId('group-rename-input');
+			await expect(input).toBeFocused();
 			await expect(input).toHaveValue(title);
 			await expect(sheet.getByTestId('group-rename-error')).toHaveCount(0);
 
@@ -258,8 +259,9 @@ test.describe('/messages — group members sheet and people picker', () => {
 		const o = await openAs(browser, owner);
 		try {
 			const sheet = await openSheet(o.page);
-			await sheet.getByTestId('group-invite-more').click();
+			await sheet.getByTestId('group-invite-more').press('Enter');
 			const panel = sheet.getByTestId('group-invite-panel');
+			await expect(panel.getByTestId('group-people-search')).toBeFocused({ timeout: 10_000 });
 			await expect(panel.getByTestId('group-people-count')).toHaveText('0 of 23 selected', { timeout: 10_000 });
 			// Members and live invitations are not offered again.
 			for (const taken of [ann, ben, cid, fillers[0]]) {

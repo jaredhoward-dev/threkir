@@ -15,7 +15,7 @@
 		icon: string;
 		/** Already localized; the accessible name and the hover title. */
 		label: string;
-		onclick: () => void;
+		onclick: (event: MouseEvent) => void;
 	}
 
 	let { icon, label, onclick }: Props = $props();

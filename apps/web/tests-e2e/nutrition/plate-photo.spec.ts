@@ -70,6 +70,7 @@ test.describe('/nutrition/log — plate photo', () => {
 
 		const items = panel.getByTestId('plate-photo-item');
 		await expect(items).toHaveCount(3, { timeout: 10_000 });
+		await expect(panel.getByTestId('plate-photo-review').getByRole('heading')).toBeFocused();
 		await expect(panel.getByTestId('plate-photo-slot')).toHaveValue('dinner');
 
 		// The upload is a JPEG re-encode, whatever the runner picked.

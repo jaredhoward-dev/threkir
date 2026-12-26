@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
 	// The inline caption editor the run, route and club photo galleries share,
 	// twin of mobile's CaptionEditor. It owns the typed text and stays open,
@@ -28,6 +29,7 @@
 	// Seeded once from the photo's caption; the person's typing owns it after.
 	let value = $state(untrack(() => initial ?? ''));
 	let saving = $state(false);
+	let form = $state<HTMLFormElement>();
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
@@ -35,11 +37,18 @@
 		saving = true;
 		const stored = await onSave(value.trim() || null);
 		saving = false;
-		if (stored) onClose();
+		if (stored) close();
+	}
+
+	// Back to the tile's own edit button, which the open form had replaced.
+	function close() {
+		const tile = form?.parentElement;
+		void handsFocusOnLeave([form], () => tile?.querySelector<HTMLElement>('.tile-actions button'));
+		onClose();
 	}
 </script>
 
-<form class="caption-edit" onsubmit={save} aria-busy={saving}>
+<form bind:this={form} class="caption-edit" onsubmit={save} aria-busy={saving}>
 	<input
 		type="text"
 		bind:value
@@ -48,8 +57,8 @@
 		{placeholder}
 		aria-label={ariaLabel}
 	/>
-	<button class="btn btn-primary btn-sm" type="submit" disabled={saving}>{saveLabel}</button>
-	<button class="btn btn-secondary btn-sm" type="button" disabled={saving} onclick={onClose}>
+	<button class="btn btn-primary btn-sm" type="submit" aria-disabled={saving}>{saveLabel}</button>
+	<button class="btn btn-secondary btn-sm" type="button" disabled={saving} onclick={close}>
 		{cancelLabel}
 	</button>
 </form>

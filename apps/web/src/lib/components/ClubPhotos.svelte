@@ -75,7 +75,7 @@
 	}
 
 	async function uploadPending() {
-		if (!pendingFile) return;
+		if (!pendingFile || uploading) return;
 		uploading = true;
 		try {
 			const photo = await addClubPhoto({
@@ -169,13 +169,13 @@
 					aria-label={m('clubPhotos.captionAriaLabel')}
 					maxlength="280"
 					bind:value={pendingCaption}
-					disabled={uploading}
+					readonly={uploading}
 				/>
 				<div class="pending-actions">
-					<button class="btn btn-secondary btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
+					<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(cancelPending, '[data-testid="club-photos-heading"]')} disabled={uploading}>
 						{m('clubPhotos.cancel')}
 					</button>
-					<button class="btn btn-primary btn-sm" type="button" onclick={uploadPending} disabled={uploading}>
+					<button class="btn btn-primary btn-sm" type="button" onclick={handsFocus(uploadPending, '[data-testid="club-photos-heading"]')} aria-disabled={uploading}>
 						{uploading ? m('clubPhotos.uploading') : m('clubPhotos.upload')}
 					</button>
 				</div>
@@ -223,7 +223,7 @@
 					{#if isOwner(p) || canDelete(p)}
 						<div class="tile-actions">
 							{#if isOwner(p) && editingId !== p.id}
-								<OverlayIconButton icon="edit" label={m('clubPhotos.editCaption')} onclick={() => startEdit(p)} />
+								<OverlayIconButton icon="edit" label={m('clubPhotos.editCaption')} onclick={handsFocus(() => startEdit(p), '.caption-edit input')} />
 							{/if}
 							{#if canDelete(p)}
 								<OverlayIconButton icon="delete" label={m('clubPhotos.deletePhoto')} onclick={() => (confirmDelete = p)} />

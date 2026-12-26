@@ -91,7 +91,7 @@
 	}
 
 	async function confirmMatch(provider: RaceImportProvider) {
-		if (!candidate) return;
+		if (!candidate || busy) return;
 		// A paste-only candidate (manual listing, no provider auto-pull) has no
 		// server pull to attempt — open the paste form so the owner can enter
 		// their time, rather than POSTing an empty result the EF rejects (400).
@@ -207,7 +207,7 @@
 					class="editor-form paste-form"
 					onsubmit={(e) => {
 						e.preventDefault();
-						confirmMatch('paste');
+						void handsFocus(() => confirmMatch('paste'), '[data-testid="race-result"] h2')(e);
 					}}
 				>
 					<label>
@@ -231,7 +231,8 @@
 						<button
 							type="submit"
 							class="btn btn-primary btn-sm"
-							disabled={busy || (!pasteChip.trim() && !pasteGun.trim())}
+							disabled={!pasteChip.trim() && !pasteGun.trim()}
+							aria-disabled={busy}
 							data-testid="match-save"
 						>
 							{m('races.matchConfirm')}
@@ -258,9 +259,9 @@
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						disabled={busy ||
-							(matchSpec?.scopeRequired && !matchBib.trim())}
-						onclick={() => confirmMatch(matchLeg ?? 'paste')}
+						disabled={matchSpec?.scopeRequired && !matchBib.trim()}
+						aria-disabled={busy}
+						onclick={handsFocus(() => confirmMatch(matchLeg ?? 'paste'), ['[data-testid="match-bib"]', '[data-testid="race-result"] h2'])}
 						data-testid="match-confirm"
 					>
 						{m('races.matchConfirm')}

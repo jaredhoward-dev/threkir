@@ -377,7 +377,7 @@
 						</label>
 						<label class="assign-field">
 							<span>{m('coachingAthlete.assignStartLabel')}</span>
-							<input type="date" bind:value={assignStartDate} disabled={assigning} />
+							<input type="date" bind:value={assignStartDate} readonly={assigning} />
 						</label>
 					</div>
 					<button

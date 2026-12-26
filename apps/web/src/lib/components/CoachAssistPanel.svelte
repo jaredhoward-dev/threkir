@@ -4,6 +4,7 @@
 	// draft" puts it in the composer to edit, and the message it becomes is
 	// marked AI-assisted. Every refusal says what would unblock it.
 	import { m, currentLocale } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { requestCoachAssistDraft } from '#lib/coach/assist/client.ts';
@@ -56,7 +57,7 @@
 
 <div class="assist" data-testid="coach-assist-panel">
 	{#if !open}
-		<button type="button" class="btn btn-secondary btn-sm toggle" onclick={() => (open = true)} data-testid="coach-assist-open">
+		<button type="button" class="btn btn-secondary btn-sm toggle" onclick={handsFocus(() => (open = true), '[data-testid="coach-assist-request"]')} data-testid="coach-assist-open">
 			<span class="material-symbols" aria-hidden="true">auto_awesome</span>
 			{m('coachAssist.openPanel')}
 		</button>
@@ -77,7 +78,7 @@
 				data-testid="coach-assist-request"
 			></textarea>
 			<div class="actions">
-				<button type="button" class="btn btn-outline btn-sm" onclick={() => (open = false)}>{m('common.cancel')}</button>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => (open = false), '[data-testid="coach-assist-open"]')}>{m('common.cancel')}</button>
 				<button type="button" class="btn btn-primary btn-sm" aria-disabled={busy} onclick={() => void run()} data-testid="coach-assist-run">
 					{busy ? m('coachAssist.drafting') : m('coachAssist.draft')}
 				</button>
@@ -104,8 +105,8 @@
 					<p class="draft-label">{m('coachAssist.draftLabel')}</p>
 					<p class="draft-text">{draft}</p>
 					<div class="actions">
-						<button type="button" class="btn btn-outline btn-sm" onclick={() => (draft = null)}>{m('coachAssist.discard')}</button>
-						<button type="button" class="btn btn-primary btn-sm" onclick={use} data-testid="coach-assist-use">{m('coachAssist.use')}</button>
+						<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => (draft = null), '[data-testid="coach-assist-request"]')}>{m('coachAssist.discard')}</button>
+						<button type="button" class="btn btn-primary btn-sm" onclick={handsFocus(use, '.composer textarea')} data-testid="coach-assist-use">{m('coachAssist.use')}</button>
 					</div>
 				</div>
 			{/if}

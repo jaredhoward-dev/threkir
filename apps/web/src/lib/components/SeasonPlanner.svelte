@@ -300,7 +300,7 @@
 				maxlength="1200"
 				placeholder={m('seasonPlanner.describePlaceholder')}
 				aria-describedby="season-describe-hint"
-				disabled={requestBusy}
+				readonly={requestBusy}
 			></textarea>
 			<button
 				type="button"

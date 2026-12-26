@@ -424,7 +424,8 @@ test.describe('/settings/account', () => {
 			});
 
 			await page.goto('/settings/account');
-			await page.getByTestId('change-email').click();
+			await page.getByTestId('change-email').press('Enter');
+			await expect(page.getByTestId('new-email-input')).toBeFocused();
 			const next = `e2e-change-${Date.now()}@test.local`;
 			await page.getByTestId('new-email-input').fill(next);
 			await page.getByTestId('submit-email-change').click();

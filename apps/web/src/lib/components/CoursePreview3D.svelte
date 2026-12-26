@@ -793,7 +793,7 @@
 						type="button"
 						class="btn btn-primary"
 						data-testid="course-preview-load"
-						onclick={() => (mapConsented = true)}
+						onclick={handsFocus(() => (mapConsented = true), ['[data-testid="course-preview-play"]', '[data-testid="course-preview-scrub"]'])}
 					>
 						{m('coursePreview.loadMap')}
 					</button>

@@ -84,9 +84,11 @@ test('a runner with no date of birth is told where to add one, and the toggle re
 		await expect(page.locator('.week-km').first()).toBeVisible();
 		const before = await weekVolumes(page);
 
-		await toggle.check();
+		await toggle.press('Space');
+		await expect(toggle).toBeChecked();
 		await expect.poll(() => weekVolumes(page)).not.toEqual(before);
 		await expect.poll(() => extraRecoverySetting(noDob.id)).toBe(true);
+		await expect(toggle).toBeFocused();
 
 		await page.goto('/settings/training');
 		await expect(page.getByTestId('extra-recovery-toggle')).toBeChecked({ timeout: 10_000 });
