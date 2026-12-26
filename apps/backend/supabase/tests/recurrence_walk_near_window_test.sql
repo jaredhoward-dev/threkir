@@ -12,7 +12,8 @@
 -- occurrence, one second after it, and past the until-date.
 
 begin;
-select plan(8);
+set local statement_timeout = '60s';
+select plan(10);
 
 create function pg_temp.full_walk(
   p_starts_at timestamptz,
@@ -190,6 +191,29 @@ select is(
     '2025-02-20 00:00+00', '2025-03-15 00:00+00')),
   array['2025-02-24 07:00-05', '2025-03-10 07:00-04']::timestamptz[],
   'a biweekly series keeps its week and its local time across a clock change five years on');
+
+-- A NULL end once made a monthly walk run until the server died, so the
+-- timeout is what fails here if the check goes.
+set local statement_timeout = '10s';
+select is(
+  (select count(*)::int
+     from (values ('weekly'), ('biweekly'), ('monthly')) f(freq)
+     cross join (values (null::int), (5)) c(cnt)
+     cross join (values (timestamptz '2025-01-01 00:00+00', null::timestamptz),
+                        (null, '2025-06-01 00:00+00'),
+                        (null, null),
+                        ('2025-01-01 00:00+00', 'infinity'),
+                        ('infinity', '2025-06-01 00:00+00'),
+                        ('infinity', 'infinity'),
+                        ('2025-01-01 00:00+00', '-infinity')) w(p_from, p_to)
+     cross join lateral private.recurrence_occurrences(
+       '2024-01-31 12:00+00', f.freq, null, null, c.cnt, 'UTC', w.p_from, w.p_to)),
+  0, 'a series has no occurrences in a window with a NULL or infinite bound');
+select is(
+  array(select private.recurrence_occurrences(
+    '2024-01-31 12:00+00', 'monthly', null, null, null, 'UTC', '-infinity', '2024-03-31 12:00+00')),
+  array['2024-01-31 12:00+00', '2024-02-29 12:00+00', '2024-03-31 12:00+00']::timestamptz[],
+  'a window from -infinity still starts at the first start, as the reschedule asks');
 
 select * from finish();
 rollback;
