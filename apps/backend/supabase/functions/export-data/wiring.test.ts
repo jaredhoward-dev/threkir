@@ -100,7 +100,6 @@ Deno.test('every personal-data section the export used to carry is still wired',
 		'routes.json',
 		'profile.json',
 		'run_gear.json',
-		'jobs_summary.json',
 		'manifest.json',
 	]) {
 		assert(SRC.includes(`'${entry}'`), `${entry} is no longer written`);
@@ -117,6 +116,8 @@ Deno.test('every personal-data section the export used to carry is still wired',
 		SRC.includes('connectedAppsSpec(userId)'),
 		'the apps the subject connected are no longer exported',
 	);
+	assert(SRC.includes('jobsSummarySpec(userId)'), 'the jobs summary is no longer exported');
+	assert(!SRC.includes(".from('jobs')"), 'the jobs summary must not filter `jobs` itself');
 	for (const prefix of ['tracks/', 'hr/', 'photos/', 'avatar.']) {
 		assert(SRC.includes(prefix), `the ${prefix} blob sweep is no longer wired`);
 	}
@@ -176,18 +177,5 @@ Deno.test('the exports bucket admits a big archive and stays signed-URL-only', a
 	assert(
 		mig.includes('cleanup_stale_export_blobs') && mig.includes("bucket_id = 'exports'"),
 		'the retention sweep must be widened to the new bucket',
-	);
-});
-
-Deno.test('the jobs summary counts the queued bulk jobs that name the user in owner', () => {
-	// A bulk job's payload names a run, not a user; the runner is in
-	// jobs.owner while the row is queued. The same filter delete-account's
-	// drain uses, so what is erased and what is disclosed are one set.
-	const start = SRC.indexOf("{ budget, label: 'jobs_summary' }");
-	const walk = SRC.slice(SRC.lastIndexOf('walkPages<', start), start);
-	assert(start !== -1 && walk.includes(".from('jobs')"), 'the jobs summary walk must exist');
-	assert(
-		walk.includes('.or(`payload->>user_id.eq.${userId},owner.eq.${userId}`)'),
-		'the jobs summary must match payload->>user_id OR owner',
 	);
 });

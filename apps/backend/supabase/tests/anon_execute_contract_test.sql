@@ -216,6 +216,7 @@ insert into server_only (fn, keeps_service_role) values
   ('expire_stale_export_jobs', true),
   ('export_connected_apps', true),
   ('export_held_strava_activities', true),
+  ('export_job_counts', true),
   ('export_retention_overrun', true),
   ('find_backlogged_jobs', true),
   ('find_failed_jobs', true),

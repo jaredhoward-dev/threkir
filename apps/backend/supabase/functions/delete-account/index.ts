@@ -409,7 +409,9 @@ async function invalidatePushTokens(
 // A queued bulk job (map_match, an import's run_climb ...) names a run, not
 // a user, and carries the runner in `jobs.owner` (20280324100000) until it
 // is claimed. Those rows go too: the run they name is about to cascade away,
-// so the worker could only fail them.
+// so the worker could only fail them. A photo job (photo_process,
+// route_photo_process, club_photo_process) names its owner as `owner_id`, in
+// every status, and the photo cascades away with the account.
 //
 // Jobs the cascade itself queues (route_photo_orphan_sweep /
 // dm_image_orphan_sweep, `{"paths": ["<uid>/..."]}`) and the receipt
@@ -425,7 +427,9 @@ async function drainUserJobs(
     const { error, count } = await adminClient
       .from('jobs')
       .delete({ count: 'exact' })
-      .or(`payload->>user_id.eq.${userId},owner.eq.${userId}`);
+      .or(
+        `payload->>user_id.eq.${userId},payload->>owner_id.eq.${userId},owner.eq.${userId}`,
+      );
     if (error) return { ok: false, reason: error.message };
     return { ok: true, count: count ?? 0 };
   } catch (e) {

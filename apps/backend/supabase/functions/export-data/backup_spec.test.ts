@@ -17,6 +17,7 @@ import {
 	connectedAppsSpec,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
+	jobsSummarySpec,
 	orderForTable,
 	DIRECT_MESSAGES_RECEIVED_SELECT,
 	EVENT_ORDERS_AS_HOST_SELECT,
@@ -24,7 +25,6 @@ import {
 	PROFILE_SELECT,
 	shapeExportRoute,
 	stripProfileId,
-	summariseJobsByKind,
 } from './backup_spec.ts';
 
 const TEST_UID = '00000000-0000-0000-0000-000000000abc';
@@ -712,40 +712,6 @@ Deno.test('filter values are URL-encoded (raw filter is interpolated into the RE
 	assertEquals(sent.filter, 'sender_id=eq.a%20b%26c%23d');
 });
 
-Deno.test('summariseJobsByKind aggregates raw rows', () => {
-	const rows = [
-		{ kind: 'map_match' },
-		{ kind: 'map_match' },
-		{ kind: 'token_refresh' },
-		{ kind: 'map_match' },
-		{ kind: 'strava_event' },
-		{ kind: 'token_refresh' },
-	];
-	const summary = summariseJobsByKind(rows);
-	const sorted = [...summary].sort((a, b) => a.kind.localeCompare(b.kind));
-	assertEquals(sorted, [
-		{ kind: 'map_match', count: 3 },
-		{ kind: 'strava_event', count: 1 },
-		{ kind: 'token_refresh', count: 2 },
-	]);
-});
-
-Deno.test('summariseJobsByKind empty input → empty output', () => {
-	assertEquals(summariseJobsByKind([]), []);
-});
-
-Deno.test('summariseJobsByKind never leaks raw payload', () => {
-	// Defence-in-depth: the audit prefers the count-by-kind shape
-	// over the raw payload (which would leak internal retry state).
-	// The summary's only keys are `kind` + `count`.
-	const summary = summariseJobsByKind([
-		{ kind: 'map_match' },
-	]);
-	for (const row of summary) {
-		assertEquals(Object.keys(row).sort(), ['count', 'kind']);
-	}
-});
-
 Deno.test('PROFILE_SELECT carries the subscription columns and matches the Go projection', () => {
 	// audit/data-export-completeness 2026-07-02 High: subscription_tier /
 	// subscription_at / billing_issue_at are commercial data the business
@@ -1225,5 +1191,16 @@ Deno.test('the apps the subject connected are read through the service-only RPC 
 	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
 	assertEquals(spec.order, 'id');
 	// Not a table: the table-spec list must not carry it twice.
+	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
+});
+
+Deno.test('the jobs summary is counted by the service-only RPC (decisions § 3423)', () => {
+	const spec = jobsSummarySpec(TEST_UID);
+	// The same function and entry the Go worker reads (supabase.go,
+	// jobsSummaryRPC / jobsSummaryEntry).
+	assertEquals(spec.table, 'rpc/export_job_counts');
+	assertEquals(spec.entry, 'jobs_summary.json');
+	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
+	assertEquals(spec.order, 'kind');
 	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
 });
