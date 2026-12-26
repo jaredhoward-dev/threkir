@@ -584,6 +584,30 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultFilledMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cartes ajoutées à $count courses qui n\'en avaient pas',
+      one: 'Carte ajoutée à $count course qui n\'en avait pas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont là sans leur carte. Choisissez à nouveau le même fichier pour les ajouter.',
+      one:
+          '$count course est là sans sa carte. Choisissez à nouveau le même fichier pour l\'ajouter.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -119,6 +119,8 @@
   "importLeftOutOther": "{count, plural, one{{count} outra atividade} other{{count} outras atividades}}",
   "importResultPhotos": "{count, plural, one{{count} foto não foi importada} other{{count} fotos não foram importadas}}",
   "importResultToUpload": "{count, plural, one{{count} corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.} other{{count} corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.}}",
+  "importResultFilledMaps": "{count, plural, one{Mapa adicionado a {count} corrida que estava sem ele} other{Mapas adicionados a {count} corridas que estavam sem eles}}",
+  "importResultMissingMaps": "{count, plural, one{{count} corrida está aqui sem o mapa. Escolha o mesmo arquivo de novo para adicioná-lo.} other{{count} corridas estão aqui sem o mapa. Escolha o mesmo arquivo de novo para adicioná-los.}}",
   "importResultUnreadableMaps": "{count, plural, one{{count} corrida está aqui sem o mapa, porque o arquivo dela no arquivo do Strava não pôde ser lido.} other{{count} corridas estão aqui sem o mapa, porque os arquivos delas no arquivo do Strava não puderam ser lidos.}}",
   "importResultUnreadableMapsShow": "Ver estas corridas",
   "importResultUnreadableMapsMore": "{count, plural, one{Mais {count} não aparece na lista.} other{Mais {count} não aparecem na lista.}}",

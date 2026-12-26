@@ -29,6 +29,7 @@ class StravaImportProgress {
     this.alreadyHere = 0,
     this.leftOut = const {},
     this.photos = 0,
+    this.filledMaps = 0,
     this.heartRateDropped = 0,
     this.firstRun,
     this.lastRun,
@@ -48,6 +49,9 @@ class StravaImportProgress {
 
   /// Photos the added runs have in the archive that were not imported.
   final int photos;
+
+  /// Runs that were already here without a map, and have one now.
+  final int filledMaps;
 
   /// Runs kept without heart rate, for want of health-data consent.
   final int heartRateDropped;
@@ -79,6 +83,7 @@ class StravaImportProgress {
         alreadyHere: alreadyHere,
         leftOut: leftOut,
         photos: photos,
+        filledMaps: filledMaps,
         heartRateDropped: heartRateDropped,
         firstRun: firstRun,
         lastRun: lastRun,
@@ -95,6 +100,7 @@ class StravaImportProgress {
           alreadyHere: alreadyHere,
           leftOut: leftOut,
           photos: photos + missed,
+          filledMaps: filledMaps,
           heartRateDropped: heartRateDropped,
           firstRun: firstRun,
           lastRun: lastRun,
@@ -102,7 +108,9 @@ class StravaImportProgress {
         );
 
   StravaImportProgress after(StravaArchiveBatch batch,
-      {required Set<String> saved, required int heartRateDropped}) {
+      {required Set<String> saved,
+      required int heartRateDropped,
+      required int filledMaps}) {
     final counts = {...leftOut};
     batch.leftOut.forEach((k, n) => counts[k] = (counts[k] ?? 0) + n);
     var first = firstRun;
@@ -121,6 +129,7 @@ class StravaImportProgress {
           alreadyHere + batch.alreadyHere + batch.runs.length - saved.length,
       leftOut: counts,
       photos: photos + batch.photos,
+      filledMaps: this.filledMaps + filledMaps,
       heartRateDropped: this.heartRateDropped + heartRateDropped,
       firstRun: first,
       lastRun: last,
@@ -168,6 +177,11 @@ class StravaImportService extends ChangeNotifier {
   ImportFailureLog _unreadableMaps = newImportFailureLog();
   ImportFailureLog get unreadableMaps => _unreadableMaps;
 
+  /// Runs already here whose map the archive has and that could not be given
+  /// it this time. Choosing the same file again tries just those again.
+  ImportFailureLog _missingMaps = newImportFailureLog();
+  ImportFailureLog get missingMaps => _missingMaps;
+
   /// Runs saved on this phone that the server does not have yet.
   int get toUpload => _store.queuedImportCount;
 
@@ -202,6 +216,7 @@ class StravaImportService extends ChangeNotifier {
     _path = path;
     _failures = newImportFailureLog();
     _unreadableMaps = newImportFailureLog();
+    _missingMaps = newImportFailureLog();
     _extras = [];
     _tries = 0;
     _set(const StravaImportProgress(phase: StravaImportPhase.opening));
@@ -217,6 +232,7 @@ class StravaImportService extends ChangeNotifier {
     _path = saved.path;
     _failures = saved.failures;
     _unreadableMaps = saved.unreadableMaps;
+    _missingMaps = saved.missingMaps;
     _extras = saved.extras;
     final path = saved.path;
     if (saved.progress.phase == StravaImportPhase.reading &&
@@ -251,6 +267,7 @@ class StravaImportService extends ChangeNotifier {
     if (_progress.running) return;
     _failures = newImportFailureLog();
     _unreadableMaps = newImportFailureLog();
+    _missingMaps = newImportFailureLog();
     _extras = [];
     _set(const StravaImportProgress());
     await _deleteState();
@@ -343,11 +360,20 @@ class StravaImportService extends ChangeNotifier {
         debugPrint('Strava import: server runs not read: $e');
       }
     }
+    var withoutMap = const <String, String>{};
+    if (api?.userId != null) {
+      try {
+        withoutMap = await api!.fetchRunIdsWithoutTrack('strava:');
+      } catch (e) {
+        debugPrint('Strava import: runs without a map not read: $e');
+      }
+    }
     final consented = await healthDataConsented(api);
     final archive = await StravaArchive.open(
       File(_path!),
       startRow: _progress.nextRow,
       knownIds: knownIds,
+      withoutMap: withoutMap.keys.toSet(),
       efforts: here,
     );
     try {
@@ -389,13 +415,51 @@ class StravaImportService extends ChangeNotifier {
             _unreadableMaps.truncated++;
           }
         }
-        _set(_progress.after(batch, saved: saved, heartRateDropped: dropped));
+        final filled = await _fillMaps(api, batch.mapsFound, withoutMap);
+        _set(_progress.after(batch,
+            saved: saved, heartRateDropped: dropped, filledMaps: filled));
         _tries = 0;
         await _writeState();
       }
     } finally {
       await archive.close();
     }
+  }
+
+  /// Give runs already on the server without a map the one the archive has.
+  /// A run whose copy on this phone holds a track is left alone: that track
+  /// is the runner's, and sync is what sends it. Returns how many it gave.
+  Future<int> _fillMaps(ApiClient? api, List<Run> found,
+      Map<String, String> withoutMap) async {
+    final filled = <String>[];
+    for (final run in found) {
+      if (api == null || _abandoned) break;
+      final id = withoutMap[run.externalId];
+      if (id == null) continue;
+      try {
+        if ((await _store.runById(id))?.track.isNotEmpty ?? false) continue;
+        if (await api.attachImportedTrack(runId: id, from: run) ==
+            TrackAttach.stored) {
+          filled.add(id);
+        }
+      } catch (e) {
+        recordImportFailure(
+          _missingMaps,
+          name: run.metadata?[MetadataKeys.title] as String? ??
+              '${run.metadata?[MetadataKeys.stravaId]}',
+          startedAt: run.startedAt.toIso8601String(),
+          error: e,
+        );
+      }
+    }
+    if (filled.isNotEmpty) {
+      try {
+        await _store.saveManyFromRemote(await api!.getRunsByIds(filled));
+      } catch (e) {
+        debugPrint('Strava import: filled runs not read back: $e');
+      }
+    }
+    return filled.length;
   }
 
   Future<void> _upload(ApiClient? api) async {
@@ -543,6 +607,7 @@ class StravaImportService extends ChangeNotifier {
         'already_here': p.alreadyHere,
         'left_out': {for (final e in p.leftOut.entries) e.key.name: e.value},
         'photos': p.photos,
+        'filled_maps': p.filledMaps,
         'heart_rate_dropped': p.heartRateDropped,
         'first_run': p.firstRun?.toIso8601String(),
         'last_run': p.lastRun?.toIso8601String(),
@@ -550,6 +615,8 @@ class StravaImportService extends ChangeNotifier {
         'failures_truncated': _failures.truncated,
         'unreadable_maps': _failuresJson(_unreadableMaps),
         'unreadable_maps_truncated': _unreadableMaps.truncated,
+        'missing_maps': _failuresJson(_missingMaps),
+        'missing_maps_truncated': _missingMaps.truncated,
         'extras': [for (final x in _extras) x.toJson()],
       });
     } catch (e) {
@@ -596,6 +663,7 @@ class StravaImportService extends ChangeNotifier {
         StravaImportProgress progress,
         ImportFailureLog failures,
         ImportFailureLog unreadableMaps,
+        ImportFailureLog missingMaps,
         List<StravaRunExtras> extras,
       })?> _readState() async {
     try {
@@ -618,6 +686,8 @@ class StravaImportService extends ChangeNotifier {
         // A position saved before unreadable maps were kept apart has none.
         unreadableMaps: _failuresFromJson(
             j['unreadable_maps'], j['unreadable_maps_truncated']),
+        missingMaps:
+            _failuresFromJson(j['missing_maps'], j['missing_maps_truncated']),
         // A position saved before photos and shoes were attached has none.
         extras: [
           for (final x in (j['extras'] as List? ?? const [])
@@ -635,6 +705,7 @@ class StravaImportService extends ChangeNotifier {
               StravaLeftOutKind.values.byName(e.key): e.value as int,
           },
           photos: j['photos'] as int,
+          filledMaps: j['filled_maps'] as int? ?? 0,
           heartRateDropped: j['heart_rate_dropped'] as int,
           firstRun: date('first_run'),
           lastRun: date('last_run'),
