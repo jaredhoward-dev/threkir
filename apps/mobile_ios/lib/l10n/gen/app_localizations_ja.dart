@@ -3339,7 +3339,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total を同期しました。エラー：$error';
+    return '$synced/$total を同期しました。$error';
   }
 
   @override
@@ -3347,7 +3347,7 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count件のランで GPS トラックをアップロードできませんでした。次の同期で再試行します。',
+      other: '$count件のランの地図をアップロードできませんでした。',
     );
     return '$_temp0';
   }
@@ -3357,11 +3357,53 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '取り込んだ$count件のランは、すでにアカウントにあるかどうかを確認できなかったため、アップロードしていません。次の同期で再試行します。',
+      other: '取り込んだ$count件のランは、すでにアカウントにあるかどうかを確認できなかったため、待機中です。',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランがサーバーに受け付けられませんでした。何度も続く場合は、ランを開いて内容を確認してください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランを送信しましたが、届いたかどうかを確認できませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランはまだアップロードされていません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランが、さまざまな理由でまだアップロード待ちです。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain => 'すべてこのスマートフォンに残っています。アプリが自動でもう一度試します。';
 
   @override
   String historySyncAllDone(int count) {
@@ -26652,6 +26694,16 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get runDetailAlreadyInAccountBody =>
       'このランは別の取り込み元からすでにアカウントに入っています。このスマートフォンのコピーには、もう一方にない可能性のある地図、ルート、メモ、変更があるため、アップロードせずにここに残しました。このコピーを削除するか、もう一方のランを削除してから「再試行」をタップしてこちらをアップロードしてください。';
+
+  @override
+  String get runDetailOtherCopyDeletedTitle => '別のコピーが削除されています';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'このランの別のコピーを削除しましたが、まだ「最近削除した項目」に残っています。残っている間はこのコピーをアカウントに保存できないため、このスマートフォンに残しました。このコピーをアップロードするには、もう一方を完全に削除してから、ここで「再試行」をタップしてください。もう一方を使う場合は、それを元に戻してからこのコピーを削除してください。';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => '「最近削除した項目」を開く';
 
   @override
   String get runDetailDeletedElsewhereTitle => '別のデバイスで削除されました';

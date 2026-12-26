@@ -3527,7 +3527,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return 'Synced $synced/$total. Error: $error';
+    return 'Synced $synced/$total. $error';
   }
 
   @override
@@ -3535,10 +3535,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count runs failed to upload their GPS track. They will retry on the next sync.',
-      one:
-          '$count run failed to upload its GPS track. It will retry on the next sync.',
+      other: 'The maps of $count runs could not be uploaded.',
+      one: 'The map of $count run could not be uploaded.',
     );
     return '$_temp0';
   }
@@ -3549,12 +3547,63 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count imported runs were not uploaded, because the app could not check whether your account already has them. They will retry on the next sync.',
+          '$count imported runs are waiting, because the app could not check whether your account already has them.',
       one:
-          '$count imported run was not uploaded, because the app could not check whether your account already has it. It will retry on the next sync.',
+          '$count imported run is waiting, because the app could not check whether your account already has it.',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The server did not accept $count runs. If this keeps happening, open each run and check its details.',
+      one:
+          'The server did not accept $count run. If this keeps happening, open the run and check its details.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs were sent, but the app could not check that they arrived.',
+      one: '$count run was sent, but the app could not check that it arrived.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs have not been uploaded yet.',
+      one: '$count run has not been uploaded yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs are still waiting to upload, for different reasons.',
+      one: '$count run is still waiting to upload.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain =>
+      'Everything is still on this phone, and the app will try again on its own.';
 
   @override
   String historySyncAllDone(int count) {
@@ -28363,6 +28412,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runDetailAlreadyInAccountBody =>
       'Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.';
+
+  @override
+  String get runDetailOtherCopyDeletedTitle => 'Another copy was deleted';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'You deleted another copy of this run, and it is still in Recently deleted. Your account can\'t take this copy while the other one is there, so it was kept on this phone. To upload this copy, delete the other one for good, then tap Retry here. To use the other one instead, restore it and delete this copy.';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => 'Open Recently deleted';
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Deleted on another device';

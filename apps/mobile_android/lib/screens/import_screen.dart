@@ -348,7 +348,9 @@ class _ImportScreenState extends State<ImportScreen> {
         }
         final stored = outcome.alreadyStored;
         await widget.runStore.yieldToStored(stored,
-            owner: userId, holdsMore: outcome.holdsMore);
+            owner: userId,
+            holdsMore: outcome.holdsMore,
+            inTrash: outcome.inTrash);
         storedFilled.removeWhere((r) => stored.containsKey(r.id));
         final failed = outcome.failedIds;
         // A non-empty `failed` set is not an error and never throws: the
@@ -515,7 +517,9 @@ class _ImportScreenState extends State<ImportScreen> {
         final stored = outcome.alreadyStored.keys.toSet();
         if (stored.isNotEmpty) {
           await widget.runStore.yieldToStored(outcome.alreadyStored,
-              owner: userId, holdsMore: outcome.holdsMore);
+              owner: userId,
+              holdsMore: outcome.holdsMore,
+              inTrash: outcome.inTrash);
           parkedCount = stored
               .where((id) => widget.runStore.blockedReason(id) != null)
               .length;

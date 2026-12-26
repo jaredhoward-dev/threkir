@@ -1458,15 +1458,14 @@ class ApiClient {
       // What the comparison found stands whether or not the rest landed.
       if (check.storedAs.isEmpty) rethrow;
       debugPrint('saveRunsBatch: push failed after the comparison: $e');
-      outcome = RunPushOutcome(retryable: {for (final r in send) r.id});
+      outcome = RunPushOutcome(
+          retryable: {for (final r in send) r.id}, interruptedBy: e);
     }
     _noteDroppedRoutes(runs, check.routes, outcome.failedIds);
     return _noteTrashed(
         send,
-        RunPushOutcome(
+        outcome.copyWith(
           retryable: {...outcome.retryable, ...waiting},
-          blocked: outcome.blocked,
-          refused: outcome.refused,
           uncompared: waiting,
           alreadyStored: check.storedAs,
           holdsMore: check.holdsMore,
@@ -1480,12 +1479,15 @@ class ApiClient {
   /// try again for 28 days (decisions § 3237).
   ///
   /// An imported copy is given up like one the account already has. Any other
-  /// run is parked, so the runner says whether to keep it. When the check
-  /// fails, a run that cannot be found on the account waits for the next sync.
+  /// run is parked, so the runner says whether to keep it, and so is an import
+  /// edited here that was itself deleted: keeping it restores it first. When
+  /// the check fails, a run that cannot be found on the account waits for the
+  /// next sync.
   Future<RunPushOutcome> _noteTrashed(
       List<Run> sent, RunPushOutcome outcome) async {
     if (sent.isEmpty) return outcome;
     final trashed = <String>{};
+    final deleted = <String>{};
     try {
       final all = await trashedRunIds();
       if (all.isEmpty) return outcome;
@@ -1493,6 +1495,7 @@ class ApiClient {
         for (final r in sent)
           if (all.contains(r.id)) r.id,
       ]);
+      deleted.addAll(trashed);
       // Skipped for its external id, under another id than the deleted one.
       final named = [
         for (final r in sent)
@@ -1512,10 +1515,16 @@ class ApiClient {
     if (trashed.isEmpty) return outcome;
     final imports = {
       for (final r in sent)
-        if (trashed.contains(r.id) && runIsImport(r)) r.id,
+        if (trashed.contains(r.id) &&
+            runIsImport(r) &&
+            !(deleted.contains(r.id) &&
+                r.metadata?[MetadataKeys.editedHere] == true))
+          r.id,
     };
-    return RunPushOutcome(
+    return outcome.copyWith(
       retryable: outcome.retryable.difference(trashed),
+      trackFailed: outcome.trackFailed.difference(trashed),
+      unsent: outcome.unsent.difference(trashed),
       blocked: {
         for (final e in outcome.blocked.entries)
           if (!trashed.contains(e.key)) e.key: e.value,
@@ -1526,12 +1535,10 @@ class ApiClient {
         for (final e in outcome.refused.entries)
           if (!trashed.contains(e.key)) e.key: e.value,
       },
-      uncompared: outcome.uncompared,
       alreadyStored: {
         ...outcome.alreadyStored,
         for (final id in imports) id: id,
       },
-      holdsMore: outcome.holdsMore,
       inTrash: {...outcome.inTrash, ...imports},
     );
   }
@@ -1552,14 +1559,9 @@ class ApiClient {
     } catch (e) {
       debugPrint('saved runs not confirmed: ${safeErrorLabel(e)}');
     }
-    return RunPushOutcome(
+    return outcome.copyWith(
       retryable: {...outcome.retryable, ...unseen},
-      blocked: outcome.blocked,
-      refused: outcome.refused,
-      uncompared: outcome.uncompared,
-      alreadyStored: outcome.alreadyStored,
-      holdsMore: outcome.holdsMore,
-      inTrash: outcome.inTrash,
+      unconfirmed: unseen,
     );
   }
 
@@ -1675,8 +1677,10 @@ class ApiClient {
     for (final MapEntry(key: id, value: original) in exported.entries) {
       if (rows[id] case final own?) {
         if (!edited.contains(id)) stored[id] = own;
-      } else if (trashed.contains(id) ||
-          (trashed.contains(original) && !asked.contains(id))) {
+      } else if (trashed.contains(id)) {
+        // One edited here is sent, skipped, and parked for the runner.
+        if (!edited.contains(id)) inTrash.add(id);
+      } else if (trashed.contains(original) && !asked.contains(id)) {
         inTrash.add(id);
       } else if (rows[original] case final first?) {
         stored[id] = first;
@@ -1885,10 +1889,7 @@ class ApiClient {
     ], routes, outcome.failedIds);
     return _noteTrashed(
         send,
-        RunPushOutcome(
-          retryable: outcome.retryable,
-          blocked: outcome.blocked,
-          refused: outcome.refused,
+        outcome.copyWith(
           alreadyStored: {
             for (final e in stored.entries) e.key: e.value.id,
             for (final id in exported.inTrash) id: id,
@@ -2071,10 +2072,9 @@ class ApiClient {
           rowChunkSize: rowChunkSize,
           onProgress: onProgress,
           insertOnly: insertOnly);
-      return RunPushOutcome(
+      return first.copyWith(
         retryable: {...first.retryable, ...again},
-        blocked: first.blocked,
-        refused: first.refused,
+        unsent: {...first.unsent, ...again},
       );
     }
     runs = [for (final r in runs) await _runAsConsented(r)];
@@ -2205,14 +2205,15 @@ class ApiClient {
       for (final r in landed)
         if (trackUrls.containsKey(r.id)) r,
     ]);
-    return RunPushOutcome(
+    final tracks = _outcome(trackFailures, blocked);
+    return tracks.copyWith(
       retryable: {
-        ...trackFailures.keys.where((id) => !blocked.containsKey(id)),
+        ...tracks.trackFailed,
         ...probe.refused.keys,
         ...probe.unsent,
       },
-      blocked: Map.unmodifiable(blocked),
       refused: Map.unmodifiable(probe.refused),
+      unsent: Set.unmodifiable(probe.unsent),
     );
   }
 
@@ -2361,11 +2362,15 @@ class ApiClient {
   static RunPushOutcome _outcome(
     Map<String, Object> trackFailures,
     Map<String, RunPushBlockReason> blocked,
-  ) =>
-      RunPushOutcome(
-        retryable: trackFailures.keys.where((id) => !blocked.containsKey(id)).toSet(),
-        blocked: Map.unmodifiable(blocked),
-      );
+  ) {
+    final failed =
+        trackFailures.keys.where((id) => !blocked.containsKey(id)).toSet();
+    return RunPushOutcome(
+      retryable: failed,
+      trackFailed: failed,
+      blocked: Map.unmodifiable(blocked),
+    );
+  }
 
   /// Delete a run of the caller's: its files, then its row, from the id alone,
   /// so a queued delete does all of it even when the phone holds no copy.

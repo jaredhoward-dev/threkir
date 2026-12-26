@@ -3577,7 +3577,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total sincronizadas. Erro: $error';
+    return '$synced/$total sincronizadas. $error';
   }
 
   @override
@@ -3585,10 +3585,8 @@ class AppLocalizationsPt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count corridas não conseguiram enviar o seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
-      one:
-          '$count corrida não conseguiu enviar o seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
+      other: 'Não foi possível enviar os mapas de $count corridas.',
+      one: 'Não foi possível enviar o mapa de $count corrida.',
     );
     return '$_temp0';
   }
@@ -3599,12 +3597,65 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count corridas importadas não foram enviadas, porque a app não conseguiu verificar se já estão na sua conta. Será tentado novamente na próxima sincronização.',
+          '$count corridas importadas estão à espera, porque a app não conseguiu verificar se já estão na sua conta.',
       one:
-          '$count corrida importada não foi enviada, porque a app não conseguiu verificar se já está na sua conta. Será tentado novamente na próxima sincronização.',
+          '$count corrida importada está à espera, porque a app não conseguiu verificar se já está na sua conta.',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'O servidor não aceitou $count corridas. Se continuar a acontecer, abra cada corrida e verifique os seus dados.',
+      one:
+          'O servidor não aceitou $count corrida. Se continuar a acontecer, abra a corrida e verifique os seus dados.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram enviadas, mas a app não conseguiu verificar se chegaram.',
+      one:
+          '$count corrida foi enviada, mas a app não conseguiu verificar se chegou.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas ainda não foram enviadas.',
+      one: '$count corrida ainda não foi enviada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas ainda estão à espera de ser enviadas, por motivos diferentes.',
+      one: '$count corrida ainda está à espera de ser enviada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain =>
+      'Continua tudo neste telemóvel, e a app vai tentar novamente sozinha.';
 
   @override
   String historySyncAllDone(int count) {
@@ -28700,6 +28751,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sua conta já tem esta corrida de outra origem. A cópia neste telemóvel tem um mapa, um percurso, notas ou alterações que a outra pode não ter, por isso foi mantida aqui e não foi enviada. Elimine esta cópia, ou elimine a outra corrida e toque em Tentar novamente para enviar esta.';
 
   @override
+  String get runDetailOtherCopyDeletedTitle => 'Outra cópia foi eliminada';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'Eliminou outra cópia desta corrida, e ela ainda está em «Eliminados recentemente». Enquanto lá estiver, a sua conta não pode aceitar esta cópia, por isso foi mantida neste telemóvel. Para enviar esta cópia, elimine a outra definitivamente e depois toque aqui em Tentar novamente. Se preferir usar a outra, restaure-a e elimine esta cópia.';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => 'Abrir «Eliminados recentemente»';
+
+  @override
   String get runDetailDeletedElsewhereTitle => 'Eliminada noutro dispositivo';
 
   @override
@@ -32444,7 +32505,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total sincronizadas. Erro: $error';
+    return '$synced/$total sincronizadas. $error';
   }
 
   @override
@@ -32452,10 +32513,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count corridas não conseguiram enviar seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
-      one:
-          '$count corrida não conseguiu enviar seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
+      other: 'Não foi possível enviar os mapas de $count corridas.',
+      one: 'Não foi possível enviar o mapa de $count corrida.',
     );
     return '$_temp0';
   }
@@ -32466,12 +32525,65 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count corridas importadas não foram enviadas, porque o app não conseguiu verificar se elas já estão na sua conta. Será tentado novamente na próxima sincronização.',
+          '$count corridas importadas estão aguardando, porque o app não conseguiu verificar se elas já estão na sua conta.',
       one:
-          '$count corrida importada não foi enviada, porque o app não conseguiu verificar se ela já está na sua conta. Será tentado novamente na próxima sincronização.',
+          '$count corrida importada está aguardando, porque o app não conseguiu verificar se ela já está na sua conta.',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'O servidor não aceitou $count corridas. Se isso continuar acontecendo, abra cada corrida e confira os dados dela.',
+      one:
+          'O servidor não aceitou $count corrida. Se isso continuar acontecendo, abra a corrida e confira os dados dela.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram enviadas, mas o app não conseguiu verificar se elas chegaram.',
+      one:
+          '$count corrida foi enviada, mas o app não conseguiu verificar se ela chegou.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas ainda não foram enviadas.',
+      one: '$count corrida ainda não foi enviada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas ainda estão aguardando o envio, por motivos diferentes.',
+      one: '$count corrida ainda está aguardando o envio.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain =>
+      'Tudo continua neste celular, e o app vai tentar de novo sozinho.';
 
   @override
   String historySyncAllDone(int count) {
@@ -57545,6 +57657,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runDetailAlreadyInAccountBody =>
       'Sua conta já tem esta corrida de outra origem. A cópia neste celular tem um mapa, uma rota, notas ou alterações que a outra pode não ter, por isso foi mantida aqui e não foi enviada. Exclua esta cópia, ou exclua a outra corrida e toque em Tentar novamente para enviar esta.';
+
+  @override
+  String get runDetailOtherCopyDeletedTitle => 'Outra cópia foi excluída';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'Você excluiu outra cópia desta corrida, e ela ainda está em “Excluídos recentemente”. Enquanto ela estiver lá, sua conta não pode aceitar esta cópia, por isso ela foi mantida neste celular. Para enviar esta cópia, exclua a outra de vez e depois toque em Tentar novamente aqui. Se preferir usar a outra, restaure-a e exclua esta cópia.';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => 'Abrir “Excluídos recentemente”';
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Excluída em outro dispositivo';

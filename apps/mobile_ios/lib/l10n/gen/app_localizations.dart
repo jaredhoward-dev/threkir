@@ -5504,20 +5504,50 @@ abstract class AppLocalizations {
   /// Banner shown after a sync that partially failed
   ///
   /// In en, this message translates to:
-  /// **'Synced {synced}/{total}. Error: {error}'**
+  /// **'Synced {synced}/{total}. {error}'**
   String historySyncPartial(int synced, int total, String error);
 
-  /// Detail message (used as the error in historySyncPartial) when some runs' track uploads fail during a manual sync
+  /// Line in the Sync all banner: the GPS trace of these runs did not upload. Shown inside historySyncPartial, followed by historySyncTriesAgain
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} run failed to upload its GPS track. It will retry on the next sync.} other{{count} runs failed to upload their GPS track. They will retry on the next sync.}}'**
+  /// **'{count, plural, one{The map of {count} run could not be uploaded.} other{The maps of {count} runs could not be uploaded.}}'**
   String historySyncTrackFailed(int count);
 
-  /// Detail message (used as the error in historySyncPartial, on its own line after historySyncTrackFailed when both apply) when a manual sync kept imported runs back because the account could not be read to look for duplicates
+  /// Line in the Sync all banner: imported runs kept back because the account could not be read to look for duplicates. Shown inside historySyncPartial, followed by historySyncTriesAgain
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} imported run was not uploaded, because the app could not check whether your account already has it. It will retry on the next sync.} other{{count} imported runs were not uploaded, because the app could not check whether your account already has them. They will retry on the next sync.}}'**
+  /// **'{count, plural, one{{count} imported run is waiting, because the app could not check whether your account already has it.} other{{count} imported runs are waiting, because the app could not check whether your account already has them.}}'**
   String historySyncImportsWaiting(int count);
+
+  /// Line in the Sync all banner: the server refused these runs over their own values. Shown inside historySyncPartial, followed by historySyncTriesAgain
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{The server did not accept {count} run. If this keeps happening, open the run and check its details.} other{The server did not accept {count} runs. If this keeps happening, open each run and check its details.}}'**
+  String historySyncRefused(int count);
+
+  /// Line in the Sync all banner: these runs were sent, but could not be found on the account afterwards. Followed by historySyncTriesAgain
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was sent, but the app could not check that it arrived.} other{{count} runs were sent, but the app could not check that they arrived.}}'**
+  String historySyncUnconfirmed(int count);
+
+  /// Line in the Sync all banner: the sync ended before it sent these runs. Followed by historySyncTriesAgain
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run has not been uploaded yet.} other{{count} runs have not been uploaded yet.}}'**
+  String historySyncUnsent(int count);
+
+  /// Line in the Sync all banner in place of the separate reasons when there are more than two, so count is always more than two. Followed by historySyncTriesAgain
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run is still waiting to upload.} other{{count} runs are still waiting to upload, for different reasons.}}'**
+  String historySyncSeveralReasons(int count);
+
+  /// Last line of the Sync all banner after one or two reasons why runs did not upload
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is still on this phone, and the app will try again on its own.'**
+  String get historySyncTriesAgain;
 
   /// Banner shown after every unsynced run uploads successfully
   ///
@@ -43850,6 +43880,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.'**
   String get runDetailAlreadyInAccountBody;
+
+  /// Title of the run-detail card when an imported run can't upload because another copy of it is in Recently deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Another copy was deleted'**
+  String get runDetailOtherCopyDeletedTitle;
+
+  /// Body of the card titled runDetailOtherCopyDeletedTitle. Names the page recentlyDeletedTitle, its button recentlyDeletedForGood, and the card's own button errorStateRetry
+  ///
+  /// In en, this message translates to:
+  /// **'You deleted another copy of this run, and it is still in Recently deleted. Your account can\'t take this copy while the other one is there, so it was kept on this phone. To upload this copy, delete the other one for good, then tap Retry here. To use the other one instead, restore it and delete this copy.'**
+  String get runDetailOtherCopyDeletedBody;
+
+  /// Button on the card titled runDetailOtherCopyDeletedTitle: opens the page recentlyDeletedTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Open Recently deleted'**
+  String get runDetailOtherCopyDeletedOpen;
 
   /// Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row.
   ///

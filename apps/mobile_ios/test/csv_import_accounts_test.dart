@@ -26,6 +26,7 @@ const _csv = 'id,started_at,distance_m,duration_s\n'
 class _Server extends http.BaseClient {
   final rows = <String, Map<String, dynamic>>{};
   final trash = <String, String>{};
+  final trashedExternalIds = <String>{};
   final routes = <String, String>{};
   late String user;
 
@@ -86,6 +87,11 @@ class _Server extends http.BaseClient {
       }, 500, request);
     }
     for (final r in sent) {
+      if (!rows.containsKey(r['id']) &&
+          (trash.containsKey(r['id']) ||
+              trashedExternalIds.contains(r['external_id']))) {
+        continue;
+      }
       rows[r['id'] as String] = {...?rows[r['id']], ...r};
     }
     return _json(const <Object>[], 201, request);
@@ -264,6 +270,56 @@ void main() {
         isNot(contains('upload_asked'))));
   });
 
+  test('Retry cannot send a copy while the other is in Recently deleted under '
+      'the same external id, and can once it is deleted for good', () async {
+    Run copy(Map<String, dynamic>? metadata) => Run(
+          id: 'copy',
+          startedAt: DateTime.utc(2026, 7, 1),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          source: RunSource.strava,
+          externalId: 'strava:7',
+          metadata: metadata,
+        );
+    server.rows[_original] = {
+      'id': _original,
+      'user_id': _alice,
+      'external_id': 'strava:7',
+      'started_at': '2026-07-01T00:00:00Z',
+      'distance_m': 5000,
+    };
+    final store = await phone('a');
+    await store.save(copy(null));
+    await store.update(copy(const {'title': 'With Sam'}));
+    final api = await signIn(_alice);
+    Future<void> push() async {
+      final o = await api.saveRunsBatch(store.unsyncedRuns);
+      expect(o.failedIds, isEmpty);
+      await store.yieldToStored(o.alreadyStored,
+          owner: _alice, holdsMore: o.holdsMore, inTrash: o.inTrash);
+    }
+
+    await push();
+    expect(store.blockedReason('copy'), RunPushBlockReason.alreadyInAccount);
+
+    server.rows.remove(_original);
+    server.trash[_original] = _alice;
+    server.trashedExternalIds.add('strava:7');
+    await store.retryAlreadyInAccount('copy');
+    await push();
+    expect(server.rows, isEmpty);
+    expect(store.blockedReason('copy'), RunPushBlockReason.otherCopyInTrash);
+    expect((await store.runById('copy'))!.metadata!['title'], 'With Sam');
+
+    server.trash.clear();
+    server.trashedExternalIds.clear();
+    await store.retryAlreadyInAccount('copy');
+    await push();
+    expect(store.blockedReason('copy'), isNull);
+    expect(server.rows.keys, {'copy'});
+    expect('${server.rows['copy']}', contains('With Sam'));
+  });
+
   test('two runs with one external id never go up together', () async {
     final api = await signIn(_alice);
     Run run(String id, String? externalId, int day) => Run(
@@ -278,6 +334,7 @@ void main() {
     final outcome = await api.saveRunsBatch(
         [run('a', 'x', 1), run('b', 'x', 2), run('c', null, 3)]);
     expect(outcome.retryable, {'b'});
+    expect(outcome.unsent, {'b'});
     expect(server.rows.keys, {'a', 'c'});
   });
 

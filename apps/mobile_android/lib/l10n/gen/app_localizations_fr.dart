@@ -3581,7 +3581,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total synchronisées. Erreur : $error';
+    return '$synced/$total synchronisées. $error';
   }
 
   @override
@@ -3589,10 +3589,8 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count courses n\'ont pas pu téléverser leur trace GPS. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
-      one:
-          '$count course n\'a pas pu téléverser sa trace GPS. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
+      other: 'Les cartes de $count courses n\'ont pas pu être téléversées.',
+      one: 'La carte de $count course n\'a pas pu être téléversée.',
     );
     return '$_temp0';
   }
@@ -3603,12 +3601,65 @@ class AppLocalizationsFr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count courses importées n\'ont pas été téléversées, car l\'app n\'a pas pu vérifier si elles sont déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
+          '$count courses importées sont en attente, car l\'app n\'a pas pu vérifier si elles sont déjà dans votre compte.',
       one:
-          '$count course importée n\'a pas été téléversée, car l\'app n\'a pas pu vérifier si elle est déjà dans votre compte. Une nouvelle tentative aura lieu à la prochaine synchronisation.',
+          '$count course importée est en attente, car l\'app n\'a pas pu vérifier si elle est déjà dans votre compte.',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Le serveur n\'a pas accepté $count courses. Si cela se reproduit, ouvrez chaque course et vérifiez ses informations.',
+      one:
+          'Le serveur n\'a pas accepté $count course. Si cela se reproduit, ouvrez la course et vérifiez ses informations.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont été envoyées, mais l\'app n\'a pas pu vérifier qu\'elles sont bien arrivées.',
+      one:
+          '$count course a été envoyée, mais l\'app n\'a pas pu vérifier qu\'elle est bien arrivée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses n\'ont pas encore été téléversées.',
+      one: '$count course n\'a pas encore été téléversée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses attendent encore d\'être téléversées, pour des raisons différentes.',
+      one: '$count course attend encore d\'être téléversée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain =>
+      'Tout est encore sur ce téléphone, et l\'app réessaiera d\'elle-même.';
 
   @override
   String historySyncAllDone(int count) {
@@ -28766,6 +28817,17 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get runDetailAlreadyInAccountBody =>
       'Votre compte a déjà cette course depuis une autre source. La copie sur ce téléphone contient une carte, un itinéraire, des notes ou des modifications que l\'autre n\'a peut-être pas : elle a donc été gardée ici sans être téléversée. Supprimez cette copie, ou supprimez l\'autre course et touchez Réessayer pour téléverser celle-ci.';
+
+  @override
+  String get runDetailOtherCopyDeletedTitle =>
+      'Une autre copie a été supprimée';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'Vous avez supprimé une autre copie de cette course, et elle est encore dans « Supprimés récemment ». Tant qu\'elle y est, votre compte ne peut pas accepter cette copie : elle a donc été gardée sur ce téléphone. Pour téléverser cette copie, supprimez l\'autre définitivement, puis touchez Réessayer ici. Pour utiliser plutôt l\'autre, restaurez-la et supprimez cette copie.';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => 'Ouvrir « Supprimés récemment »';
 
   @override
   String get runDetailDeletedElsewhereTitle =>

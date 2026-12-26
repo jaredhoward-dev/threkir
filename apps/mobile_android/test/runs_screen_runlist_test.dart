@@ -76,6 +76,10 @@ class _TrashedImportApi extends _FakeApi {
           for (final r in runs)
             if (r.id == 'stuck') r.id,
         },
+        trackFailed: {
+          for (final r in runs)
+            if (r.id == 'stuck') r.id,
+        },
         alreadyStored: const {'imported': 'imported'},
         inTrash: const {'imported'},
       );
@@ -98,6 +102,10 @@ class _UncomparedImportsApi extends _FakeApi {
     return RunPushOutcome(
       retryable: {
         ...uncompared,
+        for (final r in runs)
+          if (r.id == 'stuck') r.id,
+      },
+      trackFailed: {
         for (final r in runs)
           if (r.id == 'stuck') r.id,
       },
@@ -352,7 +360,11 @@ void main() {
       await tester.pumpAndSettle();
       final l10n = lookupAppLocalizations(const Locale('en'));
       final said = stuck
-          ? l10n.historySyncPartial(1, 2, l10n.historySyncTrackFailed(1))
+          ? l10n.historySyncPartial(
+              1,
+              2,
+              '${l10n.historySyncTrackFailed(1)}\n'
+              '${l10n.historySyncTriesAgain}')
           : '${l10n.historySyncAllDone(1)}\n'
               '${l10n.recentlyDeletedRunsNotAdded(1)}';
 
@@ -404,8 +416,13 @@ void main() {
               1,
               4,
               '${l10n.historySyncTrackFailed(1)}\n'
-              '${l10n.historySyncImportsWaiting(2)}')
-          : l10n.historySyncPartial(1, 3, l10n.historySyncImportsWaiting(2));
+              '${l10n.historySyncImportsWaiting(2)}\n'
+              '${l10n.historySyncTriesAgain}')
+          : l10n.historySyncPartial(
+              1,
+              3,
+              '${l10n.historySyncImportsWaiting(2)}\n'
+              '${l10n.historySyncTriesAgain}');
 
       await tester.runAsync(
           () => tester.tap(find.byIcon(Icons.cloud_upload).hitTestable()));

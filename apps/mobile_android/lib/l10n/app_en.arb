@@ -4462,7 +4462,7 @@
   "@historyLoadMoreFailed": {
     "description": "Banner shown when loading the next page of runs fails"
   },
-  "historySyncPartial": "Synced {synced}/{total}. Error: {error}",
+  "historySyncPartial": "Synced {synced}/{total}. {error}",
   "@historySyncPartial": {
     "description": "Banner shown after a sync that partially failed",
     "placeholders": {
@@ -4477,23 +4477,63 @@
       }
     }
   },
-  "historySyncTrackFailed": "{count, plural, one{{count} run failed to upload its GPS track. It will retry on the next sync.} other{{count} runs failed to upload their GPS track. They will retry on the next sync.}}",
+  "historySyncTrackFailed": "{count, plural, one{The map of {count} run could not be uploaded.} other{The maps of {count} runs could not be uploaded.}}",
   "@historySyncTrackFailed": {
-    "description": "Detail message (used as the error in historySyncPartial) when some runs' track uploads fail during a manual sync",
+    "description": "Line in the Sync all banner: the GPS trace of these runs did not upload. Shown inside historySyncPartial, followed by historySyncTriesAgain",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "historySyncImportsWaiting": "{count, plural, one{{count} imported run was not uploaded, because the app could not check whether your account already has it. It will retry on the next sync.} other{{count} imported runs were not uploaded, because the app could not check whether your account already has them. They will retry on the next sync.}}",
+  "historySyncImportsWaiting": "{count, plural, one{{count} imported run is waiting, because the app could not check whether your account already has it.} other{{count} imported runs are waiting, because the app could not check whether your account already has them.}}",
   "@historySyncImportsWaiting": {
-    "description": "Detail message (used as the error in historySyncPartial, on its own line after historySyncTrackFailed when both apply) when a manual sync kept imported runs back because the account could not be read to look for duplicates",
+    "description": "Line in the Sync all banner: imported runs kept back because the account could not be read to look for duplicates. Shown inside historySyncPartial, followed by historySyncTriesAgain",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
+  },
+  "historySyncRefused": "{count, plural, one{The server did not accept {count} run. If this keeps happening, open the run and check its details.} other{The server did not accept {count} runs. If this keeps happening, open each run and check its details.}}",
+  "@historySyncRefused": {
+    "description": "Line in the Sync all banner: the server refused these runs over their own values. Shown inside historySyncPartial, followed by historySyncTriesAgain",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historySyncUnconfirmed": "{count, plural, one{{count} run was sent, but the app could not check that it arrived.} other{{count} runs were sent, but the app could not check that they arrived.}}",
+  "@historySyncUnconfirmed": {
+    "description": "Line in the Sync all banner: these runs were sent, but could not be found on the account afterwards. Followed by historySyncTriesAgain",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historySyncUnsent": "{count, plural, one{{count} run has not been uploaded yet.} other{{count} runs have not been uploaded yet.}}",
+  "@historySyncUnsent": {
+    "description": "Line in the Sync all banner: the sync ended before it sent these runs. Followed by historySyncTriesAgain",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historySyncSeveralReasons": "{count, plural, one{{count} run is still waiting to upload.} other{{count} runs are still waiting to upload, for different reasons.}}",
+  "@historySyncSeveralReasons": {
+    "description": "Line in the Sync all banner in place of the separate reasons when there are more than two, so count is always more than two. Followed by historySyncTriesAgain",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historySyncTriesAgain": "Everything is still on this phone, and the app will try again on its own.",
+  "@historySyncTriesAgain": {
+    "description": "Last line of the Sync all banner after one or two reasons why runs did not upload"
   },
   "historySyncAllDone": "{count, plural, one{{count} run synced} other{All {count} runs synced}}",
   "@historySyncAllDone": {
@@ -36889,6 +36929,18 @@
   "runDetailAlreadyInAccountBody": "Your account has this run from another source. The copy on this phone has a map, a route, notes or changes the other one may not have, so it was kept here and not uploaded. Delete this copy, or delete the other run and tap Retry to upload this one.",
   "@runDetailAlreadyInAccountBody": {
     "description": "Body of that card. Its buttons are Delete (runDetailDelete), Retry (errorStateRetry) and an export of the GPS trace. Name the retry button with the words errorStateRetry uses."
+  },
+  "runDetailOtherCopyDeletedTitle": "Another copy was deleted",
+  "@runDetailOtherCopyDeletedTitle": {
+    "description": "Title of the run-detail card when an imported run can't upload because another copy of it is in Recently deleted"
+  },
+  "runDetailOtherCopyDeletedBody": "You deleted another copy of this run, and it is still in Recently deleted. Your account can't take this copy while the other one is there, so it was kept on this phone. To upload this copy, delete the other one for good, then tap Retry here. To use the other one instead, restore it and delete this copy.",
+  "@runDetailOtherCopyDeletedBody": {
+    "description": "Body of the card titled runDetailOtherCopyDeletedTitle. Names the page recentlyDeletedTitle, its button recentlyDeletedForGood, and the card's own button errorStateRetry"
+  },
+  "runDetailOtherCopyDeletedOpen": "Open Recently deleted",
+  "@runDetailOtherCopyDeletedOpen": {
+    "description": "Button on the card titled runDetailOtherCopyDeletedTitle: opens the page recentlyDeletedTitle"
   },
   "runDetailDeletedElsewhereTitle": "Deleted on another device",
   "@runDetailDeletedElsewhereTitle": {

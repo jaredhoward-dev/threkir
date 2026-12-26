@@ -76,6 +76,7 @@ Run _run(
   RunSource source = RunSource.app,
   String? externalId,
   bool map = false,
+  Map<String, dynamic>? metadata,
 }) =>
     Run(
       id: id,
@@ -88,6 +89,7 @@ Run _run(
       ],
       source: source,
       externalId: externalId,
+      metadata: metadata,
     );
 
 void main() {
@@ -127,6 +129,7 @@ void main() {
     final out =
         await api.saveRunsBatch([_run('gone', map: true), _run('here')]);
     expect(out.retryable, isEmpty);
+    expect(out.trackFailed, isEmpty);
     expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
   });
 
@@ -163,7 +166,23 @@ void main() {
       ..trashed.add('gone');
     final out = await api.saveRunsBatch([_run('gone'), _run('here')]);
     expect(out.retryable, {'gone'});
+    expect(out.unconfirmed, {'gone'});
     expect(out.blocked, isEmpty);
+  });
+
+  test('an import edited here and itself deleted is parked to keep or delete',
+      () async {
+    fake.trashed.add('gone');
+    final out = await api.saveRunsBatch([
+      _run('gone',
+          source: RunSource.strava,
+          externalId: 'strava:6',
+          metadata: const {'edited_here': true}),
+      _run('here'),
+    ]);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+    expect(out.alreadyStored, isEmpty);
+    expect(out.inTrash, isEmpty);
   });
 
   test('the trashed runs are read past one page', () async {
