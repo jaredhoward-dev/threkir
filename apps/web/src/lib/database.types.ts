@@ -6681,6 +6681,7 @@ export type Database = {
           min_lat: number
           min_lng: number
           run_id: string
+          scored_activity_type: string | null
           scored_at: string
           track_version: string
         }
@@ -6691,6 +6692,7 @@ export type Database = {
           min_lat: number
           min_lng: number
           run_id: string
+          scored_activity_type?: string | null
           scored_at?: string
           track_version: string
         }
@@ -6701,6 +6703,7 @@ export type Database = {
           min_lat?: number
           min_lng?: number
           run_id?: string
+          scored_activity_type?: string | null
           scored_at?: string
           track_version?: string
         }
@@ -11312,6 +11315,7 @@ export type Database = {
       }
       record_segment_match: {
         Args: {
+          p_activity_type?: string
           p_candidates: string[]
           p_efforts: Json
           p_max_lat: number

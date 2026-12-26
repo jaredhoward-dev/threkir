@@ -5,7 +5,7 @@
 -- read another runner's answer or write the stamp.
 
 begin;
-select plan(17);
+select plan(25);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -101,6 +101,40 @@ update run_track_extents set scored_at = now() - interval '6 minutes'
  where run_id = 'c5b00000-0000-0000-0000-000000000002';
 select is(pg_temp.owner_sees('c5b00000-0000-0000-0000-000000000002'), true,
   'times scored over five minutes ago count as scored with no attempts stamp');
+
+-- ── a pass that scored under another activity type (20280623100000) ───────
+
+update runs set activity_type = 'cycle' where id = 'c5b00000-0000-0000-0000-000000000001';
+select is(pg_temp.owner_sees('c5b00000-0000-0000-0000-000000000001'), true,
+  'a pass that named no type is answered as before, whatever the type is now');
+select is(
+  record_segment_match('c5b00000-0000-0000-0000-000000000001', 'v1', 37.0, -77.0, 37.01, -76.99,
+                       '{}'::uuid[], '[]'::jsonb, 'cycle'),
+  'recorded', 'a pass under the type the run has records');
+select record_park_course_attempts('c5b00000-0000-0000-0000-000000000001', 'v1', 4, '[]'::jsonb);
+update run_track_extents set scored_at = scored_at - interval '1 minute'
+ where run_id = 'c5b00000-0000-0000-0000-000000000001';
+select is(pg_temp.owner_sees('c5b00000-0000-0000-0000-000000000001'), true,
+  'and the run reads as scored');
+
+update runs set activity_type = 'run' where id = 'c5b00000-0000-0000-0000-000000000001';
+select is(pg_temp.owner_sees('c5b00000-0000-0000-0000-000000000001'), false,
+  'a type changed since the pass is not scored until its own pass');
+select is(
+  record_segment_match('c5b00000-0000-0000-0000-000000000001', 'v1', 37.0, -77.0, 37.01, -76.99,
+                       '{}'::uuid[], '[]'::jsonb, 'cycle'),
+  'stale', 'a pass that read the old type is refused once the change is saved');
+select ok(
+  (select scored_at < now() and scored_activity_type = 'cycle' from run_track_extents
+    where run_id = 'c5b00000-0000-0000-0000-000000000001'),
+  'and the refused pass stamps nothing');
+select is(
+  record_segment_match('c5b00000-0000-0000-0000-000000000001', 'v1', 37.0, -77.0, 37.01, -76.99,
+                       '{}'::uuid[], '[]'::jsonb, 'run'),
+  'recorded', 'the queued pass under the new type records');
+select record_park_course_attempts('c5b00000-0000-0000-0000-000000000001', 'v1', 4, '[]'::jsonb);
+select is(pg_temp.owner_sees('c5b00000-0000-0000-0000-000000000001'), true,
+  'and the run is scored again');
 
 -- ── a rewritten track is not scored until its own pass ────────────────────
 
