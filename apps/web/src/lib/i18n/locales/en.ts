@@ -3477,7 +3477,7 @@ export const en = {
 	"courseClaim.line": "You also ran {course} in {time}",
 	"courseClaim.add": "Add to board",
 	"courseClaim.addAria": "Add to board: {course}",
-	"courseClaim.privateNote": "Only you can see this time. Add it to put it on the course's board.",
+	"courseClaim.privateNote": "Only you can see this time. It doesn't count for your best time, done parks or achievements until you add it to the board.",
 	"courseClaim.closed": "This course is closed right now, so its board isn't taking new times. Your time stays on this run.",
 	"courseClaim.gone": "This time can't be added from here. It may already be on the board: reload the page to check.",
 	"courseClaim.failed": "Couldn't add your time to the board. Check your connection and try again.",

@@ -132,7 +132,9 @@ test.describe('run detail add to board', () => {
 			await expect(claim).toHaveCount(1, { timeout: 20_000 });
 			await expect(claim).toContainText(`You also ran ${shortName} in 6:00`);
 			await expect(claim).not.toContainText(courseName);
-			await expect(claim).toContainText('Only you can see this time.');
+			await expect(claim).toContainText(
+				"Only you can see this time. It doesn't count for your best time, done parks or achievements until you add it to the board.",
+			);
 			await expect(page.getByTestId('run-park-course-chip')).toHaveCount(0);
 
 			const claimed = page.waitForResponse(

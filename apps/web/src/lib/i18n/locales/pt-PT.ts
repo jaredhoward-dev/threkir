@@ -3460,7 +3460,7 @@ export const messages = {
 	"courseClaim.line": "Também correu {course} em {time}",
 	"courseClaim.add": "Adicionar à classificação",
 	"courseClaim.addAria": "Adicionar à classificação: {course}",
-	"courseClaim.privateNote": "Este tempo só é visível para si. Adicione-o para que apareça na classificação do percurso.",
+	"courseClaim.privateNote": "Este tempo só é visível para si. Não conta para o seu melhor tempo, parques concluídos ou conquistas até o adicionar à classificação.",
 	"courseClaim.closed": "Este percurso está fechado neste momento, por isso a classificação do percurso não aceita tempos novos. O seu tempo fica nesta corrida.",
 	"courseClaim.gone": "Não é possível adicionar este tempo a partir daqui. Pode já estar na classificação: recarregue a página para verificar.",
 	"courseClaim.failed": "Não foi possível adicionar o seu tempo à classificação. Verifique a ligação e tente de novo.",

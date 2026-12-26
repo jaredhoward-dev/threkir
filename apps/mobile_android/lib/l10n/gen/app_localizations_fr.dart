@@ -28012,6 +28012,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Pas au classement';
 
   @override
+  String get courseClaimPrivateNote =>
+      'Vous seul voyez ce temps. Il ne compte pas pour votre meilleur temps, vos parcs terminés ni vos distinctions tant que vous ne l\'ajoutez pas au classement.';
+
+  @override
   String get courseClaimChecking =>
       'Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.';
 
