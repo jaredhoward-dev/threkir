@@ -431,8 +431,8 @@ export const MUTATIONS = [
   {
     id: 'stripe-donation-paid-write-dropped',
     file: 'stripe-events-webhook/index.ts',
-    from: "    .from('donations')\n    .update({\n      status: 'paid',",
-    to: "    .from('donations')\n    .update({\n      status: 'pending',",
+    from: '? await handleDonationCompleted(service, session, event.type)',
+    to: '? Response.json({ ok: true, donation_paid: true })',
     beacon: { from: METHOD_GATE_405, to: METHOD_GATE_BEACON },
     probe: { fn: 'stripe-events-webhook' },
     expect: { status: 418 },

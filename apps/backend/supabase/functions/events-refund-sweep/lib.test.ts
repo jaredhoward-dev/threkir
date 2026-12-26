@@ -9,7 +9,7 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
 import { type OrderRefundResult, refundIdempotencyKey } from '../events-cancel/lib.ts';
-import { refundOrder, type RefundableOrder, stripeRestRefundCreator } from '../events-cancel/refund.ts';
+import { refundOrder, type RefundableOrder, stripeRestRefunds } from '../events-cancel/refund.ts';
 import { CRON_SECRET_MIN_CHARS, cronGate, refundOwedOrders } from './lib.ts';
 
 const SECRET = 's'.repeat(CRON_SECRET_MIN_CHARS);
@@ -83,7 +83,8 @@ Deno.test('refundOwedOrders — an empty worklist sends nothing', async () => {
 /// A supabase-js stand-in whose every awaited chain resolves `{ error: null }`.
 function okService(): DbClient {
   const builder: Record<string, unknown> = {};
-  for (const name of ['update', 'eq', 'is']) builder[name] = () => builder;
+  for (const name of ['select', 'update', 'eq', 'in', 'is']) builder[name] = () => builder;
+  builder.maybeSingle = () => Promise.resolve({ data: { refund_attempt: 0 }, error: null });
   builder.then = (resolve: (v: { error: null }) => unknown) => Promise.resolve({ error: null }).then(resolve);
   return { from: () => builder } as unknown as DbClient;
 }
@@ -91,6 +92,7 @@ function okService(): DbClient {
 Deno.test('the sweep end to end: each owed order replays refundOrder under its own key', async () => {
   const keys: string[] = [];
   const fetchImpl = ((_url: string, init: RequestInit) => {
+    if (init.method !== 'POST') return Promise.resolve(Response.json({ latest_charge: { refunded: false } }));
     keys.push((init.headers as Record<string, string>)['Idempotency-Key']);
     // The second order was refunded by an earlier attempt whose webhook never
     // landed: Stripe says so, and that is done rather than failed.
@@ -101,8 +103,8 @@ Deno.test('the sweep end to end: each owed order replays refundOrder under its o
     );
   }) as unknown as typeof fetch;
   const service = okService();
-  const createRefund = stripeRestRefundCreator('sk_test_x', fetchImpl);
-  const results = await refundOwedOrders(ORDERS, (order) => refundOrder(createRefund, service, order));
-  assertEquals(keys, ORDERS.map((o) => refundIdempotencyKey(o.id)));
+  const refunds = stripeRestRefunds('sk_test_x', fetchImpl);
+  const results = await refundOwedOrders(ORDERS, (order) => refundOrder(refunds, service, order));
+  assertEquals(keys, ORDERS.map((o) => refundIdempotencyKey(o.id, 0)));
   assertEquals(results.map((r) => r.outcome), ['initiated', 'already_refunded', 'initiated']);
 });

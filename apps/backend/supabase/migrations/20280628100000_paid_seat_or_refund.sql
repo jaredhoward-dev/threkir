@@ -5,10 +5,12 @@
 --      before the work loses the event if it dies in between: every retry is a
 --      duplicate. stripe-events-webhook now reserves with a lease; NULL is
 --      "done", which is what every other writer of the table still inserts.
---   2. event_orders.refund_owed_at. Money that bought no seat (the class
---      filled, or the buyer already holds a paid seat on that date). The
---      refund sweep retries it as it does an order on a called-off date, and
---      such an order can never be given a seat.
+--   2. event_orders.refund_owed_at. Written before every refund is tried,
+--      whoever decided it: the sweep then lists the order until the money is
+--      back, and it can never be given a seat. A called-off date is not enough
+--      to list one by, because the host can put the date back on.
+--      refund_attempt numbers the tries, because Stripe replays a saved error
+--      under a used key for a day.
 --   3. The seat guard. An order put on a seat must be live and for that date,
 --      read under a lock: a reschedule or a refund landing mid-seat used to
 --      leave the seat on the old date, or a seat with its money returned.
@@ -16,15 +18,23 @@
 --   4. The order guard. An order written while the event is being moved waits
 --      for the move; a buyer has one open checkout, or one live paid order,
 --      per date.
---   5. A series with no timezone moves by occurrence, not by adding the
+--   5. No client writes event_orders. The buyer's refund stamp was the one
+--      column they could (20270303_001); events-cancel writes it as the service
+--      role and no released app ever wrote it, while a buyer who did would be
+--      left paid with no seat.
+--   6. A payment that arrives on an order already given up is told about a
+--      called-off date like one that arrives on a pending order.
+--   7. A series with no timezone moves by occurrence, not by adding the
 --      start's delta. A monthly one from Jan 15 to Feb 15 moves 31 days, and
 --      Feb 15 plus 31 days is no date of it, so the edit was refused; a weekly
 --      one on Saturdays whose start moves to a Sunday is still on Saturdays.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
--- Two ADD COLUMNs, nullable with no default: ACCESS EXCLUSIVE for a catalogue
--- change, no rewrite and no scan. Replacing the trigger takes SHARE ROW
--- EXCLUSIVE on event_attendees. The rest is function DDL.
+-- Three ADD COLUMNs, nullable or with a constant default: ACCESS EXCLUSIVE for
+-- a catalogue change, no rewrite. refund_attempt's CHECK scans event_orders, a
+-- small table, once. DROP POLICY takes the same lock on it. Replacing the
+-- triggers takes SHARE ROW EXCLUSIVE on event_attendees and event_orders. The
+-- rest is function DDL.
 
 set local lock_timeout = '5s';
 
@@ -38,9 +48,73 @@ comment on column public.webhook_events.processing_until is
 alter table public.event_orders add column refund_owed_at timestamptz;
 
 comment on column public.event_orders.refund_owed_at is
-  'Set by stripe-events-webhook when this paid order bought no seat, so its '
-  'money goes back. event_orders_owed_refund retries it until it lands '
+  'Set when it is decided that this order''s money goes back, before the refund '
+  'is tried. event_orders_owed_refund lists the order until it lands '
   '(decisions § 3406).';
+
+alter table public.event_orders
+  add column refund_attempt integer not null default 0 check (refund_attempt >= 0);
+
+comment on column public.event_orders.refund_attempt is
+  'Which Stripe idempotency key the next refund uses. Moves on only after Stripe '
+  'answered the last one with an error it saved (decisions § 3406).';
+
+drop policy "buyer initiates refund on own paid order" on public.event_orders;
+
+-- Body from 20271111000001 without the buyer's stamp: the organiser's move of an
+-- order's date is now the one write a client request can cause.
+create or replace function public.lock_event_order_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text := coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
+    ''
+  );
+begin
+  if v_role = 'service_role'
+     or (v_role = '' and session_user in ('postgres', 'supabase_admin')) then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE'
+     and coalesce(current_setting('threkir.event_reschedule', true), '') = old.event_id::text
+     and to_jsonb(new) - 'instance_start' = to_jsonb(old) - 'instance_start' then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    raise exception 'event_orders is service-role-only (webhook is the sole writer)'
+      using errcode = '42501';
+  end if;
+
+  if old.status is distinct from new.status then
+    raise exception 'event_orders.status is read-only for non-service-role callers'
+      using errcode = '42501';
+  end if;
+
+  if to_jsonb(new) is distinct from to_jsonb(old) then
+    raise exception 'event_orders is service-role-only'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace trigger notify_event_cancel_late_payer
+  after update of status on public.event_orders
+  for each row
+  when (old.status in ('pending', 'canceled', 'failed') and new.status = 'paid')
+  execute function public.notify_event_cancel_late_payer();
+
+comment on function public.notify_event_cancel_late_payer() is
+  'Tell a buyer whose payment completed on an already-cancelled occurrence that '
+  'it is being refunded: one refunded event_cancel row per buyer per '
+  'occurrence, when an unpaid order becomes paid. decisions § 1852, § 3406.';
 
 -- Body from 20270726000001 plus refund_owed_at.
 create or replace function public.event_orders_owed_refund(p_limit integer)

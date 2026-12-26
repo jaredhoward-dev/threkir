@@ -13,7 +13,7 @@
 --   * the new trigger function is definer, path-pinned and not client-callable.
 
 begin;
-select plan(14);
+select plan(16);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -143,6 +143,23 @@ select is(
   (select count(*)::int from notifications
    where kind = 'event_cancel' and user_id = 'aaaa7729-0000-0000-0000-000000000007'),
   0, 'a payment on an occurrence that is still on announces no cancel');
+
+-- ── a payment that lands after the order was given up ──
+delete from notifications where kind = 'event_cancel' and user_id = 'aaaa7729-0000-0000-0000-000000000005';
+update event_orders set status = 'canceled' where id = 'dddd7729-0000-0000-0000-000000000004';
+update event_orders set status = 'paid' where id = 'dddd7729-0000-0000-0000-000000000004';
+select is(
+  (select array_agg(refunded) from notifications
+   where kind = 'event_cancel' and user_id = 'aaaa7729-0000-0000-0000-000000000005'),
+  array[true], 'a payment on an expired order for a cancelled occurrence is told too');
+
+delete from notifications where kind = 'event_cancel' and user_id = 'aaaa7729-0000-0000-0000-000000000005';
+update event_orders set status = 'failed' where id = 'dddd7729-0000-0000-0000-000000000005';
+update event_orders set status = 'paid' where id = 'dddd7729-0000-0000-0000-000000000005';
+select is(
+  (select array_agg(refunded) from notifications
+   where kind = 'event_cancel' and user_id = 'aaaa7729-0000-0000-0000-000000000005'),
+  array[true], 'and so is one on a failed order');
 
 -- ── the boundary ──
 select is(

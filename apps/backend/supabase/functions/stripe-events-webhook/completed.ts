@@ -6,7 +6,7 @@
 /// database client and a fake refund transport: the settlement gate, the
 /// `pending -> paid` CAS, the cancelled-occurrence reads on both sides of it,
 /// the refund that branch issues, the capacity recheck and the seat. index.ts
-/// passes the real Stripe key and `stripeRestRefundCreator`; nothing here reads
+/// passes the real Stripe key and `stripeRestRefunds`; nothing here reads
 /// the environment or reaches the network.
 ///
 /// Keep this file free of a value import of Stripe, for the reason
@@ -15,10 +15,11 @@
 import type { DbClient } from '../_shared/database.ts';
 import { capacityDecision } from '../events-checkout/lib.ts';
 import {
-  type CreateRefund,
+  markRefundOwed,
   type RefundableOrder,
   refundOrder,
-  refundSecondPayment,
+  refundUnrecordedPayment,
+  type StripeRefunds,
 } from '../events-cancel/refund.ts';
 import {
   attendeeRowFromSession,
@@ -32,7 +33,7 @@ import {
 /// from it.
 export interface CancelledOccurrenceRefunds {
   stripeSecretKey: string | null;
-  transport: (stripeSecretKey: string) => CreateRefund;
+  transport: (stripeSecretKey: string) => StripeRefunds;
 }
 
 export async function handleCompleted(
@@ -76,13 +77,18 @@ export async function handleCompleted(
     return Response.json({ ok: false, error: 'order_read_failed' }, { status: 500 });
   }
   if (!order) {
-    console.error('checkout.session.completed for unknown order');
-    return Response.json({ ok: true, skipped: 'unknown_order' });
+    // The buyer erased their account while paying, and the order went with it.
+    // Nobody can be seated, so the money goes back.
+    if (session.paymentIntentId === null) {
+      console.error('checkout.session.completed for unknown order, no payment');
+      return Response.json({ ok: true, skipped: 'unknown_order' });
+    }
+    return await returnUnrecordedPayment(attendee.order_id, session.paymentIntentId, refunds, 'unknown_order');
   }
 
   const paymentIntent = session.paymentIntentId;
   if (isSecondPayment(order.stripe_payment_intent_id, paymentIntent)) {
-    return await returnSecondPayment(order.id, paymentIntent, refunds);
+    return await returnUnrecordedPayment(order.id, paymentIntent, refunds, 'second_payment');
   }
 
   if (isSeatBearing(order.status)) {
@@ -139,7 +145,7 @@ export async function handleCompleted(
     }
     const kept = winner?.stripe_payment_intent_id ?? null;
     if (isSecondPayment(kept, paymentIntent)) {
-      return await returnSecondPayment(order.id, paymentIntent, refunds);
+      return await returnUnrecordedPayment(order.id, paymentIntent, refunds, 'second_payment');
     }
     // Another delivery of this same payment has it, and answers for it.
     if (kept !== null) return Response.json({ ok: true, skipped: 'cas_lost' });
@@ -170,27 +176,24 @@ function isSecondPayment(kept: string | null, arrived: string | null): arrived i
   return kept !== null && arrived !== null && kept !== arrived;
 }
 
-/// The buyer paid two sessions of one order. The first payment is the order's;
-/// this one buys nothing, so it goes straight back. Nothing records it but this
-/// event, so anything short of done is a 500 and Stripe asks again.
-async function returnSecondPayment(
+/// A payment with no order row of its own: the buyer paid two sessions of one
+/// order and the first payment is the order's, or the order is gone. It buys
+/// nothing, so it goes straight back. Nothing records it but this event, so
+/// anything short of done is a 500 and Stripe asks again.
+async function returnUnrecordedPayment(
   orderId: string,
   paymentIntent: string,
   refunds: CancelledOccurrenceRefunds,
+  why: 'second_payment' | 'unknown_order',
 ): Promise<Response> {
-  console.error('SECOND PAYMENT on one order; refunding it. order:', orderId);
+  console.error(`UNRECORDED PAYMENT (${why}); refunding it. order:`, orderId);
   const result = refunds.stripeSecretKey
-    ? await refundSecondPayment(refunds.transport(refunds.stripeSecretKey), orderId, paymentIntent)
+    ? await refundUnrecordedPayment(refunds.transport(refunds.stripeSecretKey), orderId, paymentIntent)
     : null;
   if (result === null || result.outcome === 'failed') {
-    return Response.json({ ok: false, error: 'second_payment_refund_failed' }, { status: 500 });
+    return Response.json({ ok: false, error: `${why}_refund_failed` }, { status: 500 });
   }
-  return Response.json({
-    ok: true,
-    second_payment: true,
-    refund: result.outcome,
-    order_id: orderId,
-  });
+  return Response.json({ ok: true, [why]: true, refund: result.outcome, order_id: orderId });
 }
 
 interface PaidOrder {
@@ -310,7 +313,9 @@ async function seatPaidOrder(
 
     const outcome = await writeSeat(service, order, instanceStart);
     if (outcome instanceof Response) return outcome;
-    if (outcome === 'unseatable') return await returnUnseatableOrder(service, order, refunds);
+    if (outcome === 'unseatable') {
+      return await refundUnseated(service, refundable(order), refunds, UNSEATABLE);
+    }
 
     const { data: now, error: nowErr } = await service
       .from('event_orders')
@@ -423,29 +428,6 @@ async function writeSeat(
   return Response.json({ ok: true, seated: true, order_id: order.id });
 }
 
-/// This buyer can never be seated by this order, so the money goes back like a
-/// called-off date's (decisions § 3406). It is marked owed first: from then on
-/// the seat guard refuses the order, and the sweep retries the refund.
-async function returnUnseatableOrder(
-  service: DbClient,
-  order: PaidOrder,
-  refunds: CancelledOccurrenceRefunds,
-): Promise<Response> {
-  const { data: marked, error } = await service
-    .from('event_orders')
-    .update({ refund_owed_at: new Date().toISOString() })
-    .eq('id', order.id)
-    .eq('status', order.status)
-    .select('id')
-    .maybeSingle();
-  if (error || !marked) {
-    // A status that moved is a refund landing: the retry reads it.
-    console.error('refund owed mark failed (code):', error?.code ?? 'status_moved', 'order:', order.id);
-    return Response.json({ ok: false, error: 'order_update_failed' }, { status: 500 });
-  }
-  return await refundUnseated(service, refundable(order), refunds, UNSEATABLE);
-}
-
 /// The post-CAS cancellation read (decisions § 1839). A read error answers
 /// "not cancelled" and is logged: the sweep refunds whatever this misses.
 async function recheckOccurrenceCancelled(
@@ -483,10 +465,11 @@ const CANCELLED: UnseatedReason = {
 const UNSEATABLE: UnseatedReason = { log: 'OVERSOLD', body: { oversold: true } };
 
 /// Refund a paid order that gets no seat through the same `refundOrder` as
-/// `events-cancel`, over the SDK-free transport. Always a 200: the refund sweep
-/// is what tries again, not Stripe. An order this cannot refund stays `paid`
-/// with no `refund_initiated_at`, on a cancelled occurrence or marked
-/// `refund_owed_at`, which is what `event_orders_owed_refund` lists.
+/// `events-cancel`, over the SDK-free transport. A refund that fails is still a
+/// 200: the order is marked `refund_owed_at` first, which bars it from every
+/// seat and keeps it on the sweep's worklist even if a called-off date is put
+/// back on (decisions § 3406). Only a mark that did not land is a 500, because
+/// then nothing but Stripe's retry remembers it.
 async function refundUnseated(
   service: DbClient,
   order: RefundableOrder,
@@ -495,8 +478,10 @@ async function refundUnseated(
 ): Promise<Response> {
   const answer = (refund: string) =>
     Response.json({ ok: true, ...reason.body, refund, order_id: order.id });
+  const unmarked = () => Response.json({ ok: false, error: 'order_update_failed' }, { status: 500 });
   const stripeSecretKey = refunds.stripeSecretKey;
   if (!stripeSecretKey) {
+    if (!await markRefundOwed(service, order.id)) return unmarked();
     console.error(
       `${reason.log}: paid order seats no slot and Stripe is unset; refund owed. order:`,
       order.id,
@@ -504,6 +489,7 @@ async function refundUnseated(
     return answer('owed');
   }
   const result = await refundOrder(refunds.transport(stripeSecretKey), service, order);
+  if (result.code === 'owed_mark_failed') return unmarked();
   if (result.outcome === 'failed') {
     console.error(
       `${reason.log}: paid order seats no slot and the refund failed; refund owed. code:`,

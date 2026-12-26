@@ -8,16 +8,19 @@
 ///     while the buyer was paying, seat nothing and refund through the shared
 ///     `refundOrder` (events-cancel/refund.ts), and the same when the class
 ///     filled or the buyer already holds a paid seat; a second payment on one
-///     order is refunded too (decisions § 3406). completed.ts holds this arm.
+///     order, or one whose order is gone, is refunded too (decisions § 3406).
+///     completed.ts holds this arm, donations.ts the donation one.
 ///   checkout.session.async_payment_succeeded -> the same path, for the
 ///     delayed-notification methods whose money arrives days after the
 ///     Session completes.
 ///   checkout.session.async_payment_failed    -> CAS pending->failed; the
-///     money never came, and no seat was ever issued for it.
+///     money never came, and no seat was ever issued for it. A payment that
+///     settles after either of these two still makes the row paid.
 ///   checkout.session.expired   -> CAS pending->canceled, releasing the
 ///     soft reservation (the pending row stops counting toward capacity).
 ///   charge.refunded            -> CAS the donation or the order, releasing
-///     the seat only on a full refund (refunded.ts for the order).
+///     the seat only on a full refund (refunded.ts for the order). One that
+///     arrives before the completion finds its row by the id on the charge.
 ///   refund.failed / refund.updated / charge.refund.updated
 ///                              -> the refund-lifecycle trio. Stripe fires
 ///     charge.refunded when a refund is CREATED, so on a delayed rail the seat
@@ -48,14 +51,11 @@ import type { Database, DbClient } from '../_shared/database.ts';
 import { readTextWithLimit } from '../_shared/body_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import {
-  type Charge,
   type CheckoutSession,
   type ConnectAccount,
-  donationIdFromSession,
   donationStatusTransition,
   isDonationSession,
   isReplacedSession,
-  isPaymentSettled,
   isRefundLifecycleEvent,
   orderStatusTransition,
   parseStripeEventEnvelope,
@@ -65,19 +65,18 @@ import {
   readConnectAccount,
   readRefund,
   type Refund,
-  refundedCentsOfCharge,
   refundEventsApiEra,
   refundReversed,
-  refundScopeOfCharge,
   shouldReleaseDedupe,
   STRIPE_EVENT,
   type StripeEventEnvelope,
   verifyStripeSignature,
 } from './lib.ts';
 import { secretKey } from '../_shared/api_keys.ts';
-import { stripeRestRefundCreator } from '../events-cancel/refund.ts';
+import { stripeRestRefunds } from '../events-cancel/refund.ts';
 import { handleCompleted } from './completed.ts';
 import { claimDelivery, finishDelivery, releaseDelivery } from './delivery.ts';
+import { handleDonationCompleted, handleDonationNotPaid, handleDonationRefunded } from './donations.ts';
 import { handleOrderRefunded } from './refunded.ts';
 
 const WEBHOOK_PROVIDER = 'stripe';
@@ -165,7 +164,7 @@ async function dispatchStripeEvent(
       ? await handleDonationCompleted(service, session, event.type)
       : await handleCompleted(service, session, event.type, {
         stripeSecretKey: Deno.env.get('STRIPE_SECRET_KEY') || null,
-        transport: stripeRestRefundCreator,
+        transport: stripeRestRefunds,
       });
   }
   if (
@@ -306,198 +305,7 @@ async function recordPaymentRefund(
 // The donation ledger mirrors event_orders: status is CAS-only, the webhook is
 // the sole writer. A donation has no seat, so the completed handler just marks
 // it paid (no capacity recheck, no attendee seat).
-
-async function handleDonationCompleted(
-  service: DbClient,
-  session: CheckoutSession,
-  eventType: string,
-): Promise<Response> {
-  if (!isPaymentSettled(session.paymentStatus)) {
-    // A delayed-notification method: the Session completed, the money has not
-    // arrived. Recording the donation as paid here would put it on the
-    // charity's thermometer before it exists, and if the payment then fails
-    // nothing takes it back off.
-    console.error(
-      'donation checkout session completed unpaid; awaiting async outcome. payment_status:',
-      session.paymentStatus ?? 'absent',
-    );
-    return Response.json({ ok: true, skipped: 'payment_not_settled' });
-  }
-
-  const donationId = donationIdFromSession(session);
-  if (!donationId) {
-    console.error('donation checkout.session.completed missing donation_id');
-    return Response.json({ ok: true, skipped: 'missing_metadata' });
-  }
-
-  const { data: donation, error: readErr } = await service
-    .from('donations')
-    .select('id, status')
-    .eq('id', donationId)
-    .maybeSingle();
-  if (readErr) {
-    console.error('donation read failed (code):', readErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'donation_read_failed' }, { status: 500 });
-  }
-  if (!donation) {
-    console.error('donation checkout.session.completed for unknown donation');
-    return Response.json({ ok: true, skipped: 'unknown_donation' });
-  }
-
-  if (donationStatusTransition(donation.status, eventType) === null) {
-    return Response.json({ ok: true, skipped: 'no_transition' });
-  }
-
-  const paymentIntent = session.paymentIntentId;
-
-  // Compound match on status='pending' makes the UPDATE itself the CAS — a
-  // replayed delivery can't double-count.
-  const { data: updated, error: updErr } = await service
-    .from('donations')
-    .update({
-      status: 'paid',
-      paid_at: new Date().toISOString(),
-      stripe_payment_intent_id: paymentIntent,
-    })
-    .eq('id', donationId)
-    .eq('status', 'pending')
-    .select('id')
-    .maybeSingle();
-  if (updErr) {
-    console.error('donation paid update failed (code):', updErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'donation_update_failed' }, { status: 500 });
-  }
-  if (!updated) {
-    // Lost the CAS race to a concurrent delivery — that one recorded it.
-    return Response.json({ ok: true, skipped: 'cas_lost' });
-  }
-  return Response.json({ ok: true, donation_paid: true, donation_id: donationId });
-}
-
-async function handleDonationNotPaid(
-  service: DbClient,
-  session: CheckoutSession,
-  eventType: string,
-): Promise<Response> {
-  const donationId = donationIdFromSession(session);
-  if (!donationId) {
-    return Response.json({ ok: true, skipped: 'missing_donation_id' });
-  }
-  const { data: donation, error: readErr } = await service
-    .from('donations')
-    .select('status')
-    .eq('id', donationId)
-    .maybeSingle();
-  if (readErr) {
-    // A failed read is not "no such donation". Reporting 200 here closed the
-    // delivery for good and left the donation `pending` forever, because
-    // nothing sweeps a lapsed donation reservation.
-    console.error('donation expiry read failed (code):', readErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'donation_read_failed' }, { status: 500 });
-  }
-  if (!donation) {
-    return Response.json({ ok: true, skipped: 'unknown_donation' });
-  }
-  const next = donationStatusTransition(donation.status, eventType);
-  if (next === null) {
-    return Response.json({ ok: true, skipped: 'no_transition' });
-  }
-  const { error: updErr } = await service
-    .from('donations')
-    .update({ status: next })
-    .eq('id', donationId)
-    .eq('status', 'pending');
-  if (updErr) {
-    console.error('donation cancel update failed (code):', updErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'donation_update_failed' }, { status: 500 });
-  }
-  return Response.json({ ok: true, donation_status: next });
-}
-
-/// Returns a Response when the charge IS a donation (handled, terminally),
-/// or `null` when the charge is not a donation — the dispatcher then falls
-/// through to handleOrderRefunded. (A missing payment_intent is a donation-
-/// ledger no-op AND an event-ledger no-op, so it's terminal here too.)
-async function handleDonationRefunded(
-  service: DbClient,
-  charge: Charge,
-): Promise<Response | null> {
-  // A charge.refunded object carries the payment_intent; resolve the donation
-  // through stripe_payment_intent_id (set when the donation was marked paid).
-  const paymentIntent = charge.paymentIntentId;
-  if (!paymentIntent) {
-    return Response.json({ ok: true, skipped: 'missing_payment_intent' });
-  }
-  const { data: donation, error: readErr } = await service
-    .from('donations')
-    .select('id, status, amount_cents')
-    .eq('stripe_payment_intent_id', paymentIntent)
-    .maybeSingle();
-  if (readErr) {
-    // A failed read is not "not a donation". Falling through on it handed the
-    // charge to the event-order path, which found no order either and answered
-    // 200 — so a transient database error looked to Stripe like a refund we had
-    // processed, and no retry ever came.
-    console.error('donation refund read failed (code):', readErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'donation_read_failed' }, { status: 500 });
-  }
-  if (!donation) {
-    // Not a donation charge — fall through to the paid-event refund path.
-    return null;
-  }
-  const scope = refundScopeOfCharge(charge);
-  const nextStatus = donationStatusTransition(donation.status, STRIPE_EVENT.chargeRefunded, scope);
-  if (nextStatus === null) {
-    return Response.json({ ok: true, skipped: 'no_transition' });
-  }
-  const refundedCents = refundedCentsOfCharge(charge, donation.amount_cents, scope);
-  if (refundedCents === null) {
-    // The charge reports no amount this column can hold. Recording the status
-    // without the amount would state that money came back and then count all
-    // of it as raised, which is the § 769 overstatement again.
-    console.error(
-      'donation refund carried no usable amount; nothing recorded. donation:',
-      donation.id,
-    );
-    return Response.json({ ok: true, skipped: 'unreadable_refund_amount' });
-  }
-
-  // Compound CAS. `.eq('status', …)` is the status we READ, not a hardcoded
-  // 'paid', so a completing refund can move a partially-refunded donation on.
-  // `.lte('refunded_cents', …)` is the second half and it is what makes two
-  // instalments order-insensitive: `amount_refunded` is a running total, so a
-  // delivery carrying a SMALLER total than the ledger already holds is a stale
-  // one and must not walk the figure back.
-  const { data: updated, error: updErr } = await service
-    .from('donations')
-    .update({
-      status: nextStatus,
-      refunded_cents: refundedCents,
-      refunded_at: new Date().toISOString(),
-    })
-    .eq('id', donation.id)
-    .eq('status', donation.status)
-    .lte('refunded_cents', refundedCents)
-    .select('id')
-    .maybeSingle();
-  if (updErr) {
-    console.error('donation refund update failed (code):', updErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'donation_update_failed' }, { status: 500 });
-  }
-  if (!updated) {
-    // Either a concurrent delivery recorded it, or this one arrived out of
-    // order carrying a smaller cumulative total than the ledger already holds.
-    return Response.json({ ok: true, skipped: 'cas_lost' });
-  }
-  if (nextStatus === 'partially_refunded') {
-    return Response.json({
-      ok: true,
-      donation_partially_refunded: true,
-      donation_id: donation.id,
-    });
-  }
-  return Response.json({ ok: true, donation_refunded: true, donation_id: donation.id });
-}
+// donations.ts holds the payment, expiry and refund arms.
 
 /// A refund the bank sent back, on the donation ledger. Mirrors
 /// handleDonationRefunded's resolve-by-payment-intent + CAS shape, and returns
