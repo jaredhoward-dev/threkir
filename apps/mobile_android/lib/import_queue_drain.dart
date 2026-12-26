@@ -17,9 +17,9 @@ const int _batchRuns = 16;
 /// goes up (`LocalRunStore.adoptImports`).
 ///
 /// One an older build saved under the id every account shares may have gone up
-/// already, so it is first looked for on the account. When the account cannot be read it keeps that id for now: the push that
-/// follows is refused if another account has it, and the next cycle asks
-/// again (decisions § 3398).
+/// already, so it is first looked for on the account. When the account cannot
+/// be read it keeps that id for now: the push that follows is refused if
+/// another account has it, and the next cycle asks again (decisions § 3398).
 Future<void> takeUpImports(ApiClient api, LocalRunStore store) async {
   final user = api.userId;
   if (user == null) return;
