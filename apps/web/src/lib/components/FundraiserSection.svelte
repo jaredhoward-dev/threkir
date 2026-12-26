@@ -30,14 +30,13 @@
 		isOwner?: boolean;
 	} = $props();
 
-	// A visitor's section is gone when the run turns out to have no fundraiser,
-	// so the run's own line (the shared view, which may be in a dialog over the
-	// page) and then the page heading stand in.
+	// A visitor's section is gone when the run turns out to have no fundraiser.
+	// The page heading stands in while it is in sight; otherwise, and in the
+	// shared run's dialog, focus goes to the nearest heading.
 	const AFTER_LOAD = [
 		'[data-testid="fundraiser-section-load-error"] button',
 		'.fundraiser-section h3',
 		'[data-testid="fundraiser-create-cta"]',
-		'[data-testid="run-share-meta"]',
 		'#main-content h1'
 	];
 
