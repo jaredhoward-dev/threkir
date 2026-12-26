@@ -2,7 +2,7 @@
 // e2e build has no DSN, so this is the only place either consent path runs.
 import { before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +17,7 @@ interface FakeOptions {
 	tracesSampleRate: number;
 	replaysSessionSampleRate: number;
 	replaysOnErrorSampleRate: number;
+	enabled?: boolean;
 	beforeSend(event: FakeEvent): FakeEvent | null;
 }
 
@@ -48,6 +49,7 @@ const STUBS: Record<string, string> = {
 			w.inits.push(options);
 			window.addEventListener('error', (e) => capture(e.error));
 		};
+		export const getClient = () => ({ getOptions: () => w.inits.at(-1) });
 		export const handleErrorWithSentry = () => (input) => capture(input.error);`,
 	consent: `${W}
 		export const hasAcceptedConsent = () => w.consent;
@@ -132,6 +134,35 @@ test('withdrawing consent stops both kinds of error without a reload', async () 
 	handleError(thrown(new Error('after')));
 	window.dispatchEvent(Object.assign(new Event('error'), { error: new Error('after') }));
 	assert.deepEqual(world.sent, []);
+});
+
+test('withdrawing consent shuts the client off for traces as well, and accepting again opens it', async () => {
+	await loadPage();
+	await settled();
+	const [options] = world.inits;
+	assert.equal(options.enabled, true);
+	world.consent = false;
+	assert.equal(options.enabled, false);
+	world.consent = true;
+	assert.equal(options.enabled, true);
+});
+
+test('the installed SDK sends nothing while `enabled` reads false', async () => {
+	const from = createRequire(createRequire(import.meta.url).resolve('@sentry/node'));
+	const { Client } = from('@sentry/core') as {
+		Client: { prototype: { sendEnvelope(envelope: unknown): Promise<unknown> } };
+	};
+	let enabled = true;
+	const sent: unknown[] = [];
+	const client = Object.assign(Object.create(Client.prototype) as typeof Client.prototype, {
+		_options: Object.defineProperty({}, 'enabled', { get: () => enabled }),
+		_transport: { send: async (envelope: unknown) => sent.push(envelope) },
+		_hooks: {},
+	});
+	await client.sendEnvelope('a trace');
+	enabled = false;
+	await client.sendEnvelope('a trace after');
+	assert.deepEqual(sent, ['a trace']);
 });
 
 test('consent.set and reset tell the reporter about a withdrawal', () => {
