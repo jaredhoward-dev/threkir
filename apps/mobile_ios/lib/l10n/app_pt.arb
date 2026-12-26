@@ -915,7 +915,7 @@
   "historySyncPartial": "{synced}/{total} sincronizadas. {error}",
   "historySyncTrackFailed": "{count, plural, one{Não foi possível enviar o mapa de {count} corrida.} other{Não foi possível enviar os mapas de {count} corridas.}}",
   "historySyncImportsWaiting": "{count, plural, one{{count} corrida importada está à espera, porque a app não conseguiu verificar se já está na sua conta.} other{{count} corridas importadas estão à espera, porque a app não conseguiu verificar se já estão na sua conta.}}",
-  "historySyncRefused": "{count, plural, one{O servidor não aceitou {count} corrida. Se continuar a acontecer, abra a corrida e verifique os seus dados.} other{O servidor não aceitou {count} corridas. Se continuar a acontecer, abra cada corrida e verifique os seus dados.}}",
+  "historySyncRefused": "{count, plural, one{O servidor não aceitou {count} corrida. Se continuar a acontecer, abra a corrida e verifique os dados dela.} other{O servidor não aceitou {count} corridas. Se continuar a acontecer, abra cada corrida e verifique os dados dela.}}",
   "historySyncUnconfirmed": "{count, plural, one{{count} corrida foi enviada, mas a app não conseguiu verificar se chegou.} other{{count} corridas foram enviadas, mas a app não conseguiu verificar se chegaram.}}",
   "historySyncUnsent": "{count, plural, one{{count} corrida ainda não foi enviada.} other{{count} corridas ainda não foram enviadas.}}",
   "historySyncSeveralReasons": "{count, plural, one{{count} corrida ainda está à espera de ser enviada.} other{{count} corridas ainda estão à espera de ser enviadas, por motivos diferentes.}}",

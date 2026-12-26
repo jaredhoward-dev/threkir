@@ -3623,9 +3623,9 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'O servidor não aceitou $count corridas. Se continuar a acontecer, abra cada corrida e verifique os seus dados.',
+          'O servidor não aceitou $count corridas. Se continuar a acontecer, abra cada corrida e verifique os dados dela.',
       one:
-          'O servidor não aceitou $count corrida. Se continuar a acontecer, abra a corrida e verifique os seus dados.',
+          'O servidor não aceitou $count corrida. Se continuar a acontecer, abra a corrida e verifique os dados dela.',
     );
     return '$_temp0';
   }
