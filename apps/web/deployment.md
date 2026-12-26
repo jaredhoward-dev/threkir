@@ -324,7 +324,7 @@ A subscription is stored per device on `user_device_settings.prefs.push_subscrip
 | Lambda logs | CloudWatch Logs (per Lambda — `/aws/lambda/web-coach-prod`, `/aws/lambda/web-generate-route-prod`, the two share Lambdas) | every invocation, structured JSON, source-mapped errors |
 | Lambda metrics | CloudWatch — `Errors`, `Duration` (p50/p95/p99), `ConcurrentExecutions`, `Throttles`, `InitDuration` (cold-start latency) | tied to alarms |
 | Web Vitals | client-side via `@sentry/sveltekit` performance monitoring | LCP, CLS, INP, page views |
-| Client errors | Sentry (frontend project) | bundled via `@sentry/sveltekit`, source-mapped |
+| Client errors | Sentry (frontend project) | `@sentry/sveltekit` in its own chunk, downloaded only after the reader accepts error reporting (decisions § 3410), source-mapped |
 | Server errors | Sentry (server) — bundled into the coach Lambda | grouped exceptions on coach failures |
 | Coach usage | Anthropic console | per-key spend, request rate, model mix |
 
