@@ -42,7 +42,9 @@
 	import StravaGrantDialog from '#lib/components/StravaGrantDialog.svelte';
 	import StravaImportResult from '#lib/components/StravaImportResult.svelte';
 	import ImportFailureReport from '#lib/components/ImportFailureReport.svelte';
+	import ImportMapNotes from '#lib/components/ImportMapNotes.svelte';
 	import { newImportFailureLog, type ImportFailureLog } from '#lib/integrations/import_failures.ts';
+	import { newMapReport, type MapReport } from '#lib/integrations/import_maps.ts';
 	import { importRefusalMessage } from '#lib/i18n/import_refusal_message.ts';
 	import {
 		CONNECT_INTEGRATIONS,
@@ -293,6 +295,7 @@
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
 	let garminTrashed = $state(0);
+	let garminMaps = $state<MapReport | null>(null);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
 
@@ -306,9 +309,10 @@
 		if (!file) return;
 		garminError = '';
 		garminFailures = null;
+		garminMaps = null;
 		garminHeartRateDropped = 0;
 		garminTrashed = 0;
-		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), currentName: m('settingsIntegrations.readingFile') };
+		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
 			const result = await importGarminBundle(file, (p) => {
@@ -322,6 +326,9 @@
 			);
 			garminHeartRateDropped = result.heartRateDropped ?? 0;
 			garminTrashed = result.trashed ?? 0;
+			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
+				garminMaps = result;
+			}
 			if (result.hrZonesImported) {
 				showToast(m('settingsIntegrations.garminHrZonesImported'), 'success');
 			}
@@ -654,6 +661,14 @@
 				/>
 			{/if}
 			<RunsInTrashNote count={garminTrashed} />
+			{#if garminMaps}
+				<div class="garmin-maps" role="status" data-testid="garmin-import-maps">
+					{#if garminMaps.filledMaps > 0}
+						<p>{m('settingsIntegrations.stravaResultFilledMaps', { count: garminMaps.filledMaps })}</p>
+					{/if}
+					<ImportMapNotes report={garminMaps} testid="garmin-import" />
+				</div>
+			{/if}
 			{#if garminError}
 				<p class="zip-error" role="alert">{garminError}</p>
 			{/if}
@@ -992,6 +1007,16 @@
 		cursor: pointer;
 	}
 	.zip-btn:hover { filter: brightness(1.05); }
+	.garmin-maps {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		margin-top: var(--space-md);
+		font-size: 0.85rem;
+	}
+	.garmin-maps p {
+		margin: 0;
+	}
 	.zip-error {
 		margin: var(--space-sm) 0 0;
 		font-size: 0.85rem;

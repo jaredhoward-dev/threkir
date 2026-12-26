@@ -548,6 +548,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultPhotosHeld(int count, String action) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランは、地図が大きすぎてアカウントに保存できないため、写真をまだ追加できません。各ランを開いて「$action」をタップし、そのあと同じファイルをもう一度選ぶと、写真が追加されます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

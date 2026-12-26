@@ -58,7 +58,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.service,
+        listenable: widget.service.resultChanges,
         builder: (context, _) {
           final p = widget.service.progress;
           return switch (p.phase) {
@@ -118,6 +118,8 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     final unreadable = widget.service.unreadableMaps;
     final tooLarge = widget.service.tooLargeMaps;
     final missing = widget.service.missingMaps.total;
+    final missingPhotos = widget.service.missingPhotos;
+    final photosHeld = widget.service.photosHeldByMap;
     final lines = <String>[
       if (first != null && last != null)
         l10n.importResultDates(formatDateMed(first.toLocal(), tag),
@@ -127,8 +129,9 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
       if (p.filledPhotos > 0) l10n.importResultFilledPhotos(p.filledPhotos),
       if (p.leftOutTotal > 0) l10n.importResultLeftOut(_kinds(l10n, p.leftOut)),
       if (photos > 0) l10n.importResultPhotos(photos),
-      if (p.missingPhotos > 0)
-        l10n.importResultMissingPhotos(p.missingPhotos),
+      if (missingPhotos > 0) l10n.importResultMissingPhotos(missingPhotos),
+      if (photosHeld > 0)
+        l10n.importResultPhotosHeld(photosHeld, l10n.runDetailBlockedDropTrack),
       if (toUpload > 0) l10n.importResultToUpload(toUpload),
       if (p.added > 0) l10n.importResultPrivate,
     ];

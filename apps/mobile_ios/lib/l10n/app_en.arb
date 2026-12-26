@@ -698,6 +698,19 @@
       }
     }
   },
+  "importResultPhotosHeld": "{count, plural, one{1 run has photos that are waiting, because its map is too large to save to your account. Open the run and tap “{action}”. Then choose the same file again to add its photos.} other{{count} runs have photos that are waiting, because their maps are too large to save to your account. Open each run and tap “{action}”. Then choose the same file again to add their photos.}}",
+  "@importResultPhotosHeld": {
+    "description": "New runs from a Strava archive that wait on the phone because their map is too large, and have photos in the archive. The photos can only be added after the runner opens the run and uploads it without its map",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "action": {
+        "type": "String",
+        "description": "The button on the run that uploads it without its map (runDetailBlockedDropTrack)"
+      }
+    }
+  },
   "importResultUnreadableMaps": "{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}",
   "@importResultUnreadableMaps": {
     "description": "Runs a Strava archive import added without a map because their own file in the archive would not unpack",

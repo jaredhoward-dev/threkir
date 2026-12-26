@@ -48,6 +48,54 @@
 		"name": null
 	},
 	{
+		"label": "gpx: every element prefixed",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\n<gpx:gpx version=\"1.1\" creator=\"x\" xmlns:gpx=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><gpx:trk><gpx:name>Loop</gpx:name><gpx:trkseg><gpx:trkpt lat=\"51.500\" lon=\"-0.1278\"><gpx:extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></gpx:extensions></gpx:trkpt><gpx:trkpt lat=\"51.501\" lon=\"-0.1278\"><gpx:extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></gpx:extensions></gpx:trkpt><gpx:trkpt lat=\"51.502\" lon=\"-0.1278\"><gpx:extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></gpx:extensions></gpx:trkpt></gpx:trkseg></gpx:trk></gpx:gpx>",
+		"name": "Loop"
+	},
+	{
+		"label": "gpx: every element prefixed, prefix undeclared",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\n<gpx:gpx version=\"1.1\" creator=\"x\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><gpx:trk><gpx:name>Loop</gpx:name><gpx:trkseg><gpx:trkpt lat=\"51.500\" lon=\"-0.1278\"><gpx:extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></gpx:extensions></gpx:trkpt><gpx:trkpt lat=\"51.501\" lon=\"-0.1278\"><gpx:extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></gpx:extensions></gpx:trkpt><gpx:trkpt lat=\"51.502\" lon=\"-0.1278\"><gpx:extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></gpx:extensions></gpx:trkpt></gpx:trkseg></gpx:trk></gpx:gpx>",
+		"name": "Loop"
+	},
+	{
+		"label": "gpx: text left over after the root element",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\n<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><trk><name>Loop</name><trkseg><trkpt lat=\"51.500\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.501\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.502\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt></trkseg></trk></gpx> left over & > more\n",
+		"name": "Loop"
+	},
+	{
+		"label": "gpx: text left over between comments after the root element",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\n<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><trk><name>Loop</name><trkseg><trkpt lat=\"51.500\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.501\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.502\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt></trkseg></trk></gpx><!-- a --> left over <!-- b -->",
+		"name": "Loop"
+	},
+	{
+		"label": "gpx: text ahead of the root element",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\nleft over & more\n<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><trk><name>Loop</name><trkseg><trkpt lat=\"51.500\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.501\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.502\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt></trkseg></trk></gpx>",
+		"name": "Loop"
+	},
+	{
+		"label": "gpx: a second document after the root element",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\n<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><trk><name>Loop</name><trkseg><trkpt lat=\"51.500\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.501\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.502\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt></trkseg></trk></gpx>\n<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><trk><name>Loop</name><trkseg><trkpt lat=\"51.500\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.501\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.502\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt></trkseg></trk></gpx>",
+		"name": null
+	},
+	{
+		"label": "gpx: closing tags left over after the root element",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\n<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><trk><name>Loop</name><trkseg><trkpt lat=\"51.500\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.501\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.502\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>142</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt></trkseg></trk></gpx></trk></gpx>",
+		"name": null
+	},
+	{
+		"label": "gpx: cut off part-way with text after it",
+		"format": "gpx",
+		"xml": "<?xml version=\"1.0\"?>\n<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"><trk><name>Loop</name><trkseg><trkpt lat=\"51.500\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>140</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\"51.501\" lon=\"-0.1278\"><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt><trkpt lat=\" left over",
+		"name": null
+	},
+	{
 		"label": "tcx: raw ampersand in a name",
 		"format": "tcx",
 		"xml": "<?xml version=\"1.0\"?>\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.502</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>142</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint></Track></Lap><Notes>Rock & Roll &nbsp; 5K & more</Notes></Activity></Activities></TrainingCenterDatabase>",
@@ -96,6 +144,54 @@
 		"name": null
 	},
 	{
+		"label": "tcx: every element prefixed",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\n<tcx:TrainingCenterDatabase xmlns:tcx=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><tcx:Activities><tcx:Activity Sport=\"Running\"><tcx:Lap StartTime=\"2019-03-10T01:15:00Z\"><tcx:Track><tcx:Trackpoint><tcx:Position><tcx:LatitudeDegrees>51.500</tcx:LatitudeDegrees><tcx:LongitudeDegrees>-0.1278</tcx:LongitudeDegrees></tcx:Position><tcx:HeartRateBpm><tcx:Value>140</tcx:Value></tcx:HeartRateBpm><tcx:Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></tcx:Extensions></tcx:Trackpoint><tcx:Trackpoint><tcx:Position><tcx:LatitudeDegrees>51.501</tcx:LatitudeDegrees><tcx:LongitudeDegrees>-0.1278</tcx:LongitudeDegrees></tcx:Position><tcx:HeartRateBpm><tcx:Value>141</tcx:Value></tcx:HeartRateBpm><tcx:Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></tcx:Extensions></tcx:Trackpoint><tcx:Trackpoint><tcx:Position><tcx:LatitudeDegrees>51.502</tcx:LatitudeDegrees><tcx:LongitudeDegrees>-0.1278</tcx:LongitudeDegrees></tcx:Position><tcx:HeartRateBpm><tcx:Value>142</tcx:Value></tcx:HeartRateBpm><tcx:Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></tcx:Extensions></tcx:Trackpoint></tcx:Track></tcx:Lap><tcx:Notes>Loop</tcx:Notes></tcx:Activity></tcx:Activities></tcx:TrainingCenterDatabase>",
+		"name": "Loop"
+	},
+	{
+		"label": "tcx: every element prefixed, prefix undeclared",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\n<tcx:TrainingCenterDatabase xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><tcx:Activities><tcx:Activity Sport=\"Running\"><tcx:Lap StartTime=\"2019-03-10T01:15:00Z\"><tcx:Track><tcx:Trackpoint><tcx:Position><tcx:LatitudeDegrees>51.500</tcx:LatitudeDegrees><tcx:LongitudeDegrees>-0.1278</tcx:LongitudeDegrees></tcx:Position><tcx:HeartRateBpm><tcx:Value>140</tcx:Value></tcx:HeartRateBpm><tcx:Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></tcx:Extensions></tcx:Trackpoint><tcx:Trackpoint><tcx:Position><tcx:LatitudeDegrees>51.501</tcx:LatitudeDegrees><tcx:LongitudeDegrees>-0.1278</tcx:LongitudeDegrees></tcx:Position><tcx:HeartRateBpm><tcx:Value>141</tcx:Value></tcx:HeartRateBpm><tcx:Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></tcx:Extensions></tcx:Trackpoint><tcx:Trackpoint><tcx:Position><tcx:LatitudeDegrees>51.502</tcx:LatitudeDegrees><tcx:LongitudeDegrees>-0.1278</tcx:LongitudeDegrees></tcx:Position><tcx:HeartRateBpm><tcx:Value>142</tcx:Value></tcx:HeartRateBpm><tcx:Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></tcx:Extensions></tcx:Trackpoint></tcx:Track></tcx:Lap><tcx:Notes>Loop</tcx:Notes></tcx:Activity></tcx:Activities></tcx:TrainingCenterDatabase>",
+		"name": "Loop"
+	},
+	{
+		"label": "tcx: text left over after the root element",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.502</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>142</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint></Track></Lap><Notes>Loop</Notes></Activity></Activities></TrainingCenterDatabase> left over & > more\n",
+		"name": "Loop"
+	},
+	{
+		"label": "tcx: text left over between comments after the root element",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.502</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>142</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint></Track></Lap><Notes>Loop</Notes></Activity></Activities></TrainingCenterDatabase><!-- a --> left over <!-- b -->",
+		"name": "Loop"
+	},
+	{
+		"label": "tcx: text ahead of the root element",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\nleft over & more\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.502</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>142</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint></Track></Lap><Notes>Loop</Notes></Activity></Activities></TrainingCenterDatabase>",
+		"name": "Loop"
+	},
+	{
+		"label": "tcx: a second document after the root element",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.502</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>142</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint></Track></Lap><Notes>Loop</Notes></Activity></Activities></TrainingCenterDatabase>\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.502</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>142</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint></Track></Lap><Notes>Loop</Notes></Activity></Activities></TrainingCenterDatabase>",
+		"name": null
+	},
+	{
+		"label": "tcx: closing tags left over after the root element",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.502</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>142</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint></Track></Lap><Notes>Loop</Notes></Activity></Activities></TrainingCenterDatabase></Activities></TrainingCenterDatabase>",
+		"name": null
+	},
+	{
+		"label": "tcx: cut off part-way with text after it",
+		"format": "tcx",
+		"xml": "<?xml version=\"1.0\"?>\n<TrainingCenterDatabase xmlns=\"http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2\" xmlns:ns3=\"http://www.garmin.com/xmlschemas/ActivityExtension/v2\"><Activities><Activity Sport=\"Running\"><Lap StartTime=\"2019-03-10T01:15:00Z\"><Track><Trackpoint><Position><LatitudeDegrees>51.500</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees>51.501</LatitudeDegrees><LongitudeDegrees>-0.1278</LongitudeDegrees></Position><HeartRateBpm><Value>141</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed></ns3:TPX></Extensions></Trackpoint><Trackpoint><Position><LatitudeDegrees> left over",
+		"name": null
+	},
+	{
 		"label": "kml: raw ampersand in a name",
 		"format": "kml",
 		"xml": "<?xml version=\"1.0\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Rock & Roll &nbsp; 5K & more</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</coordinates></LineString></Placemark></Document></kml>",
@@ -141,6 +237,54 @@
 		"label": "kml: cut off part-way and padded with NUL",
 		"format": "kml",
 		"xml": "<?xml version=\"1.0\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+		"name": null
+	},
+	{
+		"label": "kml: every element prefixed",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\n<kml:kml xmlns:kml=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><kml:Document><kml:Placemark><kml:name>Loop</kml:name><kml:LineString><gx:altitudeOffset>0</gx:altitudeOffset><kml:coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</kml:coordinates></kml:LineString></kml:Placemark></kml:Document></kml:kml>",
+		"name": "Loop"
+	},
+	{
+		"label": "kml: every element prefixed, prefix undeclared",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\n<kml:kml xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><kml:Document><kml:Placemark><kml:name>Loop</kml:name><kml:LineString><gx:altitudeOffset>0</gx:altitudeOffset><kml:coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</kml:coordinates></kml:LineString></kml:Placemark></kml:Document></kml:kml>",
+		"name": "Loop"
+	},
+	{
+		"label": "kml: text left over after the root element",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</coordinates></LineString></Placemark></Document></kml> left over & > more\n",
+		"name": "Loop"
+	},
+	{
+		"label": "kml: text left over between comments after the root element",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</coordinates></LineString></Placemark></Document></kml><!-- a --> left over <!-- b -->",
+		"name": "Loop"
+	},
+	{
+		"label": "kml: text ahead of the root element",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\nleft over & more\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</coordinates></LineString></Placemark></Document></kml>",
+		"name": "Loop"
+	},
+	{
+		"label": "kml: a second document after the root element",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</coordinates></LineString></Placemark></Document></kml>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</coordinates></LineString></Placemark></Document></kml>",
+		"name": null
+	},
+	{
+		"label": "kml: closing tags left over after the root element",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278,51.502</coordinates></LineString></Placemark></Document></kml></Document></kml>",
+		"name": null
+	},
+	{
+		"label": "kml: cut off part-way with text after it",
+		"format": "kml",
+		"xml": "<?xml version=\"1.0\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><Document><Placemark><name>Loop</name><LineString><gx:altitudeOffset>0</gx:altitudeOffset><coordinates>-0.1278,51.500 -0.1278,51.501 -0.1278, left over",
 		"name": null
 	}
 ]

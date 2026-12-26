@@ -632,6 +632,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultPhotosHeld(int count, String action) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont des photos en attente, car leurs cartes sont trop volumineuses pour être enregistrées dans votre compte. Ouvrez chaque course et touchez « $action ». Choisissez ensuite à nouveau le même fichier pour ajouter leurs photos.',
+      one:
+          '$count course a des photos en attente, car sa carte est trop volumineuse pour être enregistrée dans votre compte. Ouvrez la course et touchez « $action ». Choisissez ensuite à nouveau le même fichier pour ajouter ses photos.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

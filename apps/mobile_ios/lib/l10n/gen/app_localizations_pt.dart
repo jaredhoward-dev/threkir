@@ -637,6 +637,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultPhotosHeld(int count, String action) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas têm fotografias à espera, porque os mapas delas são demasiado grandes para serem guardados na sua conta. Abra cada corrida e toque em «$action». Depois, escolha novamente o mesmo ficheiro para adicionar as fotografias.',
+      one:
+          '$count corrida tem fotografias à espera, porque o mapa dela é demasiado grande para ser guardado na sua conta. Abra a corrida e toque em «$action». Depois, escolha novamente o mesmo ficheiro para adicionar as fotografias.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -29584,6 +29597,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
           'Faltam fotos em $count corridas. Escolha o mesmo arquivo de novo para adicioná-las.',
       one:
           'Faltam fotos em $count corrida. Escolha o mesmo arquivo de novo para adicioná-las.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultPhotosHeld(int count, String action) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas têm fotos esperando, porque os mapas delas são grandes demais para serem salvos na sua conta. Abra cada corrida e toque em “$action”. Depois, escolha o mesmo arquivo de novo para adicionar as fotos.',
+      one:
+          '$count corrida tem fotos esperando, porque o mapa dela é grande demais para ser salvo na sua conta. Abra a corrida e toque em “$action”. Depois, escolha o mesmo arquivo de novo para adicionar as fotos.',
     );
     return '$_temp0';
   }
