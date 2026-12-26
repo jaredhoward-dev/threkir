@@ -10357,6 +10357,7 @@ export type Database = {
           duration_s: number
           from_routine_id: string
           id: string
+          logged_by_connected_app: boolean
           notes: string
           notes_withheld: boolean
           set_count: number
@@ -10636,6 +10637,15 @@ export type Database = {
         Args: { p_id: string }
         Returns: {
           id: string
+          restorable_until: string
+          started_at: string
+        }[]
+      }
+      mcp_undo_manual_run: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          repeated: boolean
           restorable_until: string
           started_at: string
         }[]

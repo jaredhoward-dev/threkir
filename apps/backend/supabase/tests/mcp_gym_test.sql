@@ -20,7 +20,7 @@
 --   9. The flag is in mcp_tool_flags(); anon and authenticated cannot call
 --      the functions.
 begin;
-select plan(45);
+select plan(46);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -81,6 +81,8 @@ select ok((select notes_withheld from mcp_gym_workouts(now() - interval '30 days
   'and flagged as withheld');
 select is((select from_routine_id from mcp_gym_workouts(now() - interval '30 days', now() + interval '1 day')),
   '3f100000-0000-4000-8000-000000000201'::uuid, 'the routine it was done from is named');
+select is((select logged_by_connected_app from mcp_gym_workouts(now() - interval '30 days', now() + interval '1 day')), false,
+  'a workout the runner logged is not marked as a connected app''s');
 select is((select count(*)::integer from mcp_gym_workouts(now() - interval '1 day', now() + interval '1 day')), 0,
   'the window is honoured');
 select ok(not ('metadata' = any ((select p.proargnames from pg_proc p

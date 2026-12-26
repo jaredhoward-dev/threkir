@@ -16,7 +16,7 @@
 --   7. The daily cap, the switch off and a revoked connection refuse.
 --   8. Only mcp_connector and service_role may call the two functions.
 begin;
-select plan(61);
+select plan(62);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -148,6 +148,7 @@ select is((select title from gym_workouts where id = (select v from ids where k 
 select pg_temp.act_as('app');
 set local role mcp_connector;
 select is((select count(*)::integer from mcp_gym_workouts('2024-03-01', '2024-03-03')), 2, 'list_gym_workouts reads both back');
+select ok((select bool_and(logged_by_connected_app) from mcp_gym_workouts('2024-03-01', '2024-03-03')), 'and says a connected app logged them');
 
 -- ── 3. Retry ──
 select is((select row(id, repeated)::text from mcp_log_gym_workout('{

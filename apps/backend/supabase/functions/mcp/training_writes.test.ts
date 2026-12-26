@@ -4,6 +4,7 @@ import {
   isTimestampWithOffset,
   manualRunPayload,
   manualRunText,
+  manualRunUndoText,
   runVisibility,
   TrainingWriteError,
   trainingWriteErrorText,
@@ -28,6 +29,7 @@ interface Opts {
   writes?: 'absent';
   fail?: Error;
   repeated?: boolean;
+  page?: number;
 }
 
 function setup(o: Opts = {}) {
@@ -44,6 +46,13 @@ function setup(o: Opts = {}) {
         visibility: 'private' as const,
         repeated: o.repeated ?? false,
       }),
+    undoManualRun: (token, runId) =>
+      result('undo', token, [runId], {
+        run_id: runId,
+        started_at: '2026-12-17T12:30:00+00:00',
+        repeated: o.repeated ?? false,
+        restorable_until: null,
+      }),
   };
   const deps = testDeps({
     readToolFlags: () =>
@@ -51,6 +60,7 @@ function setup(o: Opts = {}) {
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, training_write: o.enabled ?? true }),
     ...(o.writes === 'absent' ? {} : { trainingWrites }),
+    ...(o.page === undefined ? {} : { readConsentPage: () => Promise.resolve(o.page!) }),
   });
   return { handler: makeMcpHandler(deps), calls };
 }
@@ -81,7 +91,7 @@ async function tools(o: Opts = {}): Promise<Array<{ name: string; annotations?: 
 const call = (handler: (r: Request) => Promise<Response>, name: string, args: Record<string, unknown>) =>
   rpc(handler, { method: 'tools/call', params: { name, arguments: args } });
 
-const WRITE_TOOLS = ['log_manual_run'];
+const WRITE_TOOLS = ['log_manual_run', 'undo_manual_run'];
 
 Deno.test('the training write tools exist only while mcp_training_write is on', async () => {
   const names = (o: Opts) => tools(o).then((t) => t.map((x) => x.name).filter((n) => WRITE_TOOLS.includes(n)).sort());
@@ -91,13 +101,13 @@ Deno.test('the training write tools exist only while mcp_training_write is on', 
   assertEquals(await names({ writes: 'absent' }), []);
 });
 
-Deno.test('annotations: a log only adds, and a repeat adds nothing more', async () => {
+Deno.test('annotations: a log only adds, an undo takes away, and a repeat of either changes nothing more', async () => {
   const byName = new Map((await tools()).map((t) => [t.name, t.annotations ?? {}]));
   for (const name of WRITE_TOOLS) {
     assertEquals(byName.get(name)?.readOnlyHint, false, name);
-    assertEquals(byName.get(name)?.destructiveHint, false, name);
+    assertEquals(byName.get(name)?.destructiveHint, name === 'undo_manual_run', name);
+    assertEquals(byName.get(name)?.idempotentHint, true, name);
   }
-  assertEquals(byName.get('log_manual_run')?.idempotentHint, true);
 });
 
 Deno.test('the descriptions send Claude to the reads first', async () => {
@@ -170,10 +180,13 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
     ['log_manual_run', 'MCPV1', 'started_at is in the future; only a run already done can be logged.', 'The run was not logged: started_at is in the future'],
     ['log_manual_run', 'MCPL1', 'Connected apps can log at most 30 runs a day; try again in 3 hour(s).', 'at most 30 runs a day'],
     ['log_manual_run', 'MCPF1', 'Changing your training from a connected app is not switched on.', 'not switched on'],
+    ['undo_manual_run', 'MCPN1', 'This app logged no run with that id.', 'This app logged no run with that id.'],
+    ['undo_manual_run', 'MCPP1', 'This run was changed since this app logged it.', 'This run was changed since this app logged it.'],
+    ['undo_manual_run', 'MCPL1', 'Connected apps can take back at most 30 runs a day; try again in 3 hour(s).', 'at most 30 runs a day'],
   ];
   for (const [tool, code, message, expected] of cases) {
     const { handler } = setup({ fail: new TrainingWriteError(code, message) });
-    const res = await call(handler, tool, RUN);
+    const res = await call(handler, tool, tool === 'undo_manual_run' ? { run_id: RUN_ID } : RUN);
     assert(res.result.isError, `${tool} ${code}`);
     assertStringIncludes(res.result.content[0].text, expected);
   }
@@ -205,6 +218,7 @@ Deno.test('the helpers: offsets, payload, visibility and texts', () => {
 Deno.test('the write goes through its definer function, never a table write', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
   assertStringIncludes(index, "rpc('mcp_log_manual_run'");
+  assertStringIncludes(index, "rpc('mcp_undo_manual_run'");
   for (const table of ['runs', 'plan_workouts']) {
     assert(!new RegExp(`from\\('${table}'\\)\\s*\\.(insert|update|upsert|delete)`).test(index), `${table} written directly`);
   }
@@ -216,4 +230,37 @@ Deno.test('a run already in the history reaches Claude as a refusal, in the data
     trainingWriteErrorText(clash),
     'The run was not logged: An activity is already in the history at that time, from a source connected apps cannot see.',
   );
+});
+
+Deno.test('undo_manual_run sends the token and the run id, and says what it removed', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'undo_manual_run', { run_id: RUN_ID });
+  assertEquals(calls, [{ dep: 'undo', token: TOKEN, args: [RUN_ID] }]);
+  assertEquals(res.result.structuredContent, {
+    run_id: RUN_ID,
+    started_at: '2026-12-17T12:30:00+00:00',
+    repeated: false,
+    restorable_until: null,
+  });
+  assertStringIncludes(res.result.content[0].text, `Removed run ${RUN_ID}`);
+  assertStringIncludes(
+    manualRunUndoText({ run_id: RUN_ID, started_at: 'x', repeated: true, restorable_until: null }),
+    'An earlier call already removed run',
+  );
+});
+
+Deno.test('undo_manual_run refuses what is not a run id, or another argument, before calling', async () => {
+  const { handler, calls } = setup();
+  assert((await call(handler, 'undo_manual_run', { run_id: 'latest' })).result.isError);
+  assert((await call(handler, 'undo_manual_run', { run_id: RUN_ID, confirmed: true })).result.isError);
+  assertEquals(calls, []);
+});
+
+Deno.test('undo_manual_run needs the consent page that listed it, while log_manual_run does not', async () => {
+  const { handler, calls } = setup({ page: 3 });
+  const undo = await call(handler, 'undo_manual_run', { run_id: RUN_ID });
+  assert(undo.result.isError);
+  assertStringIncludes(undo.result.content[0].text, 'did not list this');
+  assert(!(await call(handler, 'log_manual_run', RUN)).result.isError);
+  assertEquals(calls.map((c) => c.dep), ['log']);
 });
