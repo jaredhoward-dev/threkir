@@ -722,7 +722,15 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     try {
       landed = await _create(api, stored);
     } on GymWorkoutInTrashException {
-      if (!stored.editedSinceSent) return dropIfUnchanged(stored);
+      if (!stored.editedSinceSent) {
+        // The first save may have been cut short before its sets, which the
+        // deleted copy then lacks (decisions § 3420).
+        if (stored.sets.isNotEmpty &&
+            !await api.addSetsToTrashedGymWorkout(stored.id, stored.sets)) {
+          rethrow;
+        }
+        return dropIfUnchanged(stored);
+      }
       if (!await api.restoreTrashedGymWorkout(stored.id)) rethrow;
       return _pushEdit(api, stored, GymWorkoutNotice.broughtBack);
     }
@@ -818,7 +826,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
           if (_sameContent(held, next)) return _settle(stored, held, notice);
         case GymWorkoutSaveStatus.gone:
-          if (base != null && _onlySharingChanged(base, stored.copy)) {
+          if (base != null && _nothingToKeep(base, stored.copy)) {
             return dropIfUnchanged(stored);
           }
           notice = GymWorkoutNotice.broughtBack;
@@ -859,9 +867,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     return mergeGymWorkout(base: base, local: stored.copy, server: held);
   }
 
-  static bool _onlySharingChanged(GymWorkoutCopy base, GymWorkoutCopy now) =>
+  /// An edit that does not bring back a workout deleted elsewhere: only who
+  /// may see it changed, or it is a session left open, saving itself with no
+  /// set logged since.
+  static bool _nothingToKeep(GymWorkoutCopy base, GymWorkoutCopy now) =>
       sameGymSets(base.sets, now.sets) &&
-      gymWorkoutPatch(base, now).keys.every((k) => k == 'is_public');
+      (isOpenGymSession(now.row['metadata']) ||
+          gymWorkoutPatch(base, now).keys.every((k) => k == 'is_public'));
 
   /// [sent] is on the account as [held]. An edit made while it was out is now
   /// one made on [held].

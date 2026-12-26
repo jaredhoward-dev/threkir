@@ -107,6 +107,37 @@ void main() {
     await walkScrollable(tester, primaryScrollable(), 'Gym workout');
   });
 
+  testWidgets('what another device did is said until it is dismissed',
+      (tester) async {
+    late LocalGymStore store;
+    late String id;
+    late Directory dir;
+    await tester.runAsync(() async {
+      final s = await _seed();
+      store = s.store;
+      id = s.id;
+      dir = s.dir;
+      final held = store.byId(id)!;
+      await store.persist(StoredGymWorkout(
+        row: held.row,
+        sets: held.sets,
+        syncState: held.syncState,
+        notice: GymWorkoutNotice.keptBoth,
+        lastModifiedAt: held.lastModifiedAt,
+      ));
+    });
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    await tester.pumpWidget(_screen(store, id));
+    await tester.pump();
+    expect(find.text(l10n.gymKeptBoth), findsOneWidget);
+    await tester.tap(find.text(l10n.commonDismiss));
+    await pumpUntil(tester, () => !tester.any(find.text(l10n.gymKeptBoth)),
+        describe: 'the notice to go');
+    expect(store.byId(id)!.notice, isNull);
+  });
+
   testWidgets('detail shows Private chip + make-public toggle flips the store',
       (tester) async {
     late LocalGymStore store;

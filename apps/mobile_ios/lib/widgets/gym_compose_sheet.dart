@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show dedupeShadowedExercises;
+import 'package:core_models/core_models.dart'
+    show GymWorkoutCopy, dedupeShadowedExercises;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -320,7 +321,6 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
     _titleCtl = TextEditingController(
         text:
             existing?.workout.title ?? widget.seedTitle ?? widget.prefillTitle ?? '');
-    if (existing != null) _openedOn = widget.store.editStart(existing.copy);
     _isPublic = existing?.workout.isPublic ?? false;
     // Edit path reads the stored workout's sets; the new-log seed path
     // (Start routine / Repeat last) reads the prefilled seed sets.
@@ -338,6 +338,14 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
                     'duration_s': s.durationS,
                   },
               ]));
+    if (existing != null) {
+      // Its sets as this form saves them untouched: a weight shown in pounds
+      // comes back a little off the stored kilos, which is not an edit.
+      _openedOn = widget.store.editStart(GymWorkoutCopy(
+        row: existing.row,
+        sets: LocalGymStore.gymSetMaps(_buildSets()),
+      ));
+    }
     _initialSnapshot = _snapshot();
     if (_draftable) {
       _draftOwner = _drafts.currentUserId;

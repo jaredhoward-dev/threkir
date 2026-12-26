@@ -413,6 +413,29 @@ void main() {
       settledOn(['Squat 5x100.0', 'Row 8x50.0']);
     });
 
+    test('discarded elsewhere, it comes back only for a set logged since',
+        () async {
+      final last = phone.editStart(phone.byId('w')!.copy);
+      Future<void> save(List<GymSetInput> sets) async {
+        await phone.updateLocal('w',
+            from: last,
+            metadata: {
+              ..._open,
+              'gym_session_draft': {'saved_at': 'later'},
+            },
+            sets: sets);
+        await phone.syncWithServer(account);
+      }
+
+      account.bin('w');
+      await save([_in('Squat', 5, 100)]);
+      expect(account.rows, isEmpty);
+      expect(phone.byId('w'), isNull);
+      await save([_in('Squat', 5, 100), _in('Dip', 6, 0)]);
+      settledOn(['Squat 5x100.0', 'Dip 6x0.0'],
+          notice: GymWorkoutNotice.broughtBack);
+    });
+
     test('discarded while still open everywhere, it goes', () async {
       await phone.deleteLocal('w');
       await phone.syncWithServer(account);
