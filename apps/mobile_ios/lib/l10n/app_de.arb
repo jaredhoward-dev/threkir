@@ -124,6 +124,7 @@
   "importResultFilledPhotos": "{count, plural, one{1 fehlendes Foto ergänzt} other{{count} fehlende Fotos ergänzt}}",
   "importResultMissingPhotos": "{count, plural, one{Bei 1 Lauf fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.} other{Bei {count} Läufen fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.}}",
   "importResultUnreadableMaps": "{count, plural, one{1 Lauf ist ohne Karte da, weil seine Datei im Archiv nicht gelesen werden konnte.} other{{count} Läufe sind ohne Karte da, weil ihre Dateien im Archiv nicht gelesen werden konnten.}}",
+  "importResultTooLargeMaps": "{count, plural, one{1 Lauf ist da, aber seine Karte ist zu groß, um sie in deinem Konto zu speichern. Daran ändert sich nichts, wenn du die Datei noch einmal auswählst.} other{{count} Läufe sind da, aber ihre Karten sind zu groß, um sie in deinem Konto zu speichern. Daran ändert sich nichts, wenn du die Datei noch einmal auswählst.}}",
   "importResultUnreadableMapsShow": "Diese Läufe anzeigen",
   "importResultUnreadableMapsMore": "{count, plural, one{1 weiterer ist nicht aufgeführt.} other{{count} weitere sind nicht aufgeführt.}}",
   "importResultPrivate": "Importierte Läufe siehst nur du. Auf der Seite eines Laufs kannst du ihn teilen.",

@@ -3751,27 +3751,31 @@ class ApiClient {
     // a failed upload forever — so an over-size track re-gzipped and re-sent
     // the same bytes on every cycle, spending a runner's data plan on a call
     // that cannot succeed. The limit is knowable here, so ask before sending.
-    if (bytes.length > StorageBuckets.runsBucketMaxBytes) {
-      throw TrackTooLargeException(
-        runId: runId,
-        bytes: bytes.length,
-        limitBytes: StorageBuckets.runsBucketMaxBytes,
-        waypoints: usable.length,
-      );
+    final tooLarge = TrackTooLargeException(
+      runId: runId,
+      bytes: bytes.length,
+      limitBytes: StorageBuckets.runsBucketMaxBytes,
+      waypoints: usable.length,
+    );
+    if (bytes.length > StorageBuckets.runsBucketMaxBytes) throw tooLarge;
+    try {
+      await _client.storage.from(StorageBuckets.runs).uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(
+              // The byte payload IS gzipped (line above), so the MIME
+              // must match. `application/gzip` is on the `runs` bucket
+              // allowlist (migration 20260815_001); `application/json`
+              // is not and would 415 the upload, silently breaking
+              // every live-recording save on mobile.
+              contentType: 'application/gzip',
+              upsert: replace,
+            ),
+          );
+    } on StorageException catch (e) {
+      if (e.statusCode == '413') throw tooLarge;
+      rethrow;
     }
-    await _client.storage.from(StorageBuckets.runs).uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(
-            // The byte payload IS gzipped (line above), so the MIME
-            // must match. `application/gzip` is on the `runs` bucket
-            // allowlist (migration 20260815_001); `application/json`
-            // is not and would 415 the upload, silently breaking
-            // every live-recording save on mobile.
-            contentType: 'application/gzip',
-            upsert: replace,
-          ),
-        );
     _storedTracks[path] = content;
     return path;
   }

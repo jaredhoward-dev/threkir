@@ -637,6 +637,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importResultTooLargeMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs are here, but their maps are too large to save to your account. Choosing the file again will not change that.',
+      one:
+          '1 run is here, but its map is too large to save to your account. Choosing the file again will not change that.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultUnreadableMapsShow => 'Show these runs';
 
   @override
