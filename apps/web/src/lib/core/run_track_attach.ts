@@ -1,0 +1,36 @@
+/// Giving a run that has no map the track an import found for it. The phone's
+/// `ApiClient.attachImportedTrack` has the same rule.
+
+export interface TrackAttachStore {
+	row(): Promise<'gone' | 'mapped' | 'no_map'>;
+	/// 'taken' when a file is already stored there and `replace` is false.
+	/// Throws when the file did not land.
+	upload(replace: boolean): Promise<'stored' | 'taken'>;
+	/// When the stored file was last written, or null when there is none.
+	storedAt(): Promise<Date | null>;
+	/// Name the file on the run only while it has no map. False when it did not.
+	link(): Promise<boolean>;
+	remove(): Promise<void>;
+}
+
+/// How old a stored track that no row names must be to count as left by an
+/// upload that was cut off, rather than one about to be linked.
+const LEFT_OVER_MS = 15 * 60_000;
+
+/// Every client stores a run's track at the same path, so the file goes up
+/// without replacing one: a map attached meanwhile keeps its own. True when
+/// this track is now the run's map, false when the run has one or is gone.
+export async function attachTrackWhereNone(store: TrackAttachStore, now = Date.now()): Promise<boolean> {
+	if ((await store.row()) !== 'no_map') return false;
+	if ((await store.upload(false)) === 'taken') {
+		if ((await store.row()) !== 'no_map') return false;
+		const at = await store.storedAt();
+		if (at !== null && !(now - at.getTime() > LEFT_OVER_MS)) {
+			throw new Error('another upload of this map is under way');
+		}
+		await store.upload(true);
+	}
+	if (await store.link()) return true;
+	if ((await store.row()) === 'gone') await store.remove();
+	return false;
+}

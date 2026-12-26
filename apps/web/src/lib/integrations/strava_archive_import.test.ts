@@ -86,6 +86,9 @@ class Account implements StravaArchiveStore {
 	online = true;
 	here = true;
 	failPhoto = (_path: string) => false;
+	unusable = (_path: string) => false;
+	/// How many of the next records of what a run is owed fail.
+	clearsFailing = 0;
 	onSave = () => {};
 	/// External ids the runner deleted and can still restore.
 	trash = new Set<string>();
@@ -126,12 +129,20 @@ class Account implements StravaArchiveStore {
 	attachTrack = async (runId: string) => {
 		if (!this.online) throw new Error('Failed to fetch');
 		this.run(runId).track = true;
+		return true;
 	};
-	addPhoto = async (runId: string, path: string) => {
+	addPhoto = async (runId: string, path: string): Promise<'added' | 'already_there' | 'unusable'> => {
 		if (!this.online || this.failPhoto(path)) throw new Error('Failed to fetch');
+		if (this.unusable(path)) return 'unusable';
+		if (this.run(runId).photos.includes(path)) return 'already_there';
 		this.run(runId).photos.push(path);
+		return 'added';
 	};
 	setPendingPhotos = async (runId: string, paths: readonly string[]) => {
+		if (this.clearsFailing > 0) {
+			this.clearsFailing--;
+			throw new Error('Failed to fetch');
+		}
 		this.run(runId).pending = [...paths];
 	};
 	setShoe = async (runId: string, shoeId: string) => {
@@ -229,6 +240,41 @@ test('photos that did not upload are remembered and only they are tried again', 
 	assert.deepEqual(account.runs[0].photos, ['media/a.jpg', 'media/b.jpg']);
 	assert.deepEqual(account.runs[0].pending, []);
 	assert.equal((await importStravaZip(file, account)).filledPhotos, 0);
+});
+
+test('a photo that can never be stored is given up, and one this archive lacks stays owed', async () => {
+	const account = new Account();
+	const rows = csv([{ id: '1', media: 'media/a.jpg|media/b.jpg' }]);
+	const file = await zipOf({ 'activities.csv': rows, 'media/a.jpg': 'a', 'media/b.jpg': 'b' });
+	account.failPhoto = () => true;
+	await importStravaZip(file, account);
+	assert.deepEqual(account.runs[0].pending, ['media/a.jpg', 'media/b.jpg']);
+
+	account.failPhoto = () => false;
+	account.unusable = (p) => p === 'media/a.jpg';
+	const lacking = await importStravaZip(await zipOf({ 'activities.csv': rows, 'media/a.jpg': 'a' }), account);
+	assert.deepEqual([lacking.lostPhotos, lacking.filledPhotos], [2, 0]);
+	assert.equal(lacking.missingPhotos.items.length, 0, 'this file has nothing more to give');
+	assert.deepEqual(account.runs[0].pending, ['media/b.jpg']);
+
+	const whole = await importStravaZip(file, account);
+	assert.deepEqual([whole.lostPhotos, whole.filledPhotos], [0, 1]);
+	assert.deepEqual(account.runs[0].pending, []);
+});
+
+test('a photo already there is not counted as added, and the list is cleared on a second try', async () => {
+	const account = new Account();
+	const file = await zipOf({
+		'activities.csv': csv([{ id: '1', media: 'media/a.jpg' }]),
+		'media/a.jpg': 'a',
+	});
+	account.clearsFailing = 2;
+	await importStravaZip(file, account);
+	assert.deepEqual(account.runs[0].pending, ['media/a.jpg']);
+
+	account.clearsFailing = 1;
+	assert.equal((await importStravaZip(file, account)).filledPhotos, 0);
+	assert.deepEqual(account.runs[0].pending, []);
 });
 
 test('a tab closed part-way leaves nothing a second import cannot finish', async () => {
@@ -775,6 +821,7 @@ test('a whole English archive: what is added, left out, already here and failed'
 	let filled = 0;
 	account.attachTrack = async () => {
 		filled++;
+		return true;
 	};
 	const out = await importStravaZip(await englishArchive(), account);
 
@@ -830,6 +877,7 @@ test('an archive whose member names use backslashes imports what the same archiv
 		const filled: string[] = [];
 		account.attachTrack = async (id) => {
 			filled.push(id);
+			return true;
 		};
 		const out = await importStravaZip(archive, account);
 		return {
