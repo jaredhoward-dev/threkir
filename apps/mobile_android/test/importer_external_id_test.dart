@@ -98,14 +98,5 @@ void main() {
       expect(source, contains("_externalIdPrefix = 'healthconnect:'"));
       expect(source, contains("'\$_externalIdPrefix\${point.uuid}'"));
     });
-
-    test('id is derived from the stable external_id, not a fresh uuid (#361)',
-        () {
-      final source = File(
-        'lib/health_connect_importer.dart',
-      ).readAsStringSync();
-      expect(source, contains('stableRunIdFromExternalId(externalId)'));
-      expect(source, isNot(contains('_uuid.v4()')));
-    });
   });
 }

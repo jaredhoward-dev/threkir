@@ -1,3 +1,4 @@
+import 'package:core_models/core_models.dart';
 import 'package:uuid/uuid.dart';
 
 export 'package:core_models/core_models.dart' show restoredCopyId;
@@ -20,5 +21,25 @@ const _importedRunIdNamespace = '7b9c4d1e-2f3a-4b5c-8d6e-9f0a1b2c3d4e';
 /// Deterministic v5 UUID from a run's stable `external_id`. Two imports of the
 /// same activity produce identical ids, so both the local id-dedupe and the
 /// server `(user_id, external_id)` upsert stay idempotent.
+///
+/// The same for every account, and the database takes an id only once, so it is
+/// only for a run read signed out; see [importedRunId].
 String stableRunIdFromExternalId(String externalId) =>
     const Uuid().v5(_importedRunIdNamespace, externalId);
+
+/// The id an activity imported by [userId] is saved under: the account's own,
+/// so two accounts can each hold the activity. Signed out it is the shared one
+/// until an account takes the run up (`takeUpImports`, decisions § 3398).
+String importedRunId(String? userId, String externalId) =>
+    userId == null || userId.isEmpty
+        ? stableRunIdFromExternalId(externalId)
+        : restoredCopyId(userId, externalId);
+
+/// Whether [run] is an import still under the id every account would give it.
+bool hasSharedImportId(Run run) {
+  final externalId = run.externalId;
+  return externalId != null &&
+      externalId.isNotEmpty &&
+      runIsImport(run) &&
+      run.id == stableRunIdFromExternalId(externalId);
+}

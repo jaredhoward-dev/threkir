@@ -59,6 +59,9 @@ class StravaRunExtras {
   /// earlier one could not.
   final bool owed;
 
+  StravaRunExtras forRun(String id) =>
+      StravaRunExtras(runId: id, gear: gear, photos: photos, owed: owed);
+
   const StravaRunExtras({
     required this.runId,
     required this.gear,
@@ -202,8 +205,11 @@ class StravaArchive {
   ///
   /// A known row in [withoutMap] is a run here with no map: its file is read
   /// for one ([StravaArchiveBatch.mapsFound]).
+  ///
+  /// [userId] is the account the runs are for, null when signed out.
   static Future<StravaArchive> open(
     File zipFile, {
+    String? userId,
     int startRow = 0,
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
@@ -216,6 +222,7 @@ class StravaArchive {
       (
         reply: port.sendPort,
         path: zipFile.path,
+        userId: userId,
         startRow: startRow,
         knownIds: knownIds,
         withoutMap: withoutMap,
@@ -272,6 +279,7 @@ class _Refusal {
 typedef _ArchiveRequest = ({
   SendPort reply,
   String path,
+  String? userId,
   int startRow,
   Set<String> knownIds,
   Set<String> withoutMap,
@@ -283,6 +291,7 @@ Future<void> _serveArchive(_ArchiveRequest request) async {
   try {
     reader = StravaArchiveReader(
       request.path,
+      userId: request.userId,
       startRow: request.startRow,
       knownIds: request.knownIds,
       withoutMap: request.withoutMap,
@@ -305,11 +314,13 @@ Future<void> _serveArchive(_ArchiveRequest request) async {
 class StravaArchiveReader {
   StravaArchiveReader(
     String path, {
+    String? userId,
     int startRow = 0,
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
     List<RunEffort> efforts = const [],
-  })  : _known = {...knownIds},
+  })  : _userId = userId,
+        _known = {...knownIds},
         _efforts = KnownEfforts(efforts),
         _nextRow = startRow {
     _withoutMap.addAll(withoutMap);
@@ -351,6 +362,7 @@ class StravaArchiveReader {
   static const _maxBatchRuns = 20;
   static const _maxBatchPoints = 60000;
 
+  final String? _userId;
   final Set<String> _known;
   final _withoutMap = <String>{};
   final KnownEfforts _efforts;
@@ -590,7 +602,7 @@ class StravaArchiveReader {
     final climb = row.elevationGainM;
     final cadence = row.averageCadence;
     return Run(
-      id: stableRunIdFromExternalId(externalId),
+      id: importedRunId(_userId, externalId),
       startedAt: startedAt,
       duration: duration,
       distanceMetres: distance,
@@ -605,6 +617,7 @@ class StravaArchiveReader {
           if (row.description.isNotEmpty) MetadataKeys.notes: row.description,
           MetadataKeys.activityType: activityType,
           MetadataKeys.stravaId: row.id,
+          MetadataKeys.exportedRunId: externalId,
           MetadataKeys.importedFrom: 'strava',
           MetadataKeys.stravaActivityType: row.type,
           // Written with the run and cleared once they are up, so an import

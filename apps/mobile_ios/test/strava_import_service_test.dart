@@ -258,7 +258,7 @@ void main() {
     final server = _FakeServer();
     final path = archive(3);
     await run(path, server);
-    final id = stableRunIdFromExternalId('strava:2');
+    final id = importedRunId('user-1', 'strava:2');
     final mine = (await store.runById(id))!;
     await store.update(Run(
       id: mine.id,
@@ -453,7 +453,7 @@ void main() {
     return path;
   }
 
-  final belt = stableRunIdFromExternalId('strava:1');
+  final belt = importedRunId('user-1', 'strava:1');
 
   test('with consent, a treadmill run gets its heart rate on the server, once',
       () async {
@@ -695,7 +695,7 @@ void main() {
     final drop = store.dropWaitingHeartRate();
     server.user = 'user-2';
     await drop;
-    expect(store.waitingHeartRateIds, {belt});
+    expect(store.waitingHeartRateIds, {importedRunId('user-2', 'strava:1')});
   });
 
   test('deleting the run deletes the heart rate that was waiting', () async {
@@ -718,7 +718,7 @@ void main() {
   });
 
   group('the account changes during a drain', () {
-    final other = stableRunIdFromExternalId('strava:2');
+    final other = importedRunId('user-1', 'strava:2');
 
     /// Two of user-1's runs on the server, their heart rate still waiting.
     Future<_FakeServer> twoWaiting() async {
@@ -822,7 +822,7 @@ void main() {
     test('is parked after three tries, kept, and stays parked', () async {
       for (final noRun in [false, true]) {
         await store.delete(belt);
-        await store.delete(stableRunIdFromExternalId('strava:2'));
+        await store.delete(importedRunId('user-1', 'strava:2'));
         final server =
             await refusing(error: noRun ? null : tooLarge, noRun: noRun);
         await drainImportQueue(server, store);
@@ -874,7 +874,7 @@ void main() {
       expect(landed.series.keys, [belt]);
 
       await store.delete(belt);
-      await store.delete(stableRunIdFromExternalId('strava:2'));
+      await store.delete(importedRunId('user-1', 'strava:2'));
       final pulled = await parked(noRun: true);
       await store.saveManyFromRemote([(await store.runById(belt))!]);
       await drainImportQueue(pulled, store);
@@ -898,7 +898,7 @@ void main() {
         StorageException('SocketException', statusCode: '_ClientSocketException'),
       ]) {
         await store.delete(belt);
-        await store.delete(stableRunIdFromExternalId('strava:2'));
+        await store.delete(importedRunId('user-1', 'strava:2'));
         final server = await refusing(error: error);
         for (var i = 0; i < 5; i++) {
           await drainImportQueue(server, store);
@@ -971,7 +971,7 @@ void main() {
 
   test('a run edited while it uploads is still to be sent', () async {
     final server = _FakeServer();
-    final id = stableRunIdFromExternalId('strava:1');
+    final id = importedRunId('user-1', 'strava:1');
     server.onPush = () async {
       server.onPush = null;
       final r = (await store.runById(id))!;
@@ -1043,7 +1043,7 @@ void main() {
     final service = await run(archiveWithExtras(), server);
 
     expect(service.progress.phase, StravaImportPhase.done);
-    final first = stableRunIdFromExternalId('strava:1');
+    final first = importedRunId('user-1', 'strava:1');
     expect(server.worn, {
       'shoe-1': [first],
     });
@@ -1061,6 +1061,69 @@ void main() {
     expect(service.progress.photos, 2,
         reason: 'the HEIC cannot be cleaned and the other is not in the zip');
     expect(service.progress.missingPhotos, 0);
+  });
+
+  test('a run read signed out and taken up keeps its shoe and photos',
+      () async {
+    final server = _FakeServer()
+      ..gear.add({'id': 'shoe-1', 'kind': 'shoe', 'name': 'Pegasus 39'});
+    final service = serviceOf(store);
+    server.user = null;
+    store.currentUserIdProvider = () => server.user;
+    // Signed in once the rows are read, before anything goes up.
+    service.addListener(() {
+      if (service.progress.phase == StravaImportPhase.uploading) {
+        server.user = 'user-1';
+      }
+    });
+    service.start(archiveWithExtras(), api: server);
+    await service.debugRunning;
+
+    final first = importedRunId('user-1', 'strava:1');
+    expect(server.sent.map((r) => r.id), contains(first));
+    expect(server.worn, {
+      'shoe-1': [first],
+    });
+    expect(server.photos.map((p) => p.runId), [first]);
+    expect(service.progress.missingPhotos, 0);
+  });
+
+  test('two accounts on one phone each import the archive', () async {
+    final path = archive(3);
+    final alice = _FakeServer();
+    store.currentUserIdProvider = () => alice.user;
+    await run(path, alice);
+    final ben = _FakeServer()..user = 'user-2';
+    store.currentUserIdProvider = () => ben.user;
+    final path2 = archive(3);
+    final service = await run(path2, ben);
+    expect(service.progress.added, 3);
+    expect(ben.sent.map((r) => r.id).toSet().intersection(
+        alice.sent.map((r) => r.id).toSet()), isEmpty);
+    expect(ben.sent, hasLength(3));
+  });
+
+  test('importing again what an older build brought in adds nothing', () async {
+    final server = _FakeServer();
+    final old = stableRunIdFromExternalId('strava:1');
+    await store.saveImportedRuns([
+      Run(
+        id: old,
+        startedAt: DateTime.utc(2021),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 9000,
+        track: const [],
+        source: RunSource.strava,
+        externalId: 'strava:1',
+      ),
+    ]);
+    await store.settleImports([old]);
+    server.rows['strava:1'] = old;
+    final service = await run(archive(1), server);
+    expect(service.progress.added, 0);
+    expect(service.progress.alreadyHere, 1);
+    expect(server.sent, isEmpty);
+    expect(store.summaryRuns.single.id, old);
   });
 
   test('offline, the photos wait with nothing sent, and are counted as missed',

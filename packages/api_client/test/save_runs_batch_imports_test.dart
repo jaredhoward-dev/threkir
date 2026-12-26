@@ -365,5 +365,14 @@ void main() {
       expect(outcome.failedIds, isEmpty);
       expect(fake.sent, hasLength(1));
     });
+
+    test('one read again from a source that names no run is not written over',
+        () async {
+      fake.held.add(row(copy));
+      final outcome = await api
+          .saveRunsBatch([csv({'exported_run_id': 'healthconnect:x'})]);
+      expect(outcome.alreadyStored, {copy: copy});
+      expect(fake.sent, isEmpty);
+    });
   });
 }

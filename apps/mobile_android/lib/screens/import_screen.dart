@@ -172,7 +172,7 @@ class _ImportScreenState extends State<ImportScreen> {
 
   Future<HealthConnectImport> _fetchHealthWorkouts() =>
       widget.fetchHealthWorkoutsFn?.call() ??
-          HealthConnectImporter.fetchWorkouts();
+          HealthConnectImporter.fetchWorkouts(userId: widget.apiClient?.userId);
 
   Future<bool> _requestHealthRoutePermission() =>
       widget.requestHealthRoutePermissionFn?.call() ??
@@ -221,6 +221,7 @@ class _ImportScreenState extends State<ImportScreen> {
       }
 
       await _maybeSeedBodyWeight();
+      await _runsAlreadyHere();
 
       if (!mounted) return;
       setState(() => _status = l10n.importHealthReadingWorkouts);
@@ -447,12 +448,17 @@ class _ImportScreenState extends State<ImportScreen> {
     // isCrossSourceDuplicate only reads source / startedAt / distanceMetres,
     // all carried by the summary.
     final existing = widget.runStore.summaryRuns;
+    // The same activity again, which its start and distance miss once the
+    // runner has corrected them.
+    final externalIds = {for (final r in existing) ?r.externalId};
     var skippedCrossSource = 0;
 
     for (var i = 0; i < runs.length; i++) {
       final run = runs[i];
-      if (isCrossSourceDuplicate(run, existing,
-          alsoDistanceMetres: positionsMetres(run.track))) {
+      if (externalIds.contains(run.externalId) ||
+          widget.runStore.hasRun(run.id) ||
+          isCrossSourceDuplicate(run, existing,
+              alsoDistanceMetres: positionsMetres(run.track))) {
         skippedCrossSource++;
         if (mounted) {
           setState(() {

@@ -23,6 +23,7 @@ import 'package:ui_kit/ui_kit.dart'
         buildChoiceChip,
         showFilterSheet;
 
+import '../import_queue_drain.dart';
 import '../widgets/grisnir_moments.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
@@ -853,7 +854,7 @@ class _RunsScreenState extends State<RunsScreen>
 
     // A run the background task deleted meanwhile must not go up from here.
     await widget.runStore.syncDeletes();
-    await widget.runStore.adoptImports(userId);
+    await takeUpImports(api, widget.runStore);
     if (!mounted || _syncing) return;
     final unsynced = widget.runStore.unsyncedRuns;
     final blocked = widget.runStore.blockedCount;
