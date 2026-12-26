@@ -235,9 +235,10 @@ type fakeBackend struct {
 	getTokenErrs         map[string]error
 	setTokenErrs         map[string]error
 	// token_refresh outputs
-	getTokenCalls         []string
-	setTokenCalls         []setTokenCall
-	markDisconnectedCalls []markDisconnectedCall
+	getTokenCalls []string
+	setTokenCalls []setTokenCall
+	refusalCalls  []refusalCall
+	refusalErr    error
 	// deauthorizedUsers holds the users whose link a deauthorization cut.
 	deauthorizedUsers []string
 	deauthorizeErr    error
@@ -1046,12 +1047,27 @@ type setTokenCall struct {
 	Expiry       time.Time
 }
 
-// markDisconnectedCall captures the args fakeBackend.MarkIntegration
-// Disconnected was called with. /audit/strava High #2.
-type markDisconnectedCall struct {
-	UserID   string
-	Provider string
-	Reason   string
+// refusalCall captures the args fakeBackend.RecordRefreshRefusal was called
+// with, and whether it wrote.
+type refusalCall struct {
+	UserID       string
+	Provider     string
+	RefusedToken string
+	EndsLink     bool
+	Recorded     bool
+}
+
+// endedLinks are the users whose link a refusal ended.
+func (f *fakeBackend) endedLinks() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var users []string
+	for _, c := range f.refusalCalls {
+		if c.EndsLink && c.Recorded {
+			users = append(users, c.UserID)
+		}
+	}
+	return users
 }
 
 // TryConsumeStravaQuota stub. Tests can override
@@ -1090,15 +1106,18 @@ func (f *fakeBackend) SetIntegrationTokensCAS(_ context.Context, userID, provide
 	return true, nil
 }
 
-func (f *fakeBackend) MarkIntegrationDisconnected(_ context.Context, userID, provider, reason string) error {
+// RecordRefreshRefusal stub follows the function's rule
+// (tests/integration_refresh_refusal_test.sql): it writes only while the link
+// still holds the refused token.
+func (f *fakeBackend) RecordRefreshRefusal(_ context.Context, userID, provider, refused string, endsLink bool) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.markDisconnectedCalls = append(f.markDisconnectedCalls, markDisconnectedCall{
-		UserID:   userID,
-		Provider: provider,
-		Reason:   reason,
-	})
-	return nil
+	if f.refusalErr != nil {
+		return false, f.refusalErr
+	}
+	recorded := f.tokensByUser[userID].RefreshToken == refused
+	f.refusalCalls = append(f.refusalCalls, refusalCall{userID, provider, refused, endsLink, recorded})
+	return recorded, nil
 }
 
 // --- strava_event fake state ---
@@ -2236,14 +2255,11 @@ func TestTokenRefresh_StravaErrorOnOneRowSkipsButContinues(t *testing.T) {
 	}
 	// /audit/strava High #2 — the 4xx alice row gets stamped as
 	// disconnected so the next sweep doesn't pick her up forever.
-	if got := len(be.markDisconnectedCalls); got != 1 {
+	if got := len(be.endedLinks()); got != 1 {
 		t.Fatalf("mark-disconnected calls=%d, want 1 (alice)", got)
 	}
-	if be.markDisconnectedCalls[0].UserID != "alice" {
-		t.Errorf("marked user=%q, want alice", be.markDisconnectedCalls[0].UserID)
-	}
-	if be.markDisconnectedCalls[0].Reason != "invalid_grant" {
-		t.Errorf("reason=%q, want invalid_grant", be.markDisconnectedCalls[0].Reason)
+	if got := be.endedLinks()[0]; got != "alice" {
+		t.Errorf("marked user=%q, want alice", got)
 	}
 }
 
@@ -2341,7 +2357,7 @@ func TestTokenRefresh_5xxIsTransientAndDoesntDisconnect(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	_ = w.Run(ctx)
-	if got := len(be.markDisconnectedCalls); got != 0 {
+	if got := len(be.endedLinks()); got != 0 {
 		t.Fatalf("5xx must NOT trigger disconnect; got %d marks", got)
 	}
 	if got := len(be.setTokenCalls); got != 0 {
@@ -2379,9 +2395,9 @@ func TestTokenRefresh_SupabaseAuthFailureDoesNotDisconnect(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		_ = w.Run(ctx)
 		cancel()
-		if got := len(be.markDisconnectedCalls); got != 0 {
+		if got := len(be.endedLinks()); got != 0 {
 			t.Fatalf("supabase %d must NOT disconnect; got %d marks (%+v)",
-				status, got, be.markDisconnectedCalls)
+				status, got, be.endedLinks())
 		}
 	}
 }
@@ -2400,7 +2416,7 @@ func TestTokenRefresh_SupabaseWriteFailureDoesNotDisconnect(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	_ = w.Run(ctx)
-	if got := len(be.markDisconnectedCalls); got != 0 {
+	if got := len(be.endedLinks()); got != 0 {
 		t.Fatalf("a failed CAS write must NOT disconnect; got %d marks", got)
 	}
 }
@@ -2409,12 +2425,11 @@ func TestTokenRefresh_StravaGrantFailureStillDisconnects(t *testing.T) {
 	// The behaviour the scoping must preserve: a refresh token refused by
 	// Strava's own endpoint still marks the integration disconnected.
 	cases := []struct {
-		status     int
-		body       string
-		wantReason string
+		status int
+		body   string
 	}{
-		{401, refreshTokenRefused, "invalid_grant"},
-		{400, `{"error":"invalid_grant"}`, "invalid_grant"},
+		{401, refreshTokenRefused},
+		{400, `{"error":"invalid_grant"}`},
 	}
 	for _, tc := range cases {
 		be := newFakeBackend()
@@ -2428,11 +2443,8 @@ func TestTokenRefresh_StravaGrantFailureStillDisconnects(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		_ = w.Run(ctx)
 		cancel()
-		if got := len(be.markDisconnectedCalls); got != 1 {
+		if got := len(be.endedLinks()); got != 1 {
 			t.Fatalf("strava %d must disconnect; got %d marks", tc.status, got)
-		}
-		if got := be.markDisconnectedCalls[0].Reason; got != tc.wantReason {
-			t.Fatalf("reason=%q, want %q", got, tc.wantReason)
 		}
 	}
 }
@@ -2537,7 +2549,7 @@ func TestTokenRefresh_429IsTransientAndDoesntDisconnect(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	_ = w.Run(ctx)
-	if got := len(be.markDisconnectedCalls); got != 0 {
+	if got := len(be.endedLinks()); got != 0 {
 		t.Fatalf("429 must NOT trigger disconnect; got %d marks", got)
 	}
 	if got := len(be.setTokenCalls); got != 0 {

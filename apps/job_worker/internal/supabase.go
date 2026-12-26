@@ -874,28 +874,42 @@ func (c *SupabaseClient) LinkRunToRoute(ctx context.Context, runID, routeID stri
 	return err
 }
 
-// FetchExpiringStravaIntegrations returns Strava integrations whose
-// access token expires within `within`. Used by the token-refresh
-// handler — the wider window the cron picks, the larger this slice
-// gets, so it's the only knob between "refresh ahead of expiry" and
-// "burn Strava's quota on too many rotations".
+// refusedRefreshBackoff is how long the sweep leaves a link alone after Strava
+// refused its refresh and the link was kept. The runner's own Sync does not
+// wait for it.
+const refusedRefreshBackoff = 24 * time.Hour
+
+// FetchExpiringStravaIntegrations returns live Strava integrations whose
+// access token expires within `within`: links never refused first, soonest to
+// expire first, then those whose last refusal is over refusedRefreshBackoff
+// old (decisions § 3366). Without the back-off a kept refusal is the oldest
+// expiry of every sweep.
 //
-// Bounded at 500 rows. The job handler walks the slice sequentially
-// (one Strava call per row at ~1 s) and finishes well inside the
-// per-job HandleTimeout. If a tenant ever has more than 500 expiring
-// at once the next cron tick picks up the remainder.
+// Bounded at 500 rows. If more than 500 are expiring at once the next cron
+// tick picks up the remainder.
 func (c *SupabaseClient) FetchExpiringStravaIntegrations(ctx context.Context, within time.Duration) ([]IntegrationRow, error) {
-	cutoff := time.Now().Add(within).UTC().Format(time.RFC3339)
+	now := time.Now().UTC()
 	q := url.Values{}
 	q.Set("provider", "eq.strava")
-	q.Set("token_expiry", "lt."+cutoff)
-	// Filter out already-disconnected rows so a permanently-broken
-	// grant doesn't get retried every hour forever. Migration
-	// 20261004_001 added the column. /audit/strava High #2.
+	q.Set("token_expiry", "lt."+now.Add(within).Format(time.RFC3339))
 	q.Set("disconnected_at", "is.null")
+	q.Set("or", "(refresh_refused_at.is.null,refresh_refused_at.lt."+now.Add(-refusedRefreshBackoff).Format(time.RFC3339)+")")
 	q.Set("select", "id,user_id")
-	q.Set("order", "token_expiry.asc")
+	q.Set("order", "refresh_refused_at.asc.nullsfirst,token_expiry.asc")
 	q.Set("limit", "500")
+	rows, err := c.expiringIntegrations(ctx, q)
+	// A worker released before migration 20280617100000 sweeps without the
+	// back-off until the backend release adds the column.
+	var hErr *HTTPError
+	if errors.As(err, &hErr) && hErr.StatusCode == http.StatusBadRequest && strings.Contains(hErr.Body, "refresh_refused_at") {
+		q.Del("or")
+		q.Set("order", "token_expiry.asc")
+		return c.expiringIntegrations(ctx, q)
+	}
+	return rows, err
+}
+
+func (c *SupabaseClient) expiringIntegrations(ctx context.Context, q url.Values) ([]IntegrationRow, error) {
 	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -1077,33 +1091,20 @@ func (c *SupabaseClient) SetIntegrationTokensCAS(
 	return applied, nil
 }
 
-// MarkIntegrationDisconnected stamps `disconnected_at = now()` +
-// `disconnected_reason` on the integrations row for the given user
-// + provider. Idempotent: re-stamping is harmless — the timestamp
-// updates to the newer mark but the FetchExpiring sweep filter
-// remains effective. /audit/strava High #2.
-func (c *SupabaseClient) MarkIntegrationDisconnected(ctx context.Context, userID, provider, reason string) error {
-	q := url.Values{}
-	q.Set("user_id", "eq."+userID)
-	q.Set("provider", "eq."+provider)
-	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
-	body, err := json.Marshal(map[string]any{
-		"disconnected_at":     time.Now().UTC().Format(time.RFC3339),
-		"disconnected_reason": reason,
-	})
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Prefer", "return=minimal")
-	if _, err := c.do(ctx, req); err != nil {
-		return err
-	}
-	return nil
+// RecordRefreshRefusal calls the `record_integration_refresh_refusal` RPC
+// (migration 20280617100000, decisions § 3366): the link is ended when
+// `endsLink`, otherwise backed off. False means nothing was written, because
+// the link no longer holds `refusedRefresh`. The token travels in the body, as
+// for SetIntegrationTokensCAS: a table filter would put it in a URL.
+func (c *SupabaseClient) RecordRefreshRefusal(ctx context.Context, userID, provider, refusedRefresh string, endsLink bool) (bool, error) {
+	var recorded bool
+	err := c.rpc(ctx, "record_integration_refresh_refusal", map[string]any{
+		"p_user_id":               userID,
+		"p_provider":              provider,
+		"p_refused_refresh_token": refusedRefresh,
+		"p_ends_link":             endsLink,
+	}, &recorded)
+	return recorded, err
 }
 
 // FindStravaRun returns the run already here for a Strava activity, or nil. It
