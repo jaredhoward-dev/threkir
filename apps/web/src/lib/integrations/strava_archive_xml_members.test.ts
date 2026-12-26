@@ -6,6 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import JSZip from 'jszip';
@@ -383,8 +384,106 @@ test('a GPX or TCX cut off part-way is refused in words, whichever browser reads
 	await withChromiumParser(cutOff);
 });
 
-test('a whole GPX with an undeclared prefix is still read where the browser reads all of it', async () => {
-	const whole = GPX.replace(/ xmlns:gpxtpx="[^"]*"/, '');
+interface FaultyXml {
+	label: string;
+	format: 'gpx' | 'tcx' | 'kml';
+	xml: string;
+	/// The one route's name, or null for a file that must be refused.
+	name: string | null;
+}
+
+/// Shared with the phone's parser: packages/gpx_parser/test/faulty_xml_test.dart.
+const FAULTY: FaultyXml[] = JSON.parse(
+	readFileSync(
+		new URL('../../../../../packages/gpx_parser/test/fixtures/faulty_xml.json', import.meta.url),
+		'utf8',
+	),
+);
+
+for (const c of FAULTY) {
+	test(`faulty XML reads as it does on the phone (${c.label})`, async () => {
+		const files = [new File([c.xml], `run.${c.format}`)];
+		if (c.format === 'kml') files.push(new File([await zipOf({ 'doc.kml': c.xml })], 'run.kmz'));
+		for (const file of files) {
+			if (c.name === null) {
+				await assert.rejects(parseRouteFile(file), (err: unknown) => {
+					assert.ok(err instanceof AppError, `${file.name}: ${err}`);
+					assert.equal(err.key, 'importRoute.fileDamaged');
+					return true;
+				});
+				continue;
+			}
+			const [route, ...rest] = await parseRouteFile(file);
+			assert.equal(rest.length, 0);
+			assert.equal(route.name, c.name);
+			assert.deepEqual(route.waypoints.map((p) => p.lat), [51.5, 51.501, 51.502]);
+			assert.deepEqual(
+				route.waypoints.map((p) => p.bpm),
+				c.format === 'kml' ? [undefined, undefined, undefined] : [140, 141, 142],
+			);
+		}
+	});
+}
+
+test('a KML Chromium read only the start of is refused, not imported as a short route', async () => {
+	const whole = FAULTY.find((c) => c.format === 'kml' && c.name === 'Loop')!.xml.replace(/\0/g, '');
+	const placemark = whole.slice(whole.indexOf('<Placemark>'), whole.indexOf('</Document>'));
+	const two = whole.replace('</Document>', `${placemark}</Document>`);
+	const real = globalThis.DOMParser;
+	globalThis.DOMParser = class extends real {
+		parseFromString(text: string, type: DOMParserSupportedType): Document {
+			const doc = super.parseFromString(text, type);
+			if (!doc.querySelector('parsererror')) return doc;
+			const start = super.parseFromString(whole, type);
+			start.documentElement.prepend(start.createElement('parsererror'));
+			return start;
+		}
+	};
+	try {
+		for (const cut of [
+			two.slice(0, two.lastIndexOf('51.502')),
+			two.replace('</Document></kml>', ''),
+			two.replace(/<name>Loop(?=<\/name>(?![\s\S]*<name>))/, '<name>a < b'),
+		]) {
+			assert.notEqual(cut, two);
+			for (const file of [
+				new File([cut], 'route.kml'),
+				new File([await zipOf({ 'doc.kml': cut })], 'route.kmz'),
+			]) {
+				await assert.rejects(
+					parseRouteFile(file),
+					(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
+					file.name,
+				);
+			}
+		}
+		assert.equal((await parseRouteFile(new File([two], 'route.kml'))).length, 2);
+	} finally {
+		globalThis.DOMParser = real;
+	}
+});
+
+test('a file the parser reads is given to it once, as written', async () => {
+	const real = globalThis.DOMParser;
+	const given: string[] = [];
+	globalThis.DOMParser = class extends real {
+		parseFromString(text: string, type: DOMParserSupportedType): Document {
+			given.push(text);
+			return super.parseFromString(text, type);
+		}
+	};
+	try {
+		await parseRouteFile(new File([GPX], 'run.gpx'));
+		await parseRouteFile(new File([tcx().trimStart()], 'run.tcx'));
+	} finally {
+		globalThis.DOMParser = real;
+	}
+	assert.deepEqual(given, [GPX, tcx().trimStart()]);
+});
+
+test('a whole GPX with a fault nothing repairs is still read where the browser reads all of it', async () => {
+	// `repairXml` leaves a document with a DOCTYPE alone, so its prefix stays undeclared.
+	const whole = GPX.replace(/ xmlns:gpxtpx="[^"]*"/, '').replace('<gpx', '<!DOCTYPE gpx>\n<gpx');
 	assert.match(whole, /<gpxtpx:/);
 	const points = GPX.match(/<trkpt/g)?.length;
 	await withChromiumParser(async () => {
