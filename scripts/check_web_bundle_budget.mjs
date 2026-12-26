@@ -718,6 +718,63 @@ export function catalogueChunks(manifest) {
 	return out;
 }
 
+/// Code only a reader who opted in may download. `source` is the module's
+/// manifest key; `marker` is a string its code keeps through the minifier.
+export const CONSENT_ONLY_MODULE = {
+	source: 'src/lib/sentry/client_sdk.ts',
+	marker: 'sentry.javascript',
+};
+
+/// The Sentry SDK must sit behind its own `import()`: a static import, or the
+/// bundler folding it into a shared chunk, sends ~56 KB to every reader before
+/// they consent, with every size ceiling still green because the sum does not
+/// move (decisions § 3410). Follows the static imports of every other entry
+/// and reports each chunk on the way that carries the marker.
+/**
+ * @param {Record<string, ManifestEntry & { imports?: string[], isEntry?: boolean, isDynamicEntry?: boolean }>} manifest
+ * @param {(file: string) => string} read
+ * @param {{ source: string, marker: string }} [module]
+ * @returns {string[]}
+ */
+export function consentLeaks(manifest, read, module = CONSENT_ONLY_MODULE) {
+	/** @param {string[]} roots */
+	const carriers = (roots) => {
+		/** @type {Set<string>} */
+		const seen = new Set();
+		const queue = [...roots];
+		for (let key = queue.pop(); key !== undefined; key = queue.pop()) {
+			if (seen.has(key) || !manifest[key]) continue;
+			seen.add(key);
+			queue.push(...(manifest[key].imports ?? []));
+		}
+		return [...new Set([...seen].map((key) => manifest[key].file))]
+			.filter((file) => file?.endsWith('.js') && read(file).includes(module.marker))
+			.sort();
+	};
+	if (!manifest[module.source]?.isDynamicEntry) {
+		return [
+			`${module.source} is not a dynamically imported chunk in the client manifest, so the ` +
+				`error-reporting SDK is either downloaded before consent or never. Import it with ` +
+				`import() from apps/web/src/hooks.client.ts only (decisions § 3410).`,
+		];
+	}
+	if (carriers([module.source]).length === 0) {
+		return [
+			`no chunk of ${module.source} carries ${JSON.stringify(module.marker)}, so this check can no ` +
+				`longer see the SDK. Set CONSENT_ONLY_MODULE.marker in scripts/check_web_bundle_budget.mjs ` +
+				`to a string the SDK still ships.`,
+		];
+	}
+	const others = Object.keys(manifest).filter(
+		(key) => key !== module.source && (manifest[key].isEntry || manifest[key].isDynamicEntry),
+	);
+	return carriers(others).map(
+		(file) =>
+			`${file} carries the error-reporting SDK and is downloaded without consent. Only ` +
+			`${module.source} may import it, and only through import() (decisions § 3410).`,
+	);
+}
+
 /** @param {string} dir */
 export function localeTags(dir) {
 	return readdirSync(dir)
@@ -1087,7 +1144,8 @@ function main() {
 	}
 
 	const files = collectEmitted(BUILD_DIR);
-	const catalogues = catalogueChunks(JSON.parse(readFileSync(CLIENT_MANIFEST, 'utf8')));
+	const manifest = JSON.parse(readFileSync(CLIENT_MANIFEST, 'utf8'));
+	const catalogues = catalogueChunks(manifest);
 	const locales = localeTags(LOCALES_DIR);
 	/** @type {Map<string, string>} */
 	const sentinels = new Map();
@@ -1106,6 +1164,9 @@ function main() {
 		return text.includes(needle);
 	};
 	const { errors, summary } = checkBudgets({ files, catalogues, locales, sentinels, codeContains });
+	for (const message of consentLeaks(manifest, (file) => readFileSync(join(BUILD_DIR, file), 'utf8'))) {
+		errors.push({ budget: 'consent', message });
+	}
 
 	console.log(
 		`Code (every reader, any language): ${summary.codeKb} KB across ` +

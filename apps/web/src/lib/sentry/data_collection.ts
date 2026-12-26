@@ -10,7 +10,7 @@
 // service reliability, which covers none of that, so every category is off
 // here rather than restored to v10's partial denylist.
 //
-// One constant for all three init sites (hooks.client.ts, hooks.server.ts,
+// One constant for all three init sites (sentry/client_sdk.ts, hooks.server.ts,
 // core/lambda_sentry.ts) so they cannot drift apart; data_collection.test.ts
 // fails when an init stops passing it.
 
