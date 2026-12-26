@@ -382,6 +382,21 @@ test('a GPX or TCX cut off part-way is refused in words, whichever browser reads
 	await withChromiumParser(cutOff);
 });
 
+test('a whole GPX with an undeclared prefix is still read where the browser reads all of it', async () => {
+	const whole = GPX.replace(/ xmlns:gpxtpx="[^"]*"/, '');
+	assert.match(whole, /<gpxtpx:/);
+	const points = GPX.match(/<trkpt/g)?.length;
+	await withChromiumParser(async () => {
+		const [route] = await parseRouteFile(new File([whole], 'run.gpx'));
+		assert.equal(route.waypoints.length, points);
+		await assert.rejects(
+			parseRouteFile(new File([whole.replace('<trkpt', '<trkpt lat="1" lon="1"/><trkpt')], 'run.gpx')),
+			(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
+			'a point the parser never reached is damage, closing tag or not',
+		);
+	});
+});
+
 test('a run already here whose file the archive cannot give is not told to choose it again', async () => {
 	const account = new Account();
 	const existing = (id: string): ExistingRun => ({

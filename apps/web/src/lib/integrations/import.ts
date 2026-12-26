@@ -215,13 +215,26 @@ function parseXml(text: string): Document {
  * A document that is read to its end, or an error. Firefox hands back only a
  * `<parsererror>` for one cut off part-way; Chromium puts one beside the
  * elements it had read, which then passed for a short track (decisions § 3373).
+ *
+ * Chromium reports an undeclared namespace prefix the same way and still reads
+ * the whole file, so an error alone is not damage: the file is refused when its
+ * closing tag is missing or fewer points and laps were read than it holds.
  */
 function parseWholeXml(text: string, format: 'GPX' | 'TCX'): Document {
 	const doc = parseXml(text);
-	if (doc.querySelector('parsererror')) {
+	if (doc.querySelector('parsererror') && !readToItsEnd(doc, text, format)) {
 		throw new AppError('importRoute.fileDamaged', { message: `Malformed ${format} file` });
 	}
 	return doc;
+}
+
+function readToItsEnd(doc: Document, text: string, format: 'GPX' | 'TCX'): boolean {
+	const root = format === 'GPX' ? 'gpx' : 'TrainingCenterDatabase';
+	const parts = format === 'GPX' ? ['trkpt', 'rtept', 'wpt'] : ['Trackpoint', 'Lap'];
+	if (doc.documentElement?.localName !== root) return false;
+	if (!new RegExp(`</(?:[\\w.-]+:)?${root}\\s*>[\\s\\0]*$`).test(text)) return false;
+	const written = text.match(new RegExp(`<(?:[\\w.-]+:)?(?:${parts.join('|')})[\\s/>]`, 'g')) ?? [];
+	return doc.querySelectorAll(parts.join(', ')).length === written.length;
 }
 
 // --- TCX ---
