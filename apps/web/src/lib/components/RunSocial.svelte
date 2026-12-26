@@ -77,7 +77,9 @@
 	let isOwn = $derived(auth.user?.id === runOwnerId);
 
 	async function load() {
-		loading = true;
+		// After a post the list and composer stay up while they are read again:
+		// hiding them took away the button that focus is on or was handed to.
+		loading ||= loadError !== null;
 		loadError = null;
 		try {
 			const [k, c] = await Promise.all([

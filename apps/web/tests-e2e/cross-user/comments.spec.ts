@@ -54,6 +54,8 @@ test.describe('cross-user comments', () => {
 		await expect(composer).toHaveValue('', { timeout: 10_000 });
 		await expect(page.locator('.comment p').first()).toHaveText(body);
 		await expect(page.locator('.comment-count')).toContainText('1 comment');
+		// The re-read after a post does not take the composer, and focus, away.
+		await expect(page.locator('form.composer button[type="submit"]')).toBeFocused();
 
 		// Reload to confirm the write actually hit Supabase, not just
 		// optimistic local state.
@@ -126,6 +128,10 @@ test.describe('cross-user comments', () => {
 			hasText: replyBody
 		});
 		await expect(replyP).toBeVisible();
+		// The form took its own button away, so focus is back on Reply.
+		await expect(
+			parentArticle.getByRole('button', { name: 'Reply', exact: true })
+		).toBeFocused();
 
 		// Cleanup: deleting the parent cascades the reply. The per-row × is
 		// undo-backed — the parent AND its reply leave the list at once
