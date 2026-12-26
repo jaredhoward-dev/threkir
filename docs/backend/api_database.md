@@ -1896,7 +1896,7 @@ create table integrations (
   created_at               timestamptz default now(),
   updated_at               timestamptz default now(),
   disconnected_at          timestamptz,              -- NULL = live; stamped on a revoked grant or a disconnect (20261004_001)
-  disconnected_reason      text,                     -- invalid_grant | unauthorized | user_initiated | athlete_deauthorized | duplicate_athlete
+  disconnected_reason      text,                     -- invalid_grant | unauthorized (no longer written, decisions § 3357) | user_initiated | athlete_deauthorized | duplicate_athlete
   unique (user_id, provider)
 );
 
@@ -2582,7 +2582,7 @@ Scheduled function (cron: every 4 hours) that refreshes Strava access tokens bef
 **Flow:**
 1. Query `integrations` where `provider = 'strava'` and `token_expiry < now() + interval '1 hour'`
 2. For each: POST to Strava `/oauth/token` with refresh token
-3. Update `integrations` with new access token and expiry
+3. Update `integrations` with new access token and expiry, or stamp `disconnected_at` when Strava refused the refresh token itself (decisions § 3357)
 
 No request body — triggered by Supabase cron, not by clients.
 
