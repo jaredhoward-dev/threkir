@@ -707,6 +707,30 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.} other{{count} runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.}}'**
   String importResultToUpload(int count);
 
+  /// Runs a Strava archive import found already here without a map, and gave the one in the archive
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Map added to 1 run that was missing it} other{Maps added to {count} runs that were missing them}}'**
+  String importResultFilledMaps(int count);
+
+  /// Runs already here without a map whose map is in the Strava archive but could not be saved this time; importing the same file again retries them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is here without its map. Choose the same file again to add it.} other{{count} runs are here without their maps. Choose the same file again to add them.}}'**
+  String importResultMissingMaps(int count);
+
+  /// Photos a Strava archive import added to runs that were already here and still owed them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 missing photo added} other{{count} missing photos added}}'**
+  String importResultFilledPhotos(int count);
+
+  /// Runs with photos in the Strava archive that could not be saved this time; importing the same file again retries them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is missing photos. Choose the same file again to add them.} other{{count} runs are missing photos. Choose the same file again to add them.}}'**
+  String importResultMissingPhotos(int count);
+
   /// Runs a Strava archive import added without a map because their own file in the archive would not unpack
   ///
   /// In en, this message translates to:

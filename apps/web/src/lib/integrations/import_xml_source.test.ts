@@ -1,5 +1,6 @@
-// The browser half (a whole TCX read through DOMParser) is covered by
-// tests-e2e/settings/strava-archive-import.spec.ts: node has no DOMParser.
+// A whole TCX with Strava's ten spaces ahead of its declaration is read in
+// strava_archive_xml_members.test.ts, through the DOMParser xml_test_dom.ts
+// supplies, and in a browser in tests-e2e/settings/strava-archive-import.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

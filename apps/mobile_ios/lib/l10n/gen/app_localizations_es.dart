@@ -582,6 +582,54 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importResultFilledMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mapas añadidos a $count carreras a las que les faltaba',
+      one: 'Mapa añadido a 1 carrera a la que le faltaba',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras están aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlos.',
+      one:
+          '1 carrera está aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultFilledPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotos que faltaban añadidas',
+      one: '1 foto que faltaba añadida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'A $count carreras les faltan fotos. Elige de nuevo el mismo archivo para añadirlas.',
+      one:
+          'A 1 carrera le faltan fotos. Elige de nuevo el mismo archivo para añadirlas.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

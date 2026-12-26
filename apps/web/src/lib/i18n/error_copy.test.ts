@@ -236,6 +236,7 @@ test('every errorCopy key is translated in every locale', async () => {
 		'errorCopy.imageType',
 		'importRoute.unsupportedFormat',
 		'importRoute.noRouteInFile',
+		'importRoute.fileDamaged',
 		'importRoute.kmzNoKml',
 		'reportDialog.errorAlreadyPending',
 	];

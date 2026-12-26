@@ -83,6 +83,24 @@
 		<p class="owed" data-testid="strava-import-unreadable-maps">
 			{m('settingsIntegrations.stravaResultUnreadableMaps', { count: unreadableMaps })}
 		</p>
+		<details data-testid="strava-import-unreadable-maps-list">
+			<summary>{m('settingsIntegrations.stravaResultUnreadableMapsShow')}</summary>
+			<ul class="items">
+				{#each result.unreadableMaps.items as run, i (i)}
+					<li>
+						<span class="item-name">{run.name}</span>
+						<span class="note">{run.startedAt ? day(run.startedAt) : m('importFailures.noDate')}</span>
+					</li>
+				{/each}
+			</ul>
+			{#if result.unreadableMaps.truncated > 0}
+				<p class="note">
+					{m('settingsIntegrations.stravaResultUnreadableMapsMore', {
+						count: result.unreadableMaps.truncated,
+					})}
+				</p>
+			{/if}
+		</details>
 	{/if}
 	{#if missingPhotos > 0}
 		<p class="owed">{m('settingsIntegrations.stravaResultMissingPhotos', { count: missingPhotos })}</p>
@@ -156,6 +174,28 @@
 	.owed {
 		color: var(--color-warning-text);
 		font-weight: 600;
+	}
+	summary {
+		cursor: pointer;
+		color: var(--color-text-secondary);
+	}
+	.items {
+		max-height: 18rem;
+		overflow-y: auto;
+		margin: var(--space-xs) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.items li {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		padding: 0.4rem 0;
+		border-top: 1px solid var(--color-border);
+	}
+	.item-name {
+		font-weight: 500;
+		overflow-wrap: anywhere;
 	}
 	.actions {
 		display: flex;

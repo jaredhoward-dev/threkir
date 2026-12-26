@@ -125,6 +125,9 @@ enum DistanceRecomputeRefusal { notAuthorized, noTrack }
 /// row may belong to an account that is no longer signed in.
 enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
 
+/// What [ApiClient.attachImportedTrack] found.
+enum TrackAttach { stored, alreadyThere, noRun }
+
 /// A typed refusal from [ApiClient.requestDistanceRecompute], so a caller can
 /// tell "not yours" and "no track" apart from a transport failure.
 class DistanceRecomputeRefused implements Exception {
@@ -1775,6 +1778,87 @@ class ApiClient {
     ];
   }
 
+  /// The caller's runs on the server that have no map, by external id, among
+  /// those whose external id starts with [prefix] (`strava:`).
+  Future<Map<String, String>> fetchRunIdsWithoutTrack(String prefix) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+              '${RunRow.colExternalId}')
+          .eq(RunRow.colUserId, userId)
+          .isFilter(RunRow.colTrackUrl, null)
+          .like(RunRow.colExternalId, '$prefix%'),
+    );
+    return {
+      for (final r in rows)
+        r[RunRow.colExternalId] as String: r[RunRow.colId] as String,
+    };
+  }
+
+  /// The caller's runs that are still owed photos from an archive, by external
+  /// id, among those whose external id starts with [prefix]: the run's id and
+  /// the archive paths `metadata.import_pending_photos` lists.
+  Future<Map<String, ({String id, List<String> photos})>>
+      fetchRunsOwedPhotos(String prefix) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    const key = MetadataKeys.importPendingPhotos;
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+              '${RunRow.colExternalId}, $key:${RunRow.colMetadata}->$key')
+          .eq(RunRow.colUserId, userId)
+          .not('${RunRow.colMetadata}->$key', 'is', null)
+          .like(RunRow.colExternalId, '$prefix%'),
+    );
+    return {
+      for (final r in rows)
+        if (r[key] case final List<dynamic> paths)
+          r[RunRow.colExternalId] as String: (
+            id: r[RunRow.colId] as String,
+            photos: paths.whereType<String>().toList(),
+          ),
+    };
+  }
+
+  /// Record which archive photos run [runId] is still owed, or clear the
+  /// record when [paths] is empty. A compare-and-swap on `updated_at`, so it
+  /// never writes over a title or note saved at the same moment.
+  Future<void> setImportPendingPhotos(String runId, List<String> paths) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final row = await _client
+          .from(RunRow.table)
+          .select('${RunRow.colMetadata}, ${RunRow.colUpdatedAt}')
+          .eq(RunRow.colId, runId)
+          .eq(RunRow.colUserId, userId)
+          .maybeSingle();
+      if (row == null) return;
+      final metadata = {...?(row[RunRow.colMetadata] as Map<String, dynamic>?)}
+        ..remove(MetadataKeys.importPendingPhotos);
+      if (paths.isNotEmpty) metadata[MetadataKeys.importPendingPhotos] = paths;
+      final update = _client
+          .from(RunRow.table)
+          .update({RunRow.colMetadata: metadata})
+          .eq(RunRow.colId, runId)
+          .eq(RunRow.colUserId, userId);
+      final base = row[RunRow.colUpdatedAt] as String?;
+      final saved = await (base == null
+              ? update.isFilter(RunRow.colUpdatedAt, null)
+              : update.eq(RunRow.colUpdatedAt, base))
+          .select(RunRow.colId);
+      if (saved.isNotEmpty) return;
+    }
+    throw StateError('run $runId kept changing');
+  }
+
   Future<RunPushOutcome> _saveRuns(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -2963,6 +3047,63 @@ class ApiClient {
     // the column), while the object went up: nothing names it now.
     await _client.storage.from(StorageBuckets.runs).remove([path]);
     return linked.isEmpty ? HrSeriesAttach.noRun : HrSeriesAttach.noConsent;
+  }
+
+  /// Give run [runId], already on the server without a map, the track of
+  /// [from] and the bests read from it. Nothing else on the row is written,
+  /// and a run that has a map, or is not the caller's, is left alone. Heart
+  /// rate goes up only with consent, as in [saveRun].
+  Future<TrackAttach> attachImportedTrack({
+    required String runId,
+    required Run from,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    void sameUser() {
+      if (_client.auth.currentUser?.id != userId) {
+        throw StateError('the account changed');
+      }
+    }
+
+    final source = await _runAsConsented(from);
+    sameUser();
+    Future<Map<String, dynamic>?> stored() => _client
+        .from(RunRow.table)
+        .select(RunRow.colTrackUrl)
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .maybeSingle();
+    final before = await stored();
+    sameUser();
+    if (before == null) return TrackAttach.noRun;
+    if (before[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+    final path = await _uploadTrack(
+        userId: userId, runId: runId, track: source.track);
+    sameUser();
+    final row =
+        runRowFromRun(source, userId: userId, trackUrl: path).toJson();
+    final linked = await _client
+        .from(RunRow.table)
+        .update({
+          RunRow.colTrackUrl: path,
+          for (final best in const [
+            RunRow.colFastest5kS,
+            RunRow.colFastest10kS,
+            RunRow.colFastestHalfMarathonS,
+            RunRow.colFastestMarathonS,
+          ])
+            if (row[best] case final seconds?) best: seconds,
+        })
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .isFilter(RunRow.colTrackUrl, null)
+        .select(RunRow.colId);
+    _storedTracks.remove(path);
+    if (linked.isNotEmpty) return TrackAttach.stored;
+    sameUser();
+    if (await stored() != null) return TrackAttach.alreadyThere;
+    await _client.storage.from(StorageBuckets.runs).remove([path]);
+    return TrackAttach.noRun;
   }
 
   /// What refused a series in [attachImportedHrSeries], when [e] is the
@@ -5994,6 +6135,50 @@ class ApiClient {
         .update({RunPhotoRow.colStoragePath: path})
         .eq(RunPhotoRow.colId, photoId);
     return RunPhotoRow.fromJson({...inserted, RunPhotoRow.colStoragePath: path});
+  }
+
+  /// Add a photo an import read, under an id the caller derives from the run
+  /// and the archive path: one an interrupted import already added is
+  /// recognised rather than added twice. The file goes up before the row that
+  /// names it, so a cut in between leaves nothing for the runner to see.
+  Future<void> addImportedRunPhoto({
+    required String runId,
+    required String photoId,
+    required Uint8List bytes,
+    required String contentType,
+    required String extension,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final path = '$userId/$photoId.$extension';
+    final bucket = _client.storage.from(StorageBuckets.runPhotos);
+    try {
+      await bucket.uploadBinary(path, bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: false));
+    } on StorageException catch (e) {
+      if (e.statusCode != '409') rethrow;
+    }
+    final last = await _client
+        .from(RunPhotoRow.table)
+        .select(RunPhotoRow.colPositionIdx)
+        .eq(RunPhotoRow.colRunId, runId)
+        .order(RunPhotoRow.colPositionIdx, ascending: false)
+        .limit(1)
+        .maybeSingle();
+    try {
+      await _client.from(RunPhotoRow.table).insert({
+        RunPhotoRow.colId: photoId,
+        RunPhotoRow.colRunId: runId,
+        RunPhotoRow.colOwnerId: userId,
+        RunPhotoRow.colStoragePath: path,
+        RunPhotoRow.colPositionIdx:
+            ((last?[RunPhotoRow.colPositionIdx] as num?)?.toInt() ?? -1) + 1,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') return;
+      await bucket.remove([path]);
+      rethrow;
+    }
   }
 
   /// Update an existing photo's caption. Caption is normalised

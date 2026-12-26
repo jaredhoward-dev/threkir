@@ -51,6 +51,7 @@ class MetadataKeys {
   static const String hrSeriesUrl = 'hr_series_url';
   static const String importedAt = 'imported_at';
   static const String importedFrom = 'imported_from';
+  static const String importPendingPhotos = 'import_pending_photos';
   static const String importProvenance = 'import_provenance';
   static const String indoor = 'indoor';
   static const String indoorEstimated = 'indoor_estimated';

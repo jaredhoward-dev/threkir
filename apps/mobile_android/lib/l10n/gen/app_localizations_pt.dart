@@ -589,6 +589,54 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultFilledMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mapas adicionados a $count corridas que não o tinham',
+      one: 'Mapa adicionado a $count corrida que não o tinha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão cá sem o mapa. Escolha novamente o mesmo ficheiro para os adicionar.',
+      one:
+          '$count corrida está cá sem o mapa. Escolha novamente o mesmo ficheiro para o adicionar.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultFilledPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotografias em falta adicionadas',
+      one: '$count fotografia em falta adicionada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Faltam fotografias em $count corridas. Escolha novamente o mesmo ficheiro para as adicionar.',
+      one:
+          'Faltam fotografias em $count corrida. Escolha novamente o mesmo ficheiro para as adicionar.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -29399,6 +29447,54 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
           '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
       one:
           '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultFilledMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mapas adicionados a $count corridas que estavam sem eles',
+      one: 'Mapa adicionado a $count corrida que estava sem ele',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão aqui sem o mapa. Escolha o mesmo arquivo de novo para adicioná-los.',
+      one:
+          '$count corrida está aqui sem o mapa. Escolha o mesmo arquivo de novo para adicioná-lo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultFilledPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotos que faltavam adicionadas',
+      one: '$count foto que faltava adicionada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Faltam fotos em $count corridas. Escolha o mesmo arquivo de novo para adicioná-las.',
+      one:
+          'Faltam fotos em $count corrida. Escolha o mesmo arquivo de novo para adicioná-las.',
     );
     return '$_temp0';
   }

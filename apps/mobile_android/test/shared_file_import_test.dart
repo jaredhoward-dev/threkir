@@ -387,6 +387,28 @@ void main() {
       });
     });
 
+    testWidgets('fails a .gpx or .tcx cut off between two points, as web does',
+        (tester) async {
+      await tester.runAsync(() async {
+        await store.init(overrideDirectory: tmp);
+        const cut = {
+          'cut.gpx': '<gpx><trk><trkseg><trkpt lat="1" lon="1"></trkpt>'
+              '<trkpt lat="1.01" lon="1"></trkpt>',
+          'cut.tcx': '<TrainingCenterDatabase><Courses><Course><Track>'
+              '<Trackpoint><Position><LatitudeDegrees>1</LatitudeDegrees>'
+              '<LongitudeDegrees>1</LongitudeDegrees></Position></Trackpoint>'
+              '<Trackpoint><Position><LatitudeDegrees>1.01</LatitudeDegrees>'
+              '<LongitudeDegrees>1</LongitudeDegrees></Position></Trackpoint>',
+        };
+        for (final MapEntry(:key, :value) in cut.entries) {
+          final f = File('${tmp.path}/$key')..writeAsStringSync(value);
+          final outcome = await _service(store).importPath(f.path);
+          expect(outcome.ok, isFalse, reason: key);
+        }
+        expect(store.routes, isEmpty);
+      });
+    });
+
     testWidgets('fails a missing file', (tester) async {
       await tester.runAsync(() async {
         await store.init(overrideDirectory: tmp);
