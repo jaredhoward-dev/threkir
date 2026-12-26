@@ -6,6 +6,7 @@
 	// own block leaves a placeholder where the blocked person's message was.
 	// A group the viewer is not in, one that does not exist and one they left
 	// without writing anything all read the same: not available.
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -312,11 +313,17 @@
 		return startVisiblePoll(() => void poll(id), DM_THREAD_POLL_MS);
 	});
 
+	let oldestBefore = '';
+
+	/// The message that was the oldest shown, so the place being read is kept.
+	const lastOldest = () => scroller?.querySelector<HTMLElement>(`[data-message-id="${oldestBefore}"]`);
+
 	async function loadEarlier() {
 		const id = groupId;
 		const oldest = messages[0];
 		if (!oldest || loadingEarlier) return;
 		loadingEarlier = true;
+		oldestBefore = oldest.id;
 		earlierError = false;
 		try {
 			const result = await fetchGroupThread(id, { before: oldest });
@@ -591,7 +598,7 @@
 		{:else}
 			{#if hasMore}
 				<div class="earlier">
-					<button type="button" class="btn btn-secondary btn-sm" onclick={() => void loadEarlier()} disabled={loadingEarlier}>
+					<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(loadEarlier, lastOldest)} aria-disabled={loadingEarlier}>
 						{loadingEarlier ? tr('shell.loading') : tr('messages.loadEarlier')}
 					</button>
 					{#if earlierError}<p class="send-error" role="alert">{tr('messages.loadEarlierFailed')}</p>{/if}
@@ -628,7 +635,7 @@
 									seedHue={hashHue(x.sender_id)}
 								/>
 							{/if}
-							<div class="bubble" class:mine class:unsent={x.unsent_at !== null} data-testid="dm-bubble">
+							<div class="bubble" class:mine class:unsent={x.unsent_at !== null} data-testid="dm-bubble" data-message-id={x.id}>
 								{#if !mine}<span class="sender" data-testid="group-sender">{senderName(x.sender_id)}</span>{/if}
 								{#if x.unsent_at !== null || (x.body === null && x.image_id === null)}
 									<span class="text placeholder">{tr('messages.unsentPlaceholder')}</span>

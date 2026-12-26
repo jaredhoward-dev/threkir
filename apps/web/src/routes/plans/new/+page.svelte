@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import { onMount } from 'svelte';
@@ -545,13 +546,13 @@
 		<section class="template-picker" data-testid="template-load-error">
 			<h2>{m('plansNew.templateHeading')}</h2>
 			<p class="picker-hint" role="alert">{m('plansNew.templatesLoadFailed')}</p>
-			<button class="btn btn-secondary btn-sm" type="button" onclick={loadTemplates}>
+			<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(loadTemplates, ['[data-testid="template-load-error"] button', '#template-heading', '#main-content h1'])}>
 				{m('plansNew.templatesRetry')}
 			</button>
 		</section>
 	{:else if !loadingTemplates && templates.length > 0}
 		<section class="template-picker">
-			<h2>{m('plansNew.templateHeading')}</h2>
+			<h2 id="template-heading">{m('plansNew.templateHeading')}</h2>
 			<p class="picker-hint" id="template-hint">
 				{m('plansNew.templateHint')}
 			</p>

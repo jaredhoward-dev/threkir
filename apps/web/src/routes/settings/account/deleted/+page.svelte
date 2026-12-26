@@ -59,7 +59,7 @@
 	onMount(load);
 
 	async function loadMore() {
-		if (loadingMore || before === null) return;
+		if (loadingMore || busy !== null || before === null) return;
 		loadingMore = true;
 		moreError = null;
 		try {
@@ -253,8 +253,8 @@
 				<button
 					type="button"
 					class="btn btn-outline tall more"
-					onclick={loadMore}
-					disabled={loadingMore || busy !== null}
+					onclick={handsFocus(loadMore, () => content)}
+					aria-disabled={loadingMore || busy !== null}
 					aria-busy={loadingMore}
 					data-testid="deleted-load-more"
 				>

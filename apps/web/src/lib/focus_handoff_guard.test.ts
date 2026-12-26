@@ -13,6 +13,11 @@
 /// press or its own handler moves focus, goes in `KEEPS_FOCUS` with the
 /// reason and how many of the file's buttons the reason covers, so one added
 /// later is still caught (decisions § 3359).
+///
+/// A second rule covers the button that stays but disables itself while it
+/// works (decisions § 3370): the browser drops focus from a disabled button
+/// just the same. A retry, load-more, refresh or check-now button says
+/// `aria-disabled` and returns early in its handler, never `disabled`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -25,23 +30,33 @@ function messageNames(source: string): string[] {
 	return ['m', ...[...source.matchAll(/\bm as (\w+)/g)].map(([, alias]) => alias)];
 }
 
-function selfRemovingLabel(source: string): RegExp {
-	return new RegExp(
-		`\\b(?:${messageNames(source).join('|')})\\(\\s*'[\\w.]*\\.(?:retry|tryAgain|clear(?:Search|Filters|CourseFilters|All)?)'`,
-		'i',
-	);
+/// A key counts by its last word, so `parks.retry` and `nutrition.searchRetry`
+/// both do.
+function labelEndingIn(source: string, words: string): RegExp {
+	return new RegExp(`\\b(?:${messageNames(source).join('|')})\\(\\s*'[\\w.]*(?:${words})'`, 'i');
 }
+
+const SELF_REMOVING = 'retry|tryAgain|clear(?:Search|Filters|CourseFilters|All)?';
+const WORKS_IN_PLACE = 'retry|tryAgain|load(?:More|Earlier|Older)|refresh|check(?:Now|Again)';
 
 export function unhandedButtons(source: string): string[] {
 	const out: string[] = [];
-	const label = selfRemovingLabel(source);
-	for (const [button] of source.matchAll(/<button\b[\s\S]*?<\/button>/g)) {
+	const label = labelEndingIn(source, SELF_REMOVING);
+	for (const [button] of source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)) {
 		if (!label.test(button)) continue;
 		if (!/\bonclick=/.test(button)) continue;
 		if (/\bonclick=\{handsFocus\(/.test(button)) continue;
 		out.push(button.replace(/\s+/g, ' ').slice(0, 140));
 	}
 	return out;
+}
+
+export function selfDisablingButtons(source: string): string[] {
+	const label = labelEndingIn(source, WORKS_IN_PLACE);
+	return [...source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)]
+		.map(([button]) => button)
+		.filter((button) => label.test(button) && /\s(?:disabled=|\{disabled\})/.test(button))
+		.map((button) => button.replace(/\s+/g, ' ').slice(0, 140));
 }
 
 const OWN_HANDLER = 'its handler focuses the new Retry after a second failure, else the heading or tab of what loaded';
@@ -63,15 +78,32 @@ const KEEPS_FOCUS: Record<string, { count: number; why: string }> = {
 	'routes/admin/park-alerts/activity/+page.svelte': { count: 1, why: OWN_HANDLER },
 	'routes/admin/reports/+page.svelte': { count: 1, why: OWN_HANDLER },
 	'routes/admin/signal-quality/+page.svelte': { count: 2, why: OWN_HANDLER },
+	'routes/dashboard/DashboardView.svelte': { count: 1, why: 'it reloads the whole page' },
 	'routes/routes/new/+page.svelte': {
 		count: 1,
 		why: 'Clear only disables itself, and focusAddPointAfter moves focus to Add point',
 	},
 };
 
+/// Buttons that still use `disabled` while they work, per file. As with
+/// `UNMIGRATED`, a count may only go down.
+const SELF_DISABLING: Record<string, number> = {
+	'lib/components/EventEditor.svelte': 1,
+	'lib/components/GymSessionRunner.svelte': 1,
+	'routes/clubs/[slug]/+page.svelte': 4,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 2,
+	'routes/routes/[id]/+page.svelte': 1,
+	'routes/sessions/[id]/+page.svelte': 1,
+	'routes/settings/gear/+page.svelte': 1,
+	'routes/u/[id]/+page.svelte': 2,
+};
+
 const UNMIGRATED: Record<string, number> = {
 	'lib/components/CourseAlerts.svelte': 1,
+	'lib/components/EventEditor.svelte': 1,
+	'lib/components/GymSessionRunner.svelte': 1,
 	'lib/components/NearYouSection.svelte': 1,
+	'lib/components/RaceCourseTools.svelte': 2,
 	'lib/components/RouteBuilder.svelte': 1,
 	'lib/components/RouteConditions.svelte': 1,
 	'lib/components/RouteMarkerEditor.svelte': 1,
@@ -81,14 +113,13 @@ const UNMIGRATED: Record<string, number> = {
 	'lib/components/StravaClubsSection.svelte': 1,
 	'routes/challenges/[id]/+page.svelte': 1,
 	'routes/clubs/[slug]/+page.svelte': 4,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 3,
-	'routes/dashboard/DashboardView.svelte': 1,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 5,
 	'routes/gym/routines/[id]/+page.svelte': 1,
 	'routes/gym/routines/library/[id]/+page.svelte': 1,
 	'routes/history/+page.svelte': 1,
 	'routes/messages/[[id]]/+page.svelte': 1,
 	'routes/messages/group/[id]/+page.svelte': 1,
-	'routes/nutrition/+page.svelte': 2,
+	'routes/nutrition/+page.svelte': 4,
 	'routes/nutrition/targets/+page.svelte': 2,
 	'routes/plans/[id]/+page.svelte': 1,
 	'routes/plans/library/[id]/+page.svelte': 1,
@@ -98,6 +129,8 @@ const UNMIGRATED: Record<string, number> = {
 	'routes/sessions/[id]/+page.svelte': 2,
 	'routes/settings/account/waiting/+page.svelte': 1,
 	'routes/settings/devices/+page.svelte': 1,
+	'routes/settings/gear/+page.svelte': 1,
+	'routes/settings/privacy/+page.svelte': 1,
 };
 
 function svelteFiles(dir: string, out: string[] = []): string[] {
@@ -122,6 +155,29 @@ test('unhandedButtons: handsFocus, another label, or no handler passes', () => {
 	assert.deepEqual(unhandedButtons(`<button onclick={handsFocus(load, '#h')}>{m('parks.retry')}</button>`), []);
 	assert.deepEqual(unhandedButtons(`<button onclick={() => (open = true)}>{m('races.submitRace')}</button>`), []);
 	assert.deepEqual(unhandedButtons(`<button type="submit">{m('common.retry')}</button>`), []);
+});
+
+test('unhandedButtons: a closing tag broken over a line ends its own button', () => {
+	const two = `<button onclick={load}>{m('a.retry')}</button\n>\n<button onclick={handsFocus(go, '#h')}>{m('b.retry')}</button>`;
+	assert.equal(unhandedButtons(two).length, 1);
+	assert.deepEqual(selfDisablingButtons(`<button onclick={go}>{m('a.retry')}</button\n><button disabled={b}>{m('a.save')}</button>`), []);
+});
+
+test('unhandedButtons: a key ending in a compound word is found, one that only contains it is not', () => {
+	for (const key of ['nutrition.templatesRetry', 'collections.nearClear', 'prefs.nearbyAreaClear', 'x.listClearFilters']) {
+		assert.equal(unhandedButtons(`<button onclick={go}>{m('${key}')}</button>`).length, 1, key);
+	}
+	for (const key of ['routeNew.clearTitle', 'sync.retryLater', 'retry.settings']) {
+		assert.deepEqual(unhandedButtons(`<button onclick={go}>{m('${key}')}</button>`), [], key);
+	}
+});
+
+test('selfDisablingButtons: disabled on a button that works in place is found, aria-disabled is not', () => {
+	const more = (attrs: string) => `<button onclick={more} ${attrs}>{busy ? m('shell.loading') : m('feed.loadMore')}</button>`;
+	assert.equal(selfDisablingButtons(more('disabled={busy}')).length, 1);
+	assert.equal(selfDisablingButtons(more('{disabled}')).length, 1);
+	assert.deepEqual(selfDisablingButtons(more('aria-disabled={busy}')), []);
+	assert.deepEqual(selfDisablingButtons(`<button disabled={busy}>{m('common.save')}</button>`), []);
 });
 
 test('unhandedButtons: a label through an alias of m is found, another function named like one is not', () => {
@@ -171,6 +227,8 @@ export function countProblems(
 	found: Record<string, string[]>,
 	unmigrated: Record<string, number>,
 	keepsFocus: Record<string, { count: number; why: string }>,
+	fault = 'retry/clear button(s) without handsFocus',
+	fix = 'Wrap the handler: onclick={handsFocus(action, target)}.',
 ): string[] {
 	const problems: string[] = [];
 	for (const file of new Set([...Object.keys(found), ...Object.keys(unmigrated), ...Object.keys(keepsFocus)])) {
@@ -179,8 +237,8 @@ export function countProblems(
 		const kept = keepsFocus[file]?.count ?? 0;
 		if (hits.length > owed + kept) {
 			problems.push(
-				`${file}: ${hits.length} retry/clear button(s) without handsFocus (UNMIGRATED ${owed}, KEEPS_FOCUS ${kept}). ` +
-					`Wrap the handler: onclick={handsFocus(action, target)}.\n    ${hits.join('\n    ')}`,
+				`${file}: ${hits.length} ${fault} (UNMIGRATED ${owed}, KEEPS_FOCUS ${kept}). ` +
+					`${fix}\n    ${hits.join('\n    ')}`,
 			);
 		} else if (hits.length < owed + kept) {
 			problems.push(
@@ -211,4 +269,22 @@ test('a retry or clear button hands focus on when its press removes it', () => {
 		assert.ok(count > 0 && why.length > 0, `${file}: KEEPS_FOCUS needs a count and a reason`);
 	}
 	assert.deepEqual(countProblems(found, UNMIGRATED, KEEPS_FOCUS), []);
+});
+
+test('a button that works in place says aria-disabled, so the press that starts it keeps focus', () => {
+	const found: Record<string, string[]> = {};
+	for (const file of svelteFiles(SRC)) {
+		const hits = selfDisablingButtons(readFileSync(file, 'utf8'));
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	assert.deepEqual(
+		countProblems(
+			found,
+			SELF_DISABLING,
+			{},
+			'retry/load-more/refresh button(s) that disable themselves',
+			'Use aria-disabled={busy} and return early from the handler while busy.',
+		),
+		[],
+	);
 });

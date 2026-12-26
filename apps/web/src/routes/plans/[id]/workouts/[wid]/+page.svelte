@@ -589,7 +589,7 @@
 	{:else if relinkError}
 		<div class="relink-status relink-error" role="alert">
 			<p>{t('workoutDetail.relinkError')}</p>
-			<button class="btn btn-secondary btn-sm" onclick={openRelink}>
+			<button class="btn btn-secondary btn-sm" onclick={handsFocus(openRelink, ['[data-testid="relink-modal"] .relink-error button', '[data-testid="relink-modal"] .relink-run', '[data-testid="relink-modal"] .relink-status'])}>
 				{t('workoutDetail.relinkRetry')}
 			</button>
 		</div>

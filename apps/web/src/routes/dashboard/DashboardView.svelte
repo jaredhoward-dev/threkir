@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
@@ -1366,7 +1367,7 @@
 					<strong>{title}</strong>
 					<span class="dash-load-error-detail">{m('dash.planLoadErrorBody')}</span>
 				</div>
-				<button class="btn btn-outline" onclick={retry} data-testid="{testid}-retry">{m('dash.retry')}</button>
+				<button class="btn btn-outline" onclick={handsFocus(retry, [`[data-testid="${testid}-retry"]`, '#main-content h1'])} data-testid="{testid}-retry">{m('dash.retry')}</button>
 			</div>
 		{/snippet}
 		{#snippet gymReadFailed()}

@@ -263,7 +263,7 @@
 					</dl>
 				</div>
 				<div class="actions">
-					<button class="btn-primary btn-sm" type="button" onclick={checkNow} disabled={busy} data-testid="club-verification-check">
+					<button class="btn-primary btn-sm" type="button" onclick={handsFocus(checkNow, '#club-verification-title')} aria-disabled={busy} aria-busy={busy} data-testid="club-verification-check">
 						{busy ? m('clubVerification.checking') : m('clubVerification.checkNow')}
 					</button>
 				</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
@@ -601,12 +602,18 @@
 
 	// Prepending a page must not move what the reader is looking at: keep the
 	// distance from the bottom, which the new rows above leave unchanged.
+	let oldestBefore = '';
+
+	/// The message that was the oldest shown, so the place being read is kept.
+	const lastOldest = () => scroller?.querySelector<HTMLElement>(`[data-message-id="${oldestBefore}"]`);
+
 	async function loadEarlier() {
 		const id = activeId;
 		const oldest = messages[0];
 		if (!id || !oldest || loadingEarlier) return;
 		const windowAtStart = messageWindow;
 		loadingEarlier = true;
+		oldestBefore = oldest.id;
 		earlierError = false;
 		try {
 			const result = await fetchDmThread(parseDmThreadRouteId(id), { before: oldest });
@@ -844,8 +851,8 @@
 					<button
 						type="button"
 						class="btn btn-secondary btn-sm"
-						onclick={() => void loadEarlier()}
-						disabled={loadingEarlier}
+						onclick={handsFocus(loadEarlier, lastOldest)}
+						aria-disabled={loadingEarlier}
 					>
 						{loadingEarlier ? tr('shell.loading') : tr('messages.loadEarlier')}
 					</button>
@@ -857,7 +864,7 @@
 			{#each messages as m (m.id)}
 				{@const attached = m.route_id}
 				{@const mine = m.sender_id === me}
-				<div class="bubble" class:mine class:unsent={m.unsent_at !== null} data-testid="dm-bubble">
+				<div class="bubble" class:mine class:unsent={m.unsent_at !== null} data-testid="dm-bubble" data-message-id={m.id}>
 					{#if m.unsent_at !== null || (m.body === null && m.image_id === null)}
 						<span class="text placeholder">{tr('messages.unsentPlaceholder')}</span>
 					{:else if editingId === m.id}
