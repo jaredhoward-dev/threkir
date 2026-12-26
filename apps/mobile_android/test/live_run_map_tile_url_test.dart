@@ -2,10 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/preferences.dart' show kMapStyles;
 import '../lib/widgets/live_run_map.dart';
-import '../lib/widgets/park_course_map.dart' show parkCourseLineColour;
+import '../lib/widgets/park_course_map.dart' show courseSwatchGround, parkCourseLineColour;
 
 /// Unit tests for [resolveTileUrl] / [resolveBasemapIsDark] — the pure
 /// raster-tile resolvers behind every mobile map surface. Pins:
@@ -735,6 +736,39 @@ void main() {
         }
       }
       expect(graded, 24, reason: 'six lines on three light grounds and one dark');
+    });
+
+    test('a strip or key mark is told apart from a card in the other theme '
+        '(decisions § 3418)', () {
+      var graded = 0;
+      for (final dark in [true, false]) {
+        final ground = courseSwatchGround(darkBasemap: dark);
+        final theme = dark ? AppTheme.light : AppTheme.dark;
+        for (final card in [
+          theme.colorScheme.surface,
+          theme.colorScheme.surfaceContainerLow,
+          theme.scaffoldBackgroundColor,
+        ]) {
+          expect(_contrast(ground, card), greaterThanOrEqualTo(_overlayFloor),
+              reason: 'edge $ground on $card');
+          expect(_contrast(mapOverlayOutline(darkBasemap: dark), card),
+              lessThan(_overlayFloor),
+              reason: 'the outline would not have done');
+          graded++;
+        }
+        for (final mark in [
+          for (var i = 0; i < 6; i++) parkCourseLineColour(i, darkBasemap: dark),
+          mapStartZoneColour(darkBasemap: dark),
+          mapFinishZoneColour(darkBasemap: dark),
+          mapTrackLine(darkBasemap: dark),
+          mapOverlayOutline(darkBasemap: dark),
+        ]) {
+          expect(_contrast(mark, ground), greaterThanOrEqualTo(_overlayFloor),
+              reason: '$mark on $ground');
+          graded++;
+        }
+      }
+      expect(graded, 26);
     });
 
     test('the sixth line it replaced did not clear water', () {

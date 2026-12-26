@@ -208,6 +208,20 @@ void main() {
     test('no course draws no layer', () => expect(layers(const []), isEmpty));
   });
 
+  testWidgets('every mark in the key sits on the map ground', (tester) async {
+    await _pump(tester,
+        zones: (start: _gate(_lat, 0), finish: _gate(_lat + 0.005, 0)));
+    final grounds = tester.widgetList<DecoratedBox>(
+        find.byKey(const ValueKey('park-course-legend-ground')));
+    expect(grounds, hasLength(3), reason: 'start, finish and direction');
+    for (final g in grounds) {
+      final d = g.decoration as BoxDecoration;
+      expect(d.color, courseSwatchGround(darkBasemap: false));
+      expect(d.boxShadow, courseSwatchEdge(darkBasemap: false));
+    }
+    await _unmount(tester);
+  });
+
   group('the key reads the shared start and finish rule', () {
     // A loop that closes on its start, as the four catalogue loops in
     // fixtures/course_ends_cases.json do.
