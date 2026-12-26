@@ -155,6 +155,82 @@ void main() {
     expect(isProRequiredRefusal(403, '<html>403</html>'), isFalse);
   });
 
+  group('requestGeneratedLoop', () {
+    Future<RouteGenerateReply> ask(
+      int status,
+      Object? body, {
+      List<Uri>? urls,
+      List<Map<String, String>>? headers,
+      String? Function()? currentToken,
+    }) =>
+        requestGeneratedLoop(
+          start: const LatLng(51.5, -0.1),
+          targetDistanceM: 5000,
+          preference: LoopPreference.quiet,
+          post: (url, h, b) async {
+            urls?.add(url);
+            headers?.add(h);
+            return (status, body is String ? body : jsonEncode(body));
+          },
+          currentToken: currentToken ?? () => 'tok',
+          baseUrl: 'https://e.test',
+        );
+
+    test('a 403 that says pro_required throws the not-Pro refusal', () async {
+      await expectLater(
+        ask(403, {'error': 'pro_required', 'upgrade': true}),
+        throwsA(isA<RouteGenerateProRequired>()),
+      );
+    });
+
+    test('any other 403 is an ordinary failure, not the not-Pro refusal',
+        () async {
+      for (final body in <Object>[
+        {'error': 'forbidden'},
+        '<html>403</html>',
+      ]) {
+        await expectLater(
+          ask(403, body),
+          throwsA(isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'route_generate_failed_403',
+          )),
+        );
+      }
+    });
+
+    test('a served loop comes back, asked for with the session token',
+        () async {
+      final urls = <Uri>[];
+      final headers = <Map<String, String>>[];
+      final reply = await ask(
+        200,
+        {'coordinates': _square, 'distanceM': 5000, 'preferenceApplied': 'quiet'},
+        urls: urls,
+        headers: headers,
+      );
+      expect(reply.loop!.distanceM, 5000);
+      expect(reply.preferenceApplied, isTrue);
+      expect(urls.single.toString(), 'https://e.test/api/routes/generate');
+      expect(headers.single['x-supabase-authorization'], 'Bearer tok');
+      expect(headers.single['x-amz-content-sha256'], hasLength(64));
+    });
+
+    test('signed out throws before anything is sent', () async {
+      final urls = <Uri>[];
+      await expectLater(
+        ask(200, {}, urls: urls, currentToken: () => null),
+        throwsA(isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          'not_authenticated',
+        )),
+      );
+      expect(urls, isEmpty);
+    });
+  });
+
   test('every reply the builder cannot use is null', () {
     final ok = jsonEncode({'coordinates': _square, 'distanceM': 5000});
     for (final status in [400, 401, 403, 429, 500, 501, 502]) {

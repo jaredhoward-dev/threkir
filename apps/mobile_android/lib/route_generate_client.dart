@@ -239,6 +239,35 @@ RouteGenerateReply? parseRouteGenerateReply(
   );
 }
 
+typedef RouteGeneratePoster = Future<(int, String)> Function(
+  Uri url,
+  Map<String, String> headers,
+  String body,
+);
+
+Future<(int, String)> _defaultPost(
+  Uri url,
+  Map<String, String> headers,
+  String body,
+) async {
+  final client = HttpClient()..connectionTimeout = kRouteGenerateTimeout;
+  try {
+    return await () async {
+      final r = await client.postUrl(url);
+      headers.forEach(r.headers.set);
+      r.add(utf8.encode(body));
+      final res = await r.close();
+      return (res.statusCode, await res.transform(utf8.decoder).join());
+    }()
+        .timeout(kRouteGenerateTimeout);
+  } finally {
+    client.close(force: true);
+  }
+}
+
+String? _currentToken() =>
+    Supabase.instance.client.auth.currentSession?.accessToken;
+
 /// Ask the server for a loop. Throws on every failure, so the caller has one
 /// place to fall back from: signed out, a request error, the timeout,
 /// [RouteGenerateProRequired] for a caller who is not Pro, or a reply
@@ -248,33 +277,27 @@ Future<RouteGenerateReply> requestGeneratedLoop({
   required LatLng start,
   required double targetDistanceM,
   LoopPreference? preference,
+  RouteGeneratePoster? post,
+  String? Function()? currentToken,
+  String? baseUrl,
 }) async {
-  final token = Supabase.instance.client.auth.currentSession?.accessToken;
+  final token = (currentToken ?? _currentToken)();
   if (token == null) throw StateError('not_authenticated');
   final body = jsonEncode(routeGenerateBody(start, targetDistanceM, preference));
-  final uri = Uri.parse('${resolveWebBaseUrl()}/api/routes/generate');
-
-  final client = HttpClient()..connectionTimeout = kRouteGenerateTimeout;
-  try {
-    final (status, raw) = await () async {
-      final r = await client.postUrl(uri);
-      r.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      // The production Lambda reads `x-supabase-authorization` only, and
-      // CloudFront's OAC needs the client's own payload hash (#590).
-      r.headers.set('x-supabase-authorization', 'Bearer $token');
-      r.headers.set('x-amz-content-sha256', payloadSha256Hex(body));
-      r.add(utf8.encode(body));
-      final res = await r.close();
-      return (res.statusCode, await res.transform(utf8.decoder).join());
-    }()
-        .timeout(kRouteGenerateTimeout);
-    if (isProRequiredRefusal(status, raw)) {
-      throw const RouteGenerateProRequired();
-    }
-    final reply = parseRouteGenerateReply(status, raw, asked: preference);
-    if (reply == null) throw StateError('route_generate_failed_$status');
-    return reply;
-  } finally {
-    client.close(force: true);
+  final uri = Uri.parse(
+    '${resolveWebBaseUrl(override: baseUrl)}/api/routes/generate',
+  );
+  // The production Lambda reads `x-supabase-authorization` only, and
+  // CloudFront's OAC needs the client's own payload hash (#590).
+  final (status, raw) = await (post ?? _defaultPost)(uri, {
+    HttpHeaders.contentTypeHeader: 'application/json',
+    'x-supabase-authorization': 'Bearer $token',
+    'x-amz-content-sha256': payloadSha256Hex(body),
+  }, body);
+  if (isProRequiredRefusal(status, raw)) {
+    throw const RouteGenerateProRequired();
   }
+  final reply = parseRouteGenerateReply(status, raw, asked: preference);
+  if (reply == null) throw StateError('route_generate_failed_$status');
+  return reply;
 }
