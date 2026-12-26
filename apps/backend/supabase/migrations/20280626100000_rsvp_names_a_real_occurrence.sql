@@ -13,7 +13,8 @@
 -- writes it: a client, a definer function or the service role. The answer is
 -- `private.is_event_occurrence`: recurrence_is_occurrence for a series with a
 -- timezone, plus the UTC-clock instants old builds send while that transition
--- is open (§ 1918), and the bounds and whole-day rule for a series with none.
+-- is open (§ 1918), and for a series with none the bounds and whole-day rule,
+-- or section 5's for a monthly one.
 --
 --   * AFTER, not BEFORE. Row security has refused by then, so a stranger
 --     cannot read a hidden event's dates off which error comes back, and an
@@ -32,7 +33,8 @@
 --   * A seat bought on that date is let through. `event_orders` refused any
 --     date the event did not have when it was sold; refusing the seat after
 --     an edit would keep the money and give nothing.
---   * An insert takes the event row FOR SHARE first. The mover cannot see an
+--   * An insert takes the event row FOR SHARE first, a bought seat included:
+--     its order may be moving under the same edit. The mover cannot see an
 --     RSVP still being written, so one racing an edit would be left behind on
 --     the old date: now the edit waits for it, or it waits and is refused.
 --     Updates do not take it: they already hold their own row, which the
@@ -60,6 +62,18 @@
 -- predicate the policies, the checkout and the order row all ask. The date the
 -- runner already holds can still be paid for.
 --
+-- ── 5. A monthly series with no timezone ──
+--
+-- private.is_event_occurrence passed any instant inside the bounds of one, so
+-- an RSVP for 2099-01-01 03:17 was still taken. Clients expand such a series in
+-- each reader's own zone: starts_at's local day of month, clamped to the
+-- month's end, at its local time of day. The day of month depends on the zone
+-- only through which side of midnight the start falls, so
+-- private.legacy_monthly_is_occurrence tries the up to three local dates it can
+-- be somewhere on earth and allows the hour a clock change moves it, as the
+-- weekly rule does. recurrence_count holds, as it does in every client. The
+-- photo, race and order checks that ask the same function follow.
+--
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- CREATE TRIGGER takes SHARE ROW EXCLUSIVE on event_attendees for a catalogue
 -- change: no scan, no rewrite, and existing rows are not checked. The rest is
@@ -68,6 +82,111 @@
 -- generated TypeScript types and nothing to the Dart ones.
 
 set local lock_timeout = '5s';
+
+create function private.legacy_monthly_is_occurrence(
+  p_starts_at timestamptz,
+  p_count     int,
+  p_instance  timestamptz
+)
+returns boolean
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_start  timestamp := date_trunc('second', p_starts_at) at time zone 'UTC';
+  v_at     timestamp := p_instance at time zone 'UTC';
+  v_tod    interval := v_start - date_trunc('day', v_start);
+  v_months int;
+begin
+  if not isfinite(p_instance) then
+    return false;
+  end if;
+  v_months := (extract(year from v_at)::int - extract(year from v_start)::int) * 12
+            + extract(month from v_at)::int - extract(month from v_start)::int;
+  -- k: the reader's local date of the start, in days from the UTC one. Zones
+  -- run from UTC-12 to UTC+14.
+  for k in -1..1 loop
+    continue when (k = -1 and v_tod >= interval '12 hours')
+               or (k = 1 and v_tod < interval '10 hours');
+    for n in greatest(v_months - 1, 0)..v_months + 1 loop
+      continue when p_count is not null and n >= p_count;
+      if v_at between
+           (v_start::date + k + make_interval(months => n)) - make_interval(days => k) + v_tod - interval '1 hour'
+         and
+           (v_start::date + k + make_interval(months => n)) - make_interval(days => k) + v_tod + interval '1 hour'
+      then
+        return true;
+      end if;
+    end loop;
+  end loop;
+  return false;
+end;
+$$;
+
+revoke execute on function private.legacy_monthly_is_occurrence(timestamptz, int, timestamptz)
+  from public, anon, authenticated;
+
+-- Body from 20270808000011 with the monthly rule of a series with no timezone.
+create or replace function private.is_event_occurrence(
+  p_event_id     uuid,
+  p_instance     timestamptz,
+  p_allow_legacy boolean default true
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  e           record;
+  v_start_sec timestamptz;
+  v_rem       numeric;
+  v_zone      text;
+begin
+  if p_event_id is null or p_instance is null then
+    return false;
+  end if;
+
+  select starts_at, recurrence_freq, recurrence_byday, recurrence_until,
+         recurrence_count, timezone
+    into e
+    from public.events
+   where id = p_event_id;
+  if not found then
+    return false;
+  end if;
+
+  if e.recurrence_freq is null then
+    return p_instance = e.starts_at;
+  end if;
+
+  if e.timezone is null then
+    v_start_sec := date_trunc('second', e.starts_at);
+    if p_instance < v_start_sec
+       or (e.recurrence_until is not null and p_instance > e.recurrence_until) then
+      return false;
+    end if;
+    if e.recurrence_freq = 'monthly' then
+      return private.legacy_monthly_is_occurrence(e.starts_at, e.recurrence_count, p_instance);
+    end if;
+    v_rem := mod(extract(epoch from (p_instance - v_start_sec)), 86400);
+    return v_rem <= 3600 or v_rem >= 82800;
+  end if;
+
+  v_zone := private.recurrence_zone(e.timezone);
+  if private.recurrence_is_occurrence(e.starts_at, e.recurrence_freq, e.recurrence_byday,
+       e.recurrence_until, e.recurrence_count, v_zone, p_instance) then
+    return true;
+  end if;
+  return p_allow_legacy
+     and v_zone <> 'UTC'
+     and private.recurrence_utc_clock_accepted()
+     and private.recurrence_is_occurrence(e.starts_at, e.recurrence_freq, e.recurrence_byday,
+           e.recurrence_until, e.recurrence_count, 'UTC', p_instance);
+end;
+$$;
 
 create or replace function private.event_attendees_occurrence_guard()
 returns trigger
@@ -86,6 +205,10 @@ begin
     end if;
   end if;
 
+  if tg_op = 'INSERT' then
+    perform 1 from public.events e where e.id = new.event_id for share;
+  end if;
+
   if new.order_id is not null and exists (
     select 1 from public.event_orders o
      where o.id = new.order_id
@@ -94,10 +217,6 @@ begin
        and o.buyer_user_id = new.user_id
   ) then
     return null;
-  end if;
-
-  if tg_op = 'INSERT' then
-    perform 1 from public.events e where e.id = new.event_id for share;
   end if;
 
   if not private.is_event_occurrence(new.event_id, new.instance_start) then
