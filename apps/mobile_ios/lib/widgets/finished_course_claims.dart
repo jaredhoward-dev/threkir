@@ -223,16 +223,18 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
       l10n,
       t.effortId,
     );
-    // The time may have been added elsewhere: read where it stands now.
-    final fresh = state == null && reread ? await _readTimes(scored: true) : null;
+    // Where the time stands now: a claimed one may still not count, and a
+    // refused one may have been added elsewhere.
+    final fresh = reread ? await _readTimes(scored: true) : null;
     if (!mounted) return;
+    final times = fresh ?? _server ?? const <RunParkCourseTime>[];
     setState(() {
       _claiming = null;
       if (error != null) _errors[id] = error;
       if (fresh != null) _server = fresh;
       if (state != null) {
         _server = [
-          for (final s in _server ?? const <RunParkCourseTime>[])
+          for (final s in times)
             if (s.effortId != t.effortId) s,
         ];
       }
@@ -240,12 +242,7 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
     if (state == null) return;
     showTopBanner(
       context,
-      courseClaimBanner(
-        l10n,
-        state,
-        _nameOf(t),
-        formatEffortTime(t.timeSeconds.toDouble()),
-      ),
+      claimedCourseBanner(l10n, state, t, times, _nameOf(t)),
     );
   }
 

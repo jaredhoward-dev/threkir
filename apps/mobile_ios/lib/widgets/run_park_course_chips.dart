@@ -116,20 +116,9 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
     setState(() => _claiming = null);
     if (state == null) return;
     widget.onClaimed?.call();
-    // Worded from the time as the read left it: "on the board" is true only
-    // of one the run-level rule lets count. A read that failed leaves the
-    // claimed time as it was, so the claim's own answer stands.
-    final after = _times.where((time) => time.effortId == t.effortId).firstOrNull;
-    final unread = after != null && after.unclaimed;
     showTopBanner(
       context,
-      courseClaimBanner(
-        l10n,
-        unread ? state : after?.state ?? 'ok',
-        t.courseName,
-        formatEffortTime(t.timeSeconds.toDouble()),
-        counts: unread || (after?.countsOnBoards ?? false),
-      ),
+      claimedCourseBanner(l10n, state, t, _times, t.courseName),
     );
   }
 
@@ -301,6 +290,29 @@ String courseClaimBanner(
           ? l10n.courseClaimAdded(courseName)
           : l10n.courseClaimAddedOffBoard(courseName),
     };
+
+/// [courseClaimBanner] for a time just [claimed], worded from [times], the
+/// run's times as read after the claim: "on the board" is true only of one
+/// the run-level rule lets count. Times a failed read left as they were
+/// still hold it unclaimed, so the claim's own answer, [state], stands.
+String claimedCourseBanner(
+  AppLocalizations l10n,
+  String state,
+  RunParkCourseTime claimed,
+  List<RunParkCourseTime> times,
+  String courseName,
+) {
+  final after =
+      times.where((time) => time.effortId == claimed.effortId).firstOrNull;
+  final unread = after != null && after.unclaimed;
+  return courseClaimBanner(
+    l10n,
+    unread ? state : after?.state ?? 'ok',
+    courseName,
+    formatEffortTime(claimed.timeSeconds.toDouble()),
+    counts: unread || (after?.countsOnBoards ?? false),
+  );
+}
 
 /// "You also ran <course> in <time>" with Add to board (issue #1661), on run
 /// detail and on the finished-run summary. A null [onAdd] disables the
