@@ -250,7 +250,8 @@ Each _trySync:
   - api.saveRunsBatch(filtered) → park outcome.blocked, drop the phone's copy
     of any outcome.alreadyStored (an import the account has from another
     source, decisions § 3211) or park it when dropping it would lose a trace,
-    a route, a name, notes or an edit, then mark only the ids in NONE of the sets
+    a route, a name, notes or an edit, settle an import whose own upload
+    landed with its answer lost (decisions § 3415), then mark only the ids in NONE of the sets
     as synced; arm backoff on a RETRYABLE failure
     only (a parked run has nothing to come back for)
 ```

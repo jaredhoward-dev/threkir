@@ -9,6 +9,7 @@ import '../lib/health_connect_importer.dart';
 import '../lib/import_failures.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_run_store.dart';
+import '../lib/run_notice_log.dart';
 import '../lib/screens/import_screen.dart';
 
 /// Behavioural cover for the import screen's "on this device, not on the
@@ -412,6 +413,33 @@ void main() {
     });
   });
 
+  testWidgets('an account change while the workouts are read stops the import, '
+      'and says so', (tester) async {
+    final store = await _makeStore();
+    final api = _FakeApi();
+    store.currentUserIdProvider = () => api.fakeUserId;
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ImportScreen(
+        apiClient: api,
+        runStore: store,
+        requestHealthPermissionFn: () async => true,
+        fetchHealthWorkoutsFn: () async {
+          api.fakeUserId = 'user-2';
+          return _import([_hcRun('s1', 0)]);
+        },
+      ),
+    ));
+    await _tapAndDrain(tester, _importButton);
+
+    expect(find.textContaining(l10n.importAccountChanged), findsOneWidget);
+    expect(api.batches, isEmpty);
+    expect(store.summaries, isEmpty);
+    api.fakeUserId = 'user-1';
+    expect(store.summaries, isEmpty);
+  });
+
   group('Health Connect route backfill', () {
     const routes = (
       tracks: <String, List<Waypoint>>{
@@ -468,6 +496,39 @@ void main() {
       expect(store.hasRun('run-s1'), isFalse);
       expect(find.text(l10n.importHealthRoutesAdded(1)), findsNothing);
       expect(find.textContaining('saved on this device'), findsNothing);
+    });
+
+    testWidgets('a run in Recently deleted is said to be left out, once',
+        (tester) async {
+      final store = await _makeStore();
+      final api = _FakeApi()
+        ..alreadyStoredByCall = [
+          const {},
+          {'run-s1': 'run-s1'},
+        ]
+        ..inTrash = {'run-s1'};
+      await importThenAllow(tester, store, api);
+
+      expect(store.hasRun('run-s1'), isFalse);
+      expect(find.textContaining(l10n.recentlyDeletedRunsNotAdded(1)),
+          findsOneWidget);
+      expect(find.textContaining('saved on this device'), findsNothing);
+      expect(store.noticesOf(RunNotice.leftOut, 'user-1'), isEmpty);
+    });
+
+    testWidgets('a run parked for the runner is not said to be going up',
+        (tester) async {
+      final store = await _makeStore();
+      final api = _FakeApi()
+        ..blockedByCall = [
+          const {},
+          {'run-s1': RunPushBlockReason.trackTooLarge},
+        ];
+      await importThenAllow(tester, store, api);
+
+      expect(find.textContaining(l10n.historySyncBlocked(1)), findsOneWidget);
+      expect(find.textContaining('saved on this device'), findsNothing);
+      expect((await store.runById('run-s1'))!.track, hasLength(2));
     });
 
     testWidgets('a map the account\'s copy lacks is kept here', (tester) async {

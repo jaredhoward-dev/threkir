@@ -124,7 +124,8 @@ Future<ImportDrain> _drain(ApiClient api, LocalRunStore store,
           await store.yieldToStored(outcome.alreadyStored,
               owner: user,
               holdsMore: outcome.holdsMore,
-              inTrash: outcome.inTrash));
+              inTrash: outcome.inTrash,
+              readStored: api.getRunsByIds));
       store.noteLeftOut(batch, outcome.inTrash,
           owner: user, fromImportQueue: true);
     }
