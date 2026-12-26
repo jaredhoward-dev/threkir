@@ -57,6 +57,9 @@ insert into events (id, club_id, author_id, title, category, starts_at, timezone
    'Striders hill night', 'run', now() + interval '2 days', 'UTC', true);
 insert into hcrb (k, id) values ('club event', 'c1ed2222-0000-0000-0000-000000000001');
 
+-- Rows from before the occurrence guard (20280626100000), so with it off:
+-- reader 8 went before the run's first date.
+alter table event_attendees disable trigger event_attendees_occurrence_guard;
 insert into event_attendees (event_id, user_id, instance_start, status)
 select r.id, pg_temp.reader(a.n), e.starts_at + a.shift, a.status
   from hcrb r
@@ -65,6 +68,7 @@ select r.id, pg_temp.reader(a.n), e.starts_at + a.shift, a.status
                      (7, interval '0', 'declined'), (8, interval '-28 days', 'going'),
                      (10, interval '0', 'waitlisted')) a(n, shift, status)
  where r.k = 'run';
+alter table event_attendees enable trigger event_attendees_occurrence_guard;
 -- Reader 3 blocks the host; the host blocks the rest but the unblocked 4.
 insert into user_blocks (blocker_id, blocked_id)
 select pg_temp.reader(1), pg_temp.reader(n) from unnest(array[2, 5, 6, 7, 8, 9, 10]) n

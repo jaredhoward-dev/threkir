@@ -9404,6 +9404,10 @@ export type Database = {
         Returns: boolean
       }
       escalate_run_off_route: { Args: { p_run_id: string }; Returns: boolean }
+      event_checkout_refused_by_block: {
+        Args: { p_buyer_id: string; p_event_id: string; p_instance: string }
+        Returns: boolean
+      }
       event_course_times: {
         Args: { p_event_id: string; p_instance: string; p_limit?: number }
         Returns: {

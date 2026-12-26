@@ -26,14 +26,14 @@ insert into clubs (id, owner_id, name, slug, is_public)
 values ('cccccccc-cccc-cccc-cccc-cccccccccc01',
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'Count Club', 'count-club', true);
 
-insert into events (id, club_id, title, starts_at, author_id, capacity)
+insert into events (id, club_id, title, starts_at, author_id, capacity, recurrence_freq)
 values
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01',
    'cccccccc-cccc-cccc-cccc-cccccccccc01', 'Recurring Run',
-   '2026-07-01 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', null),
+   '2026-07-01 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', null, 'weekly'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee02',
    'cccccccc-cccc-cccc-cccc-cccccccccc01', 'Quiet Run',
-   '2026-07-01 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', null);
+   '2026-07-01 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', null, 'weekly');
 
 -- Event 01: two 'going' at the NEXT instance (2026-07-08), one 'going' at a
 -- PRIOR instance (2026-07-01), and one 'maybe' at the next instance.

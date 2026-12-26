@@ -27,10 +27,10 @@ insert into club_members (club_id, user_id, role, status) values
   ('cccccccc-cccc-cccc-cccc-cccccccc3001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa3003', 'event_organiser', 'active'),
   ('cccccccc-cccc-cccc-cccc-cccccccc3001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa3004', 'member', 'active');
 
-insert into events (id, club_id, title, starts_at, author_id)
+insert into events (id, club_id, title, starts_at, author_id, recurrence_freq)
 values ('eeeeeeee-eeee-eeee-eeee-eeeeeeee3001',
         'cccccccc-cccc-cccc-cccc-cccccccc3001', 'Weekly Hills',
-        '2030-01-08 18:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa3003');
+        '2030-01-08 18:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa3003', 'weekly');
 
 insert into event_attendees (event_id, user_id, status, instance_start)
 values ('eeeeeeee-eeee-eeee-eeee-eeeeeeee3001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa3004', 'going', '2030-01-08 18:00+00');

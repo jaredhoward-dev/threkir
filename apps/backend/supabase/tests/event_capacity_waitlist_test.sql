@@ -33,14 +33,14 @@ insert into clubs (id, owner_id, name, slug, is_public)
 values ('cccccccc-cccc-cccc-cccc-cccccccccc01',
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'Cap Club', 'cap-club', true);
 
-insert into events (id, club_id, title, starts_at, author_id, capacity)
+insert into events (id, club_id, title, starts_at, author_id, capacity, recurrence_freq)
 values
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01',
    'cccccccc-cccc-cccc-cccc-cccccccccc01', 'Capped Race',
-   '2026-06-20 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 2),
+   '2026-06-20 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 2, 'weekly'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee02',
    'cccccccc-cccc-cccc-cccc-cccccccccc01', 'Unlimited Run',
-   '2026-06-20 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', null);
+   '2026-06-20 09:00:00+00', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', null, null);
 
 -- ── Capped event (capacity = 2) ──
 -- First two 'going' RSVPs stay going.

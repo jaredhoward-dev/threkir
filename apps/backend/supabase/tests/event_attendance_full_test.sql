@@ -47,16 +47,16 @@ values
   ('cccccccc-cccc-cccc-cccc-ccccfa000001', '00000000-0000-0000-0000-0000fa000006', 'member', 'active');
 
 -- A capacity-1 class (Group A) and an uncapped class (Groups B/C/D).
-insert into events (id, club_id, title, category, starts_at, author_id, capacity)
+insert into events (id, club_id, title, category, starts_at, author_id, capacity, recurrence_freq)
 values
   ('dddddddd-dddd-dddd-dddd-ddddfa000001',
    'cccccccc-cccc-cccc-cccc-ccccfa000001',
    'Capped Vinyasa', 'class', '2026-07-07 18:00:00+00',
-   '00000000-0000-0000-0000-0000fa000001', 1),
+   '00000000-0000-0000-0000-0000fa000001', 1, null),
   ('dddddddd-dddd-dddd-dddd-ddddfa000002',
    'cccccccc-cccc-cccc-cccc-ccccfa000001',
    'Open Vinyasa', 'class', '2026-07-07 18:00:00+00',
-   '00000000-0000-0000-0000-0000fa000001', null);
+   '00000000-0000-0000-0000-0000fa000001', null, 'weekly');
 
 -- Group A rows: u1 fills the single slot, u2's 'going' is demoted to
 -- 'waitlisted' by enforce_event_capacity (order matters — u1 first).

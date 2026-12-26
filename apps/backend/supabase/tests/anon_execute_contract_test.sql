@@ -208,6 +208,7 @@ insert into server_only (fn, keeps_service_role) values
   ('enqueue_safety_overdue_emails', false),
   ('enqueue_weekly_digests', true),
   ('enqueue_workout_reminders', true),
+  ('event_checkout_refused_by_block', true),
   ('event_occurrence_exists', true),
   ('event_orders_owed_refund', true),
   ('expire_stale_export_jobs', true),

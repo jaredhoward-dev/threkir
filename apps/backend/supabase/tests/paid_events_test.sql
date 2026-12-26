@@ -41,11 +41,11 @@ values ('cccc1111-0000-0000-0000-000000000001',
         'aaaa1111-0000-0000-0000-000000000001', 'class');
 
 -- A free social event (no pricing) for the negative side of the priced gate.
-insert into events (id, club_id, title, starts_at, author_id, host_user_id, category)
+insert into events (id, club_id, title, starts_at, author_id, host_user_id, category, recurrence_freq)
 values ('cccc1111-0000-0000-0000-000000000002',
         'bbbb1111-0000-0000-0000-000000000001', 'Coffee Meetup',
         '2026-07-02 09:00+00', 'aaaa1111-0000-0000-0000-000000000001',
-        'aaaa1111-0000-0000-0000-000000000001', 'social');
+        'aaaa1111-0000-0000-0000-000000000001', 'social', 'weekly');
 
 -- ── pricing requires charges_enabled ──────────────────────────────────────
 -- No payout account yet → pricing the event must be rejected by the trigger.
