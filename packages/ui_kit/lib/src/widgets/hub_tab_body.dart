@@ -190,7 +190,7 @@ class HubTitleAction {
           children: [
             Center(child: Icon(icon)),
             PositionedDirectional(
-              top: 4,
+              top: 0,
               end: 2,
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.3,
