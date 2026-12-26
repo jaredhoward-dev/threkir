@@ -11,12 +11,15 @@ import '../lib/gym_session_draft.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
+import '../lib/screens/gym_detail_screen.dart';
+import '../lib/screens/gym_screen.dart';
 import '../lib/screens/gym_session_screen.dart';
 import '../lib/screens/routine_detail_screen.dart';
 import 'pump_until.dart';
 
 /// Start session on a routine's page asks the server for an unfinished session
-/// the phone has not fetched, without holding the start (decisions § 3390).
+/// the phone has not fetched, without holding the start (decisions § 3390), and
+/// so does Resume on the gym screen's card (decisions § 3396).
 
 class _NoOpWakelock extends WakelockPlusPlatformInterface {
   @override
@@ -345,6 +348,112 @@ void main() {
     expect(server.asks, 0);
     expect(gym.workouts.single.id, 'a');
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('Resume on the gym screen', () {
+    Future<LocalGymStore> openGym(
+      WidgetTester tester,
+      _Server server,
+      StoredGymWorkout held,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('gym_resume_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final routines = LocalRoutineStore();
+      final gym = LocalGymStore();
+      await tester.runAsync(() async {
+        await routines.init(
+            overrideDirectory: Directory('${dir.path}/routines'));
+        await gym.init(overrideDirectory: Directory('${dir.path}/gym'));
+        await gym.persist(held);
+      });
+      settleWritesAfterTest(gym.debugWritesSettled);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: GymScreen(api: server, store: gym, routineStore: routines),
+      ));
+      await tester.pump();
+      return gym;
+    }
+
+    Future<void> tapResume(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Resume'));
+      await tester.pump();
+    }
+
+    storeWidgetTest('one finished on web is shown, not resumed',
+        (tester) async {
+      final server = _Server()
+        ..rows['a'] = _row('a',
+            open: false, done: 3, modifiedAt: '2026-03-01T10:30:00.000Z');
+      final gym = await openGym(tester, server, _held(_row('a')));
+      await tapResume(tester);
+      await pumpUntil(tester, () => tester.any(find.byType(GymDetailScreen)),
+          describe: 'the finished workout to open');
+      expect(find.byType(GymSessionScreen), findsNothing);
+      expect(gym.byId('a')!.sets, hasLength(3));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    storeWidgetTest('one deleted on web is said to be gone', (tester) async {
+      final gym = await openGym(tester, _Server(), _held(_row('a')));
+      await tapResume(tester);
+      await pumpUntil(tester, () => tester.any(find.text('Workout not found.')),
+          describe: 'the notice');
+      expect(find.byType(GymSessionScreen), findsNothing);
+      expect(gym.workouts, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    storeWidgetTest('one carried on further on web resumes from there',
+        (tester) async {
+      final server = _Server()
+        ..rows['a'] =
+            _row('a', done: 2, modifiedAt: '2026-03-01T10:20:00.000Z');
+      await openGym(tester, server, _held(_row('a')));
+      await tapResume(tester);
+      await sessionOpens(tester);
+      expect(onSet(3), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    storeWidgetTest('a slow answer holds it two seconds, and is dropped',
+        (tester) async {
+      final server = _Server()
+        ..rows['a'] = _row('a', open: false, done: 3)
+        ..hold = Completer<void>();
+      final gym = await openGym(tester, server, _held(_row('a')));
+      await tapResume(tester);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+          tester
+              .widget<TextButton>(find.widgetWithText(TextButton, 'Discard'))
+              .onPressed,
+          isNull);
+      await tester
+          .pump(kUnfinishedSessionWait - const Duration(milliseconds: 100));
+      expect(find.byType(GymSessionScreen), findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      await sessionOpens(tester);
+      expect(server.asks, 1);
+      server.hold!.complete();
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      expect(hasGymSessionDraft(gym.byId('a')!.row['metadata']), isTrue);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    storeWidgetTest('unsent work is resumed without asking', (tester) async {
+      final server = _Server()..hold = Completer<void>();
+      await openGym(tester, server,
+          _held(_row('a', done: 2), state: GymSyncState.pendingUpdate));
+      await tapResume(tester);
+      await sessionOpens(tester);
+      expect(server.asks, 0);
+      expect(onSet(3), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   group('refreshOpenGymDraft', () {
