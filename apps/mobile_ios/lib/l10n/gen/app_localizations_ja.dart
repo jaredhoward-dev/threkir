@@ -9939,6 +9939,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get integrationsStravaName => 'Strava';
 
   @override
+  String integrationsStravaEnded(String date) {
+    return 'Strava との連携は$dateに終了したため、新しいランが届かなくなっています。もう一度連携すると、また届くようになります。';
+  }
+
+  @override
+  String get integrationsStravaConnect => '連携する';
+
+  @override
   String get integrationsStravaConnectSubtitle => '連携してアクティビティを自動同期';
 
   @override

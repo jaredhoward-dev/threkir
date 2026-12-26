@@ -16074,6 +16074,18 @@ abstract class AppLocalizations {
   /// **'Strava'**
   String get integrationsStravaName;
 
+  /// Notice on the Strava tile when Strava, not the runner, ended the connection. A Connect and a Dismiss button follow it
+  ///
+  /// In en, this message translates to:
+  /// **'Your Strava connection ended on {date}, so new runs no longer arrive here. Connect Strava again to get them.'**
+  String integrationsStravaEnded(String date);
+
+  /// Button under that notice that starts the Strava sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get integrationsStravaConnect;
+
   /// Strava tile subtitle when not connected
   ///
   /// In en, this message translates to:

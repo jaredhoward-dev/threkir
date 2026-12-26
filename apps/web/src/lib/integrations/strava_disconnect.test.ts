@@ -13,6 +13,7 @@ import {
 	isStravaDisconnectUnfinished,
 	stravaDisconnectOutcome,
 	stravaDisconnectRefusal,
+	stravaEndToTell,
 } from './strava_disconnect';
 
 const t = (key: string) => (en as Record<string, string>)[key] ?? key;
@@ -35,6 +36,21 @@ test('an answer that does not say is not read as confirmed', () => {
 	for (const data of [null, '', [], {}, { ok: true }, { strava_deauth: true }, { strava_deauth: 'OK' }]) {
 		assert.equal(stravaDisconnectOutcome(data), 'grant_may_remain', JSON.stringify(data));
 	}
+});
+
+test('an end is told unless the runner made it, or has closed its notice', () => {
+	const at = '2026-12-20T10:00:00.123456+00:00';
+	for (const disconnected_reason of ['athlete_deauthorized', 'invalid_grant', 'unauthorized']) {
+		assert.equal(stravaEndToTell({ disconnected_at: at, disconnected_reason, end_dismissed_for: null }), at);
+	}
+	for (const disconnected_reason of ['user_initiated', 'duplicate_athlete', null]) {
+		assert.equal(stravaEndToTell({ disconnected_at: at, disconnected_reason }), null, String(disconnected_reason));
+	}
+	const ended = { disconnected_at: at, disconnected_reason: 'invalid_grant' };
+	assert.equal(stravaEndToTell({ ...ended, end_dismissed_for: at }), null);
+	assert.equal(stravaEndToTell({ ...ended, end_dismissed_for: '2026-11-01T00:00:00+00:00' }), at, 'a later end is told again');
+	assert.equal(stravaEndToTell({ ...ended, disconnected_at: null }), null, 'a live link has not ended');
+	assert.equal(stravaEndToTell(null), null);
 });
 
 test('only the two teardown codes leave the link in place', () => {
@@ -69,7 +85,7 @@ test('the codes and outcomes are the ones the function answers', () => {
 		resolve('../backend/supabase/functions/_shared/strava_disconnect.ts'),
 		'utf-8',
 	);
-	assert.match(shared, /StravaDisconnectResult = 'ok' \| 'vault_cleanup_failed' \| 'stamp_failed'/);
+	assert.match(shared, /StravaDisconnectResult = 'ok' \| 'stamp_failed'/);
 	assert.match(shared, /StravaDeauthOutcome = 'ok' \| 'skipped' \| 'failed'/);
 });
 

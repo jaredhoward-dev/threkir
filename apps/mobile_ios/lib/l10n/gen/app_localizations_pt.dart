@@ -10792,6 +10792,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get integrationsStravaName => 'Strava';
 
   @override
+  String integrationsStravaEnded(String date) {
+    return 'A sua ligação ao Strava terminou em $date, por isso as corridas novas já não chegam aqui. Volte a ligar o Strava para as receber.';
+  }
+
+  @override
+  String get integrationsStravaConnect => 'Ligar';
+
+  @override
   String get integrationsStravaConnectSubtitle =>
       'Ligue a conta para sincronizar atividades automaticamente';
 
@@ -39723,6 +39731,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get integrationsStravaName => 'Strava';
+
+  @override
+  String integrationsStravaEnded(String date) {
+    return 'Sua conexão com o Strava terminou em $date, então as corridas novas não chegam mais aqui. Conecte o Strava de novo para recebê-las.';
+  }
+
+  @override
+  String get integrationsStravaConnect => 'Conectar';
 
   @override
   String get integrationsStravaConnectSubtitle =>

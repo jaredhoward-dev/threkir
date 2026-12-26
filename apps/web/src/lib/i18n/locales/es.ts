@@ -2602,6 +2602,7 @@ export const messages = {
 	"settingsIntegrations.stravaErrDenied": "No se permitió el acceso en Strava.",
 	"settingsIntegrations.stravaErrStateMismatch": "No se pudo verificar el inicio de sesión. Empieza de nuevo desde Ajustes; si sigue ocurriendo, puede que tu navegador esté bloqueando el almacenamiento de esta pestaña.",
 	"settingsIntegrations.stravaNotConfigured": "Strava no está configurado en esta versión (falta PUBLIC_STRAVA_CLIENT_ID).",
+	"settingsIntegrations.stravaEnded": "Tu conexión con Strava terminó el {date}, así que aquí ya no llegan carreras nuevas. Vuelve a conectar Strava para recibirlas.",
 	"settingsIntegrations.stravaDisconnected": "Strava desconectado.",
 	"settingsIntegrations.disconnectFailed": "No se pudo desconectar: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava sigue conectado aquí. Intenta desconectarlo de nuevo.",

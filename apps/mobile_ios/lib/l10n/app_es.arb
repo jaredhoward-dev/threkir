@@ -2790,6 +2790,8 @@
     "description": "Banner when the upstream results list was truncated before the runner was found"
   },
   "integrationsStravaName": "Strava",
+  "integrationsStravaEnded": "Tu conexión con Strava terminó el {date}, así que aquí ya no llegan carreras nuevas. Vuelve a conectar Strava para recibirlas.",
+  "integrationsStravaConnect": "Conectar",
   "integrationsStravaConnectSubtitle": "Conecta para sincronizar actividades automáticamente",
   "integrationsStravaWaitingFirstSync": "Conectado · esperando la primera sincronización",
   "integrationsStravaLastSync": "Conectado · última sincronización {time}",

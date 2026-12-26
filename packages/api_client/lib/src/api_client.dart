@@ -9859,6 +9859,34 @@ class ApiClient {
         .eq(IntegrationRow.colProvider, 'strava');
   }
 
+  /// When the runner's Strava link ended without them ending it, if they have
+  /// not closed the notice (decisions § 3397). Mirrors web `fetchStravaEnd`.
+  Future<String?> fetchStravaEnd() async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return null;
+    final rows = await _client
+        .from(IntegrationRow.table)
+        .select('${IntegrationRow.colDisconnectedAt}, '
+            '${IntegrationRow.colDisconnectedReason}, '
+            '${IntegrationRow.colEndDismissedFor}')
+        .eq(IntegrationRow.colUserId, viewerId)
+        .eq(IntegrationRow.colProvider, 'strava');
+    return stravaEndToTell(rows.firstOrNull);
+  }
+
+  /// The runner has closed the notice of the end [at]; a later one is not
+  /// touched. Mirrors web `dismissStravaEnd`.
+  Future<void> dismissStravaEnd(String at) async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return;
+    await _client
+        .from(IntegrationRow.table)
+        .update({IntegrationRow.colEndDismissedFor: at})
+        .eq(IntegrationRow.colUserId, viewerId)
+        .eq(IntegrationRow.colProvider, 'strava')
+        .eq(IntegrationRow.colDisconnectedAt, at);
+  }
+
   /// Disconnect the given provider. Mirrors the web `disconnectIntegration`.
   ///
   /// Strava goes through the `strava-import` Edge Function: only it can

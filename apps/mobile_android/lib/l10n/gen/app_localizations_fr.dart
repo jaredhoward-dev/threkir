@@ -10820,6 +10820,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get integrationsStravaName => 'Strava';
 
   @override
+  String integrationsStravaEnded(String date) {
+    return 'Votre connexion à Strava a pris fin le $date : les nouvelles courses n\'arrivent plus ici. Connectez Strava à nouveau pour les recevoir.';
+  }
+
+  @override
+  String get integrationsStravaConnect => 'Connecter';
+
+  @override
   String get integrationsStravaConnectSubtitle =>
       'Connectez-vous pour synchroniser automatiquement les activités';
 

@@ -734,6 +734,9 @@ func TestStreamExportPersonalDataTables_IntegrationsSelectIncludesDisconnectColu
 	if !strings.Contains(integrationsURL, "disconnected_reason") {
 		t.Errorf("integrations select must include disconnected_reason. Got: %q", integrationsURL)
 	}
+	if !strings.Contains(integrationsURL, "end_dismissed_for") {
+		t.Errorf("integrations select must include end_dismissed_for, as backup_spec.ts does. Got: %q", integrationsURL)
+	}
 	if !strings.Contains(integrationsURL, "revoke_unconfirmed_at") {
 		t.Errorf("integrations select must include revoke_unconfirmed_at, as backup_spec.ts does. Got: %q", integrationsURL)
 	}

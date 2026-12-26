@@ -5,46 +5,89 @@
 
 import type { DbClient } from './database.ts';
 
-export type StravaDisconnectResult = 'ok' | 'vault_cleanup_failed' | 'stamp_failed';
+export type StravaDisconnectResult = 'ok' | 'stamp_failed';
 
-/// Drop the user's Strava tokens from Vault and stamp the integration row
-/// disconnected. Idempotent. Needs a service-role client:
-/// `delete_user_provider_secrets` is granted to service_role only.
-///
-/// [deauth] is whether Strava ended its side. `failed` is stamped on the row so
-/// the runner can still be told after the tab or the app that asked is gone;
-/// `skipped` leaves an earlier stamp alone, because a second Disconnect has no
-/// token left to ask Strava with (decisions § 3380).
-export async function disconnectStravaLocally(
-	supabase: DbClient,
-	userId: string,
-	reason: 'user_initiated',
-	deauth: StravaDeauthOutcome,
-): Promise<StravaDisconnectResult> {
-	const { error: rpcErr } = await supabase.rpc('delete_user_provider_secrets', {
+/// What a Disconnect starts from. [updatedAt] says when the link's tokens were
+/// last stored, so it names the link that was read: `disconnect_integration`
+/// ends that one and no newer one. Null when there is no link.
+export type StravaLinkSeen = {
+	updatedAt: string | null;
+	accessToken: string;
+	refreshToken: string | null;
+	tokenExpiry: string | null;
+};
+
+/// Null when the link could not be read, and then nothing can be ended. The
+/// link is read before its tokens: a connect between the two leaves an
+/// [updatedAt] older than the tokens, which ends nothing. Needs a service-role
+/// client.
+export async function readStravaLinkSeen(supabase: DbClient, userId: string): Promise<StravaLinkSeen | null> {
+	const { data: link, error } = await supabase
+		.from('integrations')
+		.select('updated_at')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.maybeSingle();
+	if (error) {
+		console.error('strava disconnect: link not read (code):', error.code ?? 'unknown');
+		return null;
+	}
+	const { data: tokenRows } = await supabase.rpc('get_integration_tokens', {
 		p_user_id: userId,
 		p_provider: 'strava',
 	});
-	if (rpcErr) {
-		console.error('strava disconnect: delete_user_provider_secrets failed (code):', rpcErr.code ?? 'unknown');
-		return 'vault_cleanup_failed';
-	}
+	const tokens = tokenRows?.[0];
+	return {
+		updatedAt: link?.updated_at ?? null,
+		accessToken: tokens?.access_token ?? '',
+		refreshToken: tokens?.refresh_token ?? null,
+		tokenExpiry: tokens?.token_expiry ?? null,
+	};
+}
 
-	// The row is kept, not deleted, so the UI offers Reconnect and the
-	// token-refresh sweep skips it (20261004_001).
-	const now = new Date().toISOString();
-	const { error: stampErr } = await supabase
-		.from('integrations')
-		.update({
-			disconnected_at: now,
-			disconnected_reason: reason,
-			sync_cursor: null,
-			...(deauth === 'skipped' ? {} : { revoke_unconfirmed_at: deauth === 'failed' ? now : null }),
-		})
-		.eq('user_id', userId)
-		.eq('provider', 'strava');
-	if (stampErr) {
-		console.error('strava disconnect: stamp disconnected_at failed (code):', stampErr.code ?? 'unknown');
+/// [seen] after our own refresh stored [accessToken], which moves the link's
+/// `updated_at`. The new stamp is taken only while the link holds that token;
+/// otherwise a connect stored another pair, and [seen] keeps naming the old one.
+export async function stravaLinkAfterRefresh(
+	supabase: DbClient,
+	userId: string,
+	seen: StravaLinkSeen,
+	accessToken: string,
+): Promise<StravaLinkSeen> {
+	const now = await readStravaLinkSeen(supabase, userId);
+	return now?.accessToken === accessToken ? now : { ...seen, accessToken };
+}
+
+/// Drop the runner's Strava tokens and stamp the link disconnected, in one
+/// locked call (decisions § 3397). Idempotent. Needs a service-role client.
+///
+/// [deauth] is whether Strava ended its side. `failed` is kept on the row so
+/// the runner can still be told after the tab or the app that asked is gone;
+/// `skipped` leaves an earlier stamp alone, because a second Disconnect has no
+/// token left to ask Strava with (decisions § 3380).
+///
+/// A link connected since [seenUpdatedAt] is left live and answers
+/// `stamp_failed` too: every shipped client words that code as "still connected
+/// here, try disconnecting again", which is what is true.
+export async function disconnectStravaLocally(
+	supabase: DbClient,
+	userId: string,
+	seenUpdatedAt: string | null,
+	deauth: StravaDeauthOutcome,
+): Promise<StravaDisconnectResult> {
+	const { data, error } = await supabase.rpc('disconnect_integration', {
+		p_user_id: userId,
+		p_provider: 'strava',
+		// Null is "there was no link"; the generated argument type cannot say so.
+		p_seen_updated_at: seenUpdatedAt as string,
+		p_revoke: deauth,
+	});
+	if (error) {
+		console.error('strava disconnect: disconnect_integration failed (code):', error.code ?? 'unknown');
+		return 'stamp_failed';
+	}
+	if (data === 'newer') {
+		console.warn('strava disconnect: a newer link was kept');
 		return 'stamp_failed';
 	}
 	return 'ok';

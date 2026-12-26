@@ -10791,6 +10791,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get integrationsStravaName => 'Strava';
 
   @override
+  String integrationsStravaEnded(String date) {
+    return 'Deine Strava-Verbindung wurde am $date beendet, deshalb kommen hier keine neuen Läufe mehr an. Verbinde Strava erneut, damit sie wieder ankommen.';
+  }
+
+  @override
+  String get integrationsStravaConnect => 'Verbinden';
+
+  @override
   String get integrationsStravaConnectSubtitle =>
       'Verbinden, um Aktivitäten automatisch zu synchronisieren';
 

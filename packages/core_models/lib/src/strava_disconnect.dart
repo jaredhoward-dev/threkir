@@ -27,10 +27,23 @@ DisconnectOutcome stravaDisconnectOutcome(Object? data) {
       : DisconnectOutcome.grantMayRemain;
 }
 
-/// The refusals (`500`) that leave the link in place: the tokens could not be
-/// dropped, or the row could not be stamped. Trying again is the repair.
+/// The refusals (`500`) that leave a link in place: it could not be ended, or
+/// it was connected again meanwhile (decisions § 3397). `vault_cleanup_failed`
+/// is an older function's. Trying again is the repair.
 bool isStravaDisconnectUnfinished(String? code) =>
     code == 'vault_cleanup_failed' || code == 'stamp_failed';
+
+const _endedByStrava = {'athlete_deauthorized', 'invalid_grant', 'unauthorized'};
+
+/// When the link ended, for a runner who did not end it and has not closed the
+/// notice saying so (decisions § 3397): Strava reported that the athlete
+/// removed the app, or stopped accepting the grant. Null otherwise. The value
+/// is the row's own text, because closing the notice writes it back.
+String? stravaEndToTell(Map<String, dynamic>? row) {
+  final at = row?['disconnected_at'];
+  if (at is! String || at == row?['end_dismissed_for']) return null;
+  return _endedByStrava.contains(row?['disconnected_reason']) ? at : null;
+}
 
 /// A disconnect the function could not finish; the link is still in place.
 /// [cause] is the transport's exception, kept for the log.

@@ -2790,6 +2790,8 @@
     "description": "Banner when the upstream results list was truncated before the runner was found"
   },
   "integrationsStravaName": "Strava",
+  "integrationsStravaEnded": "Strava との連携は{date}に終了したため、新しいランが届かなくなっています。もう一度連携すると、また届くようになります。",
+  "integrationsStravaConnect": "連携する",
   "integrationsStravaConnectSubtitle": "連携してアクティビティを自動同期",
   "integrationsStravaWaitingFirstSync": "連携済み · 初回同期を待機中",
   "integrationsStravaLastSync": "連携済み · 最終同期 {time}",

@@ -29,6 +29,7 @@ import '../ble_heart_rate.dart';
 import '../ble_readiness_labels.dart';
 import '../ble_treadmill.dart';
 import '../health_connect_exporter.dart';
+import '../l10n/date_format.dart' show formatIsoInstantDay;
 import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart';
 import '../race_provider_labels.dart';
@@ -123,6 +124,10 @@ class _SettingsIntegrationsScreenState
   /// themselves, so it is still said after the screen is reopened, until a
   /// sync fetches them.
   int _stravaTracksOwed = 0;
+
+  /// When a link the runner did not end stopped, until they connect again or
+  /// close the notice (decisions § 3397).
+  String? _stravaEndedAt;
   late final RaceService _raceService = widget.raceService ?? RaceService();
   late final ConnectedAppsApi? _connectedApps = widget.connectedAppsApi ??
       (ApiClient.isInitialized ? SupabaseConnectedAppsApi() : null);
@@ -168,13 +173,17 @@ class _SettingsIntegrationsScreenState
     try {
       final list = await api.fetchIntegrations();
       if (!mounted) return;
-      setState(() => _integrations = list);
+      setState(() {
+        _integrations = list;
+        if (_strava() != null) _stravaEndedAt = null;
+      });
     } catch (e) {
       debugPrint('settings: integrations refresh failed: $e');
       return;
     }
     if (_strava() == null) {
       setState(() => _stravaTracksOwed = 0);
+      await _readStravaEnd(api);
       return;
     }
     try {
@@ -182,6 +191,27 @@ class _SettingsIntegrationsScreenState
       if (mounted) setState(() => _stravaTracksOwed = owed);
     } catch (e) {
       debugPrint('settings: owed Strava tracks not read: $e');
+    }
+  }
+
+  Future<void> _readStravaEnd(ApiClient api) async {
+    final userId = api.userId;
+    try {
+      final at = await api.fetchStravaEnd();
+      if (!mounted || api.userId != userId || _strava() != null) return;
+      setState(() => _stravaEndedAt = at);
+    } catch (e) {
+      debugPrint('settings: ended Strava link not read: $e');
+    }
+  }
+
+  /// One that fails to save is shown again on the next visit.
+  Future<void> _closeStravaEnd(String at) async {
+    setState(() => _stravaEndedAt = null);
+    try {
+      await widget.apiClient?.dismissStravaEnd(at);
+    } catch (e) {
+      debugPrint('settings: ended Strava notice not closed: $e');
     }
   }
 
@@ -628,6 +658,7 @@ class _SettingsIntegrationsScreenState
             ? l10n.integrationsStravaWaitingFirstSync
             : l10n.integrationsStravaLastSync(_relTime(last, l10n));
     final resumable = _stravaResumable;
+    final endedAt = connected ? null : _stravaEndedAt;
     return ListTile(
       leading: const Icon(Icons.sync, color: Color(0xFFFC4C02)),
       title: infoTipTitle(
@@ -642,7 +673,32 @@ class _SettingsIntegrationsScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(subtitle),
+          if (endedAt == null)
+            Text(subtitle)
+          else ...[
+            Text(
+              l10n.integrationsStravaEnded(formatIsoInstantDay(
+                  endedAt, Localizations.localeOf(context).toLanguageTag())),
+              key: const ValueKey('strava-ended'),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: _stravaBusy ? null : _connectStrava,
+                  child: Text(l10n.integrationsStravaConnect),
+                ),
+                TextButton(
+                  onPressed: () => _closeStravaEnd(endedAt),
+                  child: Text(l10n.commonDismiss),
+                ),
+              ],
+            ),
+          ],
           if (connected && resumable != null)
             Text(
               resumable

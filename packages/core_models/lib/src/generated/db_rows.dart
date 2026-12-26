@@ -4534,6 +4534,7 @@ class IntegrationRow {
   static const String colExternalLastName = 'external_last_name';
   static const String colRefreshRefusedAt = 'refresh_refused_at';
   static const String colRevokeUnconfirmedAt = 'revoke_unconfirmed_at';
+  static const String colEndDismissedFor = 'end_dismissed_for';
 
   final String id;
   final String userId;
@@ -4553,6 +4554,7 @@ class IntegrationRow {
   final String? externalLastName;
   final DateTime? refreshRefusedAt;
   final DateTime? revokeUnconfirmedAt;
+  final DateTime? endDismissedFor;
 
   const IntegrationRow({
     required this.id,
@@ -4573,6 +4575,7 @@ class IntegrationRow {
     this.externalLastName,
     this.refreshRefusedAt,
     this.revokeUnconfirmedAt,
+    this.endDismissedFor,
   });
 
   factory IntegrationRow.fromJson(Map<String, dynamic> json) => IntegrationRow(
@@ -4594,6 +4597,7 @@ class IntegrationRow {
     externalLastName: json['external_last_name'] as String?,
     refreshRefusedAt: parseIsoStrictValue(json['refresh_refused_at']),
     revokeUnconfirmedAt: parseIsoStrictValue(json['revoke_unconfirmed_at']),
+    endDismissedFor: parseIsoStrictValue(json['end_dismissed_for']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -4615,6 +4619,7 @@ class IntegrationRow {
     colExternalLastName: externalLastName,
     colRefreshRefusedAt: refreshRefusedAt?.toIso8601String(),
     colRevokeUnconfirmedAt: revokeUnconfirmedAt?.toIso8601String(),
+    colEndDismissedFor: endDismissedFor?.toIso8601String(),
   };
 
   IntegrationRow copyWith({
@@ -4636,6 +4641,7 @@ class IntegrationRow {
     String? externalLastName,
     DateTime? refreshRefusedAt,
     DateTime? revokeUnconfirmedAt,
+    DateTime? endDismissedFor,
   }) => IntegrationRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -4655,6 +4661,7 @@ class IntegrationRow {
     externalLastName: externalLastName ?? this.externalLastName,
     refreshRefusedAt: refreshRefusedAt ?? this.refreshRefusedAt,
     revokeUnconfirmedAt: revokeUnconfirmedAt ?? this.revokeUnconfirmedAt,
+    endDismissedFor: endDismissedFor ?? this.endDismissedFor,
   );
 }
 

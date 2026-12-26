@@ -2602,6 +2602,7 @@ export const messages = {
 	"settingsIntegrations.stravaErrDenied": "Der Zugriff wurde auf Strava nicht erlaubt.",
 	"settingsIntegrations.stravaErrStateMismatch": "Die Anmeldung konnte nicht überprüft werden. Starte erneut über die Einstellungen; passiert das wiederholt, blockiert dein Browser möglicherweise den Speicher für diesen Tab.",
 	"settingsIntegrations.stravaNotConfigured": "Strava ist in diesem Build nicht konfiguriert (PUBLIC_STRAVA_CLIENT_ID fehlt).",
+	"settingsIntegrations.stravaEnded": "Deine Strava-Verbindung wurde am {date} beendet, deshalb kommen hier keine neuen Läufe mehr an. Verbinde Strava erneut, damit sie wieder ankommen.",
 	"settingsIntegrations.stravaDisconnected": "Strava getrennt.",
 	"settingsIntegrations.disconnectFailed": "Trennen fehlgeschlagen: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava ist hier noch verbunden. Versuche erneut, die Verbindung zu trennen.",

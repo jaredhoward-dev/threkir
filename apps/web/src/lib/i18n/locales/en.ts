@@ -2618,6 +2618,7 @@ export const en = {
 	"settingsIntegrations.stravaErrDenied": "Access wasn't allowed on Strava.",
 	"settingsIntegrations.stravaErrStateMismatch": "The sign-in couldn't be verified. Start again from Settings; if it keeps happening, your browser may be blocking storage for this tab.",
 	"settingsIntegrations.stravaNotConfigured": "Strava is not configured on this build (missing PUBLIC_STRAVA_CLIENT_ID).",
+	"settingsIntegrations.stravaEnded": "Your Strava connection ended on {date}, so new runs no longer arrive here. Connect Strava again to get them.",
 	"settingsIntegrations.stravaDisconnected": "Strava disconnected.",
 	"settingsIntegrations.disconnectFailed": "Couldn't disconnect: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava is still connected here. Try disconnecting again.",
