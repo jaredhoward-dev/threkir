@@ -11,7 +11,8 @@
 --     (request_client_id), and only while it is as logged. Refused once the
 --     runner changed it, or once a photo, comment, kudos, reaction, share,
 --     fundraiser, race result or a planned workout linked by hand hangs off it,
---     or once the runner has restored it. A link the matcher made by itself is
+--     or once the runner has restored it, whoever had deleted it
+--     (private.restore_run marks the record). A link the matcher made by itself is
 --     no reason to refuse. The hash holds the shoes on the run, so the default
 --     pair tagged as it was saved is not a change.
 --   * It goes to Recently deleted while both that switch and the runs' own are
@@ -19,12 +20,17 @@
 --   * Consent page 4 is the first that says so: 'manual_run_undo' in
 --     private.mcp_first_page_listing. Logging a run stays on page 2.
 --   * public.mcp_gym_workouts also returns logged_by_connected_app.
+--   * public.mcp_undo_gym_workout takes back only a workout the calling app
+--     logged, as the consent page says. private.mcp_gym_workout_requests keeps
+--     the app from now on; a workout with none on record is refused, because
+--     nothing says whose it is. That write has never been on in production.
 --
 -- SQLSTATEs as the training writes: MCPN1 this app logged no such run, MCPP1
 -- changed or built on since, MCPF1 off, revoked or not on the approved page,
 -- MCPL1 the daily limit.
 --
--- Lock: one new private table and functions; no existing table is altered
+-- Lock: one new private table and functions. private.mcp_gym_workout_requests
+-- gains a nullable column, a catalogue change that rewrites nothing
 -- (docs/backend/migration_locks.md).
 
 set local lock_timeout = '5s';
@@ -93,6 +99,7 @@ create table private.mcp_logged_runs (
   content_hash text not null,
   created_at timestamptz not null default now(),
   removed_at timestamptz,
+  restored_at timestamptz,
   started_at timestamptz not null,
   restorable_until timestamptz
 );
@@ -454,8 +461,8 @@ begin
     return query select p_id, v_log.started_at, v_log.restorable_until, true;
     return;
   end if;
-  if v_log.removed_at is not null then
-    raise exception 'The runner restored this run after it was removed, so it stays.%', c_ask using errcode = 'MCPP1';
+  if v_log.restored_at is not null then
+    raise exception 'The runner restored this run from Recently deleted, so it stays.%', c_ask using errcode = 'MCPP1';
   end if;
   if v_log.content_hash is distinct from private.manual_run_content_hash(p_id) then
     raise exception 'This run was changed since this app logged it, so removing it would lose the runner''s changes.%', c_ask
@@ -504,7 +511,275 @@ $$;
 revoke execute on function public.mcp_undo_manual_run(uuid) from public, anon, authenticated;
 grant execute on function public.mcp_undo_manual_run(uuid) to mcp_connector, service_role;
 
+-- From 20280501100000_deleted_runs.sql, plus the restored_at mark.
+create or replace function private.restore_run(p_item public.deleted_items)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_run public.runs;
+  v_ref record;
+  v_rel regclass;
+  v_rows jsonb;
+  v_version text;
+begin
+  perform pg_advisory_xact_lock(hashtext('achievements:' || p_item.user_id::text));
+  perform set_config('threkir.restoring_run', 'on', true);
+  perform private.insert_saved_rows_as_is(
+    'public.runs'::regclass, private.prune_saved_rows('public.runs'::regclass, p_item.content -> 'runs'));
+  select r.* into v_run from public.runs r where r.id = p_item.item_id;
+  if not found then
+    raise unique_violation using message = 'restore_run: the run was not put back';
+  end if;
+
+  for v_ref in select * from private.run_references() r where r.treatment = 'keep' order by r.ord loop
+    v_rel := private.run_reference_table(v_ref.rel);
+    -- What the run's own insert has just made: a default shoe, a pending match,
+    -- a new improvement.
+    if v_ref.parent is null then
+      execute format('delete from %s t where t.%I = $1', v_rel, v_ref.col) using p_item.item_id;
+    end if;
+    v_rows := private.prune_saved_rows(v_rel,
+      coalesce(p_item.content -> v_ref.rel, '[]'::jsonb) || coalesce(p_item.internal -> v_ref.rel, '[]'::jsonb));
+    if v_ref.rel = 'notifications' then
+      perform set_config('threkir.restoring_run', 'rows', true);
+    end if;
+    perform private.insert_saved_rows_as_is(v_rel, v_rows);
+    perform set_config('threkir.restoring_run', 'on', true);
+  end loop;
+
+  -- The delete kept each moderator's decision for a later upload of the same
+  -- run. The times are back with their decision on them.
+  delete from private.segment_effort_decision_tombstones t
+   using public.global_segment_efforts e
+   where e.run_id = p_item.item_id and e.state = t.state
+     and t.user_id = e.user_id and t.global_segment_id = e.global_segment_id
+     and t.started_at = e.started_at and t.time_seconds = e.time_seconds;
+
+  insert into private.segment_effort_outlier_queue (effort_id)
+  select e.id
+    from jsonb_array_elements_text(p_item.internal -> 'outlier_checks') x(id)
+    join public.global_segment_efforts e on e.id = x.id::uuid
+   where not exists (select 1 from private.segment_effort_outlier_queue q where q.effort_id = e.id);
+
+  perform private.relink_plan_workouts(v_run, p_item.internal -> 'plan_workouts');
+  update public.event_results e
+     set run_id = p_item.item_id
+   where e.user_id = p_item.user_id and e.run_id is null
+     and e.id in (select x.id::uuid from jsonb_array_elements_text(p_item.internal -> 'event_results') x(id));
+
+  -- A restore says the runner wants the run, so the app that logged it can no
+  -- longer take it back.
+  update private.mcp_logged_runs l
+     set restored_at = now(), removed_at = null, restorable_until = null
+   where l.run_id = p_item.item_id and l.user_id = p_item.user_id;
+
+  perform set_config('threkir.restoring_run', '', true);
+
+  -- Consent given while the run was in the trash gave back what every live run
+  -- had withheld, and not this one's.
+  if private.health_data_consented(v_run.user_id)
+     and exists (select 1 from private.withheld_run_hr h where h.run_id = v_run.id) then
+    perform private.restore_withheld_health_records(v_run.user_id);
+  end if;
+
+  insert into public.jobs (kind, payload)
+  select j.kind, j.payload from jsonb_to_recordset(p_item.internal -> 'jobs') as j(kind text, payload jsonb)
+  on conflict do nothing;
+  v_version := public.runs_track_object_version(v_run.track_url);
+  if v_version is distinct from p_item.internal ->> 'track_version' and v_version is not null then
+    insert into public.jobs (kind, payload)
+    select k.kind, jsonb_build_object('run_id', v_run.id, 'user_id', v_run.user_id)
+      from unnest(array['map_match', 'segment_match', 'run_motion']) k(kind)
+    on conflict do nothing;
+  end if;
+end;
+$$;
+
 -- ─────────────────────────── The gym log ───────────────────────────
+
+alter table private.mcp_gym_workout_requests add column client_id text;
+-- Set apart from the column, so rows already there keep null.
+alter table private.mcp_gym_workout_requests
+  alter column client_id set default private.request_client_id();
+
+comment on column private.mcp_gym_workout_requests.client_id is
+  'The connected app that logged the workout, from its own token. Null for one logged before 20280625100000, which mcp_undo_gym_workout refuses (decisions § 3384).';
+
+-- From 20280501100000_deleted_runs.sql, plus the app of a workout's request row:
+-- private.put_in_trash keeps the whole row in the item's links.
+create or replace function public.restore_deleted_item(p_kind text, p_id uuid)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_tables text[] := private.deleted_item_tables(p_kind);
+  v_item public.deleted_items;
+  v_table text;
+  v_club uuid;
+  v_events uuid[];
+  v_same_meal uuid[];
+begin
+  perform private.require_recently_deleted();
+  if v_tables is null or p_id is null then
+    raise exception 'restore_deleted_item: a known kind of item and its id are needed'
+      using errcode = 'invalid_parameter_value';
+  end if;
+  perform 1 from public.user_profiles p where p.id = v_uid for share;
+  if p_kind = 'food' then
+    perform private.lock_food_undo(v_uid);
+    -- Read before the entry leaves the trash, which holds what it was an undo of.
+    v_same_meal := array(select private.food_undo_chain(v_uid, p_id));
+  end if;
+
+  begin
+    delete from public.deleted_items d
+     where d.user_id = v_uid and d.item_kind = p_kind and d.item_id = p_id
+       and d.deleted_at > now() - private.deleted_item_lifetime()
+    returning d.* into v_item;
+    if not found then
+      return case when private.owns_live_item(v_uid, p_kind, p_id) then 'already_restored' else 'not_found' end;
+    end if;
+
+    -- The undo delete_food_entry returns logs the entry again under this
+    -- request_id; a restore on top would count the meal twice.
+    if p_kind = 'food' and exists (
+      select 1 from public.food_log f
+       where f.user_id = v_uid and f.id = any(v_same_meal) and f.id <> p_id) then
+      raise unique_violation;
+    end if;
+
+    v_club := (v_item.content #>> array[v_tables[1], '0', 'club_id'])::uuid;
+    if v_club is not null and not private.is_club_admin(v_club) then
+      v_item.content := jsonb_set(v_item.content, array[v_tables[1], '0', 'club_id'], 'null'::jsonb);
+    end if;
+    if p_kind = 'gym_routine' and private.organiser_dispute_hidden('gym_routine', p_id) then
+      v_item.content := jsonb_set(v_item.content, '{gym_routines,0,is_public_template}', 'false'::jsonb);
+    end if;
+
+    -- An exercise the runner has deleted since leaves the sets their name, as
+    -- its `on delete set null` does for a live set.
+    if p_kind = 'gym_workout' then
+      v_item.content := jsonb_set(v_item.content, '{gym_sets}', coalesce((
+        select jsonb_agg(case
+                 when exists (select 1 from public.exercises e where e.id = (s.value ->> 'exercise_id')::uuid) then s.value
+                 else s.value || '{"exercise_id":null}'
+               end order by s.ordinality)
+          from jsonb_array_elements(v_item.content -> 'gym_sets') with ordinality s), '[]'::jsonb));
+    end if;
+
+    if p_kind = 'run' then
+      perform private.restore_run(v_item);
+      return 'restored';
+    end if;
+
+    foreach v_table in array v_tables loop
+      perform private.insert_saved_rows(v_table, v_item.content -> v_table);
+    end loop;
+  exception when unique_violation then
+    return 'conflict';
+  end;
+
+  if p_kind in ('gym_routine', 'session_plan') then
+    select array_agg(l.id::uuid) into v_events
+      from jsonb_array_elements_text(v_item.links -> 'event_ids') l(id);
+  end if;
+  if p_kind = 'gym_workout' then
+    insert into private.mcp_gym_workout_requests as q (user_id, request_id, payload_hash, workout_id, content_hash, created_at, client_id)
+    select v_uid, a.request_id, a.payload_hash, p_id, a.content_hash, a.created_at, a.client_id
+      from jsonb_to_recordset(v_item.links -> 'app_requests')
+        as a(request_id text, payload_hash text, content_hash text, created_at timestamptz, client_id text)
+    on conflict (user_id, request_id) do update
+      set workout_id = excluded.workout_id
+      where q.workout_id is null and q.payload_hash = excluded.payload_hash;
+  elsif p_kind = 'gym_routine' then
+    update public.events e
+       set gym_routine_id = p_id
+      from public.gym_routines r
+     where e.id = any(v_events)
+       and r.id = p_id
+       and (r.is_public_template or r.club_id = e.club_id)
+       and e.gym_routine_id is null and e.session_plan_id is null
+       and private.is_event_organiser(e.club_id);
+    insert into private.mcp_gym_routine_requests as q (user_id, request_id, payload_hash, routine_id, content_hash, created_at)
+    select v_uid, a.request_id, a.payload_hash, p_id, a.content_hash, a.created_at
+      from jsonb_to_recordset(v_item.links -> 'app_requests')
+        as a(request_id text, payload_hash text, content_hash text, created_at timestamptz)
+    on conflict (user_id, request_id) do update
+      set routine_id = excluded.routine_id
+      where q.routine_id is null and q.payload_hash = excluded.payload_hash;
+  elsif p_kind = 'session_plan' then
+    update public.events e
+       set session_plan_id = p_id
+     where e.id = any(v_events)
+       and e.gym_routine_id is null and e.session_plan_id is null
+       and private.is_event_organiser(e.club_id);
+    update private.mcp_session_plan_requests q
+       set plan_id = p_id
+     where q.user_id = v_uid and q.plan_id is null
+       and v_item.links -> 'app_request_ids' ? q.request_id;
+  end if;
+  return 'restored';
+end;
+$$;
+
+-- From 20280425100000_mcp_deletes_to_trash.sql, plus the app check.
+create or replace function public.mcp_undo_gym_workout(p_id uuid)
+returns table (id uuid, started_at timestamptz, restorable_until timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := private.mcp_gym_log_write_gate();
+  v_trash boolean := private.recently_deleted_enabled();
+  v_until timestamptz;
+  v_started timestamptz;
+  v_public boolean;
+  v_logged_hash text;
+begin
+  if v_trash then
+    perform 1 from public.user_profiles p where p.id = v_uid for share;
+  end if;
+  select g.started_at, g.is_public, q.content_hash
+    into v_started, v_public, v_logged_hash
+    from public.gym_workouts g
+    join private.mcp_gym_workout_requests q on q.workout_id = g.id and q.user_id = v_uid
+      and q.client_id = private.request_client_id()
+   where g.id = p_id and g.user_id = v_uid
+     for update of g;
+  if not found then
+    raise exception 'This app logged no gym workout with that id, or it is removed already. A connected app can remove only a workout it logged itself; the runner deletes others in Threkir.'
+      using errcode = 'MCPN1';
+  end if;
+  if v_public then
+    raise exception 'The runner has shared this workout, so a connected app cannot remove it; the runner can delete it in Threkir.'
+      using errcode = 'MCPP1';
+  end if;
+  if v_logged_hash is distinct from private.gym_workout_content_hash(p_id) then
+    raise exception 'This workout was edited since this app logged it, so removing it would lose the runner''s changes; the runner can delete it in Threkir.'
+      using errcode = 'MCPP1';
+  end if;
+
+  if v_trash then
+    v_until := private.put_in_trash(v_uid, 'gym_workout', p_id);
+    if v_until is null then
+      raise exception 'gym_workout % was not put in the trash', p_id;
+    end if;
+  else
+    delete from public.gym_workouts g where g.id = p_id;
+  end if;
+
+  return query select p_id, v_started, v_until;
+end;
+$$;
 
 -- Dropped first: a new return column cannot be added in place.
 drop function public.mcp_gym_workouts(timestamptz, timestamptz, integer);

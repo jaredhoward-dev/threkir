@@ -15,7 +15,7 @@
 --      connector's calls it, and none reads the record.
 --   6. The next log clears a record whose run went over 30 days ago.
 begin;
-select plan(43);
+select plan(47);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -167,6 +167,21 @@ reset role;
 select pg_temp.act_as('a1', 'c1');
 set local role mcp_connector;
 select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('fine')) $$, 'MCPP1', null, 'and then it stays, whatever the app repeats');
+insert into ids select 'kept', pg_temp.log('kept', 22);
+reset role;
+select pg_temp.act_as('a1');
+set local role authenticated;
+select is(move_to_trash('run', pg_temp.id('kept')), 'moved', 'the runner deletes a run the app logged and never touched');
+select is(restore_deleted_item('run', pg_temp.id('kept')), 'restored', 'and restores it');
+reset role;
+select pg_temp.act_as('a1', 'c1');
+set local role mcp_connector;
+select throws_ok($$ select mcp_undo_manual_run(pg_temp.id('kept')) $$, 'MCPP1',
+  'The runner restored this run from Recently deleted, so it stays. You can ask the runner to approve deleting it with request_run_delete, or correcting it with request_run_edit, if those tools are offered; otherwise they can do it in Threkir.',
+  'so the app''s undo is refused');
+reset role;
+select is((select count(*)::int from runs where id = pg_temp.id('kept')), 1, 'and the run stays');
+set local role mcp_connector;
 
 -- ── 4. The day's limit ──
 insert into ids select 'limit', pg_temp.log('limit', 20);

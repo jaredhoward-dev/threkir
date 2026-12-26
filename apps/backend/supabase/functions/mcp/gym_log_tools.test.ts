@@ -139,11 +139,11 @@ Deno.test('a refusal reaches the runner in words; an infrastructure failure does
   );
   assertEquals(refusedText(overlap), 'The workout was not logged: a workout is already logged at that time');
   const edited = await call(
-    setup({ fail: new GymWriteError('MCPP1', 'This workout was edited since a connected app logged it.') }).handler,
+    setup({ fail: new GymWriteError('MCPP1', 'This workout was edited since this app logged it.') }).handler,
     'undo_gym_workout',
     { workout_id: WORKOUT_ID },
   );
-  assertEquals(refusedText(edited), 'This workout was edited since a connected app logged it.');
+  assertEquals(refusedText(edited), 'This workout was edited since this app logged it.');
   assertEquals(gymLogErrorText(new Error('42501')), null);
 });
 
