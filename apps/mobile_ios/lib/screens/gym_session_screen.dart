@@ -22,6 +22,7 @@ import '../preferences.dart';
 import '../progression_prefill.dart';
 import '../typed_decimal.dart';
 import '../widgets/gym_execution_band.dart';
+import '../widgets/gym_notice_card.dart';
 import '../widgets/top_banner.dart';
 
 /// Guided gym session — drives a [GymWorkoutRunner] over a routine's expanded
@@ -114,6 +115,10 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   // The draft's stable id — minted once so the periodic durable save updates a
   // single row rather than appending. Null until the first save creates it.
   String? _draftId;
+  // The draft as this screen last wrote or read it: another device can have
+  // added to the stored one since, and only what changed here is laid over it.
+  GymEditStart? _lastWritten;
+  bool _finishedElsewhere = false;
   bool _finished = false;
   bool _abandoned = false;
   // The periodic save, the discard and the finish all write one draft row.
@@ -158,10 +163,35 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       debugPrint('gym session wakelock enable failed: $e');
     }
     _saveTimer = Timer.periodic(_saveInterval, (_) => _durableSave());
+    widget.gymStore.addListener(_onStoreChange);
+  }
+
+  /// The same session was finished on another device: the server and this phone
+  /// keep the finished workout, and sets logged here go into it.
+  void _onStoreChange() {
+    final id = _draftId;
+    if (!mounted || id == null || _saving || _finishedElsewhere) return;
+    final held = widget.gymStore.byId(id);
+    if (held == null || isOpenGymSession(held.row['metadata'])) return;
+    setState(() => _finishedElsewhere = true);
+  }
+
+  void _noteWritten(StoredGymWorkout? created, List<GymSetInput> sets,
+      Map<String, dynamic> metadata, int durationS) {
+    _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
+      row: {
+        ...?_lastWritten?.copy.row,
+        ...?created?.row,
+        'metadata': metadata,
+        'duration_s': durationS,
+      },
+      sets: LocalGymStore.gymSetMaps(sets),
+    ));
   }
 
   @override
   void dispose() {
+    widget.gymStore.removeListener(_onStoreChange);
     _events?.cancel();
     _restTimer?.cancel();
     _saveTimer?.cancel();
@@ -467,22 +497,28 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
 
   Future<_LeaveChoice> _confirmLeave() async {
     final l10n = AppLocalizations.of(context);
+    final elsewhere = _finishedElsewhere;
     return await showDialog<_LeaveChoice>(
           context: context,
           builder: (ctx) => AlertDialog(
             scrollable: true,
             title: Text(l10n.gymSessionLeaveTitle),
-            content: Text(l10n.gymSessionLeaveBody),
+            content: Text(elsewhere
+                ? l10n.gymSessionFinishedElsewhereLeaveBody
+                : l10n.gymSessionLeaveBody),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, _LeaveChoice.discard),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(ctx).colorScheme.error),
-                child: Text(l10n.gymSessionDiscardConfirm),
-              ),
+              if (!elsewhere)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, _LeaveChoice.discard),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(ctx).colorScheme.error),
+                  child: Text(l10n.gymSessionDiscardConfirm),
+                ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, _LeaveChoice.leave),
-                child: Text(l10n.gymSessionLeaveDraft),
+                child: Text(elsewhere
+                    ? l10n.gymSessionLeaveFinished
+                    : l10n.gymSessionLeaveDraft),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, _LeaveChoice.keep),
@@ -611,6 +647,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final draft = widget.resumeDraft;
     if (draft == null) return false;
     _draftId = draft.id;
+    _lastWritten = widget.gymStore.editStart(draft.copy);
     try {
       final meta = draft.row['metadata'];
       final snap = meta is Map ? meta[MetadataKeys.gymSessionDraft] : null;
@@ -641,6 +678,12 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
           }
         }
       }
+      // Sets the stored draft has beyond the ones replayed here were logged on
+      // another device, and stay.
+      _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
+        row: draft.row,
+        sets: LocalGymStore.gymSetMaps(_buildSets()),
+      ));
       final savedS = (draft.row['duration_s'] as num?)?.toInt();
       if (savedS != null && savedS > 0) {
         _startedAt =
@@ -701,28 +744,38 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final sets = _buildSets();
     if (sets.isEmpty && _draftId == null) return true;
     try {
-      if (_draftId == null) {
-        final stored = await widget.gymStore.createLocal(
-          title: widget.routine.title,
-          startedAt: _startedAt,
-          durationS: _durationS(),
-          sets: sets,
-          metadata: _draftMetadata(),
-        );
-        _draftId = stored.id;
-      } else {
-        await widget.gymStore.updateLocal(
-          _draftId!,
-          durationS: _durationS(),
-          sets: sets,
-          metadata: _draftMetadata(),
-        );
-      }
+      await _store(sets, _draftMetadata());
       return true;
     } catch (e) {
       debugPrint('gym session durable save failed: $e');
       return false;
     }
+  }
+
+  Future<void> _store(
+      List<GymSetInput> sets, Map<String, dynamic> metadata) async {
+    final durationS = _durationS();
+    final id = _draftId;
+    if (id == null) {
+      final created = await widget.gymStore.createLocal(
+        title: widget.routine.title,
+        startedAt: _startedAt,
+        durationS: durationS,
+        sets: sets,
+        metadata: metadata,
+      );
+      _draftId = created.id;
+      _noteWritten(created, sets, metadata, durationS);
+      return;
+    }
+    await widget.gymStore.updateLocal(
+      id,
+      from: _lastWritten,
+      durationS: durationS,
+      sets: sets,
+      metadata: metadata,
+    );
+    _noteWritten(null, sets, metadata, durationS);
   }
 
   Future<void> _discardDraft() {
@@ -731,6 +784,8 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       final id = _draftId;
       _draftId = null;
       if (id == null) return;
+      final held = widget.gymStore.byId(id);
+      if (held != null && !isOpenGymSession(held.row['metadata'])) return;
       try {
         await widget.gymStore.deleteLocal(id);
       } catch (e) {
@@ -746,25 +801,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     try {
       final metadata = _metadataTrio();
       final sets = _buildSets();
-      await _inTurn(() async {
-        if (_draftId == null) {
-          final stored = await widget.gymStore.createLocal(
-            title: widget.routine.title,
-            startedAt: _startedAt,
-            durationS: _durationS(),
-            sets: sets,
-            metadata: metadata,
-          );
-          _draftId = stored.id;
-        } else {
-          await widget.gymStore.updateLocal(
-            _draftId!,
-            durationS: _durationS(),
-            sets: sets,
-            metadata: metadata,
-          );
-        }
-      });
+      await _inTurn(() => _store(sets, metadata));
       // The workout is saved on the phone; wait only briefly for it to sync,
       // and say which happened (issue #1374 FS-15).
       final api = widget.api;
@@ -823,9 +860,14 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     // before a session with logged sets is left.
     return EditorPage(
       title: title.isEmpty ? l10n.gymRoutineTitle : title,
-      fields: _finished
-          ? [_finishView(l10n)]
-          : (_abandoned ? const [] : [_entryGrid(l10n)]),
+      fields: [
+        if (_finishedElsewhere)
+          GymNoticeCard(text: l10n.gymSessionFinishedElsewhere),
+        if (_finished)
+          _finishView(l10n)
+        else if (!_abandoned)
+          _entryGrid(l10n),
+      ],
       // The band ends with Log set, which commits the entry fields, so it
       // sits below them as the page's bar: above, the commit read as the
       // heading of a section it actually closes.

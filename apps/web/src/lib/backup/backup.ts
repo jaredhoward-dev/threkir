@@ -365,13 +365,12 @@ function supabaseRestoreBackend(): RestoreBackend {
 		},
 		async upsertGymWorkout(row) {
 			markListsStale('history');
-			const { data, error } = await supabase
-				.from(TABLES.gym_workouts)
-				.upsert(row as Insertable<'gym_workouts'>, { onConflict: 'id' })
-				.select('id');
+			const { data, error } = await supabase.rpc('restore_gym_workout_row', {
+				p_row: row as Json,
+			});
 			if (error) throw dbError(error);
 			// Skipped: it is in Recently deleted.
-			if (data.length === 0) throw new Error('gym workout not saved');
+			if (!data) throw new Error('gym workout not saved');
 		},
 		async upsertGymSets(rows) {
 			const send = async (sets: JsonObject[]) => {

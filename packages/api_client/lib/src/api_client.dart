@@ -177,6 +177,10 @@ enum TrashMove {
   changed,
 }
 
+/// How [ApiClient.saveGymWorkoutEdit] ended. `changed` and `gone` wrote
+/// nothing: the workout is not the version named, or is not there.
+enum GymWorkoutSaveStatus { saved, changed, gone }
+
 /// [ApiClient.createGymWorkout] saved nothing: the workout is in Recently
 /// deleted.
 class GymWorkoutInTrashException implements Exception {
@@ -3716,12 +3720,10 @@ class ApiClient {
   }
 
   Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
-    final saved = await _client
-        .from(GymWorkoutRow.table)
-        .upsert(row)
-        .select(GymWorkoutRow.colId);
+    final stored =
+        await _client.rpc('restore_gym_workout_row', params: {'p_row': row});
     // Skipped: it is in Recently deleted.
-    if (saved.isEmpty) throw StateError('gym workout not saved');
+    if (stored != true) throw StateError('gym workout not saved');
   }
 
   Future<void> upsertGymSetRowsRaw(List<Map<String, dynamic>> rows) async {
@@ -11031,14 +11033,6 @@ class ApiClient {
     return workout;
   }
 
-  /// Replace a workout's sets wholesale (delete + re-insert in order). The
-  /// composer always edits the full set list, so a replace is simpler and
-  /// less bug-prone than diffing individual rows.
-  Future<void> _replaceGymSets(String workoutId, List<GymSetInput> sets) async {
-    await _client.from(GymSetRow.table).delete().eq(GymSetRow.colWorkoutId, workoutId);
-    await _insertGymSets(workoutId, sets);
-  }
-
   Future<void> _insertGymSets(String workoutId, List<GymSetInput> sets) async {
     if (sets.isEmpty) return;
     await _client.from(GymSetRow.table).insert([
@@ -11058,29 +11052,48 @@ class ApiClient {
     ]);
   }
 
-  /// Patch a workout's metadata; pass [sets] to replace the set list too.
-  /// Stamps `last_modified_at` (client-controlled, for newer-wins sync).
-  Future<void> updateGymWorkout(
+  /// Save an edit to a workout whole or not at all, over the version it was
+  /// made on (`save_gym_workout_edit`, decisions § 3420).
+  ///
+  /// [seen] is that version, as read; null only asks for the one stored. [patch]
+  /// holds the columns to change and [sets] the whole new set list, null to
+  /// leave it. The answer's `copy` is the workout as it now stands, its row
+  /// carrying every `gym_workouts` column; null when it is gone.
+  Future<({GymWorkoutSaveStatus status, GymWorkoutCopy? copy})>
+      saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
-    final patch = <String, dynamic>{
-      GymWorkoutRow.colLastModifiedAt:
-          (lastModifiedAt ?? DateTime.now().toUtc()).toIso8601String(),
-    };
-    if (title != null) patch[GymWorkoutRow.colTitle] = title;
-    if (durationS != null) patch[GymWorkoutRow.colDurationS] = durationS;
-    if (notes != null) patch[GymWorkoutRow.colNotes] = notes;
-    if (isPublic != null) patch[GymWorkoutRow.colIsPublic] = isPublic;
-    if (metadata != null) patch[GymWorkoutRow.colMetadata] = metadata;
-    await _client.from(GymWorkoutRow.table).update(patch).eq(GymWorkoutRow.colId, id);
-    if (sets != null) await _replaceGymSets(id, sets);
+    final res = await _client.rpc('save_gym_workout_edit', params: {
+      'p_id': id,
+      'p_expected_last_modified_at': seen?.version,
+      'p_expected_sets': seen == null || sets == null
+          ? null
+          : [for (final s in seen.sets) _gymSetColumns(s)],
+      'p_patch': patch,
+      'p_sets': sets == null ? null : [for (final s in sets) _gymSetColumns(s)],
+    });
+    final answer = Map<String, dynamic>.from(res as Map);
+    final status = GymWorkoutSaveStatus.values.asNameMap()[answer['status']];
+    if (status == null) {
+      throw FormatException(
+          'save_gym_workout_edit: unknown answer ${answer['status']}');
+    }
+    if (status == GymWorkoutSaveStatus.gone) return (status: status, copy: null);
+    final row = Map<String, dynamic>.from(answer['workout'] as Map);
+    return (
+      status: status,
+      copy: GymWorkoutCopy(
+        row: row,
+        sets: [
+          for (final s in answer['sets'] as List)
+            Map<String, dynamic>.from(s as Map),
+        ],
+        version: row[GymWorkoutRow.colLastModifiedAt] as String,
+      ),
+    );
   }
 
   /// Flip a gym workout's visibility. Bidirectional (public ↔ private),
@@ -11554,6 +11567,33 @@ class ApiClient {
   /// already; false when it is not there to restore. Throws when something
   /// saved since has its place, or the server did not answer.
   Future<bool> restoreTrashedRun(String runId) => _restoreTrashed('run', runId);
+
+  static Map<String, dynamic> _gymSetColumns(Map<String, dynamic> s) => {
+        for (final c in const [
+          GymSetRow.colExerciseName,
+          GymSetRow.colReps,
+          GymSetRow.colWeightKg,
+          GymSetRow.colRpe,
+          GymSetRow.colSetType,
+          GymSetRow.colDurationS,
+          GymSetRow.colExerciseId,
+        ])
+          c: s[c],
+      };
+
+  /// Give the workout in Recently deleted those of [sets] it lacks. False when
+  /// it is not there.
+  Future<bool> addSetsToTrashedGymWorkout(
+    String id,
+    List<Map<String, dynamic>> sets,
+  ) async {
+    final answer = await _client.rpc('add_sets_to_trashed_gym_workout',
+        params: {
+          'p_id': id,
+          'p_sets': [for (final s in sets) _gymSetColumns(s)],
+        });
+    return answer == 'kept';
+  }
 
   /// [restoreTrashedRun] for a gym workout.
   Future<bool> restoreTrashedGymWorkout(String id) =>
@@ -14436,8 +14476,8 @@ class OwnedRows {
   final Set<String> foodIds;
 }
 
-/// One set in a [ApiClient.createGymWorkout] / `updateGymWorkout` call,
-/// before it has a server id or set_index (those are assigned on insert).
+/// One set in a [ApiClient.createGymWorkout] call, before it has a
+/// server id or set_index (those are assigned on insert).
 typedef GymSetInput = ({
   String exerciseName,
   int? reps,

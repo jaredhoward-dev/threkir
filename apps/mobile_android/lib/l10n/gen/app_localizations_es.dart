@@ -16360,6 +16360,25 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tus series registradas se conservan como borrador: puedes retomar la sesión desde la pestaña Gym o descartarla.';
 
   @override
+  String get gymSessionFinishedElsewhere =>
+      'Terminaste este entrenamiento en otro dispositivo. Las series que registres aquí se añaden a él.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'Las series que registraste aquí se añaden al entrenamiento que terminaste en otro dispositivo.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Salir';
+
+  @override
+  String get gymKeptBoth =>
+      'Este entrenamiento también se cambió en otro dispositivo. Hemos conservado las series de ambos; revisa si hay alguna repetida.';
+
+  @override
+  String get gymBroughtBack =>
+      'Este entrenamiento se eliminó en otro dispositivo. Lo hemos conservado porque lo cambiaste aquí.';
+
+  @override
   String get gymSessionLeaveDraft => 'Salir y conservar el borrador';
 
   @override

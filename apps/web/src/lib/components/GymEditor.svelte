@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import {
 		createGymWorkout,
-		updateGymWorkout,
+		gymEditServer,
 		type GymWorkoutWithSets,
 		type GymSetInput,
 	} from '#lib/core/data.ts';
@@ -13,6 +13,8 @@
 		normaliseExerciseName,
 		sameExerciseName as sameExercise,
 	} from '#lib/gym/gym_prs.ts';
+	import type { GymWorkoutCopy } from '#lib/gym/gym_workout_merge.ts';
+	import type { StoredGymWorkout } from '#lib/gym/gym_workout_save.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { parseWeight, weightInputValue, weightUnitLabel } from '#lib/format/units.svelte.ts';
@@ -269,6 +271,21 @@
 		return out;
 	}
 
+	const newId = crypto.randomUUID();
+	/// The first create sent, which may be stored though no answer came.
+	let sent: GymWorkoutCopy | null = null;
+	// What this form saves untouched: a weight shown in pounds comes back a
+	// little off the stored kilos, which is not an edit.
+	const opened = untrack(edited);
+
+	function edited(): GymWorkoutCopy {
+		const { duration_s = null, notes = null, metadata = null } = existing?.workout ?? {};
+		return {
+			row: { title: title.trim() || null, is_public: isPublic, duration_s, notes, metadata },
+			sets: buildSets(),
+		};
+	}
+
 	async function save() {
 		if (saving) return;
 		const sets = buildSets();
@@ -280,16 +297,44 @@
 		saving = true;
 		try {
 			if (existing) {
-				await updateGymWorkout(
-					existing.workout.id,
-					{ title: title.trim() || null, is_public: isPublic },
-					sets,
+				const { saveGymEdit } = await import('#lib/gym/gym_workout_save.ts');
+				const saved = await saveGymEdit(gymEditServer, existing.workout.id, {
+					from: opened,
+					local: edited(),
+					seen: { row: existing.workout, sets: existing.sets } satisfies StoredGymWorkout,
+					startedAt: existing.workout.started_at,
+					bringBack: () => true,
+				});
+				showToast(
+					t(saved?.keptBoth ? 'gym.keptBoth' : saved?.broughtBack ? 'gym.broughtBack' : 'gym.updated'),
 				);
-				showToast(t('gym.updated'));
 				dirty.rebaseline();
 				onupdated?.();
 			} else {
-				await createGymWorkout({ title: title.trim() || null, is_public: isPublic, sets });
+				const before = sent;
+				const local = edited();
+				sent ??= local;
+				try {
+					await createGymWorkout({
+						id: newId,
+						title: title.trim() || null,
+						is_public: isPublic,
+						sets,
+					});
+				} catch (e) {
+					// An earlier try landed and was deleted on another device.
+					if (!before || (e as { code?: unknown }).code !== 'PGRST116') throw e;
+				}
+				if (before) {
+					const { saveGymEdit } = await import('#lib/gym/gym_workout_save.ts');
+					await saveGymEdit(gymEditServer, newId, {
+						from: before,
+						local,
+						seen: null,
+						startedAt: new Date().toISOString(),
+						bringBack: () => true,
+					});
+				}
 				noteModalityData('gym');
 				showToast(t('gym.created'));
 				dirty.rebaseline();

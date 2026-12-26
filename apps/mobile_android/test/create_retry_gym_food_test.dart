@@ -4,11 +4,11 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/offline_sync_store.dart' show SyncState;
+import 'gym_account_fake.dart';
 
 /// A workout's or a food entry's create sent again after its answer was lost
 /// (decisions § 3396).
@@ -41,14 +41,24 @@ class _Server extends ApiClient {
     return true;
   }
 
+  final trashedSets = <String, List<String>>{};
+
+  @override
+  Future<bool> addSetsToTrashedGymWorkout(
+      String id, List<Map<String, dynamic>> sets) async {
+    calls.add('keep');
+    if (readsDown) throw const SocketException('offline');
+    if (!trash.containsKey(id)) return false;
+    trashedSets[id] = [for (final s in sets) s['exercise_name'] as String];
+    return true;
+  }
+
   Future<void> _answer() async {
     if (!sent.isCompleted) sent.complete();
     await hold?.future;
     if (loseAnswer) throw const SocketException('answer lost');
   }
 
-  static bool _open(Object? bag) =>
-      bag is Map && bag['gym_session_draft'] is Map;
 
   @override
   Future<GymWorkoutRow> createGymWorkout({
@@ -85,29 +95,31 @@ class _Server extends ApiClient {
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
+    if (readsDown) throw const SocketException('offline');
+    final answer = answerGymEdit(
+      workouts[id],
+      [for (final name in this.sets[id] ?? const <String>[]) _held(name)],
+      seen: seen,
+      patch: patch,
+      newSets: sets,
+    );
+    if (answer.status != GymWorkoutSaveStatus.saved) return answer;
     calls.add('update');
-    final row = workouts[id]!;
-    if (_open(metadata) && !_open(row['metadata'])) {
-      throw const PostgrestException(message: 'finished', code: 'GYFD1');
-    }
-    workouts[id] = {
-      ...row,
-      'title': ?title,
-      'metadata': ?metadata,
-      'last_modified_at': lastModifiedAt!.toIso8601String(),
-    };
-    if (sets != null) this.sets[id] = [for (final s in sets) s.exerciseName];
+    workouts[id] = answer.copy!.row;
+    this.sets[id] = [
+      for (final s in answer.copy!.sets) s['exercise_name'] as String,
+    ];
+    return answer;
   }
+
+  static Map<String, dynamic> _held(String name) =>
+      {'exercise_name': name, 'reps': 5, 'weight_kg': 80.0};
 
   @override
   Future<({GymWorkoutRow workout, List<GymSetRow> sets})?>
@@ -299,13 +311,31 @@ void main() {
       await lost();
       server.trashed(id);
       await store.syncWithServer(server);
-      expect(server.calls, ['create']);
+      expect(server.calls, ['create', 'keep']);
       expect(server.workouts, isEmpty);
       expect(server.trash.keys, [id]);
+      expect(server.trashedSets[id], ['Squat'],
+          reason: 'its first save may have been cut short before them');
       for (final s in [store, await open()]) {
         expect(s.byId(id), isNull);
         expect(s.hasPending, isFalse);
       }
+    });
+
+    test('deleted elsewhere, it stays here until its sets are handed over',
+        () async {
+      await lost();
+      server.trashed(id);
+      server.readsDown = true;
+      await store.syncWithServer(server);
+      expect((await open()).byId(id)!.sets, hasLength(1));
+
+      server.readsDown = false;
+      final gone = server.trash.remove(id)!;
+      server.workouts[id] = gone;
+      await store.syncWithServer(server);
+      expect(store.byId(id)!.syncState, SyncState.synced,
+          reason: 'restored elsewhere meanwhile');
     });
 
     test('deleted elsewhere but edited here since: restored with the edit',
@@ -344,7 +374,7 @@ void main() {
         final reopened = await open();
         await reopened.syncWithServer(server);
         expect(server.workouts[id]!['title'], 'Mine');
-        expect(server.sets[id], ['Row']);
+        expect(server.sets[id], both ? ['Lunge', 'Row'] : ['Row']);
         expect(reopened.byId(id)!.syncState, SyncState.synced);
         expect(store.hasPending, isFalse);
       });
@@ -410,13 +440,18 @@ void main() {
           '(carried on here: $edited)', () async {
         await lost(metadata: _draft);
         editElsewhere(metadata: {'routine_id': 'r'});
-        if (edited) await store.updateLocal(id, sets: [_set('Row')]);
+        if (edited) {
+          await store.updateLocal(id, sets: [_set('Squat'), _set('Row')]);
+        }
         await store.syncWithServer(server);
-        expect(server.sets[id], ['Squat', 'Lunge']);
+        expect(server.sets[id], [
+          'Squat', 'Lunge', //
+          if (edited) 'Row',
+        ]);
         final held = store.byId(id)!;
         expect(held.syncState, SyncState.synced);
         expect(held.row['metadata'], {'routine_id': 'r'});
-        expect(held.sets, hasLength(2));
+        expect(held.sets, hasLength(edited ? 3 : 2));
       });
     }
 

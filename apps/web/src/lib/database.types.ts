@@ -8546,6 +8546,10 @@ export type Database = {
           value_num: number
         }[]
       }
+      add_sets_to_trashed_gym_workout: {
+        Args: { p_id: string; p_sets: Json }
+        Returns: string
+      }
       adjust_water_intake: {
         Args: { p_day: string; p_delta_ml: number; p_request_id: string }
         Returns: number
@@ -11590,6 +11594,7 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: string
       }
+      restore_gym_workout_row: { Args: { p_row: Json }; Returns: boolean }
       resume_training_plan: {
         Args: {
           p_from_week_index?: number
@@ -11890,6 +11895,16 @@ export type Database = {
           last_modified_at: string
           status: string
         }[]
+      }
+      save_gym_workout_edit: {
+        Args: {
+          p_expected_last_modified_at: string
+          p_expected_sets: Json
+          p_id: string
+          p_patch: Json
+          p_sets: Json
+        }
+        Returns: Json
       }
       save_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }

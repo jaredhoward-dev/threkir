@@ -16414,6 +16414,25 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vos séries enregistrées sont conservées en brouillon — vous pourrez reprendre la séance depuis l\'onglet Muscu, ou la supprimer.';
 
   @override
+  String get gymSessionFinishedElsewhere =>
+      'Vous avez terminé cette séance sur un autre appareil. Les séries que vous enregistrez ici y sont ajoutées.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'Les séries enregistrées ici sont ajoutées à la séance que vous avez terminée sur un autre appareil.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Quitter';
+
+  @override
+  String get gymKeptBoth =>
+      'Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries des deux : vérifiez s\'il y a des doublons.';
+
+  @override
+  String get gymBroughtBack =>
+      'Cette séance a été supprimée sur un autre appareil. Nous l\'avons gardée parce que vous l\'avez modifiée ici.';
+
+  @override
   String get gymSessionLeaveDraft => 'Quitter — garder le brouillon';
 
   @override

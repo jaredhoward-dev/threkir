@@ -1,0 +1,224 @@
+/// One workout edited on two devices (decisions § 3420). Twin of
+/// packages/core_models/lib/src/gym_workout_merge.dart, which says why each
+/// rule is what it is; keep algorithm, outputs and test cases in lockstep.
+
+import { normaliseExerciseName } from './gym_prs.ts';
+import { hasSessionDraft, isJsonObject } from './gym_session_draft.ts';
+import type { GymSetType, JsonObject } from '#lib/types.ts';
+
+export interface MergeSet {
+	exercise_name: string;
+	reps?: number | null;
+	weight_kg?: number | null;
+	rpe?: number | null;
+	set_type?: GymSetType | null;
+	duration_s?: number | null;
+	exercise_id?: string | null;
+}
+
+export interface GymWorkoutCopy {
+	row: {
+		title: string | null;
+		duration_s: number | null;
+		notes: string | null;
+		is_public: boolean;
+		metadata: JsonObject | null;
+	};
+	sets: readonly MergeSet[];
+}
+
+export interface GymMerge {
+	copy: GymWorkoutCopy;
+	keptBoth: boolean;
+}
+
+type SetField = 'reps' | 'weight_kg' | 'duration_s' | 'rpe' | 'set_type';
+const EFFORT: readonly SetField[] = ['reps', 'weight_kg', 'duration_s'];
+const GROUPS: readonly (readonly SetField[])[] = [EFFORT, ['rpe'], ['set_type']];
+const COLUMNS = ['title', 'duration_s', 'notes', 'is_public'] as const;
+
+const key = (s: MergeSet) => normaliseExerciseName(s.exercise_name);
+
+/** Columns round what the phone sends: `weight_kg` to 0.01, `rpe` to 0.1. */
+function sameFields(fields: readonly SetField[], a: MergeSet, b: MergeSet): boolean {
+	return fields.every((f) => {
+		if (f === 'set_type') return (a.set_type ?? 'working') === (b.set_type ?? 'working');
+		const x = a[f] ?? null;
+		const y = b[f] ?? null;
+		if (x === null || y === null) return x === y;
+		return Math.abs(x - y) <= (f === 'weight_kg' ? 0.006 : f === 'rpe' ? 0.06 : 0);
+	});
+}
+
+export function sameGymSet(a: MergeSet, b: MergeSet): boolean {
+	return key(a) === key(b) && GROUPS.every((g) => sameFields(g, a, b));
+}
+
+export function sameGymSets(a: readonly MergeSet[], b: readonly MergeSet[]): boolean {
+	return a.length === b.length && a.every((s, i) => sameGymSet(s, b[i]));
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+	if (Array.isArray(a) && Array.isArray(b)) {
+		return a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
+	}
+	if (isJsonObject(a) && isJsonObject(b)) {
+		const keys = Object.keys(a);
+		return (
+			keys.length === Object.keys(b).length &&
+			keys.every((k) => Object.hasOwn(b, k) && sameValue(a[k], b[k]))
+		);
+	}
+	return (a ?? null) === (b ?? null);
+}
+
+/** The columns `to` changes of `from`, as an update of the row. */
+export function gymWorkoutPatch(from: GymWorkoutCopy, to: GymWorkoutCopy): JsonObject {
+	const out: JsonObject = {};
+	for (const f of COLUMNS) if (!sameValue(from.row[f], to.row[f])) out[f] = to.row[f];
+	const bag = to.row.metadata ?? {};
+	if (!sameValue(from.row.metadata ?? {}, bag)) out.metadata = bag;
+	return out;
+}
+
+function align(
+	base: readonly MergeSet[],
+	other: readonly MergeSet[],
+): { at: (MergeSet | null)[]; added: MergeSet[][] } {
+	const n = base.length;
+	const m = other.length;
+	const change = (i: number, j: number) =>
+		key(base[i]) !== key(other[j]) ? 3 : sameGymSet(base[i], other[j]) ? 0 : 1;
+	const cost = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+	for (let i = n; i >= 0; i--) {
+		for (let j = m; j >= 0; j--) {
+			cost[i][j] =
+				i === n
+					? m - j
+					: j === m
+						? n - i
+						: Math.min(change(i, j) + cost[i + 1][j + 1], 1 + cost[i + 1][j], 1 + cost[i][j + 1]);
+		}
+	}
+	const at: (MergeSet | null)[] = [];
+	const added: MergeSet[][] = cost.map(() => []);
+	let i = 0;
+	let j = 0;
+	while (i < n || j < m) {
+		if (i < n && j < m && cost[i][j] === change(i, j) + cost[i + 1][j + 1]) {
+			at.push(other[j++]);
+			i++;
+		} else if (i < n && cost[i][j] === 1 + cost[i + 1][j]) {
+			at.push(null);
+			i++;
+		} else added[i].push(other[j++]);
+	}
+	return { at, added };
+}
+
+export function mergeGymSets(
+	base: readonly MergeSet[],
+	local: readonly MergeSet[],
+	server: readonly MergeSet[],
+): { sets: MergeSet[]; keptBoth: boolean } {
+	const mine = align(base, local);
+	const theirs = align(base, server);
+	const out: MergeSet[] = [];
+	let keptBoth = false;
+
+	const addNew = (gap: number) => {
+		const start = out.length;
+		const unmatched = [...theirs.added[gap]];
+		if (unmatched.length === 0) {
+			out.push(...mine.added[gap]);
+			return;
+		}
+		out.push(...unmatched);
+		for (const s of mine.added[gap]) {
+			const twin = unmatched.findIndex((t) => sameGymSet(t, s));
+			if (twin >= 0) {
+				unmatched.splice(twin, 1);
+				continue;
+			}
+			let after = out.findLastIndex((o) => key(o) === key(s));
+			if (after < 0 || after < start - 1) after = out.length - 1;
+			out.splice(after + 1, 0, s);
+		}
+	};
+
+	base.forEach((was, i) => {
+		addNew(i);
+		const here = mine.at[i];
+		const there = theirs.at[i];
+		if (!here || !there) {
+			const left = here ?? there;
+			if (!left || sameGymSet(was, left)) return;
+			out.push(left);
+			keptBoth = true;
+		} else if (sameGymSet(was, here)) out.push(there);
+		else if (sameGymSet(was, there)) out.push(here);
+		else if (sameGymSet(here, there)) out.push(there);
+		else {
+			const one = mergeSet(was, here, there);
+			if (one) out.push(one);
+			else {
+				out.push(there, here);
+				keptBoth = true;
+			}
+		}
+	});
+	addNew(base.length);
+	return { sets: out, keptBoth };
+}
+
+function mergeSet(was: MergeSet, here: MergeSet, there: MergeSet): MergeSet | null {
+	let out = { ...there };
+	for (const g of GROUPS) {
+		if (sameFields(g, was, here)) continue;
+		if (!sameFields(g, was, there) && !sameFields(g, here, there)) return null;
+		out = { ...out, ...Object.fromEntries(g.map((f) => [f, here[f]])) };
+	}
+	return out;
+}
+
+export function mergeGymWorkout(
+	base: GymWorkoutCopy | null,
+	local: GymWorkoutCopy,
+	server: GymWorkoutCopy,
+): GymMerge {
+	const torn = server.sets.length === 0 && base !== null && base.sets.length > 0;
+	const merged = mergeGymSets(base?.sets ?? [], local.sets, torn ? base.sets : server.sets);
+	const from = base ?? server;
+	const pick = <K extends (typeof COLUMNS)[number]>(f: K): GymWorkoutCopy['row'][K] =>
+		sameValue(from.row[f], local.row[f]) ? server.row[f] : local.row[f];
+	const was = from.row.metadata ?? {};
+	const here = local.row.metadata ?? {};
+	const there = server.row.metadata ?? {};
+	let bag: JsonObject = { ...there };
+	let duration = pick('duration_s');
+	const open = hasSessionDraft;
+	if (!open(there) && (open(here) || open(was))) duration = server.row.duration_s;
+	else {
+		for (const k of new Set([...Object.keys(was), ...Object.keys(here)])) {
+			const has = Object.hasOwn(here, k);
+			if (Object.hasOwn(was, k) === has && sameValue(was[k], here[k])) continue;
+			if (has) bag[k] = here[k];
+			else if (base) delete bag[k];
+		}
+	}
+	return {
+		copy: {
+			row: {
+				title: pick('title'),
+				duration_s: duration,
+				notes: pick('notes'),
+				is_public: pick('is_public'),
+				metadata: bag,
+			},
+			sets: merged.sets,
+		},
+		keptBoth: base
+			? merged.keptBoth
+			: merged.sets.length > server.sets.length && merged.sets.length > local.sets.length,
+	};
+}

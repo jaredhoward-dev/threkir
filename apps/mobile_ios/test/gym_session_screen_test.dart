@@ -9,7 +9,9 @@ import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interfac
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
+import '../lib/offline_sync_store.dart' show SyncState;
 import '../lib/screens/gym_session_screen.dart';
+import '../lib/widgets/gym_notice_card.dart';
 import 'editor_layout.dart';
 import 'pump_until.dart';
 
@@ -598,6 +600,54 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Complete set'), findsOneWidget);
     expect(g.store.workouts, isEmpty);
 
+  });
+
+  testWidgets('a session finished on another device says so and keeps its sets',
+      (tester) async {
+    final g = await _gymStore(tester);
+    addTearDown(() => g.dir.deleteSync(recursive: true));
+    await tester.pumpWidget(_launcher(g.store, _routine()));
+    await tester.tap(find.text('open session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+    await tester.pump(const Duration(seconds: 10));
+    await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
+        describe: 'the periodic save');
+    expect(find.byType(GymNoticeCard), findsNothing);
+
+    final draft = g.store.workouts.single;
+    unawaited(g.store.persist(StoredGymWorkout(
+          row: {
+            ...draft.row,
+            'metadata': {'routine_id': 'routine-1', 'gym_adherence': 'completed'},
+          },
+          sets: [
+            ...draft.sets,
+            {'exercise_name': 'Row', 'reps': 8, 'set_type': 'working'},
+          ],
+          syncState: SyncState.synced,
+          lastModifiedAt: DateTime.now().toUtc(),
+        )));
+    await _pumpUntil(tester, () => tester.any(find.byType(GymNoticeCard)),
+        describe: 'the notice');
+
+    // Its fields hold the first set's numbers; the second is another effort.
+    await tester.enterText(find.byType(TextField).first, '3');
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+    await tester.pump();
+    await _close(tester);
+    await tester.pumpAndSettle();
+    expect(_inDialog('Discard'), findsNothing);
+    await tester.tap(_inDialog(
+        lookupAppLocalizations(const Locale('en')).gymSessionLeaveFinished));
+    await _pumpUntil(tester, () => tester.any(find.text('open session')),
+        describe: 'the save on leaving');
+
+    final kept = g.store.workouts.single;
+    expect([for (final s in kept.sets) '${s['exercise_name']} ${s['reps']}'],
+        unorderedEquals(['Bench 5', 'Bench 3', 'Row 8']));
+    expect((kept.row['metadata'] as Map).containsKey('gym_session_draft'),
+        isFalse);
   });
 
   testWidgets('back → Discard pops and deletes the draft', (tester) async {

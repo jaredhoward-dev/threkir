@@ -288,6 +288,90 @@ test.describe('/gym/session — draft and resume', () => {
 		}
 	});
 
+	test('a session finished on another device keeps the sets of both, and says so', async ({ page }) => {
+		// Two autosaves, each on the 10 s tick.
+		test.setTimeout(90_000);
+		const r = await seedRoutine(Date.now());
+		const admin = getAdminClient();
+		try {
+			await startSession(page, r.id);
+			await page.getByTestId('gym-step-complete').click();
+			const draft = await waitForDraft(r.title);
+			const { error } = await admin
+				.from('gym_workouts')
+				.update({
+					metadata: { routine_id: r.id, gym_adherence: 'partial' },
+					last_modified_at: new Date().toISOString(),
+				})
+				.eq('id', draft.id);
+			if (error) throw error;
+			await admin
+				.from('gym_sets')
+				.insert({ workout_id: draft.id, set_index: 1, exercise_name: 'Phone curl', reps: 9 });
+
+			await expect(page.getByTestId('gym-finished-elsewhere')).toBeVisible({ timeout: 25_000 });
+			await page.getByTestId('gym-step-complete').click();
+			await page.getByTestId('gym-session-discard').click();
+			await expect(page.getByTestId('gym-leave-discard')).toHaveCount(0);
+			await page.getByTestId('gym-leave-keep-draft').click();
+			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 15_000 });
+
+			const { data: sets } = await admin
+				.from('gym_sets')
+				.select('exercise_name')
+				.eq('workout_id', draft.id)
+				.order('set_index');
+			expect(sets?.map((s) => s.exercise_name).sort()).toEqual([r.press, r.press, 'Phone curl'].sort());
+			const [kept] = await draftRows(r.title);
+			expect(kept.metadata).toEqual({ routine_id: r.id, gym_adherence: 'partial' });
+		} finally {
+			await cleanup(r);
+		}
+	});
+
+	test('a workout edited here and on another device keeps the sets of both', async ({ page }) => {
+		const r = await seedRoutine(Date.now());
+		const admin = getAdminClient();
+		try {
+			const { data: workout, error } = await admin
+				.from('gym_workouts')
+				.insert({ user_id: USER_A.id, title: r.title, started_at: new Date().toISOString() })
+				.select('id')
+				.single();
+			if (error) throw error;
+			await admin
+				.from('gym_sets')
+				.insert({ workout_id: workout.id, set_index: 0, exercise_name: r.press, reps: 5 });
+			await page.goto(`/gym/${workout.id}`);
+			await page.getByRole('button', { name: 'Edit', exact: true }).click();
+			const reps = page.getByRole('dialog').getByLabel('Reps').first();
+			await expect(reps).toHaveValue('5');
+
+			await admin
+				.from('gym_sets')
+				.insert({ workout_id: workout.id, set_index: 1, exercise_name: r.row, reps: 8 });
+			await admin
+				.from('gym_workouts')
+				.update({ last_modified_at: new Date().toISOString() })
+				.eq('id', workout.id);
+
+			await reps.fill('6');
+			await page.getByRole('dialog').getByRole('button', { name: 'Save workout' }).click();
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+			const { data: sets } = await admin
+				.from('gym_sets')
+				.select('exercise_name, reps')
+				.eq('workout_id', workout.id)
+				.order('set_index');
+			expect(sets).toEqual([
+				{ exercise_name: r.press, reps: 6 },
+				{ exercise_name: r.row, reps: 8 },
+			]);
+		} finally {
+			await cleanup(r);
+		}
+	});
+
 	test('a first save that reaches the server after the tab closed adds no second workout', async ({
 		page,
 		request,
