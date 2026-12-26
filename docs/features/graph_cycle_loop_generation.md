@@ -880,8 +880,11 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
 
 - **The choice.** The distance dialog carries one single-choice row: no
   preference, quieter roads (`quiet`), scenic, dead-end streets (`cul_de_sac`)
-  and quiet streets only (`quiet_strict`), as the web page offers. The phone has
-  no allow-a-street control yet.
+  and quiet streets only (`quiet_strict`), as the web page offers. With quiet
+  streets only picked, the dialog also takes up to three busier streets the loop
+  may run along (`allowedStreets`), and the notice says which were used, not
+  found, not needed or not taken into account, in web's words. The dialog opens
+  on the last ask made on that screen ([decisions § 3414](../architecture/decisions.md)).
 - **A served loop** is drawn as the server sent it, with four pins sampled from
   it (`selectLoopAnchors`), so it is not routed again through OSRM. Moving a pin
   afterwards re-routes through OSRM as any edit does, and clears the notice
@@ -896,9 +899,19 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   (`start_not_quiet`), too many busy-road crossings (`crossing_cap`), no quiet
   loop near the distance (`distance`), or not checked (`undetermined`,
   `unavailable`, and any reason a later server adds). Each says the loop "may
-  run along busy roads". When `largestQuietLoop` is present the notice offers it
+  run along busy roads". When `largestQuietLoop` is present a button offers it
   by its own distance, and one tap replaces the loop with it and shows its
-  crossings. On a 422 the map gets the on-device loop and the same notice.
+  crossings; without one the notice says how much quiet street the start reaches
+  (`quietNetworkM`). On a 422 the map gets the on-device loop and the same notice.
+- **A served loop outside the accept band** says what was asked for and what it
+  is, and offers `largestLoopM` as "Try a longer loop", asked for from the same
+  start. An unserved strict ask gives its reason instead of that sentence, and
+  offers the longer loop only when there is no quiet loop to offer.
+- **Every such choice also has** a close button (keep this loop, which leaves
+  the busy-road warning up) and "Try a different start", which keeps the loop on
+  the map, asks for the map to be moved, and puts Generate loop in the notice.
+- **Crossings are on the map** as square badges, the same badge as their line in
+  the notice. A tap on a badge says its line; a tap on a line moves the map to it.
 - **A soft preference the server could not follow** (no matching
   `preferenceApplied`) says so in the notice.
 - **Basics always work.** Signed out, not Pro (403), rate limited, an engine
@@ -920,15 +933,14 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   centre of the map, which holds whichever generator answers.
 - **A padded loop says so.** A served quiet-streets loop, or the offered shorter
   one, that carries `padding` adds one sentence about the out-and-back stretches.
+  A served loop with `turnArounds` counts the dead ends instead, and one that
+  runs 100 m or more of street twice (from `runOnceShare`) says how much.
 - **An edit withdraws the notice.** Moving, adding or removing a pin, Undo, or a
   drawing clears it, because it no longer describes the line. A reply that
   arrives after the runner has edited is dropped, and Generate cannot be started
   again while a call is out. The same holds while the phone builds its own loop:
   a pin placed between its attempts stops them, keeps the runner's pins, and
   shows neither the notice nor the banner.
-- **Not built on the phone:** the allow-a-street control, `largestLoopM` (the
-  loop-poor three-way choice), `runOnceShare`, `turnArounds`, `quietNetworkM`,
-  and the crossings drawn as markers on the map.
 
 ### Strict quiet mode on the web page — BUILT (2026-12-23, web)
 
