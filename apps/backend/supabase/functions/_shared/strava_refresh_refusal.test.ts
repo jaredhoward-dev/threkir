@@ -72,14 +72,19 @@ Deno.test('only a refused refresh token ends a link; any other 4xx is reported a
 	for (const c of CASES) {
 		await withStrava(SET, () => new Response(c.body, { status: c.status }), async ({ errors }) => {
 			const ended: string[] = [];
+			let kept = 0;
 			const token = await refreshStravaToken(UNTOUCHED, 'u', 'rt-stored', (reason) => {
 				ended.push(reason);
+				return Promise.resolve();
+			}, () => {
+				kept++;
 				return Promise.resolve();
 			});
 			assertEquals(token, null, c.name);
 			assertEquals(ended, c.grantRefused ? ['invalid_grant'] : [], c.name);
 			const ours = !c.grantRefused && c.status < 500 && c.status !== 429;
 			assertEquals(errors.length, ours ? 1 : 0, c.name);
+			assertEquals(kept, ours ? 1 : 0, c.name);
 			for (const secret of ['rt-stored', 'fake-secret', 'abc=123']) {
 				assert(!errors.join().includes(secret), `${c.name}: a value reached the log`);
 			}

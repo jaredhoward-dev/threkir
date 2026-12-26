@@ -12,10 +12,9 @@
 /// ordering by expiry would spend its 500-row budget on an arbitrary slice
 /// while the tokens actually about to die went untouched.
 ///
-/// The disconnect write has the same shape: `lib.test.ts` asserts the
-/// payload it carries and nothing about who it lands on. Dropping the
-/// provider predicate there would disconnect a runner's Garmin because
-/// their Strava grant died.
+/// Ending a link has the same shape: `lib.test.ts` asserts that it is ended
+/// and nothing about whose. Naming the wrong provider there would disconnect a
+/// runner's Garmin because their Strava grant died.
 ///
 /// Run with `cd apps/backend && deno test --no-check --allow-read --allow-env
 /// supabase/functions/refresh-tokens/sweep_invariants.test.ts`.
@@ -59,7 +58,7 @@ function makeMock(opts: MockOpts) {
 		queries.push(q);
 		// deno-lint-ignore no-explicit-any
 		const b: any = {};
-		for (const fn of ['select', 'eq', 'is', 'lt', 'gt', 'order', 'limit']) {
+		for (const fn of ['select', 'eq', 'is', 'lt', 'gt', 'or', 'order', 'limit']) {
 			b[fn] = (...args: unknown[]) => {
 				q.calls.push({ fn, args });
 				return b;
@@ -166,8 +165,27 @@ Deno.test('the bounded sweep spends its budget on the tokens closest to dying', 
 	// The order and the limit are one invariant, not two: a cap with no
 	// order refreshes an arbitrary 500 of the expiring set and can leave
 	// the soonest-to-expire untouched run after run.
-	assertEquals(argsOf(q, 'order'), [['token_expiry', { ascending: true }]]);
+	// A link never refused comes before one whose refusal was kept.
+	assertEquals(argsOf(q, 'order'), [
+		['refresh_refused_at', { ascending: true, nullsFirst: true }],
+		['token_expiry', { ascending: true }],
+	]);
 	assertEquals(argsOf(q, 'limit'), [[500]]);
+});
+
+Deno.test('a link refused within the last day is left out of the sweep', async () => {
+	const { supabase, queries } = makeMock({ expiring: [], vault: {} });
+	const before = Date.now();
+	await refreshExpiringStravaTokens(supabase);
+	const after = Date.now();
+	const or = argsOf(queries[0], 'or');
+	assertEquals(or.length, 1);
+	const [never, longAgo] = String(or[0][0]).split(',');
+	assertEquals(never, 'refresh_refused_at.is.null');
+	const prefix = 'refresh_refused_at.lt.';
+	assert(longAgo.startsWith(prefix), longAgo);
+	const bound = Date.parse(longAgo.slice(prefix.length));
+	assert(bound >= before - 86_400_000 && bound <= after - 86_400_000, `${longAgo} is not a day ago`);
 });
 
 Deno.test('the sweep reads the two columns it uses, and no token material', async () => {
@@ -183,8 +201,8 @@ Deno.test('the sweep reads the two columns it uses, and no token material', asyn
 	assert(!cols.includes('token'), `the sweep must not select token columns: ${cols}`);
 });
 
-Deno.test('a dead grant disconnects that provider for that user, and nothing else', async () => {
-	const { supabase, queries } = makeMock({
+Deno.test('a dead grant ends that provider for that user, and nothing else', async () => {
+	const { supabase, queries, rpcCalls } = makeMock({
 		expiring: [{ id: 'i1', user_id: 'u1' }],
 		vault: { u1: { refresh_token: 'rt-1' } },
 	});
@@ -195,14 +213,13 @@ Deno.test('a dead grant disconnects that provider for that user, and nothing els
 		restore();
 	}
 
-	const updates = queries.filter((q) => q.isUpdate);
-	assertEquals(updates.length, 1);
-	assertEquals(updates[0].table, 'integrations');
-	// Both predicates, or a runner loses their Garmin connection because
-	// their Strava grant expired.
-	const eqs = argsOf(updates[0], 'eq');
-	assertEquals(eqs.length, 2);
-	assertEquals(new Set(eqs.map((a) => `${a[0]}=${a[1]}`)), new Set(['user_id=u1', 'provider=strava']));
+	assertEquals(queries.filter((q) => q.isUpdate), []);
+	assertEquals(rpcCalls.filter((c) => c.name === 'record_integration_refresh_refusal').map((c) => c.args), [{
+		p_user_id: 'u1',
+		p_provider: 'strava',
+		p_refused_refresh_token: 'rt-1',
+		p_ends_link: true,
+	}]);
 });
 
 Deno.test('an unreadable vault row skips that integration and the sweep carries on', async () => {

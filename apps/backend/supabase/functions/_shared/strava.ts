@@ -379,11 +379,16 @@ export type StravaRefreshFailureReason = 'invalid_grant';
 /// the link (decisions § 3357). A 5xx, a throttle (429) or a timeout
 /// (408, 425) is transient and says nothing about the grant: no callback, the
 /// caller retries next tick. Mirrors the Go worker's isRetryableUpstreamStatus.
+///
+/// `onKeptRefusal` is invoked for that other 4xx, so the sweep can back the
+/// link off. Another refresh may have replaced `refreshToken` meanwhile, so a
+/// callback that writes must check the link still holds it (decisions § 3366).
 export async function refreshStravaToken(
 	supabase: DbClient,
 	userId: string,
 	refreshToken: string,
 	onPermanentFailure?: (reason: StravaRefreshFailureReason) => Promise<void>,
+	onKeptRefusal?: () => Promise<void>,
 ): Promise<string | null> {
 	const resp = await fetch('https://www.strava.com/oauth/token', {
 		method: 'POST',
@@ -407,6 +412,7 @@ export async function refreshStravaToken(
 						'Check STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET',
 					{ status: resp.status, names: refusal.names },
 				);
+				await onKeptRefusal?.();
 			}
 		}
 		return null;
