@@ -65,7 +65,9 @@ export async function handleCompleted(
   // Resolve the order and CAS its status. Only pending->paid transitions.
   const { data: order, error: orderErr } = await service
     .from('event_orders')
-    .select('id, status, event_id, instance_start, buyer_user_id, stripe_payment_intent_id')
+    .select(
+      'id, status, event_id, instance_start, buyer_user_id, stripe_payment_intent_id, refund_initiated_at',
+    )
     .eq('id', attendee.order_id)
     .maybeSingle();
   if (orderErr) {
@@ -77,9 +79,13 @@ export async function handleCompleted(
     return Response.json({ ok: true, skipped: 'unknown_order' });
   }
 
+  if (order.status === 'paid') {
+    return await resumePaidOrder(service, order, session.paymentIntentId, refunds);
+  }
+
   const next = orderStatusTransition(order.status, eventType);
   if (next === null) {
-    // Already paid / terminal — idempotent no-op.
+    // Terminal — idempotent no-op.
     return Response.json({ ok: true, skipped: 'no_transition' });
   }
 
@@ -122,46 +128,152 @@ export async function handleCompleted(
     return Response.json({ ok: true, skipped: 'cas_lost' });
   }
 
-  // The occurrence is the order's, not the session's: an organiser who moved
-  // the event while the buyer was paying took the order with it, and the
-  // instant in Stripe's metadata is then a date the event no longer has.
-  const instanceStart = updated.instance_start;
-
-  // Ask again now that the order is `paid`. A host who calls the occurrence off
-  // between the read above and the CAS met this order as `pending`, could not
-  // expire a session that had already completed, and refunded nothing; read
-  // only before the CAS, this delivery would then seat the buyer on a class
-  // that is not happening. After the CAS the race has no gap left:
-  // `events-cancel` records the exception BEFORE it reads the orders, so a
-  // cancel this read misses reads this order as `paid` and refunds it itself
-  // (decisions § 1839). A failed re-read cannot 500 — the order is already
-  // `paid`, so a Stripe retry finds no transition — and it does not unseat a
-  // buyer whose class may well be on: it seats, and the reconciliation sweep
-  // (`events-refund-sweep`) refunds any paid order on a cancelled occurrence,
-  // whose `charge.refunded` then releases the seat.
-  const cancelledAfterPay = cancelled !== null || await recheckOccurrenceCancelled(service, {
+  return await seatPaidOrder(service, {
     id: order.id,
     event_id: order.event_id,
-    instance_start: instanceStart,
-  });
+    buyer_user_id: order.buyer_user_id,
+    // The occurrence is the order's, not the session's: an organiser who moved
+    // the event while the buyer was paying took the order with it, and the
+    // instant in Stripe's metadata is then a date the event no longer has.
+    instance_start: updated.instance_start,
+    paymentIntent,
+  }, refunds, cancelled !== null);
+}
 
-  // The class is not happening: never seat, and give the money back the way
-  // the host's own cancel would have (decisions § 1833). The order is `paid`
-  // first because that is the truth — the money arrived — and because the
-  // `charge.refunded` this refund produces transitions out of `paid`.
-  if (cancelledAfterPay) {
-    return await refundCancelledOccurrenceOrder(service, {
-      id: updated.id,
-      status: updated.status,
-      stripe_payment_intent_id: paymentIntent,
-    }, refunds);
+interface PaidOrder {
+  id: string;
+  event_id: string;
+  buyer_user_id: string;
+  instance_start: string;
+  paymentIntent: string | null;
+}
+
+/// A delivery that finds its order `paid` already. The order is marked paid
+/// before the seat is written, so a delivery that failed in between answered
+/// 500 and this is Stripe's retry of it: give the seat if the order has none
+/// (decisions § 3386). An order that has one, whatever the runner answered
+/// since, or whose refund is under way, is left alone.
+async function resumePaidOrder(
+  service: DbClient,
+  order: {
+    id: string;
+    event_id: string;
+    buyer_user_id: string;
+    instance_start: string;
+    stripe_payment_intent_id: string | null;
+    refund_initiated_at: string | null;
+  },
+  paymentIntentId: string | null,
+  refunds: CancelledOccurrenceRefunds,
+): Promise<Response> {
+  if (order.refund_initiated_at !== null) {
+    return Response.json({ ok: true, skipped: 'no_transition' });
   }
+  const { data: seat, error: seatErr } = await service
+    .from('event_attendees')
+    .select('status')
+    .eq('event_id', order.event_id)
+    .eq('user_id', order.buyer_user_id)
+    .eq('order_id', order.id)
+    .limit(1)
+    .maybeSingle();
+  if (seatErr) {
+    console.error('seat read failed (code):', seatErr?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'seat_read_failed' }, { status: 500 });
+  }
+  if (seat) {
+    return Response.json({ ok: true, skipped: 'no_transition' });
+  }
+  return await seatPaidOrder(service, {
+    id: order.id,
+    event_id: order.event_id,
+    buyer_user_id: order.buyer_user_id,
+    instance_start: order.instance_start,
+    paymentIntent: order.stripe_payment_intent_id ?? paymentIntentId,
+  }, refunds, false);
+}
 
+/// Every edit of the event that lands mid-delivery costs one more attempt.
+const SEAT_ATTEMPTS = 3;
+
+/// Seat the buyer of a `paid` order on the date the order is for, or refund
+/// them if that date is off. A seat the database refuses is tried again when
+/// the order has moved since it was read: the edit that moved it is what made
+/// the old date unseatable. Any other failure answers 500, and Stripe's retry
+/// comes back through `resumePaidOrder`.
+async function seatPaidOrder(
+  service: DbClient,
+  order: PaidOrder,
+  refunds: CancelledOccurrenceRefunds,
+  knownCancelled: boolean,
+): Promise<Response> {
+  let instanceStart = order.instance_start;
+  for (let attempt = 1; ; attempt++) {
+    // Ask again now that the order is `paid`. A host who calls the occurrence
+    // off between the read before the CAS and the CAS met this order as
+    // `pending`, could not expire a session that had already completed, and
+    // refunded nothing; read only before the CAS, this delivery would then
+    // seat the buyer on a class that is not happening. After the CAS the race
+    // has no gap left: `events-cancel` records the exception BEFORE it reads
+    // the orders, so a cancel this read misses reads this order as `paid` and
+    // refunds it itself (decisions § 1839). A failed re-read does not unseat a
+    // buyer whose class may well be on: it seats, and the reconciliation sweep
+    // (`events-refund-sweep`) refunds any paid order on a cancelled
+    // occurrence, whose `charge.refunded` then releases the seat.
+    const cancelled = (attempt === 1 && knownCancelled) ||
+      await recheckOccurrenceCancelled(service, {
+        id: order.id,
+        event_id: order.event_id,
+        instance_start: instanceStart,
+      });
+
+    // The class is not happening: never seat, and give the money back the way
+    // the host's own cancel would have (decisions § 1833). The order is `paid`
+    // first because that is the truth — the money arrived — and because the
+    // `charge.refunded` this refund produces transitions out of `paid`.
+    if (cancelled) {
+      return await refundCancelledOccurrenceOrder(service, {
+        id: order.id,
+        status: 'paid',
+        stripe_payment_intent_id: order.paymentIntent,
+      }, refunds);
+    }
+
+    const outcome = await writeSeat(service, order, instanceStart);
+    if (outcome instanceof Response) return outcome;
+
+    const { data: now, error: nowErr } = await service
+      .from('event_orders')
+      .select('status, instance_start, refund_initiated_at')
+      .eq('id', order.id)
+      .maybeSingle();
+    if (nowErr) {
+      console.error('order re-read after seat failure failed (code):', nowErr?.code ?? 'unknown');
+      return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
+    }
+    if (!now || now.status !== 'paid' || now.refund_initiated_at !== null) {
+      return Response.json({ ok: true, skipped: 'order_no_longer_paid' });
+    }
+    const moved = Date.parse(now.instance_start) !== Date.parse(instanceStart);
+    if (!moved || attempt >= SEAT_ATTEMPTS) {
+      return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
+    }
+    instanceStart = now.instance_start;
+  }
+}
+
+/// One attempt at the seat: the response that ends the delivery, or
+/// 'refused' when the database would not write the row.
+async function writeSeat(
+  service: DbClient,
+  order: PaidOrder,
+  instanceStart: string,
+): Promise<Response | 'refused'> {
   // Confirm-time capacity recheck against the event's hard cap.
   const { data: event } = await service
     .from('events')
     .select('capacity')
-    .eq('id', attendee.event_id)
+    .eq('id', order.event_id)
     .maybeSingle();
   const capacity = event?.capacity ?? null;
 
@@ -169,10 +281,10 @@ export async function handleCompleted(
     const { count: goingCount } = await service
       .from('event_attendees')
       .select('event_id', { count: 'exact', head: true })
-      .eq('event_id', attendee.event_id)
+      .eq('event_id', order.event_id)
       .eq('instance_start', instanceStart)
       .eq('status', 'going')
-      .neq('user_id', attendee.user_id);
+      .neq('user_id', order.buyer_user_id);
     // Best-effort fast path only. This recheck is NOT authoritative: it counts
     // only seated 'going' rows and holds no lock, so a competing paid order
     // that hasn't seated yet is invisible and N webhooks racing the last seat
@@ -201,17 +313,17 @@ export async function handleCompleted(
   const { data: seated, error: seatErr } = await service
     .from('event_attendees')
     .upsert({
-      event_id: attendee.event_id,
-      user_id: attendee.user_id,
+      event_id: order.event_id,
+      user_id: order.buyer_user_id,
       instance_start: instanceStart,
       status: 'going',
-      order_id: attendee.order_id,
+      order_id: order.id,
     }, { onConflict: 'event_id,user_id,instance_start' })
     .select('status')
     .maybeSingle();
   if (seatErr) {
     console.error('attendee seat failed (code):', seatErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
+    return 'refused';
   }
 
   // The buyer paid but the capacity trigger demoted them to the waitlist
@@ -235,8 +347,7 @@ export async function handleCompleted(
 }
 
 /// The post-CAS cancellation read (decisions § 1839). A read error answers
-/// "not cancelled" and is logged: the order is already `paid`, so failing the
-/// delivery would buy no retry, and the sweep refunds whatever this misses.
+/// "not cancelled" and is logged: the sweep refunds whatever this misses.
 async function recheckOccurrenceCancelled(
   service: DbClient,
   order: { id: string; event_id: string; instance_start: string },
@@ -261,8 +372,7 @@ async function recheckOccurrenceCancelled(
 
 /// Refund a paid order on a cancelled occurrence through the same
 /// `refundOrder` as `events-cancel`, over the SDK-free transport. Always a 200:
-/// the order is already `paid`, so a Stripe retry would find no transition and
-/// do nothing. An order this cannot refund stays `paid` with no
+/// the refund sweep is what tries again, not Stripe. An order this cannot refund stays `paid` with no
 /// `refund_initiated_at` on a cancelled occurrence, which is exactly what the
 /// event page lists as owed with a **Refund now** — that is the backstop, and
 /// the response and the log name the order for it.

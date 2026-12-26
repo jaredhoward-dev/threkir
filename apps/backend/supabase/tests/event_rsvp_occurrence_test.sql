@@ -10,7 +10,7 @@
 
 begin;
 
-select plan(37);
+select plan(44);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab3a0000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -48,7 +48,8 @@ insert into club_members (club_id, user_id, role, status) values
 on conflict do nothing;
 
 -- 1 one-off, 2 weekly, 3 weekly twice, 4 weekly with no timezone, 5 hidden,
--- 6 one-off edited later, 7 weekly sold then cut short, 8 one place.
+-- 6 one-off edited later, 7 weekly sold then cut short, 8 one place,
+-- 9 monthly with no timezone.
 insert into events (id, club_id, author_id, title, starts_at, timezone, recurrence_freq, recurrence_count, capacity, is_public)
 select pg_temp.ev(v.n), v.club::uuid, pg_temp.person(1), 'Event ' || v.n, '2031-06-07 09:00:00+00',
        v.tz, v.freq, v.cnt, v.cap, v.n <> 5
@@ -60,7 +61,8 @@ select pg_temp.ev(v.n), v.club::uuid, pg_temp.person(1), 'Event ' || v.n, '2031-
     (5, 'ab3acccc-0000-0000-0000-000000000002', 'UTC', null,     null, null),
     (6, 'ab3acccc-0000-0000-0000-000000000001', 'UTC', null,     null, null),
     (7, 'ab3acccc-0000-0000-0000-000000000001', 'UTC', 'weekly', null, null),
-    (8, 'ab3acccc-0000-0000-0000-000000000001', 'UTC', null,     null, 1)
+    (8, 'ab3acccc-0000-0000-0000-000000000001', 'UTC', null,     null, 1),
+    (9, 'ab3acccc-0000-0000-0000-000000000001', null,  'monthly', 14, null)
   ) v(n, club, tz, freq, cnt, cap);
 
 -- ── A runner, through the API ───────────────────────────────────────────────
@@ -85,6 +87,17 @@ select throws_ok(pg_temp.rsvp(3, 2, '2031-06-21 09:00:00+00', 'going'), 'P0001',
 select lives_ok(pg_temp.rsvp(4, 2, '2031-06-14 09:00:00+00', 'going'), 'a series with no timezone takes its date');
 select throws_ok(pg_temp.rsvp(4, 2, '2031-06-14 15:17:00+00', 'going'), 'P0001', 'event_occurrence_not_found',
   'and refuses an hour it never runs at');
+-- 09:00 UTC on the 7th is still the 6th in Hawaii and never the 8th.
+select lives_ok(pg_temp.rsvp(9, 2, '2031-07-07 09:00:00+00', 'going'), 'a monthly series with no timezone takes its day of the month');
+select lives_ok(pg_temp.rsvp(9, 2, '2031-12-07 10:00:00+00', 'going'), 'and the hour a clock change moves it');
+select throws_ok(pg_temp.rsvp(9, 2, '2031-07-08 09:00:00+00', 'going'), 'P0001', 'event_occurrence_not_found',
+  'not the day after');
+select throws_ok(pg_temp.rsvp(9, 2, '2031-07-07 13:00:00+00', 'going'), 'P0001', 'event_occurrence_not_found',
+  'nor another time that day');
+select throws_ok(pg_temp.rsvp(9, 2, '2099-01-01 03:17:00+00', 'going'), 'P0001', 'event_occurrence_not_found',
+  'nor any instant at all');
+select throws_ok(pg_temp.rsvp(9, 2, '2032-08-07 09:00:00+00', 'going'), 'P0001', 'event_occurrence_not_found',
+  'nor a month past its count');
 select throws_ok(
   format($$ update event_attendees set instance_start = '2031-06-22 09:00:00+00'
              where event_id = %L and user_id = %L $$, pg_temp.ev(2), pg_temp.person(2)),
@@ -94,6 +107,13 @@ select throws_ok(pg_temp.rsvp(5, 2, '2099-01-01 03:17:00+00', 'going'), '42501',
 select throws_ok(pg_temp.rsvp(5, 2, '2031-06-07 09:00:00+00', 'going'), '42501', null,
   'exactly as it does for its real one');
 reset role;
+select ok(
+  private.legacy_monthly_is_occurrence('2031-01-31 20:00:00+00', null, '2031-02-28 20:00:00+00')
+  and private.legacy_monthly_is_occurrence('2031-01-31 20:00:00+00', null, '2031-03-01 20:00:00+00') = false
+  and private.legacy_monthly_is_occurrence('2031-01-31 20:00:00+00', null, '2031-03-31 20:00:00+00')
+  and private.legacy_monthly_is_occurrence('2031-01-31 06:00:00+00', null, '2031-03-01 06:00:00+00')
+  and private.legacy_monthly_is_occurrence('2031-01-31 20:00:00+00', null, 'infinity') = false,
+  'the 31st clamps to a short month''s end, in UTC and where the start is still the 30th, and infinity is no date');
 
 -- ── Writers row security does not hold ──────────────────────────────────────
 

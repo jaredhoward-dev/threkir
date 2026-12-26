@@ -196,6 +196,7 @@ export function refundEventsApiEra(
 export type StripeMetadata = Readonly<Record<string, string | undefined>>;
 
 export interface CheckoutSession {
+  id: string | null;
   paymentIntentId: string | null;
   paymentStatus: KnownPaymentStatus | null;
   metadata: StripeMetadata;
@@ -262,6 +263,7 @@ const PAYMENT_STATUSES: readonly KnownPaymentStatus[] = [
 export function readCheckoutSession(object: Record<string, unknown>): CheckoutSession {
   const status = object.payment_status;
   return {
+    id: typeof object.id === 'string' ? object.id : null,
     paymentIntentId: referenceId(object.payment_intent),
     paymentStatus: PAYMENT_STATUSES.find((known) => known === status) ?? null,
     metadata: metadataOf(object.metadata),
@@ -596,6 +598,14 @@ export function refundScopeOfCharge(charge: Charge): RefundScope {
 /// Is this Checkout Session a donation (vs a paid-event seat)? The
 /// donations-checkout EF stamps metadata.kind='donation'; events-checkout does
 /// not set `kind`. One webhook, one secret — the branch is keyed on this.
+/// Whether [session] is one its order has already replaced. An event moved
+/// while the buyer was paying gets a new session for the new date and the old
+/// one is expired (events-checkout/moved_session.ts); that expiry says nothing
+/// about the order, whose current session is still open.
+export function isReplacedSession(session: CheckoutSession, orderSessionId: string | null): boolean {
+  return session.id !== null && orderSessionId !== null && session.id !== orderSessionId;
+}
+
 export function isDonationSession(session: CheckoutSession): boolean {
   return session.metadata.kind === 'donation';
 }

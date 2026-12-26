@@ -60,6 +60,7 @@ import {
 } from './lib.ts';
 import { validateReturnUrl } from '../events-connect-onboard/lib.ts';
 import { precheckCapacity } from './capacity.ts';
+import { retireMovedSession } from './moved_session.ts';
 import { gateBlock, gateOccurrence } from './occurrence.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
@@ -346,7 +347,8 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
         cancelUrl,
         metadata: {
           event_id: eventId,
-          instance_start: instanceStart,
+          // One spelling per instant, or the reused key meets a changed body.
+          instance_start: new Date(instanceStart).toISOString(),
           buyer_user_id: user.id,
           order_id: orderId,
         },
@@ -355,7 +357,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
         // than a replay.
         expiresAtUnix: checkoutExpiresAtUnix(anchorMs),
       }),
-      { idempotencyKey: checkoutIdempotencyKey(orderId) },
+      { idempotencyKey: checkoutIdempotencyKey(orderId, instanceStart) },
     );
   } catch (e) {
     console.error('stripe checkout create failed:', e instanceof Error ? e.message : 'unknown');
@@ -374,6 +376,20 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
       .eq('id', orderId);
     if (updErr) {
       console.error('order refresh failed (code):', updErr?.code ?? 'unknown');
+    }
+    const replaced = (newestPending as PendingOrderRow).stripe_checkout_session_id;
+    if (replaced && replaced !== session.id) {
+      // The event moved since the first click, so this is a second session.
+      // Two open ones would let the buyer be charged twice, so the new one is
+      // handed over only once the old one cannot be paid.
+      const retired = !updErr && await retireMovedSession(service, stripe.checkout.sessions, {
+        orderId,
+        oldSessionId: replaced,
+        newSessionId: session.id,
+      });
+      if (!retired) {
+        return Response.json({ error: 'stripe_checkout_failed' }, { status: 502 });
+      }
     }
   } else {
     const { error: insErr } = await service

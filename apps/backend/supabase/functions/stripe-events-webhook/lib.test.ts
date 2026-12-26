@@ -11,6 +11,7 @@ import {
   donationIdFromSession,
   donationStatusTransition,
   isDonationSession,
+  isReplacedSession,
   orderStatusTransition,
   isPaymentSettled,
   parseStripeEventEnvelope,
@@ -1128,4 +1129,12 @@ Deno.test('paymentRefundRecord — an over-long reason is clipped, never dropped
     }))?.failure_reason,
     'charge_for_pending_refund_disputed',
   );
+});
+
+Deno.test('isReplacedSession — only a readable id that is not the order\'s current one', () => {
+  const session = readCheckoutSession({ id: 'cs_old' });
+  assertStrictEquals(isReplacedSession(session, 'cs_new'), true);
+  assertStrictEquals(isReplacedSession(session, 'cs_old'), false);
+  assertStrictEquals(isReplacedSession(session, null), false);
+  assertStrictEquals(isReplacedSession(readCheckoutSession({}), 'cs_new'), false);
 });
