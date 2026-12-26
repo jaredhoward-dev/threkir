@@ -165,10 +165,16 @@
 
 	// DNF marking
 	let dnfTarget = $state<BoardRunner | null>(null);
+	let dnfRow: HTMLElement | null = null;
+	function askDnf(r: BoardRunner, button: HTMLElement) {
+		dnfRow = button.closest('tr');
+		dnfTarget = r;
+	}
+	// The dialog stays up until the board has reloaded, so the row it hands
+	// focus to already says DNF.
 	async function confirmDnf() {
 		const r = dnfTarget;
-		dnfTarget = null;
-		if (!r) return;
+		if (!r || busy) return;
 		busy = r.key;
 		try {
 			await markCheckpointDnf({
@@ -184,6 +190,7 @@
 			showToast(errorCopy(e, m, 'checkpoint.markDnfFailed', 'checkpoint.markDnfFailed'), 'error');
 		} finally {
 			busy = null;
+			dnfTarget = null;
 		}
 	}
 
@@ -342,7 +349,7 @@
 								{/if}
 								<td>
 									{#if r.projection.status !== 'dnf'}
-										<button type="button" class="btn-link danger" onclick={() => (dnfTarget = r)} disabled={busy !== null} data-testid="mark-dnf">
+										<button type="button" class="btn-link danger" onclick={(e) => askDnf(r, e.currentTarget)} disabled={busy !== null} data-testid="mark-dnf">
 											{m('checkpoint.markDnf')}
 										</button>
 									{/if}
@@ -364,6 +371,7 @@
 	cancelLabel={m('checkpoint.cancel')}
 	danger
 	onconfirm={confirmDnf}
+	returnFocus={() => (dnfRow?.isConnected ? dnfRow : document.querySelector<HTMLElement>('#main-content h1'))}
 	oncancel={() => (dnfTarget = null)}
 />
 

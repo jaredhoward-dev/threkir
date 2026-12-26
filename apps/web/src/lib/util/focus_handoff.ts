@@ -151,6 +151,19 @@ export function lostItsFocus(
 	return !control.isConnected || control.matches(':disabled');
 }
 
+/// For a dialog, called as it opens: remembers what had focus, and returns the
+/// hand-off to call once the dialog has gone or its action has finished. It
+/// moves focus only when the opener can no longer hold it and nothing else
+/// does, and not after a move to another page, whose focus is not ours.
+export function handsFocusBack(): (target?: FocusTarget) => void {
+	const place = placeOf(document.activeElement as HTMLElement | null);
+	const path = location.pathname;
+	return (target = '#main-content h1') => {
+		if (location.pathname !== path || !lostItsFocus(place.control, document.body)) return;
+		landFrom({ ...place, control: null }, target);
+	};
+}
+
 /// A press handler that runs [action] (awaiting it when it is async, so a
 /// Retry lands on what the load brought), lets the page re-render, then
 /// hands focus to [target] if the pressed control went away.

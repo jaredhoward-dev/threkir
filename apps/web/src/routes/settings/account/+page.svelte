@@ -1463,7 +1463,7 @@
 	data-testid="withdraw-health-consent-confirm"
 	onconfirm={() => {
 		showWithdrawConfirm = false;
-		void handleSave();
+		return handleSave();
 	}}
 	oncancel={() => (showWithdrawConfirm = false)}
 />

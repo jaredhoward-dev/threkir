@@ -426,7 +426,7 @@
 	confirmLabel={m('prefs.withdrawConsentConfirm')}
 	onconfirm={() => {
 		showWithdrawConfirm = false;
-		saveDemographics();
+		return saveDemographics();
 	}}
 	oncancel={() => (showWithdrawConfirm = false)}
 	danger

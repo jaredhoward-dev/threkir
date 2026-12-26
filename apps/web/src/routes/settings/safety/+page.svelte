@@ -477,7 +477,7 @@
 	confirmLabel={m('safety.remove')}
 	danger
 	onconfirm={() => {
-		if (confirmingRemove) handleRemove(confirmingRemove);
+		if (confirmingRemove) return handleRemove(confirmingRemove);
 	}}
 	oncancel={() => (confirmingRemove = null)}
 />
@@ -490,7 +490,7 @@
 	confirmLabel={m('safety.contactOfWithdraw')}
 	danger
 	onconfirm={() => {
-		if (confirmingWithdraw) handleWithdraw(confirmingWithdraw);
+		if (confirmingWithdraw) return handleWithdraw(confirmingWithdraw);
 	}}
 	oncancel={() => (confirmingWithdraw = null)}
 />

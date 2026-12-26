@@ -230,7 +230,7 @@
 	cancelLabel={m('planChange.keep')}
 	onconfirm={() => {
 		const card = confirmingStart;
-		if (card) void start(card, true, card.draft.status === 'sent_to_coach');
+		if (card) return start(card, true, card.draft.status === 'sent_to_coach');
 	}}
 	oncancel={() => (confirmingStart = null)}
 />
@@ -245,7 +245,7 @@
 	cancelLabel={m('planChange.keep')}
 	onconfirm={() => {
 		const card = confirmingDiscard;
-		if (card) void discard(card);
+		if (card) return discard(card);
 	}}
 	oncancel={() => (confirmingDiscard = null)}
 />

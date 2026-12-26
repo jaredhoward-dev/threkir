@@ -113,6 +113,9 @@ test.describe('race-director checkpoint board + public results', () => {
 			await page.getByTestId('mark-dnf').click();
 			await page.getByRole('button', { name: 'Mark DNF' }).last().click();
 			await expect(table.getByText('DNF')).toBeVisible();
+			// The button that asked is gone from the row; the row itself holds focus.
+			await expect(page.getByTestId('mark-dnf')).toHaveCount(0);
+			await expect(page.getByTestId('board-row')).toBeFocused();
 		} finally {
 			await deleteEvent(eventId);
 		}
