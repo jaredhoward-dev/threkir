@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
@@ -2365,7 +2365,7 @@
 															class="pr-hide"
 															title={m('dash.hideRecordTitle')}
 															aria-label={m('dash.hideRecordAria', { distance: pr.distance })}
-															onclick={() => hidePr(pr.key)}>×</button
+															onclick={handsFocusToNext(() => hidePr(pr.key), '.pr-hide', '.pr-show-hidden')}>×</button
 														>
 													</td>
 												</tr>
@@ -2392,7 +2392,7 @@
 										{#each hiddenPrRows as pr}
 											<li>
 												<span>{pr.distance} · {formatDuration(pr.time_s)}</span>
-												<button type="button" class="pr-unhide" onclick={() => unhidePr(pr.key)}>
+												<button type="button" class="pr-unhide" onclick={handsFocusToNext(() => unhidePr(pr.key), '.pr-unhide', '.pr-hide')}>
 													{m('dash.unhide')}
 												</button>
 											</li>

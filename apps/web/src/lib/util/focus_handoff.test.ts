@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import {
 	focusWasDropped,
 	handsFocus,
+	handsFocusBack,
 	handsFocusOnLeave,
+	handsFocusToNext,
 	landFocus,
 	lostItsFocus,
 	nearestHeading,
@@ -329,4 +332,58 @@ test('handsFocus: a rejected action still propagates', async () => {
 		}),
 		(thrown) => thrown === failure,
 	);
+});
+
+async function onRealPage<T>(html: string, body: (page: Document) => Promise<T>): Promise<T> {
+	const { window } = new JSDOM(html, { url: 'http://localhost/list' });
+	window.document.elementFromPoint = () => null;
+	const names = ['document', 'location', 'HTMLElement'] as const;
+	const before = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+	for (const name of names) Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
+	try {
+		return await body(window.document);
+	} finally {
+		names.forEach((name, i) => {
+			const was = before[i];
+			if (was) Object.defineProperty(globalThis, name, was);
+			else Reflect.deleteProperty(globalThis, name);
+		});
+	}
+}
+
+const LIST = '<main id="main-content"><h1>List</h1><button id="add">Add</button><ul><li><button class="x" id="a"></button></li><li><button class="x" id="b"></button></li><li><button class="x" id="c"></button></li></ul></main>';
+
+test('handsFocusToNext: the button that took the row\'s place, then the last, then the fallback', async () => {
+	await onRealPage(LIST, async (page) => {
+		const press = async (id: string) => {
+			const button = page.getElementById(id);
+			assert.ok(button);
+			let done: Promise<void> | undefined;
+			button.addEventListener('click', (event) => (done = handsFocusToNext(() => button.closest('li')?.remove(), '.x', '#add')(event)));
+			button.focus();
+			button.click();
+			await done;
+			return page.activeElement?.id;
+		};
+		assert.equal(await press('b'), 'c');
+		assert.equal(await press('c'), 'a');
+		assert.equal(await press('a'), 'add');
+	});
+});
+
+test('handsFocusBack: only a lost opener moves focus, and never on another page', async () => {
+	await onRealPage(LIST, async (page) => {
+		page.getElementById('a')?.focus();
+		const back = handsFocusBack();
+		page.getElementById('a')?.blur();
+		back('#add');
+		assert.equal(page.activeElement, page.body, 'an opener still there is not the helper\'s to focus');
+		page.getElementById('a')?.closest('li')?.remove();
+		page.defaultView?.history.pushState({}, '', '/elsewhere');
+		back('#add');
+		assert.equal(page.activeElement, page.body, 'the next page looks after its own focus');
+		page.defaultView?.history.pushState({}, '', '/list');
+		back('#add');
+		assert.equal(page.activeElement?.id, 'add');
+	});
 });

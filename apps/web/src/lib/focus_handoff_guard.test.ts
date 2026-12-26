@@ -7,17 +7,26 @@
 /// `tr`), and fails one whose handler does not go through `handsFocus`.
 ///
 /// `UNMIGRATED` counts, per file, the buttons that predate the rule and have
-/// not been looked at. It is not an exemption list: a count may only go
+/// not been moved, nearly all in files other open pull requests hold. It is
+/// not an exemption list: a count may only go
 /// down, and a file that reaches zero must leave the map. A button that
 /// keeps focus without the wrapper, because it stays on the page after its
 /// press or its own handler moves focus, goes in `KEEPS_FOCUS` with the
 /// reason and how many of the file's buttons the reason covers, so one added
 /// later is still caught (decisions § 3359).
 ///
+/// Dismiss, remove, unhide, show-more and load-more buttons are read the same
+/// way (decisions § 3385), a chip or a row's own button through
+/// `handsFocusToNext`. One that only opens something (`removing = row`) is
+/// passed over: the dialog hands focus back.
+///
 /// A second rule covers the button that stays but disables itself while it
 /// works (decisions § 3370): the browser drops focus from a disabled button
 /// just the same. A retry, load-more, refresh or check-now button says
-/// `aria-disabled` and returns early in its handler, never `disabled`.
+/// `aria-disabled` and returns early in its handler, never `disabled`. So does a
+/// follow, kudos, reaction, RSVP, mute or push button for its own request
+/// (`disabled` still says what the viewer may not do), and a third rule fails
+/// an `aria-disabled` button whose handler does not refuse the second press.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -37,15 +46,21 @@ function labelEndingIn(source: string, words: string): RegExp {
 }
 
 const SELF_REMOVING = 'retry|tryAgain|clear(?:Search|Filters|CourseFilters|All)?';
+const REMOVES_ITSELF = '(?:[\\w.]*[._])?\\w*(?:dismiss|remove|unhide|showMore|loadMore|loadEarlier)\\w*';
+const OPENS_SOMETHING = /\bonclick=\{\(\) => \(\w+ = (?!null\b|false\b|\[\]|\w+\.filter\()/;
+const TOGGLES =
+	'\\w*(?:kudos|follow|unfollow|like|unlike|react|reaction|rsvp|imIn|imGoing|cantMakeIt|mute|archive|pin|push|notifications)(?:Name|Comment|With|Profile)?';
+const ITS_OWN_REQUEST = /busy|saving|loading|placing|updating/i;
 const WORKS_IN_PLACE = 'retry|tryAgain|load(?:More|Earlier|Older)|refresh|check(?:Now|Again)';
 
 export function unhandedButtons(source: string): string[] {
 	const out: string[] = [];
 	const label = labelEndingIn(source, SELF_REMOVING);
+	const removes = labelEndingIn(source, REMOVES_ITSELF);
 	for (const [button] of source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)) {
-		if (!label.test(button)) continue;
+		if (!label.test(button) && (!removes.test(button) || OPENS_SOMETHING.test(button))) continue;
 		if (!/\bonclick=/.test(button)) continue;
-		if (/\bonclick=\{handsFocus\(/.test(button)) continue;
+		if (/\bonclick=\{handsFocus(?:ToNext)?\(/.test(button)) continue;
 		out.push(button.replace(/\s+/g, ' ').slice(0, 140));
 	}
 	return out;
@@ -53,10 +68,40 @@ export function unhandedButtons(source: string): string[] {
 
 export function selfDisablingButtons(source: string): string[] {
 	const label = labelEndingIn(source, WORKS_IN_PLACE);
+	const toggles = labelEndingIn(source, TOGGLES);
 	return [...source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)]
 		.map(([button]) => button)
-		.filter((button) => label.test(button) && /\s(?:disabled=|\{disabled\})/.test(button))
+		.filter((button) => {
+			const disabled = /\s(?:disabled=\{([^}]*)\}|\{(disabled)\})/.exec(button);
+			if (!disabled) return false;
+			return label.test(button) || (toggles.test(button) && ITS_OWN_REQUEST.test(disabled[1] ?? ''));
+		})
 		.map((button) => button.replace(/\s+/g, ' ').slice(0, 140));
+}
+
+/// Buttons that say `aria-disabled` while a flag is up and whose handler never
+/// reads that flag before it starts: `disabled` used to stop the second press,
+/// and a form's Enter with it.
+export function unrefusedPresses(source: string): string[] {
+	const out: string[] = [];
+	for (const { 0: button, index } of source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)) {
+		const flags = /\baria-disabled=\{([^}]*)\}/.exec(button)?.[1].match(/(?<![.\w'])[a-z]\w*/gi) ?? [];
+		const busy = flags.filter((name) => !/draft|body/i.test(name) && new RegExp(`\\blet ${name} = \\$state`).test(source));
+		if (busy.length === 0) continue;
+		const submits = /\btype="submit"/.test(button) && !/\bonclick=/.test(button);
+		const handler = submits
+			? source.slice(source.lastIndexOf('onsubmit={', index), index).split('\n')[0]
+			: button.slice(button.indexOf('onclick={'));
+		const bodies = [...new Set(handler.match(/\b[a-z]\w*/gi) ?? [])].flatMap((name) => {
+			const start = source.search(new RegExp(`\\bfunction ${name}\\(`));
+			return start < 0 ? [] : [source.slice(start, source.indexOf('\n\t}', start))];
+		});
+		const refuses = [handler, ...bodies].some((body) =>
+			busy.every((name) => new RegExp(`if \\([^;{]*\\b${name}\\b[^;{]*\\) return|\\b${name} \\?`).test(body)),
+		);
+		if (!refuses) out.push(button.replace(/\s+/g, ' ').slice(0, 140));
+	}
+	return out;
 }
 
 const OWN_HANDLER = 'its handler focuses the new Retry after a second failure, else the heading or tab of what loaded';
@@ -71,6 +116,7 @@ const KEEPS_FOCUS: Record<string, { count: number; why: string }> = {
 		count: 1,
 		why: 'Retry is the Create button renamed, and stays until the new plan opens',
 	},
+	'lib/components/RunSocial.svelte': { count: 1, why: 'a reaction is a toggle: the same button stays, renamed' },
 	'routes/admin/club-verification/+page.svelte': { count: 1, why: OWN_HANDLER },
 	'routes/admin/earnings/+page.svelte': { count: 1, why: OWN_HANDLER },
 	'routes/admin/home-metrics/+page.svelte': { count: 2, why: OWN_HANDLER },
@@ -79,6 +125,7 @@ const KEEPS_FOCUS: Record<string, { count: number; why: string }> = {
 	'routes/admin/reports/+page.svelte': { count: 1, why: OWN_HANDLER },
 	'routes/admin/signal-quality/+page.svelte': { count: 2, why: OWN_HANDLER },
 	'routes/dashboard/DashboardView.svelte': { count: 1, why: 'it reloads the whole page' },
+	'routes/explore/+page.svelte': { count: 1, why: 'saving a route is a toggle: the same button stays, renamed' },
 	'routes/routes/new/+page.svelte': {
 		count: 1,
 		why: 'Clear only disables itself, and focusAddPointAfter moves focus to Add point',
@@ -91,40 +138,41 @@ const SELF_DISABLING: Record<string, number> = {
 	'lib/components/EventEditor.svelte': 1,
 	'lib/components/GymSessionRunner.svelte': 1,
 	'routes/clubs/[slug]/+page.svelte': 4,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 2,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 4,
 	'routes/routes/[id]/+page.svelte': 1,
 	'routes/sessions/[id]/+page.svelte': 1,
+	'routes/settings/devices/+page.svelte': 2,
 	'routes/settings/gear/+page.svelte': 1,
-	'routes/u/[id]/+page.svelte': 2,
 };
 
 const UNMIGRATED: Record<string, number> = {
-	'lib/components/CourseAlerts.svelte': 1,
-	'lib/components/EventEditor.svelte': 1,
+	'lib/components/CourseAlerts.svelte': 2,
+	'lib/components/EventEditor.svelte': 2,
+	'lib/components/GymEditor.svelte': 2,
 	'lib/components/GymSessionRunner.svelte': 1,
 	'lib/components/NearYouSection.svelte': 1,
 	'lib/components/RaceCourseTools.svelte': 2,
-	'lib/components/RouteBuilder.svelte': 1,
 	'lib/components/RouteConditions.svelte': 1,
 	'lib/components/RouteMarkerEditor.svelte': 1,
 	'lib/components/RoutePhotos.svelte': 1,
+	'lib/components/RoutineEditor.svelte': 2,
 	'lib/components/SegmentsPanel.svelte': 3,
+	'lib/components/SessionPlanEditor.svelte': 2,
 	'lib/components/SocialDiscover.svelte': 1,
 	'lib/components/StravaClubsSection.svelte': 1,
 	'routes/challenges/[id]/+page.svelte': 1,
-	'routes/clubs/[slug]/+page.svelte': 4,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 5,
+	'routes/clubs/[slug]/+page.svelte': 5,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 6,
 	'routes/gym/routines/[id]/+page.svelte': 1,
 	'routes/gym/routines/library/[id]/+page.svelte': 1,
 	'routes/history/+page.svelte': 1,
-	'routes/messages/[[id]]/+page.svelte': 1,
-	'routes/messages/group/[id]/+page.svelte': 1,
-	'routes/nutrition/+page.svelte': 4,
+	'routes/nutrition/+page.svelte': 5,
 	'routes/nutrition/targets/+page.svelte': 2,
 	'routes/plans/[id]/+page.svelte': 1,
 	'routes/plans/library/[id]/+page.svelte': 1,
-	'routes/routes/[id]/+page.svelte': 2,
-	'routes/runs/[id]/+page.svelte': 1,
+	'routes/races/+page.svelte': 1,
+	'routes/routes/[id]/+page.svelte': 3,
+	'routes/runs/[id]/+page.svelte': 3,
 	'routes/segments/[id]/+page.svelte': 2,
 	'routes/sessions/[id]/+page.svelte': 2,
 	'routes/settings/account/waiting/+page.svelte': 1,
@@ -178,6 +226,43 @@ test('selfDisablingButtons: disabled on a button that works in place is found, a
 	assert.equal(selfDisablingButtons(more('{disabled}')).length, 1);
 	assert.deepEqual(selfDisablingButtons(more('aria-disabled={busy}')), []);
 	assert.deepEqual(selfDisablingButtons(`<button disabled={busy}>{m('common.save')}</button>`), []);
+});
+
+test('unhandedButtons: a dismiss, remove or show-more button is found, one that opens a dialog is not', () => {
+	const button = (key: string, action: string) => `<button onclick={${action}}>{m('${key}')}</button>`;
+	for (const [key, action] of [
+		['planBreak.dismiss', 'dismiss'],
+		['routeDetail.removeTag', '() => removeTag(t)'],
+		['messages.photoRemove', 'clearPhoto'],
+		['runs.showMore', 'more'],
+		['runDetail.dismiss', '() => (choices = [])'],
+		['runDetail.dismiss', '() => (suggested = null)'],
+		['routeNew.allowStreetRemove', '() => (streets = streets.filter((s) => s !== street))'],
+	]) {
+		assert.equal(unhandedButtons(button(key, action)).length, 1, `${key} ${action}`);
+	}
+	assert.deepEqual(unhandedButtons(button('safety.remove', '() => (removing = contact)')), []);
+	assert.deepEqual(unhandedButtons(button('clubLogo.remove', '() => (showConfirm = true)')), []);
+	assert.deepEqual(unhandedButtons(button('a.remove', "handsFocusToNext(() => remove(x), '.x')")), []);
+});
+
+test('selfDisablingButtons: a follow or kudos button is held to its own request only', () => {
+	const follow = (attrs: string) => `<button onclick={follow} ${attrs}>{m('profile.follow')}</button>`;
+	assert.equal(selfDisablingButtons(follow('disabled={!auth.loggedIn || followBusy}')).length, 1);
+	assert.deepEqual(selfDisablingButtons(follow('disabled={!auth.loggedIn} aria-disabled={followBusy}')), []);
+});
+
+test('unrefusedPresses: the handler reads every flag its button is aria-disabled for', () => {
+	const page = (guard: string, button: string) =>
+		`<script>\n\tlet busy = $state(false);\n\tlet sending = $state(false);\n\tasync function go() {\n\t\t${guard}\n\t\tbusy = true;\n\t}\n</script>\n${button}`;
+	const click = '<button onclick={go} aria-disabled={busy}>x</button>';
+	assert.equal(unrefusedPresses(page('', click)).length, 1);
+	assert.deepEqual(unrefusedPresses(page('if (!item || busy) return;', click)), []);
+	assert.deepEqual(unrefusedPresses(page('', '<button onclick={() => (busy ? undefined : go())} aria-disabled={busy}>x</button>')), []);
+	assert.equal(unrefusedPresses(page('if (busy) return;', '<button onclick={go} aria-disabled={busy || sending}>x</button>')).length, 1);
+	const form = '<form onsubmit={(e) => { e.preventDefault(); go(); }}>\n<button type="submit" aria-disabled={busy}>x</button></form>';
+	assert.equal(unrefusedPresses(page('', form)).length, 1);
+	assert.deepEqual(unrefusedPresses(page('if (busy) return;', form)), []);
 });
 
 test('unhandedButtons: a label through an alias of m is found, another function named like one is not', () => {
@@ -287,4 +372,13 @@ test('a button that works in place says aria-disabled, so the press that starts 
 		),
 		[],
 	);
+});
+
+test('an aria-disabled button refuses the press it used to be disabled for', () => {
+	const found: Record<string, string[]> = {};
+	for (const file of svelteFiles(SRC)) {
+		const hits = unrefusedPresses(readFileSync(file, 'utf8'));
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	assert.deepEqual(found, {});
 });

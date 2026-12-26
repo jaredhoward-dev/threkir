@@ -113,7 +113,7 @@
 				<span>{m('payouts.statusReady')}</span>
 			</div>
 			<p class="merchant-note">{m('payouts.merchantNote')}</p>
-			<button class="btn btn-outline" onclick={startSetup} disabled={redirecting}>
+			<button class="btn btn-outline" onclick={startSetup} aria-disabled={redirecting}>
 				{redirecting ? m('payouts.redirecting') : m('payouts.manageDashboard')}
 			</button>
 		{:else if status === 'incomplete' || status === 'restricted'}
@@ -125,12 +125,12 @@
 						: m('payouts.statusIncomplete')}
 				</span>
 			</div>
-			<button class="btn btn-primary" onclick={startSetup} disabled={redirecting}>
+			<button class="btn btn-primary" onclick={startSetup} aria-disabled={redirecting}>
 				{redirecting ? m('payouts.redirecting') : m('payouts.continueSetup')}
 			</button>
 		{:else}
 			<p class="merchant-note">{m('payouts.merchantNote')}</p>
-			<button class="btn btn-primary" onclick={startSetup} disabled={redirecting}>
+			<button class="btn btn-primary" onclick={startSetup} aria-disabled={redirecting}>
 				{redirecting ? m('payouts.redirecting') : m('payouts.setupCta')}
 			</button>
 		{/if}

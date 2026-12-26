@@ -84,6 +84,7 @@
 	onMount(load);
 
 	async function create() {
+		if (busy) return;
 		busy = true;
 		actionError = null;
 		copied = false;
@@ -172,8 +173,8 @@
 			<button
 				type="button"
 				class="btn btn-primary btn-sm"
-				onclick={create}
-				disabled={busy}
+				onclick={handsFocus(create)}
+				aria-disabled={busy}
 				data-testid="streamer-overlay-create"
 			>
 				{m('streamerOverlay.create')}

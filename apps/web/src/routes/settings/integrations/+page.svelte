@@ -336,6 +336,7 @@
 	let stravaTracksOwed = $state(0);
 
 	async function handleSyncStrava(item: IntegrationUI) {
+		if (item.loading) return;
 		item.loading = true;
 		try {
 			const result = await syncStrava(stravaLookbackDays);
@@ -549,7 +550,7 @@
 							</label>
 							<button
 								class="btn btn-sync"
-								disabled={integration.loading}
+								aria-disabled={integration.loading}
 								onclick={() => handleSyncStrava(integration)}
 							>
 								{integration.loading ? m('settingsIntegrations.syncing') : m('settingsIntegrations.syncNow')}
@@ -877,7 +878,7 @@
 		color: white;
 		border: none;
 	}
-	.btn-sync:hover:not(:disabled) {
+	.btn-sync:hover:not(:disabled):not([aria-disabled='true']) {
 		filter: brightness(1.08);
 	}
 	.card {

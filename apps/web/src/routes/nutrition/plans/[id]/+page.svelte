@@ -156,11 +156,11 @@
 			{/if}
 			{#snippet actions()}
 				{#if followingThis}
-					<button class="btn btn-outline" type="button" disabled={busy} onclick={() => void stop()} data-testid="plan-stop">
+					<button class="btn btn-outline" type="button" aria-disabled={busy} onclick={handsFocus(stop, '[data-testid="plan-detail-follow"]')} data-testid="plan-stop">
 						{m('nutrition.plan.stopFollowing')}
 					</button>
 				{:else}
-					<button class="btn btn-primary" type="button" disabled={busy} onclick={() => void follow()} data-testid="plan-detail-follow">
+					<button class="btn btn-primary" type="button" aria-disabled={busy} onclick={handsFocus(follow, '[data-testid="plan-stop"]')} data-testid="plan-detail-follow">
 						{m('nutrition.plan.follow')}
 					</button>
 				{/if}

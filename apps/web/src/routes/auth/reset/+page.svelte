@@ -72,6 +72,7 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
+		if (busy) return;
 		error = '';
 		const pair = checkPasswordPair(password, confirmPassword);
 		if (!pair.ok) {
@@ -141,7 +142,7 @@
 					minlength={PASSWORD_MIN_LENGTH}
 					autocomplete="new-password"
 				/>
-				<button type="submit" class="btn btn-primary reset-cta" disabled={busy}>
+				<button type="submit" class="btn btn-primary reset-cta" aria-disabled={busy}>
 					{busy ? m('authReset.updating') : m('authReset.updateButton')}
 				</button>
 			</form>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { untrack } from 'svelte';
 	import Modal from './Modal.svelte';
@@ -924,7 +925,7 @@
 							<p class="preview-video-status" role="status" data-testid="course-preview-video-progress">
 								{m('coursePreview.videoRendering', { percent: Math.floor(video.progress * 100) })}
 							</p>
-							<button type="button" class="btn btn-outline btn-sm" onclick={cancelVideo}>
+							<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(cancelVideo, '.preview-video')}>
 								{m('coursePreview.videoCancel')}
 							</button>
 						{:else}
@@ -938,7 +939,7 @@
 								<span class="material-symbols" aria-hidden="true">ios_share</span>
 								{m('coursePreview.videoSave')}
 							</button>
-							<button type="button" class="btn btn-outline btn-sm" onclick={cancelVideo}>
+							<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(cancelVideo, '.preview-video')}>
 								{m('coursePreview.videoDismiss')}
 							</button>
 						{/if}

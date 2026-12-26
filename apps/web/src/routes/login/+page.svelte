@@ -203,6 +203,7 @@
 
 	async function handleEmailSubmit(e: Event) {
 		e.preventDefault();
+		if (loading) return;
 		error = '';
 		info = '';
 		resendFor = null;
@@ -341,7 +342,7 @@
 	}
 
 	async function handleResendConfirmation() {
-		if (!resendFor) return;
+		if (!resendFor || loading) return;
 		error = '';
 		loading = true;
 		try {
@@ -411,7 +412,7 @@
 						type="button"
 						class="link-btn resend-btn"
 						onclick={handleResendConfirmation}
-						disabled={loading}
+						aria-disabled={loading}
 					>
 						{m('login.resendConfirmation')}
 					</button>
@@ -572,7 +573,8 @@
 			<button
 				type="submit"
 				class="btn btn-email"
-				disabled={!hydrated || loading || (isSignUp && (!confirmAdult || !acceptTerms))}
+				disabled={!hydrated || (isSignUp && (!confirmAdult || !acceptTerms))}
+				aria-disabled={loading}
 			>
 				{#if loading}
 					{#if isReset}{m('login.sending')}{:else}{isSignUp ? m('login.signingUp') : m('login.signingIn')}{/if}
@@ -807,7 +809,7 @@
 
 	.btn-google:hover:not(:disabled),
 	.btn-apple:hover:not(:disabled),
-	.btn-email:hover:not(:disabled) {
+	.btn-email:hover:not(:disabled):not([aria-disabled='true']) {
 		transform: translateY(-1px);
 	}
 
@@ -987,7 +989,7 @@
 		box-shadow: 0 0.6rem 1.4rem -0.6rem color-mix(in srgb, var(--color-primary) 60%, transparent);
 	}
 
-	.btn-email:hover:not(:disabled) {
+	.btn-email:hover:not(:disabled):not([aria-disabled='true']) {
 		filter: brightness(1.05);
 		box-shadow: 0 0.9rem 1.8rem -0.6rem color-mix(in srgb, var(--color-primary) 70%, transparent);
 	}

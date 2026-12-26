@@ -249,7 +249,7 @@
 						class:btn-primary={!going}
 						class:btn-secondary={going}
 						aria-pressed={going}
-						disabled={rsvpBusy}
+						aria-disabled={rsvpBusy}
 						onclick={handsFocus(toggleGoing, '[data-testid="group-run-page"] .empty-state-title')}
 						data-testid="group-run-going"
 					>

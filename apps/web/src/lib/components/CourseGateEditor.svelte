@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// One course's timing lines in the event editor (#1305, decisions § 2390).
 	// Each line is moved on the map (drag the centre, drag the handle to turn
 	// it) or with the numeric inputs, which reach every value without a
@@ -287,8 +288,8 @@
 							<button
 								type="button"
 								class="btn-link"
-								disabled={busy}
-								onclick={() => reset(which)}
+								aria-disabled={busy}
+								onclick={handsFocus(() => reset(which), `[data-testid="course-gate-${which}-edit"]`)}
 								data-testid="course-gate-{which}-reset"
 							>
 								{routeId ? m('courseLines.resetToRoute') : m('courseLines.remove')}

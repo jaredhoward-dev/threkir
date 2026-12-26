@@ -179,6 +179,7 @@
 	}
 
 	async function handleChangeEmail() {
+		if (emailChanging || !newEmail) return;
 		emailChangeError = null;
 		const target = newEmail.trim();
 		const current = auth.user?.email ?? '';
@@ -351,6 +352,7 @@
 	}
 
 	async function handleEnablePush() {
+		if (pushBusy) return;
 		pushBusy = true;
 		try {
 			await subscribeToPush();
@@ -364,6 +366,7 @@
 	}
 
 	async function handleDisablePush() {
+		if (pushBusy) return;
 		pushBusy = true;
 		try {
 			await unsubscribeFromPush();
@@ -445,7 +448,7 @@
 	}
 
 	async function saveHandle() {
-		if (!auth.user || handleSaving || profileLoad !== 'ready') return;
+		if (!auth.user || handleSaving || !handleChanged || profileLoad !== 'ready') return;
 		handleSaving = true;
 		handleSaved = false;
 		handleError = null;
@@ -654,6 +657,7 @@
 	}
 
 	async function handleSavePassword() {
+		if (passwordSaving || !currentPassword || !newPassword || !confirmPassword) return;
 		passwordError = null; passwordStatus = null;
 		passwordSaving = true;
 		const result = await changePassword(
@@ -691,7 +695,7 @@
 	/// address on file rather than whoever holds the current session.
 	async function handleSendResetLink() {
 		const email = auth.user?.email ?? '';
-		if (!email) return;
+		if (!email || resetLinkSending) return;
 		resetLinkSending = true; passwordError = null; passwordStatus = null;
 		const { error } = await supabase.auth.resetPasswordForEmail(email, {
 			redirectTo: `${window.location.origin}/auth/reset`,
@@ -985,7 +989,7 @@
 							type="button"
 							class="btn btn-outline btn-sm handle-save-btn"
 							onclick={saveHandle}
-							disabled={handleSaving || !handleChanged}
+							aria-disabled={handleSaving || !handleChanged}
 							data-testid="handle-save"
 						>
 							{handleSaving
@@ -1026,7 +1030,7 @@
 								type="button"
 								class="btn btn-primary btn-sm"
 								onclick={handleChangeEmail}
-								disabled={emailChanging || !newEmail}
+								aria-disabled={emailChanging || !newEmail}
 								data-testid="submit-email-change"
 							>
 								{emailChanging
@@ -1256,10 +1260,10 @@
 		{#if passwordError}<p class="error-text" role="alert">{passwordError}</p>{/if}
 		{#if passwordStatus}<p class="ok-text">{passwordStatus}</p>{/if}
 		<div class="btn-row">
-			<button class="btn btn-primary btn-save" onclick={handleSavePassword} disabled={passwordSaving || !currentPassword || !newPassword || !confirmPassword}>
+			<button class="btn btn-primary btn-save" onclick={handleSavePassword} aria-disabled={passwordSaving || !currentPassword || !newPassword || !confirmPassword}>
 				{passwordSaving ? m('settingsAccount.saving') : m('settingsAccount.savePassword')}
 			</button>
-			<button class="btn btn-secondary" onclick={handleSendResetLink} disabled={resetLinkSending}>
+			<button class="btn btn-secondary" onclick={handleSendResetLink} aria-disabled={resetLinkSending}>
 				{resetLinkSending ? m('settingsAccount.sendingResetLink') : m('settingsAccount.sendResetLink')}
 			</button>
 		</div>
@@ -1297,12 +1301,12 @@
 			</p>
 			<div class="btn-row">
 				{#if pushSubscribed}
-					<button class="btn btn-outline" onclick={handleDisablePush} disabled={pushBusy}>
+					<button class="btn btn-outline" onclick={handsFocus(handleDisablePush, '[data-testid="push-enable"]')} data-testid="push-disable" aria-disabled={pushBusy}>
 						<span class="material-symbols">notifications_off</span>
 						{pushBusy ? m('settingsAccount.updating') : m('settingsAccount.disableNotifications')}
 					</button>
 				{:else}
-					<button class="btn btn-primary" onclick={handleEnablePush} disabled={pushBusy}>
+					<button class="btn btn-primary" onclick={handsFocus(handleEnablePush, '[data-testid="push-disable"]')} data-testid="push-enable" aria-disabled={pushBusy}>
 						<span class="material-symbols">notifications_active</span>
 						{pushBusy ? m('settingsAccount.enabling') : m('settingsAccount.enableNotifications')}
 					</button>
@@ -1363,8 +1367,8 @@
 				{#if aiConsentStale}
 					<button
 						class="btn btn-primary"
-						onclick={acceptAiDisclosure}
-						disabled={aiConsentAccepting}
+						onclick={handsFocus(acceptAiDisclosure, '[data-testid="ai-consent-withdraw"]')}
+						aria-disabled={aiConsentAccepting}
 					>
 						<span class="material-symbols">verified_user</span>
 						{aiConsentAccepting
@@ -1374,8 +1378,9 @@
 				{/if}
 				<button
 					class="btn btn-outline"
-					onclick={withdrawCoachConsent}
-					disabled={coachConsentWithdrawing}
+					onclick={handsFocus(withdrawCoachConsent, '[data-testid="ai-consent-accept"]')}
+					data-testid="ai-consent-withdraw"
+					aria-disabled={coachConsentWithdrawing}
 				>
 					<span class="material-symbols">block</span>
 					{coachConsentWithdrawing
@@ -1390,8 +1395,8 @@
 				<div class="btn-row">
 					<button
 						class="btn btn-primary"
-						onclick={acceptAiDisclosure}
-						disabled={aiConsentAccepting}
+						onclick={handsFocus(acceptAiDisclosure, '[data-testid="ai-consent-withdraw"]')}
+						aria-disabled={aiConsentAccepting}
 						data-testid="ai-consent-accept"
 					>
 						<span class="material-symbols">verified_user</span>

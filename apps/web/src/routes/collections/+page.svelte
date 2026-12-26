@@ -152,6 +152,7 @@
 	}
 
 	function locate() {
+		if (locating) return;
 		const seq = ++nearSeq;
 		locateFailed = false;
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -288,7 +289,7 @@
 	}
 
 	async function savePlace() {
-		if (!place) return;
+		if (!place || saveState === 'saving') return;
 		saveState = 'saving';
 		try {
 			saved = await saveMyPlace(place.lat, place.lng);
@@ -371,7 +372,7 @@
 		<SectionHeader title label={m('collections.nearTitle')} id="collections-near-heading" />
 		<p class="intro" id="collections-near-intro">{m('collections.nearIntro')}</p>
 		<div class="near-controls">
-			<button type="button" class="btn btn-outline" onclick={locate} disabled={locating} data-testid="collections-near-locate">
+			<button type="button" class="btn btn-outline" onclick={locate} aria-disabled={locating} data-testid="collections-near-locate">
 				<span class="material-symbols" aria-hidden="true">my_location</span>
 				{locating ? m('collections.nearLocating') : m('collections.nearUseLocation')}
 			</button>
@@ -439,8 +440,8 @@
 					<button
 						type="button"
 						class="btn btn-outline"
-						onclick={savePlace}
-						disabled={saveState === 'saving'}
+						onclick={handsFocus(savePlace, '[data-testid="collections-saved-place-forget"]')}
+						aria-disabled={saveState === 'saving'}
 						aria-describedby="collections-saved-place-note"
 						data-testid="collections-saved-place-save"
 					>

@@ -424,7 +424,7 @@
 					<button
 						class="btn btn-secondary btn-sm"
 						onclick={toggleVisibility}
-						disabled={visibilityBusy}
+						aria-disabled={visibilityBusy}
 						data-testid="gym-toggle-public"
 					>
 						<span class="material-symbols" aria-hidden="true">

@@ -118,7 +118,9 @@ function landFrom(place: Place, target: FocusTarget): void {
 	if (!focusWasDropped(place.control, document)) return;
 	const named = resolveFocusTarget(target, document);
 	const stays = named && (named.tagName !== 'H1' || isSeen(named));
-	const root = place.dialog?.isConnected ? place.dialog : document.querySelector('#main-content');
+	const root = place.dialog?.isConnected
+		? place.dialog
+		: (document.querySelector('[aria-modal="true"]') ?? document.querySelector('#main-content'));
 	const near =
 		stays || !place.from || !root
 			? null
@@ -166,8 +168,9 @@ export function handsFocusBack(): (target?: FocusTarget) => void {
 
 /// A press handler that runs [action] (awaiting it when it is async, so a
 /// Retry lands on what the load brought), lets the page re-render, then
-/// hands focus to [target] if the pressed control went away.
-export function handsFocus(action: () => unknown, target: FocusTarget): (event: Event) => Promise<void> {
+/// hands focus to [target] if the pressed control went away: with none named,
+/// the page's heading, or the one nearest the control when that is out of sight.
+export function handsFocus(action: () => unknown, target: FocusTarget = '#main-content h1'): (event: Event) => Promise<void> {
 	return async (event) => {
 		const place = placeOf(event.currentTarget instanceof HTMLElement ? event.currentTarget : null);
 		try {
@@ -176,5 +179,23 @@ export function handsFocus(action: () => unknown, target: FocusTarget): (event: 
 			await tick();
 			landFrom(place, target);
 		}
+	};
+}
+
+/// `handsFocus` for a button that removes its own row (or chip) from a list
+/// where each has one, all matching [buttons]: focus goes to the button that
+/// took its place, the last one when it was last, and to [emptied] when none
+/// is left.
+export function handsFocusToNext(
+	action: () => unknown,
+	buttons: string,
+	emptied: FocusTarget = '#main-content h1',
+): (event: Event) => Promise<void> {
+	return (event) => {
+		const at = [...document.querySelectorAll(buttons)].indexOf(event.currentTarget as Element);
+		return handsFocus(action, () => {
+			const left = document.querySelectorAll<HTMLElement>(buttons);
+			return left[Math.min(at, left.length - 1)] ?? resolveFocusTarget(emptied, document);
+		})(event);
 	};
 }

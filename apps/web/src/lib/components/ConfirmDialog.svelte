@@ -103,7 +103,6 @@
 			if (!open) done?.(target);
 		}
 	}
-	const handleConfirm = () => run(onconfirm);
 </script>
 
 <Modal
@@ -160,7 +159,7 @@
 				disabled={!challengeMet}
 				aria-disabled={busy}
 				aria-busy={busy}
-				onclick={handleConfirm}
+				onclick={() => run(onconfirm)}
 			>
 				{#if busy}<span class="confirm-spinner" aria-hidden="true"></span>{/if}
 				{confirmLabel ?? m('common.confirm')}

@@ -170,7 +170,7 @@
 							<button
 								type="button"
 								class="recipient"
-								disabled={sendingTo !== null}
+								aria-disabled={sendingTo !== null}
 								onclick={() => send(r)}
 							>
 								<Avatar url={r.avatarUrl} name={r.displayName} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(r.id)} />
@@ -236,10 +236,11 @@
 		color: inherit;
 		cursor: pointer;
 	}
-	.recipient:hover:not(:disabled) {
+	.recipient:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-bg-secondary);
 	}
-	.recipient:disabled {
+	.recipient:disabled,
+	.recipient[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 	}

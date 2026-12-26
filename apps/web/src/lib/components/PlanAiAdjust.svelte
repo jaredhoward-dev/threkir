@@ -283,7 +283,8 @@
 			type="button"
 			class="btn btn-outline btn-sm"
 			onclick={suggest}
-			disabled={busy || saving || !request.trim()}
+			disabled={!request.trim()}
+			aria-disabled={busy || saving}
 			aria-busy={busy}
 		>
 			{busy ? m('planDetail.aiAdjustWorking') : m('planDetail.aiAdjustSubmit')}

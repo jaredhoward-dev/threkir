@@ -45,6 +45,7 @@
 	onMount(load);
 
 	async function mint() {
+		if (busy) return;
 		busy = true;
 		actionError = null;
 		copied = false;
@@ -114,8 +115,8 @@
 		<button
 			type="button"
 			class="btn btn-primary btn-sm"
-			onclick={mint}
-			disabled={busy}
+			onclick={handsFocus(mint)}
+			aria-disabled={busy}
 			data-testid="plan-calendar-feed-create"
 		>
 			{m('planCalendarFeed.create')}

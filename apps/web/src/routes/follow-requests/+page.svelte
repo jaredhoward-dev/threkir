@@ -103,18 +103,18 @@
 						<button
 							type="button"
 							class="btn btn-primary btn-sm"
-							disabled={busy.has(r.id)}
+							aria-disabled={busy.has(r.id)}
 							aria-label={m('followRequests.approveName', { name })}
-							onclick={() => act(r, true)}
+							onclick={handsFocus(() => act(r, true))}
 						>
 							{m('followRequests.approve')}
 						</button>
 						<button
 							type="button"
 							class="btn btn-outline btn-sm"
-							disabled={busy.has(r.id)}
+							aria-disabled={busy.has(r.id)}
 							aria-label={m('followRequests.declineName', { name })}
-							onclick={() => act(r, false)}
+							onclick={handsFocus(() => act(r, false))}
 						>
 							{m('followRequests.decline')}
 						</button>

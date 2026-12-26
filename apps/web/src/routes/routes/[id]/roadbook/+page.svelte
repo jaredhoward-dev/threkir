@@ -226,6 +226,7 @@
 	 * marker's meta.target_elapsed_s — the one-click seed for the
 	 * marker-target voice cues, hand-tunable afterwards in the editor. */
 	async function saveTargets() {
+		if (savingTargets) return;
 		savingTargets = true;
 		try {
 			const used = new Set<string>();
@@ -505,7 +506,7 @@
 				<button
 					type="button"
 					class="btn btn-sm btn-outline"
-					disabled={savingTargets}
+					aria-disabled={savingTargets}
 					onclick={saveTargets}
 				>
 					{savingTargets ? m('roadbook.saveTargetsSaving') : m('roadbook.saveTargets')}
@@ -565,7 +566,7 @@
 					time: formatDuration(roadbook.totalSeconds)
 				})}
 				{#if model === 'effort' && !roadbook.hasElevation}
-					<button class="link-btn no-print" onclick={addElevation} disabled={fetchingEle}>
+					<button class="link-btn no-print" onclick={handsFocus(addElevation, '.rb-summary')} aria-disabled={fetchingEle}>
 						{fetchingEle ? m('roadbook.addingElevation') : m('roadbook.addElevation')}
 					</button>
 				{/if}

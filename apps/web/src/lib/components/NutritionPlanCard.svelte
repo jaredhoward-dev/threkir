@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { NutritionPlan } from '#lib/types.ts';
 
@@ -29,8 +30,8 @@
 		<button
 			class="btn btn-primary btn-sm"
 			type="button"
-			disabled={busy}
-			onclick={() => onfollow(plan)}
+			aria-disabled={busy}
+			onclick={handsFocus(() => (busy ? undefined : onfollow(plan)), '[data-testid="plan-following-badge"]')}
 			aria-label={m('nutrition.plan.followNamed', { name: plan.title })}
 			data-testid="plan-follow"
 		>{m('nutrition.plan.follow')}</button>

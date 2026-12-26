@@ -93,6 +93,6 @@ for (const name of ['NotificationBell', 'NotificationsList']) {
 	test(`${name} mark-all cannot fire twice while one is in flight`, () => {
 		const handler = src.slice(src.indexOf('async function handleMarkAll'));
 		assert.match(handler.slice(0, 200), /if \(markingAll\) return;/);
-		assert.match(src, /onclick=\{handleMarkAll\}[^>]*disabled=\{markingAll\}|disabled=\{markingAll\}[^>]*onclick=\{handleMarkAll\}/s);
+		assert.match(src, /onclick=\{handsFocus\(handleMarkAll,[^>]*aria-disabled=\{markingAll\}/s);
 	});
 }

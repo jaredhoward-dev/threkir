@@ -209,7 +209,7 @@
 	}
 
 	async function toggleKudos() {
-		if (!auth.loggedIn || isOwn) return;
+		if (!auth.loggedIn || isOwn || kudosBusy) return;
 		kudosBusy = true;
 		try {
 			if (kudos.viewer_has_kudos) {
@@ -234,7 +234,7 @@
 
 	async function submitComment() {
 		const body = draftBody.trim();
-		if (!body || !auth.loggedIn) return;
+		if (!body || !auth.loggedIn || posting) return;
 		posting = true;
 		try {
 			await postRunComment({ run_id: runId, body });
@@ -250,7 +250,7 @@
 
 	async function submitReply(parentId: string) {
 		const body = replyBody.trim();
-		if (!body || !auth.loggedIn) return;
+		if (!body || !auth.loggedIn || posting) return;
 		posting = true;
 		try {
 			await postRunComment({ run_id: runId, body, parent_comment_id: parentId });
@@ -312,7 +312,8 @@
 		<button
 			class="kudos-btn"
 			class:given={kudos.viewer_has_kudos}
-			disabled={!auth.loggedIn || isOwn || kudosBusy}
+			disabled={!auth.loggedIn || isOwn}
+			aria-disabled={kudosBusy}
 			type="button"
 			onclick={toggleKudos}
 			title={!auth.loggedIn
@@ -343,7 +344,8 @@
 				type="button"
 				data-reaction={r.key}
 				aria-pressed={r.viewerReacted}
-				disabled={!auth.loggedIn || isOwn || reactionBusy !== null}
+				disabled={!auth.loggedIn || isOwn}
+				aria-disabled={reactionBusy !== null}
 				aria-label={r.viewerReacted
 					? t('runSocial.removeReaction', { label: reactionLabel(r.key) })
 					: t('runSocial.reactWith', { label: reactionLabel(r.key) })}
@@ -490,7 +492,7 @@
 									/>
 									{#if mentionField === 'reply'}{@render mentionList()}{/if}
 								</div>
-								<button class="btn btn-primary btn-sm" type="submit" disabled={!replyBody.trim() || posting}>
+								<button class="btn btn-primary btn-sm" type="submit" aria-disabled={!replyBody.trim() || posting}>
 									{posting ? t('runSocial.posting') : t('runSocial.reply')}
 								</button>
 							</form>
@@ -514,7 +516,7 @@
 					></textarea>
 					{#if mentionField === 'comment'}{@render mentionList()}{/if}
 				</div>
-				<button class="btn btn-primary" type="submit" disabled={!draftBody.trim() || posting}>
+				<button class="btn btn-primary" type="submit" aria-disabled={!draftBody.trim() || posting}>
 					{posting ? t('runSocial.posting') : t('runSocial.post')}
 				</button>
 			</form>
@@ -537,7 +539,8 @@
 		type="button"
 		data-testid="comment-like"
 		aria-pressed={like.viewer_liked}
-		disabled={!auth.loggedIn || own || likeBusy !== null}
+		disabled={!auth.loggedIn || own}
+		aria-disabled={likeBusy !== null}
 		aria-label={like.viewer_liked ? t('runSocial.unlikeComment') : t('runSocial.likeComment')}
 		title={own ? t('runSocial.cannotLikeOwnComment') : undefined}
 		onclick={() => toggleLike(c)}
@@ -600,12 +603,13 @@
 			background var(--transition-fast);
 	}
 
-	.kudos-btn:disabled {
+	.kudos-btn:disabled,
+	.kudos-btn[aria-disabled='true'] {
 		cursor: not-allowed;
 		opacity: 0.6;
 	}
 
-	.kudos-btn:not(:disabled):not(.given):hover {
+	.kudos-btn:not(:disabled):not([aria-disabled='true']):not(.given):hover {
 		border-color: var(--color-primary);
 		color: var(--color-primary);
 	}
@@ -663,7 +667,9 @@
 	}
 
 	.reaction-btn:disabled,
-	.like-btn:disabled {
+	.like-btn:disabled,
+	.reaction-btn[aria-disabled='true'],
+	.like-btn[aria-disabled='true'] {
 		cursor: not-allowed;
 		opacity: 0.6;
 	}

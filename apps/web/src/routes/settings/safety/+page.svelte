@@ -406,10 +406,10 @@
 							</label>
 						{/if}
 						<span class="actions">
-							<button class="btn-primary btn-sm" onclick={() => handleConfirm(req)} disabled={respondingId !== null} data-testid="safety-confirm-request">
+							<button class="btn-primary btn-sm" onclick={handsFocus(() => handleConfirm(req))} aria-disabled={respondingId !== null} data-testid="safety-confirm-request">
 								{m('safety.confirm')}
 							</button>
-							<button class="btn-outline btn-sm" onclick={() => handleDecline(req)} disabled={respondingId !== null}>
+							<button class="btn-outline btn-sm" onclick={handsFocus(() => handleDecline(req))} aria-disabled={respondingId !== null}>
 								{m('safety.decline')}
 							</button>
 						</span>

@@ -797,7 +797,7 @@
 			{:else if adminHideKind(selected.target_kind)}
 				<div class="hide-action">
 					<p class="muted">{t('admin.reports.hideHint')}</p>
-					<button type="button" class="btn btn-secondary" data-testid="admin-hide" onclick={doHide}
+					<button type="button" class="btn btn-secondary" data-testid="admin-hide" onclick={handsFocus(doHide, '[data-testid="admin-unhide"]')}
 						>{t('admin.reports.hide')}</button
 					>
 				</div>
