@@ -505,6 +505,8 @@ export const messages = {
 	"dash.viewMonth": "月",
 	"dash.viewYear": "年",
 	"dash.mileageEmpty": "最初のランを記録すると、ここに週ごとの距離が表示されます。",
+	"dash.mileagePartialFrom": "{date}以降",
+	"dash.mileagePartialNote": "このグラフは過去2年分のため、{period}は{date}以降のみの集計です。",
 	"dash.trainingIntensityTitle": "トレーニング強度",
 	"dash.windowLast30Days": "過去30日間",
 	"dash.windowLast90Days": "過去90日間",

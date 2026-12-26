@@ -318,7 +318,7 @@ Saved routes appear immediately in the mobile apps on next open.
 
 **Header row:** four stat cards — total distance this week, total runs this month, longest run ever, current weekly streak.
 
-**Mileage chart:** a 12-week bar chart (one bar per week) showing total distance. Toggle between km and miles. Hover shows the exact figure and number of runs.
+**Mileage chart:** a 12-week bar chart (one bar per week) showing total distance. Toggle between km and miles. Hover shows the exact figure and number of runs. The Month and Year views are drawn from the dashboard's 730-day read, so the month and the year that read starts in are part-periods: that bar is hatched, its label and the readout say "from 26 Dec", and a sentence under the chart says the chart goes back two years (`core/period_mileage.ts`, decisions § 3346). The phone's chart reads the whole history on the device and has no such bar.
 
 **Calendar heatmap:** a GitHub-style contribution graph where each day's square is shaded by distance run. Hovering shows the run(s) on that day. Clicking navigates to the run detail.
 
