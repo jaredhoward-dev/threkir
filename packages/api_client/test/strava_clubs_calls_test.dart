@@ -108,7 +108,7 @@ void main() {
           null
         ),
         (
-          502,
+          503,
           {'error': 'strava_unavailable'},
           StravaClubLinkError.unavailable,
           null
