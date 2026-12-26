@@ -1258,9 +1258,9 @@
 	// and `year: '2-digit'` would collide 2026 with 2126 for a
 	// century-spanning history.
 	//
-	// Fix: bucket by a stable `YYYY-MM` (monthly) / `YYYY` (yearly)
-	// sort key, present a separate locale-aware display label, and
-	// sort chronologically before emitting to the chart
+	// Fix: bucket by the local calendar month or year, present a
+	// separate locale-aware display label, and emit every period from
+	// the first run's to the current one, oldest first
 	// (`bucketPeriodMileage`).
 	type MileageBar = WeekBar & { partialFrom?: string | null };
 	let mileageData = $derived.by((): MileageBar[] => {
@@ -1269,6 +1269,7 @@
 			filteredRuns,
 			mileageView,
 			periodRunsCoveredFrom,
+			now,
 			activeFormatLocale(),
 		);
 	});

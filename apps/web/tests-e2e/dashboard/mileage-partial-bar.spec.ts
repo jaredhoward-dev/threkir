@@ -16,11 +16,16 @@ import { insertRun } from '../fixtures/simulate';
  * The second sits in the year the window cuts on every day but one: when the
  * window starts on 31 December the day after is already the next year, the
  * cut year holds no run, and there is no cut bar to mark.
+ *
+ * The two runs are also two years apart, so every month between them is one
+ * with no run, and each keeps its slot (decisions § 3350).
  */
 
 const WINDOW_DAYS = 730;
 const OLD_RUN_OFFSET = -(WINDOW_DAYS - 1);
 const cutYear = browserDate(-WINDOW_DAYS).slice(0, 4);
+const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
+const monthsShown = monthIndex(browserDate()) - monthIndex(browserDate(OLD_RUN_OFFSET)) + 1;
 const oldRunYear = browserDate(OLD_RUN_OFFSET).slice(0, 4);
 
 test.describe('mileage chart: the bar the two-year window cuts', () => {
@@ -79,6 +84,16 @@ test.describe('mileage chart: the bar the two-year window cuts', () => {
 				await expect(oldest).not.toHaveClass(/partial/);
 				await expect(note).toHaveCount(0);
 			}
+
+			await card.getByRole('button', { name: 'Month', exact: true }).click();
+			const months = card.getByRole('listitem');
+			await expect(months).toHaveCount(monthsShown);
+			await expect(card.locator('.bar-col.empty')).toHaveCount(monthsShown - 2);
+			await expect(months.nth(1)).toHaveAccessibleName(/ · 0\.00 km$/);
+			await expect(months.nth(1)).not.toHaveClass(/partial/);
+			await months.nth(1).hover();
+			await expect(card.getByTestId('mileage-readout')).toContainText('0.00 km');
+			await expect(months.last()).toHaveAccessibleName(/ · 6\.00 km$/);
 
 			await card.getByRole('button', { name: 'Week', exact: true }).click();
 			await expect(note).toHaveCount(0);

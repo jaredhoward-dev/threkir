@@ -1,8 +1,16 @@
 /// Pure month and year bucketing for the dashboard's mileage chart.
 ///
-/// Buckets are keyed by a locale-independent `YYYY-MM` / `YYYY` of the
+/// Buckets are keyed by a locale-independent count of months or years in the
 /// runner's local calendar and emitted oldest first, whatever order the runs
 /// arrive in; only the labels are localised.
+///
+/// The output is continuous, like the Week view's: every month or year from
+/// the first run's to the one holding `now` gets a bucket, zero where nothing
+/// was run, so time off reads as a gap and the last bar is always the current
+/// period. Nothing is drawn before the first run, because an empty slot there
+/// would claim a month off for a runner who had not started (decisions § 3350).
+/// A run dated after the current period is dropped, as the Week view does: one
+/// import with a wrong clock would otherwise stretch the axis out to its date.
 ///
 /// The dashboard holds a bounded window of runs, not the history, and the
 /// window starts on an arbitrary day. The month and the year that day falls in
@@ -24,44 +32,41 @@ export function bucketPeriodMileage(
 	runs: { started_at: string; distance_m: number }[],
 	view: 'monthly' | 'yearly',
 	coveredFrom: Date | null,
+	/// The window's right-hand edge, injected so a test can pin it.
+	now: Date,
 	locale?: string,
 ): PeriodBar[] {
-	const groups = new Map<string, { start: Date; distance_m: number }>();
+	const monthly = view === 'monthly';
+	const indexOf = (d: Date): number =>
+		monthly ? d.getFullYear() * 12 + d.getMonth() : d.getFullYear();
+	const startOf = (index: number): Date =>
+		monthly ? new Date(Math.floor(index / 12), index % 12, 1) : new Date(index, 0, 1);
+
+	const current = indexOf(now);
+	const totals = new Map<number, number>();
 	for (const run of runs) {
-		const d = new Date(run.started_at);
-		const key =
-			view === 'monthly'
-				? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-				: String(d.getFullYear());
-		const cur = groups.get(key);
-		if (cur) {
-			cur.distance_m += run.distance_m;
-		} else {
-			groups.set(key, {
-				start: new Date(d.getFullYear(), view === 'monthly' ? d.getMonth() : 0, 1),
-				distance_m: run.distance_m,
-			});
-		}
+		const index = indexOf(new Date(run.started_at));
+		if (index <= current) totals.set(index, (totals.get(index) ?? 0) + run.distance_m);
 	}
+	if (totals.size === 0) return [];
 
 	const partialFrom =
 		coveredFrom === null
 			? null
 			: coveredFrom.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 
-	return Array.from(groups.entries())
-		.sort(([a], [b]) => a.localeCompare(b))
-		.map(([key, g]) => ({
-			week:
-				view === 'monthly'
-					? g.start.toLocaleDateString(locale, { month: 'short', year: 'numeric' })
-					: key,
-			axis:
-				view === 'monthly' ? g.start.toLocaleDateString(locale, { month: 'short' }) : key,
-			distance_m: Math.round(g.distance_m),
+	const bars: PeriodBar[] = [];
+	for (let index = Math.min(...totals.keys()); index <= current; index++) {
+		const start = startOf(index);
+		bars.push({
+			week: monthly
+				? start.toLocaleDateString(locale, { month: 'short', year: 'numeric' })
+				: String(index),
+			axis: monthly ? start.toLocaleDateString(locale, { month: 'short' }) : String(index),
+			distance_m: Math.round(totals.get(index) ?? 0),
 			partialFrom:
-				coveredFrom !== null && g.start.getTime() < coveredFrom.getTime()
-					? partialFrom
-					: null,
-		}));
+				coveredFrom !== null && start.getTime() < coveredFrom.getTime() ? partialFrom : null,
+		});
+	}
+	return bars;
 }
