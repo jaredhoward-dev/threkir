@@ -45,6 +45,37 @@ test.describe('/runs — load failure', () => {
 		await expect(page.getByTestId('runs-load-error')).toHaveCount(0, { timeout: 15_000 });
 	});
 
+	test('Retry keeps focus while the load keeps failing, then hands it to the page heading', async ({
+		page
+	}) => {
+		let fail = true;
+		await page.route('**/rest/v1/runs**', async (route) => {
+			if (route.request().method() === 'GET' && fail) {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated failure' })
+				});
+				return;
+			}
+			await route.fallback();
+		});
+
+		await page.goto('/runs');
+		const retry = page.getByTestId('runs-load-error-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+
+		await retry.press('Enter');
+		await expect(retry, 'a second failure mounts a new Retry, which takes focus').toBeFocused({
+			timeout: 15_000
+		});
+
+		fail = false;
+		await retry.press('Enter');
+		await expect(page.getByTestId('runs-load-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	});
+
 	test('a failed Load more keeps the button and says so, instead of ending the list', async ({
 		page
 	}) => {

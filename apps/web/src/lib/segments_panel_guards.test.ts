@@ -295,7 +295,7 @@ test('/segments cannot strand the browse page on a failed catalogue fetch', () =
 		'loading must clear on the failure path too, not only on success',
 	);
 	assert.match(source, /\{:else if loadError !== null\}/, 'the page needs a failure branch, tested against null so an error with no readable message still shows');
-	assert.match(source, /onclick=\{load\}/, 'the failure branch must offer a retry');
+	assert.match(source, /onclick=\{handsFocus\(load,/, 'the failure branch must offer a retry');
 });
 
 test('/segments distinguishes an empty catalogue from an empty filter result', () => {
