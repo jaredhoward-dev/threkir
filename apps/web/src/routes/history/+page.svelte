@@ -366,46 +366,15 @@
 	<!-- A root page says its name, the sidebar's label for it (issue #1374):
 	     the h1 used to be visually hidden, so nothing on the screen said
 	     which surface this was. -->
-	<PageHeader title={m('nav.history')} testid="history-page-header" />
-
-	{#snippet timelineSkeleton()}
-		<TimelineDayList groups={[]} placeholder />
-		<p class="sr-only" role="status">{m('runs.loadingRuns')}</p>
-	{/snippet}
-
-	{#if !activitiesReady || runOnly}
-		{@render timelineSkeleton()}
-	{:else}
-		<!-- One consistent header per tab: kind chips on the leading edge (only
-		     once a second modality exists), and a trailing action cluster — the
-		     Log menu in the All view, or a "View all" link + the single Log
-		     action under a Runs / Lifts / Meals tab. Mirrors the /gym + /nutrition
-		     headers so the modalities read as one family. -->
-		<div class="timeline-header">
-			{#if showKindChips}
-				<div class="kind-chips seg-group" role="group" aria-label={m('runs.activityTypeGroup')}>
-					{#each kindChips as c (c.value)}
-						<button
-							type="button"
-							class="kind-chip seg-btn"
-							class:active={kindFilter === c.value}
-							aria-pressed={kindFilter === c.value}
-							onclick={() => (kindFilter = c.value)}
-						>
-							{m(c.key)}
-						</button>
-					{/each}
-				</div>
-			{/if}
-
-			<div class="timeline-actions">
+	<!-- The Log action is on the title row, where Gym, Nutrition and the run
+	     surface keep theirs: the Log menu in the All view, the one Log button
+	     under a Runs / Lifts / Meals chip. -->
+	<PageHeader title={m('nav.history')} testid="history-page-header">
+		{#snippet actions()}
+			{#if activitiesReady && !runOnly}
 				{#if singleAction}
-					<a class="view-all-link" href={singleAction.href}>
-						{m('history.viewAll')}
-						<span class="material-symbols" aria-hidden="true">chevron_right</span>
-					</a>
 					{#if logKinds.includes(singleAction.kind)}
-						<button type="button" class="add-btn" onclick={() => openLog(singleAction.kind)}>
+						<button type="button" class="btn btn-primary" onclick={() => openLog(singleAction.kind)}>
 							<span class="material-symbols" aria-hidden="true">add</span>
 							{singleAction.label}
 						</button>
@@ -419,8 +388,43 @@
 						items={logItems}
 					/>
 				{/if}
+			{/if}
+		{/snippet}
+	</PageHeader>
+
+	{#snippet timelineSkeleton()}
+		<TimelineDayList groups={[]} placeholder />
+		<p class="sr-only" role="status">{m('runs.loadingRuns')}</p>
+	{/snippet}
+
+	{#if !activitiesReady || runOnly}
+		{@render timelineSkeleton()}
+	{:else}
+		<!-- The kind chips, once a second modality exists, with a "View all"
+		     link to the chosen kind's own page at the row's end. -->
+		{#if showKindChips}
+			<div class="timeline-header">
+				<div class="kind-chips seg-group" role="group" aria-label={m('runs.activityTypeGroup')}>
+					{#each kindChips as c (c.value)}
+						<button
+							type="button"
+							class="kind-chip seg-btn"
+							class:active={kindFilter === c.value}
+							aria-pressed={kindFilter === c.value}
+							onclick={() => (kindFilter = c.value)}
+						>
+							{m(c.key)}
+						</button>
+					{/each}
+				</div>
+				{#if singleAction}
+					<a class="view-all-link" href={singleAction.href}>
+						{m('history.viewAll')}
+						<span class="material-symbols" aria-hidden="true">chevron_right</span>
+					</a>
+				{/if}
 			</div>
-		</div>
+		{/if}
 
 		{#if loadError}
 			<EmptyState
@@ -504,10 +508,7 @@
 		border: 0;
 	}
 
-	/* --- Header (chips + modality-aware action) --- */
-	/* Chips on the leading edge, the action cluster on the trailing edge —
-	   mirrors the /gym and /nutrition headers so the modalities read as one
-	   family. */
+	/* --- Kind chips, with the chosen kind's "View all" at the row's end --- */
 	.timeline-header {
 		display: flex;
 		align-items: center;
@@ -560,13 +561,6 @@
 		outline-offset: 1px;
 	}
 
-	.timeline-actions {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-sm);
-		margin-inline-start: auto;
-	}
-
 	.view-all-link {
 		display: inline-flex;
 		align-items: center;
@@ -576,38 +570,13 @@
 		font-weight: 600;
 		text-decoration: none;
 		padding: var(--space-xs);
+		margin-inline-start: auto;
 	}
 	.view-all-link:hover {
 		color: var(--color-primary-hover);
 	}
 	.view-all-link .material-symbols {
 		font-size: 1.05rem;
-	}
-
-	.add-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-sm);
-		padding: var(--space-sm) var(--space-lg);
-		background: var(--color-primary);
-		color: var(--color-surface);
-		border-radius: var(--radius-md);
-		font-size: 0.875rem;
-		font-weight: 600;
-		text-decoration: none;
-		border: none;
-		cursor: pointer;
-		transition: background var(--transition-fast);
-	}
-	.add-btn:hover { background: var(--color-primary-hover); }
-	.add-btn .material-symbols { font-size: 1.05rem; }
-	@media (max-width: 30rem) {
-		.timeline-header {
-			justify-content: space-between;
-		}
-		.timeline-actions {
-			margin-inline-start: 0;
-		}
 	}
 
 	/* .modal-* + .card-elevated classes live in app.css. */

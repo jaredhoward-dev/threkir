@@ -15,6 +15,7 @@ import 'package:ui_kit/ui_kit.dart'
         EmptyState,
         FilterBar,
         HubMenuItem,
+        HubTitleAction,
         HubSelection,
         HubTabBody,
         ListSummary,
@@ -102,9 +103,8 @@ class RunsScreen extends StatefulWidget {
 
   /// When false the cloud slot (sync-unsynced badge / refresh / offline) is
   /// suppressed. The Fitness hub passes true only to whichever run list leads
-  /// its strip — History when it is there, Runs when it stands alone — since
-  /// the two tabs sit side by side and duplicating the cloud slot both
-  /// clutters and overflows the Runs AppBar.
+  /// its strip — History when it is there, Runs when it stands alone — so
+  /// the slot is on one tab, in the title row's last seat before the ⋮.
   final bool showSyncActions;
 
   /// When false the screen offers nothing in the hub's ⋮. The Fitness hub's
@@ -1044,7 +1044,8 @@ class _RunsScreenState extends State<RunsScreen>
     return HubTabBody(
       title: _timelineMode ? l10n.navHistory : l10n.fitnessTabRuns,
       filters: _timelineMode || totalCount == 0 ? null : _searchBar(l10n),
-      actions: _runActions(l10n),
+      actions: _runActions(l10n, totalCount),
+      titleActions: _titleActions(l10n),
       menu: widget.showMenu && (!_timelineMode || _kind == _HistoryKind.run)
           ? _runMenu(l10n)
           : const [],
@@ -1299,14 +1300,14 @@ class _RunsScreenState extends State<RunsScreen>
     _persistFilters();
   }
 
-  /// The range (list mode), then the cloud slot, at the end of the control
-  /// row. Sort is in the Filters sheet, as on Explore, so the
-  /// search box keeps room to say what it searches (decisions § 2610). The range and count read in the filter header below.
-  List<Widget> _runActions(AppLocalizations l10n) {
-    final unsyncedCount = widget.runStore.unsyncedCount;
-    final blockedCount = widget.runStore.blockedCount;
+  /// The range, at the end of the list's control row beside the search it
+  /// narrows. Sort is in the Filters sheet, as on Explore, so the search box
+  /// keeps room to say what it searches (decisions § 2610). The range and
+  /// count read in the filter header below. With no runs there is nothing to
+  /// narrow, and the button would stand alone in a row of its own.
+  List<Widget> _runActions(AppLocalizations l10n, int totalCount) {
     return [
-        if (!_timelineMode)
+        if (!_timelineMode && totalCount > 0)
         PopupMenuButton<_RunsRange>(
           icon: const Icon(Icons.calendar_month),
           tooltip: l10n.historyDateRangeTooltip,
@@ -1333,63 +1334,76 @@ class _RunsScreenState extends State<RunsScreen>
                   ))
               .toList(),
         ),
-        if (_fetching || _syncing)
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          )
-        else if (widget.showSyncActions && unsyncedCount > 0)
-          // The unsynced badge sits in the rightmost AppBar action slot.
-          // Without the trailing padding the badge label clips against
-          // the screen edge as soon as the count gets to two digits.
-          // `Badge.count` also caps the rendered text at "99+" so a
-          // pile-up after a long offline trip doesn't blow out the
-          // badge width either.
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Badge.count(
-              count: unsyncedCount,
-              child: IconButton(
-                icon: const Icon(Icons.cloud_upload),
-                tooltip: l10n.historySyncTooltip(unsyncedCount),
-                onPressed: _syncAll,
-              ),
-            ),
-          )
-        else if (widget.showSyncActions && blockedCount > 0)
-          // With nothing queued, a parked run would leave the bar showing the
-          // ordinary refresh icon and no sign that a run is stuck. It gets the
-          // error colour because it needs a decision, not patience.
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Badge.count(
-              count: blockedCount,
-              backgroundColor: Theme.of(context).colorScheme.error,
-              child: IconButton(
-                icon: const Icon(Icons.cloud_off),
-                tooltip: widget.runStore.deletedElsewhereCount > 0
-                    ? _parkedMessage(l10n)
-                    : l10n.historyBlockedTooltip(blockedCount),
-                onPressed: _syncAll,
-              ),
-            ),
-          )
-        else if (widget.showSyncActions && widget.apiClient?.userId != null)
-          IconButton(
-            icon: const Icon(Icons.cloud_download),
-            tooltip: l10n.historyRefreshTooltip,
-            onPressed: _fetchRemote,
-          )
-        else if (widget.showSyncActions)
-          IconButton(
-            icon: const Icon(Icons.cloud_off),
-            tooltip: l10n.historyOfflineTooltip,
-            onPressed: null,
-          ),
+    ];
+  }
+
+  /// The cloud slot: one seat at the end of the page's title row, before the
+  /// ⋮, on whichever run list owns sync. It is a button rather than a menu
+  /// row because its badge says a run has not uploaded, which has to show
+  /// without opening anything (decisions § DECISION_FITNESS_ACTIONS).
+  List<HubTitleAction> _titleActions(AppLocalizations l10n) {
+    if (!widget.showSyncActions) return const [];
+    const key = Key('runs-sync-slot');
+    final unsyncedCount = widget.runStore.unsyncedCount;
+    final blockedCount = widget.runStore.blockedCount;
+    if (_fetching || _syncing) {
+      return [
+        HubTitleAction(
+          actionKey: key,
+          icon: Icons.cloud_sync_outlined,
+          // Not the refresh button's name: this is progress, and a test
+          // or a reader waiting for Refresh must not find it early.
+          tooltip: l10n.runSyncing,
+          onPressed: null,
+          busy: true,
+        ),
+      ];
+    }
+    if (unsyncedCount > 0) {
+      return [
+        HubTitleAction(
+          actionKey: key,
+          icon: Icons.cloud_upload,
+          tooltip: l10n.historySyncTooltip(unsyncedCount),
+          badgeCount: unsyncedCount,
+          onPressed: _syncAll,
+        ),
+      ];
+    }
+    // With nothing queued, a parked run would leave the slot showing the
+    // ordinary refresh icon and no sign that a run is stuck. It gets the
+    // error colour because it needs a decision, not patience.
+    if (blockedCount > 0) {
+      return [
+        HubTitleAction(
+          actionKey: key,
+          icon: Icons.cloud_off,
+          tooltip: widget.runStore.deletedElsewhereCount > 0
+              ? _parkedMessage(l10n)
+              : l10n.historyBlockedTooltip(blockedCount),
+          badgeCount: blockedCount,
+          badgeUrgent: true,
+          onPressed: _syncAll,
+        ),
+      ];
+    }
+    if (widget.apiClient?.userId != null) {
+      return [
+        HubTitleAction(
+          actionKey: key,
+          icon: Icons.cloud_download,
+          tooltip: l10n.historyRefreshTooltip,
+          onPressed: _fetchRemote,
+        ),
+      ];
+    }
+    return [
+      HubTitleAction(
+        actionKey: key,
+        icon: Icons.cloud_off,
+        tooltip: l10n.historyOfflineTooltip,
+        onPressed: null,
+      ),
     ];
   }
 

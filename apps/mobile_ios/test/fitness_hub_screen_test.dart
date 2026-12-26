@@ -267,11 +267,14 @@ void main() {
     expect(find.byType(AppBar), findsOneWidget);
     // Add a race is rare, so it waits in the overflow and the tab has no FAB.
     expect(find.byType(FloatingActionButton), findsNothing);
+    // Help is a page action, so the hub draws it in the title row, not the
+    // tab in its filter row (decisions § DECISION_FITNESS_ACTIONS).
+    expect(find.byKey(const Key('help-how-this-works')), findsOneWidget);
     expect(
         find.descendant(
             of: find.byType(RacesScreen),
             matching: find.byKey(const Key('help-how-this-works'))),
-        findsOneWidget);
+        findsNothing);
 
     await openTab(tester, 'Routes');
     expect(find.byType(AppBar), findsOneWidget);
