@@ -11,8 +11,9 @@
 		fetchSessionPlans,
 		fetchExerciseCatalogue,
 		fetchGymRoutines,
-		updateGymWorkout,
-		deleteGymWorkout,
+		closeGymDraft,
+		discardGymDraft,
+		GymDraftFinishedError,
 		type GymWorkout,
 		type GymWorkoutSummary,
 	} from '#lib/core/data.ts';
@@ -21,7 +22,6 @@
 		draftRoutineId,
 		hasSessionDraft,
 		draftSteps,
-		stripSessionDraft,
 	} from '#lib/gym/gym_session_draft.ts';
 	import type { Exercise } from '#lib/types.ts';
 	import { formatDate } from '#lib/format/time.ts';
@@ -122,9 +122,7 @@
 		if (!current || draftBusy) return;
 		draftBusy = true;
 		try {
-			await updateGymWorkout(current.draft.id, {
-				metadata: stripSessionDraft(current.draft.metadata),
-			});
+			await closeGymDraft(current.draft);
 			await load();
 		} catch (e) {
 			console.error('gym draft save-as-is failed', e);
@@ -132,6 +130,12 @@
 		} finally {
 			draftBusy = false;
 		}
+	}
+
+	function draftNotDiscarded(e: unknown): string {
+		if (!(e instanceof GymDraftFinishedError)) return t('gym.deleteFailed');
+		void load();
+		return t('gym.session.finishedElsewhere');
 	}
 
 	onMount(async () => {
@@ -345,8 +349,8 @@
 		title={t('gym.session.discardTitle')}
 		message={t('gym.session.discardBody')}
 		confirmLabel={t('gym.session.discardConfirm')}
-		failed={t('gym.deleteFailed')}
-		remove={(choice) => deleteGymWorkout(draft.id, choice)}
+		failed={draftNotDiscarded}
+		remove={(choice) => discardGymDraft(draft.id, choice)}
 		ondeleted={load}
 		data-testid="gym-draft-discard-dialog"
 	/>

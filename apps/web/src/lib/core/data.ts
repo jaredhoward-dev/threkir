@@ -268,7 +268,8 @@ import {
 import { parseCourseClaimOutcome, type CourseClaimOutcome } from '../parks/course_claim';
 import type { GpxAttribution } from '../routes/route_gpx';
 import type { ParkCourseAttempt, RecapPeriodKind } from '../types';
-import { GYM_SESSION_DRAFT_KEY, hasSessionDraft } from '../gym/gym_session_draft';
+import { GYM_SESSION_DRAFT_KEY, hasSessionDraft, stripSessionDraft } from '../gym/gym_session_draft';
+import type { GymEditServer, StoredGymWorkout } from '../gym/gym_workout_save';
 import { dedupeShadowedExercises } from '../gym/exercise_catalogue';
 import { namesAnExercise } from '../gym/gym_prs';
 import type { RoutineHistoryAggregate, RoutineSessionRow } from '../gym/routine_history';
@@ -15186,8 +15187,20 @@ export async function createGymWorkout(input: {
 			.eq('user_id', userId)
 			.maybeSingle();
 		if (readErr) throw dbError(readErr);
-		if (existing) return existing as GymWorkout;
-		throw dbError(error);
+		if (!existing) throw dbError(error);
+		// None there while there are some to save: the first save was cut short
+		// before them.
+		if (input.sets?.length) {
+			const { count, error: countErr } = await supabase
+				.from(TABLES.gym_sets)
+				.select('id', { count: 'exact', head: true })
+				.eq('workout_id', input.id);
+			if (countErr) throw dbError(countErr);
+			if (!count && !hasSessionDraft((existing as GymWorkout).metadata)) {
+				await replaceGymSets(input.id, input.sets);
+			}
+		}
+		return existing as GymWorkout;
 	}
 	if (error || !data) throw error ? dbError(error) : new Error('createGymWorkout failed');
 	const workout = data as GymWorkout;
@@ -15220,20 +15233,63 @@ export async function fetchLastSessionCheckin(planId: string): Promise<SessionCh
 	return lastSessionCheckin(data ?? [], planId);
 }
 
-export async function updateGymWorkout(
-	id: string,
-	patch: Partial<
-		Pick<GymWorkout, 'title' | 'started_at' | 'duration_s' | 'notes' | 'is_public' | 'metadata'>
-	>,
-	sets?: GymSetInput[],
-): Promise<void> {
-	markListsStale('history');
-	const { error } = await supabase
-		.from(TABLES.gym_workouts)
-		.update({ ...patch, last_modified_at: new Date().toISOString() })
-		.eq('id', id);
-	if (error) throw dbError(error);
-	if (sets !== undefined) await replaceGymSets(id, sets);
+/// How `saveGymEdit` reaches the account (decisions § 3420).
+export const gymEditServer: GymEditServer = {
+	async save(id, seen, patch, sets) {
+		markListsStale('history');
+		const { data, error } = await supabase.rpc('save_gym_workout_edit', {
+			p_id: id,
+			p_expected_last_modified_at: seen?.row.last_modified_at ?? null,
+			p_expected_sets: seen && sets ? (seen.sets as unknown as Json) : null,
+			p_patch: patch,
+			p_sets: sets as unknown as Json,
+		});
+		if (error) throw dbError(error);
+		const answer = data as unknown as {
+			status: 'saved' | 'changed' | 'gone';
+			workout: StoredGymWorkout['row'];
+			sets: GymSet[];
+		};
+		if (answer.status === 'gone') return { status: 'gone' };
+		return { status: answer.status, copy: { row: answer.workout, sets: answer.sets } };
+	},
+	async bringBack(id, was) {
+		markListsStale('history');
+		const { data, error } = await supabase.rpc('restore_deleted_item', {
+			p_kind: 'gym_workout',
+			p_id: id,
+		});
+		if (error && error.code !== '0A000') throw dbError(error);
+		if (data === 'restored' || data === 'already_restored') return;
+		const { error: madeError } = await supabase.rpc('restore_gym_workout_row', {
+			p_row: { started_at: new Date().toISOString(), ...was, id } as unknown as Json,
+		});
+		if (madeError) throw dbError(madeError);
+	},
+};
+
+/// Discards a session from its card, unless another device has finished it.
+export async function discardGymDraft(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	const held = await gymEditServer.save(id, null, {}, null);
+	if (held.status !== 'gone' && !hasSessionDraft(held.copy.row.metadata)) {
+		throw new GymDraftFinishedError();
+	}
+	return deleteGymWorkout(id, choice);
+}
+
+export class GymDraftFinishedError extends Error {}
+
+/// Ends a session from its card: the draft marker goes and its sets stay,
+/// those another device added included.
+export async function closeGymDraft(draft: GymWorkout): Promise<void> {
+	const { saveGymEdit } = await import('#lib/gym/gym_workout_save.ts');
+	const closed = await saveGymEdit(gymEditServer, draft.id, {
+		from: { row: draft, sets: [] },
+		local: { row: { ...draft, metadata: stripSessionDraft(draft.metadata) }, sets: [] },
+		seen: null,
+		bringBack: () => false,
+	});
+	if (!closed) throw new Error('closeGymDraft failed');
 }
 
 /// Flip a gym workout's visibility. Mirrors `setRoutePublic` — bidirectional
