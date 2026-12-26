@@ -7,7 +7,6 @@
 /// wrappers that bind the glob-built index. Mirrors the
 /// `geocoding.ts` / `geocoding_math.ts` split.
 
-import type { Component } from 'svelte';
 import { CATEGORIES } from './categories.ts';
 import { compareOrdinal } from '../util/ordinal_compare.ts';
 
@@ -55,13 +54,6 @@ export function frontmatterDate(value: string | Date | null | undefined): string
 	return UTC_MIDNIGHT.exec(value)?.[1] ?? value;
 }
 
-export type GuideComponent = Component;
-
-export type GuideModule = {
-	metadata: GuideFrontmatter;
-	default: GuideComponent;
-};
-
 export type GuideIndexEntry = {
 	slug: string;
 	locale: string;
@@ -72,7 +64,6 @@ export type GuideIndexEntry = {
 	updated: string;
 	heroImage?: string;
 	cta?: { feature: string };
-	component: GuideComponent;
 };
 
 export type GuideMeta = {

@@ -14,10 +14,6 @@ import {
 } from './guides_index';
 import { CATEGORIES } from './categories';
 
-// A dummy component stands in for the compiled `.md` body — the index
-// operations only pass it through, never invoke it.
-const C = (() => {}) as unknown as GuideIndexEntry['component'];
-
 // Use two real category ids so nonEmptyCategories / guidesByCategory
 // resolve against the actual catalogue.
 const catA = CATEGORIES[0].id;
@@ -32,7 +28,6 @@ function entry(over: Partial<GuideIndexEntry> = {}): GuideIndexEntry {
 		category: catA,
 		order: 1,
 		updated: '2026-01-01',
-		component: C,
 		...over,
 	};
 }
