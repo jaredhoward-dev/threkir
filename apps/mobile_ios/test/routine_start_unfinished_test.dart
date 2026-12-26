@@ -261,6 +261,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  storeWidgetTest('another page opened while it asks is not covered',
+      (tester) async {
+    final server = _Server()..hold = Completer<void>();
+    await open(tester, server);
+    await tapStart(tester);
+    tester.state<NavigatorState>(find.byType(Navigator)).push(
+          MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('edit form'))),
+        );
+    await tester.pump();
+    await tester.pump(kUnfinishedSessionWait + const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(GymSessionScreen), findsNothing);
+    expect(find.text('edit form'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   storeWidgetTest('leaving the page while it asks opens nothing',
       (tester) async {
     final server = _Server()..hold = Completer<void>();
