@@ -216,7 +216,9 @@ Deno.test('a refusal that names no refresh token backs the link off and keeps it
 });
 
 Deno.test('a refusal of a token another refresh replaced meanwhile changes nothing', async () => {
-	for (const body of [{ error: 'invalid_grant' }, {}]) {
+	// A dead grant is settled by the stored pair before anything is recorded; any
+	// other refusal is left to the guarded write.
+	for (const [body, asked] of [[{ error: 'invalid_grant' }, []], [{}, ['stale-rt']]] as const) {
 		const { supabase, rpcCalls, updates, recorded, vault } = makeMock({
 			expiring: [{ id: 'i1', user_id: 'u1' }],
 			vault: { refresh_token: 'stale-rt', access_token: 'old-at', token_expiry: 'x' },
@@ -231,7 +233,7 @@ Deno.test('a refusal of a token another refresh replaced meanwhile changes nothi
 			restore();
 		}
 		const judged = rpcCalls.filter((c) => c.name === 'record_integration_refresh_refusal');
-		assertEquals(judged.map((c) => c.args.p_refused_refresh_token), ['stale-rt']);
+		assertEquals(judged.map((c) => c.args.p_refused_refresh_token), [...asked]);
 		assertEquals(recorded, []);
 		assertEquals(updates, []);
 	}

@@ -1299,10 +1299,11 @@ type trackSettle struct {
 // response; errors are scripted by token / activity id so a mid-loop
 // failure can be modelled without poisoning the other rows.
 type fakeStrava struct {
-	mu          sync.Mutex
-	byToken     map[string]StravaTokenResponse
-	errsByToken map[string]error
-	calls       []string // refresh tokens seen, in order
+	activityTokens []string
+	mu             sync.Mutex
+	byToken        map[string]StravaTokenResponse
+	errsByToken    map[string]error
+	calls          []string // refresh tokens seen, in order
 	// Optional probe invoked at the top of Refresh, OUTSIDE the mutex, so a
 	// test can observe how many refreshes overlap (the bounded-concurrency
 	// guard). Set once before the worker runs; never mutated concurrently.
@@ -1336,13 +1337,14 @@ func (s *fakeStrava) Refresh(_ context.Context, refreshToken string) (*StravaTok
 	return &cp, nil
 }
 
-func (s *fakeStrava) FetchActivity(_ context.Context, _ string, activityID int64) (StravaActivityResult, error) {
+func (s *fakeStrava) FetchActivity(_ context.Context, accessToken string, activityID int64) (StravaActivityResult, error) {
 	if s.activityHook != nil {
 		s.activityHook()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.activityCalls = append(s.activityCalls, activityID)
+	s.activityTokens = append(s.activityTokens, accessToken)
 	if err, ok := s.activityErrs[activityID]; ok {
 		return StravaActivityResult{}, err
 	}

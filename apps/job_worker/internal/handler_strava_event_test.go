@@ -1210,6 +1210,55 @@ func TestStravaEvent_AReadRefusedWithADeadGrantOrAValidTokenIsAcknowledged(t *te
 	}
 }
 
+// Strava may refuse a refresh token by name because another refresh has just
+// replaced it. The grant is alive: the read uses the newer pair, and a pair
+// that cannot be read leaves the job to be retried, not acknowledged.
+func TestStravaEvent_ARefusedRefreshThatLostARaceUsesTheNewerPair(t *testing.T) {
+	yes := true
+	narrowed := StravaActivityResult{
+		Status: StravaFetchOK, Activity: &StravaActivity{ID: 100, SportType: "Run", Private: &yes, Visibility: "only_me"},
+	}
+	refused := &HTTPError{StatusCode: 400, Body: refreshTokenRefused}
+
+	be, st := connectedStravaExpired(refused, narrowed)
+	st.refreshHook = func() {
+		be.mu.Lock()
+		defer be.mu.Unlock()
+		be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-winner", RefreshToken: "rt-winner"}
+	}
+	held := runSeenOnStrava(true, false, "everyone")
+	be.stravaRuns[importedKey{"user-A", 100}] = held
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.activityTokens) != 1 || st.activityTokens[0] != "at-winner" {
+		t.Errorf("read with %v, want the newer pair's access token", st.activityTokens)
+	}
+	if held.IsPublic {
+		t.Error("the run was left public")
+	}
+	if len(be.setTokenCalls) != 0 {
+		t.Errorf("tokens were written: %v", be.setTokenCalls)
+	}
+
+	be, st = connectedStravaExpired(refused, StravaActivityResult{Status: StravaFetchNotFound})
+	st.refreshHook = func() {
+		be.mu.Lock()
+		defer be.mu.Unlock()
+		be.getTokenErrs["user-A"] = errors.New("connection reset")
+	}
+	held = runSeenOnStrava(true, false, "everyone")
+	be.stravaRuns[importedKey{"user-A", 100}] = held
+	err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil))
+	var hErr *HTTPError
+	if !errors.As(err, &hErr) || hErr.StatusCode != 503 {
+		t.Fatalf("err = %v, want a 503 to retry", err)
+	}
+	if !held.IsPublic || held.StravaAudience() != "everyone" {
+		t.Error("a retried update must write nothing")
+	}
+}
+
 // A refresh that failed for now does not block a read the old token is still
 // accepted for.
 func TestStravaEvent_ARefreshThatFailedForNowStillNarrowsWhenTheReadSucceeds(t *testing.T) {

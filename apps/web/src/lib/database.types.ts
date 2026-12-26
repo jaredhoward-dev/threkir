@@ -3196,6 +3196,7 @@ export type Database = {
           provider: string
           refresh_refused_at: string | null
           refresh_token_secret_id: string | null
+          revoke_unconfirmed_at: string | null
           scope: string | null
           sync_cursor: string | null
           token_expiry: string | null
@@ -3215,6 +3216,7 @@ export type Database = {
           provider: string
           refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
+          revoke_unconfirmed_at?: string | null
           scope?: string | null
           sync_cursor?: string | null
           token_expiry?: string | null
@@ -3234,6 +3236,7 @@ export type Database = {
           provider?: string
           refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
+          revoke_unconfirmed_at?: string | null
           scope?: string | null
           sync_cursor?: string | null
           token_expiry?: string | null

@@ -627,6 +627,7 @@ Deno.test('integrations spec includes disconnect timestamps (GDPR Art 15)', () =
 	assertExists(integ);
 	assertEquals(integ.select.includes('disconnected_at'), true);
 	assertEquals(integ.select.includes('disconnected_reason'), true);
+	assertEquals(integ.select.includes('revoke_unconfirmed_at'), true);
 });
 
 Deno.test('integrations spec no longer reads the retired UltraSignup name columns', () => {

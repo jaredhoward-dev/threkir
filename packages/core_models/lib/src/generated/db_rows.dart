@@ -4533,6 +4533,7 @@ class IntegrationRow {
   static const String colExternalFirstName = 'external_first_name';
   static const String colExternalLastName = 'external_last_name';
   static const String colRefreshRefusedAt = 'refresh_refused_at';
+  static const String colRevokeUnconfirmedAt = 'revoke_unconfirmed_at';
 
   final String id;
   final String userId;
@@ -4551,6 +4552,7 @@ class IntegrationRow {
   final String? externalFirstName;
   final String? externalLastName;
   final DateTime? refreshRefusedAt;
+  final DateTime? revokeUnconfirmedAt;
 
   const IntegrationRow({
     required this.id,
@@ -4570,6 +4572,7 @@ class IntegrationRow {
     this.externalFirstName,
     this.externalLastName,
     this.refreshRefusedAt,
+    this.revokeUnconfirmedAt,
   });
 
   factory IntegrationRow.fromJson(Map<String, dynamic> json) => IntegrationRow(
@@ -4590,6 +4593,7 @@ class IntegrationRow {
     externalFirstName: json['external_first_name'] as String?,
     externalLastName: json['external_last_name'] as String?,
     refreshRefusedAt: parseIsoStrictValue(json['refresh_refused_at']),
+    revokeUnconfirmedAt: parseIsoStrictValue(json['revoke_unconfirmed_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -4610,6 +4614,7 @@ class IntegrationRow {
     colExternalFirstName: externalFirstName,
     colExternalLastName: externalLastName,
     colRefreshRefusedAt: refreshRefusedAt?.toIso8601String(),
+    colRevokeUnconfirmedAt: revokeUnconfirmedAt?.toIso8601String(),
   };
 
   IntegrationRow copyWith({
@@ -4630,6 +4635,7 @@ class IntegrationRow {
     String? externalFirstName,
     String? externalLastName,
     DateTime? refreshRefusedAt,
+    DateTime? revokeUnconfirmedAt,
   }) => IntegrationRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -4648,6 +4654,7 @@ class IntegrationRow {
     externalFirstName: externalFirstName ?? this.externalFirstName,
     externalLastName: externalLastName ?? this.externalLastName,
     refreshRefusedAt: refreshRefusedAt ?? this.refreshRefusedAt,
+    revokeUnconfirmedAt: revokeUnconfirmedAt ?? this.revokeUnconfirmedAt,
   );
 }
 

@@ -250,7 +250,7 @@ async function handleDisconnect(
 		? 'skipped'
 		: 'failed';
 
-	const result = await disconnectStravaLocally(supabase, userId, 'user_initiated');
+	const result = await disconnectStravaLocally(supabase, userId, 'user_initiated', stravaDeauthOutcome);
 	if (result !== 'ok') {
 		return Response.json({ error: result }, { status: 500 });
 	}

@@ -28,6 +28,17 @@ class _FakeApi extends ApiClient {
   Completer<void>? gate;
   String? user = 'u1';
   final List<String> disconnects = [];
+  bool revokeUnconfirmed = false;
+  int cleared = 0;
+
+  @override
+  Future<bool> fetchStravaRevokeUnconfirmed() async => revokeUnconfirmed;
+
+  @override
+  Future<void> clearStravaRevokeUnconfirmed() async {
+    cleared++;
+    revokeUnconfirmed = false;
+  }
 
   @override
   String? get userId => user;
@@ -56,6 +67,7 @@ class _FakeApi extends ApiClient {
     final f = failure;
     if (f != null) throw f;
     connected = false;
+    revokeUnconfirmed = outcome == DisconnectOutcome.grantMayRemain;
     return outcome;
   }
 }
@@ -195,6 +207,7 @@ void main() {
     expect(launched, [kStravaAppsUrl]);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(AppMenuButton), findsNothing);
+    expect(api.cleared, 1);
   });
 
   testWidgets('a failed re-read does not leave the tile connected',
@@ -207,6 +220,41 @@ void main() {
     expect(find.byType(AppMenuButton), findsNothing);
 
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  group('a revoke left unconfirmed when the app was closed', () {
+    testWidgets('is said on the next visit, and not again once closed',
+        (tester) async {
+      final api = _FakeApi()
+        ..connected = false
+        ..revokeUnconfirmed = true;
+      final l10n = await _pump(tester, api);
+      expect(find.text(l10n.integrationsStravaGrantBody), findsOneWidget);
+      expect(api.cleared, 0);
+
+      await tester.tap(find.text(l10n.importResultClose));
+      await tester.pumpAndSettle();
+      expect(api.cleared, 1);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, api);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('is left for its own account when another signs in',
+        (tester) async {
+      addTearDown(() => runRecordingActive.value = false);
+      runRecordingActive.value = true;
+      final api = _FakeApi()
+        ..connected = false
+        ..revokeUnconfirmed = true;
+      await _pump(tester, api);
+      api.user = 'u2';
+      runRecordingActive.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(api.cleared, 0);
+    });
   });
 
   group('leaving the screen before Strava answers', () {
@@ -343,6 +391,56 @@ void main() {
       api.user = 'u2';
       runRecordingActive.value = false;
       await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('reopening the screen while it waits out a run asks once',
+        (tester) async {
+      endRunAfterTest();
+      final (l10n, api) = await leaveMidDisconnect(tester);
+      runRecordingActive.value = true;
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+
+      await _pump(tester, api);
+      runRecordingActive.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.integrationsStravaGrantBody), findsOneWidget);
+      await tester.tap(find.text(l10n.importResultClose));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(api.cleared, 1);
+    });
+
+    testWidgets('says a failed disconnect wherever the runner is, after a run',
+        (tester) async {
+      endRunAfterTest();
+      final (l10n, api) = await leaveMidDisconnect(tester);
+      api.failure = const StravaDisconnectUnfinished('stamp_failed');
+      final failed = find.text(l10n.integrationsDisconnectFailed(
+          l10n.integrationsStravaErrDisconnectUnfinished));
+      runRecordingActive.value = true;
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+
+      runRecordingActive.value = false;
+      await tester.pump();
+      await tester.pump();
+      expect(failed, findsOneWidget);
+      expect(find.text('elsewhere'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      expect(failed, findsNothing);
+    });
+
+    testWidgets('says no failed disconnect to another account', (tester) async {
+      final (_, api) = await leaveMidDisconnect(tester);
+      api
+        ..failure = Exception('offline')
+        ..user = 'u2';
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Strava'), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
     });
 
