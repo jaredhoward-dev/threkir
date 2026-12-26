@@ -728,7 +728,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `course_time_status` parity pair (web `parks/course_time_status.ts`, Dart
   `course_time_status.dart`), fed only what run detail already reads (the
   run's park course times and its attempts):
-  1. the run holds a time that is not `unclaimed`, or an attempt card: no line, the chips and cards
+  1. the run holds a time that is neither `unclaimed` nor added by the
+     runner on another course (`added_by_runner`), or an attempt card: no line, the chips and cards
      speak (today's behaviour), whatever the phone wrote;
   2. `not_started` and neither: "No course time for this run. The clock never
      started because you did not set off from inside the start box.";
@@ -863,6 +864,17 @@ frozen, so a time on it cannot be added. Existing times stay `ok`; a re-score
 never takes a time off the board for this rule, and moves an `unclaimed` time
 to `ok` when the run has chosen the course by then.
 
+**The run remembers what its runner added (decisions § 3404).** The claim is
+kept in `park_course_claims`, one row per run and course with when it was
+pressed, and hangs off the run rather than the time. A re-score that no
+longer times the course (its line moved, or the activity type changed)
+deletes the time and leaves the claim, so a later pass that times it again
+writes it `ok`, with the same checks a new `ok` time gets. A time that was on
+the board with no claim on record (added before the table existed, or older
+than the chosen-course rule) gets one with no date when a pass deletes it.
+`run_park_course_times` answers `added_by_runner` for a claimed time on a
+course whose route the run does not follow.
+
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in
 `apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
@@ -964,7 +976,10 @@ shared by web and the phone leave it out. `boardPromptTime` asks a private run
 "Show this run on the board?" about its counted time whether or not an
 unclaimed one sits beside it, and never names the unclaimed one.
 `courseTimeStatus` keeps "not ready yet" (or "the clock never started") for
-the chosen course while the only time written is an unclaimed one on another.
+the chosen course while the only time written is an unclaimed one on another,
+and still once the runner has added that time to the board: it is `ok` by
+then, and `added_by_runner` is what tells it from the chosen course's own
+(decisions § 3404).
 
 **Add to board on the phone's finished-run summary.** A plain run (no chosen
 course) that covered a course shows the same line right after Stop:
@@ -4186,7 +4201,7 @@ These gate going live, not the code:
   no entry, an open entry for a live course, checks that differ), the
   listing, and the committed catalogue's own record.
 - The chosen-course rule (decisions § 3095): `supabase/tests/park_course_unclaimed_effort_test.sql`
-  (39 assertions): the matcher's write is `unclaimed` for a plain run and
+  (54 assertions): the matcher's write is `unclaimed` for a plain run and
   `ok` for a run on the course's route, for a going attendee in the group
   run's window and for a segment that is no park course; a re-score keeps
   either state; `effort_counts_on_boards` refuses `unclaimed`; attempts are
@@ -4194,7 +4209,9 @@ These gate going live, not the code:
   `unclaimed` time, is refused on a closed course, awards as a new time does
   and writes no decision; the effort-state writer and the admin RPC refuse
   an `unclaimed` time and leave its state and the log alone; a run holding
-  an `unclaimed` time deletes cleanly.
+  an `unclaimed` time deletes cleanly; a claim outlives a re-score that
+  deletes the time and puts it back, is read by its owner only and goes with
+  the run; an attempt is read against the group-run window by its own start.
 - Add to board on the phone's finished-run summary (issue #1661):
   `test/finished_course_claims_test.dart` (18 tests, both twins): the line
   from the phone before the upload, nothing for a run that covered no course,
