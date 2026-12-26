@@ -10839,6 +10839,21 @@ export type Database = {
           unit_key: string
         }[]
       }
+      park_course_group_runs: {
+        Args: { p_course_ids: string[] }
+        Returns: {
+          clubs: Json
+          id: string
+          park_course_id: string
+          recurrence_byday: string[]
+          recurrence_count: number
+          recurrence_freq: string
+          recurrence_until: string
+          starts_at: string
+          timezone: string
+          title: string
+        }[]
+      }
       park_course_line_spread: {
         Args: { p_course_id: string }
         Returns: {
