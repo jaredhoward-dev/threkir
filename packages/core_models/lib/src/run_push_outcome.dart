@@ -69,8 +69,8 @@ class RunPushOutcome {
   final Set<String> unconfirmed;
 
   /// What stopped the push: part-way, when the duplicate check before it had
-  /// already found something to report, or because no map in it uploaded. Every
-  /// run it held is in [retryable].
+  /// already found something to report, or because the connection was lost
+  /// before any map uploaded. Every run it held is in [retryable].
   final Object? interruptedBy;
 
   /// The members of [retryable] that were never sent: imports the account could

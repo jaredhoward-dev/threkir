@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -18,6 +19,7 @@ class _FakeServer extends http.BaseClient {
   bool switchedOff = false;
   bool trashDown = false;
   bool storageDown = false;
+  bool storageLost = false;
   Object? restoreAnswer = 'restored';
 
   @override
@@ -25,6 +27,7 @@ class _FakeServer extends http.BaseClient {
     final path = request.url.path;
     final name = path.split('/').last;
     if (path.contains('/storage/')) {
+      if (storageLost) throw const SocketException('lost');
       if (storageDown) {
         return _json({'statusCode': '503', 'message': 'down'}, 503, request);
       }
@@ -154,8 +157,22 @@ void main() {
     expect(fake.stored, isEmpty);
   });
 
-  test('a lone run whose map fails for another reason is tried again, and says '
-      'what stopped it', () async {
+  test('an import edited here, alone with its map and itself deleted, is parked '
+      'to keep or delete', () async {
+    fake.trashed.add('gone');
+    final out = await api.saveRunsBatch([
+      _run('gone',
+          source: RunSource.strava,
+          externalId: 'strava:6',
+          map: true,
+          metadata: {MetadataKeys.editedHere: true}),
+    ]);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+    expect(out.retryable, isEmpty);
+  });
+
+  test('a lone run whose map Storage refuses for another reason is counted as '
+      'one, to try again', () async {
     fake.storageDown = true;
     for (final trashDown in [false, true]) {
       fake.trashDown = trashDown;
@@ -163,9 +180,16 @@ void main() {
       expect(out.retryable, {'own'});
       expect(out.trackFailed, {'own'});
       expect(out.blocked, isEmpty);
-      expect(out.interruptedBy, isA<StorageException>());
+      expect(out.interruptedBy, isNull);
     }
     expect(fake.stored, isEmpty);
+  });
+
+  test('a lost connection is what a push of maps says stopped it', () async {
+    fake.storageLost = true;
+    final out = await api.saveRunsBatch([_run('own', map: true)]);
+    expect(out.retryable, {'own'});
+    expect('${out.interruptedBy}', contains('SocketException'));
   });
 
   test('an import is given up, by its id or its external id', () async {

@@ -1523,7 +1523,7 @@ class ApiClient {
           r.id,
     };
     return outcome.copyWith(
-      // The refused maps were the deleted runs' own, or are named one by one.
+      // Nothing it stopped is left but maps, which are counted by name.
       explained: left.difference(outcome.trackFailed).isEmpty,
       retryable: left,
       trackFailed: outcome.trackFailed.difference(trashed),
@@ -2141,7 +2141,7 @@ class ApiClient {
       // § 3402).
       if (trackFailures.isNotEmpty) {
         return _outcome(trackFailures, blocked,
-            interruptedBy: blocked.isEmpty ? trackFailures.values.first : null);
+            interruptedBy: trackFailures.values.where(_lostConnection).firstOrNull);
       }
       return const RunPushOutcome();
     }
@@ -2356,6 +2356,11 @@ class ApiClient {
     if (blocked.isEmpty) return runs;
     return runs.where((r) => !blocked.containsKey(r.id)).toList();
   }
+
+  /// Whether an upload ended without an answer: Storage's client puts the
+  /// HTTP status in `statusCode`, and the name of what it caught otherwise.
+  static bool _lostConnection(Object e) =>
+      e is! StorageException || int.tryParse(e.statusCode ?? '') == null;
 
   static RunPushOutcome _outcome(
     Map<String, Object> trackFailures,
