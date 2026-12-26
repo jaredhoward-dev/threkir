@@ -11,6 +11,8 @@ import '../lib/local_run_store.dart';
 import '../lib/map_view_memory.dart';
 import '../lib/offline_store_wipe.dart';
 import '../lib/orphaned_recording.dart';
+import '../lib/screens/roadbook_screen.dart';
+import '../lib/watch_sent_routes.dart';
 import 'source_scan.dart';
 
 /// Pins the issue #228 fix: sign-out must wipe EVERY OfflineSyncStore-backed
@@ -146,6 +148,62 @@ void main() {
     expect((await SharedPreferences.getInstance()).getKeys(), {'theme_mode'});
   });
 
+  group('race plans and the ids sent to the watch', () {
+    const sent = '["3f2b8c1e-5a47-4d0b-9c36-1e7a2b9d4f10"]';
+    Map<String, Object> left() => {
+          roadbookPlanPrefsKey('route-1'): '{"goal_s":14400,"start_min":420}',
+          roadbookPlanPrefsKey('route-2'): '{"goal_s":3000}',
+          WatchSentRoutes.prefsKey: sent,
+          kLastBrowseFixKey: '{"lat":37.5}',
+          'roadbook_plans_seen': true,
+          'theme_mode': 'dark',
+        };
+
+    test('are forgotten, and nothing else', () async {
+      SharedPreferences.setMockInitialValues(left());
+      await wipeRouteLeftovers();
+      expect(
+        (await SharedPreferences.getInstance()).getKeys(),
+        {kLastBrowseFixKey, 'roadbook_plans_seen', 'theme_mode'},
+      );
+      expect(await loadRoadbookPlan('route-1'), isNull);
+      expect(await WatchSentRoutes.load(), isEmpty);
+    });
+
+    test('the plans failing leaves the watch ids going', () async {
+      SharedPreferences.setMockInitialValues(left());
+      await wipeRouteLeftovers(
+        roadbookPlans: () async => throw StateError('disk'),
+      );
+      final keys = (await SharedPreferences.getInstance()).getKeys();
+      expect(keys, isNot(contains(WatchSentRoutes.prefsKey)));
+      expect(keys, contains(roadbookPlanPrefsKey('route-1')));
+    });
+
+    test('the watch ids failing leaves the plans gone, and does not throw',
+        () async {
+      SharedPreferences.setMockInitialValues(left());
+      await wipeRouteLeftovers(
+        watchSentRoutes: () async => throw StateError('disk'),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(WatchSentRoutes.prefsKey), sent);
+      expect(
+        prefs.getKeys().where((k) => k.startsWith('roadbook_plan.')),
+        isEmpty,
+      );
+    });
+
+    test('naming routes forgets only their plans', () async {
+      SharedPreferences.setMockInitialValues(left());
+      await forgetRoadbookPlans(routeIds: ['route-2', 'route-9']);
+      final keys = (await SharedPreferences.getInstance()).getKeys();
+      expect(keys, contains(roadbookPlanPrefsKey('route-1')));
+      expect(keys, isNot(contains(roadbookPlanPrefsKey('route-2'))));
+      expect(keys, contains(WatchSentRoutes.prefsKey));
+    });
+  });
+
   test('sign-out reaches the gym form, the map positions and the backup', () {
     final code = blankNonCode(File('lib/main.dart').readAsStringSync());
     final start = code.indexOf('event.event == AuthChangeEvent.signedOut');
@@ -153,6 +211,7 @@ void main() {
     final branch = code.substring(start, code.indexOf('onError:', start));
     expect(branch, contains('wipeScreenOwnedOfflineStores()'));
     expect(branch, contains('wipeMapPositions()'));
+    expect(branch, contains('wipeRouteLeftovers()'));
     expect(branch, contains('FullBackupJob.instance.clear()'));
     expect(
       code,

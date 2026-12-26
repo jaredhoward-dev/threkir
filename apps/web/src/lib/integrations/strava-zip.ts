@@ -19,7 +19,7 @@
 import { openZip, type ZipArchive } from '../core/zip_archive';
 import { parseActivityFile } from './import';
 import {
-	parseFitBuffer,
+	parseFitActivity,
 	computeEmbeddedBests,
 	importedDistanceMetres,
 	withDeviceDistances,
@@ -272,8 +272,8 @@ interface ActivityTrack {
 	/// not: it may be an outdoor run recorded with GPS off (decisions § 3128).
 	indoor: boolean;
 	/// Why the file, though there, gave nothing: it cannot be unpacked, or it is
-	/// a FIT cut off before its session. The csv row is still a whole run, so
-	/// it is kept and reported as a map the archive cannot give.
+	/// a FIT with no session and fewer than two positions. The csv row is still
+	/// a whole run, so it is kept and reported as a map the archive cannot give.
 	unreadable: Error | null;
 }
 
@@ -301,10 +301,15 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		innerName = innerName.replace(/\.gz$/i, '');
 	}
 	if (member.parser === 'fit') {
-		const parsed = await parseFitBuffer(await blob.arrayBuffer()).catch((err: unknown) => {
+		const { run: parsed, records } = await parseFitActivity(await blob.arrayBuffer()).catch((err: unknown) => {
 			throw new Error(`Corrupt FIT file: ${thrownMessage(err)}`);
 		});
-		if (!parsed) return { ...NO_TRACK, unreadable: new Error('Corrupt FIT file: no session') };
+		if (!parsed) {
+			if (records.track.length < 2) {
+				return { ...NO_TRACK, hrSeries: records.hr_series, unreadable: new Error('Corrupt FIT file: no session') };
+			}
+			return { ...NO_TRACK, track: records.track, deviceDistance: records.distance_stream };
+		}
 		return {
 			...NO_TRACK,
 			...(parsed.track.length >= 2 ? { track: parsed.track, deviceDistance: parsed.distance_stream } : {}),

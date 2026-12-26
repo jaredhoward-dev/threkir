@@ -1706,10 +1706,25 @@ class TrainingService extends ChangeNotifier {
       }
     }
 
-    final runRows = await _c
+    // The same read as web: a UTC window two days wider than the local
+    // calendar-day window the filter applies, so it holds in any timezone,
+    // with the current pick OR-ed in because the filter keeps it regardless.
+    // The whole history in one request stops at `db.max-rows`.
+    final currentRunId = workout.completedRunId;
+    final sched = workout.scheduledDate;
+    final schedUtc = DateTime.utc(sched.year, sched.month, sched.day);
+    const buffer = Duration(days: kDefaultRelinkWindowDays + 2);
+    final lo = schedUtc.subtract(buffer).toIso8601String();
+    final hi = schedUtc.add(buffer).toIso8601String();
+    final ownRuns = _c
         .from('runs')
         .select('id, started_at, distance_m, duration_s')
-        .eq('user_id', uid)
+        .eq('user_id', uid);
+    final runRows = await (currentRunId != null
+            ? ownRuns.or(
+                'and(started_at.gte.$lo,started_at.lte.$hi),id.eq.$currentRunId',
+              )
+            : ownRuns.gte('started_at', lo).lte('started_at', hi))
         .order('started_at', ascending: false);
     final runs = (runRows as List).cast<Map<String, dynamic>>().map((r) {
       return RelinkCandidateRun(
