@@ -523,6 +523,7 @@ void main() {
       disk = f.dir;
       if (use != null) await use.init(overrideDirectory: f.dir);
       store = use ?? f.store;
+      settleWritesAfterTest(store.debugWritesSettled);
       results = [];
       addTearDown(() {
         if (f.dir.existsSync()) f.dir.deleteSync(recursive: true);
@@ -562,7 +563,7 @@ void main() {
       await pastDoubleTap(tester);
     }
 
-    testWidgets('one tap adds a recent food to the meal, as it was',
+    storeWidgetTest('one tap adds a recent food to the meal, as it was',
         (tester) async {
       await open(tester);
       expect(find.text('Add food to Dinner'), findsWidgets);
@@ -584,7 +585,7 @@ void main() {
       expect(results, [true]);
     });
 
-    testWidgets('the close button and system Back also report the add',
+    storeWidgetTest('the close button and system Back also report the add',
         (tester) async {
       for (final leave in <Future<void> Function()>[
         () => tester.tap(find.byType(CloseButton)),
@@ -599,14 +600,14 @@ void main() {
       }
     });
 
-    testWidgets('closing with nothing added reports nothing', (tester) async {
+    storeWidgetTest('closing with nothing added reports nothing', (tester) async {
       await open(tester);
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       expect(results, [null]);
     });
 
-    testWidgets('Undo removes the last food only', (tester) async {
+    storeWidgetTest('Undo removes the last food only', (tester) async {
       await open(tester);
       await tapAndAdd(tester, find.text('Porridge'), 1);
       await tapAndAdd(tester, find.text('Flat white'), 2);
@@ -619,7 +620,7 @@ void main() {
       expect(find.widgetWithText(TextButton, 'Undo'), findsNothing);
     });
 
-    testWidgets('a double tap adds a food once', (tester) async {
+    storeWidgetTest('a double tap adds a food once', (tester) async {
       await open(tester);
       await tester.tap(find.text('Porridge'));
       await tester.tap(find.text('Porridge'), warnIfMissed: false);
@@ -638,7 +639,7 @@ void main() {
       expect(store.rows, hasLength(2));
     });
 
-    testWidgets('a manual add clears its fields, so leaving asks nothing',
+    storeWidgetTest('a manual add clears its fields, so leaving asks nothing',
         (tester) async {
       await open(tester);
       await tester.ensureVisible(find.text('Enter manually'));
@@ -655,7 +656,7 @@ void main() {
       expect(results, [true]);
     });
 
-    testWidgets('typed manual fields still ask before leaving, after an add',
+    storeWidgetTest('typed manual fields still ask before leaving, after an add',
         (tester) async {
       await open(tester);
       await tapAndAdd(tester, find.text('Porridge'), 1);
@@ -673,7 +674,7 @@ void main() {
       expect(results, [true]);
     });
 
-    testWidgets('a food added to a past day lands on that day', (tester) async {
+    storeWidgetTest('a food added to a past day lands on that day', (tester) async {
       final now = DateTime.now();
       final past = DateTime(now.year, now.month, now.day - 3);
       await open(tester, diaryDate: past.toIso8601String().substring(0, 10));
@@ -683,7 +684,7 @@ void main() {
       expect(DateTime(at.year, at.month, at.day), past);
     });
 
-    testWidgets('without a meal the recent foods follow the one picked',
+    storeWidgetTest('without a meal the recent foods follow the one picked',
         (tester) async {
       await open(tester,
           initialSlot: null,
@@ -704,7 +705,7 @@ void main() {
       expect(store.rows.single['meal_slot'], other);
     });
 
-    testWidgets('a saved meal says and keeps its own meal until one is picked',
+    storeWidgetTest('a saved meal says and keeps its own meal until one is picked',
         (tester) async {
       final slots = <String?>[];
       await open(tester,
@@ -741,7 +742,7 @@ void main() {
       expect(slots, [null, 'dinner']);
     });
 
-    testWidgets('a form opened on a meal sends a saved meal there',
+    storeWidgetTest('a form opened on a meal sends a saved meal there',
         (tester) async {
       final slots = <String?>[];
       await open(tester, saved: (s) => [
@@ -768,7 +769,7 @@ void main() {
       }
     }
 
-    testWidgets('Undo takes back every food of a saved meal', (tester) async {
+    storeWidgetTest('Undo takes back every food of a saved meal', (tester) async {
       await open(tester, saved: (s) => [
             SavedFoodOption(
               name: 'Burrito bowl',
@@ -793,7 +794,7 @@ void main() {
       expect(store.rows, isEmpty);
     });
 
-    testWidgets('a saved meal that fails partway leaves nothing behind',
+    storeWidgetTest('a saved meal that fails partway leaves nothing behind',
         (tester) async {
       await open(tester, saved: (s) => [
             SavedFoodOption(
@@ -815,7 +816,7 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Done'), findsNothing);
     });
 
-    testWidgets('deleting a saved recipe asks first, and comes back if it fails',
+    storeWidgetTest('deleting a saved recipe asks first, and comes back if it fails',
         (tester) async {
       var fail = true;
       var deletes = 0;
@@ -856,7 +857,7 @@ void main() {
       expect(find.text(l10n.nutritionSavedHeading), findsNothing);
     });
 
-    testWidgets('a deleted saved food is said, and focus goes to the next row, '
+    storeWidgetTest('a deleted saved food is said, and focus goes to the next row, '
         'else the search box', (tester) async {
       final handle = tester.ensureSemantics();
       final moved = <Object?>[];
@@ -913,7 +914,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('a long name is whole at large text, two lines otherwise',
+    storeWidgetTest('a long name is whole at large text, two lines otherwise',
         (tester) async {
       useWorstCasePhone(tester);
       final f = await _store('names_');
@@ -966,7 +967,7 @@ void main() {
       expect(limits(), [2, 2, 2]);
     });
 
-    testWidgets('a failed add says so and keeps the form', (tester) async {
+    storeWidgetTest('a failed add says so and keeps the form', (tester) async {
       await open(tester, use: _ThrowingFoodStore());
       await tester.tap(find.text('Porridge'));
       await tester.pumpAndSettle();
@@ -977,7 +978,7 @@ void main() {
       expect(results, [null]);
     });
 
-    testWidgets('a food the disk refused is not left in the diary',
+    storeWidgetTest('a food the disk refused is not left in the diary',
         (tester) async {
       await open(tester);
       disk.deleteSync(recursive: true);
@@ -988,7 +989,7 @@ void main() {
       expect(store.rowsById, isEmpty);
     });
 
-    testWidgets('typing swaps the lists for results, and an add brings them back',
+    storeWidgetTest('typing swaps the lists for results, and an add brings them back',
         (tester) async {
       final f = await _store('swap_');
       addTearDown(() => f.dir.deleteSync(recursive: true));
@@ -1028,7 +1029,7 @@ void main() {
       expect(find.text('Porridge'), findsOneWidget);
     });
 
-    testWidgets('a search that lands after the box was cleared is dropped',
+    storeWidgetTest('a search that lands after the box was cleared is dropped',
         (tester) async {
       final reply = Completer<String>();
       final f = await _store('late_');
@@ -1048,7 +1049,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a row is one named button in the dark theme too',
+    storeWidgetTest('a row is one named button in the dark theme too',
         (tester) async {
       final handle = tester.ensureSemantics();
       final f = await _store('names_');
@@ -1117,7 +1118,7 @@ void main() {
       return f.store;
     }
 
-    testWidgets('adding another way keeps a half-typed manual entry',
+    storeWidgetTest('adding another way keeps a half-typed manual entry',
         (tester) async {
       await open(tester);
       await tester.ensureVisible(find.text('Enter manually'));
@@ -1129,7 +1130,7 @@ void main() {
       expect(tester.widget<TextField>(name).controller!.text, 'Banana');
     });
 
-    testWidgets('after a failed add, Undo no longer offers the food before it',
+    storeWidgetTest('after a failed add, Undo no longer offers the food before it',
         (tester) async {
       await open(tester);
       await tapAndAdd(tester, find.text('Porridge'), 1);
@@ -1144,7 +1145,7 @@ void main() {
       expect(said(tester), ['Porridge added', l10n.nutritionSaveFailed]);
     });
 
-    testWidgets('Undo covers what a failed meal could not take back',
+    storeWidgetTest('Undo covers what a failed meal could not take back',
         (tester) async {
       final stuck = _StuckFoodStore();
       await open(tester, use: stuck, saved: (s) => [
@@ -1186,7 +1187,7 @@ void main() {
       expect(stuck.rows.single['item_name'], 'Porridge');
     });
 
-    testWidgets('quick taps down the list each add their food once',
+    storeWidgetTest('quick taps down the list each add their food once',
         (tester) async {
       await open(tester);
       final porridge = find.text('Porridge');
@@ -1208,7 +1209,7 @@ void main() {
       expect(store.rows.single['item_name'], 'Porridge');
     });
 
-    testWidgets('the form cannot be closed while an add is being saved',
+    storeWidgetTest('the form cannot be closed while an add is being saved',
         (tester) async {
       final gate = Completer<bool>();
       await open(tester, saved: (_) => [
@@ -1233,7 +1234,7 @@ void main() {
       expect(find.byType(NutritionLogSheet), findsNothing);
     });
 
-    testWidgets('signing out closes the form, with nothing left to save',
+    storeWidgetTest('signing out closes the form, with nothing left to save',
         (tester) async {
       await open(tester);
       await tester.ensureVisible(find.text('Enter manually'));
@@ -1247,7 +1248,7 @@ void main() {
       expect(store.rowsById, isEmpty);
     });
 
-    testWidgets('a food being saved at sign-out is not left for the next account',
+    storeWidgetTest('a food being saved at sign-out is not left for the next account',
         (tester) async {
       final gate = Completer<void>();
       var written = false;
@@ -1284,7 +1285,7 @@ void main() {
       expect(store.rowsById, isEmpty, reason: 'Porridge was still queued');
     });
 
-    testWidgets('five recent foods, then saved meals, then the other recents',
+    storeWidgetTest('five recent foods, then saved meals, then the other recents',
         (tester) async {
       await open(tester,
           recentFor: (_) => [
@@ -1304,13 +1305,13 @@ void main() {
       expect(y('More foods eaten recently'), lessThan(y('Food 6')));
     });
 
-    testWidgets('only a recent food that is an estimate is marked so',
+    storeWidgetTest('only a recent food that is an estimate is marked so',
         (tester) async {
       await open(tester);
       expect(find.byType(FoodEstimateBadge), findsOneWidget);
     });
 
-    testWidgets('recents are read once per meal and hold their order',
+    storeWidgetTest('recents are read once per meal and hold their order',
         (tester) async {
       final reads = <String>[];
       late LocalFoodStore s;
@@ -1348,7 +1349,7 @@ void main() {
       expect(reads, ['dinner']);
     });
 
-    testWidgets('a past day is named under a meal\'s own title',
+    storeWidgetTest('a past day is named under a meal\'s own title',
         (tester) async {
       final now = DateTime.now();
       final past = DateTime(now.year, now.month, now.day - 3);
@@ -1360,7 +1361,7 @@ void main() {
       expect(find.text(formatDateMed(now, 'en')), findsNothing);
     });
 
-    testWidgets('deleting a saved meal names it a meal, and a failure is said',
+    storeWidgetTest('deleting a saved meal names it a meal, and a failure is said',
         (tester) async {
       var fail = true;
       await open(tester, saved: (_) => [
@@ -1393,7 +1394,7 @@ void main() {
       expect(find.text('Burrito bowl'), findsNothing);
     });
 
-    testWidgets('a stalled search gives up, with the log\'s own foods still there',
+    storeWidgetTest('a stalled search gives up, with the log\'s own foods still there',
         (tester) async {
       final store = await pumpForm(tester,
           logged: ['Crème brûlée', 'Toast'],
@@ -1414,7 +1415,7 @@ void main() {
       expect(store.rows, hasLength(3));
     });
 
-    testWidgets('the log\'s own foods come above the online ones',
+    storeWidgetTest('the log\'s own foods come above the online ones',
         (tester) async {
       await pumpForm(tester,
           logged: ['Oat biscuit'], fetcher: (_) async => jsonEncode(_sample));
@@ -1427,7 +1428,7 @@ void main() {
       expect(said(tester), ['Searching…', '2 foods found']);
     });
 
-    testWidgets('an answer to an older search never replaces a newer one',
+    storeWidgetTest('an answer to an older search never replaces a newer one',
         (tester) async {
       final replies = <Completer<String>>[];
       await pumpForm(tester, fetcher: (_) {
@@ -1455,7 +1456,7 @@ void main() {
       expect(find.text('newest'), findsOneWidget);
     });
 
-    testWidgets('a search with no match says so aloud', (tester) async {
+    storeWidgetTest('a search with no match says so aloud', (tester) async {
       await pumpForm(tester, fetcher: (_) async => '{"products": []}');
       await search(tester, 'oats');
       await tester.pump(const Duration(milliseconds: 400));
@@ -1463,7 +1464,7 @@ void main() {
       expect(said(tester), ['Searching…', l10n.nutritionNoResults]);
     });
 
-    testWidgets('every end of a barcode lookup is said aloud', (tester) async {
+    storeWidgetTest('every end of a barcode lookup is said aloud', (tester) async {
       var reply = () => Future.value('{"status": 0}');
       await pumpForm(tester,
           fetcher: (_) => reply(), scanner: (_) async => '737628064502');
@@ -1484,7 +1485,7 @@ void main() {
       expect(find.text(l10n.nutritionScanFailed), findsOneWidget);
     });
 
-    testWidgets('the typed search becomes the manual entry\'s name',
+    storeWidgetTest('the typed search becomes the manual entry\'s name',
         (tester) async {
       await pumpForm(tester, fetcher: (_) => Completer<String>().future);
       await search(tester, 'oat');
@@ -1502,7 +1503,7 @@ void main() {
       await tester.pump(foodLookupLimit);
     });
 
-    testWidgets('a name only carried over does not ask before leaving',
+    storeWidgetTest('a name only carried over does not ask before leaving',
         (tester) async {
       await open(tester);
       await search(tester, 'zzz');
@@ -1514,7 +1515,7 @@ void main() {
       expect(find.byType(NutritionLogSheet), findsNothing);
     });
 
-    testWidgets('Add with no name says what is missing', (tester) async {
+    storeWidgetTest('Add with no name says what is missing', (tester) async {
       await pumpForm(tester);
       await tester.tap(find.text('Enter manually'));
       await tester.pump();
@@ -1529,7 +1530,7 @@ void main() {
       expect(find.text('Enter a name for the food.'), findsNothing);
     });
 
-    testWidgets('Enter manually says whether it is open', (tester) async {
+    storeWidgetTest('Enter manually says whether it is open', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpForm(tester);
       final toggle = find.text('Enter manually');
@@ -1543,7 +1544,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the search box is focused at once only with nothing to tap',
+    storeWidgetTest('the search box is focused at once only with nothing to tap',
         (tester) async {
       bool focused() => tester
           .widget<TextField>(
@@ -1557,7 +1558,7 @@ void main() {
       expect(focused(), isFalse);
     });
 
-    testWidgets('focus goes to the search box when its control leaves',
+    storeWidgetTest('focus goes to the search box when its control leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       final moved = <Object?>[];
@@ -1615,7 +1616,7 @@ void main() {
       return find.widgetWithText(TextField, 'Portion (g)');
     }
 
-    testWidgets('a portion may be a decimal, with a comma too, and the '
+    storeWidgetTest('a portion may be a decimal, with a comma too, and the '
         'keyboard\'s Done adds it', (tester) async {
       final portion = await openPortion(tester);
       expect(find.text('389 kcal · Protein 17 g · Carbs 0 g · Fat 0 g'),
@@ -1644,7 +1645,7 @@ void main() {
       expect(sheet.store.rows.single['calories'], 243);
     });
 
-    testWidgets('Undo and Cancel are readable in the light theme',
+    storeWidgetTest('Undo and Cancel are readable in the light theme',
         (tester) async {
       double ratio(Color a, Color b) {
         final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
