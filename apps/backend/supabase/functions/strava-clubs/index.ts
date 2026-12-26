@@ -13,6 +13,7 @@ import { checkRateLimit } from '../_shared/rate_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import { refreshStravaToken } from '../_shared/strava.ts';
+import { stravaClient } from '../_shared/strava_client.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { type LinkOutcome, makeStravaClubsHandler } from './handler.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
@@ -44,6 +45,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('strava-clubs', (req: Reque
 		},
 		refreshToken: (userId, refreshToken, onPermanentFailure) =>
 			refreshStravaToken(userClient, userId, refreshToken, onPermanentFailure),
+		stravaClient: () => stravaClient(),
 		linkedClubs: async (ids) => {
 			const { data, error } = await userClient
 				.from('clubs')

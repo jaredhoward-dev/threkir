@@ -1,6 +1,7 @@
 import type { DbClient } from '../_shared/database.ts';
 import { KEYSET_WALK_PAGE_SIZE, walkKeyset } from '../_shared/keyset_page.ts';
 import { resolveImportAudience } from '../_shared/privacy_default.ts';
+import { secondsUntil, stravaLimitResetsAt } from '../_shared/strava_rate_limit.ts';
 import {
 	assertServiceWriteForCaller,
 	type ServiceRunWriter,
@@ -27,6 +28,9 @@ export interface BackfillResult {
 	skipped: number;
 	failed: number;
 	rate_limited: boolean;
+	/// Seconds until Strava takes requests again, when it throttled this sync
+	/// and its headers say which limit was spent; null otherwise.
+	retry_after_s: number | null;
 	complete: boolean;
 	/// A re-sync continues from where this walk stopped rather than starting
 	/// the window again. Implies `complete === false`.
@@ -244,7 +248,11 @@ export async function backfill(
 	let throttled = false;
 	let widerThanStrava = 0;
 	const outOfTime = () => now() >= deadline;
-	const gear = writer ? new StravaGearLinker(writer.client, accessToken) : null;
+	let limitResetsAt: number | null = null;
+	const onThrottled = (resp: Response) => {
+		limitResetsAt = stravaLimitResetsAt(resp.headers, now());
+	};
+	const gear = writer ? new StravaGearLinker(writer.client, accessToken, onThrottled) : null;
 	while (walk.complete) {
 		if (outOfTime()) break;
 		const beforeParam = window.before === null ? '' : `&before=${window.before}`;
@@ -264,9 +272,10 @@ export async function backfill(
 			const resp = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
 			if (resp.status === 429 || resp.status === 503) {
 				// Strava rate-limit / maintenance — surface to the caller so
-				// the client can show "Strava is rate-limiting us, try again
-				// in 15 minutes" rather than treating partial as success.
+				// the client can say Strava is limiting requests, and for how
+				// long, rather than treating partial as success.
 				console.warn('strava backfill rate-limited', { page, status: resp.status });
+				onThrottled(resp);
 				rateLimited = true;
 				break;
 			}
@@ -342,6 +351,7 @@ export async function backfill(
 					audience.followersOnly,
 					writer?.callerId,
 					throttled || outOfTime(),
+					onThrottled,
 				);
 				imported++;
 				if (ingested.track === 'rate_limited') throttled = true;
@@ -365,6 +375,7 @@ export async function backfill(
 
 	const owed = await fillOwedTracks(writer?.client ?? supabase, userId, accessToken, {
 		stop: () => throttled || rateLimited || outOfTime(),
+		onThrottled,
 	});
 	rateLimited ||= throttled || owed.rateLimited;
 	const complete = windowDone && !rateLimited && !owed.unread && owed.remaining === 0;
@@ -399,6 +410,7 @@ export async function backfill(
 		skipped,
 		failed,
 		rate_limited: rateLimited,
+		retry_after_s: secondsUntil(limitResetsAt, now()),
 		complete,
 		resumable: !complete &&
 			(nextCursor !== null || (resumedFrom !== null && !windowDone) || owed.unread || owed.remaining > 0),
@@ -418,7 +430,7 @@ async function fillOwedTracks(
 	client: DbClient,
 	userId: string,
 	accessToken: string,
-	opts: { stop: () => boolean },
+	opts: { stop: () => boolean; onThrottled: (resp: Response) => void },
 ): Promise<{ filled: number; remaining: number; rateLimited: boolean; unread: boolean }> {
 	const { data, error } = await client.rpc('strava_tracks_owed', { p_user_id: userId, p_limit: 1000 });
 	if (error) {
@@ -440,6 +452,7 @@ async function fillOwedTracks(
 			activityType: run.activity_type,
 			startIso: run.started_at,
 			keepHeartRate: consented === true,
+			onThrottled: opts.onThrottled,
 		});
 		if (outcome === 'stored') filled++;
 		if (run.marked && (outcome === 'stored' || outcome === 'none')) remaining--;

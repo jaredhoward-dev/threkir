@@ -66,6 +66,7 @@ function harness(opts: {
 	linked?: Array<{ id: string; slug: string; name: string; strava_club_id: number }>;
 	linkOutcome?: LinkOutcome;
 	limited?: boolean;
+	configured?: boolean;
 }) {
 	const rec: Recorder = { fetches: [], refreshes: [], links: [], linkedLookups: [] };
 	const deps: StravaClubsDeps = {
@@ -79,6 +80,7 @@ function harness(opts: {
 			if (answer === 'refused') await onPermanentFailure('invalid_grant');
 			return answer === 'fresh' ? 'fresh-token' : null;
 		},
+		stravaClient: () => opts.configured === false ? null : { id: '1', secret: 'fake' },
 		linkedClubs: (ids) => {
 			rec.linkedLookups.push(ids);
 			return Promise.resolve(opts.linked ?? []);
@@ -221,11 +223,35 @@ Deno.test('list — Strava throttling is a 503, an outage a 502', async () => {
 	const throttled = harness({ strava: () => new Response('', { status: 429 }) });
 	const r1 = await throttled.handler(post({ action: 'list' }));
 	assertEquals(r1.status, 503);
-	assertEquals(await r1.json(), { error: 'strava_rate_limited' });
+	assertEquals(await r1.json(), { error: 'strava_rate_limited', retry_after_s: null });
 	const down = harness({ strava: () => new Response('', { status: 500 }) });
 	const r2 = await down.handler(post({ action: 'list' }));
 	assertEquals(r2.status, 502);
 	assertEquals(await r2.json(), { error: 'strava_unavailable' });
+});
+
+Deno.test('a throttle carries the wait Strava\'s headers show, on both actions', async () => {
+	const throttle = (usage: string) => () =>
+		new Response('', { status: 429, headers: { 'X-RateLimit-Limit': '200,2000', 'X-RateLimit-Usage': usage } });
+	for (const [usage, wait] of [['200,900', 900], ['3,2000', 43_200]] as const) {
+		for (const body of [{ action: 'list' }, { action: 'link', club_id: CLUB, strava_club_id: 101 }]) {
+			const { handler, rec } = harness({ strava: throttle(usage) });
+			const res = await handler(post(body));
+			assertEquals(res.status, 503);
+			assertEquals(await res.json(), { error: 'strava_rate_limited', retry_after_s: wait });
+			assertEquals(rec.links, []);
+		}
+	}
+});
+
+Deno.test('a refresh with no Strava credentials is a deployment fault, never a reconnect', async () => {
+	for (const body of [{ action: 'list' }, { action: 'link', club_id: CLUB, strava_club_id: 101 }]) {
+		const { handler, rec } = harness({ tokens: EXPIRED, refresh: 'refused', configured: false });
+		const res = await handler(post(body));
+		assertEquals(res.status, 503);
+		assertEquals(await res.json(), { error: 'strava_not_configured' });
+		assertEquals(rec.refreshes.length + rec.fetches.length, 0);
+	}
 });
 
 Deno.test('list — a full page is followed by the next, and a short page ends the walk', async () => {

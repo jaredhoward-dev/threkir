@@ -291,7 +291,7 @@ Deno.test('the connect exchanges its code through the tested exchange, after the
 	// the allow-list refused.
 	const start = SRC.indexOf('async function handleConnect(');
 	const body = SRC.slice(start, SRC.indexOf('\n}\n', start));
-	const exchanged = body.indexOf('await exchangeStravaCode(code, {');
+	const exchanged = body.indexOf('await exchangeStravaCode(code, client)');
 	assert(start >= 0 && exchanged >= 0, 'handleConnect must call exchangeStravaCode with the validated code');
 	assert(!/fetch\([^)]*oauth\/token/.test(SRC), 'index.ts must not call the token endpoint itself');
 	assert(
@@ -301,4 +301,16 @@ Deno.test('the connect exchanges its code through the tested exchange, after the
 	);
 	const refused = body.indexOf("return connectRefusal('invalid_redirect_uri', 400);");
 	assert(refused >= 0 && refused < exchanged, 'the redirect allow-list must refuse before the exchange');
+	const unset = body.indexOf("if (!client) return connectRefusal('strava_not_configured', 503);");
+	assert(unset >= 0 && unset < exchanged, 'unset Strava credentials must refuse before the code is spent');
+});
+
+Deno.test('a sync that needs a refresh this deployment cannot make answers strava_not_configured', () => {
+	const start = SRC.indexOf('async function handleSync(');
+	const body = SRC.slice(start, SRC.indexOf('\n}\n', start));
+	assert(/onPermanentFailure\),\s*stravaClient\(\),\s*\);/.test(body), 'the sync must hand its credentials to accessTokenForSync');
+	assert(
+		/token\.kind === 'not_configured'\) \{\s*return Response\.json\(\{ error: 'strava_not_configured' \}, \{ status: 503 \}\);/
+			.test(body),
+	);
 });
