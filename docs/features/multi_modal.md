@@ -1190,8 +1190,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > action in each meal's menu (on web it promotes that one meal's logged
 > entries into a named template via `templateFromEntries`) + a **self-hiding Meal-templates section** (mirrors the
 > gym Routines section) that logs the whole meal with one tap
-> (`entriesFromTemplate` → `food_log` rows, slot resolving item → template-
-> default → log-time override) or deletes it behind `ConfirmDialog`. The
+> (`entriesFromTemplate` → `food_log` rows, slot resolving log-time choice →
+> item → template default) or deletes it behind `ConfirmDialog`. The
 > `meal_template.ts`↔`.dart` parity pair holds the pure plan↔log shaping; logging
 > **copies** into `food_log` (no FK, so deleting a template leaves logged meals
 > intact). Mobile mirrors via `LocalMealTemplateStore` (offline-first),
@@ -1214,6 +1214,17 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > byte-identical iOS twin, saved from a meal's menu and logged from the add form
 > as saved meals are. In the Art 20 DSAR export (ingredients nested).
 > **Per-ingredient quantity editing + shared/public recipes + an edit path stay deferred.**
+
+> **Which meal a saved meal or recipe is logged to ([decisions § 3353](../architecture/decisions.md)):**
+> the meal the runner chose wins; with none chosen, the one it was saved in (each
+> food's own, else the saved meal's); a food saved with none keeps none, which the
+> diary shows under Snacks. On the phone a meal is chosen by opening the form from
+> that meal or picking one in its meal field. A field still on the clock's guess is
+> not a choice, so there each saved row names the meal it will go to. Web logs
+> saved meals from their own section, where no meal is chosen, so the saved one
+> stands. A connected app follows the same rule (`private.saved_meal_entries`).
+> `entriesFromTemplate` and `logInputFromRecipe` hold it on both clients, and
+> `fixtures/saved_meal_log_cases.json` holds all three to it.
 
 > **The estimate mark on a logged saved meal ([decisions § 3251](../architecture/decisions.md)):**
 > `meal_template_items` and `recipe_ingredients` have no estimate column, so the
@@ -1252,7 +1263,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 >   details, or saves that meal, and only that meal, as a meal or a recipe.
 > - **Add form** (`widgets/nutrition_log_sheet.dart`): while the search is
 >   empty it lists foods eaten recently, this meal's first, and saved meals and
->   recipes. One tap adds, with Undo, and the form stays open until Done.
+>   recipes. One tap adds, with Undo, and the form stays open until Done. Opened
+>   without a meal, a saved row names the meal it goes to (§ 3353).
 > - **Edit form** (`widgets/nutrition_edit_sheet.dart`): tapping a logged food
 >   changes its name, meal, amount, calories or macros, or deletes it. The
 >   amount is a multiple of what was logged and scales every nutrient.
