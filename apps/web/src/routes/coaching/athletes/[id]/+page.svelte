@@ -383,7 +383,7 @@
 					<button
 						class="btn btn-primary"
 						onclick={assignPlan}
-						disabled={!assignSelectedId || assigning}
+						aria-disabled={assigning || !assignSelectedId}
 					>
 						{assigning ? m('coachingAthlete.assigning') : m('coachingAthlete.assignButton')}
 					</button>

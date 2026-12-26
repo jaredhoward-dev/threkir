@@ -25,8 +25,10 @@
 /// just the same. A retry, load-more, refresh or check-now button says
 /// `aria-disabled` and returns early in its handler, never `disabled`. So does a
 /// follow, kudos, reaction, RSVP, mute or push button for its own request
-/// (`disabled` still says what the viewer may not do), and a third rule fails
-/// an `aria-disabled` button whose handler does not refuse the second press.
+/// (`disabled` still says what the viewer may not do), and a save, send, post or
+/// sign-in button, unless its press closes the dialog or leaves the page
+/// (`SAVE_LEAVES`). The last rule fails an `aria-disabled` button whose handler
+/// does not refuse the second press, or whose condition it cannot read.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -50,14 +52,16 @@ const REMOVES_ITSELF = '(?:[\\w.]*[._])?\\w*(?:dismiss|remove|unhide|showMore|lo
 const OPENS_SOMETHING = /\bonclick=\{\(\) => \(\w+ = (?!null\b|false\b|\[\]|\w+\.filter\()/;
 const TOGGLES =
 	'\\w*(?:kudos|follow|unfollow|like|unlike|react|reaction|rsvp|imIn|imGoing|cantMakeIt|mute|archive|pin|push|notifications)(?:Name|Comment|With|Profile)?';
-const ITS_OWN_REQUEST = /busy|saving|loading|placing|updating/i;
+const SAVES = '\\w*(?:save|saving|send|sending|post|posting|submit|submitting|update|updating|sync|syncing|signIn|signingIn|signUp|signingUp)\\w*';
+const BUTTON = /<button\b[\s\S]*?<\/button\s*>/g;
+const ITS_OWN_REQUEST = /busy|\w+ing\b|loading|saving|canSave|canSubmit/i;
 const WORKS_IN_PLACE = 'retry|tryAgain|load(?:More|Earlier|Older)|refresh|check(?:Now|Again)';
 
 export function unhandedButtons(source: string): string[] {
 	const out: string[] = [];
 	const label = labelEndingIn(source, SELF_REMOVING);
 	const removes = labelEndingIn(source, REMOVES_ITSELF);
-	for (const [button] of source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)) {
+	for (const [button] of source.matchAll(BUTTON)) {
 		if (!label.test(button) && (!removes.test(button) || OPENS_SOMETHING.test(button))) continue;
 		if (!/\bonclick=/.test(button)) continue;
 		if (/\bonclick=\{handsFocus(?:ToNext)?\(/.test(button)) continue;
@@ -69,7 +73,7 @@ export function unhandedButtons(source: string): string[] {
 export function selfDisablingButtons(source: string): string[] {
 	const label = labelEndingIn(source, WORKS_IN_PLACE);
 	const toggles = labelEndingIn(source, TOGGLES);
-	return [...source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)]
+	return [...source.matchAll(BUTTON)]
 		.map(([button]) => button)
 		.filter((button) => {
 			const disabled = /\s(?:disabled=\{([^}]*)\}|\{(disabled)\})/.exec(button);
@@ -79,27 +83,77 @@ export function selfDisablingButtons(source: string): string[] {
 		.map((button) => button.replace(/\s+/g, ' ').slice(0, 140));
 }
 
+/// Buttons with a save, send, post or sign-in label that set `disabled` for
+/// their own request.
+export function selfDisablingSaves(source: string): string[] {
+	const label = labelEndingIn(source, SAVES);
+	return [...source.matchAll(BUTTON)]
+		.map(([button]) => button)
+		.filter((button) => {
+			const disabled = /\s(?:disabled=\{([^}]*)\}|\{(disabled)\})/.exec(button);
+			return disabled !== null && label.test(button) && ITS_OWN_REQUEST.test(disabled[1] ?? '');
+		})
+		.map((button) => button.replace(/\s+/g, ' ').slice(0, 140));
+}
+
+/// The conditions of [expression] joined by `||` outside any bracket.
+function terms(expression: string): string[] {
+	const out: string[] = [];
+	let depth = 0;
+	let from = 0;
+	for (let i = 0; i < expression.length; i++) {
+		if (expression[i] === '(') depth++;
+		else if (expression[i] === ')') depth--;
+		else if (depth === 0 && expression.startsWith('||', i)) {
+			out.push(expression.slice(from, i).trim());
+			from = i + 2;
+		}
+	}
+	return [...out, expression.slice(from).trim()];
+}
+
+/// A flag without its comparison, so `busy !== null` and `busy` are one flag,
+/// or null for a condition this cannot read. The owner of a field is dropped:
+/// the handler may know the row by another name.
+function flagName(term: string): string | null {
+	const flag = /^([\w.]+)(?: !==? null| ===? [\w.']+|\.has\([\w.]+\))?$/.exec(term)?.[1];
+	return flag?.replace(/^\w+(?=\.)/, '') ?? null;
+}
+
+/// Whether [body] turns the press away while [flag] is up, before it waits for
+/// anything. `if (!busy) return` and `if (busy && x) return` do not; a handler
+/// that is only `if (!busy) go()` does.
+function refuses(body: string, flag: string): boolean {
+	const start = body.split(/\bawait\b/)[0];
+	const up = (condition: string) => terms(condition).some((term) => flagName(term) === flag);
+	for (const [, condition] of start.matchAll(/\bif \(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\) (?:\{\s*)?return\b/g)) {
+		if (up(condition)) return true;
+	}
+	const only = /^onclick=\{\(\) => \{\s*if \(!([\w.]+)\) (?:void )?\w+\([^;]*\);\s*\}\}/.exec(start)?.[1];
+	if (only && up(only)) return true;
+	return [...start.matchAll(/[({]\s*([\w.]+(?: !== null)?) \? undefined :/g)].some(([, condition]) => up(condition));
+}
+
 /// Buttons that say `aria-disabled` while a flag is up and whose handler never
-/// reads that flag before it starts: `disabled` used to stop the second press,
-/// and a form's Enter with it.
+/// refuses the press for it: `disabled` used to stop the second press, and a
+/// form's Enter with it. A condition the guard cannot read is reported too. One
+/// that starts with `!` or a bracket says what is still missing, not a request.
 export function unrefusedPresses(source: string): string[] {
 	const out: string[] = [];
-	for (const { 0: button, index } of source.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)) {
-		const flags = /\baria-disabled=\{([^}]*)\}/.exec(button)?.[1].match(/(?<![.\w'])[a-z]\w*/gi) ?? [];
-		const busy = flags.filter((name) => !/draft|body/i.test(name) && new RegExp(`\\blet ${name} = \\$state`).test(source));
-		if (busy.length === 0) continue;
+	for (const { 0: button, index } of source.matchAll(BUTTON)) {
+		const condition = /\baria-disabled=\{([^}]*)\}/.exec(button)?.[1];
+		if (condition === undefined) continue;
+		const flags = terms(condition).filter((term) => !/^[!(]/.test(term)).map(flagName);
 		const submits = /\btype="submit"/.test(button) && !/\bonclick=/.test(button);
 		const handler = submits
-			? source.slice(source.lastIndexOf('onsubmit={', index), index).split('\n')[0]
+			? (/^onsubmit=\{(?:\(\w*\) => \{[\s\S]*?\}\}|[^\n]*)/.exec(source.slice(source.lastIndexOf('onsubmit={', index), index))?.[0] ?? '')
 			: button.slice(button.indexOf('onclick={'));
 		const bodies = [...new Set(handler.match(/\b[a-z]\w*/gi) ?? [])].flatMap((name) => {
 			const start = source.search(new RegExp(`\\bfunction ${name}\\(`));
 			return start < 0 ? [] : [source.slice(start, source.indexOf('\n\t}', start))];
 		});
-		const refuses = [handler, ...bodies].some((body) =>
-			busy.every((name) => new RegExp(`if \\([^;{]*\\b${name}\\b[^;{]*\\) return|\\b${name} \\?`).test(body)),
-		);
-		if (!refuses) out.push(button.replace(/\s+/g, ' ').slice(0, 140));
+		if (flags.every((flag) => flag !== null && [handler, ...bodies].some((body) => refuses(body, flag)))) continue;
+		out.push(button.replace(/\s+/g, ' ').slice(0, 140));
 	}
 	return out;
 }
@@ -143,6 +197,64 @@ const SELF_DISABLING: Record<string, number> = {
 	'routes/sessions/[id]/+page.svelte': 1,
 	'routes/settings/devices/+page.svelte': 2,
 	'routes/settings/gear/+page.svelte': 1,
+};
+
+const CLOSES_DIALOG = 'it closes its dialog';
+const CALLER_CLOSES = 'the caller closes the editor or opens what was saved';
+const LEAVES_PAGE = 'it leaves the page';
+
+/// Save and send buttons where `disabled` costs nothing on success, because
+/// the press ends the surface the button is on.
+const SAVE_LEAVES: Record<string, { count: number; why: string }> = {
+	'lib/components/ChallengeEditor.svelte': { count: 1, why: CALLER_CLOSES },
+	'lib/components/CoachShareDialog.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/FoodEntryEditor.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/FundraiserEditor.svelte': { count: 1, why: CALLER_CLOSES },
+	'lib/components/GroupCreateDialog.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/ImportRoute.svelte': { count: 2, why: LEAVES_PAGE },
+	'lib/components/MealPlanEditor.svelte': { count: 1, why: CALLER_CLOSES },
+	'lib/components/PlatePhotoLogger.svelte': { count: 1, why: CALLER_CLOSES },
+	'lib/components/RaceListingEditor.svelte': { count: 1, why: CALLER_CLOSES },
+	'lib/components/ReportDialog.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/RunEditor.svelte': { count: 1, why: LEAVES_PAGE },
+	'lib/components/RunGearChips.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/SessionRunner.svelte': { count: 1, why: 'the runner ends' },
+	'lib/components/WorkoutEditor.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/parks/BoardFlagDialog.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/parks/ParkCourseActivityDialog.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/parks/ParkCourseAppealDialog.svelte': { count: 1, why: CLOSES_DIALOG },
+	'lib/components/parks/ParkCourseReportDialog.svelte': { count: 1, why: CLOSES_DIALOG },
+	'routes/dashboard/DashboardView.svelte': { count: 1, why: CLOSES_DIALOG },
+	'routes/fundraisers/[id]/+page.svelte': { count: 1, why: 'it goes to the payment page' },
+	'routes/gym/session/[routineId]/+page.svelte': { count: 1, why: LEAVES_PAGE },
+	'routes/onboarding/+page.svelte': { count: 2, why: LEAVES_PAGE },
+	'routes/routes/new/+page.svelte': { count: 2, why: 'one waits for a route to be drawn, then opens the save dialog; that dialog leaves the page' },
+};
+
+/// Save and send buttons not judged yet, in files other open pull requests
+/// hold. A count may only go down.
+const SAVES_DISABLING: Record<string, number> = {
+	'lib/components/CheckpointManager.svelte': 1,
+	'lib/components/ClubEditor.svelte': 1,
+	'lib/components/CourseAlerts.svelte': 1,
+	'lib/components/EventEditor.svelte': 1,
+	'lib/components/GroupRunForm.svelte': 1,
+	'lib/components/GymEditor.svelte': 1,
+	'lib/components/NearYouSection.svelte': 1,
+	'lib/components/OrganiserDisputeAction.svelte': 1,
+	'lib/components/PlanMetaEditor.svelte': 1,
+	'lib/components/RouteMarkerEditor.svelte': 1,
+	'lib/components/RoutineEditor.svelte': 1,
+	'lib/components/SessionPlanEditor.svelte': 1,
+	'routes/clubs/[slug]/+page.svelte': 1,
+	'routes/clubs/[slug]/events/[id]/+page.svelte': 3,
+	'routes/nutrition/+page.svelte': 2,
+	'routes/routes/[id]/+page.svelte': 2,
+	'routes/runs/[id]/+page.svelte': 2,
+	'routes/sessions/[id]/+page.svelte': 1,
+	'routes/settings/account/waiting/+page.svelte': 1,
+	'routes/settings/devices/+page.svelte': 2,
+	'routes/settings/gear/+page.svelte': 2,
 };
 
 const UNMIGRATED: Record<string, number> = {
@@ -265,6 +377,32 @@ test('unrefusedPresses: the handler reads every flag its button is aria-disabled
 	assert.deepEqual(unrefusedPresses(page('if (busy) return;', form)), []);
 });
 
+test('unrefusedPresses: a negated or partial check, a field, a prop and an unreadable condition', () => {
+	const page = (guard: string, condition: string, onclick = 'go') =>
+		`<script>\n\tasync function go(row) {\n\t\t${guard}\n\t\tawait save();\n\t}\n</script>\n<button onclick={${onclick}} aria-disabled={${condition}}>x</button>`;
+	const refused = (...args: Parameters<typeof page>) => unrefusedPresses(page(...args)).length === 0;
+	assert.ok(refused('if (respondingId) return;', 'respondingId !== null'));
+	assert.ok(!refused('if (!respondingId) return;', 'respondingId !== null'));
+	assert.ok(!refused('if (busy && other) return;', 'busy'));
+	assert.ok(refused('if (row.loading) return;', 'integration.loading'));
+	assert.ok(!refused('', 'integration.loading'));
+	assert.ok(refused('if (rows.has(row.id)) return;', 'rows.has(r.id)'));
+	assert.ok(!refused('', 'busy', '() => onfollow(plan)'));
+	assert.ok(refused('', 'busy', '() => (busy ? undefined : onfollow(plan))'));
+	assert.ok(refused('', 'added', '() => { if (!added) void go(row); }'));
+	assert.ok(!refused('await load();\n\t\tif (busy) return;', 'busy'));
+	assert.ok(!refused('if (busy) return;', 'busy ? true : late'));
+	assert.ok(refused('if (busy) return;', 'busy || !draft.trim()'));
+});
+
+test('selfDisablingSaves: a save, send or sign-in button is held to its own request only', () => {
+	const button = (key: string, attrs: string) => `<button onclick={go} ${attrs}>{m('${key}')}</button>`;
+	for (const key of ['messages.send', 'settingsAccount.handleSave', 'runSocial.posting', 'login.signIn']) {
+		assert.equal(selfDisablingSaves(button(key, 'disabled={busy || !draft.trim()}')).length, 1, key);
+		assert.deepEqual(selfDisablingSaves(button(key, 'disabled={!draft.trim()} aria-disabled={busy}')), [], key);
+	}
+});
+
 test('unhandedButtons: a label through an alias of m is found, another function named like one is not', () => {
 	const importing = (as: string) => `<script>import { ${as} } from '#lib/i18n/store.svelte.ts';</script>`;
 	for (const [as, call] of [
@@ -369,6 +507,27 @@ test('a button that works in place says aria-disabled, so the press that starts 
 			{},
 			'retry/load-more/refresh button(s) that disable themselves',
 			'Use aria-disabled={busy} and return early from the handler while busy.',
+		),
+		[],
+	);
+});
+
+test('a save or send button keeps focus while it works, unless its press leaves', () => {
+	const found: Record<string, string[]> = {};
+	for (const file of svelteFiles(SRC)) {
+		const hits = selfDisablingSaves(readFileSync(file, 'utf8'));
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	for (const [file, { count, why }] of Object.entries(SAVE_LEAVES)) {
+		assert.ok(count > 0 && why.length > 0, `${file}: SAVE_LEAVES needs a count and a reason`);
+	}
+	assert.deepEqual(
+		countProblems(
+			found,
+			SAVES_DISABLING,
+			SAVE_LEAVES,
+			'save/send button(s) that disable themselves',
+			'Use aria-disabled={busy} and return early from the handler while busy, or count it in SAVE_LEAVES with a reason.',
 		),
 		[],
 	);

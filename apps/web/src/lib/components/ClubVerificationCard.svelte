@@ -286,7 +286,7 @@
 							data-testid="club-verification-local"
 						/>
 						<span class="at-domain">@{live.domain}</span>
-						<button class="btn-secondary btn-sm" type="submit" disabled={busy} data-testid="club-verification-send">
+						<button class="btn-secondary btn-sm" type="submit" aria-disabled={busy} data-testid="club-verification-send">
 							{m('clubVerification.emailSend')}
 						</button>
 					</div>
@@ -312,7 +312,7 @@
 		{:else if !websiteHost}
 			<p class="muted" data-testid="club-verification-needs-website">{m('clubVerification.websiteRequired')}</p>
 		{:else}
-			<form class="editor-form" onsubmit={submit} data-testid="club-verification-form">
+			<form class="editor-form" onsubmit={(e) => handsFocus(() => submit(e))(e)} data-testid="club-verification-form">
 				<p class="muted">{m('clubVerification.domainLine', { domain: websiteHost })}</p>
 				<label for="club-verification-org">{m('clubVerification.organisationLabel')}</label>
 				<input
@@ -329,7 +329,7 @@
 					<p class="error" role="alert">{formError}</p>
 				{/if}
 				<div class="actions">
-					<button class="btn-primary btn-sm" type="submit" disabled={busy} data-testid="club-verification-submit">
+					<button class="btn-primary btn-sm" type="submit" aria-disabled={busy} data-testid="club-verification-submit">
 						{busy ? m('clubVerification.submitting') : m('clubVerification.submit')}
 					</button>
 				</div>

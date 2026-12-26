@@ -6,7 +6,7 @@
 	// own block leaves a placeholder where the blocked person's message was.
 	// A group the viewer is not in, one that does not exist and one they left
 	// without writing anything all read the same: not available.
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -436,6 +436,7 @@
 	}
 
 	function cancelEdit() {
+		void handsFocusOnLeave([document.activeElement], [`[data-message-id="${editingId}"] [data-testid="dm-edit"]`, '.composer textarea']);
 		editingId = null;
 		editDraft = '';
 		editError = null;

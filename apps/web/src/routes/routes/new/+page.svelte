@@ -1130,7 +1130,7 @@
 								bind:value={nlRequest}
 								placeholder={m('routeNew.aiRequestPlaceholder')}
 								aria-label={m('routeNew.aiRequestLabel')}
-								disabled={nlBusy}
+								readonly={nlBusy}
 								aria-describedby="route-ai-request-hint"
 							/>
 							<button

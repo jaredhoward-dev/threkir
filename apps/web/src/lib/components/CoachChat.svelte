@@ -1336,7 +1336,7 @@
 					rows="1"
 					maxlength="600"
 				></textarea>
-				<button type="submit" class="btn-primary" disabled={busy || !draft.trim()}>
+				<button type="submit" class="btn-primary" aria-disabled={busy || !draft.trim()}>
 					{busy ? '…' : t('coachChat.send')}
 				</button>
 			</form>
