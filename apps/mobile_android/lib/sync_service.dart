@@ -831,7 +831,8 @@ Future<bool> pushPendingRouteMarkers(
 /// as an edit ([LocalRouteStore.adoptServerRow]). A push
 /// that times out ends the drain, so the runs behind it get their turn.
 ///
-/// Returns `true` iff every route was drained without error.
+/// Returns `true` iff every route was drained without error. A route whose id
+/// another account holds is not an error: it stays here, unsent.
 ///
 /// Shared free function so the foreground [SyncService] and the
 /// WorkManager `background_sync.dart#runBackgroundSyncCycle` drain
@@ -878,6 +879,10 @@ Future<bool> drainUnsyncedRoutes(
       } else {
         failed++;
       }
+    } on RouteIdTakenException {
+      // Another account's row has this id, so trying again cannot help and
+      // must not hold back the runs behind it. The copy here stays unsent.
+      debugPrint('Sync: route ${route.id} is another account\'s; kept');
     } on TimeoutException {
       debugPrint('Sync: route push timed out for ${route.id}');
       failed++;

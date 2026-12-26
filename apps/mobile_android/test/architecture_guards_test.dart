@@ -907,7 +907,6 @@ void main() {
 
     const routeEntryPoints = [
       r'Future<void> markRouteSynced\(String routeId\)',
-      r'Future<void> markManyRoutesSynced\(Iterable<String> routeIds\)',
       r'Future<void> tagRoutesOwner\(Iterable<String> routeIds, String owner\)',
       r'Future<void> delete\(String routeId\)',
       r'Future<void> deleteMany\(Iterable<String> routeIds\)',
